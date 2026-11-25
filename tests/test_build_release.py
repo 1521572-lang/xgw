@@ -1,0 +1,104 @@
+"""Check the Linux archive's input contract without requiring a native C toolchain."""
+
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import tarfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("build_release", ROOT / "packaging/build_release.py")
+release = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(release)
+
+
+@pytest.fixture
+def checkout(tmp_path):
+    repo = tmp_path / "checkout"
+    repo.mkdir()
+    for name in ("src", "vpn_ui", "packaging", "third_party"):
+        shutil.copytree(ROOT / name, repo / name, ignore=shutil.ignore_patterns("__pycache__"))
+    for name in ("README.md", "pyproject.toml", "config.example.toml"):
+        shutil.copyfile(ROOT / name, repo / name)
+    return repo
+
+
+@pytest.mark.parametrize("with_git", [False, True])
+def test_release_archive_contains_only_declared_sources(checkout, tmp_path, monkeypatch, with_git):
+    if with_git:
+        subprocess.run(["git", "init", "--quiet", checkout], check=True)
+        subprocess.run(["git", "-C", checkout, "add", "."], check=True)
+    for name in ("private.txt", "vpn_ui/assets/private.svg", "src/xgw/local.py",
+                 "third_party/zapret2/nfq2/untracked.c"):
+        (checkout / name).write_text("untracked")
+
+    def compile_fixture(tree, workspace):
+        target = tree / release.bundle.RELATIVE / "nfqws2"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"unit-test binary")
+
+    monkeypatch.setattr(release, "ROOT", checkout)
+    monkeypatch.setattr(release.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(release, "compile_bundle", compile_fixture)
+    archive = release.build(tmp_path / "dist")
+    expected = set((checkout / release.SOURCE_MANIFEST).read_text().splitlines())
+    gui = (checkout / release.GUI_MANIFEST).read_text().splitlines()
+    expected.update(f"vpn_ui/{name}" for name in gui)
+    upstream = json.loads((checkout / release.UPSTREAM_MANIFEST).read_text())
+    expected.update(f"third_party/zapret2/{name}" for name in upstream["files"])
+    expected.add((release.bundle.RELATIVE / "nfqws2").as_posix())
+    with tarfile.open(archive) as tar:
+        actual = [member.name for member in tar if member.isfile()]
+    assert sorted(actual) == sorted("xgw/" + name for name in expected)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert Path(str(archive) + ".sha256").read_text() == f"{digest}  {archive.name}\n"
+
+
+def test_missing_gui_resource_stops_staging(checkout, tmp_path):
+    (checkout / "vpn_ui/assets/NOTICE.md").unlink()
+    with pytest.raises(ValueError, match=r"NOTICE\.md"):
+        release.stage_sources(checkout, tmp_path / "stage")
+
+
+def test_archive_bytes_and_modes_are_independent_of_staging(tmp_path):
+    binary = (release.bundle.RELATIVE / "nfqws2").as_posix()
+    names = ("packaging/install.sh", binary, "README.md")
+    archives = []
+    for index, mask in enumerate((0o077, 0o022)):
+        tree = tmp_path / f"workspace-{index}"
+        previous = os.umask(mask)
+        try:
+            tree.mkdir()
+            for name in (names if index == 0 else reversed(names)):
+                target = tree / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(name.encode())
+                target.chmod(0o600 if index == 0 else 0o755)
+        finally:
+            os.umask(previous)
+        for path in (tree, *tree.rglob("*")):
+            os.utime(path, (1600000000 + index, 1600000000 + index))
+        archive = tmp_path / f"release-{index}.tar.gz"
+        release.write_archive(tree, archive)
+        archives.append(archive.read_bytes())
+        with tarfile.open(archive) as tar:
+            for member in tar:
+                assert (member.uid, member.gid, member.mtime) == (0, 0, 0)
+                assert (member.uname, member.gname) == ("root", "root")
+                executable = member.name in {"xgw/packaging/install.sh", f"xgw/{binary}"}
+                assert member.mode == (0o755 if member.isdir() or executable else 0o644)
+    assert archives[0] == archives[1]
+
+
+def test_symlinked_input_directory_is_rejected(tmp_path):
+    target = tmp_path / "outside"
+    target.mkdir()
+    (target / "fake.py").touch()
+    (tmp_path / "src").symlink_to(target, target_is_directory=True)
+    with pytest.raises(ValueError, match=r"fake\.py"):
+        release.source_file(tmp_path, "src/fake.py")

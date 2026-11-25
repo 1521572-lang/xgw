@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import platform
@@ -13,93 +14,135 @@ import sys
 import tarfile
 import tempfile
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from xgw import zapret2_bundle as bundle  # noqa: E402
+
+SOURCE_MANIFEST = "packaging/release-files.txt"
+GUI_MANIFEST = "src/xgw/gui/proton-files.txt"
+UPSTREAM_MANIFEST = "third_party/zapret2/UPSTREAM.json"
+EXECUTABLE_MEMBERS = {"xgw/packaging/install.sh", f"xgw/{bundle.RELATIVE.as_posix()}/nfqws2"}
 
 
 def run(args, **kwargs):
     return subprocess.check_output(args, text=True, **kwargs).strip()
 
 
+def source_file(root: Path, name: str) -> Path:
+    relative = PurePosixPath(name)
+    if (not relative.parts or relative.is_absolute() or ".." in relative.parts
+            or "\\" in name or name != relative.as_posix()):
+        raise ValueError(f"Недопустимый путь в манифесте: {name!r}")
+    source = root / relative
+    if source.resolve() != source or not source.is_file():
+        raise ValueError(f"Отсутствует обычный файл поставки: {source}")
+    return source
+
+
+def stage_sources(root: Path, tree: Path) -> None:
+    """Скопировать заявленные исходники и проверить именно те байты, которые будут собраны."""
+    names = source_file(root, SOURCE_MANIFEST).read_text(encoding="utf-8").splitlines()
+    gui = source_file(root, GUI_MANIFEST).read_text(encoding="utf-8").splitlines()
+    upstream = json.loads(source_file(root, UPSTREAM_MANIFEST).read_text(encoding="utf-8"))
+    if upstream["commit"] != bundle.COMMIT or upstream["version"] != bundle.VERSION:
+        raise ValueError("Неожиданная версия upstream")
+    if not {SOURCE_MANIFEST, GUI_MANIFEST, UPSTREAM_MANIFEST, "packaging/build_release.py",
+            "packaging/install.sh", "config.example.toml", "pyproject.toml"} <= set(names):
+        raise ValueError("В манифесте отсутствуют файлы установки или пересборки")
+    if not {"main_xgw.py", "views/main_window.py", "qt.py", "xgw/backend.py",
+            "assets/LICENSE.txt", "assets/NOTICE.md"} <= set(gui):
+        raise ValueError("Неполный манифест Proton GUI")
+
+    names.extend(f"vpn_ui/{name}" for name in gui)
+    names.extend(f"third_party/zapret2/{name}" for name in upstream["files"])
+    if len(set(names)) != len(names):
+        raise ValueError("Повтор пути в манифесте поставки")
+    for name in sorted(names):
+        source = source_file(root, name)
+        destination = tree / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    for name, digest in upstream["files"].items():
+        if hashlib.sha256((tree / "third_party/zapret2" / name).read_bytes()).hexdigest() != digest:
+            raise ValueError("Исходник upstream изменён: " + name)
+
+
+def compile_bundle(tree: Path, workspace: Path) -> None:
+    upstream = tree / "third_party/zapret2"
+    build_dir = workspace / "build"
+    shutil.copytree(upstream / "nfq2", build_dir)
+    subprocess.run(["make", "-C", str(build_dir), "LUA_JIT=0", "LUA_VER=5.4",
+                    "LUA_PKG=lua5.4"], check=True)
+    dest = tree / bundle.RELATIVE
+    (dest / "lua").mkdir(parents=True)
+    shutil.copyfile(build_dir / "nfqws2", dest / "nfqws2")
+    (dest / "nfqws2").chmod(0o755)
+    lua_files = ("zapret-lib.lua", "zapret-antidpi.lua")
+    for name in lua_files:
+        shutil.copyfile(upstream / "lua" / name, dest / "lua" / name)
+    shutil.copyfile(upstream / "docs/LICENSE.txt", dest / "LICENSE.txt")
+    licenses = dest / "licenses"
+    licenses.mkdir()
+    packages = {}
+    for package in (*bundle.RUNTIME_PACKAGES, "libc6"):
+        packages[package] = run(["dpkg-query", "-W", "-f=${Version}", package])
+        shutil.copyfile(Path("/usr/share/doc") / package / "copyright",
+                        licenses / (package + ".copyright"))
+    for name in ("GPL-2", "LGPL-2.1", "GPL-3", "LGPL-3"):
+        shutil.copyfile(Path("/usr/share/common-licenses") / name, licenses / name)
+    version = run([str(dest / "nfqws2"), "--version"])
+    # nfqws2 checks Lua after dropping privileges. Expose only the two shipped scripts,
+    # even when the caller uses a private TMPDIR or umask 077.
+    with tempfile.TemporaryDirectory(prefix="xgw-release-lua-", dir="/tmp") as temp:
+        probe = Path(temp)
+        args = [str(dest / "nfqws2"), "--dry-run", "--intercept=0"]
+        for name in lua_files:
+            copy = probe / name
+            shutil.copyfile(dest / "lua" / name, copy)
+            copy.chmod(0o644)
+            args.append("--lua-init=@" + str(copy))
+        probe.chmod(0o711)
+        subprocess.run(args, check=True)
+    data = {"version": bundle.VERSION, "commit": bundle.COMMIT,
+            "machine": platform.machine(), "system": "Linux", "packages": packages,
+            "compiler": run(["cc", "--version"]).splitlines()[0],
+            "build_system": platform.freedesktop_os_release(), "binary_version": version,
+            "files": {p.relative_to(dest).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                      for p in sorted(dest.rglob("*")) if p.is_file()}}
+    (dest / "bundle.json").write_text(json.dumps(data, indent=2) + "\n")
+    bundle.validate(dest)
+
+
+def archive_metadata(member: tarfile.TarInfo) -> tarfile.TarInfo:
+    member.mode = 0o755 if member.isdir() or member.name in EXECUTABLE_MEMBERS else 0o644
+    member.uid = member.gid = member.mtime = 0
+    member.uname = member.gname = "root"
+    return member
+
+
+def write_archive(tree: Path, archive: Path) -> None:
+    with (
+        archive.open("wb") as raw,
+        gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz,
+        tarfile.open(mode="w", fileobj=gz, format=tarfile.PAX_FORMAT) as tar,
+    ):
+        tar.add(tree, arcname="xgw", filter=archive_metadata)
+
+
 def build(output: Path) -> Path:
     if platform.system() != "Linux":
         raise SystemExit("Сборка требует Linux и системные библиотеки; см. packaging/README.md")
-    upstream = ROOT / "third_party/zapret2"
-    manifest = json.loads((upstream / "UPSTREAM.json").read_text())
-    if manifest["commit"] != bundle.COMMIT or manifest["version"] != bundle.VERSION:
-        raise SystemExit("Неожиданная версия upstream")
-    actual = {p.relative_to(upstream).as_posix() for p in upstream.rglob("*") if p.is_file()}
-    if actual != set(manifest["files"]) | {"UPSTREAM.json", "README.xgw.md"}:
-        raise SystemExit("Состав исходников upstream изменён")
-    for name, digest in manifest["files"].items():
-        if (upstream / name).is_symlink():
-            raise SystemExit("Ссылка вместо исходника upstream")
-        if hashlib.sha256((upstream / name).read_bytes()).hexdigest() != digest:
-            raise SystemExit("Исходник upstream изменён: " + name)
-    # Дистрибутив включает исходники: можно пересобрать без обращения к upstream.
-    if (ROOT / ".git").exists():
-        names = run(["git", "-c", "safe.directory=" + str(ROOT), "-C", str(ROOT),
-                     "ls-files", "--cached", "--others",
-                     "--exclude-standard", "-z"]).split("\0")
-    else:
-        names = [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*") if p.is_file()]
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="xgw-release-") as temp:
         workspace = Path(temp)
-        workspace.chmod(0o755)
         tree = workspace / "xgw"
-        for name in filter(None, names):
-            if (Path(name).parts[0] in ("dist", "build", "zapret2")
-                    or "__pycache__" in Path(name).parts):
-                continue
-            source = ROOT / name
-            if source.is_symlink() or not source.is_file():
-                raise SystemExit("Недопустимый файл дистрибутива: " + name)
-            destination = tree / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, destination)
-        build_dir = workspace / "build"
-        shutil.copytree(upstream / "nfq2", build_dir)
-        subprocess.run(["make", "-C", str(build_dir), "LUA_JIT=0", "LUA_VER=5.4",
-                        "LUA_PKG=lua5.4"], check=True)
-        dest = tree / bundle.RELATIVE
-        (dest / "lua").mkdir(parents=True)
-        shutil.copyfile(build_dir / "nfqws2", dest / "nfqws2")
-        (dest / "nfqws2").chmod(0o755)
-        for name in ("zapret-lib.lua", "zapret-antidpi.lua"):
-            shutil.copyfile(upstream / "lua" / name, dest / "lua" / name)
-        shutil.copyfile(upstream / "docs/LICENSE.txt", dest / "LICENSE.txt")
-        licenses = dest / "licenses"
-        licenses.mkdir()
-        packages = {}
-        for package in (*bundle.RUNTIME_PACKAGES, "libc6"):
-            packages[package] = run(["dpkg-query", "-W", "-f=${Version}", package])
-            shutil.copyfile(Path("/usr/share/doc") / package / "copyright",
-                            licenses / (package + ".copyright"))
-        for name in ("GPL-2", "LGPL-2.1", "GPL-3", "LGPL-3"):
-            shutil.copyfile(Path("/usr/share/common-licenses") / name, licenses / name)
-        version = run([str(dest / "nfqws2"), "--version"])
-        # Сборка не требует root/CAP_NET_RAW. Проверка исполнения Lua — отдельным helper.
-        # dry-run parses options; it does not execute Lua or packet handlers.
-        # Root-only intercept=0 and real packet checks belong to T06/T12.
-        subprocess.run([str(dest / "nfqws2"), "--dry-run",
-                        "--lua-init=@" + str(dest / "lua/zapret-lib.lua"),
-                        "--lua-init=@" + str(dest / "lua/zapret-antidpi.lua")], check=True)
-        data = {"version": bundle.VERSION, "commit": bundle.COMMIT,
-                "machine": platform.machine(), "system": "Linux", "packages": packages,
-                "compiler": run(["cc", "--version"]).splitlines()[0],
-                "build_system": platform.freedesktop_os_release(), "binary_version": version,
-                "files": {p.relative_to(dest).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-                          for p in sorted(dest.rglob("*")) if p.is_file()}}
-        (dest / "bundle.json").write_text(json.dumps(data, indent=2) + "\n")
-        bundle.validate(dest)
-        version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+        stage_sources(ROOT, tree)
+        compile_bundle(tree, workspace)
+        version = tomllib.loads((tree / "pyproject.toml").read_text())["project"]["version"]
         archive = output / f"xgw-{version}-linux-{platform.machine()}-zapret2.tar.gz"
-        with tarfile.open(archive, "w:gz") as tar:
-            tar.add(tree, arcname="xgw")
+        write_archive(tree, archive)
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         archive.with_suffix(archive.suffix + ".sha256").write_text(
             digest + "  " + archive.name + "\n")
