@@ -1,6 +1,6 @@
 # Разбор wave3y: REC-B принят в границе snapshot/check-only
 
-Обновление: [Z19/19 принят](REVIEW-REAL-MACHINE-0.2.0-wave3z.md); следующий [AA](TEST-PLAN-REAL-MACHINE-0.2.0-wave3aa.md) проверяет lifetime admission. Старый Z NOT_RUN ниже — исторический статус до фактического отчёта.
+Обновление: [Z19/19 принят](https://github.com/1521572-lang/xgw/blob/790a144/docs/REVIEW-REAL-MACHINE-0.2.0-wave3z.md); следующий [AA](https://github.com/1521572-lang/xgw/blob/790a144/docs/TEST-PLAN-REAL-MACHINE-0.2.0-wave3aa.md) проверяет lifetime admission. Старый Z NOT_RUN ниже — исторический статус до фактического отчёта.
 
 [Отчёт Y](https://github.com/1521572-lang/xgw/blob/1440d51558636a6059c4b7f211abc4561908aee7/docs/TEST-REPORT-REAL-MACHINE-0.2.0-wave3y-2026-11-03.md),
 commit **1440d51558636a6059c4b7f211abc4561908aee7**, принят fast-forward.
@@ -51,12 +51,12 @@ D1-on/scoped faults/LAN UDP/IPv6/DNS/E4/performance/all Tailscale открыты
 
 ## Следующий единый этап REC-C
 
-[ADR владения](ADR-REC-C-OWNERSHIP.md) задаёт token/epoch/generation, запрет позднего job,
+[ADR владения](https://github.com/1521572-lang/xgw/blob/790a144/docs/ADR-REC-C-OWNERSHIP.md) задаёт token/epoch/generation, запрет позднего job,
 поведение после expiry и правила retirement. tests/stand/wave3_writer_fence_dry.py
 реализует **только sandbox candidate** для cooperating synthetic writers. Он не встроен
 в XGW, не читает Y root material и не трогает живые locks/config/службы/правила.
 
-[ТЗ Z](TEST-PLAN-REAL-MACHINE-0.2.0-wave3z.md) объединяет19 сценариев в одном обычном
+[ТЗ Z](https://github.com/1521572-lang/xgw/blob/790a144/docs/TEST-PLAN-REAL-MACHINE-0.2.0-wave3z.md) объединяет19 сценариев в одном обычном
 пользовательском запуске: основные token/generation boundaries и три real-process cases
 (два конкурирующих writer, завершение своего lock holder, lease после выхода владельца).
 Виртуальные lease boundaries и реальные filesystem/process observations разделены.
@@ -68,7 +68,7 @@ D1-on/scoped faults/LAN UDP/IPv6/DNS/E4/performance/all Tailscale открыты
 прежние helpers и product/runtime сохранены, broad VM suites не запускались.
 Ожидается один `docs/TEST-REPORT-REAL-MACHINE-0.2.0-wave3z-ДАТА.md`.
 
-Дополнен [аудит писателей](REC-C-WRITER-INVENTORY.md): FreePool backend отдельно меняет
+Дополнен [аудит писателей](https://github.com/1521572-lang/xgw/blob/790a144/docs/REC-C-WRITER-INVENTORY.md): FreePool backend отдельно меняет
 ip xgw/fp_peers; учёт использует другую таблицу xgw_acct, а agent — другой table/namespace.
 Отсутствие режима FreePool on не доказывает общего fence. Все реальные writers ещё
 предстоит интегрировать; sandbox PASS не является принятой REC-C product integration.

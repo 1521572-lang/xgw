@@ -1,8 +1,8 @@
 # Ubuntu 24.04 — T11.3: приёмка управления zapret2 — 2026-11-17
 
 - RESULT: **BLOCKED_BUILD — комплект реализации Codex ещё не опубликован**; приёмка по
-  [ТЗ](../../handoff/T11-ZAPRET2-MANAGEMENT.md) не начиналась. На момент проверки
-  (`7298d90`, «Limit ThinkCentre handoff to acceptance testing») [NEXT_STEP](../../handoff/NEXT_STEP.md)
+  [ТЗ](../handoff/T11-ZAPRET2-MANAGEMENT.md) не начиналась. На момент проверки
+  (`7298d90`, «Limit ThinkCentre handoff to acceptance testing») [NEXT_STEP](../handoff/NEXT_STEP.md)
   содержит статус «**ожидается реализация Codex**» без закреплённого SHA реализации,
   списка файлов и SHA установленной базы; HEAD ветки (`4cde1b6`) содержит только ТЗ,
   без кода и тестов. По ТЗ наличие самого ТЗ или свежего HEAD не заменяет комплект —

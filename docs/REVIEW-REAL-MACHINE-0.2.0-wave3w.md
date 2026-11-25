@@ -63,7 +63,7 @@ false. Стабильность в двух чтениях не устраняе
 Snapshot не вооружён, не доказывает packet/LAN path и не разрешает fault/D1-on.
 
 Список проверяемых писателей и оставшихся задач REC-C находится в
-[инвентаризации](REC-C-WRITER-INVENTORY.md). Продуктовый fence этим PR не установлен.
+[инвентаризации](https://github.com/1521572-lang/xgw/blob/790a144/docs/REC-C-WRITER-INVENTORY.md). Продуктовый fence этим PR не установлен.
 Новый код ограничен test/stand-инструментарием. WAN/LAN/Tailscale/pin/pool/службы/правила
 не меняются. Локально: пять узких mocked checks child containment/finalization и Ruff
 прошли.26 реальных fixture cases и collector на шлюзе **NOT_RUN** до отчёта X.

@@ -65,7 +65,7 @@ saved OK не превращают её в PASS. Причины «ТСПУ», «
 сменой одного строкового маркера. Ожидание следующей команды модели после обрыва>1мин
 не является восстановлением.
 
-[ADR](ADR-RECOVERY-ORIGINAL-ON.md) и [единое ТЗ реализации](PR-SPEC-WAVE3-ON-RECOVERY.md)
+[ADR](https://github.com/1521572-lang/xgw/blob/790a144/docs/ADR-RECOVERY-ORIGINAL-ON.md) и [единое ТЗ реализации](https://github.com/1521572-lang/xgw/blob/790a144/docs/PR-SPEC-WAVE3-ON-RECOVERY.md)
 разделяют модель контракта, fencing писателей, snapshot, независимый driver и реальный опыт.
 Первый кандидат REC-A — чистая state machine в tests/stand/wave3_on_recovery_model.py.
 Драйвер, writer fence и восстановление реальной системы **не реализованы** этим кандидатом.
