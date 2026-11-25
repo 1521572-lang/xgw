@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "XGW — шлюз Ubuntu 24.04 LTS на Xray-core с автопереключением VPN-серверов (GET-проверка «заморозки»)"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "XGW core: MIT. This distribution includes Proton AG GUI assets under GNU GPL v3. See vpn_ui/assets/NOTICE.md and vpn_ui/assets/LICENSE.txt. The combined distribution is subject to GNU GPL v3." }
 dependencies = []
 
 [project.optional-dependencies]
@@ -17,11 +17,18 @@ dev = ["pytest>=8", "ruff>=0.6"]
 [project.scripts]
 xgw = "xgw.cli:main"
 
+[tool.setuptools]
+include-package-data = false
+
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "."]
+include = ["xgw", "xgw.*", "vpn_ui", "vpn_ui.*"]
+namespaces = false
 
 [tool.setuptools.package-data]
-xgw = ["py.typed", "ui/*"]
+xgw = ["py.typed", "ui/*", "gui/proton-files.txt"]
+vpn_ui = ["README.md", "assets/*", "assets/flags/*", "assets/icons/*",
+          "assets/illustrations/dark/*", "assets/illustrations/light/*"]
 
 [tool.ruff]
 line-length = 100

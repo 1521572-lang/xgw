@@ -1,6 +1,7 @@
 import hashlib
 import json
 import platform
+from pathlib import Path
 
 import pytest
 from test_install import Box
@@ -82,10 +83,13 @@ def test_installer_checks_bundle_before_any_system_changes_even_force(tmp_path):
 
 
 def test_installer_copies_bundle_and_preserves_config(tmp_path):
+    from xgw.gui.bundle import copy_to_stage
+
     box = Box(tmp_path / "machine")
     installer = box.installer()
     installer.source_root = tmp_path / "release"
     make_bundle(installer.source_root / bundle.RELATIVE)
+    copy_to_stage(Path(__file__).resolve().parents[1] / "vpn_ui", installer.source_root / "vpn_ui")
     before = box.paths.config_file.read_bytes()
     facts = installer.facts()
     assert set(bundle.RUNTIME_PACKAGES) <= set(facts.packages)

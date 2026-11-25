@@ -1,0 +1,42 @@
+"""The complete Proton window renders the current gateway's Standalone contract."""
+
+import json
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XGW_UI_QT"] = "PyQt6"
+QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
+pytest.importorskip("PyQt6.QtSvg")
+
+from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
+from vpn_ui.xgw.window import XgwWindow  # noqa: E402
+from xgw.gui import client, login  # noqa: E402
+
+
+def test_standalone_status_tracks_the_confirmed_route(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    api = GuardedApiClient(None)
+    bridge = XgwBridge(api)
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
+    try:
+        window.show()
+        app.processEvents()
+        data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())
+        data.update(now=time.time(), updated=time.time())
+        bridge.link = client.LINK_OK
+        data["zapret2"] = {"mode": "standalone", "state": "preparing", "without_vpn": False}
+        bridge.on_state(data)
+        assert window.card.title.accessibleName() == "Маршрут Standalone не подтверждён"
+        assert window.details.status.text() == window.card.title.accessibleName()
+
+        data["zapret2"].update(state="active", without_vpn=True)
+        bridge.on_state(data)
+        assert window.card.title.accessibleName() == "zapret2 без VPN"
+        assert window.details.status.text() == window.card.title.accessibleName()
+        assert not window.map.focus_code
+    finally:
+        window.close()

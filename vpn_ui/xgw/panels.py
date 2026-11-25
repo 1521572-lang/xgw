@@ -64,8 +64,9 @@ class Card(ConnectionCardView):
             title = "Нет свежих данных"
             subtitle = ("Войдите в панель для управления шлюзом" if bridge.link == api.LINK_AUTH
                         else "Ожидается ответ шлюза")
-        elif (not bridge.busy and zapret.get("mode") != "standalone"
-              and not zapret.get("without_vpn")):
+        elif zapret.get("without_vpn") or zapret.get("mode") == "standalone":
+            title, subtitle = view.status, view.source
+        elif not bridge.busy:
             if mode == "on" and view.tone == "ok":
                 title = view.server
                 subtitle = " · ".join(filter(None, (country_name(country) if country else "",
@@ -190,7 +191,8 @@ class Details(QtWidgets.QFrame):
         if view.tone in ("warn", "bad", "busy"):
             icon, ink = "ExclamationCircleFilled", "warning"
         self.icon.set_icon(icon, ink)
-        description = view.source if b.stale or direct else power.sub
+        use_overview = b.stale or direct or zapret.get("mode") == "standalone"
+        description = view.source if use_overview else power.sub
         if selective:
             description = "Для выбранных доменов включён прямой маршрут"
         self.description.setText(description)

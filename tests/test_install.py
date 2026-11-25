@@ -3,6 +3,7 @@
 же самое проверяет tests/stand/test_machine.py."""
 
 import os
+import shutil
 from pathlib import Path
 
 import fakexray
@@ -11,6 +12,7 @@ from fakesys import FakeSystem
 
 from xgw import config, managed
 from xgw.generator import builder
+from xgw.gui import bundle as gui_bundle
 from xgw.install import (
     FP_UNIT,
     FP_USERS,
@@ -35,6 +37,50 @@ BEFORE_RULES = """*filter
 -A ufw-not-local -j DROP
 COMMIT
 """
+
+
+def test_proton_update_uses_manifest_and_keeps_previous_code_on_error(box, tmp_path, monkeypatch):
+    installer = box.installer()
+    installer.source_root = tmp_path / "release"
+    source = installer.source_root / "vpn_ui"
+    shutil.copytree(REPO / "vpn_ui", source)
+    (source / "rogue.py").write_text("raise RuntimeError()")
+    config_before = box.paths.config_file.read_bytes()
+    installer._code()
+    target = box.paths.lib_dir / "xgw"
+    installed = target / "_desktop/vpn_ui"
+    expected = set(gui_bundle.MANIFEST.read_text().splitlines())
+    assert {p.relative_to(installed).as_posix() for p in installed.rglob("*") if p.is_file()
+            } == expected
+    assert (installed / "assets/LICENSE.txt").is_file()
+    assert (target / "gui/app.py").is_file()
+    previous = (installed / "qt.py").read_bytes()
+    (source / "qt.py").unlink()
+    with pytest.raises(OSError, match=r"qt\.py"):
+        installer._code()
+    (source / "qt.py").symlink_to(REPO / "vpn_ui/qt.py")
+    with pytest.raises(OSError, match=r"qt\.py"):
+        installer._code()
+    assert (installed / "qt.py").read_bytes() == previous
+    assert not (box.paths.lib_dir / "xgw.new").exists()
+    (source / "qt.py").unlink()
+    (source / "qt.py").write_bytes(previous + b"\n# updated\n")
+
+    replace = os.replace
+
+    def fail_activation(src, dst):
+        if src == box.paths.lib_dir / "xgw.new":
+            raise OSError("activation failed")
+        replace(src, dst)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_activation)
+        with pytest.raises(OSError, match="activation failed"):
+            installer._code()
+    assert (installed / "qt.py").read_bytes() == previous
+    installer._code()
+    assert (installed / "qt.py").read_bytes() == (source / "qt.py").read_bytes()
+    assert box.paths.config_file.read_bytes() == config_before
 
 
 class Box:

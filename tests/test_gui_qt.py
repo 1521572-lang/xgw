@@ -335,6 +335,24 @@ def test_second_start_raises_the_first_window(qapp):
     assert not gui_app.SingleInstance(name + "-none").notify_running()
 
 
+def test_launcher_default_and_persistent_builtin_rollback(tmp_path, monkeypatch, qapp):
+    from vpn_ui import main_xgw
+    from xgw.cli import main
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(main_xgw, "main", lambda argv: 17)
+    monkeypatch.setattr(gui_app.SingleInstance, "notify_desktop", lambda self: True)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    assert main(["gui"]) == 17
+    assert main(["gui", "--builtin"]) == 0
+    assert main(["gui"]) == 17
+    assert main(["gui", "--set-default", "builtin"]) == 0
+    assert main(["gui"]) == 0
+    assert main(["gui", "--set-default", "proton"]) == 0
+    assert main(["gui"]) == 17
+
+
 def test_new_version_replaces_the_open_window_of_the_old_one(qapp):
     name = f"xgw-gui-test-swap-{os.getpid()}"
     raised, replaced = [], []
@@ -347,6 +365,10 @@ def test_new_version_replaces_the_open_window_of_the_old_one(qapp):
     fresh = gui_app.SingleInstance(name, "new")
     assert fresh.listen(lambda: None)
     fresh.server.close()
+    legacy = gui_app.SingleInstance(name + "-proton", "old-proton")
+    assert legacy.listen(lambda: None, lambda: replaced.append(2))
+    assert not fresh.notify_desktop()
+    assert replaced == [1, 2] and not legacy.server.isListening()
     assert len(gui_app.code_stamp()) == 16
 
 

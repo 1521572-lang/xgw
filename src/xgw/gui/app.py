@@ -71,6 +71,14 @@ class SingleInstance:
         self.handlers: list = []
         self.replace_handlers: list = []
 
+    def notify_desktop(self) -> bool:
+        """Установленный ранее Proton-комплект использовал отдельный сокет."""
+        legacy = SingleInstance(self.name + "-proton", "xgw-unified")
+        if legacy.notify_running():
+            print("Закройте окно предыдущей установки XGW и повторите запуск.", file=sys.stderr)
+            return True
+        return self.notify_running()
+
     def notify_running(self) -> bool:
         """True — окно уже открыто (и ему сказано выйти вперёд). False — окна нет или окно
         прежней версии закрылось ради этого запуска: можно открывать своё."""
@@ -162,10 +170,22 @@ def _watch_exit(main_window, app) -> None:
     main_window.closed.connect(closed)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, builtin: bool = False,
+         set_default: str | None = None) -> int:
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         print("окно XGW запускается от имени пользователя, не от root: xgw gui", file=sys.stderr)
         return 2
+    from ..paths import atomic_write_text
+
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    preference = config / "xgw" / "gui-backend"
+    if set_default is not None:
+        try:
+            atomic_write_text(preference, set_default + "\n", mode=0o600)
+        except OSError as exc:
+            print(f"Не удалось сохранить выбор окна: {exc}", file=sys.stderr)
+            return 2
+        return 0
     try:
         from PyQt6.QtWidgets import QApplication
     except ImportError:
@@ -174,6 +194,25 @@ def main(argv: list[str] | None = None) -> int:
 
         desktop.notify(None, NO_QT)
         return 2
+    if not builtin:
+        with contextlib.suppress(OSError):
+            builtin = preference.read_bytes().strip() == b"builtin"
+    if not builtin:
+        from . import bundle
+
+        root = bundle.import_root()
+        if root is not None:
+            sys.path.insert(0, str(root))
+        try:
+            from PyQt6 import QtSvg  # noqa: F401
+
+            from vpn_ui.main_xgw import main as proton_main
+
+            return proton_main(argv or [])
+        except ImportError as exc:
+            print(f"Окно Proton недоступно ({exc}). Проверьте комплект XGW и пакет "
+                  "python3-pyqt6.qtsvg. Запасное окно: xgw gui --builtin", file=sys.stderr)
+            return 2
     from PyQt6.QtGui import QGuiApplication
 
     from .. import trayapp
@@ -185,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationDisplayName("XGW")
     QGuiApplication.setDesktopFileName("xgw-panel")  # ярлык «XGW»: его значок на панели задач
     single = SingleInstance(server_name(), code_stamp())
-    if single.notify_running():
+    if single.notify_desktop():
         return 0
     theme.apply(app, "light")
     from PyQt6 import QtCore, QtGui

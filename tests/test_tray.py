@@ -348,8 +348,12 @@ def test_install_sets_up_the_tray_for_the_person_and_uninstall_removes_it(box, t
     monkeypatch.setattr(install.pwd, "getpwuid", lambda uid: types.SimpleNamespace(
         pw_dir=str(home), pw_gid=os.getgid()))
     box.has_qt = False
+    box.system.packages.add(tray.QT_PACKAGE)
     assert box.install() == 0, box.text()
     assert "python3-pyqt6" in box.system.packages
+    assert "python3-pyqt6.qtsvg" in box.system.packages
+    added = json.loads(box.paths.journal_file.read_text())["packages"]
+    assert tray.QT_PACKAGE not in added and "python3-pyqt6.qtsvg" in added
     autostart = box.paths.root / tray.AUTOSTART
     text = autostart.read_text(encoding="utf-8")
     assert f"Exec={box.paths.launcher} tray --replace\n" in text

@@ -30,9 +30,10 @@ from .apply.singbox import SingboxService
 from .config import SINGBOX_VERSION, XRAY_VERSION, Config, retire_obsolete
 from .generator import singbox as singboxing
 from .generator.builder import BALANCER_TAG
+from .gui import bundle as gui_bundle
 from .net import cmd, dnsmasq, lan, nm, sleep, sysctl, ufw
 from .net.capture import Capture, CaptureError
-from .paths import Paths, atomic_write_json, atomic_write_text
+from .paths import LockTimeout, Paths, atomic_write_json, atomic_write_text, file_lock
 from .sbcore import binary as sbbinary
 from .watch import panel, panel_status_runtime, status_page
 from .watch.status import join_ru
@@ -277,8 +278,9 @@ class _RestartOnReload(SingboxService):
 
 
 def _has_qt() -> bool:
-    """Есть ли у системного Python графический фреймворк значка (PyQt6 или PyQt5)."""
-    return any(importlib.util.find_spec(name) is not None for name in ("PyQt6", "PyQt5"))
+    """Готовы ли модули системного Python для окна и трея XGW."""
+    return (importlib.util.find_spec("PyQt6") is not None
+            and importlib.util.find_spec("PyQt6.QtSvg") is not None)
 
 
 def _lock_down(directory: Path) -> None:
@@ -813,17 +815,40 @@ class Installer:
         raise InstallError(f"{name}: нужна отдельная системная учётная запись без входа")
 
     def _code(self) -> None:
+        try:
+            with file_lock(self.paths.opt / ".install-code.lock", mode=0o600):
+                self._install_code()
+        except LockTimeout as exc:
+            raise InstallError(str(exc)) from exc
+
+    def _install_code(self) -> None:
         package = Path(__file__).resolve().parent
         target = self.paths.lib_dir / "xgw"
         if package != target.resolve():
             staging = self.paths.lib_dir / "xgw.new"
-            shutil.rmtree(staging, ignore_errors=True)
-            shutil.copytree(package, staging, ignore=shutil.ignore_patterns("__pycache__"))
             old = self.paths.lib_dir / "xgw.old"
+            # Recover a previous installation interrupted between the two renames.
+            if old.exists() and not target.exists():
+                os.replace(old, target)
+            shutil.rmtree(staging, ignore_errors=True)
+            exclude = shutil.ignore_patterns("__pycache__", "_desktop")
+            try:
+                shutil.copytree(package, staging, ignore=exclude)
+                gui_bundle.copy_to_stage(self.source_root / "vpn_ui",
+                                         staging / "_desktop" / "vpn_ui")
+                _lock_down(staging)
+            except OSError:
+                shutil.rmtree(staging, ignore_errors=True)
+                raise
             shutil.rmtree(old, ignore_errors=True)
             if target.exists():
                 os.replace(target, old)
-            os.replace(staging, target)
+            try:
+                os.replace(staging, target)
+            except OSError:
+                if old.exists():
+                    os.replace(old, target)
+                raise
             shutil.rmtree(old, ignore_errors=True)
             for name in ("packaging", "config.example.toml"):
                 source = self.source_root / name
@@ -1415,22 +1440,28 @@ class Installer:
         Значок — удобство: что-то не вышло — предупреждение, установка идёт дальше.
         tray.enabled = false — автозапуск убирается."""
         autostart = self.paths.root / tray.AUTOSTART
+        if self.cfg.panel.enabled and not self.has_qt():
+            packages = [tray.QT_PACKAGE, "python3-pyqt6.qtsvg"]
+            missing = [pkg for pkg in packages
+                       if self.runner(["dpkg-query", "-W", "-f=${Status}", pkg],
+                                      check=False).strip() != "install ok installed"]
+            apt = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y",
+                   "--no-install-recommends", *packages]
+            try:
+                self.runner(apt, timeout=600.0)
+            except cmd.CommandError as exc:
+                self._warn(f"значок в трее не поставлен: зависимости окна и трея "
+                           f"{', '.join(packages)} ({exc})")
+                if self.cfg.tray.enabled:
+                    return
+            else:
+                self.journal.extend("packages", missing)
+                self._step(f"пакеты для окна и трея: {', '.join(packages)}")
         if not (self.cfg.tray.enabled and self.cfg.panel.enabled):
             if autostart.exists():
                 autostart.unlink()
                 self._step("значок в трее выключен (tray.enabled = false) — автозапуск убран")
             return
-        if not self.has_qt():
-            apt = ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y",
-                   "--no-install-recommends", tray.QT_PACKAGE]
-            try:
-                self.runner(apt, timeout=600.0)
-            except cmd.CommandError as exc:
-                self._warn(f"значок в трее не поставлен: пакет {tray.QT_PACKAGE} не "
-                           f"установился ({exc}); панель работает и без него")
-                return
-            self.journal.extend("packages", [tray.QT_PACKAGE])
-            self._step(f"пакеты: {tray.QT_PACKAGE} (значок в трее)")
         self.journal.setdefault("tray_autostart_dir", not autostart.parent.exists())
         autostart.parent.mkdir(parents=True, exist_ok=True)
         icon = self.paths.lib_dir / "xgw" / "ui" / "icon.svg"

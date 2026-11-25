@@ -247,9 +247,13 @@ def main(argv: list[str] | None = None) -> int:
         "--window", metavar="АДРЕС", default=None,
         help="открыть окно XGW, а если оно не запустится — панель по адресу (ярлык «XGW»)",
     )
-    subparsers.add_parser(
+    gui_parser = subparsers.add_parser(
         "gui", help="окно XGW на рабочем столе (Ubuntu 24.04, PyQt6) — от имени пользователя",
     )
+    gui_choice = gui_parser.add_mutually_exclusive_group()
+    gui_choice.add_argument("--builtin", action="store_true", help="открыть встроенное окно")
+    gui_choice.add_argument("--set-default", choices=("builtin", "proton"),
+                            help="сохранить окно для следующих запусков из CLI и трея")
 
     args = parser.parse_args(argv)
     if args.command == "tray":
@@ -265,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
         # демона на 127.0.0.1, вход — через pkexec (xgw panel --gui-login).
         from .gui import app as gui_app
 
-        return gui_app.main()
+        return gui_app.main(builtin=args.builtin, set_default=args.set_default)
     paths = Paths.from_env()
     if args.command == "pool" and args.pool_action == "agent":
         # Служба xgw-fp@<gen>: config.toml агенту не нужен — только задание демона.

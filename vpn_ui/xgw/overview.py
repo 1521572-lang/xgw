@@ -86,8 +86,11 @@ def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
             ready = Status("Обработчик не подтверждён", "", "warn")
         elif zapret.get("state") == "active":
             ready = Status("Обработчик готов · доступность сайтов проверяется отдельно", "", "ok")
-        return Overview(status, ready.tone, "Домашний адрес · без VPN", ready.text)
-    if (busy or zapret.get("mode") == "standalone" or capture.get("mode") != "on"
+        return Overview("zapret2 без VPN", ready.tone, "Домашний адрес · без VPN", ready.text)
+    if zapret.get("mode") == "standalone":
+        return Overview("Маршрут Standalone не подтверждён", "warn",
+                        "Маршрут не подтверждён", zapret_status(state, False).detail)
+    if (busy or capture.get("mode") != "on"
             or capture.get("blocked") or capture.get("loaded") is False
             or capture.get("inbound_missing") or tone != "ok"):
         return Overview(status, tone, "Маршрут не подтверждён",

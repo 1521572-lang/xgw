@@ -15,27 +15,29 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         parser.error("окно запускается от пользователя графической сессии, не от root")
-    root = Path(__file__).resolve().parent.parent
-    sys.path[:0] = [str(root / "src"), str(root)]
     # Существующие функциональные страницы XGW и ApiClient написаны на PyQt6.
     # Смешивать PySide6 и PyQt6 в одном QApplication нельзя.
     os.environ["XGW_UI_QT"] = "PyQt6"
-    from vpn_ui.qt import QtCore, QtWidgets
+    from vpn_ui.qt import QtCore, QtGui, QtWidgets
     from vpn_ui.views.main_window import prepare_application
     from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge
 
     from vpn_ui.xgw.window import XgwWindow
+    from xgw import trayapp
     from xgw.gui import login, model
     from xgw.gui.app import SingleInstance, _watch_exit, code_stamp, server_name
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([sys.argv[0]])
     app.setApplicationName("XGW")
+    app.setApplicationDisplayName("XGW")
+    app.setDesktopFileName("xgw-panel")
+    app.setWindowIcon(trayapp.icon(QtGui, QtCore, "ok"))
     prepare_application(app)
     digest = hashlib.sha256(code_stamp().encode())
-    for path in sorted((root / "vpn_ui").rglob("*.py")):
+    for path in sorted(Path(__file__).resolve().parent.rglob("*.py")):
         digest.update(path.read_bytes())
-    single = SingleInstance(server_name() + "-proton", digest.hexdigest()[:16])
-    if single.notify_running():
+    single = SingleInstance(server_name(), digest.hexdigest()[:16])
+    if single.notify_desktop():
         return 0
     session_path = model.session_file()
     api = GuardedApiClient(model.load_session(session_path))
@@ -56,4 +58,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    root = Path(__file__).resolve().parents[1]
+    if (root / "src" / "xgw").is_dir():
+        sys.path[:0] = [str(root / "src"), str(root)]
+    elif not __package__:
+        sys.path.insert(0, str(root))
     raise SystemExit(main())
