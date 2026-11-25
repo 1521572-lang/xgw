@@ -99,13 +99,6 @@ def _ipv4(value: str) -> str:
     return value if _IPV4.fullmatch(value) else ""
 
 
-def _int(value: str) -> int:
-    try:
-        return int((value or "").strip())
-    except ValueError:
-        return 0
-
-
 # --- VPN Gate ---------------------------------------------------------------------------------
 
 
