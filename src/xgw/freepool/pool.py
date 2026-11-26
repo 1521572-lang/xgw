@@ -460,18 +460,7 @@ class FreePool:
         now = self.clock()
         state = self.store.candidates()
         variants = self.variants()
-        sources = []
-        for provider in self.cfg.free_pool.providers:
-            snap = self.store.snapshot(provider)
-            attempt = snap.get("last_attempt") or {}
-            sources.append({
-                "id": provider, "status": attempt.get("status") or "—",
-                "retrieved_at": snap.get("retrieved_at"), "attempted_at": attempt.get(
-                    "retrieved_at"), "detail": attempt.get("detail") or "",
-                "variants": len(snap.get("variants") or []),
-                "stale": bool(snap.get("retrieved_at"))
-                and now - float(snap["retrieved_at"]) > SOURCE_LEASE,
-            })
+        sources = source_rows(self.cfg, self.store, now)
         checked = [state[v.variant_id] for v in variants if v.variant_id in state]
         ready = [
             record for record in checked
@@ -543,6 +532,33 @@ class FreePool:
                    if isinstance(item, list) and now - float(item[0]) < DAY)
 
 
+def source_rows(cfg: Config, store: PoolStore, now: float) -> list[dict]:
+    """Последний принятый каталог и последняя попытка загрузки каждого источника."""
+    rows = []
+    for provider in cfg.free_pool.providers:
+        snap = store.snapshot(provider)
+        attempt = snap.get("last_attempt") or {}
+        rows.append({
+            "id": provider, "status": attempt.get("status") or "—",
+            "retrieved_at": snap.get("retrieved_at"), "attempted_at": attempt.get("retrieved_at"),
+            "detail": attempt.get("detail") or "",
+            "variants": len(snap.get("variants") or []),
+            "stale": bool(snap.get("retrieved_at"))
+            and now - float(snap["retrieved_at"]) > SOURCE_LEASE,
+        })
+    return rows
+
+
+def sources(cfg: Config, paths: Paths, now: float) -> dict:
+    """Инвентарь CLI без учётных данных, адресов и свободного текста источников."""
+    fields = ("id", "status", "retrieved_at", "attempted_at", "variants", "stale")
+    return {
+        "mode": cfg.free_pool.mode,
+        "sources": [{key: row[key] for key in fields}
+                    for row in source_rows(cfg, PoolStore(paths), now)],
+    }
+
+
 def server_rows(cfg: Config, paths: Paths, now: float, *,
                 store: PoolStore | None = None) -> list[dict]:
     """Серверы пула для панели — вкладка «Бесплатные серверы», как серверы подписок: по строке
@@ -595,10 +611,30 @@ POOL_SOURCES = {
 }
 POOL_STATUS = {
     "SUCCESS": "ок", "PARTIAL": "частично", "UNAVAILABLE": "недоступен",
+    "NOT_MODIFIED": "без изменений",
     "RATE_LIMITED": "просит реже", "SCHEMA_CHANGED": "формат изменился",
     "DISABLED": "выключен",
     "RESOURCE_LIMIT": "слишком большой ответ",
 }
+
+
+def render_sources(summary: dict, now: float) -> str:
+    """Статус последней загрузки и возраст принятого каталога в читаемом виде."""
+    lines = []
+    for source in summary.get("sources") or []:
+        when = source.get("retrieved_at")
+        age = f"список {int((now - float(when)) // 60)} мин назад" if when else "списка ещё нет"
+        extra = [age]
+        if source.get("variants"):
+            extra.append(f"вариантов {source['variants']}")
+        if source.get("stale"):
+            extra.append("список устарел")
+        if source.get("detail"):
+            extra.append(str(source["detail"]))
+        name = POOL_SOURCES.get(source.get("id"), source.get("id"))
+        status_text = POOL_STATUS.get(source.get("status"), source.get("status"))
+        lines.append(f"  {name}: {status_text} · " + " · ".join(extra))
+    return "\n".join(lines)
 
 
 def _quota_text(free_at: float) -> str:
@@ -649,19 +685,8 @@ def render(summary: dict, now: float) -> str:
     flow = summary.get("traffic")
     if isinstance(flow, dict):
         lines.append(trafficking.text(flow))
-    for source in summary.get("sources") or []:
-        when = source.get("retrieved_at")
-        age = f"список {int((now - float(when)) // 60)} мин назад" if when else "списка ещё нет"
-        extra = [age]
-        if source.get("variants"):
-            extra.append(f"вариантов {source['variants']}")
-        if source.get("stale"):
-            extra.append("список устарел")
-        if source.get("detail"):
-            extra.append(str(source["detail"]))
-        name = POOL_SOURCES.get(source.get("id"), source.get("id"))
-        status_text = POOL_STATUS.get(source.get("status"), source.get("status"))
-        lines.append(f"  {name}: {status_text} · " + " · ".join(extra))
+    if catalogs := render_sources(summary, now):
+        lines.append(catalogs)
     return "\n".join(lines)
 
 

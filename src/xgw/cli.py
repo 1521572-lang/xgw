@@ -183,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         "status", help="найдено, проверено, пригодно; как ответили источники",
     )
     pool_status.add_argument("--json", action="store_true", help="вывести JSON")
+    pool_sources = pool_sub.add_parser("sources", help="каталоги пула и результат их загрузки")
+    pool_sources.add_argument("--json", action="store_true", help="вывести JSON")
     pool_mode = pool_sub.add_parser(
         "mode", help="off — выключен, observe — наблюдение (трафик идёт через подписку), "
                      "on — весь дом через бесплатные серверы",
@@ -1208,8 +1210,18 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
             return _fail(f"дневник пула не прочитан: {exc} — нужен sudo")
         print(poolstats.text(rows))
         return 0
-    from .freepool import backend as backending
     from .freepool import pool as pooling
+
+    if args.pool_action == "sources":
+        now = time.time()
+        summary = pooling.sources(cfg, paths, now)
+        if args.json:
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+        else:
+            print(pooling.render_sources(summary, now) or "Источники бесплатного пула не заданы")
+        return 0
+
+    from .freepool import backend as backending
 
     # Сводка демона (её же показывает панель): только он знает, годится ли бэкенд туннелей.
     # Отчёт М2а: своя сводка CLI писала «проверка туннелем недоступна: ещё не проверялся» при
