@@ -28,7 +28,7 @@ def test_pause_and_resume_commands_preserve_mode_and_assignments(tmp_path, monke
     capsys.readouterr()
     assert cli.main(["pool", "status", "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == {
-        "mode": "observe", "background_paused": True, "refresh_pending": [],
+        "mode": "observe", "background_paused": True, "refresh_pending": [], "test_pending": False,
     }
     assert cli.main(["pool", "resume-background"]) == 0
     assert not PoolStore(paths).background_paused()

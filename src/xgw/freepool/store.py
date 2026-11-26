@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from dataclasses import asdict
 from pathlib import Path
@@ -27,6 +28,7 @@ from .providers import PROVIDERS
 KEEP_SNAPSHOTS = 3
 ACCEPTED = (Status.SUCCESS, Status.PARTIAL)
 KNOWN_BACKENDS = frozenset(str(item) for item in Backend)
+VARIANT_ID_RE = re.compile(r"[0-9a-f]{32}")
 
 
 def root(paths: Paths) -> Path:
@@ -114,6 +116,33 @@ class PoolStore:
                 requests.remove(provider)
             atomic_write_json(self.dir / "refresh-requests.json", {"sources": requests}, mode=0o600)
         return True
+
+    def test_request(self) -> str | None:
+        request = _read(self.dir / "test-request.json", strict=True)
+        if not request:
+            return None
+        variant_id = request.get("id")
+        if not isinstance(variant_id, str) or not VARIANT_ID_RE.fullmatch(variant_id):
+            raise ValueError("неверный запрос проверки кандидата")
+        return variant_id
+
+    def queue_test(self, variant_id: str) -> bool:
+        if not VARIANT_ID_RE.fullmatch(variant_id):
+            raise ValueError("ожидается полный id кандидата")
+        self._ensure()
+        with file_lock(self.dir / "test-request.lock", timeout=2, mode=0o600):
+            pending = self.test_request()
+            if pending == variant_id:
+                return False
+            if pending is not None:
+                raise ValueError("уже ожидает проверка другого кандидата")
+            atomic_write_json(self.dir / "test-request.json", {"id": variant_id}, mode=0o600)
+        return True
+
+    def finish_test(self, variant_id: str) -> None:
+        with file_lock(self.dir / "test-request.lock", timeout=2, mode=0o600):
+            if self.test_request() == variant_id:
+                atomic_write_json(self.dir / "test-request.json", {}, mode=0o600)
 
     # --- снимки ---------------------------------------------------------------------------
 

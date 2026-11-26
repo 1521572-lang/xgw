@@ -369,6 +369,35 @@ def request_pool_refresh(paths: Paths, cfg: config.Config, provider: str) -> Out
     return Outcome(0, f"{provider}: {text}")
 
 
+def request_pool_test(paths: Paths, cfg: config.Config, variant_id: str) -> Outcome:
+    """Поставить кандидата из включённого каталога в обычную очередь проверок."""
+    from .freepool.models import Access
+    from .freepool.store import VARIANT_ID_RE, PoolStore
+
+    variant_id = variant_id.lower()
+    if not VARIANT_ID_RE.fullmatch(variant_id):
+        return Outcome(2, "ожидается полный id кандидата из 32 шестнадцатеричных знаков")
+    if cfg.free_pool.mode == "off":
+        return Outcome(2, "сначала включите наблюдение за бесплатным пулом")
+    store = PoolStore(paths, strict_reads=True)
+    if store.background_paused():
+        return Outcome(2, "сначала возобновите фоновую работу бесплатного пула")
+    try:
+        found = any(
+            variant.access == Access.FREE and variant.variant_id == variant_id
+            for provider in cfg.free_pool.providers
+            for variant in store.variants(provider)
+        )
+        if not found:
+            return Outcome(2, "кандидат не найден среди бесплатных вариантов включённых источников")
+        added = store.queue_test(variant_id)
+    except (OSError, ValueError, LockTimeout) as exc:
+        return Outcome(1, f"запрос проверки не сохранён: {exc}")
+    text = ("проверка поставлена в очередь до разрешённого срока" if added
+            else "проверка уже ожидает своего срока")
+    return Outcome(0, text)
+
+
 HOUSE_BOOT_EVENT = ("бесплатный пул: весь дом снят после перезагрузки — трафик через подписку, "
                     "наблюдение продолжается; включить снова — кнопкой на вкладке")
 

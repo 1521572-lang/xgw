@@ -1987,6 +1987,15 @@ class Panel:
                 return outcome
             self.daemon.request_freepool_refresh()
             return actions.Outcome(0, "Опрашиваю источники бесплатных серверов через подписку…")
+        if name == "freepool/test":
+            if self.daemon is None:
+                return actions.Outcome(2, "демон ещё не готов к проверке кандидата")
+            if not isinstance(body.get("id"), str):
+                return actions.Outcome(2, "ожидается полный id кандидата")
+            outcome = actions.request_pool_test(self.paths, cfg, body["id"])
+            if outcome.ok:
+                self.daemon.poke.set()
+            return outcome
         if name == "freepool/background":
             if not isinstance(body.get("paused"), bool):
                 return actions.Outcome(2, "ожидается paused: true или false")

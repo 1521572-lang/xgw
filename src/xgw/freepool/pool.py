@@ -303,11 +303,27 @@ class FreePool:
     def _in_region(self, country: str) -> bool:
         return any(regions.allowed(country, region) for region in self.wanted_regions())
 
-    def next_checks(self, limit: int | None, *, tunnels: bool = False) -> list[Variant]:
+    def test_request(self) -> str | None:
+        try:
+            return self.store.test_request()
+        except (OSError, ValueError):
+            self.log.warning("бесплатный пул: запрос проверки кандидата не читается")
+            return None
+
+    def _finish_test(self, variant_id: str) -> None:
+        try:
+            self.store.finish_test(variant_id)
+        except (OSError, ValueError, LockTimeout):
+            self.log.warning("бесплатный пул: не удалось снять запрос проверки кандидата")
+
+    def next_checks(
+        self, limit: int | None, *, tunnels: bool = False, requested: str | None = None,
+    ) -> list[Variant]:
         """Кого проверить сейчас (None — всех по порядку). Первыми — серверы «pool», которые
         молчат у проб ядра (urgent): вне расписания, но не чаще URGENT_GAP. Затем, когда им пора,
         остальные серверы «pool» (members) и прежде пригодные (OK или SLOW в регионе): после сна
         или выключения шлюза допуск восстанавливается с них, а не с сотен непроверенных (М3).
+        Запрошенная проверка после действующих участников, с обычным сроком допуска в очередь.
         Затем прочие: с подсказкой нужного региона, ещё не проверенные и давно проверенные.
         Сервер SSTP, у которого проверяли только адрес (REACHABLE, без бэкенда), туннелем
         проверяется сразу, а не через 6 часов."""
@@ -315,8 +331,11 @@ class FreePool:
         state = self.store.candidates()
         members, urgent_ids = self.members, self.urgent
         ready: list[tuple[tuple, Variant]] = []
+        request_present = False
         for variant in self.variants():
             key = variant.variant_id
+            selected = key == requested
+            request_present |= selected
             record = state.get(key, {})
             checked = float(record.get("checked_at") or 0.0)
             if tunnels and variant.backend == Backend.SSTP \
@@ -329,10 +348,13 @@ class FreePool:
                 continue
             good = record.get("verdict") in ("OK", "SLOW") and self._in_region(
                 str(record.get("egress_country") or ""))
-            tier = 0 if urgent else 1 if _listed(key, members) else 2 if good else 3
+            tier = (0 if urgent else 1 if _listed(key, members) else
+                    2 if selected else 3 if good else 4)
             hint_ok = self._in_region(variant.country_hint)
             ready.append(((tier, not hint_ok, checked, variant.backend != Backend.XRAY, key),
                           variant))
+        if requested and not request_present:
+            self._finish_test(requested)
         ready.sort(key=lambda item: item[0])
         return [variant for _key, variant in ready[:limit]]
 
@@ -397,21 +419,24 @@ class FreePool:
         spent = self.spent_today()
         tunnels = not self.refresh_backend() and xray_bin is not None
         done = {"catalog": 0, "list": 0}
+        completed = 0
         tunnel_checks = 0
         # Все кандидаты по порядку: у источника исчерпан предел подключений — проверяются
         # следующие, а не только первые несколько.
-        for variant in self.next_checks(None, tunnels=tunnels):
+        requested = None if self.store.background_paused() else self.test_request()
+        for variant in self.next_checks(None, tunnels=tunnels, requested=requested):
             if all(done[kind] >= limits[kind] for kind in done):
                 break
             if cancel is not None and cancel.is_set():
                 break
-            member = _listed(variant.variant_id, self.members)
+            key = variant.variant_id
+            member = _listed(key, self.members)
             if not member and self.store.background_paused():
                 continue
             kind = "list" if variant.provider in providers.LIST_PROVIDERS else "catalog"
             if done[kind] >= limits[kind]:
                 continue
-            if kind == "catalog" and spent >= self._ceiling(variant.variant_id):
+            if kind == "catalog" and spent >= self._ceiling(key):
                 continue
             tunnel = False
             probe_cancel = cancel if member else _ExplorationCancel(self.store, cancel)
@@ -445,14 +470,17 @@ class FreePool:
             if probe_cancel is not None and probe_cancel.is_set():
                 outcome.verdict = "CANCELLED"
             self._record(variant, outcome, tunnel=tunnel)
+            done[kind] += 1
+            if kind == "catalog":
+                spent += outcome.bytes_used
             if outcome.verdict == "CANCELLED":
                 if cancel is not None and cancel.is_set():
                     break
                 continue
-            done[kind] += 1
-            if kind == "catalog":
-                spent += outcome.bytes_used
-        return sum(done.values())
+            if key == requested and not self.store.background_paused():
+                self._finish_test(key)
+            completed += 1
+        return completed
 
     def _ceiling(self, key: str) -> float:
         """Сколько байт проверок каталогов за сутки можно истратить к проверке этого варианта
@@ -575,6 +603,7 @@ class FreePool:
             "computed_at": now,
             "background_paused": self.store.background_paused(),
             "refresh_pending": list(self.refresh_requests()),
+            "test_pending": self.test_request() is not None,
             "tunnel_backend": self.backend_problem,
             "tunnel_attempts": len(tunnels),
             "tunnels_up": len([item for item in tunnels if item[2]]),
@@ -741,6 +770,8 @@ def render(summary: dict, now: float) -> str:
         lines.append("Поиск и фоновые замеры приостановлены")
     if summary.get("refresh_pending"):
         lines.append("Ожидают опроса: " + ", ".join(summary["refresh_pending"]))
+    if summary.get("test_pending"):
+        lines.append("Проверка выбранного кандидата ожидает очереди")
     regions_text = ", ".join(f"{name} {count}" for name, count in sorted(
         (summary.get("by_region") or {}).items()))
     problem = summary.get("tunnel_backend") or ""

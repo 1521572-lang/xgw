@@ -189,6 +189,10 @@ def main(argv: list[str] | None = None) -> int:
     pool_sources.add_argument("--json", action="store_true", help="вывести JSON")
     pool_refresh = pool_sub.add_parser("refresh", help="запросить опрос одного источника")
     pool_refresh.add_argument("--source", choices=config.FREE_POOL_PROVIDERS, required=True)
+    pool_test = pool_sub.add_parser("test", help="поставить одну проверку кандидата в очередь")
+    pool_test.add_argument("variant_id", help="полный id варианта из каталога пула")
+    pool_test.add_argument("--bounded", action="store_true", required=True,
+                           help="использовать штатные сроки, слоты и бюджет проверок")
     pool_candidates = pool_sub.add_parser(
         "candidates", help="допуск новых участников по сохранённым проверкам",
     )
@@ -1215,11 +1219,13 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
             return _fail(outcome.text, outcome.code)
         print(outcome.text)
         return 0
-    if args.pool_action == "refresh":
+    if args.pool_action in ("refresh", "test"):
         problem = _system_root_problem(paths)
         if problem:
             return _fail(problem)
-        outcome = actions.request_pool_refresh(paths, cfg, args.source)
+        outcome = (actions.request_pool_refresh(paths, cfg, args.source)
+                   if args.pool_action == "refresh"
+                   else actions.request_pool_test(paths, cfg, args.variant_id))
         if not outcome.ok:
             return _fail(outcome.text, outcome.code)
         print(outcome.text)
@@ -1290,8 +1296,13 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         except (OSError, ValueError):
             pending = []
             logger.warning("очередь опроса бесплатного пула не читается")
+        try:
+            test_pending = store.test_request() is not None
+        except (OSError, ValueError):
+            test_pending = False
+            logger.warning("очередь проверки кандидата бесплатного пула не читается")
         summary = {**summary, "background_paused": store.background_paused(),
-                   "refresh_pending": pending}
+                   "refresh_pending": pending, "test_pending": test_pending}
     if getattr(args, "json", False):
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
