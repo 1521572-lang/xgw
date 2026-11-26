@@ -1005,6 +1005,11 @@ def test_free_pool_card_switches_observation(rig, user):
     assert user.act("freepool/mode", {"mode": "observe"})["ok"]
     assert rig.saved()["free_pool_mode"] == "observe"
     assert user.state()["free_pool"]["mode"] == "observe"
+    assert not user.act("freepool/select", {"region": "US"})["ok"]
+    assert user.act("freepool/select", {"region": "US", "policy": "strict"})["ok"]
+    assert rig.saved()["free_pool_selection"] == {"region": "US", "policy": "strict"}
+    assert user.act("freepool/select", {"reset": True})["ok"]
+    assert rig.saved()["free_pool_selection"] is None
     assert not user.act("freepool/background", {"paused": "true"})["ok"]
     assert user.act("freepool/background", {"paused": True})["ok"]
     assert not user.act("freepool/refresh", {})["ok"] and rig.daemon.asked == []

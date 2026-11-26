@@ -398,6 +398,45 @@ def request_pool_test(paths: Paths, cfg: config.Config, variant_id: str) -> Outc
     return Outcome(0, text)
 
 
+def set_pool_selection(
+    paths: Paths, config_path, region: str | None, policy: str | None,
+) -> Outcome:
+    """Сохранить регион и политику после проверки состава действующего пула."""
+    from . import managed
+    from .freepool import traffic as fptraffic
+
+    def preflight() -> None:
+        cfg, _warnings = config.load(config_path)
+        if cfg.free_pool.mode == "off" or not fptraffic.pool_active(cfg):
+            return
+        before = fptraffic.wanted_regions(cfg)
+        if region is None:
+            cfg, _warnings = config.load(config_path, ignore_pool_selection=True)
+        else:
+            assert policy is not None
+            cfg.free_pool.region, cfg.free_pool.region_policy = region, policy
+        if fptraffic.wanted_regions(cfg) == before:
+            return
+        applied = engine.read_json(paths.xray_config_file)
+        members = {info.fingerprint for info in builder.applied_pool(applied)}
+        if not fptraffic.admitted(cfg, paths, time.time(), members=members):
+            raise ValueError("в новом регионе нет допущенных выходов для действующего пула")
+
+    try:
+        changed = managed.set_free_pool_selection(
+            managed.path_for(config_path), region, policy, preflight=preflight,
+        )
+    except ValueError as exc:
+        return Outcome(2, str(exc))
+    except (managed.ManagedError, config.ConfigError, OSError) as exc:
+        return Outcome(1, f"регион бесплатного пула не записан: {exc}")
+    if not changed:
+        return Outcome(0, "региональная настройка бесплатного пула уже сохранена")
+    text = (f"Сохранён регион бесплатного пула {region} ({policy})" if region is not None
+            else "Возвращены регион и политика бесплатного пула из config.toml")
+    return Outcome(0, text + ". Демон применит настройки при пересборке")
+
+
 HOUSE_BOOT_EVENT = ("бесплатный пул: весь дом снят после перезагрузки — трафик через подписку, "
                     "наблюдение продолжается; включить снова — кнопкой на вкладке")
 

@@ -31,6 +31,8 @@ ASIA_M49 = frozenset((
 ASIA_EXTRA = frozenset(("TW",))  # явное расширение: в M49 Тайвань отдельно не указан
 ASIA = ASIA_M49 | ASIA_EXTRA
 GROUPS = {"EU": EU, "US": US, "ASIA": ASIA}
+REGIONS = (*GROUPS, "auto")
+POLICIES = ("strict", "preferred")
 NAMES = {"EU": "Евросоюз", "US": "США", "ASIA": "Азия"}
 VERSION = "eu27-2026 / un-m49 + TW"
 

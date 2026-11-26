@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import cost
 from . import managed as managed_file
 from .desync import schema as desync_schema
+from .freepool import regions as pool_regions
 
 
 class ConfigError(Exception):
@@ -161,7 +162,8 @@ class TrayConf:
 # (веха М2; до неё ведёт себя как observe). Подписка в любом режиме — несущий канал для
 # каталогов: сайты со списками доступны только через VPN.
 FREE_POOL_MODES = ("off", "observe", "on")
-FREE_POOL_REGIONS = ("EU", "US", "ASIA", "auto")
+FREE_POOL_REGIONS = pool_regions.REGIONS
+FREE_POOL_POLICIES = pool_regions.POLICIES
 # igareck и mahdibland — списки серверов на GitHub (28.10.2026, после отчёта вехи М2а).
 FREE_POOL_PROVIDERS = ("vpngate", "vpnbook", "igareck", "mahdibland")
 # Источники, убранные из пула: VPNJantit — 28.10.2026 по отчёту вехи М1 (учётку выдаёт форма
@@ -675,7 +677,7 @@ _SECTIONS = {
 }
 
 
-def load(path: Path | str) -> tuple[Config, list[str]]:
+def load(path: Path | str, *, ignore_pool_selection: bool = False) -> tuple[Config, list[str]]:
     path = Path(path)
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -709,7 +711,8 @@ def load(path: Path | str) -> tuple[Config, list[str]]:
     config = Config(**kwargs)  # type: ignore[arg-type]
     warnings.extend(_merge_managed(config, managed_file.path_for(path),
                                    legacy_zapret=data.get("zapret2", {}),
-                                   desync=data.get("desync")))
+                                   desync=data.get("desync"),
+                                   ignore_pool_selection=ignore_pool_selection))
     requested_zapret = asdict(config.zapret2)
     warnings.extend(_validate(config))
     if asdict(config.zapret2) != requested_zapret:
@@ -720,7 +723,7 @@ def load(path: Path | str) -> tuple[Config, list[str]]:
 
 
 def _merge_managed(cfg: Config, path: Path, *, legacy_zapret: dict | None = None,
-                   desync: dict | None = None) -> list[str]:
+                   desync: dict | None = None, ignore_pool_selection: bool = False) -> list[str]:
     """Дополняет конфиг тем, что добавлено из панели (panel.json рядом с config.toml)."""
     data, error = managed_file.load(path)
     # panel.json now contains routing policy. An unreadable file cannot safely fall back
@@ -761,6 +764,8 @@ def _merge_managed(cfg: Config, path: Path, *, legacy_zapret: dict | None = None
         cfg.routing.kernel_direct = cfg.managed.kernel_direct = data["kernel_direct"]
     if data["free_pool_mode"] is not None:
         cfg.free_pool.mode = cfg.managed.free_pool_mode = data["free_pool_mode"]
+    if (selection := data["free_pool_selection"]) is not None and not ignore_pool_selection:
+        cfg.free_pool.region, cfg.free_pool.region_policy = selection["region"], selection["policy"]
     cfg.managed.free_pool_pin = data["free_pool_pin"]
     cfg.managed.tailscale_serve = data["tailscale"]["serve"]
     cfg.managed.tailscale_funnel = data["tailscale"]["funnel"]
@@ -1084,7 +1089,7 @@ def _validate_free_pool(pool: FreePoolConf) -> list[str]:
     if pool.region not in FREE_POOL_REGIONS:
         warnings.append(f"free_pool.region={pool.region}: ожидается EU, US, ASIA или auto — EU")
         pool.region = defaults.region
-    if pool.region_policy not in ("strict", "preferred"):
+    if pool.region_policy not in FREE_POOL_POLICIES:
         warnings.append("free_pool.region_policy: ожидается strict или preferred — strict")
         pool.region_policy = defaults.region_policy
     bad = [item for item in pool.fallback_regions if item not in FREE_POOL_REGIONS[:3]]

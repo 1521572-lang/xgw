@@ -766,6 +766,11 @@ def render(summary: dict, now: float) -> str:
         str(summary.get("mode")), str(summary.get("mode")))
     lines = [f"Бесплатный пул: {mode}; регион {summary.get('region')} "
              f"({'строго' if summary.get('region_policy') == 'strict' else 'с запасными'})"]
+    selection = summary.get("selection")
+    if selection and (selection["region"], selection["policy"]) != (
+        summary.get("region"), summary.get("region_policy"),
+    ):
+        lines.append(f"Сохранён выбор {selection['region']} ({selection['policy']})")
     if summary.get("background_paused"):
         lines.append("Поиск и фоновые замеры приостановлены")
     if summary.get("refresh_pending"):

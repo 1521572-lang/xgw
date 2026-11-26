@@ -1996,6 +1996,19 @@ class Panel:
             if outcome.ok:
                 self.daemon.poke.set()
             return outcome
+        if name == "freepool/select":
+            if set(body) == {"reset"} and body["reset"] is True:
+                region = policy = None
+            elif set(body) == {"region", "policy"} and all(
+                isinstance(value, str) for value in body.values()
+            ):
+                region, policy = body["region"], body["policy"]
+            else:
+                return actions.Outcome(2, "ожидается пара region и policy или reset: true")
+            outcome = actions.set_pool_selection(self.paths, self.config_path, region, policy)
+            if outcome.ok:
+                self._wake()
+            return outcome
         if name == "freepool/background":
             if not isinstance(body.get("paused"), bool):
                 return actions.Outcome(2, "ожидается paused: true или false")

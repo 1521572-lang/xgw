@@ -1510,6 +1510,19 @@ def _second(daemon: Harness, change) -> Harness:
     return second
 
 
+@pytest.mark.parametrize("active", [False, True])
+def test_pool_region_reload_only_prioritizes_rebuild_when_pool_carries_traffic(daemon, active):
+    _started(daemon)
+    daemon.cfg.free_pool.mode = "observe"
+    if active:
+        daemon.cfg.managed.routes["192.168.50.20"] = "pool"
+    second = _second(daemon, lambda cfg: setattr(cfg.free_pool, "region", "US"))
+    try:
+        assert second._urgent_rebuild == ("бесплатный пул: смена региона" if active else "")
+    finally:
+        second.store.close()
+
+
 def test_disabled_server_leaves_the_core_without_asking_subscriptions_again(daemon):
     _started(daemon)
     from xgw.generator import builder

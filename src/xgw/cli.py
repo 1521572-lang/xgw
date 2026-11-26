@@ -193,6 +193,13 @@ def main(argv: list[str] | None = None) -> int:
     pool_test.add_argument("variant_id", help="полный id варианта из каталога пула")
     pool_test.add_argument("--bounded", action="store_true", required=True,
                            help="использовать штатные сроки, слоты и бюджет проверок")
+    pool_select = pool_sub.add_parser("select", help="выбрать регион бесплатного пула")
+    pool_selection = pool_select.add_mutually_exclusive_group(required=True)
+    pool_selection.add_argument("--region", choices=config.FREE_POOL_REGIONS)
+    pool_selection.add_argument("--reset", action="store_true",
+                                help="вернуть регион и политику из config.toml")
+    pool_select.add_argument("--policy", choices=config.FREE_POOL_POLICIES,
+                             help="политика региона, по умолчанию strict")
     pool_candidates = pool_sub.add_parser(
         "candidates", help="допуск новых участников по сохранённым проверкам",
     )
@@ -1230,6 +1237,19 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
             return _fail(outcome.text, outcome.code)
         print(outcome.text)
         return 0
+    if args.pool_action == "select":
+        problem = _system_root_problem(paths)
+        if problem:
+            return _fail(problem)
+        if args.reset and args.policy:
+            return _fail("--reset применяется без --policy", 2)
+        outcome = actions.set_pool_selection(
+            paths, args.config_path, args.region, None if args.reset else args.policy or "strict",
+        )
+        if not outcome.ok:
+            return _fail(outcome.text, outcome.code)
+        print(outcome.text)
+        return 0
     if args.pool_action == "pin":
         outcome = actions.set_pool_pin(paths, managed.path_for(args.config_path), cfg,
                                        args.server)
@@ -1303,6 +1323,7 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
             logger.warning("очередь проверки кандидата бесплатного пула не читается")
         summary = {**summary, "background_paused": store.background_paused(),
                    "refresh_pending": pending, "test_pending": test_pending}
+    summary["selection"] = {"region": cfg.free_pool.region, "policy": cfg.free_pool.region_policy}
     if getattr(args, "json", False):
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:

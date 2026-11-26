@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from . import fetch
 from . import priority as priority_levels
 from .desync import schema as desync_schema
+from .freepool import regions as pool_regions
 from .parsers.common import parse_links_text
 from .paths import LockTimeout, atomic_write_json, file_lock
 
@@ -102,7 +103,8 @@ def load(path: Path) -> tuple[dict, str]:
         "routes": [], "priority": {}, "sticky": None, "kernel_direct": None,
         "kernel_devices": [], "core": {},
         "tailscale": {"serve": "", "route": None, "funnel": "", "direct": []},
-        "free_pool_mode": None, "free_pool_pin": "", "hidden_subscriptions": [],
+        "free_pool_mode": None, "free_pool_pin": "", "free_pool_selection": None,
+        "hidden_subscriptions": [],
         "zapret2": {}, "desync": None,
     }
     try:
@@ -121,6 +123,14 @@ def load(path: Path) -> tuple[dict, str]:
             desync_schema.resolve(zapret, policy)
     except desync_schema.PolicyError as exc:
         return empty, str(exc)
+    selection = raw.get("free_pool_selection")
+    if selection is not None:
+        if not isinstance(selection, dict) or set(selection) != {"region", "policy"}:
+            return empty, "free_pool_selection: ожидается пара region и policy"
+        try:
+            selection = _pool_selection(selection["region"], selection["policy"])
+        except ValueError as exc:
+            return empty, str(exc)
     subscriptions = []
     for item in raw.get("subscriptions") or []:
         if not isinstance(item, dict):
@@ -167,6 +177,7 @@ def load(path: Path) -> tuple[dict, str]:
         # Бесплатный пул (docs/FREEPOOL-PLAN.md): режим из панели.
         "free_pool_mode": raw["free_pool_mode"]
         if raw.get("free_pool_mode") in FREE_POOL_MODES else None,
+        "free_pool_selection": selection,
         # Сервер пула, выбранный вручную на вкладке «Бесплатные серверы» (id варианта).
         "free_pool_pin": pool_pin
         if isinstance(pool_pin, str) and _VARIANT_RE.fullmatch(pool_pin) else "",
@@ -241,6 +252,37 @@ def set_free_pool_mode(path: Path, mode: str | None) -> bool:
         if data["free_pool_mode"] == mode:
             return False
         data["free_pool_mode"] = mode
+        return True
+
+    return _update(path, change)
+
+
+def _pool_selection(region: str, policy: str) -> dict[str, str]:
+    if region not in pool_regions.REGIONS or policy not in pool_regions.POLICIES:
+        raise ValueError(
+            "free_pool_selection: ожидаются регион EU, US, ASIA или auto "
+            "и политика strict или preferred"
+        )
+    return {"region": region, "policy": policy}
+
+
+def set_free_pool_selection(
+    path: Path, region: str | None, policy: str | None, *,
+    preflight: Callable[[], None],
+) -> bool:
+    """Сохранить пару или вернуть TOML. Предпроверка выполняется под блокировкой."""
+    if region is None and policy is None:
+        selected = None
+    elif region is None or policy is None:
+        raise ValueError("укажите регион и политику вместе")
+    else:
+        selected = _pool_selection(region, policy)
+
+    def change(data: dict) -> bool:
+        if data["free_pool_selection"] == selected:
+            return False
+        preflight()
+        data["free_pool_selection"] = selected
         return True
 
     return _update(path, change)

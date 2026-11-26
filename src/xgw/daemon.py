@@ -1332,6 +1332,9 @@ class Daemon:
             # для пула (burstObservatory) могут потребовать перезапуска Xray.
             self._urgent_rebuild = ("бесплатный пул: весь дом" if modes[1] == "on"
                                     else "бесплатный пул: режим подписок")
+        if (traffic.pool_active(self.cfg)
+                and traffic.wanted_regions(previous.cfg) != traffic.wanted_regions(self.cfg)):
+            self._urgent_rebuild = self._urgent_rebuild or "бесплатный пул: смена региона"
         if (previous.cfg.managed.free_pool_pin != self.cfg.managed.free_pool_pin
                 and traffic.pool_active(self.cfg)):
             # Сервер пула выбран вручную в панели — в состав «pool» он должен попасть сразу
