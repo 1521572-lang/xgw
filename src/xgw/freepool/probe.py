@@ -101,8 +101,10 @@ def _server_names(variant: Variant) -> list[str]:
     return [name.strip("[]").lower() for name in dict.fromkeys(names) if name]
 
 
-def server_hosts(variant: Variant, cfg: Config, mark: int | None, *,
-                 resolve: Resolver = fetch.resolve_domain) -> tuple[dict[str, list[str]], str]:
+def server_hosts(
+    variant: Variant, cfg: Config, mark: int | None, *,
+    resolve: Resolver = fetch.resolve_domain, cancel=None,
+) -> tuple[dict[str, list[str]], str]:
     """Закрепление адреса сервера: ({имя: [адреса IPv4]}, "") либо ({}, почему проверять
     нельзя). Адрес — только публичный IPv4 (fetch.is_bogon: не LAN, не loopback, не сеть
     операторов); имя — резолверами шлюза, только публичные ответы."""
@@ -111,6 +113,8 @@ def server_hosts(variant: Variant, cfg: Config, mark: int | None, *,
     if not names:
         return {}, "нет адреса сервера"
     for name in names:
+        if cancel is not None and cancel.is_set():
+            raise fetch.Cancelled
         try:
             ipaddress.ip_address(name)
         except ValueError:
@@ -120,10 +124,10 @@ def server_hosts(variant: Variant, cfg: Config, mark: int | None, *,
                 return {}, "адрес сервера — не публичный IPv4"
             continue
         try:
-            ips = resolve(name, cfg.dns.resolvers, mark=mark, public_only=True)
+            ips = resolve(name, cfg.dns.resolvers, mark=mark, public_only=True, cancel=cancel)
         except fetch.NoSuchDomain:
             return {}, "имени сервера нет в DNS"
-        except (fetch.ResolveError, fetch.Cancelled, OSError) as exc:
+        except (fetch.ResolveError, OSError) as exc:
             return {}, f"имя сервера не разрешилось: {type(exc).__name__}"
         ips = [ip for ip in ips if not fetch.is_bogon(ip)]
         if not ips:
@@ -132,11 +136,11 @@ def server_hosts(variant: Variant, cfg: Config, mark: int | None, *,
     return hosts, ""
 
 
-def _probe(port: int, password: str, cfg: Config) -> Outcome:
+def _probe(port: int, password: str, cfg: Config, *, cancel=None) -> Outcome:
     """Проба через http-inbound временного процесса: файл пробы, затем страна выхода."""
     scan: ScanResult = scan_node(
         _Port("pool", port), cfg,  # type: ignore[arg-type]
-        probe_pass=password, probe_user=shadow.SHADOW_USER, random_size=True,
+        probe_pass=password, probe_user=shadow.SHADOW_USER, random_size=True, cancel=cancel,
     )
     outcome = Outcome(
         scan.verdict, scan.seconds, scan.bytes_read, error=scan.error, stage="download",
@@ -146,10 +150,12 @@ def _probe(port: int, password: str, cfg: Config) -> Outcome:
         trace = checks.http_get_via_proxy(
             "127.0.0.1", port, cfg.probe.trace_url, timeout=10.0, keep_body=TRACE_BYTES,
             proxy_user=shadow.SHADOW_USER, proxy_pass=password,
-            user_agent=cfg.probe.user_agent,
+            user_agent=cfg.probe.user_agent, cancel=cancel,
         )
         outcome.bytes_used += trace.downloaded
-        if trace.ok:
+        if trace.kind == "cancelled":
+            outcome.verdict = "CANCELLED"
+        elif trace.ok:
             outcome.egress_country = checks.parse_trace(
                 trace.body.decode("utf-8", "replace")) or ""
     return outcome
@@ -157,11 +163,13 @@ def _probe(port: int, password: str, cfg: Config) -> Outcome:
 
 def _run_probe(argv_of: Callable[[Path], list[str]], config: dict, port: int, password: str,
                cfg: Config, run_dir: Path, spawn: Callable[..., subprocess.Popen],
-               what: str) -> Outcome:
+               what: str, *, cancel=None) -> Outcome:
     """Временный процесс с конфигом config (0600, во временном каталоге run_dir), проба через
     его порт port, остановка — всегда. Вывод процесса — в файл того же каталога: не
     запустился — в причину идёт его строка отказа без секретов (отчёт М2а.1: «Xray завершился
     с кодом 23» ×4, а почему — не узнать)."""
+    if cancel is not None and cancel.is_set():
+        return Outcome("CANCELLED")
     run_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="pool-", dir=run_dir) as directory:
         path = Path(directory) / "config.json"
@@ -176,13 +184,15 @@ def _run_probe(argv_of: Callable[[Path], list[str]], config: dict, port: int, pa
                 return Outcome("UNTESTED", error=f"{what} не запущен: {exc}", stage="core_start")
         try:
             try:
-                shadow._wait_port(port, time.monotonic() + START_WAIT, proc)
+                shadow._wait_port(port, time.monotonic() + START_WAIT, proc, cancel=cancel)
+            except fetch.Cancelled:
+                return Outcome("CANCELLED")
             except shadow.ShadowError as exc:
                 error = str(exc).replace("теневой Xray", what)
                 why = core_failure(log_path, config)
                 return Outcome("UNTESTED", error=f"{error}: {why}" if why else error,
                                stage="core_start")
-            return _probe(port, password, cfg)
+            return _probe(port, password, cfg, cancel=cancel)
         finally:
             proc.terminate()
             try:
@@ -208,7 +218,7 @@ def core_failure(log_path: Path, config: dict) -> str:
 def check_xray(
     variant: Variant, cfg: Config, xray_bin: Path, run_dir: Path,
     spawn: Callable[..., subprocess.Popen] = subprocess.Popen, *,
-    hosts: dict[str, list[str]] | None = None,
+    hosts: dict[str, list[str]] | None = None, cancel=None,
 ) -> Outcome:
     """Проба сервера Xray отдельным процессом: файл пробы, затем страна выхода. hosts —
     закреплённые адреса сервера (server_hosts) в dns.hosts, как в основном конфиге."""
@@ -230,7 +240,7 @@ def check_xray(
     if hosts:
         config["dns"] = {"hosts": hosts, "queryStrategy": "UseIPv4"}
     return _run_probe(lambda path: [str(xray_bin), "run", "-c", str(path)], config, port,
-                      password, cfg, run_dir, spawn, "Xray")
+                      password, cfg, run_dir, spawn, "Xray", cancel=cancel)
 
 
 def singbox_config(variant: Variant, cfg: Config, port: int, password: str,
@@ -268,7 +278,7 @@ def singbox_config(variant: Variant, cfg: Config, port: int, password: str,
 def check_singbox(
     variant: Variant, cfg: Config, singbox_bin: Path, run_dir: Path,
     spawn: Callable[..., subprocess.Popen] = subprocess.Popen, *,
-    hosts: dict[str, list[str]] | None = None,
+    hosts: dict[str, list[str]] | None = None, cancel=None,
 ) -> Outcome:
     """Проба сервера, которого умеет только sing-box (Hysteria2, TUIC, AnyTLS), отдельным
     процессом sing-box; дальше — как у Xray."""
@@ -278,7 +288,7 @@ def check_singbox(
     if config is None:
         return Outcome("UNTESTED", error="WireGuard — не проверяется", stage="core_config")
     return _run_probe(lambda path: [str(singbox_bin), "run", "-c", str(path)], config, port,
-                      password, cfg, run_dir, spawn, "sing-box")
+                      password, cfg, run_dir, spawn, "sing-box", cancel=cancel)
 
 
 def check_tunnel_reach(
@@ -357,7 +367,7 @@ def check_tunnel(
             "users": [{"user": agenting.SOCKS_USER_NAME, "pass": lease.socks_pass}],
         }]}}
         outcome = check_xray(replace(variant, outbound=outbound), cfg, xray_bin, run_dir,
-                             spawn=spawn)
+                             spawn=spawn, cancel=cancel)
         outcome.bytes_used = max(outcome.bytes_used, runtime.counters(lease))
         outcome.connect_seconds = connected
         outcome.tunnel_up = True

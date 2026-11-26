@@ -826,7 +826,8 @@ def test_pool_rules_exist_only_with_the_pool_and_go_first(lan_if, capture):
     assert "type ipv4_addr . inet_proto . inet_service" in text
     assert f"elements = {{ {element} }}" in text
     assert _forward_rules(text)[:2] == [
-        'iifname "fpv*" ip daddr . meta l4proto . th dport @fp_peers counter accept',
+        'iifname "fpv*" ip daddr . meta l4proto . th dport @fp_peers counter '
+        'ct mark set ct mark or 0x20000000 accept',
         'iifname "fpv*" counter drop',
     ]
     assert 'ip saddr 10.250.0.0/16 oifname != "fpv*" counter masquerade' in text
@@ -901,7 +902,7 @@ def test_sstp_server_is_checked_through_its_tunnel(tmp_path, monkeypatch):
     monkeypatch.setattr(pool_module.backending, "unavailable", lambda *args, **kwargs: "")
     seen: list[dict] = []
 
-    def check_xray(variant, cfg, xray_bin, run_dir, spawn=None):
+    def check_xray(variant, cfg, xray_bin, run_dir, spawn=None, *, cancel=None):
         seen.append(variant.outbound)
         return Outcome("OK", 0.6, 600_000, "DE")
 
@@ -1026,7 +1027,7 @@ def _tunnel_pool(tmp_path, monkeypatch, catalogs: dict, **values):
                                          retrieved_at=clock[0], complete_response=True))
     monkeypatch.setattr(pool_module.backending, "unavailable", lambda *args, **kwargs: "")
     monkeypatch.setattr(probe_module, "check_xray",
-                        lambda variant, cfg, xray_bin, run_dir, spawn=None:
+                        lambda variant, cfg, xray_bin, run_dir, **kwargs:
                         Outcome("OK", 0.6, 600_000, "DE"))
     return pool, runtime, clock
 

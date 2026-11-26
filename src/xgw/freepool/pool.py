@@ -359,7 +359,7 @@ class FreePool:
                 continue
             tunnel = False
             if variant.backend in (Backend.XRAY, Backend.SINGBOX):
-                proxied = self._check_proxy(variant, mark=mark, xray_bin=xray_bin)
+                proxied = self._check_proxy(variant, mark=mark, xray_bin=xray_bin, cancel=cancel)
                 if proxied is None:
                     continue
                 outcome = proxied
@@ -381,7 +381,11 @@ class FreePool:
                         run_dir=self.paths.run / "freepool", user=providers.VPNGATE_USER,
                         password=providers.VPNGATE_PASSWORD, lan=self._lan(), cancel=cancel,
                     )
+            if cancel is not None and cancel.is_set():
+                outcome.verdict = "CANCELLED"
             self._record(variant, outcome, tunnel=tunnel)
+            if outcome.verdict == "CANCELLED":
+                break
             done[kind] += 1
             if kind == "catalog":
                 spent += outcome.bytes_used
@@ -401,31 +405,41 @@ class FreePool:
         return megabytes * 1_048_576
 
     def _check_proxy(self, variant: Variant, *, mark: int | None,
-                     xray_bin: Path | None) -> probing.Outcome | None:
+                     xray_bin: Path | None, cancel=None) -> probing.Outcome | None:
         """Сервер Xray или sing-box временным процессом; адрес — только публичный
         (server_hosts). None — проверить сейчас нечем (нет Xray): вариант ждёт."""
         if variant.backend == Backend.XRAY and xray_bin is None:
             return None
-        hosts, why = probing.server_hosts(variant, self.cfg, mark, resolve=self.resolve)
+        try:
+            hosts, why = probing.server_hosts(
+                variant, self.cfg, mark, resolve=self.resolve, cancel=cancel,
+            )
+        except fetch.Cancelled:
+            return probing.Outcome("CANCELLED")
         if why:
             return probing.Outcome("UNTESTED", error=why[:160], stage="endpoint_validation")
         run = self.paths.run / "freepool"
         if variant.backend == Backend.XRAY:
             assert xray_bin is not None
-            return probing.check_xray(variant, self.cfg, xray_bin, run, hosts=hosts)
+            return probing.check_xray(variant, self.cfg, xray_bin, run, hosts=hosts, cancel=cancel)
         from ..generator import singbox
 
         singbox_bin = singbox.find_binary(paths=self.paths)
         if singbox_bin is None:
             return probing.Outcome("UNTESTED", error="нет sing-box (ставит xgw install)",
                                    stage="core_missing")
-        return probing.check_singbox(variant, self.cfg, singbox_bin, run, hosts=hosts)
+        return probing.check_singbox(
+            variant, self.cfg, singbox_bin, run, hosts=hosts, cancel=cancel,
+        )
 
     def _record(self, variant: Variant, outcome: probing.Outcome, *, tunnel: bool = False) -> None:
         """Итог проверки варианта. tunnel — это было подключение туннеля: оно идёт и в журнал
         туннелей за сутки (_tunnels), который, в отличие от итогов по вариантам, не теряет
         записи серверов, ушедших из списка VPN Gate (отчёт М2в.1: сводка показывала 2–3 попытки
-        при 18 настоящих)."""
+        при 18 настоящих). Отмена сохраняет учёт уже прочитанных байтов и прежнюю пригодность."""
+        cancelled = outcome.verdict == "CANCELLED"
+        if cancelled and not outcome.bytes_used:
+            return
         now = self.clock()
         state = self.store.candidates()
         # Трафик проверок серверов списков — отдельно: в бюджет суток он не входит.
@@ -436,6 +450,9 @@ class FreePool:
         if outcome.bytes_used:
             ledger["items"].append([now, outcome.bytes_used])
         state[key] = ledger
+        if cancelled:
+            self.store.save_candidates(state)
+            return
         if tunnel:
             state["_tunnels"] = {"items": [
                 *self._tunnels(state), [now, outcome.verdict, 1 if outcome.tunnel_up else 0]]}

@@ -27,6 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import fetch
 from ..config import Config
 from ..generator import builder
 from .scan import ScanResult, scan_node
@@ -68,8 +69,10 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def _wait_port(port: int, deadline: float, proc: subprocess.Popen) -> None:
+def _wait_port(port: int, deadline: float, proc: subprocess.Popen, *, cancel=None) -> None:
     while time.monotonic() < deadline:
+        if cancel is not None and cancel.is_set():
+            raise fetch.Cancelled
         if proc.poll() is not None:
             raise ShadowError(f"теневой Xray завершился с кодом {proc.returncode}")
         with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), 0.2):
