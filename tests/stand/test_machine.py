@@ -42,6 +42,8 @@ XRAY_BIN = str(Path(_XRAY_ENV).resolve()) if _XRAY_ENV else ""
 _SINGBOX_ENV = os.environ.get("XGW_SINGBOX_BIN", "")
 # sing-box (0.1.12) на «машине» необязателен: без него второе ядро выключено, как до 0.1.12.
 SINGBOX_BIN = str(Path(_SINGBOX_ENV).resolve()) if _SINGBOX_ENV else ""
+_RELEASE_ARCHIVE = os.environ.get("XGW_TEST_RELEASE_ARCHIVE")
+_PREVIOUS_SOURCE = os.environ.get("XGW_TEST_PREVIOUS_SOURCE")
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 PANEL_PORT = "8781"
@@ -880,6 +882,95 @@ def test_uninstall_returns_the_system_to_its_original_state(gw):
     assert "old-lan:yes" in box.sh("nmcli -t -f NAME,AUTOCONNECT connection show")
     # Шлюза больше нет: устройство за ним в интернет не выходит.
     assert _exit_ip(gw) == ""
+
+
+@pytest.mark.skipif(
+    not (_RELEASE_ARCHIVE and _PREVIOUS_SOURCE),
+    reason="нужны XGW_TEST_RELEASE_ARCHIVE и XGW_TEST_PREVIOUS_SOURCE",
+)
+def test_release_archive_install_upgrade_and_restore(gw):
+    """Проверяет опубликованный архив и возврат на прежний выпуск в отдельной системе."""
+    from xgw import zapret2_bundle
+    from xgw.install import UNIT_FILES
+
+    box = gw.box
+    etc = box.root / "etc/xgw"
+    config_file = etc / "config.toml"
+    panel_file = etc / "panel.json"
+    installed_code = box.root / "opt/xgw/lib/xgw"
+    installed_gui = installed_code / "_desktop/vpn_ui"
+    assert not installed_code.exists()
+    release = box.share / "archive"
+    previous = box.share / "previous"
+    with tarfile.open(Path(_RELEASE_ARCHIVE).resolve(), "r:gz") as archive:
+        archive.extractall(release, filter="data")
+    release /= "xgw"
+    previous_source = Path(_PREVIOUS_SOURCE).resolve()
+    for name in ("src", "packaging"):
+        shutil.copytree(previous_source / name, previous / name)
+    shutil.copyfile(previous_source / "config.example.toml", previous / "config.example.toml")
+
+    def install(source):
+        run = box.run("sh", str(source / "packaging/install.sh"), "--yes", check=False,
+                      timeout=300)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert _active(gw) == dict.fromkeys(UNITS, "active")
+        assert wait_for(lambda: _state(gw) == "HEALTHY", 90), _xgw(gw, "status").stdout
+        assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 30)
+
+    def check_release():
+        expected = (release / "src/xgw/gui/proton-files.txt").read_text().splitlines()
+        actual = sorted(p.relative_to(installed_gui).as_posix()
+                        for p in installed_gui.rglob("*")
+                        if p.is_file() and "__pycache__" not in p.parts)
+        assert actual == sorted(expected)
+        for name in expected:
+            assert (installed_gui / name).read_bytes() == (release / "vpn_ui" / name).read_bytes()
+        for name in UNIT_FILES:
+            assert (box.root / "etc/systemd/system" / name).read_bytes() == (
+                release / "packaging" / name
+            ).read_bytes()
+        zapret2_bundle.validate(box.root / "opt/xgw" / zapret2_bundle.RELATIVE)
+        assert _panel_state(gw)["zapret2"]["mode"] == "off"
+
+    def uninstall():
+        run = _xgw(gw, "uninstall", "--yes", timeout=300)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert not installed_code.exists()
+        assert _snapshot(box) == gw.before
+        assert _exit_ip(gw) == ""
+
+    etc.mkdir(exist_ok=True)
+    _put_config(gw)
+    panel_file.write_text('{"sticky": false}\n', encoding="utf-8")
+    panel_file.chmod(0o600)
+    settings = (config_file.read_bytes(), panel_file.read_bytes())
+
+    install(release)
+    check_release()
+    print("RELEASE_FRESH_OK", flush=True)
+    uninstall()
+    assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
+
+    _put_xray(box)
+    _put_singbox(box)
+    install(previous)
+    assert not installed_gui.exists()
+    install(release)
+    check_release()
+    assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
+    print("RELEASE_UPGRADE_OK", flush=True)
+
+    install(previous)
+    assert not installed_gui.exists()
+    assert (installed_code / "install.py").read_bytes() == (
+        previous / "src/xgw/install.py"
+    ).read_bytes()
+    assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
+    print("RELEASE_RESTORE_OK", flush=True)
+    uninstall()
+    assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
+    print("RELEASE_REMOVAL_OK", flush=True)
 
 
 def test_machine_only_mode_without_a_second_card(gw):
