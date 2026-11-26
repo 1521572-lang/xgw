@@ -43,7 +43,8 @@ from . import validate as checks
 BRIDGE_USER = "xgw"
 FRAGMENT_DELAY = "30ms"  # пауза между сегментами ClientHello (tls.fragment_fallback_delay)
 QUIC_TYPES = ("hysteria2", "hysteria", "tuic")
-_IN_TAG = re.compile(r"^sb-in-([0-9a-f]{8})-([dfm])$")
+# Генератор пишет полный отпечаток: у подписки 8 hex, у варианта FreePool 32.
+_IN_TAG = re.compile(r"sb-in-([0-9a-f]{8}|[0-9a-f]{32})-([dfm])")
 _USER = re.compile(rf"^{BRIDGE_USER}-([dfm])$")
 LOCAL = "127.0.0.1"
 
@@ -152,7 +153,7 @@ def bridge_ports(config: Mapping | None) -> dict[tuple[str, str], int]:
     for inbound in config.get("inbounds") or []:
         if not isinstance(inbound, Mapping):
             continue
-        match = _IN_TAG.match(str(inbound.get("tag") or ""))
+        match = _IN_TAG.fullmatch(str(inbound.get("tag") or ""))
         port = inbound.get("listen_port")
         if match and isinstance(port, int):
             result[(match.group(1), match.group(2))] = port

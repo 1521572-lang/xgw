@@ -254,8 +254,13 @@ def test_off_during_standalone_start_preserves_or_finishes_bridge_shutdown(
         stop_request.assert_not_called()
 
 
-def test_new_server_composition_gets_disjoint_bridges(gateway):
+@pytest.mark.parametrize("suffix", ["", "a" * 24], ids=["subscription", "freepool"])
+def test_new_server_composition_gets_disjoint_bridges(gateway, suffix):
     w = gateway
+    fingerprint = "aabb1122" + suffix
+    w.old["inbounds"][0]["tag"] = sb.tag_in(fingerprint, "d")
+    atomic_write_json(w.paths.singbox_config_file, w.old)
+    assert g.served(w.old) == {fingerprint: {"d"}}
     config, xray = copy.deepcopy(w.old), copy.deepcopy(w.xray)
     inbound = copy.deepcopy(config["inbounds"][0])
     inbound.update(tag="sb-in-bbcc2233-d", listen_port=22002)

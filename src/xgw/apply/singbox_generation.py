@@ -95,7 +95,7 @@ def served(config) -> dict[str, set[str]]:
     """Серверы, которые ведёт конфиг sing-box: отпечаток → буквы вариантов (теги sb-in-…)."""
     found: dict[str, set[str]] = {}
     for item in (config or {}).get("inbounds") or []:
-        match = sb._IN_TAG.match(str(item.get("tag") or "")) if isinstance(item, dict) else None
+        match = sb._IN_TAG.fullmatch(str(item.get("tag") or "")) if isinstance(item, dict) else None
         if match:
             found.setdefault(match.group(1), set()).add(match.group(2))
     return found
@@ -233,7 +233,7 @@ def bridge_check(core, config, routed, rank=None, usable=None):
     candidates = []
     extras = []
     for index, inbound in enumerate(config["inbounds"]):
-        match = sb._IN_TAG.match(str(inbound.get("tag") or ""))
+        match = sb._IN_TAG.fullmatch(str(inbound.get("tag") or ""))
         place = rank.get(match.group(1), UNKNOWN_RANK) if match else UNKNOWN_RANK
         if inbound["listen_port"] in wanted:
             candidates.append((place, index, inbound, False))

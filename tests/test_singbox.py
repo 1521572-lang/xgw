@@ -295,8 +295,15 @@ def _config(extra=None):
     return {**config, **(extra or {})}
 
 
-def test_bridge_measurement_context_requires_active_slot_and_matching_configs(core, monkeypatch):
+@pytest.mark.parametrize("pool_variant", [False, True], ids=["subscription", "freepool"])
+def test_bridge_measurement_context_requires_active_slot_and_matching_configs(
+    core, monkeypatch, pool_variant,
+):
     config = _config()
+    if pool_variant:
+        (node,) = _nodes(HY2)
+        node.fingerprint *= 4
+        config = singbox.build(Config(), [node], {}).config
     ports = singbox.bridge_ports(config)
     (fingerprint, letter), port = next(iter(ports.items()))
     slot_file = singbox_process.config_path(core.paths, "blue")

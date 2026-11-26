@@ -413,6 +413,47 @@ def test_assemble_puts_admitted_pool_servers_into_the_config(paths):
     assert assembly.pool_devices == [DEVICE]
 
 
+def test_assemble_reuses_the_bridge_port_for_a_full_freepool_id(paths):
+    from xgw.generator import singbox
+
+    catalog = providers.parse_link_list(providers.MAHDIBLAND, [(
+        "fixture", "hysteria2://test@198.51.100.22:443/?sni=example.test#DE",
+    )], now=NOW)
+    (variant,) = catalog.variants
+    assert len(variant.variant_id) == 32 and variant.singbox is not None
+    store = PoolStore(paths)
+    store.commit(catalog)
+    store.save_candidates({
+        variant.variant_id: {"checked_at": NOW, "verdict": "OK", "egress_country": "DE"},
+    })
+    raws, _meta, _warnings = parse_links_text(SUBSCRIPTION, "main")
+    inventory = engine.Inventory([raw_to_node(raw, "main") for raw in raws])
+    cfg = _cfg()
+
+    def assemble():
+        return engine.assemble(cfg, paths, inventory, mark=None, logger=LOG, xray_bin=None,
+                               check=False, singbox_ok=True)
+
+    first = assemble()
+    (info,) = first.result.pool
+    assert info.fingerprint == variant.variant_id
+    sb_config = first.singbox.config
+    key = (variant.variant_id, "d")
+    inbound = next(row for row in sb_config["inbounds"] if row["tag"] == singbox.tag_in(*key))
+    xray_config = first.result.config
+    outbound = next(row for row in xray_config["outbounds"] if row["tag"] == info.tag)
+    assert singbox.bridge_variant(outbound) == "d"
+    port = cfg.core.port_base + 100
+    inbound["listen_port"] = outbound["settings"]["servers"][0]["port"] = port
+    atomic_write_json(paths.singbox_config_file, sb_config)
+    atomic_write_json(paths.xray_config_file, xray_config)
+
+    rebuilt = assemble()
+    assert singbox.bridge_ports(rebuilt.singbox.config)[key] == port
+    after = next(row for row in rebuilt.result.config["outbounds"] if row["tag"] == info.tag)
+    assert after["settings"]["servers"][0]["port"] == port
+
+
 def test_panel_route_to_the_pool_and_turning_the_pool_off(paths, tmp_path):
     """В панели у устройства — «Бесплатные серверы»; выключить пул панель тогда не даёт
     (у устройства закрылись бы зарубежные сайты), команда выключает и говорит об этом."""
