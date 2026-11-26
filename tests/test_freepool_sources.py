@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from xgw import cli
+from xgw import actions, cli, fetch
 from xgw.config import Config
 from xgw.freepool import pool, providers, traffic
 from xgw.freepool import store as storage
@@ -183,3 +183,68 @@ def test_list_without_full_parser_coverage_cannot_confirm_absence(monkeypatch, i
         documents.append(("fixture-b", f"{link}\nvless://broken"))
     result = providers.parse_link_list("igareck", documents, now=100)
     assert result.status is Status.PARTIAL and result.variants and not result.complete_response
+
+
+def test_announced_credential_expiry_blocks_cached_and_applied_candidates(tmp_path, monkeypatch):
+    paths = Paths(tmp_path)
+    cfg = Config()
+    cfg.free_pool.mode = "observe"
+    cfg.free_pool.providers = ["igareck"]
+    clock = [1_800_000_000.0]
+    expiry = int(clock[0] + 100)
+    headers = {}
+    urls = providers.LIST_URLS["igareck"]
+    link = b"vless://c85694a2-d018-4f17-b86d-4a61b51bd438@198.51.100.10:443?security=tls&type=tcp"
+
+    def fetcher(url, **_):
+        value = headers.get(url, 0)
+        if value == 429:
+            return fetch.FetchResult(429, {}, b"", url)
+        return fetch.FetchResult(200, {"subscription-userinfo": f"expire={value}"}, link, url)
+
+    def worker_at_clock():
+        return pool.FreePool(
+            cfg, paths, clock=lambda: clock[0], fetcher=fetcher, sleep=lambda _: None,
+        )
+
+    def refresh(worker):
+        [result] = worker.refresh_due(via=None, mark=None, force=True)
+        return result
+
+    headers.update({urls[0]: expiry + 200, urls[1]: expiry})
+    worker = worker_at_clock()
+    assert refresh(worker).status == Status.SUCCESS
+    [variant] = worker.variants()
+    assert variant.credential_expires_at == expiry
+    key = variant.variant_id
+    good = pool.probing.Outcome("OK", 1.0, 600_000, "DE")
+    worker._record(variant, good)
+    assert traffic.admitted(cfg, paths, expiry - 1)
+    worker.store.queue_test(key)
+    clock[0] = float(expiry)
+    assert worker.next_checks(None, requested=key) == [] and worker.store.test_request() is None
+    assert traffic.admitted(cfg, paths, clock[0], members={key[:8]}) == []
+    assert traffic.candidate_report(cfg, paths, clock[0])["by_reason"] == {"credentials_expired": 1}
+    assert worker.summary()["ready"] == 0
+    assert "истёк" in traffic.pin_gone(cfg, paths, key, now=clock[0])
+    monkeypatch.setattr(actions.time, "time", lambda: clock[0])
+    assert actions.request_pool_test(paths, cfg, key).code == 2
+
+    worker = worker_at_clock()
+    clock[0] += 1
+    headers.update({urls[0]: expiry + 200, urls[1]: 429})
+    assert refresh(worker).status == Status.PARTIAL
+    assert worker.variants()[0].credential_expires_at == expiry
+    clock[0] += 1
+    headers.clear()
+    assert refresh(worker).status == Status.SUCCESS
+    assert worker.variants()[0].credential_expires_at == expiry
+    clock[0] += 1
+    headers.update({urls[0]: expiry + 200, urls[1]: expiry + 200})
+    assert refresh(worker).status == Status.SUCCESS
+    [renewed] = worker.variants()
+    assert renewed.variant_id == key and renewed.credential_expires_at == expiry + 200
+    assert traffic.candidate_report(cfg, paths, clock[0])["by_reason"] == {"credentials_recheck": 1}
+    assert worker.next_checks(None) == [renewed]
+    worker._record(renewed, good)
+    assert traffic.admitted(cfg, paths, clock[0])

@@ -65,6 +65,10 @@ class Variant:
     # Сервер для sing-box (parsers.common.SingboxSpec словарём: main, endpoint, extra) — у тех,
     # кого Xray не умеет.
     singbox: dict | None = None
+    credential_expires_at: int = 0  # явный срок из ответа источника, 0 — срок не объявлен
+
+    def credentials_expired(self, now: float) -> bool:
+        return 0 < self.credential_expires_at <= now
 
     @property
     def endpoint_id(self) -> str:

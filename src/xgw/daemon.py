@@ -5034,7 +5034,7 @@ class Daemon:
         убран (отчёт freepool-recovery, наблюдение 3: выбор держался на выбывшем, и каждая смена
         шла с «выбранный вручную не отвечает»). Старая проверка — не повод. True — снят."""
         try:
-            why = traffic.pin_gone(self.cfg, self.paths, pin)
+            why = traffic.pin_gone(self.cfg, self.paths, pin, now=self.wall())
         except (OSError, ValueError) as exc:
             self.log.error("бесплатный пул: выбранный вручную сервер не проверен: %s", exc)
             return False

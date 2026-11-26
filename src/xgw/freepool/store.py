@@ -19,7 +19,7 @@ import json
 import math
 import re
 import shutil
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from ..paths import Paths, atomic_write_json, file_lock
@@ -30,6 +30,7 @@ KEEP_SNAPSHOTS = 3
 ACCEPTED = (Status.SUCCESS, Status.PARTIAL)
 SOURCE_LEASE = 24 * 3600.0
 MAX_CARRIED_VARIANTS = max(MAX_LIST_VARIANTS, MAX_ROWS)
+MAX_CREDENTIAL_EXPIRIES = 2 * MAX_CARRIED_VARIANTS
 KNOWN_BACKENDS = frozenset(str(item) for item in Backend)
 VARIANT_ID_RE = re.compile(r"[0-9a-f]{32}")
 
@@ -64,6 +65,7 @@ def variant_from_dict(data: object) -> Variant | None:
     """Вариант из снимка; None — не разобрать или бэкенда больше нет (OpenVPN до М2в)."""
     if not isinstance(data, dict) or str(data.get("backend") or "") not in KNOWN_BACKENDS:
         return None
+    expiry = data.get("credential_expires_at", 0)
     try:
         return Variant(
             provider=data["provider"], backend=data["backend"], protocol=data["protocol"],
@@ -75,6 +77,7 @@ def variant_from_dict(data: object) -> Variant | None:
             outbound=data.get("outbound"), source_url=data.get("source_url", ""),
             extra=tuple(tuple(item) for item in data.get("extra", ())),
             singbox=data.get("singbox") if isinstance(data.get("singbox"), dict) else None,
+            credential_expires_at=expiry if type(expiry) is int and expiry > 0 else 0,
         )
     except (KeyError, TypeError, ValueError):
         return None
@@ -200,12 +203,15 @@ class PoolStore:
             else:
                 atomic_write_json(current, {"variants": [], "last_attempt": status}, mode=0o600)
             return False
+        variants, expiries = self._credential_history(result, previous)
         snapshot = {
             **status, "complete_response": result.complete_response,
             "authoritative": result.authoritative, "last_attempt": status,
-            "variants": [variant_to_dict(variant) for variant in result.variants],
+            "variants": [variant_to_dict(variant) for variant in variants],
             **self._absence_evidence(result, previous),
         }
+        if expiries:
+            snapshot["credential_expiries"] = expiries
         for generation in range(KEEP_SNAPSHOTS, 1, -1):
             older = self.snapshot_path(result.provider, generation - 1)
             if older.exists():
@@ -214,6 +220,28 @@ class PoolStore:
             atomic_write_json(self.snapshot_path(result.provider, 1), previous, mode=0o600)
         atomic_write_json(current, snapshot, mode=0o600)
         return True
+
+    def _credential_history(
+        self, result: ProviderResult, previous: dict,
+    ) -> tuple[list[Variant], dict[str, int]]:
+        """Срок привязан к ключу. Частичная публикация может только сократить прежний срок."""
+        dates = {key: int(stamp) for key, stamp in
+                 _variant_dates(previous, "credential_expiries").items()}
+        current = {}
+        variants = []
+        full = result.status == Status.SUCCESS and result.complete_response
+        for variant in result.variants:
+            key = variant.variant_id
+            old = dates.get(key, 0)
+            expiry = variant.credential_expires_at or old
+            if old and not full:
+                expiry = min(old, expiry)
+            if expiry:
+                current[key] = expiry
+            variants.append(replace(variant, credential_expires_at=expiry))
+        # Сначала сохраняем актуальные сроки, затем историю отсутствующих ключей.
+        dates = {**current, **{key: value for key, value in dates.items() if key not in current}}
+        return variants, dict(list(dates.items())[:MAX_CREDENTIAL_EXPIRIES])
 
     def _absence_evidence(self, result: ProviderResult, previous: dict) -> dict:
         """Два полных снимка разных опросов подтверждают снятие. Метки не содержат ссылок."""

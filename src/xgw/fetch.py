@@ -341,7 +341,7 @@ def parse_userinfo(header: str) -> dict[str, int]:
         if sep and key in ("upload", "download", "total", "expire"):
             try:
                 result[key] = int(float(value.strip()))
-            except ValueError:
+            except (ValueError, OverflowError):
                 continue
     return result
 

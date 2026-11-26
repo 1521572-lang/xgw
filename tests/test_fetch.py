@@ -57,6 +57,7 @@ def test_parse_userinfo():
     info = parse_userinfo("upload=1234; download=5678; total=100000; expire=1798761600")
     assert info == {"upload": 1234, "download": 5678, "total": 100000, "expire": 1798761600}
     assert parse_userinfo("garbage") == {}
+    assert parse_userinfo("upload=1; expire=inf") == {"upload": 1}
 
 
 # --- HTTP: локальный сервер с очередью ответов ---------------------------------

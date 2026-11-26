@@ -25,6 +25,7 @@ import random
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -161,34 +162,40 @@ class FreePool:
             raise PoolError("ответ больше 8 МиБ")
         return result
 
-    def _fetch_text(self, provider: str, url: str, via, mark) -> tuple[str | None, Status, str]:
+    def _fetch_text(
+        self, provider: str, url: str, via, mark,
+    ) -> tuple[str | None, Status, str, int]:
         try:
             result = self._get(provider, url, via, mark)
         except fetch.FetchError as exc:
-            return None, Status.UNAVAILABLE, masking.mask_text(str(exc))[:200]
+            return None, Status.UNAVAILABLE, masking.mask_text(str(exc))[:200], 0
         except PoolError as exc:
-            return None, Status.SCHEMA_CHANGED, str(exc)
+            return None, Status.SCHEMA_CHANGED, str(exc), 0
         if result.status == 429:
-            return None, Status.RATE_LIMITED, "429 — источник просит реже"
+            return None, Status.RATE_LIMITED, "429 — источник просит реже", 0
         if result.status != 200:
-            return None, Status.UNAVAILABLE, f"HTTP {result.status}"
-        return result.body.decode("utf-8", "replace"), Status.SUCCESS, ""
+            return None, Status.UNAVAILABLE, f"HTTP {result.status}", 0
+        userinfo = fetch.parse_userinfo(result.headers.get("subscription-userinfo", ""))
+        expiry = max(0, userinfo.get("expire", 0))
+        return result.body.decode("utf-8", "replace"), Status.SUCCESS, "", expiry
 
     def poll(self, provider: str, *, via, mark: int | None) -> ProviderResult:
         """Один опрос источника (без учёта расписания)."""
         now = self.clock()
-        if provider == providers.VPNGATE:
-            text, status, detail = self._fetch_text(provider, providers.VPNGATE_URL, via, mark)
-            if text is None:
-                return ProviderResult(provider, status, retrieved_at=now, detail=detail)
-            return providers.parse_vpngate(text, now=now)
-        if provider == providers.VPNBOOK:
+        if provider in (providers.VPNGATE, providers.VPNBOOK):
             # С вехи М2в — только ключи Outline (страница OpenVPN и её учётка не нужны).
-            text, status, detail = self._fetch_text(
-                provider, providers.VPNBOOK_OUTLINE_URL, via, mark)
+            gate = provider == providers.VPNGATE
+            url = providers.VPNGATE_URL if gate else providers.VPNBOOK_OUTLINE_URL
+            parse = providers.parse_vpngate if gate else providers.parse_vpnbook_outline
+            text, status, detail, expiry = self._fetch_text(provider, url, via, mark)
             if text is None:
                 return ProviderResult(provider, status, retrieved_at=now, detail=detail)
-            return providers.parse_vpnbook_outline(text, now=now)
+            result = parse(text, now=now)
+            if expiry:
+                result.variants = [
+                    replace(variant, credential_expires_at=expiry) for variant in result.variants
+                ]
+            return result
         if provider in providers.LIST_URLS:
             return self._poll_list(provider, via=via, mark=mark, now=now)
         return ProviderResult(provider, Status.DISABLED, retrieved_at=now)
@@ -198,18 +205,21 @@ class FreePool:
         один — PARTIAL, ни одного — итог первой ошибки (прежний снимок остаётся)."""
         documents: list[tuple[str, str]] = []
         problems: list[tuple[Status, str]] = []
+        expiries: dict[str, int] = {}
         for index, url in enumerate(providers.LIST_URLS[provider]):
             if index:
                 self.sleep(REQUEST_SPACING)
-            text, status, detail = self._fetch_text(provider, url, via, mark)
+            text, status, detail, expiry = self._fetch_text(provider, url, via, mark)
             if text is None:
                 problems.append((status, detail))
             else:
                 documents.append((url, text))
+                if expiry:
+                    expiries[url] = expiry
         if not documents:
             status, detail = problems[0]
             return ProviderResult(provider, status, retrieved_at=now, detail=detail)
-        result = providers.parse_link_list(provider, documents, now=now)
+        result = providers.parse_link_list(provider, documents, now=now, expiries=expiries)
         if problems and result.status is Status.SUCCESS:
             result.status = Status.PARTIAL
             result.complete_response = False
@@ -350,11 +360,14 @@ class FreePool:
         ready: list[tuple[tuple, Variant]] = []
         request_present = False
         for variant in self.variants():
+            if variant.credentials_expired(now):
+                continue
             key = variant.variant_id
             selected = key == requested
             request_present |= selected
             record = state.get(key, {})
-            checked = float(record.get("checked_at") or 0.0)
+            matches = trafficking.credentials_match(variant, record)
+            checked = float(record.get("checked_at") or 0.0) if matches else 0.0
             if tunnels and variant.backend == Backend.SSTP \
                     and record.get("verdict") == "REACHABLE":
                 checked = 0.0
@@ -362,14 +375,14 @@ class FreePool:
                 else CHECK_EVERY
             member = _listed(key, members)
             urgent = _listed(key, urgent_ids) and now - checked >= URGENT_GAP
-            recovery = _recovery(record, wanted)
+            recovery = _recovery(record, wanted) if matches else None
             if recovery:
                 due = max(recovery[1], checked + URGENT_GAP) if member else recovery[1]
                 if now < due:
                     continue
             elif not urgent and now - checked < every:
                 continue
-            good = record.get("verdict") in ("OK", "SLOW") and self._in_region(
+            good = matches and record.get("verdict") in ("OK", "SLOW") and self._in_region(
                 str(record.get("egress_country") or ""))
             tier = 0 if urgent else 1 if member else 2 if selected else 3 if good or recovery else 4
             hint_ok = self._in_region(variant.country_hint)
@@ -451,6 +464,8 @@ class FreePool:
                 break
             if cancel is not None and cancel.is_set():
                 break
+            if variant.credentials_expired(self.clock()):
+                continue
             key = variant.variant_id
             member = _listed(key, self.members)
             if not member and self.store.background_paused():
@@ -580,11 +595,14 @@ class FreePool:
             "stage": outcome.stage, "probe_kind": outcome.probe_kind,
             "probe_phase": outcome.probe_phase, "http_status": outcome.http_status,
         }
+        if variant.credential_expires_at:
+            record["credential_expires_at"] = variant.credential_expires_at
         if (variant.backend in (Backend.XRAY, Backend.SINGBOX) and outcome.stage == "download"
                 and outcome.verdict not in ("OK", "SLOW") and outcome.probe_kind in RECOVERY_KINDS
                 and outcome.http_status < 400):
             # Расписание проверок опирается на здоровье. Срок каталога проверяется при допуске.
-            previous = _recovery(old, self.wanted_regions())
+            previous = (_recovery(old, self.wanted_regions())
+                        if trafficking.credentials_match(variant, old) else None)
             if previous:
                 failures, _, country = previous
             elif not trafficking.refusal(
@@ -624,6 +642,8 @@ class FreePool:
         ready = [
             record for variant, fresh in entries
             if fresh and (record := state.get(variant.variant_id))
+            and not variant.credentials_expired(now)
+            and trafficking.credentials_match(variant, record)
             and record.get("verdict") in ("OK", "SLOW")
             and self._in_region(record.get("egress_country") or "")
         ]

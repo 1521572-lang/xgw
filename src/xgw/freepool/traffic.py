@@ -109,6 +109,8 @@ class Admission(StrEnum):
     CHECK_FAILED = "check_failed"
     STALE = "stale_check"
     CATALOG_STALE = "catalog_stale"
+    CREDENTIAL_EXPIRED = "credentials_expired"
+    CREDENTIAL_RECHECK = "credentials_recheck"
     EGRESS = "egress_unverified"
     REGION = "outside_region"
 
@@ -120,10 +122,16 @@ def _egress_country(record: object) -> str:
     return country if len(country) == 2 and country.isascii() and country.isalpha() else ""
 
 
+def credentials_match(variant: Variant, record: dict) -> bool:
+    return variant.credential_expires_at == record.get("credential_expires_at", 0)
+
+
 def _admission(
     variant: Variant, record: object, now: float, wanted: list[str], limit: float,
     *, catalog_allowed: bool,
 ) -> Admission:
+    if variant.credentials_expired(now):
+        return Admission.CREDENTIAL_EXPIRED
     if variant.backend not in (Backend.XRAY, Backend.SINGBOX):
         return Admission.BACKEND
     # Только адрес-литерал (публичный IPv4 — разбор списка): сервер добавляется в работающий
@@ -142,6 +150,8 @@ def _admission(
         return Admission.UNCHECKED
     if str(record.get("verdict") or "") not in ("OK", "SLOW"):
         return Admission.CHECK_FAILED
+    if not credentials_match(variant, record):
+        return Admission.CREDENTIAL_RECHECK
     if now - checked_at > limit:
         return Admission.STALE
     country = _egress_country(record)
@@ -163,6 +173,8 @@ ADMISSION_TEXT = {
     Admission.CHECK_FAILED: "последняя проверка не прошла",
     Admission.STALE: "ждёт новой проверки",
     Admission.CATALOG_STALE: "каталог устарел или его дата неизвестна",
+    Admission.CREDENTIAL_EXPIRED: "объявленный срок учётных данных истёк",
+    Admission.CREDENTIAL_RECHECK: "для нового срока учётных данных нужна проверка",
     Admission.EGRESS: "страна выхода не подтверждена",
     Admission.REGION: "выход вне выбранных регионов",
 }
@@ -326,7 +338,8 @@ def admitted(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None =
     return found
 
 
-def pin_gone(cfg: Config, paths: Paths, pin: str, *, store: PoolStore | None = None) -> str:
+def pin_gone(cfg: Config, paths: Paths, pin: str, *,
+             store: PoolStore | None = None, now: float | None = None) -> str:
     """Почему сервер пула, выбранный вручную (pin — id варианта), больше не допущен навсегда:
     его нет в списках источников, последняя проверка не прошла, выход вне региона; пусто — ещё
     допущен или его проверка лишь устарела (её освежит очередь). Как у подписки: сервер убран —
@@ -338,10 +351,13 @@ def pin_gone(cfg: Config, paths: Paths, pin: str, *, store: PoolStore | None = N
         if any(pin in store.withdrawn(provider) for provider in cfg.free_pool.providers):
             return "снятие подтверждено двумя полными каталогами"
         return "его больше нет в списках источников"
+    if now is not None and variant.credentials_expired(now):
+        return ADMISSION_TEXT[Admission.CREDENTIAL_EXPIRED]
     record = store.candidates().get(pin)
     checked = float(record.get("checked_at") or 0) if isinstance(record, dict) else 0.0
     # Временное истечение каталога или проверки не сбрасывает предпочтение пользователя.
-    return refusal(cfg, variant, record, checked, catalog_fresh=True)
+    why = refusal(cfg, variant, record, checked, catalog_fresh=True)
+    return "" if why == ADMISSION_TEXT[Admission.CREDENTIAL_RECHECK] else why
 
 
 def text(flow: dict) -> str:

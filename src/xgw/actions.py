@@ -383,13 +383,16 @@ def request_pool_test(paths: Paths, cfg: config.Config, variant_id: str) -> Outc
     if store.background_paused():
         return Outcome(2, "сначала возобновите фоновую работу бесплатного пула")
     try:
-        found = any(
-            variant.access == Access.FREE and variant.variant_id == variant_id
+        candidate = next((
+            variant
             for provider in cfg.free_pool.providers
             for variant in store.variants(provider)
-        )
-        if not found:
+            if variant.access == Access.FREE and variant.variant_id == variant_id
+        ), None)
+        if candidate is None:
             return Outcome(2, "кандидат не найден среди бесплатных вариантов включённых источников")
+        if candidate.credentials_expired(time.time()):
+            return Outcome(2, "объявленный срок учётных данных кандидата истёк")
         added = store.queue_test(variant_id)
     except (OSError, ValueError, LockTimeout) as exc:
         return Outcome(1, f"запрос проверки не сохранён: {exc}")

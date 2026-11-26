@@ -41,6 +41,7 @@ import json
 import re
 import unicodedata
 from collections import Counter
+from dataclasses import replace
 
 from .. import fetch, masking
 from .models import Access, Backend, ProviderResult, Status, Variant
@@ -401,16 +402,17 @@ def _list_variant(provider: str, raw, url: str) -> tuple[Variant | None, str]:
 
 
 def parse_link_list(provider: str, documents: list[tuple[str, str]], *, now: float,
-                    ) -> ProviderResult:
+                    expiries: dict[str, int] | None = None) -> ProviderResult:
     """Файлы списка (адрес, текст) → варианты Xray и sing-box. Ни одной ссылки —
     SCHEMA_CHANGED (прежний снимок остаётся): файл подменили или формат сменился."""
     from ..parsers.common import ParseError, parse_link
 
     result = ProviderResult(provider, Status.SCHEMA_CHANGED, retrieved_at=now)
     reasons: Counter[str] = Counter()
-    seen: set[str] = set()
+    seen: dict[str, int] = {}
     complete = True
     for url, text in documents:
+        expiry = (expiries or {}).get(url, 0)
         lines = _list_text(text).splitlines()
         if len(lines) > MAX_LIST_LINES:
             complete = False
@@ -442,15 +444,22 @@ def parse_link_list(provider: str, documents: list[tuple[str, str]], *, now: flo
                 reasons[why] += 1
                 continue
             has_usable_link = True
-            if variant.variant_id in seen:
+            key = variant.variant_id
+            if key in seen:
+                index = seen[key]
+                previous = result.variants[index]
+                known = previous.credential_expires_at
+                if expiry and (not known or expiry < known):
+                    result.variants[index] = replace(previous, credential_expires_at=expiry)
                 reasons["повтор"] += 1
                 continue
             if len(result.variants) >= MAX_LIST_VARIANTS:
                 complete = False
                 reasons[f"сверх {MAX_LIST_VARIANTS} серверов"] += 1
                 continue
-            seen.add(variant.variant_id)
-            result.variants.append(variant)
+            seen[key] = len(result.variants)
+            result.variants.append(replace(variant, credential_expires_at=expiry) if expiry
+                                   else variant)
         complete = complete and has_usable_link
     result.rejected = sum(reasons.values())
     result.rejections = dict(reasons.most_common(20))
