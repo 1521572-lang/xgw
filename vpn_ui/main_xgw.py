@@ -21,7 +21,6 @@ def main(argv=None):
     from vpn_ui.qt import QtCore, QtGui, QtWidgets
     from vpn_ui.views.main_window import prepare_application
     from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge
-
     from vpn_ui.xgw.window import XgwWindow
     from xgw import trayapp
     from xgw.gui import login, model
@@ -34,6 +33,8 @@ def main(argv=None):
     app.setWindowIcon(trayapp.icon(QtGui, QtCore, "ok"))
     prepare_application(app)
     digest = hashlib.sha256(code_stamp().encode())
+    if args.native_titlebar:
+        digest.update(b"native-titlebar")
     for path in sorted(Path(__file__).resolve().parent.rglob("*.py")):
         digest.update(path.read_bytes())
     single = SingleInstance(server_name(), digest.hexdigest()[:16])

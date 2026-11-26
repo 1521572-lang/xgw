@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     gui_choice = gui_parser.add_mutually_exclusive_group()
     gui_choice.add_argument("--builtin", action="store_true", help="открыть встроенное окно")
-    gui_choice.add_argument("--set-default", choices=("builtin", "proton"),
+    gui_choice.add_argument("--set-default", choices=("builtin", "proton", "proton-native"),
                             help="сохранить окно для следующих запусков из CLI и трея")
 
     args = parser.parse_args(argv)

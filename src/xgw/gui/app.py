@@ -194,10 +194,11 @@ def main(argv: list[str] | None = None, *, builtin: bool = False,
 
         desktop.notify(None, NO_QT)
         return 2
+    saved = b"builtin" if builtin else b"proton"
     if not builtin:
         with contextlib.suppress(OSError):
-            builtin = preference.read_bytes().strip() == b"builtin"
-    if not builtin:
+            saved = preference.read_bytes().strip()
+    if saved != b"builtin":
         from . import bundle
 
         root = bundle.import_root()
@@ -208,7 +209,10 @@ def main(argv: list[str] | None = None, *, builtin: bool = False,
 
             from vpn_ui.main_xgw import main as proton_main
 
-            return proton_main(argv or [])
+            args = list(argv or [])
+            if saved == b"proton-native":
+                args.append("--native-titlebar")
+            return proton_main(args)
         except ImportError as exc:
             print(f"Окно Proton недоступно ({exc}). Проверьте комплект XGW и пакет "
                   "python3-pyqt6.qtsvg. Запасное окно: xgw gui --builtin", file=sys.stderr)

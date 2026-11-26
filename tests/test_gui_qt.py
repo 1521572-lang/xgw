@@ -351,6 +351,14 @@ def test_launcher_default_and_persistent_builtin_rollback(tmp_path, monkeypatch,
     assert main(["gui"]) == 0
     assert main(["gui", "--set-default", "proton"]) == 0
     assert main(["gui"]) == 17
+    received = []
+    monkeypatch.setattr(main_xgw, "main", lambda argv: received.append(argv) or 17)
+    assert main(["gui", "--set-default", "proton-native"]) == 0
+    assert main(["gui"]) == 17
+    assert main(["gui", "--builtin"]) == 0
+    assert main(["gui", "--set-default", "proton"]) == 0
+    assert main(["gui"]) == 17
+    assert received == [["--native-titlebar"], []]
 
 
 def test_new_version_replaces_the_open_window_of_the_old_one(qapp):

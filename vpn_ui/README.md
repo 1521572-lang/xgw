@@ -12,6 +12,8 @@
 
 В системе запускайте `xgw gui` от пользователя графической сессии. Команда `xgw gui --builtin` открывает поддерживаемое встроенное окно для отката. Из корня checkout доступен и прямой запуск.
 
+Команда `xgw gui --set-default proton-native` выбирает Proton с системной рамкой для CLI и трея. После неё откройте окно повторно. Команда `xgw gui --set-default proton` возвращает оформление Proton с собственной рамкой.
+
 ```bash
 python3 vpn_ui/main_xgw.py --theme dark
 python3 vpn_ui/main_xgw.py --theme light --native-titlebar
