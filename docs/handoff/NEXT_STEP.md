@@ -1,6 +1,8 @@
-# Следующий шаг · полный идентификатор моста FreePool R39
+# Следующий шаг · публичный IPv4 WAN для FreePool R39
 
-Flash на ThinkCentre с Ubuntu 24.04 проверяет кандидат `ca36f53`. Повторить исходный loopback с 32 hex и контракты сборки и смены поколений. [ТЗ полного идентификатора](FREEPOOL-R39-BRIDGE-ID-2026-11-26.md) · [ROADMAP](../plans/ROADMAP.md)
+Flash на ThinkCentre с Ubuntu 24.04 проверяет кандидат `06e3f01`. Прогнать контракты смены публичного IPv4 и выполнить ограниченную маркированную пробу текущего WAN при доступной административной сессии. [ТЗ публичного WAN](FREEPOOL-R39-PUBLIC-WAN-2026-11-26.md) · [ROADMAP](../plans/ROADMAP.md)
+
+Кандидат `ca36f53` принят. Прошли 115 тестов и исходный 32-символьный loopback с Xray 26.11.9 и sing-box 1.14.4. Рабочее переключение blue/green остаётся открытым. [Отчёт полного ID моста](https://github.com/1521572-lang/xgw/blob/2271bb637cec00aa5ad71ca3c06dc0e0fbfa250b/docs/reports/2026-11-26T175911Z_freepool-r39-bridge-id.md)
 
 На `e43f45a` прошли 112 контрактов. Исходный loopback с 32 hex дал FAIL, дополнительный с 8 hex дал PASS. FreePool генерирует 32 hex в штатном пути, поэтому исправление сделано в общем разборе тегов. [Отчёт по мосту sing-box](https://github.com/1521572-lang/xgw/blob/da0837b55a0abf49ec1b6fc28b775466e7570f10/docs/reports/2026-11-26T175047Z_freepool-r39-singbox-context.md)
 
