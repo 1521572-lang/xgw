@@ -1,4 +1,5 @@
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -25,14 +26,19 @@ def log_entry(target, *, source="192.168.100.6:16000", inbound="tproxy-in"):
 
 @pytest.mark.parametrize("target", ["www.cloudflare.com:443", "1.1.1.1:443"])
 def test_lan_https_matches_original_peer_or_sniffed_hostname(target):
-    unrelated = [log_entry(target, inbound="http-in"), log_entry(target, source="192.168.100.5:16000"),
-                 log_entry("other.example.com:443")]
+    unrelated = [
+        log_entry(target, inbound="http-in"),
+        log_entry(target, source="192.168.100.5:16000"),
+        log_entry("other.example.com:443"),
+    ]
     result = lan_control.analyze(CLIENT, GATEWAY, [*unrelated, log_entry(target)], BEFORE, AFTER)
     assert result["https_complete"] is True
     assert result["accepted_route"]["state"] == "observed"
     assert result["accepted_route"]["group"] == "xray"
     public = json.dumps(result)
-    assert not any(value in public for value in (CLIENT["local_ip"], CLIENT["remote_ip"], TAG, BOOT))
+    assert not any(
+        value in public for value in (CLIENT["local_ip"], CLIENT["remote_ip"], TAG, BOOT)
+    )
 
 
 @pytest.mark.parametrize("changes,reason", [
@@ -70,6 +76,32 @@ def test_lan_https_sample_uses_one_bounded_unproxied_request_and_checks_next_hop
 
     monkeypatch.setattr(lan_https_sample.subprocess, "run", run)
     assert lan_https_sample.sample() == CLIENT
-    assert calls[0][:7] == ["curl", "-q", "--noproxy", "*", "--ipv4", "--http1.1", "--connect-timeout"]
+    assert calls[0][:7] == [
+        "curl", "-q", "--noproxy", "*", "--ipv4", "--http1.1", "--connect-timeout",
+    ]
     assert calls[1] == ["ip", "-j", "-4", "route", "get", CLIENT["remote_ip"],
                         "from", CLIENT["local_ip"]]
+
+
+@pytest.mark.parametrize(("complete", "route", "exit_code"), [
+    (True, {"state": "observed", "group": "xray"}, 0),
+    (True, {"state": "observed", "group": "sing-box"}, 0),
+    (False, {"state": "observed", "group": "xray"}, 2),
+    (True, {"state": "observed", "group": "direct"}, 2),
+    (True, {"state": "no_access_record"}, 2),
+])
+def test_require_vpn_checks_https_and_route_without_changing_default(
+    monkeypatch, capsys, complete, route, exit_code,
+):
+    argv = ["lan_control", "--gateway", GATEWAY, "client", "before", "after", "journal"]
+    result = {"https_complete": complete, "accepted_route": route}
+    monkeypatch.setattr(lan_control, "_read", lambda path, limit: b"{}\n")
+    monkeypatch.setattr(lan_control.route_evidence, "_read_snapshot", lambda path: {})
+    monkeypatch.setattr(lan_control, "analyze", lambda *args: result)
+
+    monkeypatch.setattr(sys, "argv", [*argv, "--require-vpn"])
+    assert lan_control.main() == exit_code
+    assert json.loads(capsys.readouterr().out) == result
+    monkeypatch.setattr(sys, "argv", argv)
+    assert lan_control.main() == 0
+    assert json.loads(capsys.readouterr().out) == result

@@ -76,6 +76,8 @@ def _read(path, limit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gateway", required=True, help="LAN IPv4 of the observed gateway")
+    parser.add_argument("--require-vpn", action="store_true",
+                        help="require complete HTTPS and an attributed VPN route")
     for name in ("client", "before", "after", "journal"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
@@ -89,10 +91,18 @@ def main():
         result = analyze(client, args.gateway, journal, before, after)
     except route_evidence.EvidenceError as exc:
         result = {"state": "inconclusive", "reason": str(exc), **exc.details()}
-    except (OSError, ValueError, TypeError, AttributeError, OverflowError, KeyError, RecursionError):
+    except (OSError, ValueError, TypeError, AttributeError, OverflowError, KeyError,
+            RecursionError):
         result = {"state": "inconclusive", "reason": "invalid_or_missing_evidence"}
     print(json.dumps(result, sort_keys=True))
-    return 2 if result.get("state") == "inconclusive" else 0
+    if result.get("state") == "inconclusive":
+        return 2
+    if args.require_vpn:
+        route = result["accepted_route"]
+        if not (result["https_complete"] and route["state"] == "observed"
+                and route.get("group") in ("xray", "sing-box")):
+            return 2
+    return 0
 
 
 if __name__ == "__main__":
