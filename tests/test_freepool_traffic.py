@@ -486,6 +486,8 @@ def _daemon(paths):
     daemon.store = _Meta()
     daemon._pool_wan = wan_epoch.Epoch(daemon.store)
     daemon._pool_wan.observe("test-route")
+    daemon._pool_xray_generation = "test-xray"
+    daemon.service = SimpleNamespace(runtime_generation=lambda: "test-xray")
     daemon._pool_traffic_context = None
     daemon._pool_paths = {}
     daemon._pool_traffic_paths = {}
@@ -552,11 +554,12 @@ def test_daemon_moves_the_pool_to_a_faster_server_without_jumping(paths):
     daemon._pool_ids = {tag: tag[-4:] * 8 for tag in (a, b, c)}
 
     def speeds(values):
-        epoch, recipe = daemon._pool_probe_context()
+        epoch, recipe, xray = daemon._pool_probe_context()
         keys = builder.pool_outbound_keys(applied)
         daemon._pool_speed = {
             daemon._pool_ids[tag]: {
                 "mbps": value, "ts": NOW, "epoch": epoch, "recipe": recipe, "path": keys[tag],
+                "xray": xray,
             }
             for tag, value in values.items()
         }
@@ -598,10 +601,10 @@ def test_wan_epoch_expires_speed_without_switching_the_live_pool(paths):
     daemon = _daemon(paths)
     daemon._freepool_summary = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
-    epoch_a, recipe = daemon._pool_probe_context()
+    epoch_a, recipe, xray = daemon._pool_probe_context()
     tagged = {
         "mbps": 20.0, "ts": NOW, "epoch": epoch_a, "recipe": recipe, "busy": True,
-        "path": builder.pool_outbound_keys(applied)[a],
+        "path": builder.pool_outbound_keys(applied)[a], "xray": xray,
     }
     daemon._pool_speed = {
         "a" * 32: tagged,
@@ -643,9 +646,10 @@ def test_freepool_speed_requires_matching_measurement_parameters(paths):
     daemon = _daemon(paths)
     daemon._freepool_summary = {}
     daemon._pool_ids = {tag: "a" * 32}
-    epoch, recipe = daemon._pool_probe_context()
+    epoch, recipe, xray = daemon._pool_probe_context()
     record = {
-        "mbps": 20.0, "ts": NOW, "epoch": epoch, "path": builder.pool_outbound_keys(applied)[tag],
+        "mbps": 20.0, "ts": NOW, "epoch": epoch, "xray": xray,
+        "path": builder.pool_outbound_keys(applied)[tag],
     }
     daemon._pool_speed = {"a" * 32: record}
     daemon._pool_step(applied, live)
@@ -690,12 +694,12 @@ def test_freepool_speed_checks_only_the_measured_path(paths):
     daemon = _daemon(paths)
     daemon._freepool_summary = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
-    epoch, recipe = daemon._pool_probe_context()
+    epoch, recipe, xray = daemon._pool_probe_context()
     paths_before = builder.pool_outbound_keys(applied)
     daemon._pool_speed = {
         "a" * 32: {"mbps": 20.0, "ts": NOW, "epoch": epoch, "recipe": recipe,
-                   "path": paths_before[a]},
-        "b" * 32: {"mbps": 10.0, "ts": NOW, "epoch": epoch, "recipe": recipe},
+                   "path": paths_before[a], "xray": xray},
+        "b" * 32: {"mbps": 10.0, "ts": NOW, "epoch": epoch, "recipe": recipe, "xray": xray},
     }
     live = {tag: {"alive": True, "delay": 0.2} for tag in (a, b)}
     daemon._pool_step(applied, live)
@@ -716,6 +720,38 @@ def test_freepool_speed_checks_only_the_measured_path(paths):
     daemon._pool_step(applied, live)
     assert daemon.api.calls == [("pin", "pool", a)]
     assert daemon._pool_speed["a" * 32]["path"] == paths_before[a]
+
+
+def test_freepool_speed_requires_the_current_xray_run(paths):
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+    live = {tag: {"alive": True, "delay": 0.1}}
+    daemon = _daemon(paths)
+    daemon._freepool_summary = {}
+    daemon._pool_ids = {tag: "a" * 32}
+    epoch, recipe, xray = daemon._pool_probe_context()
+    record = {
+        "mbps": 20.0, "ts": NOW, "epoch": epoch, "recipe": recipe,
+        "path": builder.pool_outbound_keys(applied)[tag],
+    }
+    daemon._pool_speed = {"a" * 32: record}
+    daemon._pool_step(applied, live)
+    assert daemon._pool_summary()["traffic"]["mbps"] is None
+
+    record["xray"] = xray
+    daemon._pool_step(applied, live)
+    assert daemon._pool_summary()["traffic"]["mbps"] == 20.0
+    daemon.service.runtime_generation = lambda: None
+    daemon._observe_pool_xray()
+    assert daemon._pool_summary()["traffic"]["mbps"] is None
+
+    daemon.service.runtime_generation = lambda: "restarted-xray"
+    daemon._observe_pool_xray()
+    daemon._pool_step(applied, live)
+    assert daemon._pool_wan.current == epoch
+    assert daemon._pool_summary()["traffic"]["mbps"] is None
+    assert daemon.api.calls == [("pin", "pool", tag)]
+    assert record["xray"] == xray
 
 
 def test_pinned_pool_server_carrying_traffic_is_not_dead(paths):
@@ -893,7 +929,7 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     assert [item[0] for item in measured] == [b, a]
     record = json.loads(saved[daemon_module.POOL_SPEED_META])["a" * 32]
     assert record["mbps"] == 25.0 and record["busy"] is True
-    assert (record["epoch"], record["recipe"]) == daemon._pool_probe_context()
+    assert (record["epoch"], record["recipe"], record["xray"]) == daemon._pool_probe_context()
     assert record["path"] == builder.pool_outbound_keys(applied)[a]
     daemon._pool_speed_step(applied, alive, 140.0)
     assert len(measured) == 2  # оба замерены недавно
@@ -935,6 +971,21 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     monkeypatch.setattr(speed, "measure", changed_outbound)
     daemon._pool_speed_step(applied, alive, 4600.0)
     assert len(measured) == 6 and measured[-1][0] == b and daemon._pool_own == 10_000_000
+    assert saved[daemon_module.POOL_SPEED_META] == previous
+
+    atomic_write_json(paths.xray_config_file, applied)
+    daemon.service.runtime_generation = lambda: "restarted-before-probe"
+    daemon._pool_speed_step(applied, alive, 4800.0)
+    assert len(measured) == 6
+
+    def restarted_xray(*args, **kwargs):
+        result = measure(*args, **kwargs)
+        daemon.service.runtime_generation = lambda: "restarted-in-probe"
+        return result
+
+    monkeypatch.setattr(speed, "measure", restarted_xray)
+    daemon._pool_speed_step(applied, alive, 5000.0)
+    assert len(measured) == 7 and daemon._pool_own == 10_000_000
     assert saved[daemon_module.POOL_SPEED_META] == previous
 
 

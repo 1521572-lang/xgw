@@ -9,6 +9,7 @@ pid-файл. Единый интерфейс: start/stop/restart/is_active.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import signal
@@ -18,6 +19,7 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from uuid import UUID
 
 from .. import log, masking
 from ..paths import atomic_write_json
@@ -50,6 +52,10 @@ class XrayService(ABC):
     @abstractmethod
     def is_active(self) -> bool: ...
 
+    def runtime_generation(self) -> str | None:
+        """Поколение работающего процесса либо None, когда его нельзя подтвердить."""
+        return None
+
     def restart_pending(self) -> bool:
         """Служба упала, и её вот-вот поднимет сам systemd (Restart=always). Без systemd —
         некому."""
@@ -62,14 +68,14 @@ class SystemdXrayService(XrayService):
     def __init__(self, unit: str = "xgw-xray.service") -> None:
         self.unit = unit
 
-    def _systemctl(self, *args: str) -> str:
+    def _systemctl(self, *args: str, timeout: float = 30) -> str:
         command = " ".join(args)
         try:
             proc = subprocess.run(
-                ["systemctl", *args, self.unit], capture_output=True, text=True, timeout=30
+                ["systemctl", *args, self.unit], capture_output=True, text=True, timeout=timeout
             )
         except subprocess.TimeoutExpired as exc:
-            raise XrayServiceError(f"systemctl {command}: таймаут 30 с") from exc
+            raise XrayServiceError(f"systemctl {command}: таймаут {timeout:g} с") from exc
         except OSError as exc:
             raise XrayServiceError(f"systemctl {command}: {exc}") from exc
         if proc.returncode != 0:
@@ -93,6 +99,21 @@ class SystemdXrayService(XrayService):
         except (OSError, subprocess.TimeoutExpired):
             return False
         return proc.returncode == 0
+
+    def runtime_generation(self) -> str | None:
+        # systemd подтверждает запуск службы без чтения /proc/PID/exe другого UID.
+        try:
+            output = self._systemctl(
+                "show", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID", timeout=1,
+            )
+            fields = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+            pid = int(fields.get("MainPID", "0"))
+            invocation = UUID(fields.get("InvocationID", ""))
+        except (XrayServiceError, ValueError):
+            return None
+        if fields.get("ActiveState") != "active" or pid <= 0 or not invocation.int:
+            return None
+        return hashlib.sha256(f"{invocation.hex}:{pid}".encode()).hexdigest()
 
     def restart_pending(self) -> bool:
         """systemd ждёт RestartSec, чтобы поднять упавший Xray сам. `systemctl start` в это
@@ -168,6 +189,14 @@ class ProcessXrayService(XrayService):
     def is_active(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
+    def runtime_generation(self) -> str | None:
+        if self._proc is None or self._proc.poll() is not None:
+            return None
+        try:
+            return _process_generation(process_identity(self._proc.pid))
+        except IdentityUnknown:
+            return None
+
 
 def pid_alive(pid: int) -> bool:
     """Жив ли процесс с таким pid (не обязательно наш дочерний)."""
@@ -227,6 +256,17 @@ def process_identity(pid: int) -> ProcessIdentity | None:
         return None
     except (OSError, IndexError, ValueError) as exc:
         raise IdentityUnknown(str(exc)) from exc
+
+
+def _process_generation(identity: ProcessIdentity | None) -> str | None:
+    if identity is None:
+        return None
+    try:
+        boot = UUID(Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip())
+    except (OSError, ValueError):
+        return None
+    data = json.dumps([boot.hex, *asdict(identity).values()]).encode()
+    return hashlib.sha256(data).hexdigest()
 
 
 def send_signal(expected: ProcessIdentity, number: int) -> bool:
@@ -315,6 +355,12 @@ class PidfileXrayService(XrayService):
             return self._running()
         except IdentityUnknown:
             return False
+
+    def runtime_generation(self) -> str | None:
+        try:
+            return _process_generation(self._owner())
+        except IdentityUnknown:
+            return None
 
     def deliver(self, number: int) -> bool:
         """Сигнал ядру из pid-файла — только подтверждённому."""

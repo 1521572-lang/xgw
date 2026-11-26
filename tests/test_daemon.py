@@ -69,6 +69,9 @@ class FakeService:
     def is_active(self):
         return self.active
 
+    def runtime_generation(self):
+        return "test-xray" if self.active else None
+
     def restart_pending(self):
         return self.pending
 

@@ -761,7 +761,8 @@ class Daemon:
         self._pool_ids: dict[str, str] = {}
         self._pool_speed: dict[str, dict] | None = None
         self._pool_wan = wan_epoch.Epoch(self.store)
-        self._pool_traffic_context: tuple[str, str] | None = None
+        self._pool_xray_generation: str | None = None
+        self._pool_traffic_context: tuple[str, str, str] | None = None
         self._pool_paths: dict[str, str] = {}
         self._pool_traffic_paths: dict[str, str] = {}
         self._pool_since = 0.0
@@ -1693,8 +1694,10 @@ class Daemon:
         if self.cfg.free_pool.mode != "off" and speed.every_hours(self.cfg, 0.0):
             self._observe_pool_wan()
             self._pool_paths = builder.pool_outbound_keys(applied)
+            self._observe_pool_xray()
         else:
             self._pool_wan.observe(None)
+            self._pool_xray_generation = None
         # Новые сигналы и сверка перехвата уже получены. Не задерживаем их
         # публикацию до конца сканов, замеров и применения готовой сборки.
         self._write_status(view, observatory, signals.xray_ok, checkpoint=True)
@@ -1715,6 +1718,8 @@ class Daemon:
             changed = self._apply_pending(urgent)
         self._containers_appeared(applied)
         at = self._spent("перехват и конфиг", at)
+        if changed:
+            self._pool_xray_generation = None  # применение могло перезапустить Xray
         if signals.xray_ok:
             self._device_step(view, applied, observatory)
             self._pool_step(applied, observatory or {})
@@ -1846,6 +1851,7 @@ class Daemon:
             applied = engine.read_json(self.paths.xray_config_file)
             view = builder.applied_nodes(applied, self.inventory.nodes if self.inventory else ())
             self._pool_paths = builder.pool_outbound_keys(applied)
+            self._observe_pool_xray()
             if (self.cfg.zapret2.mode == "selective" and self._zapret2.view["state"] == "active"
                     and applied is not None and not zapret2.active(applied)):
                 # A rebuild can remove the client rule. Let the controller reconcile
@@ -4258,20 +4264,27 @@ class Daemon:
     def _observe_pool_wan(self) -> None:
         self._pool_wan.observe(wan_epoch.route_identity(self.cfg, self.mark))
 
-    def _pool_probe_context(self) -> tuple[str, str] | None:
+    def _observe_pool_xray(self) -> None:
+        self._pool_xray_generation = (
+            self.service.runtime_generation() if self._pool_paths and self._pool_wan.current else None
+        )
+
+    def _pool_probe_context(self) -> tuple[str, str, str] | None:
         epoch = self._pool_wan.current
-        if epoch is None:
+        generation = self._pool_xray_generation
+        if epoch is None or generation is None:
             return None
-        return epoch, speed.measurement_key(self.cfg, speed.size_mb(self.cfg, 0.0))
+        return epoch, speed.measurement_key(self.cfg, speed.size_mb(self.cfg, 0.0)), generation
 
     def _pool_record(self, info: NodeInfo) -> dict | None:
-        """Последний замер варианта с текущими WAN и параметрами пробы."""
+        """Последний замер варианта с текущими WAN, параметрами пробы и запуском Xray."""
         context = self._pool_probe_context()
         path = self._pool_paths.get(info.tag)
         if context is None or path is None:
             return None
         record = self._pool_speeds().get(self._pool_ids.get(info.tag, ""))
-        if (isinstance(record, dict) and (record.get("epoch"), record.get("recipe")) == context
+        if (isinstance(record, dict)
+                and (record.get("epoch"), record.get("recipe"), record.get("xray")) == context
                 and record.get("path") == path):
             return record
         return None
@@ -4389,6 +4402,9 @@ class Daemon:
         if info.tag != self._pool_pinned and self._youtube_waits():
             return
         path = self._pool_paths[info.tag]
+        self._observe_pool_xray()
+        if context != self._pool_probe_context():
+            return
         result = speed.measure(info, self.cfg, probe_pass=password,
                                max_mb=speed.size_mb(self.cfg, 0.0), cancel=self._stop)
         self.store.record_scan_body(info.tag, result.bytes_read, "daemon", None, self.wall(),
@@ -4400,6 +4416,7 @@ class Daemon:
             return  # замер прервала остановка демона: это не неудача сервера
         self._observe_pool_wan()
         self._pool_paths = builder.pool_outbound_keys(engine.read_json(self.paths.xray_config_file))
+        self._observe_pool_xray()
         if context != self._pool_probe_context() or path != self._pool_paths.get(info.tag):
             self.log.info("изменился контекст или выход пробы — замер скорости пула пропущен")
             return
@@ -4410,7 +4427,7 @@ class Daemon:
         records[self._pool_ids[info.tag]] = {
             "mbps": result.mbps, "bytes": result.bytes_read, "seconds": result.seconds,
             "error": result.error, "ts": self.wall(), "epoch": context[0], "recipe": context[1],
-            "path": path,
+            "xray": context[2], "path": path,
             **({"busy": True} if busy else {}),
         }
         oldest = self.wall() - SPEED_KEEP

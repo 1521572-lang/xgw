@@ -24,6 +24,7 @@ from xgw.xraycore.api import BalancerInfo, parse_balancer_info
 from xgw.xraycore.service import (
     PidfileXrayService,
     ProcessXrayService,
+    SystemdXrayService,
     XrayServiceError,
     pid_alive,
 )
@@ -56,6 +57,38 @@ def test_parse_balancer_info():
 # --- служба с pid-файлом -------------------------------------------------------
 
 
+def test_systemd_runtime_generation_reads_one_active_invocation(monkeypatch):
+    service = SystemdXrayService()
+    fields = {"ActiveState": "active", "MainPID": "20", "InvocationID": "a" * 32}
+
+    def show(*args, timeout):
+        assert args == ("show", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID")
+        assert timeout <= 1
+        return "\n".join(f"{key}={value}" for key, value in fields.items())
+
+    monkeypatch.setattr(service, "_systemctl", show)
+    initial = service.runtime_generation()
+    assert initial and service.runtime_generation() == initial
+    fields["InvocationID"] = "b" * 32
+    restarted = service.runtime_generation()
+    assert restarted and restarted != initial
+    fields["MainPID"] = "21"
+    changed_pid = service.runtime_generation()
+    assert changed_pid and changed_pid != restarted
+    fields["ActiveState"] = "activating"
+    assert service.runtime_generation() is None
+    fields.update(ActiveState="active", MainPID="0")
+    assert service.runtime_generation() is None
+    fields.update(MainPID="21", InvocationID="0" * 32)
+    assert service.runtime_generation() is None
+
+    def unavailable(*args, **kwargs):
+        raise XrayServiceError("systemctl unavailable")
+
+    monkeypatch.setattr(service, "_systemctl", unavailable)
+    assert service.runtime_generation() is None
+
+
 @pytest.fixture()
 def fake_xray(monkeypatch):
     """Вместо xray запускается python-процесс, который просто живёт (или сразу падает)."""
@@ -74,18 +107,39 @@ def test_pidfile_service_is_shared_between_processes(tmp_path, fake_xray):
     owner = PidfileXrayService(sys.executable, tmp_path / "config.json", pid_file, grace=3)
     other = PidfileXrayService(sys.executable, tmp_path / "config.json", pid_file, grace=3)
     assert not owner.is_active()
+    assert owner.runtime_generation() is None
     owner.start()
     try:
         pid = int(pid_file.read_text())
         assert owner.is_active() and other.is_active()  # «другая команда» видит тот же процесс
+        initial = owner.runtime_generation()
+        assert initial and other.runtime_generation() == initial
         owner.start()
         assert int(pid_file.read_text()) == pid  # повторный start ничего не запускает
         other.restart()  # перезапуск чужого процесса по pid-файлу
         assert other.is_active() and int(pid_file.read_text()) != pid
+        restarted = other.runtime_generation()
+        assert restarted and restarted != initial and owner.runtime_generation() == restarted
         assert not pid_alive(pid)
     finally:
         other.stop()
     assert not owner.is_active() and not pid_file.exists()
+    assert owner.runtime_generation() is None
+
+
+def test_owned_process_generation_changes_after_restart(tmp_path, fake_xray):
+    service = ProcessXrayService(sys.executable, tmp_path / "config.json", grace=1)
+    assert service.runtime_generation() is None
+    try:
+        service.start()
+        initial = service.runtime_generation()
+        assert initial and service.runtime_generation() == initial
+        service.restart()
+        restarted = service.runtime_generation()
+        assert restarted and restarted != initial and service.runtime_generation() == restarted
+    finally:
+        service.stop()
+    assert service.runtime_generation() is None
 
 
 def test_pidfile_stop_does_not_wait_for_a_zombie(tmp_path, fake_xray):
@@ -117,10 +171,11 @@ def test_pidfile_service_reports_instant_crash(tmp_path, fake_xray):
     assert "failed to load config" in service.log_file.read_text()  # причина — в логе рядом
 
 
-def test_process_service_says_why_xray_exited(tmp_path):
-    # Вместо Xray — Python: на «run -c …» он сразу падает и пишет причину в stderr.
+def test_process_service_says_why_xray_exited(tmp_path, fake_xray):
+    fake_xray["code"] = "import sys; sys.exit('failed to load config')"
     service = ProcessXrayService(sys.executable, tmp_path / "config.json", grace=5)
-    with pytest.raises(XrayServiceError, match=r"сразу после запуска: .*run") as caught:
+    reason = "сразу после запуска: failed to load config"
+    with pytest.raises(XrayServiceError, match=reason) as caught:
         service.start()
     assert "\n" not in str(caught.value) and not service.is_active()
 
@@ -361,6 +416,7 @@ def test_collect_status_and_freshness(tmp_path, monkeypatch):
         "speed_queued": False, "speed_passive_mbps": None, "speed_passive_ts": None,
         "speed_test_mbps": None, "speed_bg_mbps": None, "escalation": None,
         "unstable_until": None,
+        "closed_ts": None,
         # 0.2.0: сетевая задержка (RTT) и рейтинг ещё не посчитаны демоном.
         "rtt_ms": None, "rtt_ts": None, "score": None,
     }
