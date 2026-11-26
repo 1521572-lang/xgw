@@ -16,6 +16,7 @@ VPN Gate, до М2в — OpenVPN) — отдельным шагом М2б.3 (р�
 from __future__ import annotations
 
 import copy
+import hashlib
 import math
 from collections import Counter
 from collections.abc import Collection
@@ -113,14 +114,50 @@ class Admission(StrEnum):
     CREDENTIAL_RECHECK = "credentials_recheck"
     CERTIFICATE_TIME = "certificate_time_invalid"
     EGRESS = "egress_unverified"
+    EGRESS_EXPIRED = "region_evidence_expired"
+    EGRESS_CONFLICT = "egress_conflict"
     REGION = "outside_region"
 
 
-def _egress_country(record: object) -> str:
-    if not isinstance(record, dict) or not record.get("checked_at"):
-        return ""
-    country = str(record.get("egress_country") or "").strip().upper()
+def country_code(value: object) -> str:
+    country = str(value or "").strip().upper()
     return country if len(country) == 2 and country.isascii() and country.isalpha() else ""
+
+
+def geo_source(cfg: Config) -> str:
+    return hashlib.sha256(cfg.probe.trace_url.strip().encode("utf-8")).hexdigest()
+
+
+def evidence_time(value: object) -> float:
+    try:
+        when = float(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return when if math.isfinite(when) and when > 0 else 0.0
+
+
+def geo_checked_at(record: dict) -> float:
+    if not country_code(record.get("egress_country")):
+        return 0.0
+    checked = evidence_time(record.get("checked_at"))
+    when = evidence_time(record.get("geo_checked_at", checked))
+    return when if when <= checked else 0.0
+
+
+def egress_evidence(cfg: Config, record: object, now: float) -> tuple[str, Admission | None]:
+    if not isinstance(record, dict):
+        return "", Admission.EGRESS
+    source = geo_source(cfg)
+    if record.get("geo_source", source) != source:
+        return "", Admission.EGRESS
+    if record.get("geo_conflict") is True:
+        return "", Admission.EGRESS_CONFLICT
+    when = geo_checked_at(record)
+    if not 0 < when <= now:
+        return "", Admission.EGRESS
+    if now - when >= cfg.free_pool.geo_ttl_seconds:
+        return "", Admission.EGRESS_EXPIRED
+    return country_code(record.get("egress_country")), None
 
 
 def credentials_match(variant: Variant, record: dict) -> bool:
@@ -128,7 +165,7 @@ def credentials_match(variant: Variant, record: dict) -> bool:
 
 
 def _admission(
-    variant: Variant, record: object, now: float, wanted: list[str], limit: float,
+    cfg: Config, variant: Variant, record: object, now: float, wanted: list[str], limit: float,
     *, catalog_allowed: bool,
 ) -> Admission:
     if variant.credentials_expired(now):
@@ -143,13 +180,10 @@ def _admission(
     # следующим шагом.
     if not variant.address:
         return Admission.ADDRESS
-    if not isinstance(record, dict) or not record.get("checked_at"):
+    if not isinstance(record, dict):
         return Admission.UNCHECKED
-    try:
-        checked_at = float(record["checked_at"])
-    except (TypeError, ValueError, OverflowError):
-        return Admission.UNCHECKED
-    if not math.isfinite(checked_at) or checked_at <= 0:
+    checked_at = evidence_time(record.get("checked_at"))
+    if not checked_at:
         return Admission.UNCHECKED
     if str(record.get("verdict") or "") not in ("OK", "SLOW"):
         return Admission.CHECK_FAILED
@@ -157,9 +191,9 @@ def _admission(
         return Admission.CREDENTIAL_RECHECK
     if now - checked_at > limit:
         return Admission.STALE
-    country = _egress_country(record)
-    if not country:
-        return Admission.EGRESS
+    country, missing = egress_evidence(cfg, record, now)
+    if missing is not None:
+        return missing
     if not any(regions.allowed(country, region) for region in wanted):
         return Admission.REGION
     if not catalog_allowed:
@@ -180,6 +214,8 @@ ADMISSION_TEXT = {
     Admission.CREDENTIAL_RECHECK: "для нового срока учётных данных нужна проверка",
     Admission.CERTIFICATE_TIME: "срок действия сертификата выхода не подходит",
     Admission.EGRESS: "страна выхода не подтверждена",
+    Admission.EGRESS_EXPIRED: "срок подтверждения страны выхода истёк",
+    Admission.EGRESS_CONFLICT: "противоречивые сведения о стране или адресе выхода",
     Admission.REGION: "выход вне выбранных регионов",
 }
 
@@ -190,13 +226,13 @@ def refusal(cfg: Config, variant: Variant, record: object, now: float, *,
     wanted = wanted_regions(cfg)
     limit = KEEP if member and catalog_fresh else FRESH
     catalog_allowed = catalog_fresh or (member and cfg.free_pool.retain_active_on_catalog_stale)
-    outcome = _admission(variant, record, now, wanted, limit, catalog_allowed=catalog_allowed)
+    outcome = _admission(cfg, variant, record, now, wanted, limit, catalog_allowed=catalog_allowed)
     if outcome == Admission.ELIGIBLE:
         return ""
     if outcome == Admission.STALE:
         return f"проверка старше {int(limit // 3600)} ч — ждёт новой"
-    if outcome in (Admission.EGRESS, Admission.REGION):
-        country = _egress_country(record)
+    if outcome == Admission.REGION:
+        country, _ = egress_evidence(cfg, record, now)
         return f"выход {country or 'не определён'} — не в регионе {', '.join(wanted)}"
     return ADMISSION_TEXT[outcome]
 
@@ -257,10 +293,13 @@ def candidate_report(
             if mode == "off":
                 outcome = Admission.POOL_OFF
             else:
-                outcome = _admission(variant, record, now, wanted, FRESH, catalog_allowed=fresh)
+                outcome = _admission(
+                    cfg, variant, record, now, wanted, FRESH, catalog_allowed=fresh,
+                )
             totals[outcome] += 1
             if explain:
-                groups[source, outcome, _egress_country(record)] += 1
+                country, _ = egress_evidence(cfg, record, now)
+                groups[source, outcome, country] += 1
                 if outcome in (Admission.CHECK_FAILED, Admission.CERTIFICATE_TIME):
                     assert isinstance(record, dict)
                     failures[_failure_group(source, variant, record, now)] += 1
@@ -335,7 +374,7 @@ def admitted(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None =
                 continue
             assert isinstance(record, dict)
             verdict = str(record.get("verdict") or "")
-            country = str(record.get("egress_country") or "").upper()
+            country = country_code(record.get("egress_country"))
             seconds = float(record.get("seconds") or 0)
             speed = float(record.get("bytes") or 0) / seconds if seconds > 0 else 0.0
             seen.add(key)
@@ -363,7 +402,9 @@ def pin_gone(cfg: Config, paths: Paths, pin: str, *,
     checked = float(record.get("checked_at") or 0) if isinstance(record, dict) else 0.0
     # Временное истечение каталога или проверки не сбрасывает предпочтение пользователя.
     why = refusal(cfg, variant, record, checked, catalog_fresh=True)
-    return "" if why == ADMISSION_TEXT[Admission.CREDENTIAL_RECHECK] else why
+    temporary = (Admission.CREDENTIAL_RECHECK, Admission.EGRESS, Admission.EGRESS_EXPIRED,
+                 Admission.EGRESS_CONFLICT)
+    return "" if why in (ADMISSION_TEXT[item] for item in temporary) else why
 
 
 def text(flow: dict) -> str:

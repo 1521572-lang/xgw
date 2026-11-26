@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import hashlib
 import ipaddress
 import json
 import secrets
@@ -77,6 +78,8 @@ class Outcome:
     probe_kind: str = ""
     probe_phase: str = ""
     http_status: int = 0
+    egress_ip_key: str = ""
+    geo_conflict: bool = False
 
 
 @dataclass
@@ -156,9 +159,25 @@ def _probe(port: int, password: str, cfg: Config, *, cancel=None) -> Outcome:
         if trace.kind == "cancelled":
             outcome.verdict = "CANCELLED"
         elif trace.ok:
-            outcome.egress_country = checks.parse_trace(
-                trace.body.decode("utf-8", "replace")) or ""
+            _trace_evidence(outcome, trace.body)
     return outcome
+
+
+def _trace_evidence(outcome: Outcome, body: bytes) -> None:
+    text = body.decode("utf-8", "replace")
+    countries = {line[4:].strip().upper() for line in text.splitlines() if line.startswith("loc=")}
+    addresses = set()
+    for line in text.splitlines():
+        if line.startswith("ip="):
+            with contextlib.suppress(ValueError):
+                addresses.add(ipaddress.ip_address(line[3:].strip()))
+    outcome.geo_conflict = len(countries) > 1 or len(addresses) > 1
+    if outcome.geo_conflict:
+        return
+    outcome.egress_country = next(iter(countries), "")
+    if addresses:
+        address = addresses.pop()
+        outcome.egress_ip_key = hashlib.sha256(b"xgw-pool-egress:" + address.packed).hexdigest()
 
 
 def _run_probe(argv_of: Callable[[Path], list[str]], config: dict, port: int, password: str,

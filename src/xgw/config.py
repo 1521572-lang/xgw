@@ -183,6 +183,7 @@ class FreePoolConf:
     region: str = "EU"
     region_policy: str = "strict"
     fallback_regions: list[str] = field(default_factory=list)
+    geo_ttl_seconds: int = 6 * 3600
     providers: list[str] = field(default_factory=lambda: list(FREE_POOL_PROVIDERS))
     # Как часто опрашивать источники, минут (ТЗ R12: стартовые значения, не квоты сервисов).
     vpngate_refresh_min: int = 15
@@ -1098,6 +1099,9 @@ def _validate_free_pool(pool: FreePoolConf) -> list[str]:
     if pool.region_policy not in FREE_POOL_POLICIES:
         warnings.append("free_pool.region_policy: ожидается strict или preferred — strict")
         pool.region_policy = defaults.region_policy
+    if pool.geo_ttl_seconds <= 0:
+        warnings.append("free_pool.geo_ttl_seconds: ожидается положительный срок — 21600")
+        pool.geo_ttl_seconds = defaults.geo_ttl_seconds
     bad = [item for item in pool.fallback_regions if item not in FREE_POOL_REGIONS[:3]]
     if bad:
         warnings.append(f"free_pool.fallback_regions: {', '.join(bad)} пропущены")

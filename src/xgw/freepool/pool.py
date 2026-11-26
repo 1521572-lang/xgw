@@ -51,12 +51,51 @@ LIST_CHECK_EVERY = 2 * 3600.0
 # Сервер балансировщика «pool», который молчит у проб ядра, проверяется вне расписания, но не
 # чаще (восстановление, М3: истёкший ключ или ушедший сервер выбывает с первой неудачей).
 URGENT_GAP = 15 * 60.0
+GEO_REFRESH_LEAD = 30 * 60.0
 RECOVERY_STEPS = 7  # 1, 2, 4, 8, 16, 32, 60 минут
 RECOVERY_KINDS = frozenset({"timeout", "reset", "stall", "truncated"})
 DAY = 86400.0
 HOUR = 3600.0
 
 Fetcher = Callable[..., fetch.FetchResult]
+
+
+def _regular_check_at(cfg: Config, record: dict, checked: float, every: float) -> float:
+    geo_at = trafficking.geo_checked_at(record)
+    regular = checked + every
+    if not geo_at:
+        return regular
+    ttl = cfg.free_pool.geo_ttl_seconds
+    refresh = geo_at + ttl - min(GEO_REFRESH_LEAD, ttl / 2)
+    source = trafficking.geo_source(cfg)
+    if record.get("geo_source", source) != source:
+        refresh = checked
+    return min(regular, max(checked + URGENT_GAP, refresh))
+
+
+def _geo_record(cfg: Config, variant: Variant, old: dict, outcome: probing.Outcome,
+                now: float) -> dict:
+    source = trafficking.geo_source(cfg)
+    country = trafficking.country_code(outcome.egress_country)
+    geo = {"geo_source": source, "geo_checked_at": 0, "egress_country": ""}
+    if outcome.verdict not in ("OK", "SLOW"):
+        return geo
+    prior_ip = old.get("egress_ip_key", "")
+    ip_key = outcome.egress_ip_key
+    same_source = (old.get("geo_source", source) == source
+                   and trafficking.credentials_match(variant, old))
+    if ip_key or (same_source and prior_ip):
+        geo["egress_ip_key"] = ip_key or prior_ip
+    if outcome.geo_conflict:
+        geo["geo_conflict"] = True
+    elif country:
+        geo.update(egress_country=country, geo_checked_at=now)
+    elif same_source and (not ip_key or ip_key == prior_ip):
+        geo.update(egress_country=trafficking.country_code(old.get("egress_country")),
+                   geo_checked_at=trafficking.geo_checked_at(old))
+        if old.get("geo_conflict") is True:
+            geo["geo_conflict"] = True
+    return geo
 
 
 class PoolError(Exception):
@@ -380,10 +419,12 @@ class FreePool:
                 due = max(recovery[1], checked + URGENT_GAP) if member else recovery[1]
                 if now < due:
                     continue
-            elif not urgent and now - checked < every:
+            elif not urgent and now < _regular_check_at(self.cfg, record, checked, every):
                 continue
-            good = matches and record.get("verdict") in ("OK", "SLOW") and self._in_region(
-                str(record.get("egress_country") or ""))
+            # Последняя подтверждённая страна сохраняет приоритет повторной пробы даже
+            # после истечения допуска. Свежесть страны для маршрута проверяется отдельно.
+            country, _ = trafficking.egress_evidence(self.cfg, record, checked)
+            good = matches and record.get("verdict") in ("OK", "SLOW") and self._in_region(country)
             tier = 0 if urgent else 1 if member else 2 if selected else 3 if good or recovery else 4
             hint_ok = self._in_region(variant.country_hint)
             ready.append(((tier, not hint_ok, checked, variant.backend != Backend.XRAY, key),
@@ -587,13 +628,14 @@ class FreePool:
         old = state.get(variant.variant_id) or {}
         record = {
             "checked_at": now, "verdict": outcome.verdict, "seconds": outcome.seconds,
-            "egress_country": outcome.egress_country, "error": outcome.error[:160],
+            "error": outcome.error[:160],
             "provider": variant.provider, "backend": variant.backend,
             "connect_seconds": outcome.connect_seconds, "bytes": outcome.bytes_used,
             "tunnel_up": outcome.tunnel_up,
             "diagnosis": outcome.diagnosis[:probing.DIAGNOSIS_MAX],
             "stage": outcome.stage, "probe_kind": outcome.probe_kind,
             "probe_phase": outcome.probe_phase, "http_status": outcome.http_status,
+            **_geo_record(self.cfg, variant, old, outcome, now),
         }
         if variant.credential_expires_at:
             record["credential_expires_at"] = variant.credential_expires_at
@@ -603,11 +645,13 @@ class FreePool:
             # Расписание проверок опирается на здоровье. Срок каталога проверяется при допуске.
             previous = (_recovery(old, self.wanted_regions())
                         if trafficking.credentials_match(variant, old) else None)
+            old_check = trafficking.evidence_time(old.get("checked_at"))
             if previous:
                 failures, _, country = previous
-            elif not trafficking.refusal(
-                self.cfg, variant, old, now, catalog_fresh=True, member=True,
-            ):
+            elif (old_check and 0 <= now - old_check <= trafficking.KEEP
+                  and not trafficking.refusal(
+                      self.cfg, variant, old, old_check, catalog_fresh=True, member=True,
+                  )):
                 failures, country = 0, str(old["egress_country"]).strip().upper()
             else:
                 failures, country = 0, ""
@@ -645,7 +689,7 @@ class FreePool:
             and not variant.credentials_expired(now)
             and trafficking.credentials_match(variant, record)
             and record.get("verdict") in ("OK", "SLOW")
-            and self._in_region(record.get("egress_country") or "")
+            and self._in_region(trafficking.egress_evidence(self.cfg, record, now)[0])
         ]
         by_region: dict[str, int] = {}
         wanted = self.wanted_regions()
@@ -775,7 +819,7 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
             record = found if isinstance(found, dict) else {}
             checked = float(record.get("checked_at") or 0.0)
             verdict = str(record.get("verdict") or "") if checked else ""
-            egress = str(record.get("egress_country") or "").upper() if checked else ""
+            egress, _ = trafficking.egress_evidence(cfg, record, now)
             seconds = float(record.get("seconds") or 0.0)
             connect = float(record.get("connect_seconds") or 0.0)
             recovery = _recovery(record, wanted)
@@ -786,7 +830,8 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
                 # Страна выхода — по проверке шлюза; пока её нет — подсказка каталога.
                 "country": egress or variant.country_hint.upper(), "egress": bool(egress),
                 "verdict": verdict, "checked_at": checked or None,
-                "next_at": recovery[1] if recovery else checked + every if checked else None,
+                "next_at": (recovery[1] if recovery else
+                            _regular_check_at(cfg, record, checked, every) if checked else None),
                 # Проба целиком (рукопожатия и файл), как задержка запасных серверов подписки.
                 "delay_ms": round(seconds * 1000) if verdict in ("OK", "SLOW") and seconds
                 else None,

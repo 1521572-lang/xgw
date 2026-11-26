@@ -4,6 +4,7 @@
 import json
 import logging
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -195,6 +196,79 @@ def test_catalog_lease_requires_valid_source_timestamp(paths, timestamp):
     assert pool.source_rows(_cfg(), store, NOW)[0]["stale"] is True
 
 
+def test_region_evidence_expires_independently_of_recent_downloads(paths):
+    ids = _pool(paths)
+    cfg = _cfg()
+    clock = [NOW]
+    worker = pool.FreePool(cfg, paths, clock=lambda: clock[0])
+    key = ids["fast"]
+    variant = next(item for item in worker.variants() if item.variant_id == key)
+    worker._record(variant, pool.probing.Outcome("OK", 0.5, 500_000, "DE"))
+    expiry = NOW + cfg.free_pool.geo_ttl_seconds
+    clock[0] = expiry - 1
+    worker._record(variant, pool.probing.Outcome("OK", 0.5, 500_000))
+    record = worker.store.candidates()[key]
+    assert (record["checked_at"], record["geo_checked_at"], record["egress_country"]) == (
+        expiry - 1, NOW, "DE",
+    )
+    assert key in {item.variant.variant_id for item in traffic.admitted(cfg, paths, clock[0])}
+    clock[0] = expiry
+    worker = pool.FreePool(cfg, paths, clock=lambda: clock[0])
+    assert traffic.admitted(cfg, paths, expiry, members={key[:8]}) == []
+    assert traffic.candidate_report(cfg, paths, expiry)["by_reason"]["region_evidence_expired"] == 1
+    row = next(row for row in pool.server_rows(cfg, paths, expiry) if row["id"] == key)
+    assert row["verdict"] == "OK" and not row["egress"] and "истёк" in row["why"]
+    assert not traffic.pin_gone(cfg, paths, key, now=expiry)
+    worker._record(variant, pool.probing.Outcome("OK", 0.5, 500_000, "DE"))
+    assert [item.variant.variant_id for item in traffic.admitted(cfg, paths, expiry)] == [key]
+
+
+def test_region_evidence_invalidates_on_trace_conflict_or_changed_address(paths):
+    ids = _pool(paths)
+    cfg = _cfg()
+    clock = [NOW]
+    worker = pool.FreePool(cfg, paths, clock=lambda: clock[0])
+    key = ids["fast"]
+    variant = next(item for item in worker.variants() if item.variant_id == key)
+
+    def evidence(body):
+        item = pool.probing.Outcome("OK", 0.5, 500_000)
+        pool.probing._trace_evidence(item, body)
+        worker._record(variant, item)
+        clock[0] += 1
+        return worker.store.candidates()[key]
+
+    first = evidence(b"ip=8.8.8.8\nloc=DE\n")
+    assert first["geo_checked_at"] == NOW and "8.8.8.8" not in str(first)
+    same = evidence(b"ip=8.8.8.8\n")
+    assert same["geo_checked_at"] == NOW
+    changed = evidence(b"ip=9.9.9.9\n")
+    assert changed["geo_checked_at"] == 0 and changed["egress_ip_key"] != first["egress_ip_key"]
+    conflict = evidence(b"ip=9.9.9.9\nloc=DE\nloc=US\n")
+    assert conflict["geo_conflict"] and not conflict["egress_country"]
+    assert traffic.candidate_report(cfg, paths, clock[0])["by_reason"]["egress_conflict"] == 1
+    evidence(b"ip=9.9.9.9\nloc=US\n")
+    assert traffic.refusal(cfg, variant, worker.store.candidates()[key], clock[0],
+                           catalog_fresh=True) == "выход US — не в регионе EU"
+
+
+def test_region_refresh_is_due_before_catalog_provider_health_interval(paths):
+    cfg = _cfg()
+    cfg.free_pool.providers = ["vpnbook"]
+    clock = [NOW]
+    worker = pool.FreePool(cfg, paths, clock=lambda: clock[0])
+    catalog = providers.parse_link_list("vpnbook", [("fixture", LINKS["fast"])], now=NOW)
+    [variant] = catalog.variants
+    assert worker.store.commit(catalog)
+    worker._record(variant, pool.probing.Outcome("OK", 0.5, 500_000, "DE"))
+    due = NOW + cfg.free_pool.geo_ttl_seconds - pool.GEO_REFRESH_LEAD
+    assert pool.server_rows(cfg, paths, NOW)[0]["next_at"] == due
+    clock[0] = due - 1
+    assert not worker.next_checks(None)
+    clock[0] = due
+    assert worker.next_checks(None) == [variant]
+
+
 def test_pool_checks_its_servers_and_former_good_ones_first(paths):
     """Восстановление (М3): сервер «pool», который молчит у проб ядра, проверяется вне
     расписания, но не чаще URGENT_GAP; когда пора, остальные серверы «pool» и прежде пригодные
@@ -325,7 +399,8 @@ def test_pool_device_is_closed_without_pool_servers_and_xray_is_not_restarted(pa
     assert removed == sorted(info.tag for info in builder.applied_pool(full))
 
 
-def test_whole_house_goes_through_the_pool_and_the_subscription_carries_the_daemon(paths):
+def test_whole_house_goes_through_the_pool_and_the_subscription_carries_the_daemon(
+        paths, monkeypatch):
     """Весь дом через пул (М2б.2): прочий трафик и DNS Xray — в «pool» (пуст — block), прямые
     домены — напрямую раньше; серверы подписки — только входам демона (несущий канал); свои
     серверы устройств (Ф4) и правило устройств пула не нужны; пробы ядра для пула — по режиму."""
@@ -382,6 +457,7 @@ def test_whole_house_goes_through_the_pool_and_the_subscription_carries_the_daem
     raws, _meta, _warnings = parse_links_text(SUBSCRIPTION, "main")
     inventory = engine.Inventory([raw_to_node(raw, "main") for raw in raws])
     cfg.managed.routes = {}
+    monkeypatch.setattr(engine, "time", SimpleNamespace(time=lambda: NOW, monotonic=time.monotonic))
     assembly = engine.assemble(cfg, paths, inventory, mark=None, logger=LOG, xray_bin=None,
                                check=False)
     assert assembly.result.pool and assembly.pool_devices == []

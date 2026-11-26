@@ -428,6 +428,8 @@ retain_active_on_catalog_stale = true
 region = "EU"
 region_policy = "strict"
 fallback_regions = []
+# Срок подтверждения страны выхода. Сбой запроса страны этот срок не продлевает.
+geo_ttl_seconds = 21600
 # Трафик проверок пула за сутки, МБ; из него health_reserved_mb — резерв проверок здоровья.
 # Серверы списков GitHub в этот бюджет не входят: их проверки — своим числом за шаг.
 budget_mb = 512
