@@ -1,6 +1,8 @@
-# Следующий шаг · мост sing-box для FreePool R39
+# Следующий шаг · полный идентификатор моста FreePool R39
 
-Flash на ThinkCentre с Ubuntu 24.04 проверяет кандидат `e43f45a`. Подтвердить связь замеров моста с активным sing-box и повторить локальную загрузку через Xray и sing-box после перезапуска отдельного процесса. [ТЗ моста sing-box](FREEPOOL-R39-SINGBOX-CONTEXT-2026-11-26.md) · [ROADMAP](../plans/ROADMAP.md)
+Flash на ThinkCentre с Ubuntu 24.04 проверяет кандидат `ca36f53`. Повторить исходный loopback с 32 hex и контракты сборки и смены поколений. [ТЗ полного идентификатора](FREEPOOL-R39-BRIDGE-ID-2026-11-26.md) · [ROADMAP](../plans/ROADMAP.md)
+
+На `e43f45a` прошли 112 контрактов. Исходный loopback с 32 hex дал FAIL, дополнительный с 8 hex дал PASS. FreePool генерирует 32 hex в штатном пути, поэтому исправление сделано в общем разборе тегов. [Отчёт по мосту sing-box](https://github.com/1521572-lang/xgw/blob/da0837b55a0abf49ec1b6fc28b775466e7570f10/docs/reports/2026-11-26T175047Z_freepool-r39-singbox-context.md)
 
 Кандидат `3f85497` принят. Прошли 102 теста. Поколение штатного Xray прочитано дважды, смена поколения подтверждена перезапуском отдельного процесса. [Отчёт поколения Xray](https://github.com/1521572-lang/xgw/blob/bd978da82f3995efa54f2ab44a72998de2879393/docs/reports/2026-11-26T173610Z_freepool-r39-xray-generation.md)
 
