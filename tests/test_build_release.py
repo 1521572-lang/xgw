@@ -65,6 +65,20 @@ def test_missing_gui_resource_stops_staging(checkout, tmp_path):
         release.stage_sources(checkout, tmp_path / "stage")
 
 
+def test_release_manifest_requires_installer_units(checkout, tmp_path):
+    unit = "packaging/xgw-panel-read.socket"
+    manifest = checkout / release.SOURCE_MANIFEST
+    names = manifest.read_text(encoding="utf-8").splitlines()
+    names.remove(unit)
+    manifest.write_text("\n".join(names) + "\n", encoding="utf-8")
+    stage = tmp_path / "stage"
+
+    assert (checkout / unit).is_file()
+    with pytest.raises(ValueError, match=r"xgw-panel-read\.socket"):
+        release.stage_sources(checkout, stage)
+    assert not stage.exists()
+
+
 def test_archive_bytes_and_modes_are_independent_of_staging(tmp_path):
     binary = (release.bundle.RELATIVE / "nfqws2").as_posix()
     names = ("packaging/install.sh", binary, "README.md")

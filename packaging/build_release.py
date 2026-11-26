@@ -44,14 +44,20 @@ def source_file(root: Path, name: str) -> Path:
 
 def stage_sources(root: Path, tree: Path) -> None:
     """Скопировать заявленные исходники и проверить именно те байты, которые будут собраны."""
+    from xgw.install import UNIT_FILES
+
     names = source_file(root, SOURCE_MANIFEST).read_text(encoding="utf-8").splitlines()
     gui = source_file(root, GUI_MANIFEST).read_text(encoding="utf-8").splitlines()
     upstream = json.loads(source_file(root, UPSTREAM_MANIFEST).read_text(encoding="utf-8"))
     if upstream["commit"] != bundle.COMMIT or upstream["version"] != bundle.VERSION:
         raise ValueError("Неожиданная версия upstream")
-    if not {SOURCE_MANIFEST, GUI_MANIFEST, UPSTREAM_MANIFEST, "packaging/build_release.py",
-            "packaging/install.sh", "config.example.toml", "pyproject.toml"} <= set(names):
-        raise ValueError("В манифесте отсутствуют файлы установки или пересборки")
+    required = {SOURCE_MANIFEST, GUI_MANIFEST, UPSTREAM_MANIFEST, "packaging/build_release.py",
+                "packaging/install.sh", "config.example.toml", "pyproject.toml"}
+    required.update(f"packaging/{unit}" for unit in UNIT_FILES)
+    missing = required.difference(names)
+    if missing:
+        raise ValueError("В манифесте отсутствуют файлы установки или пересборки: "
+                         + ", ".join(sorted(missing)))
     if not REQUIRED_GUI_FILES.issubset(gui):
         raise ValueError("Неполный манифест Proton GUI")
 
