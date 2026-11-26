@@ -67,6 +67,7 @@ src/xgw/freepool/regions.py
 src/xgw/freepool/stats.py
 src/xgw/freepool/store.py
 src/xgw/freepool/traffic.py
+src/xgw/freepool/wan_epoch.py
 src/xgw/generator/__init__.py
 src/xgw/generator/builder.py
 src/xgw/generator/diff.py

@@ -48,7 +48,7 @@ from .apply.rotation import (
 from .config import Config, parse_seconds, probe_bytes
 from .desync import worker
 from .freepool import stats as poolstats
-from .freepool import traffic
+from .freepool import traffic, wan_epoch
 from .freepool.pool import FreePool
 from .generator import builder
 from .generator import fragment as fragmenting
@@ -257,7 +257,7 @@ TICK_PART = 5.0
 # экономия их трафика не нужна (решение заказчика 5). Живой сервер без замера — сразу, по одному
 # за шаг; повторный замер — раз в speed.unlimited_hours, при занятом канале пула (больше
 # SPEED_BUSY_BPS) ждёт, но не дольше SPEED_FORCE_AFTER. Замеры — в meta POOL_SPEED_META: id
-# варианта → {"mbps", "bytes", "seconds", "error", "ts"}, хранятся SPEED_KEEP.
+# варианта → {"mbps", "bytes", "seconds", "error", "ts", "epoch"}, хранятся SPEED_KEEP.
 POOL_SPEED_META = "pool_speed"
 # Сервер «pool», закреплённый последним (полный id варианта; пусто — пул закрыт или выключен):
 # после перезапуска демона тот же сервер не объявляется заново (отчёт freepool-recovery2,
@@ -760,6 +760,8 @@ class Daemon:
         # свободного канала, прошлый отсчёт трафика серверов пула и байты своего замера.
         self._pool_ids: dict[str, str] = {}
         self._pool_speed: dict[str, dict] | None = None
+        self._pool_wan = wan_epoch.Epoch(self.store)
+        self._pool_traffic_epoch: str | None = None
         self._pool_since = 0.0
         self._pool_basis = ""
         self._pool_deferred_since: float | None = None
@@ -1376,6 +1378,7 @@ class Daemon:
         self._pool_rebuilt_at = previous._pool_rebuilt_at
         self._pool_names = dict(previous._pool_names)
         self._pool_traffic = previous._pool_traffic
+        self._pool_traffic_epoch = previous._pool_traffic_epoch
         self._pool_wait_since = previous._pool_wait_since
         self._pool_ids = dict(previous._pool_ids)
         self._pool_speed = previous._pool_speed
@@ -1684,6 +1687,10 @@ class Daemon:
             self._write_status(view, observatory, signals.xray_ok)
             return state
 
+        if self.cfg.free_pool.mode != "off" and speed.every_hours(self.cfg, 0.0):
+            self._observe_pool_wan()
+        else:
+            self._pool_wan.observe(None)
         # Новые сигналы и сверка перехвата уже получены. Не задерживаем их
         # публикацию до конца сканов, замеров и применения готовой сборки.
         self._write_status(view, observatory, signals.xray_ok, checkpoint=True)
@@ -4178,6 +4185,7 @@ class Daemon:
                 **self._youtube_view(self._pool_ids.get(info.tag, "")),
             } for info in pool],
         }
+        self._pool_traffic_epoch = self._pool_wan.current
 
     def _pool_silence(self, pool: list[NodeInfo], live: set[str], now: float) -> None:
         """Серверы «pool», что молчат у проб ядра дольше POOL_SILENT, — пулу (FreePool.urgent):
@@ -4240,10 +4248,16 @@ class Daemon:
             self._pool_speed = loaded if isinstance(loaded, dict) else {}
         return self._pool_speed
 
+    def _observe_pool_wan(self) -> None:
+        self._pool_wan.observe(wan_epoch.route_identity(self.cfg, self.mark))
+
     def _pool_record(self, info: NodeInfo) -> dict | None:
-        """Последний замер сервера «pool» — по полному id варианта (_pool_due)."""
+        """Последний замер варианта, полученный в текущем поколении WAN."""
+        epoch = self._pool_wan.current
+        if epoch is None:
+            return None
         record = self._pool_speeds().get(self._pool_ids.get(info.tag, ""))
-        return record if isinstance(record, dict) else None
+        return record if isinstance(record, dict) and record.get("epoch") == epoch else None
 
     def _pool_mbps(self, info: NodeInfo) -> float | None:
         """Свежий удачный замер сервера «pool», Мбит/с: не старше SPEED_FRESH сроков
@@ -4325,6 +4339,9 @@ class Daemon:
         hours = speed.every_hours(self.cfg, 0.0)
         if not hours or self._speed_ran or self.stopping or not traffic.pool_active(self.cfg):
             return
+        epoch = self._pool_wan.current
+        if epoch is None:
+            return
         password, _ports = builder.probe_state(applied)
         wall = self.wall()
         never: list[NodeInfo] = []
@@ -4362,13 +4379,18 @@ class Daemon:
         self._pool_measured = (info.tag, result.bytes_read)
         if result.mbps is None and self.stopping:
             return  # замер прервала остановка демона: это не неудача сервера
+        self._observe_pool_wan()
+        if epoch != self._pool_wan.current:
+            self.log.info("маршрут WAN изменился или не определён — замер пула пропущен")
+            return
         self.diary.count("measured")
         if result.mbps is None:
             self.diary.count("failed")
         records = self._pool_speeds()
         records[self._pool_ids[info.tag]] = {
             "mbps": result.mbps, "bytes": result.bytes_read, "seconds": result.seconds,
-            "error": result.error, "ts": self.wall(), **({"busy": True} if busy else {}),
+            "error": result.error, "ts": self.wall(), "epoch": epoch,
+            **({"busy": True} if busy else {}),
         }
         oldest = self.wall() - SPEED_KEEP
         for key in [key for key, value in records.items()
@@ -4993,9 +5015,16 @@ class Daemon:
         summary = {**self._freepool_summary, "mode": pool.mode, "region": pool.region,
                    "region_policy": pool.region_policy,
                    "background_paused": self.freepool.store.background_paused()}
-        if self._pool_traffic is None:
+        flow = self._pool_traffic
+        if flow is None:
             return summary
-        return {**summary, "traffic": self._pool_traffic}
+        if self._pool_traffic_epoch != self._pool_wan.current:
+            servers = [{**row, "mbps": None} for row in flow["servers"]]
+            for row in servers:
+                row.pop("speed_at", None)
+                row.pop("speed_busy", None)
+            flow = {**flow, "mbps": None, "servers": servers}
+        return {**summary, "traffic": flow}
 
     # --- сетевая задержка (RTT, п. 2.3) ----------------------------------------------
 

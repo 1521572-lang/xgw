@@ -10,7 +10,7 @@ import pytest
 
 from xgw import actions, engine, managed
 from xgw.config import Config
-from xgw.freepool import pool, providers, traffic
+from xgw.freepool import pool, providers, traffic, wan_epoch
 from xgw.freepool import stats as poolstats
 from xgw.freepool.models import ProviderResult, Status
 from xgw.freepool.store import PoolStore
@@ -484,6 +484,10 @@ def _daemon(paths):
                         ("_stop", threading.Event()), ("main", None)):
         setattr(daemon, name, value)
     daemon.store = _Meta()
+    daemon._pool_wan = wan_epoch.Epoch(daemon.store)
+    daemon._pool_wan.observe("test-route")
+    daemon._pool_traffic_epoch = None
+    daemon._observe_pool_wan = lambda: daemon._pool_wan.observe("test-route")
     daemon.freepool = SimpleNamespace(
         members=frozenset(), urgent=frozenset(), store=PoolStore(paths),
     )
@@ -546,8 +550,10 @@ def test_daemon_moves_the_pool_to_a_faster_server_without_jumping(paths):
     daemon._pool_ids = {tag: tag[-4:] * 8 for tag in (a, b, c)}
 
     def speeds(values):
-        daemon._pool_speed = {daemon._pool_ids[tag]: {"mbps": value, "ts": NOW}
-                              for tag, value in values.items()}
+        daemon._pool_speed = {
+            daemon._pool_ids[tag]: {"mbps": value, "ts": NOW, "epoch": daemon._pool_wan.current}
+            for tag, value in values.items()
+        }
 
     alive = {a: {"alive": True, "delay": 0.3}, b: {"alive": True, "delay": 0.1},
              c: {"alive": True, "delay": 0.5}}
@@ -578,6 +584,47 @@ def test_daemon_moves_the_pool_to_a_faster_server_without_jumping(paths):
     assert len(daemon.events) == 4
     today = daemon.diary.days()[poolstats.day_of(clock[0])]
     assert (today["switch_first"], today["switch_speed"], today["switch_dead"]) == (1, 2, 1)
+
+
+def test_wan_epoch_expires_speed_without_switching_the_live_pool(paths):
+    a, b = "pool-de-aaaa", "pool-nl-bbbb"
+    applied = {"outbounds": [{"tag": tag} for tag in (a, b)]}
+    daemon = _daemon(paths)
+    daemon._freepool_summary = {}
+    daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
+    epoch_a = daemon._pool_wan.current
+    tagged = {"mbps": 20.0, "ts": NOW, "epoch": epoch_a, "busy": True}
+    daemon._pool_speed = {
+        "a" * 32: tagged,
+        "b" * 32: {"mbps": 100.0, "ts": NOW},  # данные до появления эпох
+    }
+    live = {a: {"alive": True, "delay": 0.3}, b: {"alive": True, "delay": 0.1}}
+    daemon._pool_step(applied, live)
+    assert daemon._pool_pinned == a
+    assert daemon._pool_summary()["traffic"]["mbps"] == 20.0
+
+    daemon._pool_wan.observe(None)
+    hidden = daemon._pool_summary()["traffic"]
+    assert hidden["mbps"] is None and hidden["servers"][0]["mbps"] is None
+    assert "speed_at" not in hidden["servers"][0] and "speed_busy" not in hidden["servers"][0]
+    daemon._pool_wan.observe("test-route")
+    assert daemon._pool_wan.current == epoch_a
+    assert daemon._pool_summary()["traffic"]["mbps"] == 20.0
+
+    daemon._pool_wan.observe("other-route")
+    assert daemon._pool_wan.current != epoch_a
+    assert daemon._pool_summary()["traffic"]["mbps"] is None
+    daemon._pool_step(applied, live)
+    assert daemon._pool_pinned == a and daemon.api.calls == [("pin", "pool", a)]
+    assert daemon._pool_speed["a" * 32] == tagged
+    daemon._pool_wan.observe("test-route")
+    epoch_back = daemon._pool_wan.current
+    assert epoch_back != epoch_a
+    daemon._pool_wan = wan_epoch.Epoch(daemon.store)
+    daemon._pool_wan.observe("test-route")
+    assert daemon._pool_wan.current == epoch_back
+    daemon._pool_step(applied, live)
+    assert daemon._pool_summary()["traffic"]["mbps"] is None
 
 
 def test_pinned_pool_server_carrying_traffic_is_not_dead(paths):
@@ -766,6 +813,14 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     daemon._speed_ran = True
     daemon._pool_speed_step(applied, alive, 4000.0)
     assert len(measured) == 3
+
+    daemon._speed_ran = False
+    clock[0] += daemon.cfg.speed.unlimited_hours * 3600
+    previous = saved[daemon_module.POOL_SPEED_META]
+    daemon._observe_pool_wan = lambda: daemon._pool_wan.observe("new-route")
+    daemon._pool_speed_step(applied, alive, 4200.0)
+    assert len(measured) == 4 and daemon._pool_own == 10_000_000
+    assert saved[daemon_module.POOL_SPEED_META] == previous  # WAN сменился во время замера
 
 
 def test_pool_speed_waits_for_the_youtube_check_of_the_pinned_server(paths, monkeypatch):
