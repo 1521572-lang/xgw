@@ -179,6 +179,8 @@ def test_failure_codes_from_the_client_output():
     общей «TCP или TLS не сложились»."""
     assert agenting.classify(["CHAP authentication failed"]) == "AUTH_FAILED"
     assert agenting.classify(["MS-CHAP authentication failed: E=691"]) == "AUTH_FAILED"
+    assert agenting.classify(["SSL certificate verification failed: certificate has expired (10)"]
+                            ) == "CERT_TIME_INVALID"
     assert agenting.classify(["SSL certificate verification failed: unable to get local "
                               "issuer certificate (20)",
                               "Verification of server certificate failed"]) \

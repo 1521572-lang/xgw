@@ -192,7 +192,10 @@ def _run_probe(argv_of: Callable[[Path], list[str]], config: dict, port: int, pa
                 why = core_failure(log_path, config)
                 return Outcome("UNTESTED", error=f"{error}: {why}" if why else error,
                                stage="core_start")
-            return _probe(port, password, cfg, cancel=cancel)
+            outcome = _probe(port, password, cfg, cancel=cancel)
+            if _can_report_certificate_time(outcome):
+                return _with_certificate_time(outcome, _core_tail(log_path))
+            return outcome
         finally:
             proc.terminate()
             try:
@@ -202,17 +205,40 @@ def _run_probe(argv_of: Callable[[Path], list[str]], config: dict, port: int, pa
                 proc.wait(timeout=STOP_WAIT)
 
 
-def core_failure(log_path: Path, config: dict) -> str:
-    """Строка отказа временного процесса из его вывода (agent.core_reason): секреты конфига,
-    адреса и имена скрыты. Пусто — вывода нет или в нём нет ошибки."""
+def _core_tail(log_path: Path) -> list[str]:
     try:
         with open(log_path, "rb") as handle:
             handle.seek(0, 2)
             handle.seek(max(0, handle.tell() - 16384))
             text = handle.read().decode("utf-8", "replace")
     except OSError:
-        return ""
-    return agenting.core_reason(text.splitlines(), masking.collect_secrets(config))
+        return []
+    return text.splitlines()
+
+
+def _can_report_certificate_time(outcome: Outcome) -> bool:
+    # Ошибка исходящего TLS возникает до загрузки. 502 и 503 может вернуть локальный прокси.
+    return (outcome.verdict not in ("OK", "SLOW", "CANCELLED")
+            and not outcome.bytes_used and outcome.http_status in (0, 502, 503))
+
+
+def _with_certificate_time(outcome: Outcome, lines: list[str]) -> Outcome:
+    for line in lines:
+        _, sep, message = line.lower().partition("x509: ")
+        if sep and message.startswith(agenting.CERTIFICATE_TIME_ERRORS):
+            return _certificate_failure(outcome)
+    return outcome
+
+
+def _certificate_failure(outcome: Outcome) -> Outcome:
+    return replace(outcome, verdict="CERT_TIME_INVALID", stage="outbound_tls",
+                   probe_kind="certificate_time", probe_phase="tls",
+                   error="срок действия сертификата выхода не подходит")
+
+
+def core_failure(log_path: Path, config: dict) -> str:
+    """Строка отказа ядра с маскировкой адресов и секретов конфигурации."""
+    return agenting.core_reason(_core_tail(log_path), masking.collect_secrets(config))
 
 
 def check_xray(
@@ -229,8 +255,9 @@ def check_xray(
         return Outcome("UNTESTED", error="цепочка — не проверяется отдельно", stage="core_config")
     port = _free_port()
     password = secrets.token_urlsafe(16)
+    tls = (outbound.get("streamSettings") or {}).get("security") == "tls"
     config: dict = {
-        "log": {"loglevel": "warning"},
+        "log": {"loglevel": "info" if tls else "warning"},
         "inbounds": [{
             "tag": "pool-in", "protocol": "http", "listen": "127.0.0.1", "port": port,
             "settings": {"accounts": [{"user": shadow.SHADOW_USER, "pass": password}]},
@@ -356,11 +383,14 @@ def check_tunnel(
             # Туннель мог подняться, а отказать — работник (отчёт М2а.1: SOCKS_FAILED у всех
             # четырёх, а в записях — ни «туннель поднимался», ни что видно изнутри).
             was_up = bool(state.get("tunnel_at"))
-            return Outcome(
+            outcome = Outcome(
                 str(state.get("reason") or "TUNNEL_FAILED"), round(time.monotonic() - started, 2),
                 runtime.counters(lease), error=str(state.get("detail") or "")[:160],
                 tunnel_up=was_up, diagnosis=tunnel_diagnosis(state, state) if was_up else "",
             )
+            if outcome.verdict == "CERT_TIME_INVALID":
+                return _certificate_failure(outcome)
+            return outcome
         connected = round(time.monotonic() - started, 2)
         outbound = {"tag": "pool", "protocol": "socks", "settings": {"servers": [{
             "address": agenting.inner_address(lease.index), "port": agenting.SOCKS_PORT,

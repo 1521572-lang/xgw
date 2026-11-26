@@ -16,6 +16,45 @@ from xgw.freepool.models import Backend, ProviderResult, Status, Variant
 from xgw.paths import Paths
 
 
+@pytest.mark.parametrize(("original", "status", "message", "expected"), [
+    ("CONNECT_FAIL", 0, "tls: x509: certificate has expired or is not yet valid",
+     "CERT_TIME_INVALID"),
+    ("CONNECT_FAIL", 502, "tls: x509: certificate is not yet valid", "CERT_TIME_INVALID"),
+    ("CONNECT_FAIL", 0, "tls: x509: certificate signed by unknown authority", "CONNECT_FAIL"),
+    ("CONNECT_FAIL", 401, "tls: x509: certificate has expired", "CONNECT_FAIL"),
+    ("CANCELLED", 0, "tls: x509: certificate has expired", "CANCELLED"),
+    ("OK", 200, "tls: x509: certificate has expired", "OK"),
+])
+def test_outbound_certificate_time_requires_failed_probe_and_explicit_evidence(
+    tmp_path, monkeypatch, original, status, message, expected,
+):
+    class Process:
+        def terminate(self):
+            pass
+
+        def wait(self, *, timeout):
+            pass
+
+    def spawn(*args, stdout, **kwargs):
+        stdout.write(f"{message}: private.example.test\n".encode())
+        return Process()
+
+    monkeypatch.setattr(probe.shadow, "_wait_port", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        probe, "_probe",
+        lambda *_args, **_kwargs: probe.Outcome(original, stage="download", http_status=status),
+    )
+    result = probe._run_probe(
+        lambda path: [str(path)], {}, 1, "", Config(), tmp_path, spawn, "Xray",
+    )
+    assert result.verdict == expected and "private.example.test" not in result.error
+    if expected == "CERT_TIME_INVALID":
+        assert (result.stage, result.probe_kind, result.probe_phase) == (
+            "outbound_tls", "certificate_time", "tls",
+        )
+    assert not list(tmp_path.iterdir())
+
+
 def test_cancelled_check_preserves_health_and_counts_bytes(tmp_path, monkeypatch):
     cfg = Config()
     cfg.free_pool.mode = "observe"

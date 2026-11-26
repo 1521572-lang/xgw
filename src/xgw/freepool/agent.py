@@ -127,11 +127,13 @@ PPP_OPTIONS = (
 # Строки sstpc 1.0.20 и pppd → причина (ТЗ R31, R42). Порядок важен: первая найденная.
 # Тексты sstpc — из его исходника (sstp-client.c, sstp-stream.c), pppd — из chap.c, lcp.c и
 # fsm.c; ошибки сокета — strerror в строках sstpc.
+CERTIFICATE_TIME_ERRORS = ("certificate has expired", "certificate is not yet valid")
 _CAUSES = (
     # sstpc не принял свою командную строку (sstp_usage_die) — дефект шлюза, не сервер и не
     # сеть: до подключения дело не дошло (отчёт М2в.1 записал это в UNKNOWN).
     ("SSTPC_ARGS", ("Invalid command line option", "Unrecognized command line option")),
     ("AUTH_FAILED", ("authentication failed",)),
+    ("CERT_TIME_INVALID", CERTIFICATE_TIME_ERRORS),
     ("CERT_VERIFY_FAILED", ("Verification of server certificate failed",
                             "SSL certificate verification failed",
                             "certificate did not match")),

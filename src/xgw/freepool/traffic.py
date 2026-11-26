@@ -111,6 +111,7 @@ class Admission(StrEnum):
     CATALOG_STALE = "catalog_stale"
     CREDENTIAL_EXPIRED = "credentials_expired"
     CREDENTIAL_RECHECK = "credentials_recheck"
+    CERTIFICATE_TIME = "certificate_time_invalid"
     EGRESS = "egress_unverified"
     REGION = "outside_region"
 
@@ -132,6 +133,8 @@ def _admission(
 ) -> Admission:
     if variant.credentials_expired(now):
         return Admission.CREDENTIAL_EXPIRED
+    if isinstance(record, dict) and record.get("verdict") == "CERT_TIME_INVALID":
+        return Admission.CERTIFICATE_TIME
     if variant.backend not in (Backend.XRAY, Backend.SINGBOX):
         return Admission.BACKEND
     # Только адрес-литерал (публичный IPv4 — разбор списка): сервер добавляется в работающий
@@ -175,6 +178,7 @@ ADMISSION_TEXT = {
     Admission.CATALOG_STALE: "каталог устарел или его дата неизвестна",
     Admission.CREDENTIAL_EXPIRED: "объявленный срок учётных данных истёк",
     Admission.CREDENTIAL_RECHECK: "для нового срока учётных данных нужна проверка",
+    Admission.CERTIFICATE_TIME: "срок действия сертификата выхода не подходит",
     Admission.EGRESS: "страна выхода не подтверждена",
     Admission.REGION: "выход вне выбранных регионов",
 }
@@ -199,13 +203,15 @@ def refusal(cfg: Config, variant: Variant, record: object, now: float, *,
 
 FAILURE_VERDICTS = frozenset({
     "UNTESTED", "FROZEN", "BODY_RESET", "STALL_BEFORE_BODY", "CONNECT_FAIL", "TIMEOUT", "CANCELLED",
+    "CERT_TIME_INVALID",
 })
 FAILURE_STAGES = frozenset({"endpoint_validation", "core_missing", "core_config", "core_start",
-                            "download"})
+                            "download", "outbound_tls"})
 PROBE_PHASES = frozenset({"connect", "tls", "request", "headers", "body"})
 PROBE_KINDS = frozenset({
     "connect", "proxy", "tls", "http", "range", "stall", "truncated", "timeout",
     "reset", "io", "cancelled",
+    "certificate_time",
 })
 FAILURE_FIELDS = ("source", "backend", "verdict", "stage", "phase", "kind", "http_status", "stale")
 
@@ -255,7 +261,7 @@ def candidate_report(
             totals[outcome] += 1
             if explain:
                 groups[source, outcome, _egress_country(record)] += 1
-                if outcome == Admission.CHECK_FAILED:
+                if outcome in (Admission.CHECK_FAILED, Admission.CERTIFICATE_TIME):
                     assert isinstance(record, dict)
                     failures[_failure_group(source, variant, record, now)] += 1
     report = {
