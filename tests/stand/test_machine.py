@@ -155,18 +155,18 @@ def _install(gw, *args: str):
 
 
 def _put_xray(box: Machine) -> None:
-    """Xray стенда — в /opt/xgw/xray. Сети в контейнере нет, поэтому он кладётся заранее:
-    установка его не скачивает, если версия подходит. Прежний файл сначала удаляется
-    (--remove-destination): поверх работающего Xray cp отвечает «Text file busy»."""
-    box.sh(f"mkdir -p /opt/xgw/xray && cp --remove-destination {Path(XRAY_BIN).parent}/* "
-           "/opt/xgw/xray/")
+    """Xray и геоданные из каталога на хосте."""
+    paths = box.root / "opt/xgw"
+    machine_mod.copy_core_files("xray", Path(XRAY_BIN), paths / "xray")
+    paths.chmod(0o755)
 
 
 def _put_singbox(box: Machine) -> None:
     """sing-box — в /opt/xgw/sing-box, по той же причине, что и Xray: сети в контейнере нет."""
     if SINGBOX_BIN:
-        box.sh(f"mkdir -p /opt/xgw/sing-box && cp --remove-destination "
-               f"{Path(SINGBOX_BIN).parent}/* /opt/xgw/sing-box/")
+        paths = box.root / "opt/xgw"
+        machine_mod.copy_core_files("sing-box", Path(SINGBOX_BIN), paths / "sing-box")
+        paths.chmod(0o755)
 
 
 def _put_config(gw) -> None:
@@ -888,12 +888,30 @@ def test_uninstall_returns_the_system_to_its_original_state(gw):
     not (_RELEASE_ARCHIVE and _PREVIOUS_SOURCE),
     reason="нужны XGW_TEST_RELEASE_ARCHIVE и XGW_TEST_PREVIOUS_SOURCE",
 )
-def test_release_archive_install_upgrade_and_restore(gw):
+def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     """Проверяет опубликованный архив и возврат на прежний выпуск в отдельной системе."""
-    from xgw import zapret2_bundle
+    from xgw import cores, zapret2_bundle
     from xgw.install import UNIT_FILES
+    from xgw.paths import Paths
 
+    allow_newer = os.environ.get("XGW_TEST_ALLOW_NEWER_CORES") == "1"
+    candidates = {"xray": XRAY_BIN}
+    if SINGBOX_BIN:
+        candidates["sing-box"] = SINGBOX_BIN
+    staged = {}
+    versions = {}
+    for core, source in candidates.items():
+        staged[core] = machine_mod.copy_core_files(
+            core, Path(source), tmp_path / "cores" / core,
+        )
+        versions[core] = machine_mod.offline_core_version(
+            core, staged[core], allow_newer=allow_newer,
+        )
+        print(f"RELEASE_CORE {core} {versions[core]}", flush=True)
+
+    gw = request.getfixturevalue("gw")
     box = gw.box
+    paths = Paths(box.root)
     etc = box.root / "etc/xgw"
     config_file = etc / "config.toml"
     panel_file = etc / "panel.json"
@@ -910,6 +928,18 @@ def test_release_archive_install_upgrade_and_restore(gw):
         shutil.copytree(previous_source / name, previous / name)
     shutil.copyfile(previous_source / "config.example.toml", previous / "config.example.toml")
 
+    def put_cores():
+        accepted = {}
+        for core, source in staged.items():
+            machine_mod.copy_core_files(core, source, cores.core_dir(paths, core))
+            if versions[core] != cores.baseline(core):
+                accepted[core] = {"accepted": versions[core]}
+        paths.opt.chmod(0o755)
+        # Фикстура воспроизводит состояние шлюза после штатной приёмки ядра.
+        # Она записывается только в корне контейнера и убирается при uninstall.
+        if accepted:
+            cores.save_state(paths, accepted)
+
     def install(source):
         run = box.run("sh", str(source / "packaging/install.sh"), "--yes", check=False,
                       timeout=300)
@@ -917,6 +947,13 @@ def test_release_archive_install_upgrade_and_restore(gw):
         assert _active(gw) == dict.fromkeys(UNITS, "active")
         assert wait_for(lambda: _state(gw) == "HEALTHY", 90), _xgw(gw, "status").stdout
         assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 30)
+        if "sing-box" in staged:
+            service = box.run("systemctl", "is-active", "xgw-singbox", check=False)
+            assert service.stdout.strip() == "active", box.journal("xgw-singbox")
+        for core, binary in staged.items():
+            assert cores.core_bin(paths, core).read_bytes() == binary.read_bytes(), core
+            if versions[core] != cores.baseline(core):
+                assert cores.accepted(paths, core) == cores.parse(versions[core])
 
     def check_release():
         expected = (release / "src/xgw/gui/proton-files.txt").read_text().splitlines()
@@ -941,7 +978,9 @@ def test_release_archive_install_upgrade_and_restore(gw):
         assert _exit_ip(gw) == ""
 
     etc.mkdir(exist_ok=True)
-    _put_config(gw)
+    shutil.copyfile(gw.stand.config_file, config_file)
+    config_file.chmod(0o600)
+    put_cores()
     panel_file.write_text('{"sticky": false}\n', encoding="utf-8")
     panel_file.chmod(0o600)
     settings = (config_file.read_bytes(), panel_file.read_bytes())
@@ -952,8 +991,7 @@ def test_release_archive_install_upgrade_and_restore(gw):
     uninstall()
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
 
-    _put_xray(box)
-    _put_singbox(box)
+    put_cores()
     install(previous)
     assert not installed_gui.exists()
     install(release)

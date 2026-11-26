@@ -230,6 +230,8 @@ def test_host_xgw_is_scrubbed_from_the_container_root(tmp_path):
         "etc/systemd/system/xgw.service": "[Service]\n",
         "etc/systemd/system/xgw-net.service": "[Service]\n",
         "etc/systemd/system/xgw-xray.service": "[Service]\n",
+        "etc/systemd/system/xgw-panel-read.socket": "[Socket]\n",
+        "etc/systemd/system/sockets.target.wants/xgw-panel-read.socket": "",
         "etc/systemd/system/multi-user.target.wants/xgw.service": "",
         "etc/systemd/system/network-pre.target.wants/xgw-net.service": "",
         "etc/dnsmasq.d/xgw.conf": "port=0\n",
@@ -303,6 +305,45 @@ def test_host_xgw_is_scrubbed_from_the_container_root(tmp_path):
     assert machine.scrub_host_xgw(root) == {}
     with pytest.raises(RuntimeError, match="корень системы"):
         machine.scrub_host_xgw(Path(root.anchor))
+
+
+def test_copy_core_files_from_host_normalizes_modes(tmp_path):
+    import machine
+
+    installed = tmp_path / "host/opt/xgw/xray"
+    installed.mkdir(parents=True)
+    for filename in ("xray", "geoip.dat", "geosite.dat", "local-only"):
+        source = installed / filename
+        source.write_bytes(filename.encode())
+        source.chmod(0o700)
+    dest = tmp_path / "stand/opt/xgw/xray"
+    old_mask = os.umask(0o077)
+    try:
+        assert machine.copy_core_files("xray", installed / "xray", dest) == dest / "xray"
+    finally:
+        os.umask(old_mask)
+    assert {path.name for path in dest.iterdir()} == {"xray", "geoip.dat", "geosite.dat"}
+    assert dest.stat().st_mode & 0o777 == 0o755
+    for filename in ("xray", "geoip.dat", "geosite.dat"):
+        path = dest / filename
+        assert path.read_bytes() == (installed / filename).read_bytes()
+        expected_mode = 0o755 if filename == "xray" else 0o644
+        assert path.stat().st_mode & 0o777 == expected_mode
+
+
+def test_offline_release_stand_requires_explicit_newer_core(monkeypatch, tmp_path):
+    import machine
+    from xgw import cores
+
+    path = tmp_path / "xray"
+    monkeypatch.setattr(cores, "baseline", lambda core: "26.10.21")
+    monkeypatch.setattr(cores, "read_version", lambda core, path: (26, 11, 9))
+    with pytest.raises(ValueError, match=r"найден 26\.11\.9, ожидается 26\.10\.21"):
+        machine.offline_core_version("xray", path, allow_newer=False)
+    assert machine.offline_core_version("xray", path, allow_newer=True) == "26.11.9"
+    monkeypatch.setattr(cores, "read_version", lambda core, path: (26, 10, 20))
+    with pytest.raises(ValueError, match=r"найден 26\.10\.20"):
+        machine.offline_core_version("xray", path, allow_newer=True)
 
 
 def test_docker_of_the_host_is_masked_in_the_machine(tmp_path):

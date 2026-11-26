@@ -57,8 +57,11 @@ HOST_XGW_PATHS = (
 )
 HOST_XGW_GLOBS = (
     "etc/systemd/system/xgw*.service",
+    "etc/systemd/system/xgw*.socket",
     "etc/systemd/system/*.wants/xgw*.service",
+    "etc/systemd/system/*.wants/xgw*.socket",
     "etc/systemd/system/*.requires/xgw*.service",
+    "etc/systemd/system/*.requires/xgw*.socket",
 )
 # Профиль xgw-lan: keyfile NetworkManager либо — у NetworkManager с netplan (Ubuntu 24.04 и
 # новее) — файл netplan 90-NM-<uuid>.yaml, а в system-connections тогда пусто.
@@ -184,6 +187,35 @@ def _run(
     argv: list[str], *, check: bool = True, timeout: float = 60
 ) -> subprocess.CompletedProcess:
     return subprocess.run(argv, check=check, capture_output=True, text=True, timeout=timeout)
+
+
+def copy_core_files(core: str, source: Path, destination: Path) -> Path:
+    """Копировать с хоста, даже если /opt/xgw скрыт в корне контейнера."""
+    from xgw.paths import atomic_write_bytes
+
+    assets = ("geoip.dat", "geosite.dat") if core == "xray" else ()
+    destination.mkdir(parents=True, exist_ok=True)
+    destination.chmod(0o755)
+    atomic_write_bytes(destination / core, source.read_bytes(), mode=0o755)
+    for name in assets:
+        atomic_write_bytes(destination / name, source.with_name(name).read_bytes(), mode=0o644)
+    return destination / core
+
+
+def offline_core_version(core: str, path: Path, *, allow_newer: bool) -> str:
+    from xgw import cores
+
+    baseline = cores.baseline(core)
+    required = cores.parse(baseline)
+    version = cores.read_version(core, path)
+    if version is None or required is None:
+        raise ValueError(f"{core}: версия не определена")
+    if version < required or (version > required and not allow_newer):
+        raise ValueError(
+            f"{core}: найден {cores.version_text(version)}, ожидается {baseline}"
+            + (" или более новый" if allow_newer else "")
+        )
+    return cores.version_text(version)
 
 
 class MachineTopology:
