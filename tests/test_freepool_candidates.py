@@ -6,10 +6,11 @@ import time
 import pytest
 
 from xgw import cli, config
-from xgw.freepool import traffic
+from xgw.freepool import pool, probe, traffic
 from xgw.freepool.models import Access, Backend, ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
 from xgw.paths import Paths
+from xgw.watch import checks, scan
 
 
 @pytest.fixture()
@@ -32,7 +33,7 @@ def test_candidates_explain_uses_cached_egress_and_strict_region(cache, capsys):
         ("US", "OK", 600, Backend.XRAY, Access.FREE, True),
         ("CY", "SLOW", 600, Backend.SINGBOX, Access.FREE, True),
         ("DE", "OK", traffic.FRESH + 300, Backend.XRAY, Access.FREE, True),
-        ("DE", "TIMEOUT", 600, Backend.XRAY, Access.FREE, True),
+        ("DE", "TIMEOUT", traffic.FRESH + 600, Backend.XRAY, Access.FREE, True),
         ("DE", "OK", None, Backend.XRAY, Access.FREE, True),
         ("DE", "OK", 600, Backend.SSTP, Access.FREE, True),
         ("DE", "OK", 600, Backend.XRAY, Access.FREE, False),
@@ -63,12 +64,17 @@ def test_candidates_explain_uses_cached_egress_and_strict_region(cache, capsys):
         "strict", ["EU"], 1, 8,
     )
     assert report["by_reason"] == {
-        "eligible": 1, "outside_region": 2, "stale_check": 1, "check_failed": 1,
+        "eligible": 1, "outside_region": 1, "egress_unverified": 1, "stale_check": 1,
+        "check_failed": 1,
         "unchecked": 1, "unsupported_backend": 1, "no_ipv4": 1,
     }
     assert {"source": "mahdibland", "reason": "eligible", "country": "CY", "count": 1} in (
         report["groups"]
     )
+    assert report["failed_checks"] == [
+        {"source": "mahdibland", "backend": "xray", "verdict": "TIMEOUT", "stage": "unknown",
+         "phase": "unknown", "kind": "unknown", "http_status": 0, "stale": True, "count": 1},
+    ]
     assert "private" not in output and not any(row.variant_id in output for row in variants)
     assert cli.main(["pool", "candidates"]) == 0
     assert "пригодны к добавлению 2" in capsys.readouterr().out
@@ -92,3 +98,40 @@ def test_candidates_distinguishes_empty_and_unreadable_cache(cache, capsys):
     assert cli.main(["pool", "candidates", "--json"]) == 1
     result = capsys.readouterr()
     assert not result.out and "не удалось прочитать кеш" in result.err
+
+
+def test_probe_failure_metadata_is_recorded_and_rendered(cache, monkeypatch, capsys):
+    paths, store = cache
+    cfg, _ = config.load(paths.config_file)
+    now = time.time()
+    variant = Variant(
+        provider="mahdibland", backend=Backend.XRAY, protocol="fixture", host="private.example",
+        address="198.51.100.22", port=443, transport="tcp", name="private", country_hint="DE",
+    )
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, [variant], now))
+    monkeypatch.setattr(
+        scan, "http_get_via_proxy",
+        lambda *args, **kwargs: checks.DownloadResult(
+            ok=False, kind="http", status=503, phase="headers", error="private response",
+        ),
+    )
+    outcome = probe._probe(1, "", cfg)
+    pool.FreePool(cfg, paths, clock=lambda: now)._record(variant, outcome)
+
+    assert cli.main(["pool", "candidates", "--explain", "--json"]) == 0
+    output = capsys.readouterr().out
+    assert "private" not in output
+    assert json.loads(output)["failed_checks"] == [
+        {"source": "mahdibland", "backend": "xray", "verdict": "CONNECT_FAIL",
+         "stage": "download", "phase": "headers", "kind": "http", "http_status": 503,
+         "stale": False, "count": 1},
+    ]
+
+    record = store.candidates()[variant.variant_id]
+    store.save_candidates({variant.variant_id: {
+        **record, "verdict": "private", "stage": "private", "probe_phase": "private",
+        "probe_kind": "private", "http_status": True,
+    }})
+    [group] = traffic.candidate_report(cfg, paths, now, explain=True)["failed_checks"]
+    assert (group["verdict"], group["stage"], group["phase"], group["kind"]) == ("unknown",) * 4
+    assert group["http_status"] == 0

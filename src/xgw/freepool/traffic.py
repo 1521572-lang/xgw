@@ -108,6 +108,7 @@ class Admission(StrEnum):
     UNCHECKED = "unchecked"
     CHECK_FAILED = "check_failed"
     STALE = "stale_check"
+    EGRESS = "egress_unverified"
     REGION = "outside_region"
 
 
@@ -141,7 +142,10 @@ def _admission(
         return Admission.CHECK_FAILED
     if now - checked_at > limit:
         return Admission.STALE
-    if not any(regions.allowed(_egress_country(record), region) for region in wanted):
+    country = _egress_country(record)
+    if not country:
+        return Admission.EGRESS
+    if not any(regions.allowed(country, region) for region in wanted):
         return Admission.REGION
     return Admission.ELIGIBLE
 
@@ -154,6 +158,7 @@ ADMISSION_TEXT = {
     Admission.UNCHECKED: "ещё не проверялся",
     Admission.CHECK_FAILED: "последняя проверка не прошла",
     Admission.STALE: "ждёт новой проверки",
+    Admission.EGRESS: "страна выхода не подтверждена",
     Admission.REGION: "выход вне выбранных регионов",
 }
 
@@ -168,10 +173,39 @@ def refusal(cfg: Config, variant: Variant, record: object, now: float, *,
         return ""
     if outcome == Admission.STALE:
         return f"проверка старше {int(limit // 3600)} ч — ждёт новой"
-    if outcome == Admission.REGION:
+    if outcome in (Admission.EGRESS, Admission.REGION):
         country = _egress_country(record)
         return f"выход {country or 'не определён'} — не в регионе {', '.join(wanted)}"
     return ADMISSION_TEXT[outcome]
+
+
+FAILURE_VERDICTS = frozenset({
+    "UNTESTED", "FROZEN", "BODY_RESET", "STALL_BEFORE_BODY", "CONNECT_FAIL", "TIMEOUT", "CANCELLED",
+})
+FAILURE_STAGES = frozenset({"endpoint_validation", "core_missing", "core_config", "core_start",
+                            "download"})
+PROBE_PHASES = frozenset({"connect", "tls", "request", "headers", "body"})
+PROBE_KINDS = frozenset({
+    "connect", "proxy", "tls", "http", "range", "stall", "truncated", "timeout",
+    "reset", "io", "cancelled",
+})
+FAILURE_FIELDS = ("source", "backend", "verdict", "stage", "phase", "kind", "http_status", "stale")
+
+
+def _known(value: object, allowed: frozenset[str]) -> str:
+    return value if isinstance(value, str) and value in allowed else "unknown"
+
+
+def _failure_group(source: str, variant: Variant, record: dict, now: float) -> tuple:
+    stage = _known(record.get("stage"), FAILURE_STAGES)
+    phase = _known(record.get("probe_phase"), PROBE_PHASES)
+    kind = _known(record.get("probe_kind"), PROBE_KINDS)
+    status = record.get("http_status")
+    http_status = status if type(status) is int and 100 <= status <= 599 else 0
+    return (
+        source, variant.backend, _known(record.get("verdict"), FAILURE_VERDICTS),
+        stage, phase, kind, http_status, now - float(record["checked_at"]) > FRESH,
+    )
 
 
 def candidate_report(
@@ -184,6 +218,7 @@ def candidate_report(
     wanted = [region] if region else wanted_regions(cfg)
     totals: Counter[Admission] = Counter()
     groups: Counter[tuple[str, Admission, str]] = Counter()
+    failures: Counter[tuple] = Counter()
     seen: set[str] = set()
     for source in cfg.free_pool.providers:
         for variant in store.variants(source):
@@ -201,6 +236,9 @@ def candidate_report(
             totals[outcome] += 1
             if explain:
                 groups[source, outcome, _egress_country(record)] += 1
+                if outcome == Admission.CHECK_FAILED:
+                    assert isinstance(record, dict)
+                    failures[_failure_group(source, variant, record, now)] += 1
     report = {
         "mode": mode, "region_policy": "strict" if region else cfg.free_pool.region_policy,
         "regions": wanted, "found": len(seen), "eligible": totals[Admission.ELIGIBLE],
@@ -210,6 +248,10 @@ def candidate_report(
         report["groups"] = [
             {"source": source, "reason": outcome, "country": country or None, "count": count}
             for (source, outcome, country), count in sorted(groups.items())
+        ]
+        report["failed_checks"] = [
+            {**dict(zip(FAILURE_FIELDS, key, strict=True)), "count": count}
+            for key, count in sorted(failures.items())
         ]
     return report
 
@@ -228,6 +270,13 @@ def render_candidate_report(report: dict) -> str:
         lines.append(
             f"  {group['source']} · {group['country'] or 'страна не определена'} · "
             f"{ADMISSION_TEXT[group['reason']]} — {group['count']}"
+        )
+    for group in report.get("failed_checks", []):
+        age = " · старше 3 ч" if group["stale"] else ""
+        status = f" · HTTP {group['http_status']}" if group["http_status"] else ""
+        lines.append(
+            f"  {group['source']} · {group['backend']} · {group['verdict']} · "
+            f"{group['stage']}/{group['phase']}/{group['kind']}{status}{age} — {group['count']}"
         )
     return "\n".join(lines)
 

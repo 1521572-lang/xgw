@@ -73,6 +73,10 @@ class Outcome:
     # Туннель: что агент увидел изнутри (TCP и DNS через туннель, пакеты из туннеля) — без
     # адресов. Отчёт М2а: проба через туннель не прошла ни разу, а почему — не узнать.
     diagnosis: str = ""
+    stage: str = ""
+    probe_kind: str = ""
+    probe_phase: str = ""
+    http_status: int = 0
 
 
 @dataclass
@@ -134,7 +138,10 @@ def _probe(port: int, password: str, cfg: Config) -> Outcome:
         _Port("pool", port), cfg,  # type: ignore[arg-type]
         probe_pass=password, probe_user=shadow.SHADOW_USER, random_size=True,
     )
-    outcome = Outcome(scan.verdict, scan.seconds, scan.bytes_read, error=scan.error)
+    outcome = Outcome(
+        scan.verdict, scan.seconds, scan.bytes_read, error=scan.error, stage="download",
+        probe_kind=scan.kind, probe_phase=scan.phase, http_status=scan.status,
+    )
     if scan.verdict in ("OK", "SLOW") and cfg.probe.trace_url:
         trace = checks.http_get_via_proxy(
             "127.0.0.1", port, cfg.probe.trace_url, timeout=10.0, keep_body=TRACE_BYTES,
@@ -166,14 +173,15 @@ def _run_probe(argv_of: Callable[[Path], list[str]], config: dict, port: int, pa
                 proc = spawn(argv_of(path), stdin=subprocess.DEVNULL, stdout=log,
                              stderr=subprocess.STDOUT)
             except OSError as exc:
-                return Outcome("UNTESTED", error=f"{what} не запущен: {exc}")
+                return Outcome("UNTESTED", error=f"{what} не запущен: {exc}", stage="core_start")
         try:
             try:
                 shadow._wait_port(port, time.monotonic() + START_WAIT, proc)
             except shadow.ShadowError as exc:
                 error = str(exc).replace("теневой Xray", what)
                 why = core_failure(log_path, config)
-                return Outcome("UNTESTED", error=f"{error}: {why}" if why else error)
+                return Outcome("UNTESTED", error=f"{error}: {why}" if why else error,
+                               stage="core_start")
             return _probe(port, password, cfg)
         finally:
             proc.terminate()
@@ -205,10 +213,10 @@ def check_xray(
     """Проба сервера Xray отдельным процессом: файл пробы, затем страна выхода. hosts —
     закреплённые адреса сервера (server_hosts) в dns.hosts, как в основном конфиге."""
     if not variant.outbound:
-        return Outcome("UNTESTED", error="нет outbound'а")
+        return Outcome("UNTESTED", error="нет outbound'а", stage="core_config")
     outbound = shadow.outbound_for(variant.outbound, cfg)
     if outbound is None:
-        return Outcome("UNTESTED", error="цепочка — не проверяется отдельно")
+        return Outcome("UNTESTED", error="цепочка — не проверяется отдельно", stage="core_config")
     port = _free_port()
     password = secrets.token_urlsafe(16)
     config: dict = {
@@ -268,7 +276,7 @@ def check_singbox(
     password = secrets.token_urlsafe(16)
     config = singbox_config(variant, cfg, port, password, hosts or {})
     if config is None:
-        return Outcome("UNTESTED", error="WireGuard — не проверяется")
+        return Outcome("UNTESTED", error="WireGuard — не проверяется", stage="core_config")
     return _run_probe(lambda path: [str(singbox_bin), "run", "-c", str(path)], config, port,
                       password, cfg, run_dir, spawn, "sing-box")
 

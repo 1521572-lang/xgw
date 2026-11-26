@@ -408,7 +408,7 @@ class FreePool:
             return None
         hosts, why = probing.server_hosts(variant, self.cfg, mark, resolve=self.resolve)
         if why:
-            return probing.Outcome("UNTESTED", error=why[:160])
+            return probing.Outcome("UNTESTED", error=why[:160], stage="endpoint_validation")
         run = self.paths.run / "freepool"
         if variant.backend == Backend.XRAY:
             assert xray_bin is not None
@@ -417,7 +417,8 @@ class FreePool:
 
         singbox_bin = singbox.find_binary(paths=self.paths)
         if singbox_bin is None:
-            return probing.Outcome("UNTESTED", error="нет sing-box (ставит xgw install)")
+            return probing.Outcome("UNTESTED", error="нет sing-box (ставит xgw install)",
+                                   stage="core_missing")
         return probing.check_singbox(variant, self.cfg, singbox_bin, run, hosts=hosts)
 
     def _record(self, variant: Variant, outcome: probing.Outcome, *, tunnel: bool = False) -> None:
@@ -445,6 +446,8 @@ class FreePool:
             "connect_seconds": outcome.connect_seconds, "bytes": outcome.bytes_used,
             "tunnel_up": outcome.tunnel_up,
             "diagnosis": outcome.diagnosis[:probing.DIAGNOSIS_MAX],
+            "stage": outcome.stage, "probe_kind": outcome.probe_kind,
+            "probe_phase": outcome.probe_phase, "http_status": outcome.http_status,
         }
         self.store.save_candidates(state)
         self.log.info("бесплатный пул: проверка %s (%s, %s) — %s%s%s", variant.name[:48],
