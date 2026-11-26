@@ -212,6 +212,23 @@ def test_map_pulses_only_for_visible_known_active_country(app):
         canvas.close()
 
 
+def test_empty_search_points_to_other_sources(app):
+    bridge = Bridge()
+    bridge.sources.append(Source("sub:B", "Другая подписка", ""))
+    bridge.entries.append(replace(bridge.entries[0], id="other", source="sub:B", name="Цель"))
+    parent = QtWidgets.QWidget()
+    sidebar = Sidebar(bridge, parent)
+    try:
+        sidebar.search.edit.setText("Цель")
+        assert sidebar.servers.topLevelItemCount() == 0
+        assert "Выберите другой источник" in sidebar.empty.text()
+        sidebar.sources.setCurrentRow(1)
+        assert not sidebar.search.edit.text()
+        assert sidebar.servers.topLevelItemCount() == 1
+    finally:
+        parent.close()
+
+
 @pytest.mark.parametrize(("button", "pool", "changed", "expected"), [
     ("На 10 минут", False, False, [("pin", {"tag": "0", "ttl": "10m"})]),
     ("Бессрочно", False, False, ["0"]),

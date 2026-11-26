@@ -521,7 +521,8 @@ class Sidebar(QtWidgets.QFrame):
         self.filter.setTabData(1, "admitted" if pool_source else "usable")
         self.filter.setTabToolTip(1, "Допуск по правилам пула. Ручной выбор зависит от режима."
                                   if pool_source else "Можно выбрать или уже выбраны")
-        entries = filtered(self.bridge.entries, self._source, self.search.edit.text(),
+        query = self.search.edit.text()
+        entries = filtered(self.bridge.entries, self._source, query,
                            self.filter.tabData(self.filter.currentIndex()), order,
                            country_name=country_name, descending=self._descending)
         self.update_headings(len(entries))
@@ -531,8 +532,14 @@ class Sidebar(QtWidgets.QFrame):
             self._update_servers(entries)
             if self._preview:
                 self._show_details(self._preview, animate=False)
-        self.empty.setText(self.bridge.pool_error or
-            ("Загрузка бесплатного пула…" if self._source == POOL and self.bridge.pool is None
-             else "По выбранному фильтру серверов нет"))
+        if pool_source and self.bridge.pool_error:
+            message = self.bridge.pool_error
+        elif pool_source and self.bridge.pool is None:
+            message = "Загрузка бесплатного пула…"
+        elif query.strip() and len(sources) > 1:
+            message = "Совпадений в текущем источнике нет. Выберите другой источник слева."
+        else:
+            message = "По выбранному фильтру серверов нет"
+        self.empty.setText(message)
         self.empty.setVisible(not entries)
         self.controls()
