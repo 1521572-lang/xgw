@@ -20,6 +20,7 @@ free_pool.lists_refresh_min), а проверки их серверов — бе
 
 from __future__ import annotations
 
+import math
 import random
 import threading
 import time
@@ -30,7 +31,7 @@ from urllib.parse import urlsplit
 from .. import fetch, log, masking
 from ..config import Config
 from ..net import cmd
-from ..paths import Paths
+from ..paths import LockTimeout, Paths
 from . import backend as backending
 from . import probe as probing
 from . import providers, regions
@@ -103,6 +104,7 @@ class FreePool:
         self.sleep = sleep
         self.next_refresh: dict[str, float] = {}
         self.failures: dict[str, int] = {}
+        self._restore_refresh_schedule()
         # Серверы балансировщика «pool» (начала id вариантов) и те из них, что молчат у проб
         # ядра: их проверки — раньше прочих (next_checks). Ставит демон (Daemon._pool_silence).
         self.members: frozenset[str] = frozenset()
@@ -209,36 +211,69 @@ class FreePool:
         }[provider]
         return minutes * 60.0
 
+    def _restore_refresh_schedule(self) -> None:
+        for provider in self.cfg.free_pool.providers:
+            attempt = self.store.snapshot(provider).get("last_attempt")
+            if not isinstance(attempt, dict):
+                continue
+            until = attempt.get("next_refresh_at")
+            failures = attempt.get("failures")
+            if type(until) in (int, float) and 0 < until < math.inf:
+                self.next_refresh[provider] = until
+            if type(failures) is int and failures > 0:
+                self.failures[provider] = failures
+
+    def refresh_requests(self) -> tuple[str, ...]:
+        try:
+            pending = self.store.refresh_requests()
+        except (OSError, ValueError):
+            self.log.warning("бесплатный пул: очередь запросов опроса не читается")
+            return ()
+        return tuple(provider for provider in pending if provider in self.cfg.free_pool.providers)
+
     def refresh_due(self, *, via, mark: int | None, force: bool = False) -> list[ProviderResult]:
         """Опросить источники, которым пора; между ними — REQUEST_SPACING."""
         results: list[ProviderResult] = []
         now = self.clock()
         way = "через подписку" if via else "напрямую"
-        for provider in self.cfg.free_pool.providers:
+        requested = self.refresh_requests()
+        first = next((name for name in requested if now >= self.next_refresh.get(name, 0)), None)
+        sources = (first,) if first else self.cfg.free_pool.providers
+        for provider in sources:
             if self.store.background_paused():
                 break
-            if not force and now < self.next_refresh.get(provider, 0.0):
+            regular = not force or provider in requested or provider in self.failures
+            if regular and now < self.next_refresh.get(provider, 0.0):
                 continue
             if results:
                 self.sleep(REQUEST_SPACING)
                 if self.store.background_paused():
                     break
             result = self.poll(provider, via=via, mark=mark)
-            accepted = self.store.commit(result)
+            checked_at = self.clock()
             if result.status in (Status.SUCCESS, Status.PARTIAL):
+                due = checked_at + _due(self._interval(provider))
+                self.next_refresh[provider] = due
                 self.failures.pop(provider, None)
-                self.next_refresh[provider] = now + _due(self._interval(provider))
+                accepted = self.store.commit(result, next_refresh_at=due)
                 self.log.info("бесплатный пул: %s — %s (%s), вариантов %d, отклонено %d%s",
                               provider, result.status, way, len(result.variants),
                               result.rejected, "" if accepted else " (снимок не заменён)")
             else:
                 failures = self.failures.get(provider, 0) + 1
+                pause = min(BACKOFF_MAX, 60.0 * 2 ** min(failures - 1, 6))
+                due = checked_at + _due(pause)
                 self.failures[provider] = failures
-                pause = min(BACKOFF_MAX, 60.0 * 2 ** (failures - 1))
-                self.next_refresh[provider] = now + _due(pause)
+                self.next_refresh[provider] = due
+                self.store.commit(result, next_refresh_at=due, failures=failures)
                 self.log.warning("бесплатный пул: %s — %s (%s): %s; прежний снимок остаётся, "
                                  "следующая попытка через %d мин", provider, result.status, way,
                                  result.detail or "-", int(pause // 60))
+            if provider in requested:
+                try:
+                    self.store.set_refresh_requested(provider, False)
+                except (OSError, ValueError, LockTimeout):
+                    self.log.warning("бесплатный пул: не удалось снять запрос опроса %s", provider)
             results.append(result)
         if any(result.status in (Status.SUCCESS, Status.PARTIAL) for result in results):
             self._prune_candidates()
@@ -539,6 +574,7 @@ class FreePool:
             # Когда сводка посчитана: по нему панель берёт заново список серверов (/api/pool).
             "computed_at": now,
             "background_paused": self.store.background_paused(),
+            "refresh_pending": list(self.refresh_requests()),
             "tunnel_backend": self.backend_problem,
             "tunnel_attempts": len(tunnels),
             "tunnels_up": len([item for item in tunnels if item[2]]),
@@ -703,6 +739,8 @@ def render(summary: dict, now: float) -> str:
              f"({'строго' if summary.get('region_policy') == 'strict' else 'с запасными'})"]
     if summary.get("background_paused"):
         lines.append("Поиск и фоновые замеры приостановлены")
+    if summary.get("refresh_pending"):
+        lines.append("Ожидают опроса: " + ", ".join(summary["refresh_pending"]))
     regions_text = ", ".join(f"{name} {count}" for name, count in sorted(
         (summary.get("by_region") or {}).items()))
     problem = summary.get("tunnel_backend") or ""

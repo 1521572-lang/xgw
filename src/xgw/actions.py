@@ -21,7 +21,7 @@ from .generator import builder, validate
 from .generator.builder import BALANCER_TAG
 from .net import cmd, dnsmasq
 from .net.capture import Capture, CaptureError
-from .paths import Paths
+from .paths import LockTimeout, Paths
 from .store import Store
 from .watch import status
 from .xraycore.api import ApiError
@@ -347,6 +347,26 @@ def set_pool_background(paths: Paths, paused: bool) -> Outcome:
     text = ("Пауза фоновой работы бесплатного пула сохранена" if paused
             else "Возобновление фоновой работы бесплатного пула сохранено")
     return Outcome(0, text)
+
+
+def request_pool_refresh(paths: Paths, cfg: config.Config, provider: str) -> Outcome:
+    """Заказать один опрос через штатный планировщик бесплатного пула."""
+    from .freepool.store import PoolStore
+
+    if provider not in cfg.free_pool.providers:
+        return Outcome(2, "источник не настроен в бесплатном пуле")
+    if cfg.free_pool.mode == "off":
+        return Outcome(2, "сначала включите наблюдение за бесплатным пулом")
+    store = PoolStore(paths)
+    if store.background_paused():
+        return Outcome(2, "сначала возобновите фоновую работу бесплатного пула")
+    try:
+        added = store.set_refresh_requested(provider, True)
+    except (OSError, ValueError, LockTimeout) as exc:
+        return Outcome(1, f"запрос опроса не сохранён: {exc}")
+    text = ("опрос поставлен в очередь до разрешённого срока" if added
+            else "запрос опроса уже ожидает разрешённого срока")
+    return Outcome(0, f"{provider}: {text}")
 
 
 HOUSE_BOOT_EVENT = ("бесплатный пул: весь дом снят после перезагрузки — трафик через подписку, "

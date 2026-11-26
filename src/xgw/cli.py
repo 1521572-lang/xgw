@@ -187,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
     pool_sub.add_parser("resume-background", help="возобновить поиск и фоновые замеры")
     pool_sources = pool_sub.add_parser("sources", help="каталоги пула и результат их загрузки")
     pool_sources.add_argument("--json", action="store_true", help="вывести JSON")
+    pool_refresh = pool_sub.add_parser("refresh", help="запросить опрос одного источника")
+    pool_refresh.add_argument("--source", choices=config.FREE_POOL_PROVIDERS, required=True)
     pool_candidates = pool_sub.add_parser(
         "candidates", help="допуск новых участников по сохранённым проверкам",
     )
@@ -1213,6 +1215,15 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
             return _fail(outcome.text, outcome.code)
         print(outcome.text)
         return 0
+    if args.pool_action == "refresh":
+        problem = _system_root_problem(paths)
+        if problem:
+            return _fail(problem)
+        outcome = actions.request_pool_refresh(paths, cfg, args.source)
+        if not outcome.ok:
+            return _fail(outcome.text, outcome.code)
+        print(outcome.text)
+        return 0
     if args.pool_action == "pin":
         outcome = actions.set_pool_pin(paths, managed.path_for(args.config_path), cfg,
                                        args.server)
@@ -1273,7 +1284,14 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
     else:
         from .freepool.store import PoolStore
 
-        summary = {**summary, "background_paused": PoolStore(paths).background_paused()}
+        store = PoolStore(paths)
+        try:
+            pending = [name for name in store.refresh_requests() if name in cfg.free_pool.providers]
+        except (OSError, ValueError):
+            pending = []
+            logger.warning("очередь опроса бесплатного пула не читается")
+        summary = {**summary, "background_paused": store.background_paused(),
+                   "refresh_pending": pending}
     if getattr(args, "json", False):
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:

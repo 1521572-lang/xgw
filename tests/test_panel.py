@@ -1009,6 +1009,9 @@ def test_free_pool_card_switches_observation(rig, user):
     assert user.act("freepool/background", {"paused": True})["ok"]
     assert not user.act("freepool/refresh", {})["ok"] and rig.daemon.asked == []
     assert user.act("freepool/background", {"paused": False})["ok"]
+    assert not user.act("freepool/refresh", {"source": None})["ok"]
+    assert user.act("freepool/refresh", {"source": "vpngate"})["ok"]
+    assert rig.daemon.asked == []
     assert user.act("freepool/refresh", {})["ok"] and rig.daemon.asked == ["freepool"]
     assert user.act("freepool/mode", {"mode": "off"})["ok"]
     assert rig.saved()["free_pool_mode"] == "off"

@@ -1978,6 +1978,13 @@ class Panel:
                 return actions.Outcome(2, "сначала включите наблюдение за бесплатным пулом")
             if PoolStore(self.paths).background_paused():
                 return actions.Outcome(2, "сначала возобновите фоновую работу бесплатного пула")
+            if "source" in body:
+                if not isinstance(body["source"], str):
+                    return actions.Outcome(2, "ожидается имя источника")
+                outcome = actions.request_pool_refresh(self.paths, cfg, body["source"])
+                if outcome.ok:
+                    self.daemon.poke.set()
+                return outcome
             self.daemon.request_freepool_refresh()
             return actions.Outcome(0, "Опрашиваю источники бесплатных серверов через подписку…")
         if name == "freepool/background":

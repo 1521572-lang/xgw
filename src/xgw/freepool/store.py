@@ -20,8 +20,9 @@ import shutil
 from dataclasses import asdict
 from pathlib import Path
 
-from ..paths import Paths, atomic_write_json
+from ..paths import Paths, atomic_write_json, file_lock
 from .models import Backend, ProviderResult, Status, Variant
+from .providers import PROVIDERS
 
 KEEP_SNAPSHOTS = 3
 ACCEPTED = (Status.SUCCESS, Status.PARTIAL)
@@ -91,13 +92,38 @@ class PoolStore:
             self._ensure()
             atomic_write_json(self.dir / "background.json", {"paused": paused}, mode=0o600)
 
+    def refresh_requests(self) -> tuple[str, ...]:
+        path = self.dir / "refresh-requests.json"
+        requests = _read(path, strict=True).get("sources", [])
+        if not isinstance(requests, list) or any(item not in PROVIDERS for item in requests):
+            raise ValueError("неверная очередь источников бесплатного пула")
+        return tuple(dict.fromkeys(requests))
+
+    def set_refresh_requested(self, provider: str, pending: bool) -> bool:
+        """Добавить или снять один запрос, не затрагивая очередь других источников."""
+        if provider not in PROVIDERS:
+            raise ValueError("неизвестный источник бесплатного пула")
+        self._ensure()
+        with file_lock(self.dir / "refresh-requests.lock", timeout=2, mode=0o600):
+            requests = list(self.refresh_requests())
+            if (provider in requests) == pending:
+                return False
+            if pending:
+                requests.append(provider)
+            else:
+                requests.remove(provider)
+            atomic_write_json(self.dir / "refresh-requests.json", {"sources": requests}, mode=0o600)
+        return True
+
     # --- снимки ---------------------------------------------------------------------------
 
     def snapshot_path(self, provider: str, generation: int = 0) -> Path:
         suffix = f".{generation}" if generation else ""
         return self.dir / "snapshots" / f"{provider}{suffix}.json"
 
-    def commit(self, result: ProviderResult) -> bool:
+    def commit(
+        self, result: ProviderResult, *, next_refresh_at: float | None = None, failures: int = 0,
+    ) -> bool:
         """Принять итог опроса: SUCCESS/PARTIAL — новый снимок (прежние — со сдвигом номеров),
         иначе — только отметка об ошибке рядом с прежним. True — снимок заменён."""
         self._ensure()
@@ -106,6 +132,8 @@ class PoolStore:
             "detail": result.detail[:300], "rejected": result.rejected,
             "rejections": dict(list(result.rejections.items())[:20]),
         }
+        if next_refresh_at is not None:
+            status.update(next_refresh_at=next_refresh_at, failures=failures)
         current = self.snapshot_path(result.provider)
         if result.status not in ACCEPTED:
             previous = _read(current)
