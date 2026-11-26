@@ -11,8 +11,8 @@ pytest.importorskip("PyQt6.QtWidgets")
 pytest.importorskip("PyQt6.QtSvg")
 
 from PyQt6.QtTest import QSignalSpy, QTest
-from vpn_ui.qt import Qt, QtCore, QtWidgets, Signal
 
+from vpn_ui.qt import Qt, QtCore, QtWidgets, Signal
 from vpn_ui.xgw.catalog import POOL, Entry, Source
 from vpn_ui.xgw.sidebar import Sidebar
 
@@ -26,6 +26,7 @@ class Bridge(QtCore.QObject):
     def __init__(self):
         super().__init__()
         self.pool = {}
+        self.state = {}
         self.sources = [Source("sub:A", "Подписка", "")]
         self.entries = [Entry(str(index), "sub:A", f"Имя {index:02d}", "VLESS · 22 мс", "NL",
                               "member", False, True, 100 - index, 22, rating=0.75)
@@ -182,7 +183,6 @@ def test_header_clicks_sort_without_selecting_server(app, width):
 
 def test_map_pulses_only_for_visible_known_active_country(app):
     from vpn_ui.core.state import ConnectionState
-
     from vpn_ui.views.map_canvas_view import MapCanvasView
 
     canvas = MapCanvasView()
@@ -244,5 +244,34 @@ def test_server_confirm_uses_explicit_duration_and_rechecks_row(app, button, poo
         assert clicked == [("Отмена", not pool)]
         assert bridge.sent == expected
         assert bool(bridge.message) is changed
+    finally:
+        parent.close()
+
+
+@pytest.mark.parametrize("pin_changed", [False, True])
+def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(app, pin_changed):
+    bridge = Bridge()
+    bridge.state = {"pin": {"tag": "1", "until": None}}
+    parent = QtWidgets.QWidget()
+    sidebar = Sidebar(bridge, parent)
+    shown = []
+
+    def answer():
+        box = app.activeModalWidget()
+        shown.append(box.text())
+        if pin_changed:
+            bridge.state = {"pin": {"tag": "2", "until": None}}
+        next(button for button in box.buttons() if button.text() == "На 10 минут").click()
+
+    try:
+        QtCore.QTimer.singleShot(0, answer)
+        sidebar.select(bridge.entries[0])
+        assert "Текущий ручной выбор будет заменён" in shown[0]
+        assert "вернётся к автовыбору" in shown[0]
+        if pin_changed:
+            assert bridge.sent == []
+            assert bridge.message
+        else:
+            assert bridge.sent == [("pin", {"tag": "0", "ttl": "10m"})]
     finally:
         parent.close()

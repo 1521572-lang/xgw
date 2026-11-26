@@ -1,4 +1,4 @@
-"""The complete Proton window renders the current gateway's Standalone contract."""
+"""The complete Proton window renders confirmed gateway state."""
 
 import json
 import os
@@ -38,5 +38,31 @@ def test_standalone_status_tracks_the_confirmed_route(tmp_path):
         assert window.card.title.accessibleName() == "zapret2 без VPN"
         assert window.details.status.text() == window.card.title.accessibleName()
         assert not window.map.focus_code
+    finally:
+        window.close()
+
+
+def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    api = GuardedApiClient(None)
+    bridge = XgwBridge(api)
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
+    try:
+        window.show()
+        app.processEvents()
+        data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())
+        data.update(now=time.time(), updated=time.time())
+        bridge.link = client.LINK_OK
+        original, temporary = data["servers"][:2]
+        original["endpoint_country"], temporary["endpoint_country"] = "FR", "JP"
+        saved = {"tag": original["tag"], "until": None}
+        trial = {"tag": temporary["tag"], "until": time.time() + 600}
+
+        bridge.on_state({**data, "pin": saved})
+        assert window.map.focus_code == "FR"
+        bridge.on_state({**data, "pin": trial})
+        assert window.map.focus_code == "JP"
+        bridge.on_state({**data, "pin": saved})
+        assert window.map.focus_code == "FR"
     finally:
         window.close()

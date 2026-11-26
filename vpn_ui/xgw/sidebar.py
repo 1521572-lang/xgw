@@ -333,6 +333,7 @@ class Sidebar(QtWidgets.QFrame):
     def select(self, item):
         if not item.choosable or not self.bridge.can_select:
             return
+        pin = None if item.pool else self.bridge.state.get("pin")
         box = QtWidgets.QMessageBox(self)
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setWindowTitle("Выбрать сервер")
@@ -340,7 +341,9 @@ class Sidebar(QtWidgets.QFrame):
                       "")
         action = ("Выбрать сервер бесплатного пула для его текущей области трафика?"
                   if item.pool else "Закрепить этот сервер в шлюзе?")
-        details = (item.name, source, country_name(item.country), action)
+        notice = ("Текущий ручной выбор будет заменён. При выборе на 10 минут шлюз "
+                  "после истечения срока вернётся к автовыбору." if pin else "")
+        details = (item.name, source, country_name(item.country), action, notice)
         box.setText("\n".join(filter(None, details)))
         accept_role = QtWidgets.QMessageBox.ButtonRole.AcceptRole
         timed = None if item.pool else box.addButton("На 10 минут", accept_role)
@@ -357,9 +360,12 @@ class Sidebar(QtWidgets.QFrame):
             return
         current = self._entry(item.id)
         if (not self.bridge.can_select or current is None or not current.choosable
+                or (not item.pool and self.bridge.state.get("pin") != pin)
                 or (current.source, current.name, current.country, current.pool)
                 != (item.source, item.name, item.country, item.pool)):
-            self.bridge.show_message("Выбор больше недоступен. Проверьте сервер и подтвердите снова.")
+            self.bridge.show_message(
+                "Условия выбора изменились. Проверьте сервер и подтвердите снова."
+            )
             self.bridge.gateway_changed.emit()
             return
         if temporary:
