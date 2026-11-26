@@ -225,6 +225,7 @@ def fetch_url(
     strict_dns: bool = False,
     fallback: dict[str, list[str]] | None = None,
     allow_private: bool = False,
+    max_body: int | None = None,
 ) -> FetchResult:
     """GET (или POST, если задано тело `data`): первая попытка и до `retries`
     повторов с паузами 2, 4 и 8 с.
@@ -246,9 +247,13 @@ def fetch_url(
     С `strict_dns` действует и политика адреса назначения (п. 347, A-01): ни прямо, ни через
     перенаправление, ни через CONNECT запрос не уходит на служебный адрес. `allow_private` —
     исключение для самого `url` (тот же источник); перенаправление на другой его не наследует.
+    `max_body` при необходимости снижает предел ответа до указанного числа байт.
     """
+    if max_body is not None and max_body < 0:
+        raise ValueError("отрицательный предел размера ответа")
     if url.startswith("file://"):
-        return _fetch_file(url)
+        return _fetch_file(url, max_body)
+    limit = MAX_BODY if max_body is None else min(max_body, MAX_BODY)
     dns = _Dns(bootstrap, strict_dns, fallback or {},
                trusted=_origin(url) if allow_private else None)
     attempts = max(0, retries) + 1
@@ -259,7 +264,7 @@ def fetch_url(
             raise Cancelled
         try:
             result = _request_with_redirects(
-                url, headers or {}, timeout, mark, dns, proxy, data, cancel
+                url, headers or {}, timeout, mark, dns, proxy, data, cancel, limit
             )
         except ssl.SSLCertVerificationError as exc:
             if not dns.untried():
@@ -344,14 +349,17 @@ def parse_userinfo(header: str) -> dict[str, int]:
 # --- низкий уровень -----------------------------------------------------------
 
 
-def _fetch_file(url: str) -> FetchResult:
+def _fetch_file(url: str, max_body: int | None = None) -> FetchResult:
     raw = url[len("file://") :]
     raw = raw.split("?", 1)[0].split("#", 1)[0]
     path = Path(unquote(raw))
     try:
-        body = path.read_bytes()
+        with path.open("rb") as source:
+            body = source.read(-1 if max_body is None else max_body + 1)
     except OSError as exc:
         raise FetchError(f"не удалось прочитать {path}: {exc}") from exc
+    if max_body is not None and len(body) > max_body:
+        raise FetchError(f"ответ больше {max_body} байт")
     return FetchResult(status=200, headers={}, body=body, url=url)
 
 
@@ -388,6 +396,7 @@ def _request_with_redirects(
     proxy: tuple[str, int] | None = None,
     data: bytes | None = None,
     cancel: threading.Event | None = None,
+    max_body: int = MAX_BODY,
 ) -> FetchResult:
     if not isinstance(dns, _Dns):
         dns = _Dns(dns)
@@ -398,7 +407,7 @@ def _request_with_redirects(
             dns.guard = _origin(current) != dns.trusted
             if dns.guard:
                 check_target(current)
-        result = _request_once(current, sent, timeout, mark, dns, proxy, data, cancel)
+        result = _request_once(current, sent, timeout, mark, dns, proxy, data, cancel, max_body)
         # Тело за перенаправлением не отправляется: запрос с телом не повторяется по чужому
         # адресу.
         if data is None and result.status in (301, 302, 303, 307, 308):
@@ -685,6 +694,7 @@ def _request_once(
     proxy: tuple[str, int] | None = None,
     data: bytes | None = None,
     cancel: threading.Event | None = None,
+    max_body: int = MAX_BODY,
 ) -> FetchResult:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
@@ -732,9 +742,9 @@ def _request_once(
         else:
             conn.request("POST", path, body=data, headers=request_headers)
         response = conn.getresponse()
-        body = response.read(MAX_BODY + 1)
-        if len(body) > MAX_BODY:
-            raise FetchError(f"ответ больше {MAX_BODY // (1024 * 1024)} МиБ")
+        body = response.read(max_body + 1)
+        if len(body) > max_body:
+            raise FetchError(f"ответ больше {max_body} байт")
         return FetchResult(
             status=response.status,
             headers={k.lower(): v for k, v in response.getheaders()},

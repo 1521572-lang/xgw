@@ -723,6 +723,7 @@ class Daemon:
         self._netmon_thread: threading.Thread | None = None
         self._resolvers_next = clock() + NETMON_FIRST
         self._derp_next = clock() + NETMON_FIRST
+        self._pool_public_next = 0.0
         self._netmon_result: dict = {}
         self._derp_fails = 0
         self._derp_oks = 0
@@ -1485,6 +1486,7 @@ class Daemon:
         self._netmon_thread = previous._netmon_thread
         self._resolvers_next = previous._resolvers_next
         self._derp_next = previous._derp_next
+        self._pool_public_next = previous._pool_public_next
         self._netmon_result = previous._netmon_result
         self._derp_fails, self._derp_oks = previous._derp_fails, previous._derp_oks
         self._derp_note = previous._derp_note
@@ -6189,14 +6191,23 @@ class Daemon:
         """Итоги фоновых проверок — в базу и события; пора — новая проверка в своём потоке:
         мёртвый резолвер или сервер DERP отвечает таймаутом, и шаг watchdog его ждать не
         должен."""
+        thread = self._netmon_thread
+        if thread is not None and thread.is_alive():
+            return
         result, self._netmon_result = self._netmon_result, {}
         if "resolvers" in result:
             self._resolvers_done(*result["resolvers"])
         if "derp" in result:
             self._derp_done(result["derp"], xray_ok)
-        thread = self._netmon_thread
-        if thread is not None and thread.is_alive():
-            return
+        public_wanted = (
+            self.cfg.free_pool.mode != "off" and self.cfg.free_pool.wan_public_identity
+            and self.mark and self._pool_wan.current
+            and self.cfg.probe.trace_url.strip() and traffic.pool_active(self.cfg)
+        )
+        if public_wanted and "pool_wan" in result:
+            epoch, url, mark, route, identity = result["pool_wan"]
+            if url == self.cfg.probe.trace_url and mark == self.mark:
+                self._pool_wan.confirm_public(epoch, route, identity)
         now = self.clock()
         jobs: list[str] = []
         if now >= self._resolvers_next:
@@ -6205,17 +6216,28 @@ class Daemon:
         if now >= self._derp_next and self._derp_wanted():
             self._derp_next = now + jitter(DERP_CHECK)
             jobs.append("derp")
-        if not jobs:
+        public = None
+        if public_wanted and now >= self._pool_public_next:
+            self._pool_public_next = now + wan_epoch.PUBLIC_INTERVAL
+            public = (self._pool_wan.current, self.cfg, self.mark)
+        if not jobs and public is None:
             return
         self._netmon_thread = threading.Thread(
-            target=self._netmon_run, args=(jobs,), name="xgw-netmon", daemon=True,
+            target=self._netmon_run, args=(jobs, public), name="xgw-netmon", daemon=True,
         )
         self._netmon_thread.start()
 
-    def _netmon_run(self, jobs: list[str]) -> None:
+    def _netmon_run(self, jobs: list[str], public: tuple[str, Config, int] | None) -> None:
         """Поток проверок: только сеть, без базы (её соединение принадлежит шагу watchdog)."""
         result: dict = {}
         try:
+            if public is not None:
+                epoch, cfg, mark = public
+                url = cfg.probe.trace_url
+                route = wan_epoch.route_identity(cfg, mark)
+                identity = wan_epoch.public_identity(cfg, mark, route, self._stop) if route else None
+                if identity and wan_epoch.route_identity(cfg, mark) == route:
+                    result["pool_wan"] = (epoch, url, mark, route, identity)
             if "resolvers" in jobs:
                 result["resolvers"] = (self.wall(), self._check_resolvers())
             if "derp" in jobs:

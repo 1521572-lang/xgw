@@ -40,6 +40,19 @@ def test_fetch_file_missing(tmp_path):
         fetch_url(f"file://{tmp_path / 'nope.txt'}")
 
 
+def test_fetch_body_limit_applies_to_file_and_http(tmp_path):
+    path = tmp_path / "trace.txt"
+    path.write_bytes(b"hello!")
+    server = HttpServer(_response(200, b"hello!"))
+    try:
+        for url in (path.as_uri(), server.url()):
+            assert fetch_url(url, max_body=6).body == b"hello!"
+            with pytest.raises(FetchError, match="больше 5 байт"):
+                fetch_url(url, max_body=5)
+    finally:
+        server.sock.close()
+
+
 def test_parse_userinfo():
     info = parse_userinfo("upload=1234; download=5678; total=100000; expire=1798761600")
     assert info == {"upload": 1234, "download": 5678, "total": 100000, "expire": 1798761600}
@@ -706,7 +719,7 @@ def test_wrong_certificate_on_one_address_tries_another(monkeypatch, no_sleep):
     Проверка сертификата не отключается."""
     calls: list[set] = []
 
-    def once(url, headers, timeout, mark, dns, proxy, data, cancel):
+    def once(url, headers, timeout, mark, dns, proxy, data, cancel, max_body):
         calls.append(set(dns.failed))
         if len(calls) == 1:
             dns.seen.update({"192.0.2.1", "192.0.2.2"})
@@ -720,7 +733,7 @@ def test_wrong_certificate_on_one_address_tries_another(monkeypatch, no_sleep):
 
     tries: list[int] = []
 
-    def always(url, headers, timeout, mark, dns, proxy, data, cancel):
+    def always(url, headers, timeout, mark, dns, proxy, data, cancel, max_body):
         tries.append(1)
         dns.seen.add("192.0.2.1")
         dns.failed.add("192.0.2.1")
@@ -776,7 +789,7 @@ def test_subscription_never_reaches_a_service_address(wire, no_sleep, host, prox
 def test_redirect_to_a_service_address_is_refused(monkeypatch, no_sleep, host, proxy):
     calls: list[str] = []
 
-    def once(url, headers, timeout, mark, dns, proxy, data, cancel):
+    def once(url, headers, timeout, mark, dns, proxy, data, cancel, max_body):
         calls.append(url)
         return FetchResult(302, {"location": f"http://{host}/inner"}, b"", url)
 
