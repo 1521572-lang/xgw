@@ -688,6 +688,65 @@ def test_pool_outbound_keys_follow_chains():
     assert builder.pool_outbound_keys({"outbounds": rows}) == {b: original[b]}
 
 
+def test_singbox_bridge_depends_on_serving_context_only_for_its_outbound(paths, monkeypatch):
+    from xgw.generator import singbox
+    from xgw.watch import speed
+
+    a, b = "pool-de-aaaa", "pool-de-bbbb"
+    bridge = singbox.bridge_outbound(21001, "d", "fixture")
+    applied = {
+        "outbounds": [{"tag": a, **bridge}, {"tag": b}],
+        "inbounds": [
+            {"tag": "probe-de-aaaa", "port": 20001,
+             "settings": {"accounts": [{"user": "probe", "pass": "fixture"}]}},
+        ],
+    }
+    native = builder.pool_outbound_keys(applied)
+    assert set(native) == {b}
+    assert builder.pool_outbound_keys(applied, bridge_contexts=lambda: {
+        (21002, "d"): ("a" * 32, "one"), (21001, "f"): ("a" * 32, "one"),
+    }) == native  # чужой порт либо вариант
+    assert builder.pool_outbound_keys(applied, bridge_contexts=lambda: {
+        (21001, "d"): ("c" * 32, "one"),
+    }) == native  # порт относится к другому узлу
+
+    daemon = _daemon(paths)
+    daemon._freepool_summary = {}
+    daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
+    bridge_key = ["blue-1"]
+    daemon.singbox = SimpleNamespace(bridge_measurement_contexts=lambda: {
+        (21001, "d"): ("a" * 32, bridge_key[0]),
+    })
+    before = daemon._pool_outbound_keys(applied)
+    assert set(before) == {a, b} and before[b] == native[b]
+    epoch, recipe, xray = daemon._pool_probe_context()
+    daemon._pool_speed = {
+        daemon._pool_ids[tag]: {
+            "mbps": mbps, "ts": NOW, "epoch": epoch, "recipe": recipe, "xray": xray,
+            "path": before[tag],
+        }
+        for tag, mbps in ((a, 20.0), (b, 10.0))
+    }
+    live = {tag: {"alive": True, "delay": 0.2} for tag in (a, b)}
+    daemon._pool_step(applied, live)
+    assert daemon._pool_pinned == a
+    assert daemon._pool_summary()["traffic"]["mbps"] == 20.0
+    bridge_key[0] = "green-1"
+    daemon._pool_step(applied, live)
+    assert [row["mbps"] for row in daemon._pool_summary()["traffic"]["servers"]] == [None, 10.0]
+    assert daemon.api.calls == [("pin", "pool", a)]
+
+    def measure(*args, **kwargs):
+        bridge_key[0] = "green-restarted"
+        return speed.SpeedResult(25.0, 1_000_000, 3.2)
+
+    atomic_write_json(paths.xray_config_file, applied)
+    monkeypatch.setattr(speed, "measure", measure)
+    daemon._pool_speed_step(applied, live, 100.0)
+    assert daemon._pool_own == 1_000_000
+    assert daemon._pool_speed["a" * 32]["path"] == before[a]
+
+
 def test_freepool_speed_checks_only_the_measured_path(paths):
     a, b = "pool-de-aaaa", "pool-de-bbbb"
     applied = {"outbounds": [{"tag": a}, {"tag": b}, {"tag": "proxy-nl-0001"}]}

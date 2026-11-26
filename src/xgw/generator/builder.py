@@ -10,7 +10,7 @@ import json
 import re
 import secrets
 from collections import defaultdict
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -293,7 +293,10 @@ def _dialer(outbound: dict) -> str | None:
     return str(tag) if tag else None
 
 
-def pool_outbound_keys(config: Mapping | None) -> dict[str, str]:
+def pool_outbound_keys(
+    config: Mapping | None, *,
+    bridge_contexts: Callable[[], Mapping[tuple[int, str], tuple[str, str]]] | None = None,
+) -> dict[str, str]:
     """Отпечатки выходов пула и всех их звеньев в применённом конфиге Xray."""
     if not isinstance(config, Mapping):
         return {}
@@ -317,12 +320,29 @@ def pool_outbound_keys(config: Mapping | None) -> dict[str, str]:
         return True
 
     keys = {}
+    contexts = None
     for tag in outbounds:
-        if not _POOL_TAG_RE.fullmatch(tag):
+        match = _POOL_TAG_RE.fullmatch(tag)
+        if match is None:
             continue
         chain: dict[str, dict] = {}
-        if collect(tag, set(), chain):
-            keys[tag] = hashlib.sha256(json.dumps(chain, sort_keys=True).encode()).hexdigest()
+        if not collect(tag, set(), chain):
+            continue
+        bridges = {}
+        for hop, outbound in chain.items():
+            letter = singboxing.bridge_variant(outbound)
+            if not letter:
+                continue
+            if contexts is None:
+                contexts = bridge_contexts() if bridge_contexts else {}
+            port = outbound["settings"]["servers"][0].get("port")
+            found = contexts.get((port, letter)) if type(port) is int else None
+            if found is None or (hop == tag and not found[0].startswith(match.group(2))):
+                break
+            bridges[hop] = found[1]
+        else:
+            payload = [chain, bridges] if bridges else chain
+            keys[tag] = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     return keys
 
 

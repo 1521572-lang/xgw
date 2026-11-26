@@ -12,12 +12,13 @@ from pathlib import Path
 import links
 import pytest
 
-from xgw.apply.singbox import SingboxCore, SingboxService
+from xgw.apply import singbox_process
+from xgw.apply.singbox import SingboxCore, SingboxService, SystemdSingboxService
 from xgw.config import Config
 from xgw.generator import profiles, singbox
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
-from xgw.paths import Paths
+from xgw.paths import Paths, atomic_write_json, file_lock
 from xgw.sbcore import binary as sbbinary
 from xgw.xraycore.binary import BinaryError
 from xgw.xraycore.service import XrayServiceError
@@ -294,6 +295,46 @@ def _config(extra=None):
     return {**config, **(extra or {})}
 
 
+def test_bridge_measurement_context_requires_active_slot_and_matching_configs(core, monkeypatch):
+    config = _config()
+    ports = singbox.bridge_ports(config)
+    (fingerprint, letter), port = next(iter(ports.items()))
+    slot_file = singbox_process.config_path(core.paths, "blue")
+    state = {"active": "blue", "pending": {"slot": "green"}, "draining": None}
+    singbox_process.write(core.paths, state)
+    atomic_write_json(core.paths.singbox_config_file, config)
+    atomic_write_json(slot_file, config)
+    service = SystemdSingboxService(singbox_process.unit("blue"))
+    core.service = service
+    generation = ["blue-start"]
+    monkeypatch.setattr(service, "runtime_generation", lambda: generation[0])
+    before = core.bridge_measurement_contexts()
+    assert set(before) == {(port, letter)}
+    assert before[port, letter][0] == fingerprint
+    assert core.bridge_measurement_contexts() == before
+    with file_lock(core.paths.lock_file):
+        assert not core.bridge_measurement_contexts()
+
+    generation[0] = None
+    assert not core.bridge_measurement_contexts()
+    generation[0] = "next-blue-start"
+    restarted = core.bridge_measurement_contexts()
+    assert restarted and restarted != before
+    config["outbounds"][0]["server_port"] += 1
+    atomic_write_json(core.paths.singbox_config_file, config)
+    assert not core.bridge_measurement_contexts()
+    atomic_write_json(slot_file, config)
+    updated = core.bridge_measurement_contexts()
+    assert updated and updated != restarted
+
+    core.paths.api_dirty_file.touch()
+    assert not core.bridge_measurement_contexts()
+    core.paths.api_dirty_file.unlink()
+    state["active"] = "green"
+    singbox_process.write(core.paths, state)
+    assert not core.bridge_measurement_contexts()
+
+
 def test_first_config_starts_sing_box_and_the_same_one_changes_nothing(core):
     config = _config()
     assert core.apply(config, reload=False).mode == "deferred"
@@ -385,12 +426,13 @@ def test_alive_asks_the_clash_api_with_the_secret(core):
     server = http.server.HTTPServer(("127.0.0.1", 0), _Api)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        core.cfg.core.api_port = server.server_address[1]
         config = _config()
-        config["experimental"]["clash_api"]["secret"] = _Api.secret
+        clash = config["experimental"]["clash_api"]
+        clash["external_controller"] = f"127.0.0.1:{server.server_address[1]}"
+        clash["secret"] = _Api.secret
         core.apply(config, reload=True)
         assert core.alive()
-        config["experimental"]["clash_api"]["secret"] = "wrong"
+        clash["secret"] = "wrong"
         singbox_path = core.paths.singbox_config_file
         singbox_path.write_text(json.dumps(config), encoding="utf-8")
         assert not core.alive()  # неверный секрет API

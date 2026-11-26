@@ -24,7 +24,7 @@ from pathlib import Path
 
 from .. import log
 from ..generator import singbox as singboxing
-from ..paths import Paths, atomic_write_json, atomic_write_text, file_lock
+from ..paths import LockTimeout, Paths, atomic_write_json, atomic_write_text, file_lock
 from ..xraycore.service import (
     PidfileXrayService,
     SystemdXrayService,
@@ -152,6 +152,36 @@ class SingboxCore:
     def expected(self) -> bool:
         """Должен ли sing-box работать: конфиг применён."""
         return self.read() is not None
+
+    def bridge_measurement_contexts(self) -> dict[tuple[int, str], tuple[str, str]]:
+        """Контекст замера по порту и варианту моста активного sing-box."""
+        from . import singbox_process as processes
+        from .singbox_generation import digest
+
+        try:
+            with file_lock(self.paths.lock_file, timeout=0):
+                if self.paths.api_dirty_file.exists():
+                    return {}
+                config = self.read()
+                ports = singboxing.bridge_ports(config)
+                if not ports:
+                    return {}
+                slot = processes.read(self.paths)["active"]
+                service = self.service
+                if isinstance(service, SystemdXrayService) and service.unit != processes.unit(slot):
+                    return {}  # адаптер ещё не синхронизирован с переключением
+                if slot != "legacy":
+                    text = processes.config_path(self.paths, slot).read_text(encoding="utf-8")
+                    if json.loads(text) != config:
+                        return {}
+                generation = service.runtime_generation()
+                if generation is None:
+                    return {}
+        except (LockTimeout, OSError, ValueError, TypeError, KeyError, AttributeError):
+            return {}
+        key = digest([slot, generation, config])
+        return {(port, letter): (fingerprint, key)
+                for (fingerprint, letter), port in ports.items()}
 
     def _install(self, config: dict, *, first: bool) -> SingboxOutcome:
         path = self.paths.singbox_config_file

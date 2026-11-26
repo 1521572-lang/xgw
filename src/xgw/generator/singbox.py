@@ -191,7 +191,8 @@ def bridge_variant(outbound: Mapping) -> str:
     """Буква варианта, если outbound Xray — мост к sing-box; иначе пусто."""
     if outbound.get("protocol") != "socks":
         return ""
-    servers = (outbound.get("settings") or {}).get("servers")
+    settings = outbound.get("settings")
+    servers = settings.get("servers") if isinstance(settings, Mapping) else None
     first = servers[0] if isinstance(servers, list) and servers else None
     if not isinstance(first, Mapping) or first.get("address") != LOCAL:
         return ""

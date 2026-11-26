@@ -1693,7 +1693,7 @@ class Daemon:
 
         if self.cfg.free_pool.mode != "off" and speed.every_hours(self.cfg, 0.0):
             self._observe_pool_wan()
-            self._pool_paths = builder.pool_outbound_keys(applied)
+            self._pool_paths = self._pool_outbound_keys(applied)
             self._observe_pool_xray()
         else:
             self._pool_wan.observe(None)
@@ -1850,7 +1850,7 @@ class Daemon:
         if changed:
             applied = engine.read_json(self.paths.xray_config_file)
             view = builder.applied_nodes(applied, self.inventory.nodes if self.inventory else ())
-            self._pool_paths = builder.pool_outbound_keys(applied)
+            self._pool_paths = self._pool_outbound_keys(applied)
             self._observe_pool_xray()
             if (self.cfg.zapret2.mode == "selective" and self._zapret2.view["state"] == "active"
                     and applied is not None and not zapret2.active(applied)):
@@ -4065,7 +4065,7 @@ class Daemon:
         закрыто (R05)."""
         devices = traffic.pool_devices(self.cfg)
         whole = traffic.whole_house(self.cfg)  # весь дом через пул (М2б.2)
-        self._pool_paths = builder.pool_outbound_keys(applied)
+        self._pool_paths = self._pool_outbound_keys(applied)
         who = "весь дом" if whole else ", ".join(devices)
         now = self.wall()
         if (devices or whole) and now - self._pool_checked_at >= POOL_CHECK:
@@ -4264,6 +4264,11 @@ class Daemon:
     def _observe_pool_wan(self) -> None:
         self._pool_wan.observe(wan_epoch.route_identity(self.cfg, self.mark))
 
+    def _pool_outbound_keys(self, applied: dict | None) -> dict[str, str]:
+        return builder.pool_outbound_keys(
+            applied, bridge_contexts=lambda: self.singbox.bridge_measurement_contexts(),
+        )
+
     def _observe_pool_xray(self) -> None:
         self._pool_xray_generation = (
             self.service.runtime_generation() if self._pool_paths and self._pool_wan.current else None
@@ -4372,7 +4377,7 @@ class Daemon:
         context = self._pool_probe_context()
         if context is None:
             return
-        self._pool_paths = builder.pool_outbound_keys(applied)
+        self._pool_paths = self._pool_outbound_keys(applied)
         password, _ports = builder.probe_state(applied)
         wall = self.wall()
         never: list[NodeInfo] = []
@@ -4402,8 +4407,9 @@ class Daemon:
         if info.tag != self._pool_pinned and self._youtube_waits():
             return
         path = self._pool_paths[info.tag]
+        self._pool_paths = self._pool_outbound_keys(engine.read_json(self.paths.xray_config_file))
         self._observe_pool_xray()
-        if context != self._pool_probe_context():
+        if context != self._pool_probe_context() or path != self._pool_paths.get(info.tag):
             return
         result = speed.measure(info, self.cfg, probe_pass=password,
                                max_mb=speed.size_mb(self.cfg, 0.0), cancel=self._stop)
@@ -4415,7 +4421,7 @@ class Daemon:
         if result.mbps is None and self.stopping:
             return  # замер прервала остановка демона: это не неудача сервера
         self._observe_pool_wan()
-        self._pool_paths = builder.pool_outbound_keys(engine.read_json(self.paths.xray_config_file))
+        self._pool_paths = self._pool_outbound_keys(engine.read_json(self.paths.xray_config_file))
         self._observe_pool_xray()
         if context != self._pool_probe_context() or path != self._pool_paths.get(info.tag):
             self.log.info("изменился контекст или выход пробы — замер скорости пула пропущен")
