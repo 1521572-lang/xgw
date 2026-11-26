@@ -610,6 +610,7 @@ class Managed:
     # (id варианта, 32 hex; пусто — выбирает шлюз).
     free_pool_mode: str | None = None
     free_pool_pin: str = ""
+    free_pool_selection: dict[str, str] | None = None
     # Имя шлюза в tailnet, для которого панель включила Serve (панель по tailnet, Т2);
     # пусто — не включала. Только тогда панель принимает Host «имя:8443».
     tailscale_serve: str = ""
@@ -764,7 +765,8 @@ def _merge_managed(cfg: Config, path: Path, *, legacy_zapret: dict | None = None
         cfg.routing.kernel_direct = cfg.managed.kernel_direct = data["kernel_direct"]
     if data["free_pool_mode"] is not None:
         cfg.free_pool.mode = cfg.managed.free_pool_mode = data["free_pool_mode"]
-    if (selection := data["free_pool_selection"]) is not None and not ignore_pool_selection:
+    selection = cfg.managed.free_pool_selection = data["free_pool_selection"]
+    if selection is not None and not ignore_pool_selection:
         cfg.free_pool.region, cfg.free_pool.region_policy = selection["region"], selection["policy"]
     cfg.managed.free_pool_pin = data["free_pool_pin"]
     cfg.managed.tailscale_serve = data["tailscale"]["serve"]

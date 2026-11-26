@@ -103,3 +103,47 @@ def test_incomplete_region_pair_is_rejected(selection_root):
     managed.path_for(path).write_text('{"free_pool_selection":{"region":"US"}}', encoding="utf-8")
     with pytest.raises(config.ConfigError, match="free_pool_selection"):
         config.load(path)
+
+
+@pytest.mark.parametrize(("mode", "assigned", "selection", "blockers"), [
+    ("observe", False, None, []),
+    ("observe", False, {"region": "EU", "policy": "preferred"}, ["saved_selection"]),
+    ("observe", True, {"region": "US", "policy": "strict"},
+     ["assigned_devices", "saved_selection"]),
+    ("on", False, None, ["whole_house"]),
+    ("off", True, None, ["assigned_devices"]),
+])
+def test_rollback_check_reads_saved_policy_without_changes(
+    selection_root, capsys, mode, assigned, selection, blockers,
+):
+    paths = selection_root
+    panel = managed.path_for(paths.config_file)
+    panel.write_text(json.dumps({
+        "free_pool_mode": mode,
+        "free_pool_selection": selection,
+        "routes": [{"mac": "02:00:00:00:00:01", "ip": "192.0.2.20", "server": "pool"}]
+        if assigned else [],
+        "subscriptions": [{"name": "sample", "url": "https://example.test/private"}],
+    }), encoding="utf-8")
+    before = {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()}
+    assert cli.main(["pool", "rollback-check", "--json"]) == (2 if blockers else 0)
+    output = capsys.readouterr()
+    assert not output.err
+    assert json.loads(output.out) == {
+        "mode": mode,
+        "assigned_devices": int(assigned),
+        "saved_selection": selection,
+        "rollback_selection": {"region": "EU", "policy": "preferred"},
+        "blockers": blockers,
+    }
+    after = {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()}
+    assert after == before
+
+
+def test_rollback_check_rejects_unreadable_settings(selection_root, capsys):
+    panel = managed.path_for(selection_root.config_file)
+    panel.write_text("{", encoding="utf-8")
+    assert cli.main(["pool", "rollback-check", "--json"]) == 1
+    output = capsys.readouterr()
+    assert not output.out
+    assert "panel.json" in output.err

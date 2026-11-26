@@ -200,6 +200,10 @@ def main(argv: list[str] | None = None) -> int:
                                 help="вернуть регион и политику из config.toml")
     pool_select.add_argument("--policy", choices=config.FREE_POOL_POLICIES,
                              help="политика региона, по умолчанию strict")
+    pool_rollback = pool_sub.add_parser(
+        "rollback-check", help="проверить настройки перед откатом на версию без pool select",
+    )
+    pool_rollback.add_argument("--json", action="store_true", help="вывести JSON")
     pool_candidates = pool_sub.add_parser(
         "candidates", help="допуск новых участников по сохранённым проверкам",
     )
@@ -300,6 +304,8 @@ def main(argv: list[str] | None = None) -> int:
 
         return gui_app.main(builtin=args.builtin, set_default=args.set_default)
     paths = Paths.from_env()
+    if args.command == "pool" and args.pool_action == "rollback-check":
+        return _cmd_pool_rollback_check(Path(args.config or paths.config_file), args.json)
     if args.command == "pool" and args.pool_action == "stats" and args.json:
         return _cmd_pool_stats_json(paths, args.days)
     if args.command == "pool" and args.pool_action == "agent":
@@ -1329,6 +1335,43 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
     else:
         print(pooling.render(summary, time.time()))
     return 0
+
+
+def _cmd_pool_rollback_check(config_path: Path, as_json: bool) -> int:
+    """Проверить сохранённые назначения и регион в одной загрузке настроек."""
+    from .freepool import traffic as fptraffic
+
+    try:
+        cfg, _warnings = config.load(config_path, ignore_pool_selection=True)
+    except config.ConfigError as exc:
+        return _fail(str(exc), 1)
+    toml = {"region": cfg.free_pool.region, "policy": cfg.free_pool.region_policy}
+    selection = cfg.managed.free_pool_selection
+    assigned = len(fptraffic.pool_devices(cfg))
+    blockers = {}
+    if fptraffic.whole_house(cfg):
+        blockers["whole_house"] = "Верните весь дом с бесплатного пула на подписку."
+    if assigned:
+        blockers["assigned_devices"] = f"Верните на подписку устройства пула ({assigned})."
+    if selection is not None:
+        blockers["saved_selection"] = "Снимите ручной выбор региона через xgw pool select --reset."
+    if as_json:
+        print(json.dumps({
+            "mode": cfg.free_pool.mode,
+            "assigned_devices": assigned,
+            "saved_selection": selection,
+            "rollback_selection": toml,
+            "blockers": list(blockers),
+        }))
+    else:
+        current = selection or toml
+        print(f"Сохранённый регион {current['region']} ({current['policy']}). "
+              f"После отката {toml['region']} ({toml['policy']}).")
+        for message in blockers.values():
+            print(message)
+        if not blockers:
+            print("По сохранённым настройкам FreePool препятствий к откату нет.")
+    return 2 if blockers else 0
 
 
 def _cmd_pool_stats_json(paths: Paths, days: int) -> int:
