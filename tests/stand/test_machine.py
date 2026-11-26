@@ -635,33 +635,48 @@ def test_lan_device_works_through_the_installed_gateway(gw):
     assert stand.lan("dhcp", "eth0", "--mac", netns.LAN_BYPASS_MAC)["ip"] == netns.LAN_BYPASS_IP
 
 
+def _singbox_system_pid(box: Machine) -> str:
+    from xgw.install import SINGBOX_USER
+
+    assert box.run("systemctl", "is-active", "xgw-singbox", check=False).stdout.strip() == "active"
+    pid = box.run("systemctl", "show", "-p", "MainPID", "--value", "xgw-singbox").stdout.strip()
+    assert int(pid) > 1
+    assert box.run("ps", "-o", "user:32=", "-p", pid).stdout.strip() == SINGBOX_USER
+    fields = dict(line.split(":", 1) for line in box.run("cat", f"/proc/{pid}/status")
+                  .stdout.splitlines() if ":" in line)
+    for key in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb"):
+        assert int(fields[key], 16) == 0, key
+    assert fields["NoNewPrivs"].strip() == "1"
+    return pid
+
+
 @pytest.mark.skipif(not SINGBOX_BIN, reason="нет XGW_SINGBOX_BIN — проверка sing-box пропущена")
 def test_singbox_runs_under_systemd_as_the_service_user(gw):
-    """Второе ядро (0.1.12) на настоящем systemd: служба xgw-singbox от пользователя xray с
-    двумя возможностями, конфиг читается группой xray, перечитывание (systemctl reload) не
-    перезапускает процесс, `xgw diag` видит ядро, ошибок в журнале службы нет."""
+    """Выделенный UID sing-box, права конфига и перечитывание без смены PID."""
+    from xgw import cores
+    from xgw.install import SINGBOX_USER
+    from xgw.paths import Paths
+
     box = gw.box
-    assert box.run("systemctl", "is-active", "xgw-singbox", check=False).stdout.strip() == "active"
-    assert box.sh("ps -o user= -C sing-box").split() == ["xray"]
-    caps = box.sh("grep CapEff /proc/$(pgrep -x sing-box)/status").split()[1]
-    assert int(caps, 16) == (1 << 12) | (1 << 10)  # CAP_NET_ADMIN, CAP_NET_BIND_SERVICE
+    pid = _singbox_system_pid(box)
     rights = box.sh("stat -c '%U:%G %a' /etc/xgw/sing-box /etc/xgw/sing-box/config.json")
-    assert rights.splitlines() == ["root:xray 2750", "root:xray 640"]
+    assert rights.splitlines() == [f"root:{SINGBOX_USER} 2750", f"root:{SINGBOX_USER} 640"]
     assert box.sh("stat -c '%U:%G %a' /var/lib/xgw/sing-box.last-good.json 2>/dev/null || true"
                   ).strip() in ("", "root:root 640", "root:root 600")
     config = json.loads((box.root / "etc/xgw/sing-box/config.json").read_text(encoding="utf-8"))
     assert config["inbounds"] and "secret" in json.dumps(config)
     assert _active(gw)["xgw-xray"] == "active"  # Xray и sing-box работают рядом
 
-    pid = box.sh("pgrep -x sing-box").strip()
     reload = box.run("systemctl", "reload", "xgw-singbox", check=False)
     assert reload.returncode == 0, reload.stdout + reload.stderr
     time.sleep(1.5)
-    assert box.sh("pgrep -x sing-box").strip() == pid  # перечитан, а не перезапущен
+    assert _singbox_system_pid(box) == pid
     assert _exit_ip(gw) == VIA_VPN  # и интернет через шлюз работает
 
     result = _xgw(gw, "diag")
-    assert "sing-box: версия 1.14.3" in result.stdout, result.stdout
+    binary = cores.core_bin(Paths(box.root), "sing-box")
+    version = cores.version_text(cores.read_version("sing-box", binary))
+    assert version and f"sing-box: версия {version}" in result.stdout, result.stdout
     assert "sing-box: конфиг: принят sing-box check" in result.stdout, result.stdout
     errors = box.sh("journalctl -u xgw-singbox -p err --no-pager -o cat | head -5 || true")
     assert errors.strip() == "", errors
@@ -912,6 +927,10 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     gw = request.getfixturevalue("gw")
     box = gw.box
     paths = Paths(box.root)
+    if "sing-box" in staged:
+        # The LAN request has a single eligible VPN exit that requires the bridge.
+        gw.stand.add_singbox_server("hk", "hysteria2")
+        gw.stand.set_subscription(("hk",))
     etc = box.root / "etc/xgw"
     config_file = etc / "config.toml"
     panel_file = etc / "panel.json"
@@ -948,8 +967,23 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         assert wait_for(lambda: _state(gw) == "HEALTHY", 90), _xgw(gw, "status").stdout
         assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 30)
         if "sing-box" in staged:
-            service = box.run("systemctl", "is-active", "xgw-singbox", check=False)
-            assert service.stdout.strip() == "active", box.journal("xgw-singbox")
+            _singbox_system_pid(box)
+            state = json.loads(_xgw(gw, "status", "--json").stdout)
+            member, = state["members"]
+            assert member["core"] == "sing-box" and member["tag"].startswith("proxy-hk-")
+            xray = json.loads(paths.xray_config_file.read_text(encoding="utf-8"))
+            outbound, = (row for row in xray["outbounds"] if row["tag"] == member["tag"])
+            assert outbound["protocol"] == "socks"
+            peer, = outbound["settings"]["servers"]
+            singbox = json.loads(paths.singbox_config_file.read_text(encoding="utf-8"))
+            inbound, = (row for row in singbox["inbounds"]
+                        if (row.get("listen"), row.get("listen_port"))
+                        == (peer["address"], peer["port"]))
+            assert (inbound["type"], inbound["listen"]) == ("socks", "127.0.0.1")
+            rule, = (row for row in singbox["route"]["rules"]
+                     if inbound["tag"] in row.get("inbound", []))
+            target, = (row for row in singbox["outbounds"] if row["tag"] == rule["outbound"])
+            assert target["type"] == "hysteria2"
         for core, binary in staged.items():
             assert cores.core_bin(paths, core).read_bytes() == binary.read_bytes(), core
             if versions[core] != cores.baseline(core):
@@ -1006,6 +1040,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     ).read_bytes()
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
     print("RELEASE_RESTORE_OK", flush=True)
+    if "sing-box" in staged:
+        print("RELEASE_LAN_SINGBOX_OK", flush=True)
     uninstall()
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
     print("RELEASE_REMOVAL_OK", flush=True)
