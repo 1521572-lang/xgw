@@ -1,6 +1,8 @@
-# Следующий шаг · публичный IPv4 WAN для FreePool R39
+# Следующий шаг · восстановление выхода FreePool R39
 
-Flash на ThinkCentre с Ubuntu 24.04 проверяет кандидат `06e3f01`. Прогнать контракты смены публичного IPv4 и выполнить ограниченную маркированную пробу текущего WAN при доступной административной сессии. [ТЗ публичного WAN](FREEPOOL-R39-PUBLIC-WAN-2026-11-26.md) · [ROADMAP](../plans/ROADMAP.md)
+Flash на ThinkCentre с Ubuntu 24.04 проверяет кандидат `64a7ee5`. Прогнать контракты очереди и восстановление после обрыва ответа через отдельный Xray. [ТЗ восстановления](FREEPOOL-R39-RECOVERY-2026-11-26.md) · [ROADMAP](../plans/ROADMAP.md)
+
+Кандидат `06e3f01` принят. Прошли 205 тестов и маркированная HTTPS-проба на рабочем WAN. Смена адреса при прежнем локальном маршруте подтверждена контрактами. [Отчёт по публичному IPv4](https://github.com/1521572-lang/xgw/blob/3aa800b7f24bba8518e8c9e9e16a6ca398d54ca6/docs/reports/2026-11-26T182128Z_freepool-r39-public-wan.md)
 
 Кандидат `ca36f53` принят. Прошли 115 тестов и исходный 32-символьный loopback с Xray 26.11.9 и sing-box 1.14.4. Рабочее переключение blue/green остаётся открытым. [Отчёт полного ID моста](https://github.com/1521572-lang/xgw/blob/2271bb637cec00aa5ad71ca3c06dc0e0fbfa250b/docs/reports/2026-11-26T175911Z_freepool-r39-bridge-id.md)
 
