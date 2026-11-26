@@ -25,6 +25,7 @@ speed.unlimited_hours, лимитированные — раз в speed.limited_
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 from dataclasses import dataclass
 
@@ -84,6 +85,17 @@ def due_factor(key: str, ts: float) -> float:
     return 0.8 + 0.4 * int.from_bytes(digest[:4], "big") / 0xFFFFFFFF
 
 
+def _measurement_settings(cfg: Config, max_mb: float) -> tuple[list[str], int, float, str]:
+    urls = [url for url in (cfg.speed.url, cfg.speed.url_fallback) if url]
+    return urls, int(max_mb * MB), float(cfg.speed.max_seconds), cfg.probe.user_agent
+
+
+def measurement_key(cfg: Config, max_mb: float) -> str:
+    """Отпечаток параметров запроса и измерения без сохранения адресов."""
+    settings = _measurement_settings(cfg, max_mb)
+    return hashlib.sha256(json.dumps(settings).encode()).hexdigest()
+
+
 def measure(
     node: NodeInfo, cfg: Config, *, probe_pass: str, probe_user: str = PROBE_USER,
     max_mb: float | None = None, cancel: threading.Event | None = None,
@@ -93,14 +105,14 @@ def measure(
     (size_mb); по умолчанию speed.max_mb. cancel — демон останавливается: замер прерывается
     (ошибка, mbps None), записывать его не нужно."""
     limit = cfg.speed.max_mb if max_mb is None else max_mb
-    urls = [url for url in (cfg.speed.url, cfg.speed.url_fallback) if url]
+    urls, max_bytes, seconds_limit, user_agent = _measurement_settings(cfg, limit)
     result = None
     for index, url in enumerate(urls):
         result = http_get_via_proxy(
             "127.0.0.1", node.probe_port, url,
             timeout=15.0, silence=5.0, proxy_user=probe_user, proxy_pass=probe_pass,
-            max_total=cfg.speed.max_seconds + 20.0, user_agent=cfg.probe.user_agent,
-            max_bytes=int(limit * MB), max_body_seconds=float(cfg.speed.max_seconds),
+            max_total=seconds_limit + 20.0, user_agent=user_agent,
+            max_bytes=max_bytes, max_body_seconds=seconds_limit,
             cancel=cancel,
         )
         if result.ok or result.kind != "http" or index == len(urls) - 1:

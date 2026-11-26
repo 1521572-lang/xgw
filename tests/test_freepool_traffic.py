@@ -486,7 +486,7 @@ def _daemon(paths):
     daemon.store = _Meta()
     daemon._pool_wan = wan_epoch.Epoch(daemon.store)
     daemon._pool_wan.observe("test-route")
-    daemon._pool_traffic_epoch = None
+    daemon._pool_traffic_context = None
     daemon._observe_pool_wan = lambda: daemon._pool_wan.observe("test-route")
     daemon.freepool = SimpleNamespace(
         members=frozenset(), urgent=frozenset(), store=PoolStore(paths),
@@ -550,8 +550,9 @@ def test_daemon_moves_the_pool_to_a_faster_server_without_jumping(paths):
     daemon._pool_ids = {tag: tag[-4:] * 8 for tag in (a, b, c)}
 
     def speeds(values):
+        epoch, recipe = daemon._pool_probe_context()
         daemon._pool_speed = {
-            daemon._pool_ids[tag]: {"mbps": value, "ts": NOW, "epoch": daemon._pool_wan.current}
+            daemon._pool_ids[tag]: {"mbps": value, "ts": NOW, "epoch": epoch, "recipe": recipe}
             for tag, value in values.items()
         }
 
@@ -592,8 +593,8 @@ def test_wan_epoch_expires_speed_without_switching_the_live_pool(paths):
     daemon = _daemon(paths)
     daemon._freepool_summary = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
-    epoch_a = daemon._pool_wan.current
-    tagged = {"mbps": 20.0, "ts": NOW, "epoch": epoch_a, "busy": True}
+    epoch_a, recipe = daemon._pool_probe_context()
+    tagged = {"mbps": 20.0, "ts": NOW, "epoch": epoch_a, "recipe": recipe, "busy": True}
     daemon._pool_speed = {
         "a" * 32: tagged,
         "b" * 32: {"mbps": 100.0, "ts": NOW},  # данные до появления эпох
@@ -625,6 +626,33 @@ def test_wan_epoch_expires_speed_without_switching_the_live_pool(paths):
     assert daemon._pool_wan.current == epoch_back
     daemon._pool_step(applied, live)
     assert daemon._pool_summary()["traffic"]["mbps"] is None
+
+
+def test_freepool_speed_requires_matching_measurement_parameters(paths):
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+    live = {tag: {"alive": True, "delay": 0.1}}
+    daemon = _daemon(paths)
+    daemon._freepool_summary = {}
+    daemon._pool_ids = {tag: "a" * 32}
+    epoch, recipe = daemon._pool_probe_context()
+    record = {"mbps": 20.0, "ts": NOW, "epoch": epoch}
+    daemon._pool_speed = {"a" * 32: record}
+    daemon._pool_step(applied, live)
+    assert daemon._pool_summary()["traffic"]["mbps"] is None  # без отпечатка пробы
+
+    record["recipe"] = recipe
+    daemon._pool_step(applied, live)
+    assert daemon._pool_summary()["traffic"]["mbps"] == 20.0
+    daemon.cfg.speed.hold_minutes += 5
+    assert daemon._pool_summary()["traffic"]["mbps"] == 20.0
+    daemon.cfg.speed.url = "https://speed.example.test/other"
+    assert daemon._pool_wan.current == epoch
+    assert daemon._pool_summary()["traffic"]["mbps"] is None
+    daemon._pool_step(applied, live)
+    assert daemon._pool_summary()["traffic"]["mbps"] is None
+    assert daemon._pool_pinned == tag and daemon.api.calls == [("pin", "pool", tag)]
+    assert daemon._pool_speed["a" * 32]["recipe"] == recipe
 
 
 def test_pinned_pool_server_carrying_traffic_is_not_dead(paths):
@@ -801,6 +829,7 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     assert [item[0] for item in measured] == [b, a]
     record = json.loads(saved[daemon_module.POOL_SPEED_META])["a" * 32]
     assert record["mbps"] == 25.0 and record["busy"] is True
+    assert (record["epoch"], record["recipe"]) == daemon._pool_probe_context()
     daemon._pool_speed_step(applied, alive, 140.0)
     assert len(measured) == 2  # оба замерены недавно
     clock[0] += daemon.cfg.speed.unlimited_hours * 3600
@@ -821,6 +850,16 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     daemon._pool_speed_step(applied, alive, 4200.0)
     assert len(measured) == 4 and daemon._pool_own == 10_000_000
     assert saved[daemon_module.POOL_SPEED_META] == previous  # WAN сменился во время замера
+
+    def changed_parameters(*args, **kwargs):
+        result = measure(*args, **kwargs)
+        daemon.cfg.probe.user_agent = "new-test-agent"
+        return result
+
+    monkeypatch.setattr(speed, "measure", changed_parameters)
+    daemon._pool_speed_step(applied, alive, 4400.0)
+    assert len(measured) == 5 and daemon._pool_own == 10_000_000
+    assert saved[daemon_module.POOL_SPEED_META] == previous
 
 
 def test_pool_speed_waits_for_the_youtube_check_of_the_pinned_server(paths, monkeypatch):

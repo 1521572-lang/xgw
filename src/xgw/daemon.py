@@ -257,7 +257,7 @@ TICK_PART = 5.0
 # экономия их трафика не нужна (решение заказчика 5). Живой сервер без замера — сразу, по одному
 # за шаг; повторный замер — раз в speed.unlimited_hours, при занятом канале пула (больше
 # SPEED_BUSY_BPS) ждёт, но не дольше SPEED_FORCE_AFTER. Замеры — в meta POOL_SPEED_META: id
-# варианта → {"mbps", "bytes", "seconds", "error", "ts", "epoch"}, хранятся SPEED_KEEP.
+# варианта → {"mbps", "bytes", "seconds", "error", "ts", "epoch", "recipe"}, сроки SPEED_KEEP.
 POOL_SPEED_META = "pool_speed"
 # Сервер «pool», закреплённый последним (полный id варианта; пусто — пул закрыт или выключен):
 # после перезапуска демона тот же сервер не объявляется заново (отчёт freepool-recovery2,
@@ -761,7 +761,7 @@ class Daemon:
         self._pool_ids: dict[str, str] = {}
         self._pool_speed: dict[str, dict] | None = None
         self._pool_wan = wan_epoch.Epoch(self.store)
-        self._pool_traffic_epoch: str | None = None
+        self._pool_traffic_context: tuple[str, str] | None = None
         self._pool_since = 0.0
         self._pool_basis = ""
         self._pool_deferred_since: float | None = None
@@ -1378,7 +1378,7 @@ class Daemon:
         self._pool_rebuilt_at = previous._pool_rebuilt_at
         self._pool_names = dict(previous._pool_names)
         self._pool_traffic = previous._pool_traffic
-        self._pool_traffic_epoch = previous._pool_traffic_epoch
+        self._pool_traffic_context = previous._pool_traffic_context
         self._pool_wait_since = previous._pool_wait_since
         self._pool_ids = dict(previous._pool_ids)
         self._pool_speed = previous._pool_speed
@@ -4185,7 +4185,7 @@ class Daemon:
                 **self._youtube_view(self._pool_ids.get(info.tag, "")),
             } for info in pool],
         }
-        self._pool_traffic_epoch = self._pool_wan.current
+        self._pool_traffic_context = self._pool_probe_context()
 
     def _pool_silence(self, pool: list[NodeInfo], live: set[str], now: float) -> None:
         """Серверы «pool», что молчат у проб ядра дольше POOL_SILENT, — пулу (FreePool.urgent):
@@ -4251,13 +4251,21 @@ class Daemon:
     def _observe_pool_wan(self) -> None:
         self._pool_wan.observe(wan_epoch.route_identity(self.cfg, self.mark))
 
-    def _pool_record(self, info: NodeInfo) -> dict | None:
-        """Последний замер варианта, полученный в текущем поколении WAN."""
+    def _pool_probe_context(self) -> tuple[str, str] | None:
         epoch = self._pool_wan.current
         if epoch is None:
             return None
+        return epoch, speed.measurement_key(self.cfg, speed.size_mb(self.cfg, 0.0))
+
+    def _pool_record(self, info: NodeInfo) -> dict | None:
+        """Последний замер варианта с текущими WAN и параметрами пробы."""
+        context = self._pool_probe_context()
+        if context is None:
+            return None
         record = self._pool_speeds().get(self._pool_ids.get(info.tag, ""))
-        return record if isinstance(record, dict) and record.get("epoch") == epoch else None
+        if isinstance(record, dict) and (record.get("epoch"), record.get("recipe")) == context:
+            return record
+        return None
 
     def _pool_mbps(self, info: NodeInfo) -> float | None:
         """Свежий удачный замер сервера «pool», Мбит/с: не старше SPEED_FRESH сроков
@@ -4339,8 +4347,8 @@ class Daemon:
         hours = speed.every_hours(self.cfg, 0.0)
         if not hours or self._speed_ran or self.stopping or not traffic.pool_active(self.cfg):
             return
-        epoch = self._pool_wan.current
-        if epoch is None:
+        context = self._pool_probe_context()
+        if context is None:
             return
         password, _ports = builder.probe_state(applied)
         wall = self.wall()
@@ -4380,8 +4388,8 @@ class Daemon:
         if result.mbps is None and self.stopping:
             return  # замер прервала остановка демона: это не неудача сервера
         self._observe_pool_wan()
-        if epoch != self._pool_wan.current:
-            self.log.info("маршрут WAN изменился или не определён — замер пула пропущен")
+        if context != self._pool_probe_context():
+            self.log.info("изменился маршрут WAN или параметры пробы — замер пула пропущен")
             return
         self.diary.count("measured")
         if result.mbps is None:
@@ -4389,7 +4397,7 @@ class Daemon:
         records = self._pool_speeds()
         records[self._pool_ids[info.tag]] = {
             "mbps": result.mbps, "bytes": result.bytes_read, "seconds": result.seconds,
-            "error": result.error, "ts": self.wall(), "epoch": epoch,
+            "error": result.error, "ts": self.wall(), "epoch": context[0], "recipe": context[1],
             **({"busy": True} if busy else {}),
         }
         oldest = self.wall() - SPEED_KEEP
@@ -5018,7 +5026,7 @@ class Daemon:
         flow = self._pool_traffic
         if flow is None:
             return summary
-        if self._pool_traffic_epoch != self._pool_wan.current:
+        if self._pool_traffic_context != self._pool_probe_context():
             servers = [{**row, "mbps": None} for row in flow["servers"]]
             for row in servers:
                 row.pop("speed_at", None)

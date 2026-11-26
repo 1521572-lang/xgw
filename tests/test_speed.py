@@ -135,6 +135,24 @@ def test_measure_stops_at_the_given_size(origin):
     assert result.mbps is not None and MB <= result.bytes_read < 2 * MB
 
 
+@pytest.mark.parametrize(("section", "key", "value"), [
+    ("speed", "url", "https://speed.example.test/primary"),
+    ("speed", "url_fallback", "https://speed.example.test/fallback"),
+    ("speed", "max_mb", 15),
+    ("speed", "max_seconds", 9),
+    ("probe", "user_agent", "example-agent"),
+])
+def test_measurement_key_tracks_effective_probe_parameters(section, key, value):
+    cfg = Config()
+    before = speed.measurement_key(cfg, speed.size_mb(cfg, 0.0))
+    setattr(getattr(cfg, section), key, value)
+    after = speed.measurement_key(cfg, speed.size_mb(cfg, 0.0))
+    assert after != before and len(after) == 64
+    cfg.speed.unlimited_hours += 1
+    cfg.speed.hold_minutes += 1
+    assert speed.measurement_key(cfg, speed.size_mb(cfg, 0.0)) == after
+
+
 def test_limited_servers_download_less():
     """Квоты на замер лимитированного — не больше speed.max_mb, загрузка — не меньше 1 МБ."""
     cfg = Config()  # max_mb = 10
