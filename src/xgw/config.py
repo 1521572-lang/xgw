@@ -176,6 +176,8 @@ class FreePoolConf:
     mode: str = "off"
     # Дополнительная фоновая проба публичного IPv4 через probe.trace_url.
     wan_public_identity: bool = False
+    # После истечения каталога сохранять уже применённые выходы со свежей проверкой.
+    retain_active_on_catalog_stale: bool = True
     # Регион выхода: EU (страны ЕС), US, ASIA (M49) или auto — любой из них (ТЗ R14–R17).
     # strict — только этот регион; preferred — ещё fallback_regions, по порядку.
     region: str = "EU"

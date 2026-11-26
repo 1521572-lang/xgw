@@ -6,7 +6,7 @@ import time
 from xgw import cli
 from xgw.freepool import pool
 from xgw.freepool.models import Backend, ProviderResult, Status, Variant
-from xgw.freepool.store import PoolStore
+from xgw.freepool.store import SOURCE_LEASE, PoolStore
 from xgw.paths import Paths
 
 
@@ -19,7 +19,7 @@ def test_sources_keeps_last_good_catalog_after_failed_refresh(tmp_path, monkeypa
     )
     store = PoolStore(paths)
     now = int(time.time())
-    when = now - pool.SOURCE_LEASE - 60
+    when = now - SOURCE_LEASE - 60
     variant = Variant(
         provider="vpngate", backend=Backend.SSTP, protocol="sstp", host="private.example",
         address="", port=443, transport="tcp", name="private", country_hint="NL",

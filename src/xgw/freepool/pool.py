@@ -37,7 +37,7 @@ from . import probe as probing
 from . import providers, regions
 from . import traffic as trafficking
 from .models import Access, Backend, ProviderResult, Status, Variant
-from .store import PoolStore
+from .store import PoolStore, catalog_fresh, catalog_retrieved_at
 
 MAX_DOCUMENT = 8 * 1024 * 1024
 REQUEST_SPACING = 2.0
@@ -54,7 +54,6 @@ RECOVERY_STEPS = 7  # 1, 2, 4, 8, 16, 32, 60 минут
 RECOVERY_KINDS = frozenset({"timeout", "reset", "stall", "truncated"})
 DAY = 86400.0
 HOUR = 3600.0
-SOURCE_LEASE = DAY  # вариант, которого нет в каталоге дольше суток, новым не назначается (R13)
 
 Fetcher = Callable[..., fetch.FetchResult]
 
@@ -584,10 +583,13 @@ class FreePool:
         if (variant.backend in (Backend.XRAY, Backend.SINGBOX) and outcome.stage == "download"
                 and outcome.verdict not in ("OK", "SLOW") and outcome.probe_kind in RECOVERY_KINDS
                 and outcome.http_status < 400):
+            # Расписание проверок опирается на здоровье. Срок каталога проверяется при допуске.
             previous = _recovery(old, self.wanted_regions())
             if previous:
                 failures, _, country = previous
-            elif not trafficking.refusal(self.cfg, variant, old, now, member=True):
+            elif not trafficking.refusal(
+                self.cfg, variant, old, now, catalog_fresh=True, member=True,
+            ):
                 failures, country = 0, str(old["egress_country"]).strip().upper()
             else:
                 failures, country = 0, ""
@@ -614,11 +616,13 @@ class FreePool:
         state = self.store.candidates()
         variants = self.variants()
         sources = source_rows(self.cfg, self.store, now)
+        fresh_sources = {row["id"] for row in sources if row["variants"] and not row["stale"]}
         checked = [state[v.variant_id] for v in variants if v.variant_id in state]
         ready = [
-            record for record in checked
-            if record.get("verdict") in ("OK", "SLOW") and self._in_region(
-                record.get("egress_country") or "")
+            record for variant in variants
+            if variant.provider in fresh_sources and (record := state.get(variant.variant_id))
+            and record.get("verdict") in ("OK", "SLOW")
+            and self._in_region(record.get("egress_country") or "")
         ]
         by_region: dict[str, int] = {}
         wanted = self.wanted_regions()
@@ -658,6 +662,7 @@ class FreePool:
                                    if day_items and len(day_items) >= day_limit else 0.0),
             "mode": self.cfg.free_pool.mode, "region": self.cfg.free_pool.region,
             "region_policy": self.cfg.free_pool.region_policy,
+            "retain_active_on_catalog_stale": self.cfg.free_pool.retain_active_on_catalog_stale,
             "found": len(variants),
             "supported_now": len([v for v in variants
                                   if v.backend in (Backend.XRAY, Backend.SINGBOX)]),
@@ -694,13 +699,14 @@ def source_rows(cfg: Config, store: PoolStore, now: float) -> list[dict]:
     for provider in cfg.free_pool.providers:
         snap = store.snapshot(provider)
         attempt = snap.get("last_attempt") or {}
+        retrieved_at = catalog_retrieved_at(snap)
+        count = len(snap.get("variants") or [])
         rows.append({
             "id": provider, "status": attempt.get("status") or "—",
-            "retrieved_at": snap.get("retrieved_at"), "attempted_at": attempt.get("retrieved_at"),
+            "retrieved_at": retrieved_at, "attempted_at": attempt.get("retrieved_at"),
             "detail": attempt.get("detail") or "",
-            "variants": len(snap.get("variants") or []),
-            "stale": bool(snap.get("retrieved_at"))
-            and now - float(snap["retrieved_at"]) > SOURCE_LEASE,
+            "variants": count,
+            "stale": bool(count or retrieved_at) and not catalog_fresh(retrieved_at, now),
         })
     return rows
 
@@ -730,7 +736,8 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
     seen: set[str] = set()
     for provider in cfg.free_pool.providers:
         every = LIST_CHECK_EVERY if provider in providers.LIST_PROVIDERS else CHECK_EVERY
-        for variant in store.variants(provider):
+        variants, fresh = store.catalog(provider, now)
+        for variant in variants:
             key = variant.variant_id
             if variant.access != Access.FREE or key in seen:
                 continue
@@ -757,7 +764,7 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
                 "tunnel_up": bool(record.get("tunnel_up")),
                 "connect_s": round(connect, 1) if connect else None,
                 "error": str(record.get("error") or "")[:160] if checked else "",
-                "why": trafficking.refusal(cfg, variant, found, now),
+                "why": trafficking.refusal(cfg, variant, found, now, catalog_fresh=fresh),
             })
     return rows
 

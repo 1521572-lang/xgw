@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 from dataclasses import asdict
@@ -27,6 +28,7 @@ from .providers import PROVIDERS
 
 KEEP_SNAPSHOTS = 3
 ACCEPTED = (Status.SUCCESS, Status.PARTIAL)
+SOURCE_LEASE = 24 * 3600.0
 KNOWN_BACKENDS = frozenset(str(item) for item in Backend)
 VARIANT_ID_RE = re.compile(r"[0-9a-f]{32}")
 
@@ -75,6 +77,16 @@ def variant_from_dict(data: object) -> Variant | None:
         )
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def catalog_retrieved_at(snapshot: dict) -> float | None:
+    """Время принятых данных. Последняя попытка и проверки серверов срок не продлевают."""
+    when = snapshot.get("retrieved_at")
+    return when if type(when) in (int, float) and 0 < when < math.inf else None
+
+
+def catalog_fresh(retrieved_at: float | None, now: float) -> bool:
+    return retrieved_at is not None and retrieved_at <= now and now - retrieved_at < SOURCE_LEASE
 
 
 class PoolStore:
@@ -188,7 +200,15 @@ class PoolStore:
         return _read(self.snapshot_path(provider), strict=self.strict_reads)
 
     def variants(self, provider: str) -> list[Variant]:
-        items = self.snapshot(provider).get("variants") or []
+        return self._variants(self.snapshot(provider))
+
+    def catalog(self, provider: str, now: float) -> tuple[list[Variant], bool]:
+        """Варианты и действительность их каталога из одного чтения."""
+        snap = self.snapshot(provider)
+        return self._variants(snap), catalog_fresh(catalog_retrieved_at(snap), now)
+
+    def _variants(self, snapshot: dict) -> list[Variant]:
+        items = snapshot.get("variants") or []
         if self.strict_reads and not isinstance(items, list):
             raise ValueError("варианты в кеше пула должны быть JSON-массивом")
         return [variant for variant in map(variant_from_dict, items) if variant is not None]

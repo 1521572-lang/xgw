@@ -13,7 +13,7 @@ from xgw.config import Config
 from xgw.freepool import pool, providers, traffic, wan_epoch
 from xgw.freepool import stats as poolstats
 from xgw.freepool.models import ProviderResult, Status
-from xgw.freepool.store import PoolStore
+from xgw.freepool.store import SOURCE_LEASE, PoolStore
 from xgw.generator import builder, diff
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
@@ -128,8 +128,70 @@ def test_pool_member_keeps_its_place_with_an_old_check(paths):
     variant = next(item for item in PoolStore(paths).variants(providers.MAHDIBLAND)
                    if item.variant_id == ids["stale"])
     record = PoolStore(paths).candidates()[ids["stale"]]
-    assert traffic.refusal(_cfg(), variant, record, later, member=True) == (
+    assert traffic.refusal(_cfg(), variant, record, later, catalog_fresh=True, member=True) == (
         "проверка старше 24 ч — ждёт новой")
+
+
+def test_catalog_lease_blocks_new_exits_until_catalog_is_accepted(paths, monkeypatch):
+    ids = _pool(paths)
+    cfg = _cfg()
+    store = PoolStore(paths)
+    source = providers.MAHDIBLAND
+    expires = NOW + SOURCE_LEASE
+    clock = [expires - 1]
+    checker = pool.FreePool(cfg, paths, clock=lambda: clock[0])
+    variants = {item.variant_id: item for item in store.variants(source)}
+    working = [ids["fast"], ids["ok"]]
+    for key in working:
+        checker._record(variants[key], pool.probing.Outcome("OK", 1.0, 600_000, "DE"))
+
+    found = traffic.admitted(cfg, paths, clock[0])
+    assert {item.node.fingerprint for item in found} == set(working)
+    clock[0] = expires
+    assert not store.commit(ProviderResult(source, Status.RATE_LIMITED, retrieved_at=expires))
+    checker._record(variants[ids["ok"]], pool.probing.Outcome("OK", 1.0, 600_000, "DE"))
+    assert traffic.admitted(cfg, paths, expires) == []
+    summary = checker.summary()
+    assert summary["sources"][0]["stale"] and summary["ready"] == 0
+    assert summary["retain_active_on_catalog_stale"] is True
+    report = traffic.candidate_report(cfg, paths, expires)
+    assert report["eligible"] == 0 and report["by_reason"]["catalog_stale"] == 2
+    rows = {row["id"]: row for row in pool.server_rows(cfg, paths, expires)}
+    assert rows[ids["ok"]]["why"] == traffic.ADMISSION_TEXT[traffic.Admission.CATALOG_STALE]
+    assert traffic.pin_gone(cfg, paths, ids["ok"]) == ""
+
+    monkeypatch.setattr(engine.time, "time", lambda: clock[0])
+    applied = {"outbounds": [{"tag": f"pool-de-{ids['fast'][:8]}"}]}
+
+    def composed():
+        servers, _hosts = engine._pool_servers(
+            cfg, paths, engine.Inventory(), applied, None, LOG, active=True,
+        )
+        return {item.node.fingerprint for item in servers}
+
+    assert composed() == {ids["fast"]}
+    cfg.free_pool.retain_active_on_catalog_stale = False
+    assert composed() == set()
+    cfg.free_pool.retain_active_on_catalog_stale = True
+    clock[0] += traffic.FRESH + 1
+    assert composed() == set()
+
+    assert store.commit(ProviderResult(source, Status.PARTIAL, list(variants.values()), clock[0]))
+    checker._record(variants[ids["ok"]], pool.probing.Outcome("OK", 1.0, 600_000, "DE"))
+    assert {item.node.fingerprint for item in traffic.admitted(cfg, paths, clock[0])} == {ids["ok"]}
+    assert not checker.summary()["sources"][0]["stale"]
+
+
+@pytest.mark.parametrize("timestamp", [None, True, "broken", 0, float("inf"), NOW + 1])
+def test_catalog_lease_requires_valid_source_timestamp(paths, timestamp):
+    _pool(paths)
+    store = PoolStore(paths)
+    source = providers.MAHDIBLAND
+    snap = store.snapshot(source)
+    snap["retrieved_at"] = timestamp
+    atomic_write_json(store.snapshot_path(source), snap, mode=0o600)
+    assert traffic.admitted(_cfg(), paths, NOW) == []
+    assert pool.source_rows(_cfg(), store, NOW)[0]["stale"] is True
 
 
 def test_pool_checks_its_servers_and_former_good_ones_first(paths):
@@ -163,13 +225,14 @@ def test_pool_composition_keeps_applied_servers_first():
     assert [item.node.fingerprint for item in chosen] == ["c", "a"]
 
 
-def test_pool_server_chosen_by_hand(paths, tmp_path):
+def test_pool_server_chosen_by_hand(paths, tmp_path, monkeypatch):
     """П. 272: сервер пула, выбранный вручную на вкладке, — только из допущенных (по id или его
     началу); в состав «pool» он идёт первым, демон держит его, пока жив, а умер — сервер выбирает
     шлюз; нет его в составе — срочная сборка; «auto» — снова выбирает шлюз."""
     ids = _pool(paths)
     cfg = _cfg("on")
     cfg.managed.routes = {}
+    monkeypatch.setattr("time.time", lambda: NOW)
     store = tmp_path / "panel.json"
     assert actions.set_pool_pin(paths, store, cfg, ids["dead"]).code == 2  # не допущен
     assert actions.set_pool_pin(paths, store, cfg, ids["fast"][:4]).code == 2  # короткое начало
@@ -401,10 +464,11 @@ def test_the_working_config_follows_the_mode(paths):
     assert cancel.is_set()
 
 
-def test_assemble_puts_admitted_pool_servers_into_the_config(paths):
+def test_assemble_puts_admitted_pool_servers_into_the_config(paths, monkeypatch):
     """engine.assemble берёт допущенные серверы пула сам — каждая сборка демона, CLI и
     установки одинаково ведёт устройство через пул."""
     _pool(paths)
+    monkeypatch.setattr(engine.time, "time", lambda: NOW)
     raws, _meta, _warnings = parse_links_text(SUBSCRIPTION, "main")
     inventory = engine.Inventory([raw_to_node(raw, "main") for raw in raws])
     assembly = engine.assemble(_cfg(), paths, inventory, mark=None, logger=LOG, xray_bin=None,
@@ -413,7 +477,7 @@ def test_assemble_puts_admitted_pool_servers_into_the_config(paths):
     assert assembly.pool_devices == [DEVICE]
 
 
-def test_assemble_reuses_the_bridge_port_for_a_full_freepool_id(paths):
+def test_assemble_reuses_the_bridge_port_for_a_full_freepool_id(paths, monkeypatch):
     from xgw.generator import singbox
 
     catalog = providers.parse_link_list(providers.MAHDIBLAND, [(
@@ -429,6 +493,7 @@ def test_assemble_reuses_the_bridge_port_for_a_full_freepool_id(paths):
     raws, _meta, _warnings = parse_links_text(SUBSCRIPTION, "main")
     inventory = engine.Inventory([raw_to_node(raw, "main") for raw in raws])
     cfg = _cfg()
+    monkeypatch.setattr(engine.time, "time", lambda: NOW)
 
     def assemble():
         return engine.assemble(cfg, paths, inventory, mark=None, logger=LOG, xray_bin=None,

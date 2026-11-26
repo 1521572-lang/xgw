@@ -108,6 +108,7 @@ class Admission(StrEnum):
     UNCHECKED = "unchecked"
     CHECK_FAILED = "check_failed"
     STALE = "stale_check"
+    CATALOG_STALE = "catalog_stale"
     EGRESS = "egress_unverified"
     REGION = "outside_region"
 
@@ -121,6 +122,7 @@ def _egress_country(record: object) -> str:
 
 def _admission(
     variant: Variant, record: object, now: float, wanted: list[str], limit: float,
+    *, catalog_allowed: bool,
 ) -> Admission:
     if variant.backend not in (Backend.XRAY, Backend.SINGBOX):
         return Admission.BACKEND
@@ -147,6 +149,8 @@ def _admission(
         return Admission.EGRESS
     if not any(regions.allowed(country, region) for region in wanted):
         return Admission.REGION
+    if not catalog_allowed:
+        return Admission.CATALOG_STALE
     return Admission.ELIGIBLE
 
 
@@ -158,17 +162,19 @@ ADMISSION_TEXT = {
     Admission.UNCHECKED: "ещё не проверялся",
     Admission.CHECK_FAILED: "последняя проверка не прошла",
     Admission.STALE: "ждёт новой проверки",
+    Admission.CATALOG_STALE: "каталог устарел или его дата неизвестна",
     Admission.EGRESS: "страна выхода не подтверждена",
     Admission.REGION: "выход вне выбранных регионов",
 }
 
 
 def refusal(cfg: Config, variant: Variant, record: object, now: float, *,
-            member: bool = False) -> str:
-    """Причина отказа для панели. Текущий участник сохраняет результат проверки на срок KEEP."""
+            catalog_fresh: bool, member: bool = False) -> str:
+    """Причина отказа. При старом каталоге даже участнику нужна свежая проверка."""
     wanted = wanted_regions(cfg)
-    limit = KEEP if member else FRESH
-    outcome = _admission(variant, record, now, wanted, limit)
+    limit = KEEP if member and catalog_fresh else FRESH
+    catalog_allowed = catalog_fresh or (member and cfg.free_pool.retain_active_on_catalog_stale)
+    outcome = _admission(variant, record, now, wanted, limit, catalog_allowed=catalog_allowed)
     if outcome == Admission.ELIGIBLE:
         return ""
     if outcome == Admission.STALE:
@@ -221,7 +227,8 @@ def candidate_report(
     failures: Counter[tuple] = Counter()
     seen: set[str] = set()
     for source in cfg.free_pool.providers:
-        for variant in store.variants(source):
+        variants, fresh = store.catalog(source, now)
+        for variant in variants:
             if variant.access != Access.FREE:
                 continue
             key = variant.variant_id
@@ -232,7 +239,7 @@ def candidate_report(
             if mode == "off":
                 outcome = Admission.POOL_OFF
             else:
-                outcome = _admission(variant, record, now, wanted, FRESH)
+                outcome = _admission(variant, record, now, wanted, FRESH, catalog_allowed=fresh)
             totals[outcome] += 1
             if explain:
                 groups[source, outcome, _egress_country(record)] += 1
@@ -285,8 +292,8 @@ def admitted(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None =
              members: Collection[str] = ()) -> list[TrafficServer]:
     """Допущенные к трафику серверы пула по порядку выбора (лучшие первыми). members — начала
     id серверов, уже стоящих в балансировщике «pool» (builder.applied_pool без узлов): их
-    проверка годна KEEP. Наблюдение выключено — никого: пул тогда не проверяет серверы, и
-    свежих итогов нет."""
+    проверка годна KEEP при свежем каталоге. При устаревшем каталоге добавление запрещено.
+    Сохранение применённых выходов требует свежей проверки и включённой политики."""
     if cfg.free_pool.mode == "off":
         return []
     store = store or PoolStore(paths)
@@ -294,13 +301,16 @@ def admitted(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None =
     found: list[TrafficServer] = []
     seen: set[str] = set()
     for provider in cfg.free_pool.providers:
-        for variant in store.variants(provider):
+        variants, fresh = store.catalog(provider, now)
+        for variant in variants:
             if variant.access != Access.FREE:
                 continue
             key = variant.variant_id
             record = records.get(key)
             member = any(key.startswith(prefix) for prefix in members)
-            if key in seen or refusal(cfg, variant, record, now, member=member):
+            if key in seen or refusal(
+                cfg, variant, record, now, catalog_fresh=fresh, member=member,
+            ):
                 continue
             assert isinstance(record, dict)
             verdict = str(record.get("verdict") or "")
@@ -325,7 +335,8 @@ def pin_gone(cfg: Config, paths: Paths, pin: str, *, store: PoolStore | None = N
         return "его больше нет в списках источников"
     record = store.candidates().get(pin)
     checked = float(record.get("checked_at") or 0) if isinstance(record, dict) else 0.0
-    return refusal(cfg, variant, record, checked)  # на время проверки: возраст не в счёт
+    # Временное истечение каталога или проверки не сбрасывает предпочтение пользователя.
+    return refusal(cfg, variant, record, checked, catalog_fresh=True)
 
 
 def text(flow: dict) -> str:
