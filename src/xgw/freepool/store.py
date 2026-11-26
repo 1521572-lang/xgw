@@ -93,6 +93,14 @@ def catalog_fresh(retrieved_at: float | None, now: float) -> bool:
     return retrieved_at is not None and retrieved_at <= now and now - retrieved_at < SOURCE_LEASE
 
 
+def _variant_dates(snapshot: dict, field: str) -> dict[str, float]:
+    values = snapshot.get(field)
+    if not isinstance(values, dict):
+        return {}
+    return {key: when for key, stamp in values.items()
+            if VARIANT_ID_RE.fullmatch(key) and (when := _timestamp(stamp)) is not None}
+
+
 class PoolStore:
     def __init__(self, paths: Paths, *, strict_reads: bool = False) -> None:
         self.dir = root(paths)
@@ -180,49 +188,83 @@ class PoolStore:
         if next_refresh_at is not None:
             status.update(next_refresh_at=next_refresh_at, failures=failures)
         current = self.snapshot_path(result.provider)
+        previous = _read(current)
+        when = _timestamp(result.retrieved_at)
+        latest = catalog_retrieved_at(previous)
+        if result.status in ACCEPTED and when is not None and latest is not None and when < latest:
+            return False
         if result.status not in ACCEPTED:
-            previous = _read(current)
             previous["last_attempt"] = status
             if previous.get("variants") is not None:
                 atomic_write_json(current, previous, mode=0o600)
             else:
                 atomic_write_json(current, {"variants": [], "last_attempt": status}, mode=0o600)
             return False
-        carried = self._carry_missing(result, _read(current))
-        for generation in range(KEEP_SNAPSHOTS, 0, -1):
-            older = self.snapshot_path(result.provider, generation - 1)
-            if older.exists():
-                older.replace(self.snapshot_path(result.provider, generation))
         snapshot = {
             **status, "complete_response": result.complete_response,
             "authoritative": result.authoritative, "last_attempt": status,
             "variants": [variant_to_dict(variant) for variant in result.variants],
+            **self._absence_evidence(result, previous),
         }
-        if carried:
-            snapshot["carried_variants"] = carried
+        for generation in range(KEEP_SNAPSHOTS, 1, -1):
+            older = self.snapshot_path(result.provider, generation - 1)
+            if older.exists():
+                older.replace(self.snapshot_path(result.provider, generation))
+        if previous:
+            atomic_write_json(self.snapshot_path(result.provider, 1), previous, mode=0o600)
         atomic_write_json(current, snapshot, mode=0o600)
         return True
 
-    def _carry_missing(self, result: ProviderResult, previous: dict) -> list[dict]:
-        """В неполном каталоге пропуск строки не отзывает ранее опубликованный вариант."""
-        if result.status == Status.SUCCESS and result.complete_response and result.authoritative:
-            return []
-        carried = []
+    def _absence_evidence(self, result: ProviderResult, previous: dict) -> dict:
+        """Два полных снимка разных опросов подтверждают снятие. Метки не содержат ссылок."""
+        when = _timestamp(result.retrieved_at)
+        first = _variant_dates(previous, "missing_since")
+        withdrawn = _variant_dates(previous, "withdrawn")
+        entries = self._entries(previous)
         seen = {variant.variant_id for variant in result.variants}
-        for variant, last_seen in self._entries(previous):
+        for key in seen:
+            first.pop(key, None)
+            withdrawn.pop(key, None)
+        last_poll = catalog_retrieved_at(previous)
+        proves_absence = (result.status == Status.SUCCESS and result.complete_response
+                          and result.authoritative and when is not None
+                          and (last_poll is None or when > last_poll))
+        if proves_absence:
+            assert when is not None
+            for key, missing_at in list(first.items()):
+                if missing_at < when:
+                    withdrawn[key] = when
+                    del first[key]
+            for variant, _ in entries:
+                key = variant.variant_id
+                if key not in seen and key not in withdrawn:
+                    first.setdefault(key, when)
+
+        carried = []
+        for variant, last_seen in entries:
             key = variant.variant_id
-            if key in seen or not catalog_fresh(last_seen, result.retrieved_at):
+            if key in seen or key in withdrawn or not catalog_fresh(last_seen, result.retrieved_at):
                 continue
             seen.add(key)
             carried.append({**variant_to_dict(variant), "last_seen": last_seen})
         carried.sort(key=lambda row: row["last_seen"], reverse=True)
-        return carried[:MAX_CARRIED_VARIANTS]
+        evidence = {}
+        if carried:
+            evidence["carried_variants"] = carried[:MAX_CARRIED_VARIANTS]
+        for field, dates in (("missing_since", first), ("withdrawn", withdrawn)):
+            if dates:
+                newest = sorted(dates, key=dates.__getitem__, reverse=True)[:MAX_CARRIED_VARIANTS]
+                evidence[field] = {key: dates[key] for key in newest}
+        return evidence
 
     def snapshot(self, provider: str) -> dict:
         return _read(self.snapshot_path(provider), strict=self.strict_reads)
 
     def variants(self, provider: str) -> list[Variant]:
         return [variant for variant, _ in self._entries(self.snapshot(provider))]
+
+    def withdrawn(self, provider: str) -> dict[str, float]:
+        return _variant_dates(self.snapshot(provider), "withdrawn")
 
     def catalog(self, provider: str, now: float) -> list[tuple[Variant, bool]]:
         """Варианты и срок каждого из них по последней подтверждённой публикации."""

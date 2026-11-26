@@ -8,7 +8,8 @@ import pytest
 
 from xgw import cli
 from xgw.config import Config
-from xgw.freepool import pool, traffic
+from xgw.freepool import pool, providers, traffic
+from xgw.freepool import store as storage
 from xgw.freepool.models import Backend, ProviderResult, Status, Variant
 from xgw.freepool.store import SOURCE_LEASE, PoolStore
 from xgw.paths import Paths
@@ -111,12 +112,74 @@ def test_catalog_lease_follows_each_variant_when_an_update_is_incomplete(
     assert traffic.candidate_report(cfg, paths, end + 2)["eligible"] == 2
 
 
-def test_authoritative_complete_catalog_replaces_carried_variants(tmp_path):
-    store = PoolStore(Paths(tmp_path))
+def test_withdrawal_requires_two_distinct_complete_catalogs(tmp_path):
+    paths = Paths(tmp_path)
+    store = PoolStore(paths)
+    cfg = Config()
+    cfg.free_pool.mode = "observe"
+    cfg.free_pool.providers = ["vpnbook"]
     old = Variant("vpnbook", Backend.XRAY, "fixture", "", "198.51.100.10", 443, "tcp", "A", "DE")
     visible = replace(old, address="198.51.100.11", name="B")
+    key = old.variant_id
     assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, [old, visible], 100, True, True))
-    assert store.commit(ProviderResult("vpnbook", Status.PARTIAL, [visible], 200))
+    store.save_candidates({key: {"checked_at": 200, "verdict": "OK", "egress_country": "DE"}})
+    assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, [visible], 200, True, True))
+    assert store.snapshot("vpnbook")["missing_since"] == {key: 200}
     assert store.variants("vpnbook") == [visible, old]
+    assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, [visible], 200, True, True))
+    assert not store.commit(ProviderResult("vpnbook", Status.SUCCESS, [visible], 190, True, True))
+    assert not store.commit(ProviderResult("vpnbook", Status.RATE_LIMITED, retrieved_at=210))
+    assert store.commit(ProviderResult("vpnbook", Status.PARTIAL, [visible], 220))
+    store = PoolStore(paths)
+    assert store.snapshot("vpnbook")["missing_since"] == {key: 200}
+    assert not store.withdrawn("vpnbook")
+    assert [item.variant for item in traffic.admitted(cfg, paths, 220)] == [old]
     assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, [visible], 300, True, True))
     assert store.variants("vpnbook") == [visible]
+    assert store.withdrawn("vpnbook") == {key: 300}
+    assert traffic.admitted(cfg, paths, 300, members={key[:8]}) == []
+    report = traffic.candidate_report(cfg, paths, 300, explain=True)
+    assert report["found"] == 1 and report["withdrawn"] == {"vpnbook": 1}
+    assert "WITHDRAWN" in traffic.render_candidate_report(report) and key not in str(report)
+    assert "двумя полными каталогами" in traffic.pin_gone(cfg, paths, key)
+    assert store.commit(ProviderResult("vpnbook", Status.PARTIAL, [old], 310))
+    assert not store.withdrawn("vpnbook")
+    assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, [visible], 320, True, True))
+    assert store.snapshot("vpnbook")["missing_since"] == {key: 320}
+    assert not store.withdrawn("vpnbook")
+
+
+def test_failed_catalog_write_keeps_current_snapshot(tmp_path, monkeypatch):
+    store = PoolStore(Paths(tmp_path))
+    assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=100))
+    current = store.snapshot_path("vpnbook")
+    original = current.read_bytes()
+    write = storage.atomic_write_json
+
+    def fail_current(path, payload, **kwargs):
+        if path == current:
+            assert current.read_bytes() == original
+            raise OSError("fixture write failure")
+        write(path, payload, **kwargs)
+
+    monkeypatch.setattr(storage, "atomic_write_json", fail_current)
+    with pytest.raises(OSError, match="fixture write failure"):
+        store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=200))
+    assert current.read_bytes() == original
+
+
+@pytest.mark.parametrize("incomplete", ["lines", "variants", "document", "parse"])
+def test_list_without_full_parser_coverage_cannot_confirm_absence(monkeypatch, incomplete):
+    link = "vless://c85694a2-d018-4f17-b86d-4a61b51bd438@198.51.100.10:443?security=tls&type=tcp"
+    other = link.replace("100.10", "100.11")
+    documents = [("fixture-a", f"{link}\n{other}")]
+    if incomplete == "lines":
+        monkeypatch.setattr(providers, "MAX_LIST_LINES", 1)
+    elif incomplete == "variants":
+        monkeypatch.setattr(providers, "MAX_LIST_VARIANTS", 1)
+    elif incomplete == "document":
+        documents.append(("fixture-b", "<html>missing inventory</html>"))
+    else:
+        documents.append(("fixture-b", f"{link}\nvless://broken"))
+    result = providers.parse_link_list("igareck", documents, now=100)
+    assert result.status is Status.PARTIAL and result.variants and not result.complete_response

@@ -225,6 +225,7 @@ def candidate_report(
     totals: Counter[Admission] = Counter()
     groups: Counter[tuple[str, Admission, str]] = Counter()
     failures: Counter[tuple] = Counter()
+    withdrawn = {source: len(store.withdrawn(source)) for source in cfg.free_pool.providers}
     seen: set[str] = set()
     for source in cfg.free_pool.providers:
         for variant, fresh in store.catalog(source, now):
@@ -250,6 +251,8 @@ def candidate_report(
         "regions": wanted, "found": len(seen), "eligible": totals[Admission.ELIGIBLE],
         "by_reason": dict(sorted(totals.items())),
     }
+    if any(withdrawn.values()):
+        report["withdrawn"] = {source: count for source, count in withdrawn.items() if count}
     if explain:
         report["groups"] = [
             {"source": source, "reason": outcome, "country": country or None, "count": count}
@@ -272,6 +275,8 @@ def render_candidate_report(report: dict) -> str:
     ]
     for reason, count in report["by_reason"].items():
         lines.append(f"  {ADMISSION_TEXT[reason]} — {count}")
+    for source, count in report.get("withdrawn", {}).items():
+        lines.append(f"  {source} · WITHDRAWN (сняты источником) — {count}")
     for group in report.get("groups", []):
         lines.append(
             f"  {group['source']} · {group['country'] or 'страна не определена'} · "
@@ -330,6 +335,8 @@ def pin_gone(cfg: Config, paths: Paths, pin: str, *, store: PoolStore | None = N
     variant = next((item for provider in cfg.free_pool.providers
                     for item in store.variants(provider) if item.variant_id == pin), None)
     if variant is None:
+        if any(pin in store.withdrawn(provider) for provider in cfg.free_pool.providers):
+            return "снятие подтверждено двумя полными каталогами"
         return "его больше нет в списках источников"
     record = store.candidates().get(pin)
     checked = float(record.get("checked_at") or 0) if isinstance(record, dict) else 0.0

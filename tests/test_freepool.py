@@ -385,6 +385,13 @@ def _list_pages() -> dict:
     }
 
 
+def test_vpnbook_with_an_unreadable_fragment_is_partial():
+    page = _fixture("vpnbook-outline.html") + r'self.__next_f.push([1,"\q"])'
+    result = providers.parse_vpnbook_outline(page, now=1.0)
+    assert result.status is Status.PARTIAL and not result.complete_response
+    assert len(result.variants) == 3
+
+
 def test_github_lists_become_xray_and_singbox_variants():
     """Файлы igareck: строки «#» — пояснения; VLESS (Reality, ws, xhttp), Trojan, VMess,
     Shadowsocks — Xray, Hysteria2 — только sing-box; страна — по флагу; повтор, адрес LAN и

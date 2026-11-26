@@ -208,15 +208,16 @@ def parse_vpngate(text: str, *, now: float, url: str = VPNGATE_URL) -> ProviderR
 # --- VPNBook ----------------------------------------------------------------------------------
 
 
-def _flight(page: str) -> str:
-    """Данные страницы Next.js: строки self.__next_f.push([1,"…"]) подряд."""
+def _flight(page: str) -> tuple[str, bool]:
+    """Собрать фрагменты Next.js и отметить ошибки декодирования."""
     parts: list[str] = []
+    complete = True
     for chunk in _FLIGHT.findall(page):
         try:
             parts.append(json.loads('"' + chunk + '"'))
         except ValueError:
-            continue
-    return "".join(parts)
+            complete = False
+    return "".join(parts), complete
 
 
 def parse_vpnbook_outline(page: str, *, now: float) -> ProviderResult:
@@ -224,22 +225,22 @@ def parse_vpnbook_outline(page: str, *, now: float) -> ProviderResult:
     from ..parsers.common import ParseError, parse_link
 
     result = ProviderResult(VPNBOOK, Status.SCHEMA_CHANGED, retrieved_at=now)
-    flight = _flight(page)
+    flight, complete = _flight(page)
     decoder = json.JSONDecoder()
-    found = 0
     for match in re.finditer(r'"connectionString":"', flight):
         start = flight.rfind("{", 0, match.start())
         try:
             item, _end = decoder.raw_decode(flight, start)
-        except ValueError:
+        except (ValueError, IndexError):
+            complete = False
             continue
         link = str(item.get("connectionString") or "")
         if not link.startswith("ss://"):
             continue
-        found += 1
         try:
             raw = parse_link(link)
         except ParseError as exc:
+            complete = False
             result.rejected += 1
             result.rejections[str(exc)] = result.rejections.get(str(exc), 0) + 1
             continue
@@ -251,12 +252,12 @@ def parse_vpnbook_outline(page: str, *, now: float) -> ProviderResult:
             country_hint=country if re.fullmatch(r"[A-Z]{2}", country) else "",
             access=Access.FREE, outbound=raw.outbound, source_url=VPNBOOK_OUTLINE_URL,
         ))
-    if not found:
+    if not result.variants:
         result.detail = "ключей ss:// в данных страницы нет"
         return result
-    result.complete_response = True
+    result.complete_response = complete
     result.authoritative = True
-    result.status = Status.SUCCESS
+    result.status = Status.SUCCESS if complete else Status.PARTIAL
     return result
 
 
@@ -408,23 +409,28 @@ def parse_link_list(provider: str, documents: list[tuple[str, str]], *, now: flo
     result = ProviderResult(provider, Status.SCHEMA_CHANGED, retrieved_at=now)
     reasons: Counter[str] = Counter()
     seen: set[str] = set()
-    links = 0
+    complete = True
     for url, text in documents:
-        for raw_line in _list_text(text).splitlines()[:MAX_LIST_LINES]:
+        lines = _list_text(text).splitlines()
+        if len(lines) > MAX_LIST_LINES:
+            complete = False
+        has_usable_link = False
+        for raw_line in lines[:MAX_LIST_LINES]:
             line = raw_line.strip()
             if not line or line.startswith("#") or "://" not in line:
                 continue
-            links += 1
             scheme = line.split("://", 1)[0].lower()
             if scheme not in LIST_SCHEMES:
                 reasons[f"схема {scheme[:16]}:// не принимается"] += 1
                 continue
             if len(line) > MAX_LINK:
+                complete = False
                 reasons["ссылка длиннее 8 КиБ"] += 1
                 continue
             try:
                 raw = parse_link(line)
             except (ParseError, ValueError) as exc:
+                complete = False
                 # Текст ошибки разбора может нести куски ссылки — маскируется и обрезается.
                 reasons[masking.mask_text(str(exc))[:80]] += 1
                 continue
@@ -435,20 +441,23 @@ def parse_link_list(provider: str, documents: list[tuple[str, str]], *, now: flo
             if variant is None:
                 reasons[why] += 1
                 continue
+            has_usable_link = True
             if variant.variant_id in seen:
                 reasons["повтор"] += 1
                 continue
             if len(result.variants) >= MAX_LIST_VARIANTS:
+                complete = False
                 reasons[f"сверх {MAX_LIST_VARIANTS} серверов"] += 1
                 continue
             seen.add(variant.variant_id)
             result.variants.append(variant)
+        complete = complete and has_usable_link
     result.rejected = sum(reasons.values())
     result.rejections = dict(reasons.most_common(20))
-    if not links:
-        result.detail = "в файлах списка нет ссылок серверов"
+    if not result.variants:
+        result.detail = "в файлах списка нет пригодных ссылок серверов"
         return result
-    result.complete_response = True
-    result.authoritative = True  # список — весь инвентарь: пропавшей ссылки больше нет
-    result.status = Status.SUCCESS
+    result.complete_response = complete
+    result.authoritative = True
+    result.status = Status.SUCCESS if complete else Status.PARTIAL
     return result
