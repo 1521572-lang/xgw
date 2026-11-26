@@ -35,7 +35,8 @@ def test_no_file_means_nothing_added(conf):
          "routes": [], "priority": {}, "sticky": None, "kernel_direct": None,
          "kernel_devices": [], "core": {},
          "tailscale": {"serve": "", "route": None, "funnel": "", "direct": []},
-         "free_pool_mode": None, "free_pool_pin": "", "hidden_subscriptions": [],
+         "free_pool_mode": None, "free_pool_pin": "", "free_pool_selection": None,
+         "hidden_subscriptions": [],
          "zapret2": {}, "desync": None}, "")
     cfg, warnings = config.load(conf)
     assert warnings == [] and cfg.managed == config.Managed()
@@ -101,6 +102,7 @@ def test_junk_inside_the_file_is_ignored(conf):
         # бесплатный пул из панели не включали
         "free_pool_mode": None,
         "free_pool_pin": "",
+        "free_pool_selection": None,
         "hidden_subscriptions": [],  # подписки config.toml не убирали (п. 337)
         # батч 1: managed.load читает и политику desync из panel.json (пусто → без политики)
         "zapret2": {},
