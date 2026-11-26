@@ -188,6 +188,7 @@ def test_catalog_lease_requires_valid_source_timestamp(paths, timestamp):
     store = PoolStore(paths)
     source = providers.MAHDIBLAND
     snap = store.snapshot(source)
+    snap.pop("snapshot_sha256")  # совместимость с прежними снимками без контрольной суммы
     snap["retrieved_at"] = timestamp
     atomic_write_json(store.snapshot_path(source), snap, mode=0o600)
     assert traffic.admitted(_cfg(), paths, NOW) == []

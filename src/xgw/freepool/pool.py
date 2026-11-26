@@ -720,8 +720,15 @@ def source_rows(cfg: Config, store: PoolStore, now: float) -> list[dict]:
     """Последний принятый каталог и последняя попытка загрузки каждого источника."""
     rows = []
     for provider in cfg.free_pool.providers:
-        snap = store.snapshot(provider)
-        attempt = snap.get("last_attempt") or {}
+        try:
+            snap = store.snapshot(provider, strict=True)
+        except (OSError, ValueError):
+            rows.append({"id": provider, "status": "CACHE_INVALID", "retrieved_at": None,
+                         "attempted_at": None, "detail": "", "variants": 0, "stale": False})
+            continue
+        attempt = snap.get("last_attempt")
+        if not isinstance(attempt, dict):
+            attempt = {}
         retrieved_at = catalog_retrieved_at(snap)
         count = len(snap.get("variants") or [])
         rows.append({
@@ -802,6 +809,7 @@ POOL_STATUS = {
     "RATE_LIMITED": "просит реже", "SCHEMA_CHANGED": "формат изменился",
     "DISABLED": "выключен",
     "RESOURCE_LIMIT": "слишком большой ответ",
+    "CACHE_INVALID": "кеш каталога повреждён или не читается",
 }
 
 

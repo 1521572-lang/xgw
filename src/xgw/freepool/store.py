@@ -9,12 +9,14 @@
 (профили OpenVPN) — retire_openvpn удаляет их, а из снимков и проверок — варианты OpenVPN.
 
 Снимок принимается атомарно (запись во временный файл и переименование). Итог опроса с ошибкой
-(UNAVAILABLE, SCHEMA_CHANGED, RATE_LIMITED…) снимок не заменяет: остаётся прежний (last-good), а
-отметка об ошибке пишется рядом (status). Секреты в журнал и состояние не попадают.
+(UNAVAILABLE, SCHEMA_CHANGED, RATE_LIMITED…) меняет только отметку о последней попытке.
+Текущий снимок и архив защищены SHA-256. Архив используется для истории; допуск читает
+только текущий снимок. Ссылки и контрольные суммы остаются в приватном кеше.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -27,6 +29,7 @@ from .models import Backend, ProviderResult, Status, Variant
 from .providers import MAX_LIST_VARIANTS, MAX_ROWS, PROVIDERS
 
 KEEP_SNAPSHOTS = 3
+SNAPSHOT_SHA256 = "snapshot_sha256"
 ACCEPTED = (Status.SUCCESS, Status.PARTIAL)
 SOURCE_LEASE = 24 * 3600.0
 MAX_CARRIED_VARIANTS = max(MAX_LIST_VARIANTS, MAX_ROWS)
@@ -51,6 +54,27 @@ def _read(path: Path, *, strict: bool = False) -> dict:
     if strict and not isinstance(value, dict):
         raise ValueError("файл кеша пула должен содержать JSON-объект")
     return value if isinstance(value, dict) else {}
+
+
+def _snapshot_sha256(snapshot: dict) -> str:
+    # Сведения о последней попытке отдельно от принятого каталога.
+    # Старый XGW тоже обновляет last_attempt при 429, сохраняя принятые поля.
+    payload = {key: value for key, value in snapshot.items()
+               if key not in (SNAPSHOT_SHA256, "last_attempt")}
+    data = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(data).hexdigest()
+
+
+def _read_snapshot(path: Path) -> dict:
+    snapshot = _read(path, strict=True)
+    if SNAPSHOT_SHA256 in snapshot and snapshot[SNAPSHOT_SHA256] != _snapshot_sha256(snapshot):
+        raise ValueError("контрольная сумма снимка FreePool не совпала")
+    return snapshot
+
+
+def _write_snapshot(path: Path, snapshot: dict) -> None:
+    stamped = {**snapshot, SNAPSHOT_SHA256: _snapshot_sha256(snapshot)}
+    atomic_write_json(path, stamped, mode=0o600)
 
 
 def variant_to_dict(variant: Variant) -> dict:
@@ -191,19 +215,24 @@ class PoolStore:
         if next_refresh_at is not None:
             status.update(next_refresh_at=next_refresh_at, failures=failures)
         current = self.snapshot_path(result.provider)
-        previous = _read(current)
+        damaged = False
+        try:
+            previous = _read_snapshot(current)
+        except ValueError:
+            previous = {}
+            damaged = True
         when = _timestamp(result.retrieved_at)
         latest = catalog_retrieved_at(previous)
         if result.status in ACCEPTED and when is not None and latest is not None and when < latest:
             return False
         if result.status not in ACCEPTED:
-            previous["last_attempt"] = status
-            if previous.get("variants") is not None:
-                atomic_write_json(current, previous, mode=0o600)
-            else:
-                atomic_write_json(current, {"variants": [], "last_attempt": status}, mode=0o600)
+            if not damaged:
+                if previous.get("variants") is None:
+                    previous = {"variants": []}
+                _write_snapshot(current, {**previous, "last_attempt": status})
             return False
-        variants, expiries = self._credential_history(result, previous)
+        credentials = self._archived_credentials(result.provider) if damaged else previous
+        variants, expiries = self._credential_history(result, credentials)
         snapshot = {
             **status, "complete_response": result.complete_response,
             "authoritative": result.authoritative, "last_attempt": status,
@@ -212,14 +241,30 @@ class PoolStore:
         }
         if expiries:
             snapshot["credential_expiries"] = expiries
-        for generation in range(KEEP_SNAPSHOTS, 1, -1):
-            older = self.snapshot_path(result.provider, generation - 1)
-            if older.exists():
-                older.replace(self.snapshot_path(result.provider, generation))
-        if previous:
-            atomic_write_json(self.snapshot_path(result.provider, 1), previous, mode=0o600)
-        atomic_write_json(current, snapshot, mode=0o600)
+        if damaged:
+            self._forget_checks(variants)
+        elif previous:
+            for generation in range(KEEP_SNAPSHOTS, 1, -1):
+                older = self.snapshot_path(result.provider, generation - 1)
+                if older.exists():
+                    older.replace(self.snapshot_path(result.provider, generation))
+            _write_snapshot(self.snapshot_path(result.provider, 1), previous)
+        _write_snapshot(current, snapshot)
         return True
+
+    def _archived_credentials(self, provider: str) -> dict:
+        # При восстановлении старые строки не становятся текущим каталогом.
+        for generation in range(1, KEEP_SNAPSHOTS + 1):
+            archive = self.snapshot(provider, generation, strict=False)
+            if archive:
+                return archive
+        return {}
+
+    def _forget_checks(self, variants: list[Variant]) -> None:
+        keys = {variant.variant_id for variant in variants}
+        state = self.candidates()
+        if keys.intersection(state):
+            self.save_candidates({key: record for key, record in state.items() if key not in keys})
 
     def _credential_history(
         self, result: ProviderResult, previous: dict,
@@ -285,8 +330,14 @@ class PoolStore:
                 evidence[field] = {key: dates[key] for key in newest}
         return evidence
 
-    def snapshot(self, provider: str) -> dict:
-        return _read(self.snapshot_path(provider), strict=self.strict_reads)
+    def snapshot(self, provider: str, generation: int = 0, *, strict: bool | None = None) -> dict:
+        strict = self.strict_reads if strict is None else strict
+        try:
+            return _read_snapshot(self.snapshot_path(provider, generation))
+        except (OSError, ValueError):
+            if strict:
+                raise
+            return {}
 
     def variants(self, provider: str) -> list[Variant]:
         return [variant for variant, _ in self._entries(self.snapshot(provider))]

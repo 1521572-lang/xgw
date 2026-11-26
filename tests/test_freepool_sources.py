@@ -11,8 +11,8 @@ from xgw.config import Config
 from xgw.freepool import pool, providers, traffic
 from xgw.freepool import store as storage
 from xgw.freepool.models import Backend, ProviderResult, Status, Variant
-from xgw.freepool.store import SOURCE_LEASE, PoolStore
-from xgw.paths import Paths
+from xgw.freepool.store import SNAPSHOT_SHA256, SOURCE_LEASE, PoolStore
+from xgw.paths import Paths, atomic_write_json
 
 
 def test_sources_keeps_last_good_catalog_after_failed_refresh(tmp_path, monkeypatch, capsys):
@@ -166,6 +166,88 @@ def test_failed_catalog_write_keeps_current_snapshot(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="fixture write failure"):
         store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=200))
     assert current.read_bytes() == original
+
+
+def test_snapshot_checksum_covers_payload_and_three_archives(tmp_path):
+    store = PoolStore(Paths(tmp_path), strict_reads=True)
+    for when in (100, 200, 300, 400, 500):
+        assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=when))
+    snapshots = [store.snapshot("vpnbook", generation) for generation in range(4)]
+    assert [snap["retrieved_at"] for snap in snapshots] == [500, 400, 300, 200]
+    assert len({snap[SNAPSHOT_SHA256] for snap in snapshots}) == 4
+    path = store.snapshot_path("vpnbook")
+    previous = snapshots[0]
+    atomic_write_json(path, dict(reversed(list(previous.items()))), mode=0o600)
+    assert store.snapshot("vpnbook") == previous
+    assert not store.commit(ProviderResult("vpnbook", Status.RATE_LIMITED, retrieved_at=600))
+    assert store.snapshot("vpnbook")[SNAPSHOT_SHA256] == previous[SNAPSHOT_SHA256]
+    assert store.snapshot("vpnbook")["retrieved_at"] == 500
+    assert store.snapshot("vpnbook", 1) == snapshots[1]
+
+
+def test_legacy_snapshot_rotates_with_a_digest(tmp_path):
+    store = PoolStore(Paths(tmp_path), strict_reads=True)
+    path = store.snapshot_path("vpnbook")
+    path.parent.mkdir(parents=True)
+    atomic_write_json(path, {"retrieved_at": 100, "variants": []}, mode=0o600)
+    assert SNAPSHOT_SHA256 not in store.snapshot("vpnbook")
+    assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=200))
+    assert SNAPSHOT_SHA256 in store.snapshot("vpnbook")
+    history = store.snapshot("vpnbook", 1)
+    assert history["retrieved_at"] == 100 and SNAPSHOT_SHA256 in history
+
+
+@pytest.mark.parametrize("damage", ["digest_mismatch", "invalid_json"])
+def test_corrupt_catalog_waits_for_refresh_and_new_checks(tmp_path, damage):
+    paths = Paths(tmp_path)
+    cfg = Config()
+    cfg.free_pool.mode = "observe"
+    cfg.free_pool.providers = ["vpnbook"]
+    store = PoolStore(paths)
+    source = "vpnbook"
+    item = Variant(source, Backend.XRAY, "fixture", "", "198.51.100.10", 443, "tcp",
+                   "private name", "DE", credential_expires_at=500)
+    omitted = replace(item, address="198.51.100.11")
+    for when in (100, 200, 300):
+        accepted = ProviderResult(source, Status.SUCCESS, [item, omitted], when, True, True)
+        assert store.commit(accepted)
+    healthy = {"checked_at": 300, "verdict": "OK", "egress_country": "DE",
+               "credential_expires_at": 500}
+    store.save_candidates({item.variant_id: healthy, "_ledger": {"items": [[300, 99]]}})
+    assert [entry.variant for entry in traffic.admitted(cfg, paths, 301)] == [item]
+    current = store.snapshot_path(source)
+    previous = store.snapshot(source)
+    if damage == "invalid_json":
+        current.write_bytes(b"{broken")
+    else:
+        previous["variants"][0]["credential_expires_at"] = 0
+        atomic_write_json(current, previous, mode=0o600)
+    invalid = current.read_bytes()
+    archive_one = store.snapshot_path(source, 1)
+    archive_one.write_bytes(b"{also broken")
+    archives = [store.snapshot_path(source, index).read_bytes() for index in (1, 2)]
+
+    assert traffic.admitted(cfg, paths, 302, members={item.variant_id[:8]}) == []
+    with pytest.raises(ValueError):
+        traffic.pin_gone(cfg, paths, item.variant_id)
+    payload = pool.sources(cfg, paths, 302)
+    [row] = payload["sources"]
+    assert row["status"] == "CACHE_INVALID" and row["variants"] == 0
+    assert "private" not in str(payload) and SNAPSHOT_SHA256 not in str(payload)
+    with pytest.raises(ValueError):
+        traffic.candidate_report(cfg, paths, 302)
+    assert not store.commit(ProviderResult(source, Status.RATE_LIMITED, retrieved_at=303))
+    assert current.read_bytes() == invalid
+
+    offered = replace(item, credential_expires_at=0)
+    assert store.commit(ProviderResult(source, Status.PARTIAL, [offered], 304))
+    assert [store.snapshot_path(source, index).read_bytes() for index in (1, 2)] == archives
+    assert store.variants(source) == [item]  # срок из проверенного архива, прежних строк нет
+    assert store.candidates() == {"_ledger": {"items": [[300, 99]]}}
+    assert traffic.candidate_report(cfg, paths, 304)["by_reason"] == {"unchecked": 1}
+    worker = pool.FreePool(cfg, paths, clock=lambda: 304)
+    worker._record(item, pool.probing.Outcome("OK", 0.5, 60_000, "DE"))
+    assert [entry.variant for entry in traffic.admitted(cfg, paths, 304)] == [item]
 
 
 @pytest.mark.parametrize("incomplete", ["lines", "variants", "document", "parse"])

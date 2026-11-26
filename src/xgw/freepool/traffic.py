@@ -350,7 +350,7 @@ def pin_gone(cfg: Config, paths: Paths, pin: str, *,
     его нет в списках источников, последняя проверка не прошла, выход вне региона; пусто — ещё
     допущен или его проверка лишь устарела (её освежит очередь). Как у подписки: сервер убран —
     выбор снимается (отчёт freepool-recovery, наблюдение 3: выбор держался на выбывшем)."""
-    store = store or PoolStore(paths)
+    store = store or PoolStore(paths, strict_reads=True)
     variant = next((item for provider in cfg.free_pool.providers
                     for item in store.variants(provider) if item.variant_id == pin), None)
     if variant is None:
