@@ -606,6 +606,13 @@ class Installer:
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 self.out(f"Установка не начата: повреждён комплект zapret2 ({exc})")
                 return 1  # --force не обходит целостность и архитектуру
+        try:
+            if self._replacing_code():
+                gui_bundle.source_files(self.source_root / "vpn_ui")
+            self._read_units()
+        except (InstallError, OSError, ValueError) as exc:
+            self.out(f"Установка не начата: {exc}")
+            return 1
         # Обновление и продолжение частичной установки не перенастраивают входящий
         # адаптер. Старые записи нужны удалению, но не разрешают повторно применять WAN.
         self._preserve_wan = ("finished" in self.journal or "nm_wan" in self.journal
@@ -821,10 +828,13 @@ class Installer:
         except LockTimeout as exc:
             raise InstallError(str(exc)) from exc
 
+    def _replacing_code(self) -> bool:
+        return Path(__file__).resolve().parent != (self.paths.lib_dir / "xgw").resolve()
+
     def _install_code(self) -> None:
         package = Path(__file__).resolve().parent
         target = self.paths.lib_dir / "xgw"
-        if package != target.resolve():
+        if self._replacing_code():
             staging = self.paths.lib_dir / "xgw.new"
             old = self.paths.lib_dir / "xgw.old"
             # Recover a previous installation interrupted between the two renames.
@@ -1225,16 +1235,22 @@ class Installer:
             return
         self._step(f"DHCP на {lan.lan_interface(self.cfg)}: служба xgw-dhcp (dnsmasq)")
 
-    def _units(self) -> None:
+    def _read_units(self) -> dict[str, str]:
         source = self.source_root / "packaging"
         if not source.is_dir():
             source = self.paths.opt / "packaging"
-        self.paths.systemd_dir.mkdir(parents=True, exist_ok=True)
+        units = {}
         for unit in UNIT_FILES:
             try:
-                text = (source / unit).read_text(encoding="utf-8")
-            except OSError as exc:
-                raise InstallError(f"нет файла службы {source / unit}: {exc}") from exc
+                units[unit] = (source / unit).read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as exc:
+                raise InstallError(f"не прочитан файл службы {source / unit}: {exc}") from exc
+        return units
+
+    def _units(self) -> None:
+        units = self._read_units()
+        self.paths.systemd_dir.mkdir(parents=True, exist_ok=True)
+        for unit, text in units.items():
             target = self.paths.systemd_dir / unit
             try:
                 if target.read_text(encoding="utf-8") != text:

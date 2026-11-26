@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from xgw import zapret2_bundle as bundle  # noqa: E402
+from xgw.gui.bundle import REQUIRED_FILES as REQUIRED_GUI_FILES  # noqa: E402
 
 SOURCE_MANIFEST = "packaging/release-files.txt"
 GUI_MANIFEST = "src/xgw/gui/proton-files.txt"
@@ -51,8 +52,7 @@ def stage_sources(root: Path, tree: Path) -> None:
     if not {SOURCE_MANIFEST, GUI_MANIFEST, UPSTREAM_MANIFEST, "packaging/build_release.py",
             "packaging/install.sh", "config.example.toml", "pyproject.toml"} <= set(names):
         raise ValueError("В манифесте отсутствуют файлы установки или пересборки")
-    if not {"main_xgw.py", "views/main_window.py", "qt.py", "xgw/backend.py",
-            "assets/LICENSE.txt", "assets/NOTICE.md"} <= set(gui):
+    if not REQUIRED_GUI_FILES.issubset(gui):
         raise ValueError("Неполный манифест Proton GUI")
 
     names.extend(f"vpn_ui/{name}" for name in gui)

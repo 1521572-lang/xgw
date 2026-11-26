@@ -193,6 +193,28 @@ def test_plan_is_shown_and_nothing_changes_when_declined(box):
     assert box.system.profile("Wired connection 2")["connection.autoconnect"] == "yes"
 
 
+@pytest.mark.parametrize("missing", ["vpn_ui/qt.py", f"packaging/{UNIT_FILES[-1]}"])
+def test_incomplete_update_stops_before_any_system_changes(box, tmp_path, missing):
+    assert box.install() == 0
+    config_before = box.paths.config_file.read_bytes()
+    journal_before = box.paths.journal_file.read_bytes()
+    launcher_before = box.paths.launcher.read_bytes()
+    box.system.calls.clear()
+    installer = box.installer()
+    installer.source_root = release = tmp_path / "release"
+    gui_bundle.copy_to_stage(REPO / "vpn_ui", release / "vpn_ui")
+    shutil.copytree(REPO / "packaging", release / "packaging")
+    (release / missing).unlink()
+
+    assert installer.run(assume_yes=True, force=True) == 1
+    assert "Установка не начата" in box.out[-1]
+    assert Path(missing).name in box.out[-1]
+    assert box.paths.config_file.read_bytes() == config_before
+    assert box.paths.journal_file.read_bytes() == journal_before
+    assert box.paths.launcher.read_bytes() == launcher_before
+    assert box.system.calls == []
+
+
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
