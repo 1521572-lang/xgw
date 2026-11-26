@@ -199,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     pool_stats.add_argument("--days", type=int, default=2,
                             help="за сколько дней, включая сегодня (по умолчанию 2)")
+    pool_stats.add_argument("--json", action="store_true",
+                            help="снимок числовых данных, до 30 дней, только чтение базы")
     # Агент поколения туннеля SSTP — его запускает служба xgw-fp@<gen> (freepool/agent.py).
     pool_agent = pool_sub.add_parser("agent", help=argparse.SUPPRESS)
     pool_agent.add_argument("gen")
@@ -271,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
 
         return gui_app.main(builtin=args.builtin, set_default=args.set_default)
     paths = Paths.from_env()
+    if args.command == "pool" and args.pool_action == "stats" and args.json:
+        return _cmd_pool_stats_json(paths, args.days)
     if args.command == "pool" and args.pool_action == "agent":
         # Служба xgw-fp@<gen>: config.toml агенту не нужен — только задание демона.
         from .freepool import agent as agenting
@@ -1223,6 +1227,19 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
         print(pooling.render(summary, time.time()))
+    return 0
+
+
+def _cmd_pool_stats_json(paths: Paths, days: int) -> int:
+    from .freepool import stats as poolstats
+
+    try:
+        with contextlib.closing(Store(paths.db_file, read_only=True)) as store, store.conn:
+            store.conn.execute("BEGIN")
+            snapshot = poolstats.snapshot(store, days)
+    except (OSError, sqlite3.Error) as exc:
+        return _fail(f"дневник пула не прочитан: {exc}")
+    print(json.dumps(snapshot, allow_nan=False))
     return 0
 
 

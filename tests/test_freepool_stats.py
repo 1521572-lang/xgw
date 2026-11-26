@@ -2,9 +2,11 @@
 скорость ведущего, запись раз в минуту, `xgw pool stats` с трафиком пула и подписки."""
 
 import datetime
+import json
 
 import pytest
 
+from xgw import cli
 from xgw.freepool import stats
 from xgw.paths import Paths
 from xgw.store import Store
@@ -96,3 +98,43 @@ def test_stats_text_by_day_with_pool_and_subscription_traffic(store):
         "  трафик через пул ↓ 3,2 ГБ ↑ 120 МБ, через подписку ↓ 40,0 МБ ↑ 5,0 МБ",
     ]
     assert stats.times(3) == "3 раза" and stats.times(12) == "12 раз"
+
+
+def test_cli_json_reads_existing_diary_without_opening_config(store, monkeypatch, capsys):
+    original_snapshot = stats.snapshot
+    monkeypatch.setattr(stats, "snapshot", lambda db, days: original_snapshot(
+        db, days, clock=lambda: NOW
+    ))
+    store.set_meta(stats.STATS_META, json.dumps({
+        DAY: {"active_s": 21.4, "closed_s": float("inf"), "day": 123, "internal_123": 456},
+    }))
+    store.add_usage(DAY, [("pool", "pool", 33, 59, 0), ("sub", "private-source", 1, 2, 2)])
+    store.conn.execute("DROP TABLE scan_bodies")
+    store.conn.commit()
+    before = store.path.read_bytes()
+
+    assert cli.main(["pool", "stats", "--days", "1000", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["schema"] == 1
+    assert payload["observed_at_unix"] == NOW
+    assert len(payload["days"]) == stats.KEEP_DAYS
+    assert payload["days"][-1] == {
+        "day": DAY, "active_s": 21.4, "pool_up": 33, "pool_down": 59, "sub_up": 1, "sub_down": 2,
+    }
+    assert store.path.read_bytes() == before
+
+
+def test_cli_json_does_not_create_database(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XGW_ROOT", str(tmp_path))
+    paths = Paths.from_env()
+    assert cli.main(["pool", "stats", "--json"]) == 1
+    assert not paths.var.exists()
+    output = capsys.readouterr()
+    assert not output.out and "дневник пула не прочитан" in output.err
+
+
+def test_cli_json_distinguishes_missing_usage_table_from_zero_traffic(store, capsys):
+    store.conn.execute("DROP TABLE usage")
+    store.conn.commit()
+    assert cli.main(["pool", "stats", "--json"]) == 1
+    assert not capsys.readouterr().out

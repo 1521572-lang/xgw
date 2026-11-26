@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import math
 import sqlite3
 import time
 from collections.abc import Callable
@@ -36,6 +37,12 @@ STEP_CAP = 120.0
 # Почему сменился ведущий: первый выбор (или после «закрыто»), на более быстрый по замеру,
 # прежний не отвечал, прежнего нет в составе «pool», выбран вручную, через прежний плох YouTube.
 REASONS = ("first", "speed", "dead", "left", "manual", "youtube")
+DIARY_FIELDS = (
+    "active_s", "closed_s", "speed_s", "speed_dt", "closures", "measured", "failed", "spared",
+    "rechecked", "dropped", "refreshed", "youtube_checked", "youtube_blocked", "youtube_slow",
+    "youtube_unknown", *(f"switch_{reason}" for reason in REASONS),
+)
+TRAFFIC_FIELDS = ("pool_up", "pool_down", "sub_up", "sub_down")
 
 
 def day_of(ts: float) -> str:
@@ -50,8 +57,8 @@ def load(store) -> dict[str, dict[str, float]]:
     if not isinstance(loaded, dict):
         return {}
     return {
-        str(day): {str(key): float(value) for key, value in values.items()
-                   if isinstance(value, (int, float)) and not isinstance(value, bool)}
+        str(day): {str(key): value for key, value in values.items()
+                   if type(value) is int or (type(value) is float and math.isfinite(value))}
         for day, values in loaded.items() if isinstance(values, dict)
     }
 
@@ -126,13 +133,28 @@ def report(store, days: int, *, clock: Callable[[], float] = time.time) -> list[
     usage = store.usage_by_day(wanted[0])
     result = []
     for day in wanted:
-        row: dict = {"day": day, **found.get(day, {})}
+        row: dict = {**found.get(day, {}), "day": day}
         for kind in ("pool", "sub"):
             rows = [item for item in usage if item["day"] == day and item["kind"] == kind]
             row[f"{kind}_down"] = sum(int(item["down"] or 0) for item in rows)
             row[f"{kind}_up"] = sum(int(item["up"] or 0) for item in rows)
         result.append(row)
     return result
+
+
+def snapshot(store, days: int, *, clock: Callable[[], float] = time.time) -> dict:
+    """Снимок дневника с исходной точностью и только известными агрегатами."""
+    observed_at = clock()
+    rows = report(store, max(1, min(days, KEEP_DAYS)), clock=lambda: observed_at)
+    return {
+        "schema": 1,
+        "observed_at_unix": observed_at,
+        "days": [
+            {"day": row["day"], **{key: row[key] for key in (*DIARY_FIELDS, *TRAFFIC_FIELDS)
+                                   if key in row and row[key] >= 0}}
+            for row in rows
+        ],
+    }
 
 
 def duration(seconds: float) -> str:
