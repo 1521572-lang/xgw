@@ -392,7 +392,8 @@ def test_the_working_config_follows_the_mode(paths):
     # Фоновый шаг пула пересчитывает сводку после проверок — режим в ней из настроек.
     daemon.cfg, daemon._freepool_summary = _cfg(), {"mode": "on", "region": "EU", "found": 3}
     assert daemon._pool_summary() == {"mode": "observe", "region": "EU",
-                                      "region_policy": "strict", "found": 3}
+                                      "region_policy": "strict", "found": 3,
+                                      "background_paused": False}
     holder = SimpleNamespace(cfg=_cfg())
     cancel = _PoolCancel(threading.Event(), holder)
     assert not cancel.is_set()
@@ -449,12 +450,16 @@ class _Meta:
     def set_meta(self, key, value):
         self.meta[key] = value
 
+    def record_scan_body(self, *args, **kwargs):
+        pass
+
 
 def _daemon(paths):
     from xgw.daemon import Daemon
 
     daemon = Daemon.__new__(Daemon)
     daemon.cfg, daemon.paths = _cfg(), paths
+    daemon.inventory = None
     daemon.api, daemon.log = _Api(), LOG
     daemon.events = []
     daemon.notifier = SimpleNamespace(event=lambda kind, text, **_k: daemon.events.append(text))
@@ -479,7 +484,9 @@ def _daemon(paths):
                         ("_stop", threading.Event()), ("main", None)):
         setattr(daemon, name, value)
     daemon.store = _Meta()
-    daemon.freepool = SimpleNamespace(members=frozenset(), urgent=frozenset())
+    daemon.freepool = SimpleNamespace(
+        members=frozenset(), urgent=frozenset(), store=PoolStore(paths),
+    )
     daemon.diary = poolstats.Diary(_Meta(), clock=lambda: daemon.wall())
     return daemon
 
@@ -720,11 +727,10 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
 
     monkeypatch.setattr(speed, "measure", measure)
     clock = [NOW]
-    saved = {}
     daemon = _daemon(paths)
+    saved = daemon.store.meta
     daemon.wall = lambda: clock[0]
     daemon._stop = threading.Event()
-    daemon.store = SimpleNamespace(set_meta=saved.__setitem__)
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     daemon._pool_pinned = b
     daemon._youtube = {"b" * 32: {"state": "ok", "fails": 0, "ts": NOW}}  # YouTube проверен
@@ -733,6 +739,13 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
         daemon._metrics = {"stats": {"outbound": {a: {"uplink": 0, "downlink": downlink}}}}
 
     alive = {a: {"alive": True, "delay": 0.1}, b: {"alive": True, "delay": 0.3}}
+    daemon.freepool.store.set_background_paused(True)
+    daemon._pool_deferred_since = 50.0
+    load(0)
+    daemon._pool_speed_step(applied, alive, 80.0)
+    assert not measured and daemon._pool_deferred_since is None
+    assert [item[0].tag for item in daemon._youtube_targets([], applied, alive)] == [b]
+    daemon.freepool.store.set_background_paused(False)
     load(0)
     daemon._pool_speed_step(applied, alive, 100.0)
     assert measured == [(b, 20002, "secret", 10.0)]
@@ -775,7 +788,6 @@ def test_pool_speed_waits_for_the_youtube_check_of_the_pinned_server(paths, monk
 
     monkeypatch.setattr(speed, "measure", measure)
     daemon = _daemon(paths)
-    daemon.store = SimpleNamespace(set_meta=lambda *_a: None)
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     daemon._pool_pinned = b
     alive = {a: {"alive": True, "delay": 0.1}, b: {"alive": True, "delay": 0.3}}

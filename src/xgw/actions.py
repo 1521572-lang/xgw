@@ -337,6 +337,18 @@ def set_pool_mode(paths: Paths, store_path, mode: str, *, refuse_closing: bool =
     return Outcome(0, text)
 
 
+def set_pool_background(paths: Paths, paused: bool) -> Outcome:
+    from .freepool.store import PoolStore
+
+    try:
+        PoolStore(paths).set_background_paused(paused)
+    except OSError as exc:
+        return Outcome(1, f"состояние фоновой работы не записано: {exc}")
+    text = ("Пауза фоновой работы бесплатного пула сохранена" if paused
+            else "Возобновление фоновой работы бесплатного пула сохранено")
+    return Outcome(0, text)
+
+
 HOUSE_BOOT_EVENT = ("бесплатный пул: весь дом снят после перезагрузки — трафик через подписку, "
                     "наблюдение продолжается; включить снова — кнопкой на вкладке")
 

@@ -31,15 +31,16 @@ def test_cancelled_check_preserves_health_and_counts_bytes(tmp_path, monkeypatch
              "egress_country": "DE"}
     runner.store.save_candidates({variant.variant_id: saved})
     monkeypatch.setattr(runner, "refresh_backend", lambda: "fixture")
-    cancel = threading.Event()
+    stop = threading.Event()
 
     def check(current, cfg, xray_bin, run_dir, *, hosts, cancel):
         assert current == variant and hosts == {}
-        cancel.set()
+        stop.set()
+        assert cancel.is_set()
         return probe.Outcome("CANCELLED", bytes_used=17)
 
     monkeypatch.setattr(probe, "check_xray", check)
-    assert runner.check_some(mark=2, xray_bin=Path("/fixture/xray"), cancel=cancel) == 0
+    assert runner.check_some(mark=2, xray_bin=Path("/fixture/xray"), cancel=stop) == 0
     assert runner.store.candidates() == {
         variant.variant_id: saved, "_list_ledger": {"items": [[now, 17]]},
     }

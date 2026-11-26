@@ -83,6 +83,14 @@ class PoolStore:
         (self.dir / "snapshots").mkdir(parents=True, exist_ok=True)
         self.dir.chmod(0o700)
 
+    def background_paused(self) -> bool:
+        return _read(self.dir / "background.json").get("paused") is True
+
+    def set_background_paused(self, paused: bool) -> None:
+        if self.background_paused() != paused:
+            self._ensure()
+            atomic_write_json(self.dir / "background.json", {"paused": paused}, mode=0o600)
+
     # --- снимки ---------------------------------------------------------------------------
 
     def snapshot_path(self, provider: str, generation: int = 0) -> Path:

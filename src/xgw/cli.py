@@ -183,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
         "status", help="найдено, проверено, пригодно; как ответили источники",
     )
     pool_status.add_argument("--json", action="store_true", help="вывести JSON")
+    pool_sub.add_parser("pause-background", help="приостановить поиск и фоновые замеры")
+    pool_sub.add_parser("resume-background", help="возобновить поиск и фоновые замеры")
     pool_sources = pool_sub.add_parser("sources", help="каталоги пула и результат их загрузки")
     pool_sources.add_argument("--json", action="store_true", help="вывести JSON")
     pool_candidates = pool_sub.add_parser(
@@ -1202,6 +1204,15 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         logger.info("%s", outcome.text)
         print(outcome.text + ". Демон применит режим на ближайшем шаге")
         return 0
+    if args.pool_action in ("pause-background", "resume-background"):
+        problem = _system_root_problem(paths)
+        if problem:
+            return _fail(problem)
+        outcome = actions.set_pool_background(paths, args.pool_action == "pause-background")
+        if not outcome.ok:
+            return _fail(outcome.text, outcome.code)
+        print(outcome.text)
+        return 0
     if args.pool_action == "pin":
         outcome = actions.set_pool_pin(paths, managed.path_for(args.config_path), cfg,
                                        args.server)
@@ -1259,6 +1270,10 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         pool.backend_problem = (backending.unavailable(paths, cmd.run) if os.geteuid() == 0
                                 else "проверяет демон — запустите через sudo")
         summary = pool.summary()
+    else:
+        from .freepool.store import PoolStore
+
+        summary = {**summary, "background_paused": PoolStore(paths).background_paused()}
     if getattr(args, "json", False):
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:

@@ -65,6 +65,7 @@ from .. import tailscale as ts
 from ..config import Config
 from ..freepool import pool as pooling
 from ..freepool import traffic as fptraffic
+from ..freepool.store import PoolStore
 from ..generator import validate
 from ..generator.builder import BALANCER_TAG
 from ..net import cmd, dnsmasq, lan, nft
@@ -1975,8 +1976,17 @@ class Panel:
         if name == "freepool/refresh":
             if self.daemon is None or cfg.free_pool.mode == "off":
                 return actions.Outcome(2, "сначала включите наблюдение за бесплатным пулом")
+            if PoolStore(self.paths).background_paused():
+                return actions.Outcome(2, "сначала возобновите фоновую работу бесплатного пула")
             self.daemon.request_freepool_refresh()
             return actions.Outcome(0, "Опрашиваю источники бесплатных серверов через подписку…")
+        if name == "freepool/background":
+            if not isinstance(body.get("paused"), bool):
+                return actions.Outcome(2, "ожидается paused: true или false")
+            outcome = actions.set_pool_background(self.paths, body["paused"])
+            if outcome.ok:
+                self._wake()
+            return outcome
         if name == "sticky":
             if not isinstance(body.get("on"), bool):
                 return actions.Outcome(2, "ожидается on: true или false")

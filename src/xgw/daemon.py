@@ -1242,6 +1242,8 @@ class Daemon:
         if self.cfg.free_pool.mode == "off":
             self._freepool_summary = None
             return
+        if self.freepool.store.background_paused():
+            self._freepool_force = False
         self.freepool.members = frozenset(
             info.fingerprint for info in builder.applied_pool(applied)
         ) if traffic.pool_active(self.cfg) else frozenset()
@@ -4143,7 +4145,8 @@ class Daemon:
             self.notifier.event("freepool", self._pool_change_text("", pool, who))
         if not alive and was_closed is not True:
             self.diary.count("closures")
-        if not alive and now - self._pool_refreshed_at >= POOL_REFRESH:
+        if (not alive and now - self._pool_refreshed_at >= POOL_REFRESH
+                and not self.freepool.store.background_paused()):
             # Закрыто: списки — вне расписания (у источников могли смениться ключи и серверы).
             self._pool_refreshed_at = now
             self._freepool_force = True
@@ -4313,6 +4316,9 @@ class Daemon:
         сверяется на следующем шаге (_pool_choice). Пока через закреплённый пора проверить
         YouTube, другие ждут (_youtube_waits)."""
         busy = self._pool_busy(now)
+        if self.freepool.store.background_paused():
+            self._pool_deferred_since = None
+            return
         hours = speed.every_hours(self.cfg, 0.0)
         if not hours or self._speed_ran or self.stopping or not traffic.pool_active(self.cfg):
             return
@@ -4474,10 +4480,11 @@ class Daemon:
 
         targets = []
         if traffic.pool_active(self.cfg):
+            paused = self.freepool.store.background_paused()
             for info in builder.applied_pool(applied):
                 key = self._pool_ids.get(info.tag, "")
                 carries = info.tag == self._pool_pinned
-                if key and info.probe_port and (alive(info) or carries):
+                if key and info.probe_port and (carries or (not paused and alive(info))):
                     targets.append((info, key, carries, True, True))
         if traffic.whole_house(self.cfg):
             return targets
@@ -4981,7 +4988,8 @@ class Daemon:
         # настроек на минуты (отчёт m2b2fix2, наблюдение 7): режим и регион — из настроек.
         pool = self.cfg.free_pool
         summary = {**self._freepool_summary, "mode": pool.mode, "region": pool.region,
-                   "region_policy": pool.region_policy}
+                   "region_policy": pool.region_policy,
+                   "background_paused": self.freepool.store.background_paused()}
         if self._pool_traffic is None:
             return summary
         return {**summary, "traffic": self._pool_traffic}

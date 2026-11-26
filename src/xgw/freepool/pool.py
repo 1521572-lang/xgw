@@ -69,6 +69,18 @@ def _listed(key: str, prefixes: frozenset[str]) -> bool:
     return any(key.startswith(prefix) for prefix in prefixes)
 
 
+class _ExplorationCancel:
+    """Отмена необязательной проверки остаётся в силе до её завершения."""
+
+    def __init__(self, store: PoolStore, cancel) -> None:
+        self.store, self.cancel = store, cancel
+        self.paused = False
+
+    def is_set(self) -> bool:
+        self.paused = self.paused or self.store.background_paused()
+        return self.paused or (self.cancel is not None and self.cancel.is_set())
+
+
 class FreePool:
     """Состояние наблюдения: расписание опросов и проверок (в памяти), снимки и итоги
     проверок — в PoolStore."""
@@ -203,10 +215,14 @@ class FreePool:
         now = self.clock()
         way = "через подписку" if via else "напрямую"
         for provider in self.cfg.free_pool.providers:
+            if self.store.background_paused():
+                break
             if not force and now < self.next_refresh.get(provider, 0.0):
                 continue
             if results:
                 self.sleep(REQUEST_SPACING)
+                if self.store.background_paused():
+                    break
             result = self.poll(provider, via=via, mark=mark)
             accepted = self.store.commit(result)
             if result.status in (Status.SUCCESS, Status.PARTIAL):
@@ -341,6 +357,8 @@ class FreePool:
         }
         if not any(limits.values()):
             return 0
+        if not self.members and self.store.background_paused():
+            return 0
         spent = self.spent_today()
         tunnels = not self.refresh_backend() and xray_bin is not None
         done = {"catalog": 0, "list": 0}
@@ -352,14 +370,22 @@ class FreePool:
                 break
             if cancel is not None and cancel.is_set():
                 break
+            member = _listed(variant.variant_id, self.members)
+            if not member and self.store.background_paused():
+                continue
             kind = "list" if variant.provider in providers.LIST_PROVIDERS else "catalog"
             if done[kind] >= limits[kind]:
                 continue
             if kind == "catalog" and spent >= self._ceiling(variant.variant_id):
                 continue
             tunnel = False
+            probe_cancel = cancel if member else _ExplorationCancel(self.store, cancel)
+            if probe_cancel is not None and probe_cancel.is_set():
+                continue
             if variant.backend in (Backend.XRAY, Backend.SINGBOX):
-                proxied = self._check_proxy(variant, mark=mark, xray_bin=xray_bin, cancel=cancel)
+                proxied = self._check_proxy(
+                    variant, mark=mark, xray_bin=xray_bin, cancel=probe_cancel,
+                )
                 if proxied is None:
                     continue
                 outcome = proxied
@@ -379,13 +405,15 @@ class FreePool:
                     outcome = probing.check_tunnel(
                         variant, runtime=self.runtime, cfg=self.cfg, xray_bin=xray_bin,
                         run_dir=self.paths.run / "freepool", user=providers.VPNGATE_USER,
-                        password=providers.VPNGATE_PASSWORD, lan=self._lan(), cancel=cancel,
+                        password=providers.VPNGATE_PASSWORD, lan=self._lan(), cancel=probe_cancel,
                     )
-            if cancel is not None and cancel.is_set():
+            if probe_cancel is not None and probe_cancel.is_set():
                 outcome.verdict = "CANCELLED"
             self._record(variant, outcome, tunnel=tunnel)
             if outcome.verdict == "CANCELLED":
-                break
+                if cancel is not None and cancel.is_set():
+                    break
+                continue
             done[kind] += 1
             if kind == "catalog":
                 spent += outcome.bytes_used
@@ -510,6 +538,7 @@ class FreePool:
         return {
             # Когда сводка посчитана: по нему панель берёт заново список серверов (/api/pool).
             "computed_at": now,
+            "background_paused": self.store.background_paused(),
             "tunnel_backend": self.backend_problem,
             "tunnel_attempts": len(tunnels),
             "tunnels_up": len([item for item in tunnels if item[2]]),
@@ -672,6 +701,8 @@ def render(summary: dict, now: float) -> str:
         str(summary.get("mode")), str(summary.get("mode")))
     lines = [f"Бесплатный пул: {mode}; регион {summary.get('region')} "
              f"({'строго' if summary.get('region_policy') == 'strict' else 'с запасными'})"]
+    if summary.get("background_paused"):
+        lines.append("Поиск и фоновые замеры приостановлены")
     regions_text = ", ".join(f"{name} {count}" for name, count in sorted(
         (summary.get("by_region") or {}).items()))
     problem = summary.get("tunnel_backend") or ""
