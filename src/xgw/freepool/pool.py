@@ -50,6 +50,8 @@ LIST_CHECK_EVERY = 2 * 3600.0
 # Сервер балансировщика «pool», который молчит у проб ядра, проверяется вне расписания, но не
 # чаще (восстановление, М3: истёкший ключ или ушедший сервер выбывает с первой неудачей).
 URGENT_GAP = 15 * 60.0
+RECOVERY_STEPS = 7  # 1, 2, 4, 8, 16, 32, 60 минут
+RECOVERY_KINDS = frozenset({"timeout", "reset", "stall", "truncated"})
 DAY = 86400.0
 HOUR = 3600.0
 SOURCE_LEASE = DAY  # вариант, которого нет в каталоге дольше суток, новым не назначается (R13)
@@ -68,6 +70,19 @@ def _due(seconds: float) -> float:
 def _listed(key: str, prefixes: frozenset[str]) -> bool:
     """id варианта среди начал id (теги pool-<страна>-<начало> рабочего конфига)."""
     return any(key.startswith(prefix) for prefix in prefixes)
+
+
+def _recovery(record: dict, wanted: list[str]) -> tuple[int, float, str] | None:
+    state = record.get("recovery")
+    if not isinstance(state, dict):
+        return None
+    count, due, country = state.get("failures"), state.get("until"), state.get("country")
+    if (type(count) is not int or not 1 <= count <= RECOVERY_STEPS
+            or type(due) not in (int, float) or not math.isfinite(due) or due <= 0
+            or not isinstance(country, str)
+            or not any(regions.allowed(country, region) for region in wanted)):
+        return None
+    return count, float(due), country
 
 
 class _ExplorationCancel:
@@ -325,11 +340,14 @@ class FreePool:
         или выключения шлюза допуск восстанавливается с них, а не с сотен непроверенных (М3).
         Запрошенная проверка после действующих участников, с обычным сроком допуска в очередь.
         Затем прочие: с подсказкой нужного региона, ещё не проверенные и давно проверенные.
+        Ранее пригодные после временного сбоя снова допускаются к проверке по сроку recovery.
+        Для действующего участника сохраняется минимальный промежуток URGENT_GAP.
         Сервер SSTP, у которого проверяли только адрес (REACHABLE, без бэкенда), туннелем
         проверяется сразу, а не через 6 часов."""
         now = self.clock()
         state = self.store.candidates()
         members, urgent_ids = self.members, self.urgent
+        wanted = self.wanted_regions()
         ready: list[tuple[tuple, Variant]] = []
         request_present = False
         for variant in self.variants():
@@ -343,13 +361,18 @@ class FreePool:
                 checked = 0.0
             every = LIST_CHECK_EVERY if variant.provider in providers.LIST_PROVIDERS \
                 else CHECK_EVERY
+            member = _listed(key, members)
             urgent = _listed(key, urgent_ids) and now - checked >= URGENT_GAP
-            if not urgent and now - checked < every:
+            recovery = _recovery(record, wanted)
+            if recovery:
+                due = max(recovery[1], checked + URGENT_GAP) if member else recovery[1]
+                if now < due:
+                    continue
+            elif not urgent and now - checked < every:
                 continue
             good = record.get("verdict") in ("OK", "SLOW") and self._in_region(
                 str(record.get("egress_country") or ""))
-            tier = (0 if urgent else 1 if _listed(key, members) else
-                    2 if selected else 3 if good else 4)
+            tier = 0 if urgent else 1 if member else 2 if selected else 3 if good or recovery else 4
             hint_ok = self._in_region(variant.country_hint)
             ready.append(((tier, not hint_ok, checked, variant.backend != Backend.XRAY, key),
                           variant))
@@ -547,7 +570,8 @@ class FreePool:
         if tunnel:
             state["_tunnels"] = {"items": [
                 *self._tunnels(state), [now, outcome.verdict, 1 if outcome.tunnel_up else 0]]}
-        state[variant.variant_id] = {
+        old = state.get(variant.variant_id) or {}
+        record = {
             "checked_at": now, "verdict": outcome.verdict, "seconds": outcome.seconds,
             "egress_country": outcome.egress_country, "error": outcome.error[:160],
             "provider": variant.provider, "backend": variant.backend,
@@ -557,6 +581,24 @@ class FreePool:
             "stage": outcome.stage, "probe_kind": outcome.probe_kind,
             "probe_phase": outcome.probe_phase, "http_status": outcome.http_status,
         }
+        if (variant.backend in (Backend.XRAY, Backend.SINGBOX) and outcome.stage == "download"
+                and outcome.verdict not in ("OK", "SLOW") and outcome.probe_kind in RECOVERY_KINDS
+                and outcome.http_status < 400):
+            previous = _recovery(old, self.wanted_regions())
+            if previous:
+                failures, _, country = previous
+            elif not trafficking.refusal(self.cfg, variant, old, now, member=True):
+                failures, country = 0, str(old["egress_country"]).strip().upper()
+            else:
+                failures, country = 0, ""
+            if country:
+                failures = min(failures + 1, RECOVERY_STEPS)
+                interval = min(BACKOFF_MAX, 60.0 * 2 ** (failures - 1))
+                delay = min(BACKOFF_MAX, _due(interval))
+                record["recovery"] = {
+                    "failures": failures, "until": now + delay, "country": country,
+                }
+        state[variant.variant_id] = record
         self.store.save_candidates(state)
         self.log.info("бесплатный пул: проверка %s (%s, %s) — %s%s%s", variant.name[:48],
                       variant.backend, variant.transport, outcome.verdict,
@@ -683,6 +725,7 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
         return []
     store = store or PoolStore(paths)
     records = store.candidates()
+    wanted = trafficking.wanted_regions(cfg)
     rows: list[dict] = []
     seen: set[str] = set()
     for provider in cfg.free_pool.providers:
@@ -699,6 +742,7 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
             egress = str(record.get("egress_country") or "").upper() if checked else ""
             seconds = float(record.get("seconds") or 0.0)
             connect = float(record.get("connect_seconds") or 0.0)
+            recovery = _recovery(record, wanted)
             rows.append({
                 "id": key, "source": provider,
                 "name": (variant.name or f"{variant.host or variant.address}:{variant.port}")[:80],
@@ -706,7 +750,7 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
                 # Страна выхода — по проверке шлюза; пока её нет — подсказка каталога.
                 "country": egress or variant.country_hint.upper(), "egress": bool(egress),
                 "verdict": verdict, "checked_at": checked or None,
-                "next_at": checked + every if checked else None,
+                "next_at": recovery[1] if recovery else checked + every if checked else None,
                 # Проба целиком (рукопожатия и файл), как задержка запасных серверов подписки.
                 "delay_ms": round(seconds * 1000) if verdict in ("OK", "SLOW") and seconds
                 else None,

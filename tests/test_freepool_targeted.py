@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from xgw import actions, cli, config
-from xgw.freepool import pool, probe
+from xgw.freepool import pool, probe, traffic
 from xgw.freepool.models import Backend, ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
 from xgw.paths import Paths
@@ -111,6 +111,79 @@ def test_manual_probe_respects_routine_budget_and_counts_cancelled_slot(catalog,
     assert seen == [selected.variant_id] and worker.store.test_request() == selected.variant_id
     assert worker.spent_today() == 1_048_576 + 17
     assert other.variant_id not in worker.store.candidates()
+
+
+def test_recovery_waits_survives_restart_and_returns_after_a_fresh_check(catalog, monkeypatch):
+    paths, cfg, (selected, _, _) = catalog
+    clock = [NOW]
+    worker = pool.FreePool(cfg, paths, clock=lambda: clock[0])
+    key = selected.variant_id
+    worker.store.save_candidates({
+        key: {"checked_at": NOW - pool.CHECK_EVERY - 1, "verdict": "OK", "egress_country": "DE"},
+    })
+    monkeypatch.setattr(pool, "_due", lambda delay: delay)
+    monkeypatch.setattr(worker, "refresh_backend", lambda: "fixture")
+    fail = probe.Outcome("TIMEOUT", stage="download", probe_kind="timeout", probe_phase="tls")
+    result = [fail]
+    monkeypatch.setattr(worker, "_check_proxy", lambda *_args, **_kwargs: result[0])
+
+    assert worker.check_some(mark=None, xray_bin=None) == 1
+    assert traffic.admitted(cfg, paths, NOW) == []
+    first = worker.store.candidates()[key]["recovery"]
+    assert first == {"failures": 1, "until": NOW + 60, "country": "DE"}
+    assert pool.server_rows(cfg, paths, NOW)[0]["next_at"] == NOW + 60
+    worker._record(selected, probe.Outcome("CANCELLED", bytes_used=7))
+    assert worker.spent_today() == 7 and worker.store.candidates()[key]["recovery"] == first
+    assert actions.request_pool_test(paths, cfg, key).ok
+
+    worker = pool.FreePool(cfg, paths, clock=lambda: clock[0])
+    monkeypatch.setattr(worker, "refresh_backend", lambda: "fixture")
+    monkeypatch.setattr(worker, "_check_proxy", lambda *_args, **_kwargs: result[0])
+    for count, delay in enumerate((60, 120, 240, 480, 960, 1920, 3600, 3600), start=1):
+        saved = worker.store.candidates()[key]["recovery"]
+        assert saved["failures"] == min(count, pool.RECOVERY_STEPS)
+        assert saved["until"] == clock[0] + delay
+        clock[0] += delay - 1
+        assert selected not in worker.next_checks(None, requested=key)
+        clock[0] += 1
+        if count == 8:
+            result[0] = probe.Outcome("OK", egress_country="DE", stage="download")
+        worker.members = frozenset({key}) if count == 1 else frozenset()
+        worker.urgent = worker.members
+        if count == 1:
+            assert selected not in worker.next_checks(None, requested=key)
+            worker.members = worker.urgent = frozenset()
+        assert worker.next_checks(1, requested=key) == [selected]
+        assert worker.check_some(mark=None, xray_bin=None) == 1
+    current = worker.store.candidates()[key]
+    assert current["verdict"] == "OK" and "recovery" not in current
+    assert {item.variant.variant_id for item in traffic.admitted(cfg, paths, clock[0])} == {key}
+    assert selected not in worker.next_checks(None)
+
+
+@pytest.mark.parametrize("outcome", [
+    probe.Outcome("UNTESTED", stage="core_missing"),
+    probe.Outcome("CONNECT_FAIL", stage="download", probe_kind="http", http_status=429),
+    probe.Outcome("TIMEOUT", stage="download"),  # у старых записей нет подробностей
+])
+def test_recovery_does_not_retry_unrelated_failures_early(catalog, outcome):
+    paths, cfg, (selected, _, _) = catalog
+    worker = pool.FreePool(cfg, paths, clock=lambda: NOW)
+    key = selected.variant_id
+    worker.store.save_candidates({
+        key: {"checked_at": NOW - 600, "verdict": "OK", "egress_country": "DE"},
+    })
+    worker._record(selected, outcome)
+    assert "recovery" not in worker.store.candidates()[key]
+    assert selected not in worker.next_checks(None, requested=key)
+
+
+def test_unknown_variant_keeps_ordinary_probe_interval(catalog):
+    paths, cfg, (selected, _, _) = catalog
+    worker = pool.FreePool(cfg, paths, clock=lambda: NOW)
+    worker._record(selected, probe.Outcome("TIMEOUT", stage="download", probe_kind="timeout"))
+    assert "recovery" not in worker.store.candidates()[selected.variant_id]
+    assert selected not in worker.next_checks(None, requested=selected.variant_id)
 
 
 def test_targeted_sstp_waits_at_provider_limit(tmp_path, monkeypatch):
