@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import ipaddress
+import json
 import re
 import secrets
 from collections import defaultdict
@@ -289,6 +291,39 @@ def _dialer(outbound: dict) -> str | None:
     sockopt = stream.get("sockopt") if isinstance(stream, dict) else None
     tag = sockopt.get("dialerProxy") if isinstance(sockopt, dict) else None
     return str(tag) if tag else None
+
+
+def pool_outbound_keys(config: Mapping | None) -> dict[str, str]:
+    """Отпечатки выходов пула и всех их звеньев в применённом конфиге Xray."""
+    if not isinstance(config, Mapping):
+        return {}
+    outbounds = {
+        row["tag"]: row for row in config.get("outbounds") or ()
+        if isinstance(row, dict) and isinstance(row.get("tag"), str)
+    }
+
+    def collect(tag: str, path: set[str], chain: dict[str, dict]) -> bool:
+        outbound = outbounds.get(tag)
+        if outbound is None or tag in path:
+            return False
+        if tag in chain:
+            return True
+        proxy = outbound.get("proxySettings")
+        proxy_tag = proxy.get("tag") if isinstance(proxy, dict) else None
+        targets = [_dialer(outbound), proxy_tag if isinstance(proxy_tag, str) else None]
+        if not all(collect(dep, path | {tag}, chain) for dep in targets if dep):
+            return False
+        chain[tag] = outbound
+        return True
+
+    keys = {}
+    for tag in outbounds:
+        if not _POOL_TAG_RE.fullmatch(tag):
+            continue
+        chain: dict[str, dict] = {}
+        if collect(tag, set(), chain):
+            keys[tag] = hashlib.sha256(json.dumps(chain, sort_keys=True).encode()).hexdigest()
+    return keys
 
 
 def _referenced_chains(nodes: Sequence[ServerNode], chains: list[ServerNode]) -> list[ServerNode]:
