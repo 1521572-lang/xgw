@@ -775,6 +775,7 @@ xray run -test -c /tmp/config.json
 | `sudo xgw pool [status [--json]]` | Бесплатный пул: найдено, проверено, пригодно, как ответили источники (то же, что сводка на вкладке «Бесплатные серверы» в панели) |
 | `sudo xgw pool refresh --source vpngate` | Поставить опрос настроенного источника в очередь до его штатного срока. Ожидающие запросы видны в `pool status --json` |
 | `sudo xgw pool test <variant-id> --bounded` | Запросить проверку одного варианта по штатному расписанию. Полный `id` доступен через `/api/pool` после входа в панель. `pool status --json` показывает `test_pending`, строка кандидата в панели показывает сохранённый результат |
+| `sudo xgw pool select --region US --policy strict` или `sudo xgw pool select --reset` | Сохранить выбор региона и политики либо вернуть пару из TOML. Для действующего пула требуется допущенный выход в новой политике. `pool status --json` показывает сохранённую пару в `selection` |
 | `sudo xgw pool pause-background` и `sudo xgw pool resume-background` | Управлять фоновым поиском и замерами пула. Проверки здоровья действующих участников продолжаются |
 | `sudo xgw pool mode observe\|off` | Включить или выключить наблюдение за бесплатными серверами; трафик при этом идёт через подписку |
 | `sudo xgw pool mode on` | Весь дом через бесплатные серверы (подписка — только несущий канал); вернуть — `sudo xgw pool mode observe` |
