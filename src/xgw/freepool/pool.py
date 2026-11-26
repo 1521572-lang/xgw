@@ -614,13 +614,16 @@ class FreePool:
         по источникам — итог опроса и время, по регионам — пригодные."""
         now = self.clock()
         state = self.store.candidates()
-        variants = self.variants()
+        entries = [
+            (variant, fresh) for name in self.cfg.free_pool.providers
+            for variant, fresh in self.store.catalog(name, now) if variant.access == Access.FREE
+        ]
+        variants = [variant for variant, _ in entries]
         sources = source_rows(self.cfg, self.store, now)
-        fresh_sources = {row["id"] for row in sources if row["variants"] and not row["stale"]}
         checked = [state[v.variant_id] for v in variants if v.variant_id in state]
         ready = [
-            record for variant in variants
-            if variant.provider in fresh_sources and (record := state.get(variant.variant_id))
+            record for variant, fresh in entries
+            if fresh and (record := state.get(variant.variant_id))
             and record.get("verdict") in ("OK", "SLOW")
             and self._in_region(record.get("egress_country") or "")
         ]
@@ -736,8 +739,7 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
     seen: set[str] = set()
     for provider in cfg.free_pool.providers:
         every = LIST_CHECK_EVERY if provider in providers.LIST_PROVIDERS else CHECK_EVERY
-        variants, fresh = store.catalog(provider, now)
-        for variant in variants:
+        for variant, fresh in store.catalog(provider, now):
             key = variant.variant_id
             if variant.access != Access.FREE or key in seen:
                 continue

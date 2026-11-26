@@ -227,8 +227,7 @@ def candidate_report(
     failures: Counter[tuple] = Counter()
     seen: set[str] = set()
     for source in cfg.free_pool.providers:
-        variants, fresh = store.catalog(source, now)
-        for variant in variants:
+        for variant, fresh in store.catalog(source, now):
             if variant.access != Access.FREE:
                 continue
             key = variant.variant_id
@@ -301,8 +300,7 @@ def admitted(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None =
     found: list[TrafficServer] = []
     seen: set[str] = set()
     for provider in cfg.free_pool.providers:
-        variants, fresh = store.catalog(provider, now)
-        for variant in variants:
+        for variant, fresh in store.catalog(provider, now):
             if variant.access != Access.FREE:
                 continue
             key = variant.variant_id

@@ -24,11 +24,12 @@ from pathlib import Path
 
 from ..paths import Paths, atomic_write_json, file_lock
 from .models import Backend, ProviderResult, Status, Variant
-from .providers import PROVIDERS
+from .providers import MAX_LIST_VARIANTS, MAX_ROWS, PROVIDERS
 
 KEEP_SNAPSHOTS = 3
 ACCEPTED = (Status.SUCCESS, Status.PARTIAL)
 SOURCE_LEASE = 24 * 3600.0
+MAX_CARRIED_VARIANTS = max(MAX_LIST_VARIANTS, MAX_ROWS)
 KNOWN_BACKENDS = frozenset(str(item) for item in Backend)
 VARIANT_ID_RE = re.compile(r"[0-9a-f]{32}")
 
@@ -79,10 +80,13 @@ def variant_from_dict(data: object) -> Variant | None:
         return None
 
 
+def _timestamp(when: object) -> float | None:
+    return when if type(when) in (int, float) and 0 < when < math.inf else None
+
+
 def catalog_retrieved_at(snapshot: dict) -> float | None:
     """Время принятых данных. Последняя попытка и проверки серверов срок не продлевают."""
-    when = snapshot.get("retrieved_at")
-    return when if type(when) in (int, float) and 0 < when < math.inf else None
+    return _timestamp(snapshot.get("retrieved_at"))
 
 
 def catalog_fresh(retrieved_at: float | None, now: float) -> bool:
@@ -184,6 +188,7 @@ class PoolStore:
             else:
                 atomic_write_json(current, {"variants": [], "last_attempt": status}, mode=0o600)
             return False
+        carried = self._carry_missing(result, _read(current))
         for generation in range(KEEP_SNAPSHOTS, 0, -1):
             older = self.snapshot_path(result.provider, generation - 1)
             if older.exists():
@@ -193,25 +198,52 @@ class PoolStore:
             "authoritative": result.authoritative, "last_attempt": status,
             "variants": [variant_to_dict(variant) for variant in result.variants],
         }
+        if carried:
+            snapshot["carried_variants"] = carried
         atomic_write_json(current, snapshot, mode=0o600)
         return True
+
+    def _carry_missing(self, result: ProviderResult, previous: dict) -> list[dict]:
+        """В неполном каталоге пропуск строки не отзывает ранее опубликованный вариант."""
+        if result.status == Status.SUCCESS and result.complete_response and result.authoritative:
+            return []
+        carried = []
+        seen = {variant.variant_id for variant in result.variants}
+        for variant, last_seen in self._entries(previous):
+            key = variant.variant_id
+            if key in seen or not catalog_fresh(last_seen, result.retrieved_at):
+                continue
+            seen.add(key)
+            carried.append({**variant_to_dict(variant), "last_seen": last_seen})
+        carried.sort(key=lambda row: row["last_seen"], reverse=True)
+        return carried[:MAX_CARRIED_VARIANTS]
 
     def snapshot(self, provider: str) -> dict:
         return _read(self.snapshot_path(provider), strict=self.strict_reads)
 
     def variants(self, provider: str) -> list[Variant]:
-        return self._variants(self.snapshot(provider))
+        return [variant for variant, _ in self._entries(self.snapshot(provider))]
 
-    def catalog(self, provider: str, now: float) -> tuple[list[Variant], bool]:
-        """Варианты и действительность их каталога из одного чтения."""
-        snap = self.snapshot(provider)
-        return self._variants(snap), catalog_fresh(catalog_retrieved_at(snap), now)
+    def catalog(self, provider: str, now: float) -> list[tuple[Variant, bool]]:
+        """Варианты и срок каждого из них по последней подтверждённой публикации."""
+        return [(variant, catalog_fresh(last_seen, now))
+                for variant, last_seen in self._entries(self.snapshot(provider))]
 
-    def _variants(self, snapshot: dict) -> list[Variant]:
-        items = snapshot.get("variants") or []
+    def _entries(self, snapshot: dict) -> list[tuple[Variant, float | None]]:
+        retrieved_at = catalog_retrieved_at(snapshot)
+        return [
+            *((variant, retrieved_at) for variant, _ in self._decode_rows(snapshot, "variants")),
+            *self._decode_rows(snapshot, "carried_variants"),
+        ]
+
+    def _decode_rows(self, snapshot: dict, key: str) -> list[tuple[Variant, float | None]]:
+        items = snapshot.get(key, [])
         if self.strict_reads and not isinstance(items, list):
             raise ValueError("варианты в кеше пула должны быть JSON-массивом")
-        return [variant for variant in map(variant_from_dict, items) if variant is not None]
+        if not isinstance(items, list):
+            return []
+        return [(variant, _timestamp(row.get("last_seen")))
+                for row in items if (variant := variant_from_dict(row)) is not None]
 
     def prune(self, keep: tuple[str, ...]) -> list[str]:
         """Удалить снимки источников не из keep (убранных из XGW); их имена."""
