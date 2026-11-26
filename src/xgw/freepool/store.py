@@ -32,11 +32,17 @@ def root(paths: Paths) -> Path:
     return paths.var / "freepool"
 
 
-def _read(path: Path) -> dict:
+def _read(path: Path, *, strict: bool = False) -> dict:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError):
+        if strict:
+            raise
+        return {}
+    if strict and not isinstance(value, dict):
+        raise ValueError("файл кеша пула должен содержать JSON-объект")
     return value if isinstance(value, dict) else {}
 
 
@@ -48,9 +54,9 @@ def variant_to_dict(variant: Variant) -> dict:
     return data
 
 
-def variant_from_dict(data: dict) -> Variant | None:
+def variant_from_dict(data: object) -> Variant | None:
     """Вариант из снимка; None — не разобрать или бэкенда больше нет (OpenVPN до М2в)."""
-    if str(data.get("backend") or "") not in KNOWN_BACKENDS:
+    if not isinstance(data, dict) or str(data.get("backend") or "") not in KNOWN_BACKENDS:
         return None
     try:
         return Variant(
@@ -69,8 +75,9 @@ def variant_from_dict(data: dict) -> Variant | None:
 
 
 class PoolStore:
-    def __init__(self, paths: Paths) -> None:
+    def __init__(self, paths: Paths, *, strict_reads: bool = False) -> None:
         self.dir = root(paths)
+        self.strict_reads = strict_reads
 
     def _ensure(self) -> None:
         (self.dir / "snapshots").mkdir(parents=True, exist_ok=True)
@@ -113,10 +120,12 @@ class PoolStore:
         return True
 
     def snapshot(self, provider: str) -> dict:
-        return _read(self.snapshot_path(provider))
+        return _read(self.snapshot_path(provider), strict=self.strict_reads)
 
     def variants(self, provider: str) -> list[Variant]:
         items = self.snapshot(provider).get("variants") or []
+        if self.strict_reads and not isinstance(items, list):
+            raise ValueError("варианты в кеше пула должны быть JSON-массивом")
         return [variant for variant in map(variant_from_dict, items) if variant is not None]
 
     def prune(self, keep: tuple[str, ...]) -> list[str]:
@@ -153,7 +162,7 @@ class PoolStore:
     # --- состояние проверок -----------------------------------------------------------------
 
     def candidates(self) -> dict[str, dict]:
-        data = _read(self.dir / "candidates.json")
+        data = _read(self.dir / "candidates.json", strict=self.strict_reads)
         return {key: value for key, value in data.items() if isinstance(value, dict)}
 
     def save_candidates(self, data: dict[str, dict]) -> None:

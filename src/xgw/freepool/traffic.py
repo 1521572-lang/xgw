@@ -16,8 +16,11 @@ VPN Gate, до М2в — OpenVPN) — отдельным шагом М2б.3 (р�
 from __future__ import annotations
 
 import copy
+import math
+from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass
+from enum import StrEnum
 
 from .. import managed
 from ..config import Config
@@ -97,31 +100,136 @@ def _node(variant: Variant, country: str) -> ServerNode:
     )
 
 
-def refusal(cfg: Config, variant: Variant, record: object, now: float, *,
-            member: bool = False) -> str:
-    """Почему сервер пула не допущен к трафику устройств; пусто — допущен. record — итог его
-    проверки из candidates.json; member — сервер уже в балансировщике «pool» (проверка годна
-    KEEP, а не FRESH). Причину показывает панель в строке сервера."""
+class Admission(StrEnum):
+    ELIGIBLE = "eligible"
+    POOL_OFF = "pool_off"
+    BACKEND = "unsupported_backend"
+    ADDRESS = "no_ipv4"
+    UNCHECKED = "unchecked"
+    CHECK_FAILED = "check_failed"
+    STALE = "stale_check"
+    REGION = "outside_region"
+
+
+def _egress_country(record: object) -> str:
+    if not isinstance(record, dict) or not record.get("checked_at"):
+        return ""
+    country = str(record.get("egress_country") or "").strip().upper()
+    return country if len(country) == 2 and country.isascii() and country.isalpha() else ""
+
+
+def _admission(
+    variant: Variant, record: object, now: float, wanted: list[str], limit: float,
+) -> Admission:
     if variant.backend not in (Backend.XRAY, Backend.SINGBOX):
-        return "туннели SSTP к трафику устройств — следующим шагом"
+        return Admission.BACKEND
     # Только адрес-литерал (публичный IPv4 — разбор списка): сервер добавляется в работающий
     # Xray через API, а имя такого сервера Xray до перезапуска разрешает своим DNS, мимо
     # закрепления публичными адресами (generator/diff.py, dns.hosts). Серверы с именем —
     # следующим шагом.
     if not variant.address:
-        return "адрес сервера — имя, а не IPv4: к трафику — следующим шагом"
+        return Admission.ADDRESS
     if not isinstance(record, dict) or not record.get("checked_at"):
-        return "ещё не проверялся"
+        return Admission.UNCHECKED
+    try:
+        checked_at = float(record["checked_at"])
+    except (TypeError, ValueError, OverflowError):
+        return Admission.UNCHECKED
+    if not math.isfinite(checked_at) or checked_at <= 0:
+        return Admission.UNCHECKED
     if str(record.get("verdict") or "") not in ("OK", "SLOW"):
-        return "последняя проверка не прошла"
-    limit = KEEP if member else FRESH
-    if now - float(record.get("checked_at") or 0) > limit:
-        return f"проверка старше {int(limit // 3600)} ч — ждёт новой"
-    country = str(record.get("egress_country") or "").upper()
+        return Admission.CHECK_FAILED
+    if now - checked_at > limit:
+        return Admission.STALE
+    if not any(regions.allowed(_egress_country(record), region) for region in wanted):
+        return Admission.REGION
+    return Admission.ELIGIBLE
+
+
+ADMISSION_TEXT = {
+    Admission.ELIGIBLE: "пригодны к добавлению",
+    Admission.POOL_OFF: "пул выключен",
+    Admission.BACKEND: "туннели SSTP к трафику устройств — следующим шагом",
+    Admission.ADDRESS: "адрес сервера — имя, а не IPv4: к трафику — следующим шагом",
+    Admission.UNCHECKED: "ещё не проверялся",
+    Admission.CHECK_FAILED: "последняя проверка не прошла",
+    Admission.STALE: "ждёт новой проверки",
+    Admission.REGION: "выход вне выбранных регионов",
+}
+
+
+def refusal(cfg: Config, variant: Variant, record: object, now: float, *,
+            member: bool = False) -> str:
+    """Причина отказа для панели. Текущий участник сохраняет результат проверки на срок KEEP."""
     wanted = wanted_regions(cfg)
-    if not any(regions.allowed(country, region) for region in wanted):
+    limit = KEEP if member else FRESH
+    outcome = _admission(variant, record, now, wanted, limit)
+    if outcome == Admission.ELIGIBLE:
+        return ""
+    if outcome == Admission.STALE:
+        return f"проверка старше {int(limit // 3600)} ч — ждёт новой"
+    if outcome == Admission.REGION:
+        country = _egress_country(record)
         return f"выход {country or 'не определён'} — не в регионе {', '.join(wanted)}"
-    return ""
+    return ADMISSION_TEXT[outcome]
+
+
+def candidate_report(
+    cfg: Config, paths: Paths, now: float, *, region: str | None = None, explain: bool = False,
+) -> dict:
+    """Диагностика допуска новых участников из сохранённых каталогов и проверок."""
+    store = PoolStore(paths, strict_reads=True)
+    records = store.candidates()
+    mode = cfg.free_pool.mode
+    wanted = [region] if region else wanted_regions(cfg)
+    totals: Counter[Admission] = Counter()
+    groups: Counter[tuple[str, Admission, str]] = Counter()
+    seen: set[str] = set()
+    for source in cfg.free_pool.providers:
+        for variant in store.variants(source):
+            if variant.access != Access.FREE:
+                continue
+            key = variant.variant_id
+            if key in seen:
+                continue
+            seen.add(key)
+            record = records.get(key)
+            if mode == "off":
+                outcome = Admission.POOL_OFF
+            else:
+                outcome = _admission(variant, record, now, wanted, FRESH)
+            totals[outcome] += 1
+            if explain:
+                groups[source, outcome, _egress_country(record)] += 1
+    report = {
+        "mode": mode, "region_policy": "strict" if region else cfg.free_pool.region_policy,
+        "regions": wanted, "found": len(seen), "eligible": totals[Admission.ELIGIBLE],
+        "by_reason": dict(sorted(totals.items())),
+    }
+    if explain:
+        report["groups"] = [
+            {"source": source, "reason": outcome, "country": country or None, "count": count}
+            for (source, outcome, country), count in sorted(groups.items())
+        ]
+    return report
+
+
+def render_candidate_report(report: dict) -> str:
+    """Число и причины допуска без адресов, идентификаторов вариантов и сырых ошибок."""
+    lines = [
+        f"Пул {report['mode']}, регионы {', '.join(report['regions'])} "
+        f"({report['region_policy']})",
+        f"Бесплатных вариантов в каталогах {report['found']}, "
+        f"пригодны к добавлению {report['eligible']}",
+    ]
+    for reason, count in report["by_reason"].items():
+        lines.append(f"  {ADMISSION_TEXT[reason]} — {count}")
+    for group in report.get("groups", []):
+        lines.append(
+            f"  {group['source']} · {group['country'] or 'страна не определена'} · "
+            f"{ADMISSION_TEXT[group['reason']]} — {group['count']}"
+        )
+    return "\n".join(lines)
 
 
 def admitted(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None = None,

@@ -185,6 +185,16 @@ def main(argv: list[str] | None = None) -> int:
     pool_status.add_argument("--json", action="store_true", help="вывести JSON")
     pool_sources = pool_sub.add_parser("sources", help="каталоги пула и результат их загрузки")
     pool_sources.add_argument("--json", action="store_true", help="вывести JSON")
+    pool_candidates = pool_sub.add_parser(
+        "candidates", help="допуск новых участников по сохранённым проверкам",
+    )
+    pool_candidates.add_argument(
+        "--region", choices=config.FREE_POOL_REGIONS,
+        help="оценить только этот регион без изменения настроек",
+    )
+    pool_candidates.add_argument("--explain", action="store_true",
+                                 help="разбить причины по источникам и странам выхода")
+    pool_candidates.add_argument("--json", action="store_true", help="вывести JSON")
     pool_mode = pool_sub.add_parser(
         "mode", help="off — выключен, observe — наблюдение (трафик идёт через подписку), "
                      "on — весь дом через бесплатные серверы",
@@ -1209,6 +1219,20 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         except (OSError, sqlite3.Error) as exc:
             return _fail(f"дневник пула не прочитан: {exc} — нужен sudo")
         print(poolstats.text(rows))
+        return 0
+    if args.pool_action == "candidates":
+        from .freepool import traffic as fptraffic
+
+        try:
+            report = fptraffic.candidate_report(
+                cfg, paths, time.time(), region=args.region, explain=args.explain,
+            )
+        except (OSError, ValueError):
+            return _fail("не удалось прочитать кеш кандидатов бесплатного пула")
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(fptraffic.render_candidate_report(report))
         return 0
     from .freepool import pool as pooling
 

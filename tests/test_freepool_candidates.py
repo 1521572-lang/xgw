@@ -1,0 +1,94 @@
+"""Контракт R50 для объяснения допуска по сохранённой проверке выхода."""
+
+import json
+import time
+
+import pytest
+
+from xgw import cli, config
+from xgw.freepool import traffic
+from xgw.freepool.models import Access, Backend, ProviderResult, Status, Variant
+from xgw.freepool.store import PoolStore
+from xgw.paths import Paths
+
+
+@pytest.fixture()
+def cache(tmp_path, monkeypatch):
+    monkeypatch.setenv("XGW_ROOT", str(tmp_path))
+    paths = Paths.from_env()
+    paths.etc.mkdir(parents=True)
+    paths.config_file.write_text(
+        '[free_pool]\nmode = "observe"\nregion = "US"\nregion_policy = "preferred"\n'
+        'fallback_regions = ["EU"]\nproviders = ["mahdibland"]\n',
+        encoding="utf-8",
+    )
+    return paths, PoolStore(paths)
+
+
+def test_candidates_explain_uses_cached_egress_and_strict_region(cache, capsys):
+    paths, store = cache
+    now = time.time()
+    cases = [
+        ("US", "OK", 600, Backend.XRAY, Access.FREE, True),
+        ("CY", "SLOW", 600, Backend.SINGBOX, Access.FREE, True),
+        ("DE", "OK", traffic.FRESH + 300, Backend.XRAY, Access.FREE, True),
+        ("DE", "TIMEOUT", 600, Backend.XRAY, Access.FREE, True),
+        ("DE", "OK", None, Backend.XRAY, Access.FREE, True),
+        ("DE", "OK", 600, Backend.SSTP, Access.FREE, True),
+        ("DE", "OK", 600, Backend.XRAY, Access.FREE, False),
+        ("private.example", "OK", 600, Backend.XRAY, Access.FREE, True),
+        ("DE", "OK", 600, Backend.XRAY, Access.PAID, True),
+    ]
+    variants, records = [], {}
+    for slot, (country, verdict, age, backend, access, literal) in enumerate(cases, 1):
+        variant = Variant(
+            provider="mahdibland", backend=backend, protocol="fixture", host="private.example",
+            address=f"198.51.100.{slot}" if literal else "", port=443 + slot, transport="tcp",
+            name="private", country_hint="DE", access=access,
+        )
+        variants.append(variant)
+        if age is not None:
+            records[variant.variant_id] = {
+                "checked_at": now - age, "egress_country": country, "verdict": verdict,
+                "error": "private error",
+            }
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, variants, now))
+    store.save_candidates(records)
+    before = {file: file.read_bytes() for file in store.dir.rglob("*.json")}
+
+    assert cli.main(["pool", "candidates", "--region", "EU", "--explain", "--json"]) == 0
+    output = capsys.readouterr().out
+    report = json.loads(output)
+    assert (report["region_policy"], report["regions"], report["eligible"], report["found"]) == (
+        "strict", ["EU"], 1, 8,
+    )
+    assert report["by_reason"] == {
+        "eligible": 1, "outside_region": 2, "stale_check": 1, "check_failed": 1,
+        "unchecked": 1, "unsupported_backend": 1, "no_ipv4": 1,
+    }
+    assert {"source": "mahdibland", "reason": "eligible", "country": "CY", "count": 1} in (
+        report["groups"]
+    )
+    assert "private" not in output and not any(row.variant_id in output for row in variants)
+    assert cli.main(["pool", "candidates"]) == 0
+    assert "пригодны к добавлению 2" in capsys.readouterr().out
+
+    cfg, _ = config.load(paths.config_file)
+    current = traffic.candidate_report(cfg, paths, now)
+    assert current["eligible"] == len(traffic.admitted(cfg, paths, now)) == 2
+    cfg.free_pool.mode = "off"
+    assert traffic.candidate_report(cfg, paths, now)["by_reason"] == {"pool_off": 8}
+    assert {file: file.read_bytes() for file in store.dir.rglob("*.json")} == before
+
+
+def test_candidates_distinguishes_empty_and_unreadable_cache(cache, capsys):
+    paths, store = cache
+    assert cli.main(["pool", "candidates", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["found"] == 0
+    assert not paths.var.exists()
+
+    store.dir.mkdir(parents=True)
+    (store.dir / "candidates.json").write_text("broken", encoding="utf-8")
+    assert cli.main(["pool", "candidates", "--json"]) == 1
+    result = capsys.readouterr()
+    assert not result.out and "не удалось прочитать кеш" in result.err
