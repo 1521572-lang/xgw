@@ -764,8 +764,9 @@ class Daemon:
         self._pool_ids: dict[str, str] = {}
         self._pool_speed: dict[str, dict] | None = None
         self._pool_wan = wan_epoch.Epoch(self.store)
+        self._pool_policy = wan_epoch.Epoch(self.store, key=wan_epoch.POLICY_META_KEY)
         self._pool_xray_generation: str | None = None
-        self._pool_traffic_context: tuple[str, str, str] | None = None
+        self._pool_traffic_context: tuple[str, str, str, str] | None = None
         self._pool_paths: dict[str, str] = {}
         self._pool_traffic_paths: dict[str, str] = {}
         self._pool_since = 0.0
@@ -1596,6 +1597,7 @@ class Daemon:
         elif net_event:
             self._restore_tun()
         self._marks = (now, self.wall())
+        self._observe_pool_policy()
         refresh_asked, self._refresh_asked = self._refresh_asked, False
         scan_asked, self._scan_asked = self._scan_asked, False
         applied = engine.read_json(self.paths.xray_config_file)
@@ -4299,6 +4301,9 @@ class Daemon:
     def _observe_pool_wan(self) -> None:
         self._pool_wan.observe(wan_epoch.route_identity(self.cfg, self.mark))
 
+    def _observe_pool_policy(self) -> None:
+        self._pool_policy.observe(traffic.policy_identity(self.cfg))
+
     def _pool_outbound_keys(self, applied: dict | None) -> dict[str, str]:
         return builder.pool_outbound_keys(
             applied, bridge_contexts=lambda: self.singbox.bridge_measurement_contexts(),
@@ -4311,22 +4316,25 @@ class Daemon:
                          else self.xray_bin)
             self._pool_xray_generation = measurement_generation(self.service, installed)
 
-    def _pool_probe_context(self) -> tuple[str, str, str] | None:
+    def _pool_probe_context(self) -> tuple[str, str, str, str] | None:
         epoch = self._pool_wan.current
         generation = self._pool_xray_generation
-        if epoch is None or generation is None:
+        policy = self._pool_policy.current
+        if epoch is None or generation is None or policy is None:
             return None
-        return epoch, speed.measurement_key(self.cfg, speed.size_mb(self.cfg, 0.0)), generation
+        recipe = speed.measurement_key(self.cfg, speed.size_mb(self.cfg, 0.0))
+        return epoch, recipe, generation, policy
 
     def _pool_record(self, info: NodeInfo) -> dict | None:
-        """Замер варианта для текущих WAN, параметров пробы, запуска и файла Xray."""
+        """Замер варианта для текущего контекста сети, пробы, ядра и политики."""
         context = self._pool_probe_context()
         path = self._pool_paths.get(info.tag)
         if context is None or path is None:
             return None
         record = self._pool_speeds().get(self._pool_ids.get(info.tag, ""))
         if (isinstance(record, dict)
-                and (record.get("epoch"), record.get("recipe"), record.get("xray")) == context
+                and tuple(record.get(field) for field in ("epoch", "recipe", "xray", "policy"))
+                == context
                 and record.get("path") == path):
             return record
         return None
@@ -4411,6 +4419,7 @@ class Daemon:
         hours = speed.every_hours(self.cfg, 0.0)
         if not hours or self._speed_ran or self.stopping or not traffic.pool_active(self.cfg):
             return
+        self._observe_pool_policy()
         context = self._pool_probe_context()
         if context is None:
             return
@@ -4458,6 +4467,7 @@ class Daemon:
         if result.mbps is None and self.stopping:
             return  # замер прервала остановка демона: это не неудача сервера
         self._observe_pool_wan()
+        self._observe_pool_policy()
         self._pool_paths = self._pool_outbound_keys(engine.read_json(self.paths.xray_config_file))
         self._observe_pool_xray()
         if context != self._pool_probe_context() or path != self._pool_paths.get(info.tag):
@@ -4470,7 +4480,7 @@ class Daemon:
         records[self._pool_ids[info.tag]] = {
             "mbps": result.mbps, "bytes": result.bytes_read, "seconds": result.seconds,
             "error": result.error, "ts": self.wall(), "epoch": context[0], "recipe": context[1],
-            "xray": context[2], "path": path,
+            "xray": context[2], "policy": context[3], "path": path,
             **({"busy": True} if busy else {}),
         }
         oldest = self.wall() - SPEED_KEEP

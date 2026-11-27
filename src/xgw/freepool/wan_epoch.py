@@ -1,4 +1,4 @@
-"""Контекст WAN, в котором измерена скорость FreePool."""
+"""Идентичность WAN и сохранённое поколение контекста замеров FreePool."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from ..net import cmd, lan
 from ..store import Store
 
 META_KEY = "freepool_speed_wan"
+POLICY_META_KEY = "freepool_speed_policy"
 # route get только читает таблицы маршрутизации ядра.
 ROUTE_TARGET = "1.1.1.1"
 PUBLIC_INTERVAL = 15 * 60.0
@@ -85,10 +86,11 @@ def route_identity(
 
 
 class Epoch:
-    """Сохраняет поколение маршрута. Возврат на прежний WAN создаёт новое поколение."""
+    """Сохраняет поколение контекста. Возврат к прежнему значению создаёт новое поколение."""
 
-    def __init__(self, store: Store) -> None:
+    def __init__(self, store: Store, *, key: str = META_KEY) -> None:
         self.store = store
+        self.key = key
         self.current: str | None = None
         self._saved: dict | None = None
 
@@ -98,7 +100,7 @@ class Epoch:
             return
         if self._saved is None:
             try:
-                saved = json.loads(self.store.get_meta(META_KEY) or "{}")
+                saved = json.loads(self.store.get_meta(self.key) or "{}")
             except ValueError:
                 saved = {}
             self._saved = saved if isinstance(saved, dict) else {}
@@ -106,7 +108,7 @@ class Epoch:
         if self._saved.get("identity") != identity or not isinstance(epoch, str) or not epoch:
             epoch = uuid4().hex
             saved = {"identity": identity, "epoch": epoch}
-            self.store.set_meta(META_KEY, json.dumps(saved))
+            self.store.set_meta(self.key, json.dumps(saved))
             self._saved = saved
         self.current = epoch
 
@@ -120,5 +122,5 @@ class Epoch:
         # подтверждения адреса остаются в истории.
         epoch = uuid4().hex
         saved = {**self._saved, "epoch": epoch, "public": identity}
-        self.store.set_meta(META_KEY, json.dumps(saved))
+        self.store.set_meta(self.key, json.dumps(saved))
         self._saved, self.current = saved, epoch

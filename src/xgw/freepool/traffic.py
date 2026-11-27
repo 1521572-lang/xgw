@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import math
 from collections import Counter
 from collections.abc import Collection
@@ -77,6 +78,19 @@ def wanted_regions(cfg: Config) -> list[str]:
     pool = cfg.free_pool
     extra = pool.fallback_regions if pool.region_policy == "preferred" else []
     return [pool.region, *[item for item in extra if item != pool.region]]
+
+
+def policy_identity(cfg: Config) -> str:
+    """Эффективная политика допуска и область применения кеша скорости."""
+    pool = cfg.free_pool
+    if pool.mode == "off" or cfg.zapret2.mode == "standalone":
+        fields = ("off",)
+    else:
+        scope = "house" if whole_house(cfg) else ("devices" if pool_devices(cfg) else "observe")
+        fields = (scope, pool.region_policy, wanted_regions(cfg), sorted(set(pool.providers)),
+                  pool.retain_active_on_catalog_stale, pool.geo_ttl_seconds,
+                  geo_source(cfg), pool.wan_public_identity)
+    return hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
 
 
 def _node(variant: Variant, country: str) -> ServerNode:

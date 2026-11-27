@@ -673,6 +673,8 @@ def _daemon(paths):
     daemon.store = _Meta()
     daemon._pool_wan = wan_epoch.Epoch(daemon.store)
     daemon._pool_wan.observe("test-route")
+    daemon._pool_policy = wan_epoch.Epoch(daemon.store, key=wan_epoch.POLICY_META_KEY)
+    daemon._observe_pool_policy()
     daemon.service = SimpleNamespace(runtime_generation=lambda: "test-xray")
     daemon.xray_bin = paths.root / "fixture-xray"
     daemon.xray_bin.write_bytes(b"fixture")
@@ -843,12 +845,12 @@ def test_daemon_moves_the_pool_to_a_faster_server_without_jumping(paths):
     daemon._pool_ids = {tag: tag[-4:] * 8 for tag in (a, b, c)}
 
     def speeds(values):
-        epoch, recipe, xray = daemon._pool_probe_context()
+        epoch, recipe, xray, policy = daemon._pool_probe_context()
         keys = builder.pool_outbound_keys(applied)
         daemon._pool_speed = {
             daemon._pool_ids[tag]: {
                 "mbps": value, "ts": NOW, "epoch": epoch, "recipe": recipe, "path": keys[tag],
-                "xray": xray,
+                "xray": xray, "policy": policy,
             }
             for tag, value in values.items()
         }
@@ -890,10 +892,10 @@ def test_wan_epoch_expires_speed_without_switching_the_live_pool(paths):
     daemon = _daemon(paths)
     daemon._freepool_summary = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
-    epoch_a, recipe, xray = daemon._pool_probe_context()
+    epoch_a, recipe, xray, policy = daemon._pool_probe_context()
     tagged = {
         "mbps": 20.0, "ts": NOW, "epoch": epoch_a, "recipe": recipe, "busy": True,
-        "path": builder.pool_outbound_keys(applied)[a], "xray": xray,
+        "path": builder.pool_outbound_keys(applied)[a], "xray": xray, "policy": policy,
     }
     daemon._pool_speed = {
         "a" * 32: tagged,
@@ -935,9 +937,9 @@ def test_freepool_speed_requires_matching_measurement_parameters(paths):
     daemon = _daemon(paths)
     daemon._freepool_summary = {}
     daemon._pool_ids = {tag: "a" * 32}
-    epoch, recipe, xray = daemon._pool_probe_context()
+    epoch, recipe, xray, policy = daemon._pool_probe_context()
     record = {
-        "mbps": 20.0, "ts": NOW, "epoch": epoch, "xray": xray,
+        "mbps": 20.0, "ts": NOW, "epoch": epoch, "xray": xray, "policy": policy,
         "path": builder.pool_outbound_keys(applied)[tag],
     }
     daemon._pool_speed = {"a" * 32: record}
@@ -956,6 +958,71 @@ def test_freepool_speed_requires_matching_measurement_parameters(paths):
     assert daemon._pool_summary()["traffic"]["mbps"] is None
     assert daemon._pool_pinned == tag and daemon.api.calls == [("pin", "pool", tag)]
     assert daemon._pool_speed["a" * 32]["recipe"] == recipe
+
+
+def test_pool_policy_epoch_hides_old_speed_without_unpinning(paths):
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+    live = {tag: {"alive": True, "delay": 0.1}}
+    daemon = _daemon(paths)
+    daemon._freepool_summary = {}
+    daemon._pool_ids = {tag: "a" * 32}
+    wan, recipe, xray, first = daemon._pool_probe_context()
+    record = {"mbps": 25.0, "ts": NOW, "epoch": wan, "recipe": recipe, "xray": xray,
+              "path": builder.pool_outbound_keys(applied)[tag]}
+    daemon._pool_speed = {"a" * 32: record}
+    daemon._pool_step(applied, live)
+    assert daemon._pool_summary()["traffic"]["mbps"] is None  # запись старого формата
+    record["policy"] = first
+    daemon._pool_step(applied, live)
+    assert daemon._pool_summary()["traffic"]["mbps"] == 25.0
+
+    daemon.cfg.free_pool.budget_mb += 1
+    daemon.cfg.managed.routes["192.168.50.121"] = managed.POOL_ROUTE
+    daemon._observe_pool_policy()
+    assert daemon._pool_policy.current == first  # тот же охват и условия допуска
+
+    daemon.cfg.free_pool.region = "US"
+    daemon._observe_pool_policy()
+    second = daemon._pool_policy.current
+    assert second != first and daemon._pool_wan.current == wan
+    flow = daemon._pool_summary()["traffic"]
+    assert flow["mbps"] is None and not flow["closed"]
+    assert daemon.api.calls == [("pin", "pool", tag)]
+
+    daemon._pool_policy = wan_epoch.Epoch(daemon.store, key=wan_epoch.POLICY_META_KEY)
+    daemon._observe_pool_policy()
+    assert daemon._pool_policy.current == second
+    daemon.cfg.free_pool.region = "EU"
+    daemon._observe_pool_policy()
+    assert daemon._pool_policy.current not in (first, second, None)
+    assert daemon._pool_summary()["traffic"]["mbps"] is None
+    assert daemon._pool_speed["a" * 32]["policy"] == first
+
+
+def test_pool_policy_identity_matches_effective_scope_and_admission():
+    cfg = _cfg()
+    pool = cfg.free_pool
+    original = traffic.policy_identity(cfg)
+    pool.fallback_regions = ["US", "ASIA"]
+    assert traffic.policy_identity(cfg) == original  # strict игнорирует запасные регионы
+    pool.region_policy = "preferred"
+    preferred = traffic.policy_identity(cfg)
+    assert preferred != original
+    pool.fallback_regions.reverse()
+    assert traffic.policy_identity(cfg) not in (original, preferred)
+    pool.fallback_regions.reverse()
+    pool.geo_ttl_seconds += 1
+    assert traffic.policy_identity(cfg) != preferred
+    pool.geo_ttl_seconds -= 1
+    assert traffic.policy_identity(cfg) == preferred
+    pool.mode = "on"
+    assert traffic.policy_identity(cfg) != preferred
+    cfg.zapret2.mode = "standalone"
+    suspended = traffic.policy_identity(cfg)
+    pool.mode = "off"
+    cfg.zapret2.mode = "off"
+    assert traffic.policy_identity(cfg) == suspended
 
 
 def test_pool_outbound_keys_follow_chains():
@@ -1008,11 +1075,11 @@ def test_singbox_bridge_depends_on_serving_context_only_for_its_outbound(paths, 
     })
     before = daemon._pool_outbound_keys(applied)
     assert set(before) == {a, b} and before[b] == native[b]
-    epoch, recipe, xray = daemon._pool_probe_context()
+    epoch, recipe, xray, policy = daemon._pool_probe_context()
     daemon._pool_speed = {
         daemon._pool_ids[tag]: {
             "mbps": mbps, "ts": NOW, "epoch": epoch, "recipe": recipe, "xray": xray,
-            "path": before[tag],
+            "path": before[tag], "policy": policy,
         }
         for tag, mbps in ((a, 20.0), (b, 10.0))
     }
@@ -1042,12 +1109,13 @@ def test_freepool_speed_checks_only_the_measured_path(paths):
     daemon = _daemon(paths)
     daemon._freepool_summary = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
-    epoch, recipe, xray = daemon._pool_probe_context()
+    epoch, recipe, xray, policy = daemon._pool_probe_context()
     paths_before = builder.pool_outbound_keys(applied)
     daemon._pool_speed = {
         "a" * 32: {"mbps": 20.0, "ts": NOW, "epoch": epoch, "recipe": recipe,
-                   "path": paths_before[a], "xray": xray},
-        "b" * 32: {"mbps": 10.0, "ts": NOW, "epoch": epoch, "recipe": recipe, "xray": xray},
+                   "path": paths_before[a], "xray": xray, "policy": policy},
+        "b" * 32: {"mbps": 10.0, "ts": NOW, "epoch": epoch, "recipe": recipe,
+                   "xray": xray, "policy": policy},
     }
     live = {tag: {"alive": True, "delay": 0.2} for tag in (a, b)}
     daemon._pool_step(applied, live)
@@ -1077,10 +1145,10 @@ def test_freepool_speed_requires_the_current_xray_run(paths):
     daemon = _daemon(paths)
     daemon._freepool_summary = {}
     daemon._pool_ids = {tag: "a" * 32}
-    epoch, recipe, xray = daemon._pool_probe_context()
+    epoch, recipe, xray, policy = daemon._pool_probe_context()
     record = {
         "mbps": 20.0, "ts": NOW, "epoch": epoch, "recipe": recipe,
-        "path": builder.pool_outbound_keys(applied)[tag],
+        "path": builder.pool_outbound_keys(applied)[tag], "policy": policy,
     }
     daemon._pool_speed = {"a" * 32: record}
     daemon._pool_step(applied, live)
@@ -1277,7 +1345,8 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     assert [item[0] for item in measured] == [b, a]
     record = json.loads(saved[daemon_module.POOL_SPEED_META])["a" * 32]
     assert record["mbps"] == 25.0 and record["busy"] is True
-    assert (record["epoch"], record["recipe"], record["xray"]) == daemon._pool_probe_context()
+    context = (record["epoch"], record["recipe"], record["xray"], record["policy"])
+    assert context == daemon._pool_probe_context()
     assert record["path"] == builder.pool_outbound_keys(applied)[a]
     daemon._pool_speed_step(applied, alive, 140.0)
     assert len(measured) == 2  # оба замерены недавно
@@ -1344,6 +1413,16 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     monkeypatch.setattr(speed, "measure", replaced_xray)
     daemon._pool_speed_step(applied, alive, 5200.0)
     assert len(measured) == 8 and daemon._pool_own == 10_000_000
+    assert saved[daemon_module.POOL_SPEED_META] == previous
+
+    def changed_pool_policy(*args, **kwargs):
+        result = measure(*args, **kwargs)
+        daemon.cfg.free_pool.retain_active_on_catalog_stale = False
+        return result
+
+    monkeypatch.setattr(speed, "measure", changed_pool_policy)
+    daemon._pool_speed_step(applied, alive, 5400.0)
+    assert len(measured) == 9 and daemon._pool_own == 10_000_000
     assert saved[daemon_module.POOL_SPEED_META] == previous
 
 
