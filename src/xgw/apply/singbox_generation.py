@@ -34,6 +34,7 @@ class Prepared:
     previous_xray: dict
     parts: tuple[str, ...] = ()
     fields: tuple[str, ...] = ()
+    run: tuple[int, str] | None = None
 
 
 HISTORY_SECONDS = 86400
@@ -314,6 +315,9 @@ def prepare(core, config, xray, rank=None, usable=None):
         if error:
             raise ValueError("новое поколение не прошло настоящий запрос через мост: "
                              "sing-box не готов")
+        candidate_run = processes.generation_run(slot)
+        if candidate_run is None:
+            raise ValueError("запуск кандидата sing-box не подтверждён")
         checked = bridge_check(core, candidate, routed, rank, usable)
         summary = getattr(checked, "summary", "")
         if not checked:
@@ -324,12 +328,15 @@ def prepare(core, config, xray, rank=None, usable=None):
         problem = processes.identity(core, slot)
         if problem:
             raise ValueError(problem)
+        if processes.generation_run(slot) != candidate_run:
+            raise ValueError("процесс нового поколения сменился во время проверки моста")
         with file_lock(core.paths.lock_file):
             state = processes.read(core.paths)
             if (state["pending"] or {}).get("token") != prepared.token:
                 raise ValueError("подготовка поколения была отменена")
             state["pending"]["phase"] = "ready"
             processes.write(core.paths, state)
+        prepared.run = candidate_run
         return prepared
     except BaseException:
         abort(core, prepared)
@@ -369,6 +376,9 @@ def finish(core, applier, prepared):
                 or core._wait_ready(prepared.config) is not None):
             _abort_locked(core, prepared)
             return ApplyOutcome("rejected", detail="подготовленное поколение перестало отвечать")
+        if prepared.run is None or processes.generation_run(prepared.slot) != prepared.run:
+            _abort_locked(core, prepared)
+            return ApplyOutcome("rejected", detail="процесс нового поколения сменился после проверки моста")
         # Оба процесса уже работают; при неопределённом исходе не убивать их.
         state["pending"]["phase"] = "uncertain"
         processes.write(core.paths, state)

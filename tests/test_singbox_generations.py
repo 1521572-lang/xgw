@@ -1,6 +1,7 @@
 """Ровно путь G1: без VM-сети и запуска процессов, с настоящим API-планировщиком."""
 
 import copy
+import json
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -94,6 +95,8 @@ def gateway(tmp_path, monkeypatch):
     monkeypatch.setattr(p, "stopped", lambda slot: p.unit(slot) not in alive)
     monkeypatch.setattr(g, "bridge_check", lambda *args: True)
     monkeypatch.setattr(p, "identity", lambda core, slot: "")
+    monkeypatch.setattr(p, "generation_run",
+                        lambda slot: (4242, "777") if p.unit(slot) in alive else None)
     applier = Applier(cfg, paths, api, Service("xray-never-restart"),
                       validator=lambda config: (True, ""))
     monkeypatch.setattr(applier, "_restart", lambda *args, **kwargs: pytest.fail("Xray restart"))
@@ -705,6 +708,29 @@ def test_failed_identity_aborts_candidate_and_marks_checked_generation(gateway, 
     prepared = g.prepare(w.core, w.old, w.xray)
     assert g.finish(w.core, w.applier, prepared).mode == "api"
     assert p.summary(w.paths)["identity_ok"] is True
+
+
+def test_changed_generation_during_bridge_check_is_rejected(gateway, monkeypatch):
+    w = gateway
+    runs = iter([(4242, "777"), (4243, "778")])
+    monkeypatch.setattr(p, "generation_run", lambda slot: next(runs))
+    with pytest.raises(ValueError, match="сменился во время проверки моста"):
+        g.prepare(w.core, w.old, w.xray)
+    assert w.alive == {p.LEGACY} and not w.api.calls
+    assert p.read(w.paths)["pending"] is None
+
+
+@pytest.mark.parametrize("replacement", [(4243, "778"), (4242, "778"), None])
+def test_ready_generation_is_rejected_if_its_checked_run_was_lost(gateway, monkeypatch, replacement):
+    w = gateway
+    prepared = g.prepare(w.core, w.old, w.xray)
+    monkeypatch.setattr(p, "generation_run", lambda slot: replacement)
+    outcome = g.finish(w.core, w.applier, prepared)
+    assert outcome.mode == "rejected" and "сменился после проверки моста" in outcome.detail
+    assert not w.api.calls and w.alive == {p.LEGACY}
+    assert p.read(w.paths)["pending"] is None
+    assert json.loads(w.paths.xray_config_file.read_bytes()) == w.xray
+    assert w.core.read() == w.old
 
 
 def test_generation_switch_reasons_are_counted():

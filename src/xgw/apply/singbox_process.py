@@ -118,6 +118,19 @@ def main_pid(slot):
         return 0
 
 
+def generation_run(slot) -> tuple[int, str] | None:
+    """Identify the systemd MainPID and its birth time without reading /proc/PID/exe."""
+    try:
+        pid = main_pid(slot)
+        if pid > 0:
+            born = owner_start(pid)
+            if born.isascii() and born.isdecimal() and main_pid(slot) == pid:
+                return pid, born
+    except (cmd.CommandError, OSError, IndexError):
+        pass
+    return None
+
+
 def identity(core, slot, proc: Path | None = None):
     """Пусто — процесс поколения работает от xgw-singbox без capabilities, с NoNewPrivileges и
     это бинарник sing-box; иначе причина. Проверяется работающий MainPID после готовности, до
