@@ -38,11 +38,26 @@ from xgw.xraycore.api import ApiClient
 from xgw.xraycore.service import ProcessXrayService
 
 LOOPBACK = "127.0.0.1"
+LAB_PARENT = Path("/opt")
+LAB_PREFIX = "xgw-systemd-"
+
+
+def lab_root(value: str) -> Path:
+    root = Path(value)
+    if root.parent != LAB_PARENT or not root.name.startswith(LAB_PREFIX):
+        raise argparse.ArgumentTypeError("use a new /opt/xgw-systemd-* directory")
+    try:
+        if LAB_PARENT.resolve(strict=True) != LAB_PARENT:
+            raise argparse.ArgumentTypeError("/opt must be outside hidden sandbox paths")
+        if os.statvfs(LAB_PARENT).f_flag & os.ST_NOEXEC:
+            raise argparse.ArgumentTypeError("/opt is mounted noexec")
+    except OSError as exc:
+        raise argparse.ArgumentTypeError(f"cannot check /opt: {exc}") from exc
+    return root
 
 
 def prepare_tree(root: Path, binary: Path, unit_template: Path) -> Paths:
     paths = Paths(root)
-    root.mkdir(mode=0o711)
     root.chmod(0o711)
     paths.singbox_config_dir.mkdir(parents=True)
     paths.singbox_bin.parent.mkdir(parents=True)
@@ -70,8 +85,10 @@ def verify_policy(core, slot):
     error = processes.identity(core, slot)
     assert not error, error
     output = cmd.run(["systemctl", "show", processes.unit(slot), "-p", "ProtectSystem",
-                      "-p", "ReadOnlyPaths", "-p", "RestrictAddressFamilies"], timeout=5)
+                      "-p", "ReadOnlyPaths", "-p", "RestrictAddressFamilies",
+                      "-p", "PrivateTmp"], timeout=5)
     properties = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+    assert properties.get("PrivateTmp") in {"yes", "true"}, "PrivateTmp is not enabled"
     assert properties.get("ProtectSystem") == "strict"
     assert "/run" in properties.get("ReadOnlyPaths", "").split()
     assert set(properties.get("RestrictAddressFamilies", "").split()) == {
@@ -225,14 +242,22 @@ def handoff(paths: Paths, xray_bin: Path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("root", type=Path)
+    parser.add_argument("root", type=lab_root)
     parser.add_argument("xray", type=Path)
     parser.add_argument("singbox", type=Path)
     args = parser.parse_args()
-    if os.geteuid() != 0 or args.root.parent.resolve() != Path("/var/tmp"):
-        parser.error("systemd lab requires delegated root access and a new directory in /var/tmp")
+    if os.geteuid() != 0:
+        parser.error("systemd lab requires delegated root access")
     template = Path(__file__).resolve().parents[2] / "packaging/xgw-singbox.service"
-    handoff(prepare_tree(args.root, args.singbox, template), args.xray.resolve())
+    # mkdir refuses existing paths. Only this invocation's private tree is removed below.
+    args.root.mkdir(mode=0o700)
+    try:
+        paths = prepare_tree(args.root, args.singbox, template)
+        print("SYSTEMD_LAYOUT=PASS", flush=True)
+        handoff(paths, args.xray.resolve())
+    finally:
+        shutil.rmtree(args.root)
+        print("SYSTEMD_ROOT_CLEAN=PASS", flush=True)
 
 
 if __name__ == "__main__":
