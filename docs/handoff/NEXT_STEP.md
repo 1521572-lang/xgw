@@ -1,6 +1,6 @@
 # Следующий шаг · парная техническая проверка исполнителей Flash
 
-Координатор выдаёт в два отдельных чата [ТЗ A](flash-pair/FLASH-A.md) и [ТЗ B](flash-pair/FLASH-B.md). После публикации обоих отчётов Codex оценивает их по заранее заданной [шкале](flash-pair/SCORECARD.md). [ROADMAP](../plans/ROADMAP.md)
+В первом раунде A получила 97/100, B — 95/100. Следующий шаг сравнения — второй раунд в свежих чатах в порядке B → A. Сохранить назначение слотов, выставить `XGW_FLASH_ROUND=2` и передать каждому его исходное ТЗ. [Разбор первого раунда](../reports/2026-11-27_flash-pair-r1-review.md) · [ТЗ B](flash-pair/FLASH-B.md) · [ТЗ A](flash-pair/FLASH-A.md) · [ROADMAP](../plans/ROADMAP.md)
 
 На `21e37f9` ThinkCentre подтвердил три сценария служебного маршрута, 236 тестов R39 и 251 тест R16. Пять штатных юнитов сохранили состояние и PID. Для M3 в режиме observe зарегистрированы 0 устройств и 0 живых выходов. [Отчёт R39](https://github.com/1521572-lang/xgw/blob/64fc712e5d20f2f4eeea1b5a27614bda73da5247/docs/reports/2026-11-27T125745Z_freepool-r39-probe-route.md)
 
