@@ -204,6 +204,61 @@ def test_systemd_measurement_reads_the_path_of_the_running_exec_start(tmp_path, 
         assert service_module.measurement_generation(service, stock) is None
 
 
+def test_systemd_measurement_matches_current_argv0_after_reload(tmp_path, monkeypatch):
+    binary = tmp_path / "custom core"
+    binary.write_bytes(b"fake core")
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    stat = proc / "stat"
+    cmdline = proc / "cmdline"
+    current = [binary]
+    exec_pid = [0]
+    service = SystemdXrayService()
+
+    def set_start(ticks):
+        stat.write_text("20 (kernel ) name) S " + "0 " * 18 + f"{ticks} 0", encoding="ascii")
+
+    def show(*args, timeout):
+        start = (f"ExecStart={{ path={current[0]} ; argv[]=xray ; ignore_errors=no"
+                 f" ; start_time=[n/a] ; stop_time=[n/a] ; pid={exec_pid[0]}"
+                 " ; code=(null) ; status=0/0 }")
+        return "\n".join(("ActiveState=active", "MainPID=20", "InvocationID=" + "a" * 32, start))
+
+    match = service_module._matching_argv0_start
+    fingerprint = service_module._binary_fingerprint
+    changing = [False]
+
+    def installed_only(path):
+        if path == Path("/proc/20/exe"):
+            if changing[0]:
+                set_start(1235)
+            raise PermissionError
+        return fingerprint(path)
+
+    monkeypatch.setattr(service, "_systemctl", show)
+    monkeypatch.setattr(service_module, "_matching_argv0_start", lambda _, path: match(proc, path))
+    monkeypatch.setattr(service_module, "_binary_fingerprint", installed_only)
+    set_start(1234)
+    cmdline.write_bytes(os.fsencode(binary) + b"\0run\0")
+    runtime = service.measurement_runtime()
+    assert runtime.executable == binary and runtime.argv0_start_ticks == 1234
+    key = service_module.measurement_generation(service, None)
+    assert key
+
+    current[0] = tmp_path / "custom"
+    current[0].write_bytes(b"other core")
+    assert service_module.measurement_generation(service, None) is None
+    current[0] = binary
+    exec_pid[0] = 21
+    assert service_module.measurement_generation(service, None) is None
+    exec_pid[0] = 0
+    assert service_module.measurement_generation(service, None) == key
+    changing[0] = True
+    assert service_module.measurement_generation(service, None) is None
+    cmdline.unlink()
+    assert service_module.measurement_generation(service, None) is None
+
+
 @pytest.fixture()
 def fake_xray(monkeypatch):
     """Вместо xray запускается python-процесс, который просто живёт (или сразу падает)."""

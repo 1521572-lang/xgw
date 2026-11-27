@@ -45,6 +45,7 @@ class RuntimeIdentity:
     generation: str
     pid: int
     executable: Path | None = None
+    argv0_start_ticks: int | None = None
 
 
 def _checked_listen(config_path: str) -> str:
@@ -204,13 +205,18 @@ class SystemdXrayService(XrayService):
         generation = hashlib.sha256(f"{invocation.hex}:{pid}".encode()).hexdigest()
         starts = [value for name, value in rows if name == "ExecStart"]
         executable = None
+        argv0_start_ticks = None
         host_root = fields.get("RootDirectory") in (None, "", "/") and not fields.get("RootImage")
         if host_root and len(starts) == 1 and starts[0].count(" ; argv[]=") == 1:
             entry = _EXEC_START.fullmatch(starts[0])
-            # После daemon-reload новое описание может ещё не принадлежать живому запуску.
-            if entry and entry["pid"] == str(pid) and "\0" not in entry["path"]:
-                executable = Path(entry["path"])
-        return RuntimeIdentity(generation, pid, executable)
+            if entry and "\0" not in entry["path"]:
+                if entry["pid"] == "0":
+                    # После daemon-reload сведения о запуске ExecStart могут потеряться.
+                    # Сверяем путь с argv[0] живого MainPID, сохраняя проверку смены процесса.
+                    argv0_start_ticks = _matching_argv0_start(Path(f"/proc/{pid}"), entry["path"])
+                if entry["pid"] == str(pid) or argv0_start_ticks is not None:
+                    executable = Path(entry["path"])
+        return RuntimeIdentity(generation, pid, executable, argv0_start_ticks)
 
     def restart_pending(self) -> bool:
         """systemd ждёт RestartSec, чтобы поднять упавший Xray сам. `systemctl start` в это
@@ -336,19 +342,40 @@ class IdentityUnknown(Exception):
     """Процесс есть, а кто он — /proc не говорит (нет прав, непонятный ответ)."""
 
 
+def _process_start_ticks(directory: Path) -> int | None:
+    stat = (directory / "stat").read_text(encoding="ascii", errors="replace")
+    # За именем в скобках (в нём могут быть скобки и пробелы): поле N — индекс N - 3.
+    fields = stat.rpartition(")")[2].split()
+    return None if fields[0] in ("Z", "X") else int(fields[19])
+
+
+def _matching_argv0_start(directory: Path, executable: str) -> int | None:
+    expected = os.fsencode(executable) + b"\0"
+    try:
+        started = _process_start_ticks(directory)
+        if started is None:
+            return None
+        with (directory / "cmdline").open("rb") as stream:
+            matches = stream.read(len(expected)) == expected
+        if matches and _process_start_ticks(directory) == started:
+            return started
+    except (OSError, IndexError, ValueError):
+        pass
+    return None
+
+
 def process_identity(pid: int) -> ProcessIdentity | None:
     """Отпечаток живого процесса; None — такого нет или это зомби. Программа сверяется по
     устройству и inode: путь в /proc показал бы и текст, и «(deleted)» после обновления ядра."""
     if pid <= 0:
         return None
     try:
-        stat = Path(f"/proc/{pid}/stat").read_text(encoding="ascii", errors="replace")
-        # За именем в скобках (в нём могут быть скобки и пробелы): поле N — индекс N - 3.
-        fields = stat.rpartition(")")[2].split()
-        if fields[0] in ("Z", "X"):
+        directory = Path(f"/proc/{pid}")
+        started = _process_start_ticks(directory)
+        if started is None:
             return None
-        exe = os.stat(f"/proc/{pid}/exe")
-        return ProcessIdentity(pid, int(fields[19]), exe.st_dev, exe.st_ino)
+        exe = (directory / "exe").stat()
+        return ProcessIdentity(pid, started, exe.st_dev, exe.st_ino)
     except (FileNotFoundError, ProcessLookupError):
         return None
     except (OSError, IndexError, ValueError) as exc:
