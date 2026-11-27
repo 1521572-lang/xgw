@@ -322,6 +322,50 @@ def test_crash_after_api_commit_is_finished_on_next_step(gateway, monkeypatch):
     assert p.read(w.paths)["active"] == prepared.slot and len(w.alive) == 2
 
 
+@pytest.mark.parametrize("removal", ["removed", "present", "unreadable"])
+def test_api_rollback_checks_extra_outbound_after_remove_error(gateway, monkeypatch, removal):
+    w = gateway
+    extra = copy.deepcopy(w.xray["outbounds"][0])
+    extra["tag"] = "proxy-extra"
+    routed = dict(w.xray, outbounds=[*w.xray["outbounds"], extra],
+                  routing={"rules": [{"type": "field", "port": "443", "outboundTag": extra["tag"]}]})
+    prepared = g.prepare(w.core, w.old, routed)
+    remove = w.api.remove_outbound
+
+    def remove_with_failure(tag):
+        if tag == extra["tag"]:
+            if removal == "removed":
+                remove(tag)
+            raise ApiError("no remove acknowledgement")
+        return remove(tag)
+
+    def handler_tags(kind):
+        assert kind == "outbound"
+        if removal == "unreadable":
+            raise ApiError("unreadable handler list")
+        return set(w.api.items)
+
+    routing = Mock(side_effect=[ApiError("no routing acknowledgement"), None])
+    monkeypatch.setattr(w.api, "replace_routing", routing, raising=False)
+    monkeypatch.setattr(w.api, "remove_outbound", remove_with_failure)
+    monkeypatch.setattr(w.api, "handler_tags", handler_tags, raising=False)
+    outcome = g.finish(w.core, w.applier, prepared)
+    assert [call.args[0] for call in routing.call_args_list] == [
+        routed["routing"], w.xray["routing"],
+    ]
+    assert w.api.items[w.xray["outbounds"][0]["tag"]] == w.xray["outbounds"][0]
+    assert w.core.read() == w.old
+    state = p.read(w.paths)
+    if removal == "removed":
+        assert outcome.mode == "rejected" and not w.paths.api_dirty_file.exists()
+        assert state["pending"] is None and w.alive == {p.LEGACY}
+        assert extra["tag"] not in w.api.items
+    else:
+        assert outcome.mode == "failed" and w.paths.api_dirty_file.exists()
+        assert state["pending"]["phase"] == "uncertain" and len(w.alive) == 2
+        assert extra["tag"] in w.api.items
+
+
 def test_candidate_cannot_require_xray_restart(gateway):
     w = gateway
     changed = copy.deepcopy(w.xray)

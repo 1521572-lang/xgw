@@ -107,6 +107,7 @@ def test_add_and_remove_outbound_and_inbound(runtime):
     runtime.add_outbounds([_outbound("proxy-test-cccc", 8443)])
     listing = runtime.list_outbounds()
     assert "proxy-test-cccc" in listing
+    assert "proxy-test-cccc" in runtime.handler_tags("outbound")
 
     probe = {
         "tag": "probe-test-cccc",
@@ -117,11 +118,14 @@ def test_add_and_remove_outbound_and_inbound(runtime):
     }
     runtime.add_inbounds([probe])
     assert "probe-test-cccc" in runtime.list_inbounds()
+    assert "probe-test-cccc" in runtime.handler_tags("inbound")
 
     runtime.remove_outbound("proxy-test-cccc")
     assert "proxy-test-cccc" not in runtime.list_outbounds()
+    assert "proxy-test-cccc" not in runtime.handler_tags("outbound")
     runtime.remove_inbound("probe-test-cccc")
     assert "probe-test-cccc" not in runtime.list_inbounds()
+    assert "probe-test-cccc" not in runtime.handler_tags("inbound")
 
 
 def test_adrules_replaces_routing(runtime):

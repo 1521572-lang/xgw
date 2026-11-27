@@ -234,18 +234,29 @@ class Applier:
         )
 
     def _restore_api(self, current, plan):
+        incomplete = False
         for kind in ("outbound", "inbound"):
             before = {entry["tag"]: entry for entry in current.get(kind + "s", [])}
             touched = {entry["tag"] for entry in getattr(plan, "add_" + kind + "s")}
             touched.update(entry["tag"] for entry in getattr(plan, "replace_" + kind + "s"))
             touched.update(getattr(plan, "remove_" + kind + "_tags"))
             for tag in sorted(touched):
-                with contextlib.suppress(ApiError):
-                    getattr(self.api, "remove_" + kind)(tag)
-                if tag in before:
-                    getattr(self.api, "add_" + kind + "s")([before[tag]])
+                try:
+                    try:
+                        getattr(self.api, "remove_" + kind)(tag)
+                    except ApiError:
+                        # An error can mean the operation ran but the reply was lost.
+                        if tag in self.api.handler_tags(kind):
+                            raise
+                    if tag in before:
+                        getattr(self.api, "add_" + kind + "s")([before[tag]])
+                except ApiError:
+                    # Continue restoring the other handlers and the previous routing.
+                    incomplete = True
         if plan.routing is not None:
             self.api.replace_routing(current.get("routing", {}))
+        if incomplete:
+            raise ApiError("откат обработчиков Xray не подтверждён")
 
     def _restart(self, config: dict, *, reason: str, source: ApplySource) -> ApplyOutcome:
         self._promote(config, source=source, method="restart")

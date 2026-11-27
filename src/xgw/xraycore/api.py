@@ -18,6 +18,7 @@ import tempfile
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 from .. import masking
 from ..paths import secret_tempdir
@@ -185,6 +186,7 @@ class ApiClient:
         *positionals: str,
         flags: list[str] | None = None,
         payload: dict | None = None,
+        raw_stdout: bool = False,
     ) -> str:
         """`xray api <command> [flags…] -s <server> -t <sec> [positionals…] [file]`."""
         tmp: Path | None = None
@@ -206,11 +208,10 @@ class ApiClient:
                 returncode, stdout, stderr = bounded_run(argv, self.timeout + 5)
             except subprocess.TimeoutExpired as exc:
                 raise ApiError(f"таймаут xray api {command}") from exc
-            output = masking.mask_text(stdout + stderr).strip()
             if returncode != 0:
-                detail = output or f"код {returncode}"
+                detail = masking.mask_text(stdout + stderr).strip() or f"код {returncode}"
                 raise ApiError(f"xray api {command}: {detail}")
-            return output
+            return stdout if raw_stdout else masking.mask_text(stdout + stderr).strip()
         finally:
             if tmp is not None:
                 tmp.unlink(missing_ok=True)
@@ -252,6 +253,21 @@ class ApiClient:
 
     def list_inbounds(self) -> str:
         return self._run("lsi")
+
+    def handler_tags(self, kind: Literal["inbound", "outbound"]) -> set[str]:
+        """Read exact handler tags for rollback; leave full API responses private."""
+        command = "lsi" if kind == "inbound" else "lso"
+        output = self._run(command, raw_stdout=True)
+        try:
+            entries = json.loads(output)[kind + "s"]
+            if not isinstance(entries, list) or any(
+                not isinstance(item, dict) or not isinstance(item.get("tag"), str)
+                for item in entries
+            ):
+                raise ValueError("invalid handler list")
+            return {item["tag"] for item in entries}
+        except (TypeError, ValueError, KeyError):
+            raise ApiError(f"xray api {command}: не удалось прочитать список тегов") from None
 
     def pin(self, balancer: str, outbound_tag: str) -> str:
         """Ручное закрепление узла (xgw pin); отключает автопереключение!"""

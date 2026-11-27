@@ -1,6 +1,7 @@
 """Check a generation handoff with real local Xray and sing-box processes."""
 
 import argparse
+import copy
 import http.server
 import json
 import socket
@@ -23,7 +24,7 @@ from test_singbox_generations import gateway
 from xgw.apply import singbox_generation as generations
 from xgw.apply import singbox_process as processes
 from xgw.paths import atomic_write_json, file_lock
-from xgw.xraycore.api import ApiClient
+from xgw.xraycore.api import ApiClient, ApiError
 from xgw.xraycore.service import ProcessXrayService
 
 LOOPBACK = "127.0.0.1"
@@ -98,7 +99,54 @@ def wait_for_drain(w, held, fresh, switch_window, label):
     print(f"{label}_CLEANUP=PASS deadline_s=300 old_flow=CLOSED", flush=True)
 
 
-def handoff(root, xray_binary, singbox_binary, *, full_drain=False):
+def check_rollback(w, prepared, extra_tag, failure):
+    # Inject lost acknowledgements around calls to the private, real Xray instance.
+    replace = ApiClient.replace_routing
+    remove = ApiClient.remove_outbound
+    query = ApiClient.handler_tags
+
+    def replace_routing(api, routing):
+        result = replace(api, routing)
+        if routing == prepared.xray["routing"]:
+            assert extra_tag in query(api, "outbound")
+            raise ApiError("injected loss of routing acknowledgement")
+        return result
+
+    def remove_outbound(api, tag):
+        if tag != extra_tag:
+            return remove(api, tag)
+        if failure == "removed":
+            remove(api, tag)
+        raise ApiError("injected loss of removal acknowledgement")
+
+    def handler_tags(api, kind):
+        if failure == "unreadable":
+            raise ApiError("injected failure reading handler list")
+        return query(api, kind)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(ApiClient, "replace_routing", replace_routing)
+        patch.setattr(ApiClient, "remove_outbound", remove_outbound)
+        patch.setattr(ApiClient, "handler_tags", handler_tags)
+        outcome = generations.finish(w.core, w.applier, prepared)
+
+    state = processes.read(w.paths)
+    assert state["active"] == "blue" and state["draining"] is None
+    assert w.core.read() == prepared.old
+    assert json.loads(w.paths.xray_config_file.read_bytes()) == prepared.previous_xray
+    tags = w.applier.api.handler_tags("outbound")
+    if failure == "removed":
+        assert outcome.mode == "rejected" and not w.paths.api_dirty_file.exists()
+        assert state["pending"] is None and processes.generation_run("green") is None
+        assert extra_tag not in tags
+    else:
+        assert outcome.mode == "failed" and w.paths.api_dirty_file.exists()
+        assert state["pending"]["phase"] == "uncertain"
+        generations.recover(w.core)
+        assert processes.generation_run("green") == prepared.run and extra_tag in tags
+
+
+def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=None):
     real_run = processes.generation_run
     real_bridge_check = generations.bridge_check
     old_port, next_port, return_port, proxy_port, api_port = ports(5)
@@ -177,10 +225,29 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False):
             old_sockets = sockets(services["blue"], old_port)
             assert len(old_sockets) == 1
             print("HANDOFF_BLUE_PATH=PASS", flush=True)
-            prepared = generations.prepare(w.core, w.old, xray_config)
+            target = xray_config
+            extra_tag = "proxy-extra"
+            if rollback:
+                extra = copy.deepcopy(old_bridge)
+                extra["tag"] = extra_tag
+                target = dict(
+                    xray_config, outbounds=[*xray_config["outbounds"], extra],
+                    routing={"rules": [{"type": "field", "inboundTag": ["fixture-in"],
+                                        "outboundTag": extra_tag}]},
+                )
+            prepared = generations.prepare(w.core, w.old, target)
             assert prepared.slot == "green" and real_run("green") == prepared.run
             assert processes.xray_ports(json.loads(w.paths.xray_config_file.read_bytes())) == {old_port}
             assert exchange(held) == b"Tx"
+            if rollback:
+                check_rollback(w, prepared, extra_tag, rollback)
+                assert image(xray.pid) == xray_run and real_run("blue") == old_run
+                with connect_proxy(proxy_port, echo_port) as restored:
+                    assert exchange(restored) == b"Tx"
+                    assert sockets(services["blue"], old_port) - old_sockets
+                print(f"ROLLBACK_{rollback.upper()}=PASS", flush=True)
+                return
+
             started = time.monotonic()
             outcome = generations.finish(w.core, w.applier, prepared)
             finished = time.monotonic()
@@ -268,10 +335,12 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("xray", type=Path)
     parser.add_argument("singbox", type=Path)
-    parser.add_argument("--full-drain", action="store_true")
+    case = parser.add_mutually_exclusive_group()
+    case.add_argument("--full-drain", action="store_true")
+    case.add_argument("--rollback", choices=("removed", "present", "unreadable"))
     args = parser.parse_args()
     args.root.mkdir(mode=0o700)
-    handoff(args.root, args.xray, args.singbox, full_drain=args.full_drain)
+    handoff(args.root, args.xray, args.singbox, full_drain=args.full_drain, rollback=args.rollback)
 
 
 if __name__ == "__main__":
