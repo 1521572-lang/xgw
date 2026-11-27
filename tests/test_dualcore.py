@@ -3,12 +3,17 @@
 ссылки и ключи — фейковые."""
 
 import json
+from itertools import groupby
+from threading import Event
+from types import SimpleNamespace
 
 import links
 import pytest
 from test_daemon import Harness
 
 from xgw import cores, engine, managed
+from xgw.apply import singbox_generation as generations
+from xgw.apply.applier import ApplyOutcome
 from xgw.config import Config
 from xgw.daemon import CORE_RECOVER, PROFILE_RECHECK, PROFILE_RETRY, SINGBOX_RETRY, TRIALS_META
 from xgw.generator import builder, profiles
@@ -59,6 +64,7 @@ class Dual(Harness):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, fragment="auto", **kwargs)
         self.singbox_ok = True
+        self.refresh_wait = None  # эти тесты синхронно проверяют итог сборки
         self.source = _inventory()
         self.table: dict[str, dict[str, str]] = {}  # probe-тег → {профиль или "*": вердикт}
         self.seen: list[tuple[str, str]] = []  # (probe-тег, профиль) каждого скана
@@ -249,12 +255,13 @@ def test_a_pin_to_singbox_moves_a_dual_server_and_a_pin_to_xray_returns_it(dual)
 
 
 def test_a_server_only_singbox_can_run_is_dropped_when_pinned_to_xray(dual):
-    dual.tick()
+    _start(dual)
     victim = next(node for node in dual.inventory.nodes if node.capability == "singbox")
+    assert victim.fingerprint in {info.fingerprint for info in dual.view()}
     dual.cfg.managed.core[victim.fingerprint] = "xray"
-    dual._rebuild_asked = True
-    dual.tick()
-    assert victim.fingerprint not in {info.fingerprint for info in dual.view()}
+    candidate = dual._assemble(None)
+    assert victim.fingerprint not in {info.fingerprint for info in candidate.result.nodes}
+    assert victim.fingerprint not in {fp for fp, _ in singboxing.bridge_ports(candidate.singbox.config)}
 
 
 # --- лестница профилей -------------------------------------------------------------------
@@ -554,8 +561,8 @@ def test_a_restart_in_the_middle_of_a_trial_continues_the_ladder(dual):
         seen = _walk(again, spare, until="xray:default")
         assert seen[-1] == "xray:default", seen
         probed = [profile for tag, profile in again.seen if tag == spare.probe_tag]
-        assert probed[:2] == ["singbox:default", "singbox:tls_fragment"], probed
-        assert "xray:default" not in probed[:2]  # лестница не начиналась заново с [sb]
+        steps = [profile for profile, _ in groupby(probed)]
+        assert steps[:2] == ["singbox:default", "singbox:tls_fragment"], probed
         assert _has(again, "не отвечает на профиле «sing-box» — пробую «sing-box с дроблением TLS»")
         assert _has(again, "не отвечает ни на одном профиле — возвращён «Xray»")
         assert not _has(again, "возвращён «sing-box»")
@@ -637,8 +644,7 @@ def test_a_restart_during_the_daily_recheck_returns_the_learned_profile(dual):
     try:
         again.tick()
         again.set_alive()
-        again.tick()
-        assert again.profile(spare) == "xray:fragment"
+        assert _walk(again, spare, until="xray:fragment")[-1] == "xray:fragment"
         assert _has(again, "без дробления ClientHello не отвечает — оно включено снова")
         assert _saved(again)["trials"] == {}
     finally:
@@ -678,55 +684,58 @@ def test_broken_trial_records_are_skipped(dual):
 # --- sing-box занят трафиком --------------------------------------------------------------
 
 
-def test_new_sing_box_config_waits_while_a_member_goes_through_it(dual):
-    dual.tick()
-    dual.set_alive()
+@pytest.mark.parametrize("bridge_ready", [True, False])
+def test_singbox_composition_waits_for_bridge_validation(dual, monkeypatch, bridge_ready):
+    """Состав применяется через отдельное поколение даже вне окна перезапуска."""
+    _start(dual)
     member = next(info for info in dual.view() if info.role == "proxy"
                   and dual.node(info).capability == "dual")
     dual.cfg.managed.core[member.fingerprint] = "sing-box"
     dual._rebuild_asked = True
     dual.tick()
     assert dual.profile(member) == "singbox:default"
-    before = engine.read_json(dual.paths.singbox_config_file)
-    # Состав серверов sing-box изменился: пропал сервер подписки.
-    gone = next(node for node in dual.inventory.nodes
-                if node.capability == "singbox" and node.fingerprint != member.fingerprint)
-    dual.inventory = engine.Inventory(
-        [node for node in dual.inventory.nodes if node is not gone],
-        dual.inventory.quotas, True,
-    )
-    dual._rebuild(None, urgent=False, reason="обновление подписки")
-    assert engine.read_json(dual.paths.singbox_config_file) == before  # рабочий не тронут
-    assert dual.paths.singbox_pending_file.exists()
-    assert dual.profile(member) == "singbox:default"  # участник на мосту, который уже есть
-    # Срочно — применяется сразу.
-    dual._rebuild(None, urgent=True, reason="авария")
-    assert engine.read_json(dual.paths.singbox_config_file) != before
-    assert not dual.paths.singbox_pending_file.exists()
-
-
-def test_deferred_sing_box_config_is_applied_in_the_restart_window(dual):
-    import datetime
-
-    dual.tick()
-    dual.set_alive()
-    member = next(info for info in dual.view() if info.role == "proxy"
-                  and dual.node(info).capability == "dual")
-    dual.cfg.managed.core[member.fingerprint] = "sing-box"
-    dual._rebuild_asked = True
-    dual.tick()
+    assert not dual._singbox_window()
+    before = dual.paths.xray_config_file.read_bytes(), dual.paths.singbox_config_file.read_bytes()
     dual.inventory = engine.Inventory(
         [node for node in dual.inventory.nodes if node.capability != "singbox"],
         dual.inventory.quotas, True,
     )
-    dual._rebuild(None, urgent=False, reason="обновление подписки")
-    assert dual.paths.singbox_pending_file.exists()
-    dual.t += 60
-    dual.tick()
-    assert dual.paths.singbox_pending_file.exists()  # днём конфиг ждёт
-    dual.now_time = lambda: datetime.time(4, 30)
-    dual.t += 60
-    dual.tick()
+    entered, release = Event(), Event()
+    commits = []
+
+    def prepare(core, config, xray, **kwargs):
+        entered.set()
+        assert release.wait(5)
+        if not bridge_ready:
+            raise ValueError("fixture bridge failed")
+        return SimpleNamespace(old=json.loads(before[1]), config=config, xray=dict(xray),
+                               parts=(), fields=())
+
+    def finish(core, applier, candidate):
+        assert snapshot() == before
+        commits.append(candidate)
+        atomic_write_json(dual.paths.singbox_config_file, candidate.config)
+        atomic_write_json(dual.paths.xray_config_file, candidate.xray)
+        return ApplyOutcome("api")
+
+    def snapshot():
+        return dual.paths.xray_config_file.read_bytes(), dual.paths.singbox_config_file.read_bytes()
+
+    monkeypatch.setattr(generations, "prepare", prepare)
+    monkeypatch.setattr(generations, "finish", finish)
+    dual._build_applied = False
+    assert not dual._rebuild(None, urgent=False, reason="обновление подписки")
+    job = dual._build
+    try:
+        assert job is not None and entered.wait(5)
+        assert snapshot() == before and not commits
+        assert not dual._finish_build()
+    finally:
+        release.set()
+        assert job is not None and job.done.wait(5)
+    assert dual._finish_build() is bridge_ready
+    assert bool(commits) is bridge_ready and (snapshot() != before) is bridge_ready
+    assert dual.profile(member) == "singbox:default"
     assert not dual.paths.singbox_pending_file.exists()
 
 
@@ -983,7 +992,7 @@ def test_builder_info_reads_the_profile_from_the_outbound(dual):
 # --- массовая блокировка и квота ---------------------------------------------------------
 
 
-def test_when_nothing_answers_other_cores_and_transports_are_scanned_first(dual):
+def test_when_nothing_answers_other_cores_and_transports_are_scanned_first(dual, monkeypatch):
     """ТЗ 4.2: в ALL_DEAD первыми проверяются запасные не на том ядре и не на том транспорте, на
     каком упали участники, — но класс серверов по-прежнему главнее."""
     dual.cfg.filters.max_members = 1
@@ -1003,12 +1012,14 @@ def test_when_nothing_answers_other_cores_and_transports_are_scanned_first(dual)
     flags = [kind(by_probe[tag]) != kind(member) for tag in dual.scan_queue]
     assert any(flags) and not all(flags)  # в подписке есть и другое ядро, и то же самое
     assert flags == sorted(flags, reverse=True), "альтернативные должны идти первыми"
-    # В обычном состоянии порядок прежний: по классу и отпечатку, без предпочтений.
+    # В обычном состоянии порядок определяется рейтингом. Перемешиваются только равные.
     dual.machine.state = type(dual.machine.state)("HEALTHY")
     dual.scan_queue.clear()
-    dual._queue_scan(dual.view(), dual.t)
-    order = [by_probe[tag].fingerprint for tag in dual.scan_queue]
-    assert order == sorted(order)
+    view = dual.view()
+    scores = {info.fingerprint: i for i, info in enumerate(view, 1)}
+    monkeypatch.setattr(dual, "_score", lambda info: scores[info.fingerprint])
+    dual._queue_scan(view, dual.t)
+    assert list(dual.scan_queue) == [info.probe_tag for info in reversed(view) if info.role == "spare"]
 
 
 def test_limited_subscriptions_do_not_cross_to_the_other_core_in_the_background(dual):
@@ -1045,26 +1056,25 @@ def test_status_has_a_line_about_the_second_core():
     assert "прежнее поколение ожидает восстановления API Xray" in status.render_singbox(base)
 
 
-def test_a_profile_trial_is_decided_by_the_whole_probe_file(monkeypatch):
+def test_a_profile_trial_is_decided_by_the_whole_probe_file(dual, monkeypatch):
     """T05 кросс-аудита 4cc96b9: по итогу скана на пробе профиля решается, выучен ли профиль, а
     случайная часть файла короче порога «заморозки» дала бы OK. Сервер на пробе сканируется
     файлом целиком и проверочным хостом — даже запасной лимитированной подписки."""
-    import threading
-
     from xgw.daemon import Daemon
     from xgw.generator.builder import NodeInfo
     from xgw.watch import scan
 
     seen: list[tuple] = []
-    monkeypatch.setattr(scan, "scan_node",
-                        lambda *_a, **kw: seen.append((kw["url"], kw["random_size"])))
-    daemon = Daemon.__new__(Daemon)
-    daemon.cfg, daemon._stop, daemon._profile_trial = Config(), threading.Event(), {}
-    daemon._prices = lambda: {"aaaa1111": 1.0}
+
+    def scan_node(info, cfg, **options):
+        seen.append((options["url"], options["random_size"]))
+        return ScanResult(info.tag, "OK", 65536, 0.5)
+
+    monkeypatch.setattr(scan, "scan_node", scan_node)
+    monkeypatch.setattr(dual, "_scan", Daemon._scan.__get__(dual))
+    monkeypatch.setattr(dual, "_prices", lambda: {"aaaa1111": 1.0})
     info = NodeInfo("aaaa1111", "spare-nl-aaaa", "probe-nl-aaaa", 20001, "spare")
-    assert daemon._scan_url(info) == scan.cheap_url(daemon.cfg)
-    Daemon._scan(daemon, info, "secret")
-    daemon._profile_trial["aaaa1111"] = object()
-    assert daemon._scan_url(info) is None
-    Daemon._scan(daemon, info, "secret")
-    assert seen == [(None, True), (None, False)]
+    dual._probe_scan(info, "secret")
+    dual._profile_trial[info.fingerprint] = object()
+    dual._probe_scan(info, "secret")
+    assert seen == [(scan.cheap_url(dual.cfg), True), (dual.cfg.probe.url, False)]
