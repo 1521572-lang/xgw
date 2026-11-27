@@ -272,6 +272,19 @@ def _history(state):
             "last_switch_fields": (items[-1].get("fields") or []) if items else None}
 
 
+def _identity_ok(state):
+    """Report confirmation only while the checked systemd process is current."""
+    slot = state["active"]
+    proof = state.get("identity")
+    if not isinstance(proof, dict) or proof.get("slot") != slot or slot not in SLOTS:
+        return None
+    checked = proof.get("run")
+    if not isinstance(checked, list) or len(checked) != 2:
+        return None
+    current = generation_run(slot)
+    return True if current is not None and checked == list(current) else None
+
+
 def summary(paths):
     state = read(paths)
     old = state["draining"]
@@ -284,8 +297,7 @@ def summary(paths):
         "pending": state["pending"]["phase"] if state["pending"] else None,
         "resume_managed": resume_requested(state),
         "process_limit": 2,
-        # Права процесса действующего поколения проверены демоном до переключения (identity).
-        "identity_ok": (state.get("identity") or {}).get("slot") == state["active"] or None,
+        "identity_ok": _identity_ok(state),
         # Смены поколения за сутки и что их вызвало (singbox_generation.changed_parts).
         **_history(state),
     }

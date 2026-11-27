@@ -146,7 +146,44 @@ def exercise_drain(core, held, fresh, blue_run, green_run, started, finished):
     print("SYSTEMD_REAP=PASS old_flow=CLOSED", flush=True)
 
 
-def handoff(paths: Paths, xray_bin: Path, namespace: Path):
+def restart_candidate(core, prepared, namespace):
+    service = SystemdSingboxService(processes.unit(prepared.slot))
+    service.restart()
+    assert core._wait_ready(prepared.config) is None
+    current = processes.generation_run(prepared.slot)
+    assert current is not None and current != prepared.run
+    verify_policy(core, prepared.slot, namespace)
+
+
+def check_rejected_restart(core, applier, prepared, namespace, held, proxy_port, echo_a):
+    restart_candidate(core, prepared, namespace)
+    outcome = generations.finish(core, applier, prepared)
+    assert outcome.mode == "rejected" and "сменился после проверки моста" in outcome.detail
+    assert json.loads(core.paths.xray_config_file.read_bytes()) == prepared.previous_xray
+    deadline = time.monotonic() + 10
+    while not generations.available(core):
+        generations.recover(core)
+        assert time.monotonic() < deadline, "rejected candidate was not cleared"
+        time.sleep(0.2)
+    assert processes.read(core.paths)["active"] == "blue"
+    assert processes.stopped("green") and exchange(held) == b"Ax"
+    with connect_proxy(proxy_port, echo_a) as fresh:
+        assert exchange(fresh) == b"Ax"
+    print("SYSTEMD_RESTART_BEFORE=PASS", flush=True)
+
+
+def check_active_restart(core, prepared, namespace, held, proxy_port, echo_b):
+    assert processes.summary(core.paths)["identity_ok"] is True
+    restart_candidate(core, prepared, namespace)
+    status = processes.summary(core.paths)
+    assert status["active"] == "green" and status["identity_ok"] is None
+    assert exchange(held) == b"Ax"
+    with connect_proxy(proxy_port, echo_b) as replacement:
+        assert exchange(replacement) == b"Bx"
+    print("SYSTEMD_RESTART_AFTER=PASS", flush=True)
+
+
+def handoff(paths: Paths, xray_bin: Path, namespace: Path, restart_check: str | None = None):
     names = {slot: f"xgw-lab-{secrets.token_hex(8)}-{slot}.service" for slot in ("blue", "green")}
     print("PRIVATE_UNITS", *names.values(), flush=True)
     run = cmd.run
@@ -238,19 +275,26 @@ def handoff(paths: Paths, xray_bin: Path, namespace: Path):
             assert processes.xray_ports(persisted) == {blue_port}
             assert exchange(held) == b"Ax"
             print("SYSTEMD_GREEN_POLICY=PASS", flush=True)
-            started = time.monotonic()
-            outcome = generations.finish(core, applier, prepared)
-            finished = time.monotonic()
-            assert outcome.mode == "api", outcome.detail
-            assert image(xray.pid) == xray_run and core.alive()
-            assert processes.read(paths)["active"] == "green"
-            persisted = json.loads(paths.xray_config_file.read_bytes())
-            assert processes.xray_ports(persisted) == {green_port}
-            with connect_proxy(proxy_port, echo_b) as fresh:
-                assert exchange(fresh) == b"Bx" and exchange(held) == b"Ax"
-                print("SYSTEMD_HANDOFF=PASS", flush=True)
-                exercise_drain(core, held, fresh, blue_run, prepared.run, started, finished)
-            assert image(xray.pid) == xray_run and generations.available(core)
+            if restart_check == "before":
+                check_rejected_restart(core, applier, prepared, namespace, held, proxy_port, echo_a)
+            else:
+                started = time.monotonic()
+                outcome = generations.finish(core, applier, prepared)
+                finished = time.monotonic()
+                assert outcome.mode == "api", outcome.detail
+                assert image(xray.pid) == xray_run and core.alive()
+                assert processes.read(paths)["active"] == "green"
+                persisted = json.loads(paths.xray_config_file.read_bytes())
+                assert processes.xray_ports(persisted) == {green_port}
+                with connect_proxy(proxy_port, echo_b) as fresh:
+                    assert exchange(fresh) == b"Bx" and exchange(held) == b"Ax"
+                    print("SYSTEMD_HANDOFF=PASS", flush=True)
+                    if restart_check == "after":
+                        check_active_restart(core, prepared, namespace, held, proxy_port, echo_b)
+                    else:
+                        exercise_drain(core, held, fresh, blue_run, prepared.run, started, finished)
+                        assert generations.available(core)
+            assert image(xray.pid) == xray_run
 
     deadline = time.monotonic() + 8
     for name in names.values():
@@ -269,6 +313,7 @@ def main():
     parser.add_argument("root", type=lab_root)
     parser.add_argument("xray", type=Path)
     parser.add_argument("singbox", type=Path)
+    parser.add_argument("--restart-check", choices=("before", "after"))
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error("systemd lab requires delegated root access")
@@ -279,7 +324,7 @@ def main():
     try:
         paths = prepare_tree(args.root, args.singbox, template)
         print("SYSTEMD_LAYOUT=PASS", flush=True)
-        handoff(paths, args.xray.resolve(), namespace)
+        handoff(paths, args.xray.resolve(), namespace, args.restart_check)
     finally:
         shutil.rmtree(args.root)
         print("SYSTEMD_ROOT_CLEAN=PASS", flush=True)

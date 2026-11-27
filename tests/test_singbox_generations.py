@@ -309,7 +309,8 @@ def test_api_failure_restores_old_or_keeps_both_when_uncertain(gateway, failures
         assert w.alive == {p.LEGACY} and not p.state_path(w.paths).exists()
 
 
-def test_crash_after_api_commit_is_finished_on_next_step(gateway, monkeypatch):
+@pytest.mark.parametrize("replacement", [None, (4243, "778")])
+def test_crash_after_api_commit_is_finished_on_next_step(gateway, monkeypatch, replacement):
     w = gateway
     prepared = g.prepare(w.core, w.old, w.xray)
     with monkeypatch.context() as patch:
@@ -317,9 +318,12 @@ def test_crash_after_api_commit_is_finished_on_next_step(gateway, monkeypatch):
         with pytest.raises(OSError):
             g.finish(w.core, w.applier, prepared)
     assert not w.paths.api_dirty_file.exists()
+    if replacement is not None:
+        monkeypatch.setattr(p, "generation_run", lambda slot: replacement)
     g.recover(w.core)
     assert w.core.read() == prepared.config
     assert p.read(w.paths)["active"] == prepared.slot and len(w.alive) == 2
+    assert p.summary(w.paths)["identity_ok"] is (True if replacement is None else None)
 
 
 @pytest.mark.parametrize("removal", ["removed", "present", "unreadable"])
@@ -755,6 +759,19 @@ def test_failed_identity_aborts_candidate_and_marks_checked_generation(gateway, 
     prepared = g.prepare(w.core, w.old, w.xray)
     assert g.finish(w.core, w.applier, prepared).mode == "api"
     assert p.summary(w.paths)["identity_ok"] is True
+    # The slot and PID are unchanged, but the PID now belongs to a different launch.
+    monkeypatch.setattr(p, "generation_run", lambda slot: (prepared.run[0], "999"))
+    assert p.summary(w.paths)["identity_ok"] is None
+
+
+def test_old_identity_record_cannot_confirm_the_current_process(gateway, monkeypatch):
+    w = gateway
+    p.write(w.paths, {"active": "blue", "draining": None, "pending": None,
+                      "identity": {"slot": "blue", "ts": 1}})
+    generation_run = Mock()
+    monkeypatch.setattr(p, "generation_run", generation_run)
+    assert p.summary(w.paths)["identity_ok"] is None
+    generation_run.assert_not_called()
 
 
 def test_changed_generation_during_bridge_check_is_rejected(gateway, monkeypatch):

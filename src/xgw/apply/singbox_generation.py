@@ -380,7 +380,7 @@ def finish(core, applier, prepared):
             _abort_locked(core, prepared)
             return ApplyOutcome("rejected", detail="процесс нового поколения сменился после проверки моста")
         # Оба процесса уже работают; при неопределённом исходе не убивать их.
-        state["pending"]["phase"] = "uncertain"
+        state["pending"].update(phase="uncertain", checked_run=list(prepared.run))
         processes.write(core.paths, state)
         outcome = applier._apply_locked(prepared.xray, restart_now=False, api_only=True,
                                         source=ApplySource.SINGBOX_GENERATION)
@@ -403,7 +403,8 @@ def _promote(core, state, config):
     atomic_write_text(processes.marker_path(core.paths), "managed\n", mode=0o644)
     atomic_write_json(core.paths.singbox_config_file, config)
     os.chown(core.paths.singbox_config_file, 0, core.paths.singbox_config_dir.stat().st_gid)
-    state["identity"] = {"slot": pending["slot"], "ts": time.time()}
+    state["identity"] = {"slot": pending["slot"], "ts": time.time(),
+                         "run": pending.get("checked_run")}
     now = time.time()
     history = [item for item in state.get("history") or []
                if isinstance(item, dict) and now - float(item.get("ts") or 0) < HISTORY_SECONDS]
