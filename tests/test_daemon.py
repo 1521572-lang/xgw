@@ -993,6 +993,29 @@ def test_daemon_reloads_missing_rules(guarded):
     assert capture.actions() == ["up"]  # правила на месте — больше ничего не делает
 
 
+def test_guard_reloads_rules_after_a_conncheck_update(guarded):
+    from xgw.net import conncheck
+
+    daemon, capture = guarded
+    capture.is_loaded = False
+    with daemon._conncheck_lock:
+        daemon._conncheck_generation += 1  # фоновый поиск больше не заменит эту запись
+        daemon._conncheck_found = (
+            {"host": "check.example.org", "port": 80, "ips": ["1.1.1.1"]},
+        )
+    daemon.tick()
+    assert conncheck.read(daemon.paths) == (("1.1.1.1",), 80)
+    assert capture.actions() == ["up"]
+    assert daemon.status()["capture"]["loaded"] is True
+    assert not any("загружены заново" in event for event in daemon.events())
+
+    capture.is_loaded = False  # отдельная потеря правил, когда адрес проверки прежний
+    daemon.tick()
+    assert capture.actions() == ["up", "up"]
+    assert daemon.status()["capture"]["loaded"] is True
+    assert any("загружены заново" in event for event in daemon.events())
+
+
 def test_daemon_names_the_tun_without_an_address(guarded):
     """Интерфейс TUN без адреса (его пересоздал сам Xray, отчёт 0.1.4, G7): демон загружает
     правила заново — это готовит интерфейс — и называет причину, а не «правила пропали»."""

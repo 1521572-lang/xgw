@@ -112,6 +112,22 @@ def _no_nfqws2(monkeypatch):
         monkeypatch.setattr("xgw.nfqws2.find_installation", lambda cfg: None)
 
 
+@pytest.fixture(autouse=True)
+def _no_host_conncheck(monkeypatch):
+    """Проверка связности в тестах читает NetworkManager только через переданный runner."""
+    if PORTABLE:
+        return
+    from xgw.net import conncheck
+
+    host_runner = conncheck.cmd.run
+    target = conncheck.nm_target
+
+    def isolated_target(run=host_runner):
+        return None if run is host_runner else target(run)
+
+    monkeypatch.setattr(conncheck, "nm_target", isolated_target)
+
+
 @pytest.fixture(scope="session")
 def _empty_sys_net(tmp_path_factory) -> Path:
     return tmp_path_factory.mktemp("sys-class-net")
