@@ -1,6 +1,8 @@
-# Следующий шаг · изоляция проверок watchdog от NetworkManager
+# Следующий шаг · бинарники ядер в контексте FreePool R39
 
-Flash на ThinkCentre с Ubuntu 24.04 проверяет `3915490` одним проходом. В ТЗ входят контролируемое воспроизведение семи прежних сбоев, проверка изоляции, полная матрица watchdog и регрессии Xray. [ТЗ изоляции watchdog](WATCHDOG-CONNCHECK-ISOLATION-2026-11-27.md) · [ROADMAP](../plans/ROADMAP.md)
+Flash на ThinkCentre с Ubuntu 24.04 проверяет `afd4a4e` одним проходом. В ТЗ входят одинаковая и изменённая копии обоих бинарников, контекст моста sing-box, чтение состояния штатных служб и регрессии FreePool. [ТЗ R39 по бинарникам](FREEPOOL-R39-CORE-FINGERPRINT-2026-11-27.md) · [ROADMAP](../plans/ROADMAP.md)
+
+На `3915490` семь прежних сбоев воспроизвелись на контроле и исчезли на кандидате. В полной матрице прошли 206 тестов, ещё восемь контрактов подтвердили штатный сценарий обновления conncheck. Все 247 контрактов FreePool и loopback Xray прошли. [Отчёт изоляции watchdog](https://github.com/1521572-lang/xgw/blob/1b7bdc6d3df8b159c6d57118c07ecefd39a50407/docs/reports/2026-11-27T084905Z_watchdog-conncheck-isolation.md)
 
 На `f2cb19e` принята причина закрытия R16 в JSON, CLI и журнале. Прошли 247 контрактов FreePool, четыре проверки статуса и синтаксис панели. На ThinkCentre семь тестов перехвата падали и по отдельности, и в матрице. Локально готовый результат NetworkManager воспроизвёл семь сбоев с теми же строками и значениями. [Отчёт статуса R16](https://github.com/1521572-lang/xgw/blob/7d8378e32b262c36e5969b4fcbc158d4ed22e697/docs/reports/2026-11-27T082829Z_freepool-r16-closure-status.md)
 
