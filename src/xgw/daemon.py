@@ -751,6 +751,7 @@ class Daemon:
         self._pool_pinned = ""
         self._pool_pin_key = 0.0
         self._pool_checked_at = 0.0
+        self._pool_region_valid_until: float | None = None
         self._pool_rebuilt_at = 0.0
         self._pool_names: dict[str, tuple[str, str]] = {}
         self._pool_traffic: dict | None = None
@@ -1056,7 +1057,12 @@ class Daemon:
                 recheck_at = gate_until if gate_until > completed_at else (
                     completed_at + zapret2.START_POLL)
                 deadline = min(deadline, recheck_at)
-                period = deadline - origin
+            pool_until = self._pool_region_valid_until
+            if state is not State.WAN_DOWN and pool_until is not None:
+                remaining = pool_until - self.wall()
+                if remaining > 0:
+                    deadline = min(deadline, completed_at + remaining)
+            period = deadline - origin
             self._loop_progress("sleep", started=started, deadline=deadline,
                                 period=period, step_s=spent)
             self._sleep(stop, changed, max(0.0, deadline - time.monotonic()))
@@ -1341,6 +1347,11 @@ class Daemon:
         if (traffic.pool_active(self.cfg)
                 and traffic.wanted_regions(previous.cfg) != traffic.wanted_regions(self.cfg)):
             self._urgent_rebuild = self._urgent_rebuild or "бесплатный пул: смена региона"
+        ttl_changed = self.cfg.free_pool.geo_ttl_seconds != previous.cfg.free_pool.geo_ttl_seconds
+        if (traffic.pool_active(self.cfg)
+                and (ttl_changed or self.cfg.probe.trace_url != previous.cfg.probe.trace_url)):
+            self._pool_checked_at = 0.0
+            self._pool_region_valid_until = None
         if (previous.cfg.managed.free_pool_pin != self.cfg.managed.free_pool_pin
                 and traffic.pool_active(self.cfg)):
             # Сервер пула выбран вручную в панели — в состав «pool» он должен попасть сразу
@@ -1379,6 +1390,7 @@ class Daemon:
         self._pool_pinned = previous._pool_pinned
         self._pool_pin_key = previous._pool_pin_key
         self._pool_checked_at = previous._pool_checked_at
+        self._pool_region_valid_until = previous._pool_region_valid_until
         self._pool_rebuilt_at = previous._pool_rebuilt_at
         self._pool_names = dict(previous._pool_names)
         self._pool_traffic = previous._pool_traffic
@@ -4070,10 +4082,16 @@ class Daemon:
         self._pool_paths = self._pool_outbound_keys(applied)
         who = "весь дом" if whole else ", ".join(devices)
         now = self.wall()
-        if (devices or whole) and now - self._pool_checked_at >= POOL_CHECK:
-            self._pool_checked_at = now
-            self._pool_due(applied, now)
         pool = builder.applied_pool(applied)
+        tags = {info.tag for info in pool}
+        if devices or whole:
+            until = self._pool_region_valid_until
+            if (tags != self._pool_tags or now - self._pool_checked_at >= POOL_CHECK
+                    or (until is not None and now >= until)):
+                self._pool_checked_at = now
+                self._pool_due(applied, now)
+        else:
+            self._pool_region_valid_until = None
         self._house_mark(whole)
         if not (devices or whole):
             self._pool_pinned, self._pool_traffic, self._pool_boot = "", None, ""
@@ -4084,7 +4102,6 @@ class Daemon:
             return
         # Выбывшие из состава — по самому составу, кто бы его ни пересобрал (_pool_due, запуск
         # демона, смена подписок): отчёт freepool-recovery, дневник отставал от событий.
-        tags = {info.tag for info in pool}
         if self._pool_tags - tags:
             self.diary.count("dropped", len(self._pool_tags - tags))
         self._pool_tags = tags
@@ -4994,14 +5011,17 @@ class Daemon:
         """Допущенные серверы пула против применённого состава «pool»: у устройств закрыто, а
         допущенные есть, или выбранного вручную допущенного сервера нет в составе — сборка не
         чаще POOL_OPEN; сервер выпал из допущенных или есть место для новых — не чаще
-        POOL_REBUILD. Состав выбирает engine.assemble; стоящие в «pool» допущены со старой удачной
-        проверкой до traffic.KEEP (восстановление, М3)."""
+        POOL_REBUILD. Утрата подтверждения региона запрашивает сборку при первом обнаружении.
+        Состав выбирает engine.assemble."""
         members = {info.fingerprint for info in builder.applied_pool(applied)}
+        self._pool_region_valid_until = None
         try:
-            found = traffic.admitted(self.cfg, self.paths, now, members=members)
+            snapshot = traffic.admission_snapshot(self.cfg, self.paths, now, members=members)
         except (OSError, ValueError) as exc:
             self.log.error("бесплатный пул: допущенные серверы не прочитаны: %s", exc)
             return
+        found = snapshot.servers
+        self._pool_region_valid_until = snapshot.region_valid_until
         infos = builder.applied_pool(applied, [item.node for item in found])
         names = {item.node.fingerprint: (item.node.name, item.node.country.upper())
                  for item in found}
@@ -5015,7 +5035,10 @@ class Daemon:
         pin = self.cfg.managed.free_pool_pin
         if pin and pin not in names and self._drop_pool_pin(pin):
             pin = ""
-        if not infos and found:
+        if snapshot.denied_region is not None:
+            reason = "бесплатный пул: " + traffic.ADMISSION_TEXT[snapshot.denied_region]
+            pause = 0.0
+        elif not infos and found:
             reason, pause = "бесплатный пул: состав серверов для устройств", POOL_OPEN
         elif pin in names and pin not in applied_fps:
             reason, pause = "бесплатный пул: выбранный вручную сервер", POOL_OPEN

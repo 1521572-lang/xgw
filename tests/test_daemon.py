@@ -3298,6 +3298,13 @@ def test_watchdog_wakes_at_signed_cdn_gate_end(daemon, monkeypatch):
     assert starts == [0, 6] and sleeps == [4, 2]
 
 
+def test_watchdog_wakes_at_pool_region_deadline(daemon, monkeypatch):
+    monkeypatch.setattr(daemon, "wall", lambda: 1_600 + time.monotonic())
+    daemon._pool_region_valid_until = 1_606
+    starts, sleeps = _scheduled_run(daemon, monkeypatch, State.HEALTHY, [2, 0])
+    assert starts == [0, 6] and sleeps == [4, 20]
+
+
 def test_fresh_health_is_published_before_optional_work_without_faking_new_observation(daemon):
     _started(daemon)
     checkpoints = []

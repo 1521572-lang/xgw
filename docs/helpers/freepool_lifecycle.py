@@ -16,7 +16,7 @@ from pathlib import Path
 from xgw.config import Config
 from xgw.freepool import pool, probe, traffic
 from xgw.freepool.models import Backend, ProviderResult, Status, Variant
-from xgw.generator import diff
+from xgw.generator import builder, diff
 from xgw.paths import Paths
 from xgw.watch import shadow
 from xgw.xraycore.api import ApiClient
@@ -335,8 +335,102 @@ def api_switch(binary, root):
     print("F13_API_SWITCH_ROLLBACK=PASS")
 
 
+def region_route(binary, root):
+    """Применить решение сборщика для новых соединений в отдельном Xray."""
+    proxy_port, api_port = probe._free_port(), probe._free_port()
+    clock = [time.time()]
+    worker = worker_for(root, 0, clock)
+    cfg = worker.cfg
+    cfg.free_pool.mode = "on"
+    cfg.free_pool.geo_ttl_seconds = 10
+    good = probe.Outcome("OK", egress_country="DE")
+
+    def local_outbound(port):
+        return Variant("mahdibland", Backend.XRAY, "fixture", "", "198.51.100.10", port, "tcp",
+                       "fixture", "DE", outbound={
+                           "protocol": "freedom", "settings": {"redirect": f"{LOOPBACK}:{port}"},
+                       })
+
+    def config(current=None):
+        members = {info.fingerprint for info in builder.applied_pool(current)}
+        servers = traffic.admitted(cfg, worker.paths, clock[0], members=members)
+        built = builder.build(cfg, builder.Selection(members=[carrier]), hosts={},
+                              pool=[item.node for item in servers], pool_all=True).config
+        # Сохраняем правила проб пула, чтобы смена состава заменила routing и его override.
+        routes = built["routing"]["rules"]
+        pool_rules = [rule for rule in routes if rule.get("outboundTag", "").startswith("pool-")]
+        return {
+            "log": {"loglevel": "warning"},
+            "api": {"tag": "api", "listen": f"{LOOPBACK}:{api_port}",
+                    "services": ["RoutingService", "HandlerService"]},
+            "inbounds": [{"tag": "fixture-in", "protocol": "http", "listen": LOOPBACK,
+                          "port": proxy_port}],
+            "outbounds": [{"tag": "block", "protocol": "blackhole"}, *(
+                {key: outbound[key] for key in ("tag", "protocol", "settings")}
+                for outbound in built["outbounds"] if outbound["tag"].startswith("pool-")
+            )],
+            "routing": {
+                "rules": pool_rules + routes[-1:],
+                "balancers": [{"tag": item["tag"], "selector": item["selector"]}
+                              for item in built["routing"].get("balancers", [])
+                              if item["tag"] == "pool"],
+            },
+        }
+
+    def apply(api, old, new):
+        plan = diff.diff_configs(old, new).plan
+        assert plan is not None and plan.routing
+        diff.apply_plan(api, plan)
+
+    with (serving(EchoServer(b"A")) as origin_a, serving(EchoServer(b"B")) as origin_b):
+        first, second = local_outbound(origin_a), local_outbound(origin_b)
+        carrier = traffic._node(candidate(origin_a, FIRST_KEY), "DE")
+        publish(worker, [first, second])
+        worker._record(first, good)
+        old = config()
+        with xray_running(binary, root, "region-route", old, api_port) as proc:
+            api = ApiClient(binary, server=f"{LOOPBACK}:{api_port}", timeout=5)
+            api.pin("pool", old["outbounds"][-1]["tag"])
+            with connect_proxy(proxy_port, origin_a) as held:
+                assert exchange(held) == b"Ax"
+                clock[0] += 9
+                worker._record(second, good)
+                clock[0] += 1
+                new = config(old)
+                apply(api, old, new)
+                assert old["outbounds"][-1]["tag"] not in api.list_outbounds()
+                with connect_proxy(proxy_port, origin_a) as fresh:
+                    assert exchange(fresh) == b"Bx"
+                print("R16_ROUTE_ALTERNATIVE=PASS")
+                try:
+                    payload = exchange(held)
+                except TimeoutError:
+                    print("R16_ROUTE_HELD_STREAM=TIMEOUT")
+                except (BrokenPipeError, ConnectionResetError):
+                    print("R16_ROUTE_HELD_STREAM=CLOSED")
+                else:
+                    assert payload in (b"", b"Ax")
+                    print("R16_ROUTE_HELD_STREAM=" + ("RETAINED" if payload else "CLOSED"))
+            clock[0] += 10
+            blocked = config(new)
+            assert blocked["routing"]["rules"][-1]["outboundTag"] == "block"
+            apply(api, new, blocked)
+            with connect_proxy(proxy_port, origin_b) as fresh:
+                assert exchange(fresh) == b""
+            print("R16_ROUTE_CLOSED=PASS")
+
+            worker._record(second, good)
+            restored = config(blocked)
+            apply(api, blocked, restored)
+            with connect_proxy(proxy_port, origin_a) as fresh:
+                assert exchange(fresh) == b"Bx"
+            assert proc.poll() is None
+            print("R16_ROUTE_RECOVERY=PASS")
+
+
 def main():
-    cases = {"rotation": rotation, "certificate": certificate, "api-switch": api_switch}
+    cases = {"rotation": rotation, "certificate": certificate, "api-switch": api_switch,
+             "region-route": region_route}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", choices=cases)
     parser.add_argument("--xray", type=Path, required=True)

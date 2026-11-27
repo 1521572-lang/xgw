@@ -323,6 +323,7 @@ def test_pool_server_chosen_by_hand(paths, tmp_path, monkeypatch):
     paths.xray_config_file.write_text("{}", encoding="utf-8")
     daemon = _daemon(paths)
     daemon.cfg = cfg
+    daemon._pool_tags = {fast, slow}
     cfg.managed.free_pool_pin = ids["slow"]
     daemon._pool_step(applied, {fast: {"alive": True, "delay": 0.1},
                                 slow: {"alive": True, "delay": 0.4}})
@@ -650,6 +651,7 @@ def _daemon(paths):
     daemon._urgent_rebuild = ""
     for name, value in (("_pool_pinned", ""), ("_pool_pin_key", 0.0),
                         ("_pool_checked_at", NOW), ("_pool_rebuilt_at", 0.0),
+                        ("_pool_region_valid_until", None),
                         ("_pool_names", {}), ("_pool_traffic", None),
                         ("_pool_wait_since", 0.0), ("_house_synced_at", None),
                         ("_pool_ids", {}), ("_pool_speed", {}), ("_pool_since", 0.0),
@@ -680,6 +682,71 @@ def _daemon(paths):
     )
     daemon.diary = poolstats.Diary(_Meta(), clock=lambda: daemon.wall())
     return daemon
+
+
+@pytest.mark.parametrize("alternative", [True, False])
+def test_pool_region_deadline_bypasses_composition_cooldown(paths, monkeypatch, alternative):
+    ids = _pool(paths)
+    cfg = _cfg("on")
+    variant = ids["fast"]
+    tag = f"pool-de-{variant[:8]}"
+    deadline = NOW + 10
+    store = PoolStore(paths)
+    records = {key: store.candidates()[key] for key in (variant, ids["ok"])}
+    records[variant]["geo_checked_at"] = deadline - cfg.free_pool.geo_ttl_seconds
+    if not alternative:
+        del records[ids["ok"]]
+    store.save_candidates(records)
+    cfg.managed.free_pool_pin = variant
+    managed.set_free_pool_pin(managed.path_for(paths.config_file), variant)
+    daemon = _daemon(paths)
+    daemon.cfg = cfg
+    clock = [NOW]
+    daemon.wall = lambda: clock[0]
+    daemon._pool_rebuilt_at = NOW
+    daemon._pool_tags = {tag}
+    applied = {"outbounds": [{"tag": tag}]}
+    alive = {tag: {"alive": True, "delay": 0.1}}
+    daemon._pool_due(applied, NOW)
+    assert daemon._pool_region_valid_until == deadline and not daemon._urgent_rebuild
+
+    clock[0] = deadline - 1
+    daemon._pool_step(applied, alive)
+    assert not daemon._urgent_rebuild
+    clock[0] = deadline
+    daemon._pool_step(applied, alive)
+    assert daemon._pool_region_valid_until is None
+    assert daemon._urgent_rebuild == "бесплатный пул: срок подтверждения страны выхода истёк"
+    assert managed.load(managed.path_for(paths.config_file))[0]["free_pool_pin"] == variant
+
+    monkeypatch.setattr(engine, "time", SimpleNamespace(
+        time=lambda: clock[0], monotonic=time.monotonic))
+    raws, _meta, _warnings = parse_links_text(SUBSCRIPTION, "main")
+    inventory = engine.Inventory([raw_to_node(raw, "main") for raw in raws])
+    rebuilt = engine.assemble(cfg, paths, inventory, mark=None, logger=LOG, xray_bin=None,
+                              check=False).result
+    assert all(info.fingerprint != variant for info in rebuilt.pool)
+    last = rebuilt.config["routing"]["rules"][-1]
+    if alternative:
+        assert [info.fingerprint for info in rebuilt.pool] == [ids["ok"]]
+        assert last["balancerTag"] == "pool"
+    else:
+        assert not rebuilt.pool and last["outboundTag"] == "block"
+
+
+def test_pool_detects_conflicting_country_during_composition_cooldown(paths):
+    ids = _pool(paths)
+    daemon = _daemon(paths)
+    store = daemon.freepool.store
+    records = store.candidates()
+    records[ids["fast"]]["geo_conflict"] = True
+    store.save_candidates(records)
+    daemon._pool_rebuilt_at = NOW
+    # Чужой вариант с противоречием не вызывает срочную пересборку.
+    daemon._pool_due({"outbounds": [{"tag": f"pool-de-{ids['ok'][:8]}"}]}, NOW)
+    assert not daemon._urgent_rebuild
+    daemon._pool_due({"outbounds": [{"tag": f"pool-de-{ids['fast'][:8]}"}]}, NOW)
+    assert "противоречивые сведения" in daemon._urgent_rebuild
 
 
 def test_daemon_pins_a_live_pool_server_without_jumping(paths):

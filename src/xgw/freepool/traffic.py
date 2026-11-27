@@ -119,6 +119,18 @@ class Admission(StrEnum):
     REGION = "outside_region"
 
 
+@dataclass
+class AdmissionSnapshot:
+    servers: list[TrafficServer]
+    region_valid_until: float | None = None
+    denied_region: Admission | None = None
+
+
+REGIONAL_REFUSALS = frozenset({
+    Admission.EGRESS, Admission.EGRESS_EXPIRED, Admission.EGRESS_CONFLICT, Admission.REGION,
+})
+
+
 def country_code(value: object) -> str:
     country = str(value or "").strip().upper()
     return country if len(country) == 2 and country.isascii() and country.isalpha() else ""
@@ -165,8 +177,8 @@ def credentials_match(variant: Variant, record: dict) -> bool:
 
 
 def _admission(
-    cfg: Config, variant: Variant, record: object, now: float, wanted: list[str], limit: float,
-    *, catalog_allowed: bool,
+    cfg: Config, variant: Variant, record: object, now: float, wanted: list[str],
+    *, catalog_fresh: bool, member: bool = False,
 ) -> Admission:
     if variant.credentials_expired(now):
         return Admission.CREDENTIAL_EXPIRED
@@ -189,6 +201,7 @@ def _admission(
         return Admission.CHECK_FAILED
     if not credentials_match(variant, record):
         return Admission.CREDENTIAL_RECHECK
+    limit = KEEP if member and catalog_fresh else FRESH
     if now - checked_at > limit:
         return Admission.STALE
     country, missing = egress_evidence(cfg, record, now)
@@ -196,7 +209,7 @@ def _admission(
         return missing
     if not any(regions.allowed(country, region) for region in wanted):
         return Admission.REGION
-    if not catalog_allowed:
+    if not (catalog_fresh or (member and cfg.free_pool.retain_active_on_catalog_stale)):
         return Admission.CATALOG_STALE
     return Admission.ELIGIBLE
 
@@ -224,12 +237,12 @@ def refusal(cfg: Config, variant: Variant, record: object, now: float, *,
             catalog_fresh: bool, member: bool = False) -> str:
     """Причина отказа. При старом каталоге даже участнику нужна свежая проверка."""
     wanted = wanted_regions(cfg)
-    limit = KEEP if member and catalog_fresh else FRESH
-    catalog_allowed = catalog_fresh or (member and cfg.free_pool.retain_active_on_catalog_stale)
-    outcome = _admission(cfg, variant, record, now, wanted, limit, catalog_allowed=catalog_allowed)
+    outcome = _admission(cfg, variant, record, now, wanted,
+                         catalog_fresh=catalog_fresh, member=member)
     if outcome == Admission.ELIGIBLE:
         return ""
     if outcome == Admission.STALE:
+        limit = KEEP if member and catalog_fresh else FRESH
         return f"проверка старше {int(limit // 3600)} ч — ждёт новой"
     if outcome == Admission.REGION:
         country, _ = egress_evidence(cfg, record, now)
@@ -294,7 +307,7 @@ def candidate_report(
                 outcome = Admission.POOL_OFF
             else:
                 outcome = _admission(
-                    cfg, variant, record, now, wanted, FRESH, catalog_allowed=fresh,
+                    cfg, variant, record, now, wanted, catalog_fresh=fresh,
                 )
             totals[outcome] += 1
             if explain:
@@ -355,11 +368,18 @@ def admitted(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None =
     id серверов, уже стоящих в балансировщике «pool» (builder.applied_pool без узлов): их
     проверка годна KEEP при свежем каталоге. При устаревшем каталоге добавление запрещено.
     Сохранение применённых выходов требует свежей проверки и включённой политики."""
+    return admission_snapshot(cfg, paths, now, store=store, members=members).servers
+
+
+def admission_snapshot(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None = None,
+                       members: Collection[str] = ()) -> AdmissionSnapshot:
+    """Допуск и ближайший срок страны действующего выхода из одного снимка проверок."""
+    snapshot = AdmissionSnapshot([])
     if cfg.free_pool.mode == "off":
-        return []
+        return snapshot
     store = store or PoolStore(paths)
     records = store.candidates()
-    found: list[TrafficServer] = []
+    wanted = wanted_regions(cfg)
     seen: set[str] = set()
     for provider in cfg.free_pool.providers:
         for variant, fresh in store.catalog(provider, now):
@@ -368,19 +388,28 @@ def admitted(cfg: Config, paths: Paths, now: float, *, store: PoolStore | None =
             key = variant.variant_id
             record = records.get(key)
             member = any(key.startswith(prefix) for prefix in members)
-            if key in seen or refusal(
-                cfg, variant, record, now, catalog_fresh=fresh, member=member,
-            ):
+            if key in seen:
+                continue
+            outcome = _admission(cfg, variant, record, now, wanted,
+                                 catalog_fresh=fresh, member=member)
+            if (member and outcome in REGIONAL_REFUSALS
+                    and (snapshot.denied_region is None or outcome == Admission.EGRESS_EXPIRED)):
+                snapshot.denied_region = outcome
+            if outcome != Admission.ELIGIBLE:
                 continue
             assert isinstance(record, dict)
+            if member:
+                until = geo_checked_at(record) + cfg.free_pool.geo_ttl_seconds
+                if snapshot.region_valid_until is None or until < snapshot.region_valid_until:
+                    snapshot.region_valid_until = until
             verdict = str(record.get("verdict") or "")
             country = country_code(record.get("egress_country"))
             seconds = float(record.get("seconds") or 0)
             speed = float(record.get("bytes") or 0) / seconds if seconds > 0 else 0.0
             seen.add(key)
-            found.append(TrafficServer(_node(variant, country), variant, verdict, speed))
-    found.sort(key=lambda item: (item.verdict != "OK", -item.speed))
-    return found
+            snapshot.servers.append(TrafficServer(_node(variant, country), variant, verdict, speed))
+    snapshot.servers.sort(key=lambda item: (item.verdict != "OK", -item.speed))
+    return snapshot
 
 
 def pin_gone(cfg: Config, paths: Paths, pin: str, *,
