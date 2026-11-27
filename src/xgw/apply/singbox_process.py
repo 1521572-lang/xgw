@@ -279,7 +279,7 @@ def summary(paths):
     until = _drain_deadline(old) if old else None
     return {
         "active": state["active"], "draining": old["slot"] if old else None,
-        "drain_left_s": max(0, round(until - now)) if until is not None else 0,
+        "drain_left_s": math.ceil(max(0, until - now)) if until is not None else 0,
         "drain_phase": drain_phase(paths, old, now=now),
         "pending": state["pending"]["phase"] if state["pending"] else None,
         "resume_managed": resume_requested(state),

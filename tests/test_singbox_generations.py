@@ -629,6 +629,9 @@ def test_drain_summary_preserves_countdown_and_exposes_blocker(gateway, monkeypa
     monkeypatch.setattr(p.time, "monotonic", lambda: 10)
     assert p.summary(w.paths)["drain_left_s"] == 10
     assert p.summary(w.paths)["drain_phase"] == "grace_period"
+    monkeypatch.setattr(p.time, "monotonic", lambda: 19.75)
+    last_second = p.summary(w.paths)
+    assert last_second["drain_left_s"] == 1 and last_second["drain_phase"] == "grace_period"
     monkeypatch.setattr(p.time, "monotonic", lambda: 20)
     blocked = p.summary(w.paths)
     assert blocked["draining"] == "legacy" and blocked["drain_left_s"] == 0

@@ -4,6 +4,7 @@ import argparse
 import http.server
 import json
 import socket
+import time
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -41,10 +42,66 @@ def sockets(service, port):
     return bridge_sockets((pid, image(pid)), port)
 
 
-def handoff(root, xray_binary, singbox_binary):
+def assert_closed(client):
+    try:
+        assert exchange(client) == b""
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+
+
+def wait_for_drain(w, held, fresh, switch_window, label):
+    """Wait for the original monotonic deadline and use the watchdog's recovery path."""
+    state = processes.read(w.paths)
+    old = state["draining"]
+    slot, active = old["slot"], state["active"]
+    port, = old["ports"]
+    previous_run = processes.generation_run(slot)
+    active_run = processes.generation_run(active)
+    assert previous_run is not None and active_run is not None
+    pid = previous_run[0]
+    proc = (pid, image(pid))
+    original_sockets = bridge_sockets(proc, port)
+    assert original_sockets
+    assert processes.DRAIN_SECONDS == 300
+    deadline = old["until"]
+    started, finished = switch_window
+    assert started + 300 <= deadline <= finished + 300
+    assert not generations.available(w.core)
+
+    checks = 0
+    while time.monotonic() < deadline - 0.5:
+        generations.recover(w.core)
+        assert processes.read(w.paths)["draining"] == old
+        assert processes.generation_run(slot) == previous_run
+        assert exchange(held) == exchange(fresh) == b"Tx"
+        assert original_sockets <= bridge_sockets(proc, port)
+        checks += 1
+        time.sleep(min(15, max(0, deadline - 0.4 - time.monotonic())))
+
+    final = processes.summary(w.paths)
+    assert final["drain_phase"] == "grace_period" and final["drain_left_s"] == 1
+    assert processes.generation_run(slot) == previous_run
+    print(f"{label}_GRACE=PASS samples={checks} last_second=1", flush=True)
+
+    time.sleep(max(0, deadline - time.monotonic()))
+    # A sleep can return exactly at the boundary. Keep recovery bounded if cleanup is delayed.
+    cleanup_limit = deadline + 10
+    while True:
+        generations.recover(w.core)
+        if processes.read(w.paths)["draining"] is None:
+            break
+        assert time.monotonic() < cleanup_limit, "cleanup did not complete by the limit"
+        time.sleep(0.1)
+    assert processes.generation_run(slot) is None
+    assert processes.generation_run(active) == active_run and exchange(fresh) == b"Tx"
+    assert_closed(held)
+    print(f"{label}_CLEANUP=PASS deadline_s=300 old_flow=CLOSED", flush=True)
+
+
+def handoff(root, xray_binary, singbox_binary, *, full_drain=False):
     real_run = processes.generation_run
     real_bridge_check = generations.bridge_check
-    old_port, next_port, proxy_port, api_port = ports(4)
+    old_port, next_port, return_port, proxy_port, api_port = ports(5)
     with ExitStack() as stack:
         patch = stack.enter_context(pytest.MonkeyPatch.context())
         w = gateway.__wrapped__(root, patch)
@@ -124,7 +181,9 @@ def handoff(root, xray_binary, singbox_binary):
             assert prepared.slot == "green" and real_run("green") == prepared.run
             assert processes.xray_ports(json.loads(w.paths.xray_config_file.read_bytes())) == {old_port}
             assert exchange(held) == b"Tx"
+            started = time.monotonic()
             outcome = generations.finish(w.core, w.applier, prepared)
+            finished = time.monotonic()
             assert outcome.mode == "api", outcome.detail
             assert image(xray.pid) == xray_run and real_run("blue") == old_run
             assert real_run("green") == prepared.run
@@ -142,6 +201,36 @@ def handoff(root, xray_binary, singbox_binary):
             with connect_proxy(proxy_port, echo_port) as fresh:
                 assert exchange(fresh) == b"Tx" and sockets(services["green"], green_port)
                 print("HANDOFF_GREEN_PATH=PASS", flush=True)
+                if full_drain:
+                    wait_for_drain(w, held, fresh, (started, finished), "BLUE_DRAIN")
+                    assert image(xray.pid) == xray_run and generations.available(w.core)
+
+                    green_sockets = sockets(services["green"], green_port)
+                    w.core.cfg.core.port_base = return_port
+                    returned = generations.prepare(w.core, prepared.config, prepared.xray)
+                    assert returned.slot == "blue" and real_run("blue") != old_run
+                    started = time.monotonic()
+                    outcome = generations.finish(w.core, w.applier, returned)
+                    finished = time.monotonic()
+                    assert outcome.mode == "api", outcome.detail
+                    assert image(xray.pid) == xray_run and real_run("blue") == returned.run
+                    assert processes.xray_ports(returned.xray) == {return_port}
+                    reverse = w.core.bridge_measurement_contexts()
+                    assert set(reverse) == {(return_port, "d")}
+                    fingerprint, key = reverse[return_port, "d"]
+                    assert fingerprint == blue_context[0] == green_context[0]
+                    assert key not in {blue_context[1], green_context[1]}
+
+                    with connect_proxy(proxy_port, echo_port) as new_blue:
+                        assert exchange(new_blue) == b"Tx" and sockets(services["blue"], return_port)
+                        assert exchange(fresh) == b"Tx"
+                        assert green_sockets and green_sockets <= sockets(services["green"], green_port)
+                        print("RETURN_BLUE_PATH=PASS", flush=True)
+                        wait_for_drain(w, fresh, new_blue, (started, finished), "GREEN_DRAIN")
+                    assert image(xray.pid) == xray_run and generations.available(w.core)
+                    print("FULL_DRAIN=PASS", flush=True)
+                    return
+
                 try:
                     kept = exchange(held)
                 except TimeoutError:
@@ -179,9 +268,10 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("xray", type=Path)
     parser.add_argument("singbox", type=Path)
+    parser.add_argument("--full-drain", action="store_true")
     args = parser.parse_args()
     args.root.mkdir(mode=0o700)
-    handoff(args.root, args.xray, args.singbox)
+    handoff(args.root, args.xray, args.singbox, full_drain=args.full_drain)
 
 
 if __name__ == "__main__":
