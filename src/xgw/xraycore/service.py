@@ -12,6 +12,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import signal
 import stat
 import subprocess
@@ -29,6 +30,10 @@ from .api import applied_listen, listen_path_error
 
 MAX_LOG_BYTES = 2 * 1024 * 1024
 MAX_FINGERPRINT_BYTES = 200 * 1024 * 1024
+_EXEC_START = re.compile(
+    r"\{ path=(?P<path>/.*?) ; argv\[\]=.* ; pid=(?P<pid>[0-9]+)"
+    r" ; code=[^;]+ ; status=[^;]+ \}"
+)
 
 
 class XrayServiceError(Exception):
@@ -39,6 +44,7 @@ class XrayServiceError(Exception):
 class RuntimeIdentity:
     generation: str
     pid: int
+    executable: Path | None = None
 
 
 def _checked_listen(config_path: str) -> str:
@@ -120,6 +126,8 @@ def measurement_generation(service: XrayService, installed: Path | None) -> str 
     if isinstance(service, XrayService):
         runtime = service.measurement_runtime()
         generation = runtime.generation if runtime else None
+        if isinstance(service, SystemdXrayService):
+            installed = runtime.executable if runtime else None
     else:
         generation = service.runtime_generation()
     if generation is None or installed is None:
@@ -182,9 +190,11 @@ class SystemdXrayService(XrayService):
         # systemd подтверждает запуск службы без чтения /proc/PID/exe другого UID.
         try:
             output = self._systemctl(
-                "show", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID", timeout=1,
+                "show", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID",
+                "-p", "ExecStart", "-p", "RootDirectory", "-p", "RootImage", timeout=1,
             )
-            fields = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+            rows = [line.split("=", 1) for line in output.splitlines() if "=" in line]
+            fields = dict(rows)
             pid = int(fields.get("MainPID", "0"))
             invocation = UUID(fields.get("InvocationID", ""))
         except (XrayServiceError, ValueError):
@@ -192,7 +202,15 @@ class SystemdXrayService(XrayService):
         if fields.get("ActiveState") != "active" or pid <= 0 or not invocation.int:
             return None
         generation = hashlib.sha256(f"{invocation.hex}:{pid}".encode()).hexdigest()
-        return RuntimeIdentity(generation, pid)
+        starts = [value for name, value in rows if name == "ExecStart"]
+        executable = None
+        host_root = fields.get("RootDirectory") in (None, "", "/") and not fields.get("RootImage")
+        if host_root and len(starts) == 1 and starts[0].count(" ; argv[]=") == 1:
+            entry = _EXEC_START.fullmatch(starts[0])
+            # После daemon-reload новое описание может ещё не принадлежать живому запуску.
+            if entry and entry["pid"] == str(pid) and "\0" not in entry["path"]:
+                executable = Path(entry["path"])
+        return RuntimeIdentity(generation, pid, executable)
 
     def restart_pending(self) -> bool:
         """systemd ждёт RestartSec, чтобы поднять упавший Xray сам. `systemctl start` в это

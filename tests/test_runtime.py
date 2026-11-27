@@ -63,7 +63,8 @@ def test_systemd_runtime_generation_reads_one_active_invocation(monkeypatch):
     fields = {"ActiveState": "active", "MainPID": "20", "InvocationID": "a" * 32}
 
     def show(*args, timeout):
-        assert args == ("show", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID")
+        assert args == ("show", "-p", "ActiveState", "-p", "MainPID", "-p", "InvocationID",
+                        "-p", "ExecStart", "-p", "RootDirectory", "-p", "RootImage")
         assert timeout <= 1
         return "\n".join(f"{key}={value}" for key, value in fields.items())
 
@@ -92,7 +93,8 @@ def test_systemd_runtime_generation_reads_one_active_invocation(monkeypatch):
 
 def test_measurement_generation_uses_binary_content_and_invocation(tmp_path, monkeypatch):
     service = SystemdXrayService()
-    runtime = service_module.RuntimeIdentity("same-start", 20)
+    binary = tmp_path / "xray"
+    runtime = service_module.RuntimeIdentity("same-start", 20, binary)
     monkeypatch.setattr(service, "measurement_runtime", lambda: runtime)
     fingerprint = service_module._binary_fingerprint
 
@@ -102,7 +104,6 @@ def test_measurement_generation_uses_binary_content_and_invocation(tmp_path, mon
         return fingerprint(path)
 
     monkeypatch.setattr(service_module, "_binary_fingerprint", no_exe_access)
-    binary = tmp_path / "xray"
     binary.write_bytes(b"kernel-one")
     key = service_module.measurement_generation(service, binary)
     assert key and service_module.measurement_generation(service, binary) == key
@@ -114,7 +115,7 @@ def test_measurement_generation_uses_binary_content_and_invocation(tmp_path, mon
     binary.write_bytes(b"kernel-two")
     updated = service_module.measurement_generation(service, binary)
     assert updated and updated != key
-    runtime = service_module.RuntimeIdentity("next-start", 20)
+    runtime = service_module.RuntimeIdentity("next-start", 20, binary)
     assert service_module.measurement_generation(service, binary) != updated
 
     binary.unlink()
@@ -125,8 +126,8 @@ def test_measurement_generation_uses_binary_content_and_invocation(tmp_path, mon
 
 def test_systemd_measurement_distinguishes_loaded_bytes_and_rejects_a_race(tmp_path, monkeypatch):
     service = SystemdXrayService()
-    runtime = service_module.RuntimeIdentity("same-start", 20)
     binary = tmp_path / "xray"
+    runtime = service_module.RuntimeIdentity("same-start", 20, binary)
     binary.write_bytes(b"installed")
     loaded = tmp_path / "loaded"
     loaded.write_bytes(b"image-v1")
@@ -143,10 +144,64 @@ def test_systemd_measurement_distinguishes_loaded_bytes_and_rejects_a_race(tmp_p
     updated = service_module.measurement_generation(service, binary)
     assert updated and updated != initial
 
-    changed = service_module.RuntimeIdentity("next-start", 21)
+    changed = service_module.RuntimeIdentity("next-start", 21, binary)
     snapshots = iter((runtime, changed))
     monkeypatch.setattr(service, "measurement_runtime", lambda: next(snapshots))
     assert service_module.measurement_generation(service, binary) is None
+
+
+def test_systemd_measurement_reads_the_path_of_the_running_exec_start(tmp_path, monkeypatch):
+    service = SystemdXrayService()
+    stock = tmp_path / "stock-xray"
+    stock.write_bytes(b"stock")
+    alternate = tmp_path / "custom core"
+    alternate.write_bytes(b"alternate")
+    another = tmp_path / "other core"
+    current = [alternate]
+    exec_pid = [20]
+    extra = []
+
+    def show(*args, timeout):
+        start = (f"ExecStart={{ path={current[0]} ; argv[]=xray ; ignore_errors=no"
+                 f" ; start_time=[timestamp] ; stop_time=[n/a] ; pid={exec_pid[0]}"
+                 " ; code=(null) ; status=0/0 }")
+        return "\n".join(("ActiveState=active", "MainPID=20", "InvocationID=" + "a" * 32,
+                          start, *(start if row == "duplicate" else row for row in extra)))
+
+    fingerprint_core = service_module._binary_fingerprint
+
+    def installed_only(path):
+        if path == Path("/proc/20/exe"):
+            raise PermissionError
+        return fingerprint_core(path)
+
+    monkeypatch.setattr(service, "_systemctl", show)
+    monkeypatch.setattr(service_module, "_binary_fingerprint", installed_only)
+    assert service.measurement_runtime().executable == alternate
+    key = service_module.measurement_generation(service, stock)
+    assert key
+    stock.write_bytes(b"stock-changed")
+    assert service_module.measurement_generation(service, stock) == key
+    alternate.write_bytes(b"alternate-changed")
+    assert service_module.measurement_generation(service, stock) != key
+
+    another.write_bytes(alternate.read_bytes())
+    snapshot = service.measurement_runtime
+    identities = iter((snapshot(), service_module.RuntimeIdentity(
+        service.runtime_generation(), 20, another,
+    )))
+    with monkeypatch.context() as fake:
+        fake.setattr(service, "measurement_runtime", lambda: next(identities))
+        assert service_module.measurement_generation(service, stock) is None
+
+    exec_pid[0] = 0
+    assert service.measurement_runtime().executable is None
+    assert service_module.measurement_generation(service, stock) is None
+    exec_pid[0] = 20
+    for invalid in ("RootImage=/core.raw", "RootDirectory=/different-root", "duplicate"):
+        extra[:] = [invalid]
+        assert service.measurement_runtime().executable is None
+        assert service_module.measurement_generation(service, stock) is None
 
 
 @pytest.fixture()

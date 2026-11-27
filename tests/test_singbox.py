@@ -319,7 +319,12 @@ def test_bridge_measurement_context_requires_active_slot_and_matching_configs(
     installed.write_bytes(b"fixture-one")
     loaded = core.paths.run / "loaded-singbox"
     loaded.write_bytes(b"fixture-one")
-    fields = {"ActiveState": "active", "MainPID": "20", "InvocationID": "a" * 32}
+    fields = {
+        "ActiveState": "active", "MainPID": "20", "InvocationID": "a" * 32,
+        "ExecStart": (f"{{ path={installed} ; argv[]=sing-box ; ignore_errors=no"
+                      " ; start_time=[timestamp] ; stop_time=[n/a] ; pid=20"
+                      " ; code=(null) ; status=0/0 }"),
+    }
 
     def show(*args, timeout):
         assert args[:1] == ("show",) and timeout <= 1
