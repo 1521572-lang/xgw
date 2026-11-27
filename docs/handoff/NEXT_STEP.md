@@ -1,6 +1,8 @@
-# Следующий шаг · путь запущенного ядра из systemd ExecStart
+# Следующий шаг · штатный ExecStart при pid=0
 
-Flash на ThinkCentre с Ubuntu 24.04 проверяет `8708e51`. Один проход включает нестандартный путь временной пользовательской службы Xray, штатные ключи активных ядер и регрессии R39/R16. [ТЗ ExecStart](FREEPOOL-R39-SYSTEMD-EXECSTART-2026-11-27.md) · [ROADMAP](../plans/ROADMAP.md)
+Flash на ThinkCentre с Ubuntu 24.04 проверяет `d546299`. Один проход включает восстановление ключа штатного Xray по живому MainPID, отклонение изменённого ExecStart, активный слот sing-box и регрессии R39/R16. [ТЗ повторной проверки ExecStart](FREEPOOL-R39-EXECSTART-RELOAD-2026-11-27.md) · [ROADMAP](../plans/ROADMAP.md)
+
+На `8708e51` прошли 234 проверки R39, 250 регрессий R16, 21 проверка подписок и 20 проверок watchdog. Путь с пробелом и штатный слот sing-box `blue` приняты. Ключ штатного Xray не получен, поскольку ExecStart содержит `pid=0` при живом MainPID. Все три прогона R16 прошли, в одном закрытие пришло как TCP reset. Состояния пяти юнитов совпали. [Отчёт ExecStart](https://github.com/1521572-lang/xgw/blob/2d5088688ba76a47c3dfde8b1fc10048396f7c3c/docs/reports/2026-11-27T110800Z_freepool-r39-systemd-execstart.md)
 
 На `b198caf` прошли 233 контракта R39, 250 регрессий R16, 21 проверка подписок и 20 проверок watchdog. Оба контракта моста исправлены, ключ штатного слота `blue` стабилен. Штатные Xray и sing-box используют `INSTALLED_ONLY`. Три прогона R16 подтвердили переход, закрытие через EOF и восстановление. Состояния пяти юнитов до и после совпали. [Отчёт повтора моста и R16](https://github.com/1521572-lang/xgw/blob/fc636f40c8173c747410f6cf8ff476a70e3c3b0f/docs/reports/2026-11-27T104555Z_freepool-r39-bridge-recheck.md)
 
