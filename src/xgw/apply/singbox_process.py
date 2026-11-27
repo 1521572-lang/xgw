@@ -186,12 +186,19 @@ def xray_ports(config):
     }
 
 
+def _drain_deadline(old):
+    until = old.get("until")
+    if type(until) not in (int, float) or isinstance(until, float) and not math.isfinite(until):
+        return None
+    return until
+
+
 def drain_phase(paths, old, *, now):
     """Read the persisted prerequisites for reaping the previous generation."""
     if old is None:
         return "none"
-    until = old.get("until")
-    if type(until) not in (int, float) or isinstance(until, float) and not math.isfinite(until):
+    until = _drain_deadline(old)
+    if until is None:
         return "deadline_unknown"
     if now < until:
         return "grace_period"
@@ -255,9 +262,12 @@ def _history(state):
 def summary(paths):
     state = read(paths)
     old = state["draining"]
+    now = time.monotonic()
+    until = _drain_deadline(old) if old else None
     return {
         "active": state["active"], "draining": old["slot"] if old else None,
-        "drain_left_s": max(0, round(old["until"] - time.monotonic())) if old else 0,
+        "drain_left_s": max(0, round(until - now)) if until is not None else 0,
+        "drain_phase": drain_phase(paths, old, now=now),
         "pending": state["pending"]["phase"] if state["pending"] else None,
         "resume_managed": resume_requested(state),
         "process_limit": 2,

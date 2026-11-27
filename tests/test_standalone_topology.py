@@ -53,3 +53,43 @@ def test_managed_observation_reports_the_previous_slot_and_drain_phase(tmp_path,
     assert row["draining"] and row["drain_slot"] == "legacy" and row["drain_phase"] == "api_dirty"
     assert not standalone_topology.ready("stable", row)
     assert processes.read(paths) == state
+
+
+@pytest.mark.parametrize("clears_at_deadline", [True, False])
+def test_stable_takes_final_sample_at_the_deadline(tmp_path, monkeypatch, capsys, clears_at_deadline):
+    paths = Paths(tmp_path)
+    paths.run.mkdir(parents=True)
+    processes.marker_path(paths).touch()
+    state = {"active": "blue", "pending": None, "draining": {
+        "slot": "legacy", "ports": [22001], "until": 4,
+    }}
+    processes.write(paths, state)
+    clock = 0
+    samples = []
+
+    def sleep(seconds):
+        nonlocal clock
+        clock += seconds
+        if clears_at_deadline and clock >= 5:
+            processes.write(paths, state | {"draining": None})
+
+    def list_units(*args, **kwargs):
+        samples.append(clock)
+        blue = "xgw-singbox-blue.service loaded active running\n"
+        if clears_at_deadline and clock >= 5:
+            return blue
+        return blue + "xgw-singbox.service loaded active running\n"
+
+    monkeypatch.setattr(standalone_topology, "Paths", lambda root: paths)
+    monkeypatch.setattr(standalone_topology.time, "monotonic", lambda: clock)
+    monkeypatch.setattr(standalone_topology.time, "sleep", sleep)
+    monkeypatch.setattr(standalone_topology.subprocess, "check_output", list_units)
+    monkeypatch.setattr(sys, "argv", ["standalone_topology", "stable", "5"])
+    if clears_at_deadline:
+        assert standalone_topology.main() == 0
+    else:
+        with pytest.raises(SystemExit, match="topology_not_confirmed"):
+            standalone_topology.main()
+    assert samples == [0, 2, 4, 5]
+    row = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert row["draining"] is not clears_at_deadline

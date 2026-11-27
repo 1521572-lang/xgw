@@ -10,6 +10,7 @@ from xgw.apply import singbox_process as processes
 from xgw.paths import Paths
 
 STOPPED = ("inactive", "failed")
+POLL_SECONDS = 2
 
 
 def project(state, marker, units):
@@ -57,7 +58,7 @@ def main():
     paths = Paths(Path("/"))
     deadline = time.monotonic() + args.seconds
     last = None
-    while time.monotonic() < deadline:
+    while True:
         listing = subprocess.check_output(
             ["systemctl", "list-units", "--type=service", "--all", "--plain", "--no-legend",
              "--no-pager", "xgw-singbox*.service"], timeout=8, text=True,
@@ -73,7 +74,11 @@ def main():
             last = sample
         if ready(args.wanted, sample):
             return 0
-        time.sleep(2)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        # Read once more at the deadline, even if the remaining window is shorter than a poll.
+        time.sleep(min(POLL_SECONDS, remaining))
     raise SystemExit("topology_not_confirmed")
 
 

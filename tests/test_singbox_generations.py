@@ -618,6 +618,22 @@ def test_reap_keeps_previous_service_until_drain_prerequisites_are_confirmed(gat
     assert w.alive == {p.unit("blue")}
 
 
+def test_drain_summary_preserves_countdown_and_exposes_blocker(gateway, monkeypatch):
+    w = gateway
+    old = {"slot": "legacy", "until": 20, "ports": [22001]}
+    state = {"active": "blue", "draining": old, "pending": None}
+    p.write(w.paths, state)
+    monkeypatch.setattr(p.time, "monotonic", lambda: 10)
+    assert p.summary(w.paths)["drain_left_s"] == 10
+    assert p.summary(w.paths)["drain_phase"] == "grace_period"
+    monkeypatch.setattr(p.time, "monotonic", lambda: 20)
+    blocked = p.summary(w.paths)
+    assert blocked["draining"] == "legacy" and blocked["drain_left_s"] == 0
+    assert blocked["drain_phase"] == "old_bridge_referenced"
+    p.write(w.paths, state | {"draining": old | {"until": "invalid"}})
+    assert p.summary(w.paths)["drain_phase"] == "deadline_unknown"
+
+
 def test_marker_precedes_canonical_config_during_promotion(gateway, monkeypatch):
     w = gateway
     prepared = g.prepare(w.core, w.old, w.xray)

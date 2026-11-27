@@ -1039,6 +1039,10 @@ def test_status_has_a_line_about_the_second_core():
     assert "НЕ ОТВЕЧАЕТ — демон" in status.render_singbox({**base, "alive": False})
     assert "переведены на него" in status.render_singbox({**base, "failed": True})
     assert "серверов для него пока нет" in status.render_singbox({**base, "expected": False})
+    base["generations"] = {"draining": "legacy", "drain_left_s": 17}
+    assert "прежнее поколение завершает соединения (17 с)" in status.render_singbox(base)
+    base["generations"].update(drain_phase="api_dirty", drain_left_s=0)
+    assert "прежнее поколение ожидает восстановления API Xray" in status.render_singbox(base)
 
 
 def test_a_profile_trial_is_decided_by_the_whole_probe_file(monkeypatch):

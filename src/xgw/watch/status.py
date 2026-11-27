@@ -1065,7 +1065,17 @@ def render_singbox(info: dict, *, pending: bool = False) -> str:
         text += "; новый конфиг ждёт окна перезапуска (перечитывание рвёт соединения через него)"
     generations = info.get("generations") or {}
     if generations.get("draining"):
-        text += f"; прежнее поколение завершает соединения ({generations.get('drain_left_s', 0)} с)"
+        reason = {
+            "deadline_unknown": "завершает соединения, срок неизвестен",
+            "api_dirty": "ожидает восстановления API Xray",
+            "old_ports_unknown": "сохраняется, порты моста неизвестны",
+            "config_unavailable": "ожидает читаемого конфига Xray",
+            "old_bridge_referenced": "ещё используется согласно конфигу Xray",
+            "awaiting_cleanup": "ожидает подтверждения остановки",
+        }.get(generations.get("drain_phase"))
+        if reason is None:
+            reason = f"завершает соединения ({generations.get('drain_left_s', 0)} с)"
+        text += "; прежнее поколение " + reason
     if generations.get("pending"):
         phase = {"preparing": "проверяется", "ready": "готово к переключению",
                  "aborting": "кандидат останавливается",
