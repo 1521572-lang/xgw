@@ -1,0 +1,239 @@
+"""Exercise the production sing-box handoff via temporary systemd units on loopback."""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import grp
+import http.server
+import json
+import os
+import secrets
+import shutil
+import time
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import patch
+
+from docs.helpers.freepool_lifecycle import (
+    EchoServer,
+    ProbeOrigin,
+    assert_closed,
+    connect_proxy,
+    exchange,
+    ports,
+    routing_config,
+    serving,
+)
+from docs.helpers.singbox_handover_observe import image
+from xgw.apply import singbox_generation as generations
+from xgw.apply import singbox_process as processes
+from xgw.apply.applier import Applier
+from xgw.apply.singbox import SingboxCore, SystemdSingboxService
+from xgw.config import Config
+from xgw.generator.singbox import bridge_outbound
+from xgw.net import cmd
+from xgw.paths import Paths, atomic_write_json
+from xgw.xraycore.api import ApiClient
+from xgw.xraycore.service import ProcessXrayService
+
+LOOPBACK = "127.0.0.1"
+
+
+def prepare_tree(root: Path, binary: Path, unit_template: Path) -> Paths:
+    paths = Paths(root)
+    root.mkdir(mode=0o711)
+    root.chmod(0o711)
+    paths.singbox_config_dir.mkdir(parents=True)
+    paths.singbox_bin.parent.mkdir(parents=True)
+    for parent in (root / "etc", paths.etc, root / "opt", paths.opt, paths.singbox_bin.parent):
+        parent.chmod(0o711)
+    paths.singbox_config_dir.chmod(0o750)
+    os.chown(paths.singbox_config_dir, 0, grp.getgrnam(processes.CORE_USER).gr_gid)
+    shutil.copyfile(binary, paths.singbox_bin)
+    paths.singbox_bin.chmod(0o755)
+    paths.systemd_dir.mkdir(parents=True)
+    shutil.copyfile(unit_template, paths.systemd_dir / processes.LEGACY)
+    paths.run.mkdir(parents=True)
+    return paths
+
+
+def route_to(port: int, probe: int) -> dict:
+    return {"rules": [
+        {"ip_cidr": [LOOPBACK + "/32"], "port": [port, probe],
+         "action": "route", "outbound": "fixture"},
+        {"action": "reject"},
+    ]}
+
+
+def verify_policy(core, slot):
+    error = processes.identity(core, slot)
+    assert not error, error
+    output = cmd.run(["systemctl", "show", processes.unit(slot), "-p", "ProtectSystem",
+                      "-p", "ReadOnlyPaths", "-p", "RestrictAddressFamilies"], timeout=5)
+    properties = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+    assert properties.get("ProtectSystem") == "strict"
+    assert "/run" in properties.get("ReadOnlyPaths", "").split()
+    assert set(properties.get("RestrictAddressFamilies", "").split()) == {
+        "AF_UNIX", "AF_NETLINK", "AF_INET", "AF_INET6",
+    }
+
+
+def exercise_drain(core, held, fresh, blue_run, green_run, started, finished):
+    paths = core.paths
+    old = processes.read(paths)["draining"]
+    deadline = old["until"]
+    assert old["slot"] == "blue" and processes.DRAIN_SECONDS == 300
+    assert started + 300 <= deadline <= finished + 300
+    count = 0
+    while time.monotonic() < deadline:
+        assert processes.generation_run("blue") == blue_run
+        assert processes.generation_run("green") == green_run
+        assert exchange(held) == b"Ax" and exchange(fresh) == b"Bx"
+        count += 1
+        time.sleep(max(0, min(12, deadline - time.monotonic())))
+    print(f"SYSTEMD_GRACE=PASS samples={count} deadline_s=300", flush=True)
+
+    while True:
+        generations.recover(core)
+        if processes.read(paths)["draining"] is None:
+            break
+        assert time.monotonic() < deadline + 12, "systemd did not confirm previous slot stopped"
+        time.sleep(0.2)
+    assert processes.stopped("blue")
+    assert processes.generation_run("green") == green_run
+    assert_closed(held)
+    assert exchange(fresh) == b"Bx"
+    print("SYSTEMD_REAP=PASS old_flow=CLOSED", flush=True)
+
+
+def handoff(paths: Paths, xray_bin: Path):
+    names = {slot: f"xgw-lab-{secrets.token_hex(8)}-{slot}.service" for slot in ("blue", "green")}
+    print("PRIVATE_UNITS", *names.values(), flush=True)
+    run = cmd.run
+
+    def bounded_run(argv, **kwargs):
+        if argv[0] == "systemd-run":
+            assert argv[argv.index("--unit") + 1] in names.values()
+            # Bound test services even if the harness is interrupted.
+            argv = list(argv)
+            restart = next(i for i, value in enumerate(argv) if value.startswith("Restart="))
+            argv[restart] = "Restart=no"
+            argv = [*argv[:-5], "--property=RuntimeMaxSec=420s", "--property=TimeoutStopSec=6s",
+                    "--property=IPAddressDeny=any", "--property=IPAddressAllow=localhost",
+                    *argv[-5:]]
+        elif argv[0] == "systemctl":
+            unit = argv[3] if argv[2] == "--no-block" else argv[2]
+            assert argv[1] in {"show", "stop"} and unit in names.values()
+        else:
+            raise AssertionError("unexpected system command")
+        return run(argv, **kwargs)
+
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(processes, "unit", names.__getitem__))
+        stack.enter_context(patch.object(cmd, "run", bounded_run))
+        stack.enter_context(patch.dict(os.environ, {
+            "XGW_ROOT": str(paths.root), "XGW_SINGBOX_BIN": str(paths.singbox_bin),
+        }))
+        # Register cleanup before starting units. systemctl waits for each exact name.
+        for name in names.values():
+            stack.callback(run, ["systemctl", "stop", name], timeout=20, check=False)
+        blue_port, green_port, blue_clash, green_clash, api_port, proxy_port = ports(6)
+        echo_a = stack.enter_context(serving(EchoServer(b"A")))
+        echo_b = stack.enter_context(serving(EchoServer(b"B")))
+        probe = stack.enter_context(serving(http.server.ThreadingHTTPServer(
+            (LOOPBACK, 0), ProbeOrigin)))
+        cfg = Config()
+        cfg.core.port_base = green_port
+        cfg.core.api_port = green_clash - 1  # remap reserves the base API port
+        cfg.probe.url = f"http://{LOOPBACK}:{probe}/trace"
+        password = secrets.token_urlsafe(24)
+        old = {
+            "log": {"level": "error"},
+            "inbounds": [{"tag": "sb-in-aabb1122-d", "type": "mixed", "listen": LOOPBACK,
+                          "listen_port": blue_port,
+                          "users": [{"username": "xgw-d", "password": password}]}],
+            "outbounds": [{"type": "direct", "tag": "fixture"}],
+            "route": route_to(echo_a, probe),
+            "experimental": {"clash_api": {
+                "external_controller": f"{LOOPBACK}:{blue_clash}",
+                "secret": secrets.token_urlsafe(24),
+            }},
+        }
+        bridge = bridge_outbound(blue_port, "d", password)
+        bridge["tag"] = "proxy-test-aabb1122"
+        xray_cfg = routing_config(proxy_port, api_port, bridge["tag"], echo_a)
+        xray_cfg["outbounds"][1] = bridge
+        atomic_write_json(paths.singbox_config_file, old)
+        atomic_write_json(paths.xray_config_file, xray_cfg)
+        processes.config_write(paths, "blue", old)
+        processes.write(paths, {"active": "blue", "pending": None, "draining": None})
+        core = SingboxCore(cfg, paths, SystemdSingboxService(names["blue"]),
+                           bin_path=paths.singbox_bin, wait_seconds=8)
+        ok, detail = core.validator(old)
+        assert ok is True, detail
+        processes.start(core, "blue", old)
+        assert core._wait_ready(old) is None and core.alive()
+        verify_policy(core, "blue")
+        blue_run = processes.generation_run("blue")
+        assert blue_run is not None
+        print("SYSTEMD_BLUE_POLICY=PASS", flush=True)
+
+        api = ApiClient(xray_bin, server=f"{LOOPBACK}:{api_port}", timeout=4)
+        service = ProcessXrayService(xray_bin, paths.xray_config_file)
+        stack.callback(service.stop)
+        service.start()
+        xray = service._proc
+        xray_run = image(xray.pid)
+        applier = Applier(cfg, paths, api, service, xray_bin=xray_bin)
+        with connect_proxy(proxy_port, echo_a) as held:
+            assert exchange(held) == b"Ax"
+            target = copy.deepcopy(old)
+            target["route"] = route_to(echo_b, probe)
+            prepared = generations.prepare(core, target, xray_cfg)
+            assert prepared.slot == "green" and prepared.run == processes.generation_run("green")
+            verify_policy(core, "green")
+            persisted = json.loads(paths.xray_config_file.read_bytes())
+            assert processes.xray_ports(persisted) == {blue_port}
+            assert exchange(held) == b"Ax"
+            print("SYSTEMD_GREEN_POLICY=PASS", flush=True)
+            started = time.monotonic()
+            outcome = generations.finish(core, applier, prepared)
+            finished = time.monotonic()
+            assert outcome.mode == "api", outcome.detail
+            assert image(xray.pid) == xray_run and core.alive()
+            assert processes.read(paths)["active"] == "green"
+            persisted = json.loads(paths.xray_config_file.read_bytes())
+            assert processes.xray_ports(persisted) == {green_port}
+            with connect_proxy(proxy_port, echo_b) as fresh:
+                assert exchange(fresh) == b"Bx" and exchange(held) == b"Ax"
+                print("SYSTEMD_HANDOFF=PASS", flush=True)
+                exercise_drain(core, held, fresh, blue_run, prepared.run, started, finished)
+            assert image(xray.pid) == xray_run and generations.available(core)
+
+    deadline = time.monotonic() + 8
+    for name in names.values():
+        while True:
+            fields = run(["systemctl", "show", name, "-p", "LoadState", "-p", "MainPID"],
+                         timeout=5, check=False).splitlines()
+            if "LoadState=not-found" in fields and "MainPID=0" in fields:
+                break
+            assert time.monotonic() < deadline, "temporary unit was not collected"
+            time.sleep(0.2)
+    print("SYSTEMD_CLEAN=PASS", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("xray", type=Path)
+    parser.add_argument("singbox", type=Path)
+    args = parser.parse_args()
+    if os.geteuid() != 0 or args.root.parent.resolve() != Path("/var/tmp"):
+        parser.error("systemd lab requires delegated root access and a new directory in /var/tmp")
+    template = Path(__file__).resolve().parents[2] / "packaging/xgw-singbox.service"
+    handoff(prepare_tree(args.root, args.singbox, template), args.xray.resolve())
+
+
+if __name__ == "__main__":
+    main()

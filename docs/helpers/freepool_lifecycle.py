@@ -286,6 +286,21 @@ def exchange(client):
     return client.recv(2, socket.MSG_WAITALL)
 
 
+def assert_closed(client):
+    try:
+        assert exchange(client) == b""
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+
+
+def ports(count):
+    with contextlib.ExitStack() as stack:
+        sockets = [stack.enter_context(socket.socket()) for _ in range(count)]
+        for listener in sockets:
+            listener.bind((LOOPBACK, 0))
+        return [listener.getsockname()[1] for listener in sockets]
+
+
 def routing_config(port, api_port, tag, origin_port):
     return {
         "log": {"loglevel": "warning"},

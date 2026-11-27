@@ -4,7 +4,6 @@ import argparse
 import copy
 import http.server
 import json
-import socket
 import time
 from contextlib import ExitStack
 from pathlib import Path
@@ -14,8 +13,10 @@ import pytest
 from docs.helpers.freepool_lifecycle import (
     EchoServer,
     ProbeOrigin,
+    assert_closed,
     connect_proxy,
     exchange,
+    ports,
     serving,
     xray_running,
 )
@@ -30,24 +31,9 @@ from xgw.xraycore.service import ProcessXrayService
 LOOPBACK = "127.0.0.1"
 
 
-def ports(count):
-    with ExitStack() as stack:
-        sockets = [stack.enter_context(socket.socket()) for _ in range(count)]
-        for listener in sockets:
-            listener.bind((LOOPBACK, 0))
-        return [listener.getsockname()[1] for listener in sockets]
-
-
 def sockets(service, port):
     pid = service._proc.pid
     return bridge_sockets((pid, image(pid)), port)
-
-
-def assert_closed(client):
-    try:
-        assert exchange(client) == b""
-    except (BrokenPipeError, ConnectionResetError):
-        pass
 
 
 def wait_for_drain(w, held, fresh, switch_window, label):
