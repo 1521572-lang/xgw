@@ -30,6 +30,7 @@ from ..xraycore.service import (
     SystemdXrayService,
     XrayService,
     XrayServiceError,
+    measurement_generation,
 )
 
 READY_SECONDS = 3.0
@@ -174,7 +175,7 @@ class SingboxCore:
                     text = processes.config_path(self.paths, slot).read_text(encoding="utf-8")
                     if json.loads(text) != config:
                         return {}
-                generation = service.runtime_generation()
+                generation = measurement_generation(service, self.paths.singbox_bin)
                 if generation is None:
                     return {}
         except (LockTimeout, OSError, ValueError, TypeError, KeyError, AttributeError):

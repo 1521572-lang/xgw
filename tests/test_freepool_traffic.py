@@ -640,6 +640,7 @@ class _Meta:
 
 def _daemon(paths):
     from xgw.daemon import Daemon
+    from xgw.xraycore.service import measurement_generation
 
     daemon = Daemon.__new__(Daemon)
     daemon.cfg, daemon.paths = _cfg(), paths
@@ -672,8 +673,10 @@ def _daemon(paths):
     daemon.store = _Meta()
     daemon._pool_wan = wan_epoch.Epoch(daemon.store)
     daemon._pool_wan.observe("test-route")
-    daemon._pool_xray_generation = "test-xray"
     daemon.service = SimpleNamespace(runtime_generation=lambda: "test-xray")
+    daemon.xray_bin = paths.root / "fixture-xray"
+    daemon.xray_bin.write_bytes(b"fixture")
+    daemon._pool_xray_generation = measurement_generation(daemon.service, daemon.xray_bin)
     daemon._pool_traffic_context = None
     daemon._pool_paths = {}
     daemon._pool_traffic_paths = {}
@@ -1331,6 +1334,16 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     monkeypatch.setattr(speed, "measure", restarted_xray)
     daemon._pool_speed_step(applied, alive, 5000.0)
     assert len(measured) == 7 and daemon._pool_own == 10_000_000
+    assert saved[daemon_module.POOL_SPEED_META] == previous
+
+    def replaced_xray(*args, **kwargs):
+        result = measure(*args, **kwargs)
+        daemon.xray_bin.write_bytes(b"changed-xray")
+        return result
+
+    monkeypatch.setattr(speed, "measure", replaced_xray)
+    daemon._pool_speed_step(applied, alive, 5200.0)
+    assert len(measured) == 8 and daemon._pool_own == 10_000_000
     assert saved[daemon_module.POOL_SPEED_META] == previous
 
 

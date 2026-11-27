@@ -69,7 +69,7 @@ from .watch.scan import RESERVE_CANDIDATES, RESERVE_RECHECK
 from .watch.states import Signals, State, StateMachine, action_text
 from .xraycore import binary, metrics
 from .xraycore.api import ApiError
-from .xraycore.service import XrayServiceError
+from .xraycore.service import SystemdXrayService, XrayServiceError, measurement_generation
 
 LEAK_INTERVAL = 300.0  # проверка утечки — раз в 5 минут
 WAN_DOWN_INTERVAL = 60.0  # при недоступном провайдере проверки раз в 60 с
@@ -4305,9 +4305,11 @@ class Daemon:
         )
 
     def _observe_pool_xray(self) -> None:
-        self._pool_xray_generation = (
-            self.service.runtime_generation() if self._pool_paths and self._pool_wan.current else None
-        )
+        self._pool_xray_generation = None
+        if self._pool_paths and self._pool_wan.current:
+            installed = (self.paths.xray_bin if isinstance(self.service, SystemdXrayService)
+                         else self.xray_bin)
+            self._pool_xray_generation = measurement_generation(self.service, installed)
 
     def _pool_probe_context(self) -> tuple[str, str, str] | None:
         epoch = self._pool_wan.current
@@ -4317,7 +4319,7 @@ class Daemon:
         return epoch, speed.measurement_key(self.cfg, speed.size_mb(self.cfg, 0.0)), generation
 
     def _pool_record(self, info: NodeInfo) -> dict | None:
-        """Последний замер варианта с текущими WAN, параметрами пробы и запуском Xray."""
+        """Замер варианта для текущих WAN, параметров пробы, запуска и файла Xray."""
         context = self._pool_probe_context()
         path = self._pool_paths.get(info.tag)
         if context is None or path is None:

@@ -89,6 +89,30 @@ def test_systemd_runtime_generation_reads_one_active_invocation(monkeypatch):
     assert service.runtime_generation() is None
 
 
+def test_measurement_generation_uses_binary_content_and_invocation(tmp_path, monkeypatch):
+    service = SystemdXrayService()
+    monkeypatch.setattr(service, "runtime_generation", lambda: "same-start")
+    binary = tmp_path / "xray"
+    binary.write_bytes(b"kernel-one")
+    key = service_module.measurement_generation(service, binary)
+    assert key and service_module.measurement_generation(service, binary) == key
+
+    replacement = tmp_path / "replacement"
+    replacement.write_bytes(binary.read_bytes())
+    replacement.replace(binary)
+    assert service_module.measurement_generation(service, binary) == key
+    binary.write_bytes(b"kernel-two")
+    updated = service_module.measurement_generation(service, binary)
+    assert updated and updated != key
+    monkeypatch.setattr(service, "runtime_generation", lambda: "next-start")
+    assert service_module.measurement_generation(service, binary) != updated
+
+    binary.unlink()
+    os.mkfifo(binary)
+    assert service_module.measurement_generation(service, binary) is None
+    assert service_module.measurement_generation(service, None) is None
+
+
 @pytest.fixture()
 def fake_xray(monkeypatch):
     """Вместо xray запускается python-процесс, который просто живёт (или сразу падает)."""

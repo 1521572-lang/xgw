@@ -313,12 +313,18 @@ def test_bridge_measurement_context_requires_active_slot_and_matching_configs(
     atomic_write_json(slot_file, config)
     service = SystemdSingboxService(singbox_process.unit("blue"))
     core.service = service
+    installed = core.paths.singbox_bin
+    installed.parent.mkdir(parents=True, exist_ok=True)
+    installed.write_bytes(b"fixture-one")
     generation = ["blue-start"]
     monkeypatch.setattr(service, "runtime_generation", lambda: generation[0])
     before = core.bridge_measurement_contexts()
     assert set(before) == {(port, letter)}
     assert before[port, letter][0] == fingerprint
     assert core.bridge_measurement_contexts() == before
+    installed.write_bytes(b"fixture-two")
+    changed_binary = core.bridge_measurement_contexts()
+    assert changed_binary and changed_binary != before
     with file_lock(core.paths.lock_file):
         assert not core.bridge_measurement_contexts()
 
@@ -326,7 +332,7 @@ def test_bridge_measurement_context_requires_active_slot_and_matching_configs(
     assert not core.bridge_measurement_contexts()
     generation[0] = "next-blue-start"
     restarted = core.bridge_measurement_contexts()
-    assert restarted and restarted != before
+    assert restarted and restarted != changed_binary
     config["outbounds"][0]["server_port"] += 1
     atomic_write_json(core.paths.singbox_config_file, config)
     assert not core.bridge_measurement_contexts()

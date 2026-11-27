@@ -13,11 +13,13 @@ import hashlib
 import json
 import os
 import signal
+import stat
 import subprocess
 import tempfile
 import time
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import Path
 from uuid import UUID
 
@@ -26,6 +28,7 @@ from ..paths import atomic_write_json
 from .api import applied_listen, listen_path_error
 
 MAX_LOG_BYTES = 2 * 1024 * 1024
+MAX_FINGERPRINT_BYTES = 200 * 1024 * 1024
 
 
 class XrayServiceError(Exception):
@@ -60,6 +63,51 @@ class XrayService(ABC):
         """Служба упала, и её вот-вот поднимет сам systemd (Restart=always). Без systemd —
         некому."""
         return False
+
+
+def _binary_stamp(info: os.stat_result) -> tuple[int, int, int, int, int]:
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+@lru_cache(maxsize=8)
+def _installed_binary_sha256(path: Path, expected: tuple[int, ...]) -> str:
+    # Если имя заменили на FIFO между stat и open, ожидать писателя не нужно.
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if not stat.S_ISREG(opened.st_mode) or _binary_stamp(opened) != expected:
+            raise OSError("бинарник ядра изменился перед чтением")
+        digest = hashlib.sha256()
+        remaining = opened.st_size
+        while remaining:
+            chunk = stream.read(min(remaining, 1024 * 1024))
+            if not chunk:
+                raise OSError("бинарник ядра укорочен во время чтения")
+            digest.update(chunk)
+            remaining -= len(chunk)
+        if _binary_stamp(os.fstat(stream.fileno())) != expected:
+            raise OSError("бинарник ядра изменился во время чтения")
+        return digest.hexdigest()
+
+
+def measurement_generation(service: XrayService, installed: Path | None) -> str | None:
+    """Ключ запуска ядра и байтов установленного файла, выбранного для сервиса."""
+    generation = service.runtime_generation()
+    if isinstance(service, (ProcessXrayService, PidfileXrayService)):
+        installed = Path(service.bin_path)
+    if generation is None or installed is None:
+        return None
+    try:
+        info = installed.stat()
+        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= MAX_FINGERPRINT_BYTES:
+            return None
+        stamp = _binary_stamp(info)
+        digest = _installed_binary_sha256(installed, stamp)
+        if _binary_stamp(installed.stat()) != stamp:
+            return None
+    except OSError:
+        return None
+    return hashlib.sha256(f"{generation}:{digest}".encode()).hexdigest()
 
 
 class SystemdXrayService(XrayService):
