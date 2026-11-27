@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from dataclasses import asdict
+from pathlib import Path
 
 import pytest
 
@@ -91,7 +92,16 @@ def test_systemd_runtime_generation_reads_one_active_invocation(monkeypatch):
 
 def test_measurement_generation_uses_binary_content_and_invocation(tmp_path, monkeypatch):
     service = SystemdXrayService()
-    monkeypatch.setattr(service, "runtime_generation", lambda: "same-start")
+    runtime = service_module.RuntimeIdentity("same-start", 20)
+    monkeypatch.setattr(service, "measurement_runtime", lambda: runtime)
+    fingerprint = service_module._binary_fingerprint
+
+    def no_exe_access(path):
+        if path == Path("/proc/20/exe"):
+            raise PermissionError
+        return fingerprint(path)
+
+    monkeypatch.setattr(service_module, "_binary_fingerprint", no_exe_access)
     binary = tmp_path / "xray"
     binary.write_bytes(b"kernel-one")
     key = service_module.measurement_generation(service, binary)
@@ -104,13 +114,39 @@ def test_measurement_generation_uses_binary_content_and_invocation(tmp_path, mon
     binary.write_bytes(b"kernel-two")
     updated = service_module.measurement_generation(service, binary)
     assert updated and updated != key
-    monkeypatch.setattr(service, "runtime_generation", lambda: "next-start")
+    runtime = service_module.RuntimeIdentity("next-start", 20)
     assert service_module.measurement_generation(service, binary) != updated
 
     binary.unlink()
     os.mkfifo(binary)
     assert service_module.measurement_generation(service, binary) is None
     assert service_module.measurement_generation(service, None) is None
+
+
+def test_systemd_measurement_distinguishes_loaded_bytes_and_rejects_a_race(tmp_path, monkeypatch):
+    service = SystemdXrayService()
+    runtime = service_module.RuntimeIdentity("same-start", 20)
+    binary = tmp_path / "xray"
+    binary.write_bytes(b"installed")
+    loaded = tmp_path / "loaded"
+    loaded.write_bytes(b"image-v1")
+    fingerprint = service_module._binary_fingerprint
+    monkeypatch.setattr(service, "measurement_runtime", lambda: runtime)
+
+    def read(path):
+        return fingerprint(loaded if path == Path("/proc/20/exe") else path)
+
+    monkeypatch.setattr(service_module, "_binary_fingerprint", read)
+    initial = service_module.measurement_generation(service, binary)
+    assert initial
+    loaded.write_bytes(b"image-v2")
+    updated = service_module.measurement_generation(service, binary)
+    assert updated and updated != initial
+
+    changed = service_module.RuntimeIdentity("next-start", 21)
+    snapshots = iter((runtime, changed))
+    monkeypatch.setattr(service, "measurement_runtime", lambda: next(snapshots))
+    assert service_module.measurement_generation(service, binary) is None
 
 
 @pytest.fixture()

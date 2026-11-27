@@ -35,6 +35,12 @@ class XrayServiceError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class RuntimeIdentity:
+    generation: str
+    pid: int
+
+
 def _checked_listen(config_path: str) -> str:
     listen = applied_listen(Path(config_path))
     if error := listen_path_error(listen):
@@ -57,6 +63,11 @@ class XrayService(ABC):
 
     def runtime_generation(self) -> str | None:
         """Поколение работающего процесса либо None, когда его нельзя подтвердить."""
+        runtime = self.measurement_runtime()
+        return runtime.generation if runtime else None
+
+    def measurement_runtime(self) -> RuntimeIdentity | None:
+        """Поколение и PID из одного наблюдения за службой."""
         return None
 
     def restart_pending(self) -> bool:
@@ -70,7 +81,7 @@ def _binary_stamp(info: os.stat_result) -> tuple[int, int, int, int, int]:
 
 
 @lru_cache(maxsize=8)
-def _installed_binary_sha256(path: Path, expected: tuple[int, ...]) -> str:
+def _binary_sha256(path: Path, expected: tuple[int, ...]) -> str:
     # Если имя заменили на FIFO между stat и open, ожидать писателя не нужно.
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
@@ -90,24 +101,43 @@ def _installed_binary_sha256(path: Path, expected: tuple[int, ...]) -> str:
         return digest.hexdigest()
 
 
+def _binary_fingerprint(path: Path) -> str:
+    info = path.stat()
+    if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= MAX_FINGERPRINT_BYTES:
+        raise OSError("неподходящий файл ядра")
+    stamp = _binary_stamp(info)
+    digest = _binary_sha256(path, stamp)
+    if _binary_stamp(path.stat()) != stamp:
+        raise OSError("бинарник ядра изменился во время чтения")
+    return digest
+
+
 def measurement_generation(service: XrayService, installed: Path | None) -> str | None:
-    """Ключ запуска ядра и байтов установленного файла, выбранного для сервиса."""
-    generation = service.runtime_generation()
+    """Ключ запуска, установленного файла и доступного образа запущенного ядра."""
     if isinstance(service, (ProcessXrayService, PidfileXrayService)):
         installed = Path(service.bin_path)
+    runtime = None
+    if isinstance(service, XrayService):
+        runtime = service.measurement_runtime()
+        generation = runtime.generation if runtime else None
+    else:
+        generation = service.runtime_generation()
     if generation is None or installed is None:
         return None
     try:
-        info = installed.stat()
-        if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= MAX_FINGERPRINT_BYTES:
-            return None
-        stamp = _binary_stamp(info)
-        digest = _installed_binary_sha256(installed, stamp)
-        if _binary_stamp(installed.stat()) != stamp:
-            return None
+        installed_digest = _binary_fingerprint(installed)
+        parts = [generation, installed_digest]
+        if runtime:
+            try:
+                parts.append(_binary_fingerprint(Path(f"/proc/{runtime.pid}/exe")))
+            except PermissionError:
+                # У штатного демона может не быть доступа к образу процесса другого UID.
+                pass
+            if service.measurement_runtime() != runtime:
+                return None
     except OSError:
         return None
-    return hashlib.sha256(f"{generation}:{digest}".encode()).hexdigest()
+    return hashlib.sha256(":".join(parts).encode()).hexdigest()
 
 
 class SystemdXrayService(XrayService):
@@ -148,7 +178,7 @@ class SystemdXrayService(XrayService):
             return False
         return proc.returncode == 0
 
-    def runtime_generation(self) -> str | None:
+    def measurement_runtime(self) -> RuntimeIdentity | None:
         # systemd подтверждает запуск службы без чтения /proc/PID/exe другого UID.
         try:
             output = self._systemctl(
@@ -161,7 +191,8 @@ class SystemdXrayService(XrayService):
             return None
         if fields.get("ActiveState") != "active" or pid <= 0 or not invocation.int:
             return None
-        return hashlib.sha256(f"{invocation.hex}:{pid}".encode()).hexdigest()
+        generation = hashlib.sha256(f"{invocation.hex}:{pid}".encode()).hexdigest()
+        return RuntimeIdentity(generation, pid)
 
     def restart_pending(self) -> bool:
         """systemd ждёт RestartSec, чтобы поднять упавший Xray сам. `systemctl start` в это
@@ -237,11 +268,11 @@ class ProcessXrayService(XrayService):
     def is_active(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
-    def runtime_generation(self) -> str | None:
+    def measurement_runtime(self) -> RuntimeIdentity | None:
         if self._proc is None or self._proc.poll() is not None:
             return None
         try:
-            return _process_generation(process_identity(self._proc.pid))
+            return _process_runtime(process_identity(self._proc.pid))
         except IdentityUnknown:
             return None
 
@@ -306,7 +337,7 @@ def process_identity(pid: int) -> ProcessIdentity | None:
         raise IdentityUnknown(str(exc)) from exc
 
 
-def _process_generation(identity: ProcessIdentity | None) -> str | None:
+def _process_runtime(identity: ProcessIdentity | None) -> RuntimeIdentity | None:
     if identity is None:
         return None
     try:
@@ -314,7 +345,7 @@ def _process_generation(identity: ProcessIdentity | None) -> str | None:
     except (OSError, ValueError):
         return None
     data = json.dumps([boot.hex, *asdict(identity).values()]).encode()
-    return hashlib.sha256(data).hexdigest()
+    return RuntimeIdentity(hashlib.sha256(data).hexdigest(), identity.pid)
 
 
 def send_signal(expected: ProcessIdentity, number: int) -> bool:
@@ -404,9 +435,9 @@ class PidfileXrayService(XrayService):
         except IdentityUnknown:
             return False
 
-    def runtime_generation(self) -> str | None:
+    def measurement_runtime(self) -> RuntimeIdentity | None:
         try:
-            return _process_generation(self._owner())
+            return _process_runtime(self._owner())
         except IdentityUnknown:
             return None
 
