@@ -585,6 +585,39 @@ def test_unused_marker_is_cleared_after_legacy_recovery(gateway):
     assert not p.marker_path(w.paths).exists()
 
 
+def test_reap_keeps_previous_service_until_drain_prerequisites_are_confirmed(gateway, monkeypatch):
+    w = gateway
+    w.alive.add(p.unit("blue"))
+    old = {"slot": "legacy", "until": 20, "ports": [22001]}
+    state = {"active": "blue", "draining": old, "pending": None}
+    p.write(w.paths, state)
+
+    def check(now, expected):
+        assert p.drain_phase(w.paths, old, now=now) == expected
+        with monkeypatch.context() as patch:
+            patch.setattr(p.time, "monotonic", lambda: now)
+            assert p.reap(w.core)["draining"] == old
+        assert p.LEGACY in w.alive
+
+    check(19, "grace_period")
+    w.paths.api_dirty_file.touch()
+    check(20, "api_dirty")
+    w.paths.api_dirty_file.unlink()
+    check(20, "old_bridge_referenced")
+    for config in (None, {}, {"outbounds": [None]}):
+        atomic_write_json(w.paths.xray_config_file, config)
+        check(20, "config_unavailable")
+    atomic_write_json(w.paths.xray_config_file, {"outbounds": []})
+    assert p.drain_phase(w.paths, old, now=20) == "awaiting_cleanup"
+    with monkeypatch.context() as patch:
+        patch.setattr(p.time, "monotonic", lambda: 20)
+        with patch.context() as delayed:
+            delayed.setattr(p, "stop", lambda slot: None)
+            assert p.reap(w.core)["draining"] == old
+        assert p.reap(w.core)["draining"] is None
+    assert w.alive == {p.unit("blue")}
+
+
 def test_marker_precedes_canonical_config_during_promotion(gateway, monkeypatch):
     w = gateway
     prepared = g.prepare(w.core, w.old, w.xray)

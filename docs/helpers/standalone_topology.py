@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from xgw.apply import singbox_process as processes
+from xgw.paths import Paths
 
 STOPPED = ("inactive", "failed")
 
@@ -53,7 +54,7 @@ def main():
     parser.add_argument("seconds", type=int, choices=range(1, max_wait + 1),
                         metavar=f"1..{max_wait}")
     args = parser.parse_args()
-    runtime = Path("/run/xgw")
+    paths = Paths(Path("/"))
     deadline = time.monotonic() + args.seconds
     last = None
     while time.monotonic() < deadline:
@@ -62,8 +63,11 @@ def main():
              "--no-pager", "xgw-singbox*.service"], timeout=8, text=True,
         )
         units = {row[0]: row[2] for row in map(str.split, listing.splitlines()) if len(row) >= 3}
-        state = json.loads((runtime / "singbox-generations.json").read_bytes())
-        sample = project(state, (runtime / "singbox-managed").is_file(), units)
+        state = json.loads(processes.state_path(paths).read_bytes())
+        sample = project(state, processes.marker_path(paths).is_file(), units)
+        old = state["draining"]
+        sample["drain_slot"] = old["slot"] if old else None
+        sample["drain_phase"] = processes.drain_phase(paths, old, now=time.monotonic())
         if sample != last:
             print(json.dumps(sample, sort_keys=True), flush=True)
             last = sample

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import grp
 import json
+import math
 import os
 import pwd
 import time
@@ -185,6 +186,34 @@ def xray_ports(config):
     }
 
 
+def drain_phase(paths, old, *, now):
+    """Read the persisted prerequisites for reaping the previous generation."""
+    if old is None:
+        return "none"
+    until = old.get("until")
+    if type(until) not in (int, float) or isinstance(until, float) and not math.isfinite(until):
+        return "deadline_unknown"
+    if now < until:
+        return "grace_period"
+    if paths.api_dirty_file.exists():
+        return "api_dirty"
+    ports = old.get("ports")
+    if not isinstance(ports, list) or any(type(port) is not int for port in ports):
+        return "old_ports_unknown"
+    try:
+        config = json.loads(paths.xray_config_file.read_text(encoding="utf-8"))
+        if not isinstance(config, dict) or not isinstance(config.get("outbounds"), list):
+            return "config_unavailable"
+        reachable = xray_ports(config)
+    except (OSError, ValueError, AttributeError, LookupError, TypeError):
+        return "config_unavailable"
+    if any(type(port) is not int for port in reachable):
+        return "config_unavailable"
+    if reachable.intersection(ports):
+        return "old_bridge_referenced"
+    return "awaiting_cleanup"
+
+
 def reap(core):
     """Вызывается под общей блокировкой; не останавливать процесс, на который ещё ссылаются."""
     state = read(core.paths)
@@ -193,16 +222,11 @@ def reap(core):
         state.pop("resume_managed")
         write(core.paths, state)
     old = state["draining"]
-    if old and time.monotonic() >= old["until"] and not core.paths.api_dirty_file.exists():
-        try:
-            current = json.loads(core.paths.xray_config_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return state
-        if not xray_ports(current).intersection(old["ports"]):
-            stop(old["slot"])
-            if stopped(old["slot"]):
-                state["draining"] = None
-                write(core.paths, state)
+    if old and drain_phase(core.paths, old, now=time.monotonic()) == "awaiting_cleanup":
+        stop(old["slot"])
+        if stopped(old["slot"]):
+            state["draining"] = None
+            write(core.paths, state)
     if state["active"] == "legacy" and not state["pending"] and not state["draining"]:
         marker_path(core.paths).unlink(missing_ok=True)
     return state
