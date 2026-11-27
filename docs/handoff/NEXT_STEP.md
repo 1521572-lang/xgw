@@ -1,6 +1,8 @@
-# Следующий шаг · служебный маршрут замера FreePool R39
+# Следующий шаг · парная техническая проверка исполнителей Flash
 
-Flash на ThinkCentre с Ubuntu 24.04 проверяет `21e37f9`. Один проход включает реальную смену правила пробы через API отдельного Xray, учёт байтов и регрессии обоих ядер. [ТЗ служебного маршрута](FREEPOOL-R39-PROBE-ROUTE-2026-11-27.md) · [ROADMAP](../plans/ROADMAP.md)
+Координатор выдаёт в два отдельных чата [ТЗ A](flash-pair/FLASH-A.md) и [ТЗ B](flash-pair/FLASH-B.md). После публикации обоих отчётов Codex оценивает их по заранее заданной [шкале](flash-pair/SCORECARD.md). [ROADMAP](../plans/ROADMAP.md)
+
+На `21e37f9` ThinkCentre подтвердил три сценария служебного маршрута, 236 тестов R39 и 251 тест R16. Пять штатных юнитов сохранили состояние и PID. Для M3 в режиме observe зарегистрированы 0 устройств и 0 живых выходов. [Отчёт R39](https://github.com/1521572-lang/xgw/blob/64fc712e5d20f2f4eeea1b5a27614bda73da5247/docs/reports/2026-11-27T125745Z_freepool-r39-probe-route.md)
 
 На `d546299` прошли 235 проверок R39, 250 регрессий R16, 21 проверка подписок и 20 проверок watchdog. Штатный Xray при `pid=0` дал стабильный ключ с `ARGV0`. У активного sing-box `blue` ключ стабилен. Три закрытия маршрута R16 прошли с RESET, EOF и EOF. Состояние пяти юнитов совпало, M3 остаётся не готов. [Отчёт повтора ExecStart](https://github.com/1521572-lang/xgw/blob/2b5e8166d15946c7fcdacc0b251afc41c77decc6/docs/reports/2026-11-27T112058Z_freepool-r39-execstart-reload.md)
 
