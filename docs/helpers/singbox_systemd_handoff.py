@@ -10,6 +10,7 @@ import json
 import os
 import secrets
 import shutil
+import sys
 import time
 from contextlib import ExitStack
 from pathlib import Path
@@ -40,6 +41,7 @@ from xgw.xraycore.service import ProcessXrayService
 LOOPBACK = "127.0.0.1"
 LAB_PARENT = Path("/opt")
 LAB_PREFIX = "xgw-systemd-"
+HOST_NETNS = "XGW_SYSTEMD_LAB_HOST_NETNS"
 
 
 def lab_root(value: str) -> Path:
@@ -54,6 +56,25 @@ def lab_root(value: str) -> Path:
     except OSError as exc:
         raise argparse.ArgumentTypeError(f"cannot check /opt: {exc}") from exc
     return root
+
+
+def lab_network() -> Path:
+    namespace = Path(f"/proc/{os.getpid()}/ns/net")
+    current = str(namespace.readlink())
+    host = os.environ.get(HOST_NETNS)
+    if host is None:
+        os.execve("/usr/bin/unshare", [
+            "/usr/bin/unshare", "--net", "--", sys.executable, "-B", "-P",
+            "-m", "docs.helpers.singbox_systemd_handoff", *sys.argv[1:],
+        ], {**os.environ, HOST_NETNS: current})
+    if not host or host == current:
+        raise RuntimeError("the systemd lab requires a distinct network namespace")
+    links = json.loads(cmd.run(["ip", "-j", "link", "show"], timeout=5))
+    if {link["ifname"] for link in links} != {"lo"}:
+        raise RuntimeError("the systemd lab requires a loopback-only network namespace")
+    cmd.run(["ip", "link", "set", "dev", "lo", "up"], timeout=5)
+    print("SYSTEMD_NETNS=PASS", flush=True)
+    return namespace
 
 
 def prepare_tree(root: Path, binary: Path, unit_template: Path) -> Paths:
@@ -81,14 +102,15 @@ def route_to(port: int, probe: int) -> dict:
     ]}
 
 
-def verify_policy(core, slot):
+def verify_policy(core, slot, namespace):
     error = processes.identity(core, slot)
     assert not error, error
     output = cmd.run(["systemctl", "show", processes.unit(slot), "-p", "ProtectSystem",
                       "-p", "ReadOnlyPaths", "-p", "RestrictAddressFamilies",
-                      "-p", "PrivateTmp"], timeout=5)
+                      "-p", "PrivateTmp", "-p", "NetworkNamespacePath"], timeout=5)
     properties = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
     assert properties.get("PrivateTmp") in {"yes", "true"}, "PrivateTmp is not enabled"
+    assert properties.get("NetworkNamespacePath") == str(namespace)
     assert properties.get("ProtectSystem") == "strict"
     assert "/run" in properties.get("ReadOnlyPaths", "").split()
     assert set(properties.get("RestrictAddressFamilies", "").split()) == {
@@ -124,7 +146,7 @@ def exercise_drain(core, held, fresh, blue_run, green_run, started, finished):
     print("SYSTEMD_REAP=PASS old_flow=CLOSED", flush=True)
 
 
-def handoff(paths: Paths, xray_bin: Path):
+def handoff(paths: Paths, xray_bin: Path, namespace: Path):
     names = {slot: f"xgw-lab-{secrets.token_hex(8)}-{slot}.service" for slot in ("blue", "green")}
     print("PRIVATE_UNITS", *names.values(), flush=True)
     run = cmd.run
@@ -138,6 +160,7 @@ def handoff(paths: Paths, xray_bin: Path):
             argv[restart] = "Restart=no"
             argv = [*argv[:-5], "--property=RuntimeMaxSec=420s", "--property=TimeoutStopSec=6s",
                     "--property=IPAddressDeny=any", "--property=IPAddressAllow=localhost",
+                    f"--property=NetworkNamespacePath={namespace}",
                     *argv[-5:]]
         elif argv[0] == "systemctl":
             unit = argv[3] if argv[2] == "--no-block" else argv[2]
@@ -191,7 +214,7 @@ def handoff(paths: Paths, xray_bin: Path):
         assert ok is True, detail
         processes.start(core, "blue", old)
         assert core._wait_ready(old) is None and core.alive()
-        verify_policy(core, "blue")
+        verify_policy(core, "blue", namespace)
         blue_run = processes.generation_run("blue")
         assert blue_run is not None
         print("SYSTEMD_BLUE_POLICY=PASS", flush=True)
@@ -205,11 +228,12 @@ def handoff(paths: Paths, xray_bin: Path):
         applier = Applier(cfg, paths, api, service, xray_bin=xray_bin)
         with connect_proxy(proxy_port, echo_a) as held:
             assert exchange(held) == b"Ax"
+            print("SYSTEMD_BLUE_DATA=PASS", flush=True)
             target = copy.deepcopy(old)
             target["route"] = route_to(echo_b, probe)
             prepared = generations.prepare(core, target, xray_cfg)
             assert prepared.slot == "green" and prepared.run == processes.generation_run("green")
-            verify_policy(core, "green")
+            verify_policy(core, "green", namespace)
             persisted = json.loads(paths.xray_config_file.read_bytes())
             assert processes.xray_ports(persisted) == {blue_port}
             assert exchange(held) == b"Ax"
@@ -248,13 +272,14 @@ def main():
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error("systemd lab requires delegated root access")
+    namespace = lab_network()
     template = Path(__file__).resolve().parents[2] / "packaging/xgw-singbox.service"
     # mkdir refuses existing paths. Only this invocation's private tree is removed below.
     args.root.mkdir(mode=0o700)
     try:
         paths = prepare_tree(args.root, args.singbox, template)
         print("SYSTEMD_LAYOUT=PASS", flush=True)
-        handoff(paths, args.xray.resolve())
+        handoff(paths, args.xray.resolve(), namespace)
     finally:
         shutil.rmtree(args.root)
         print("SYSTEMD_ROOT_CLEAN=PASS", flush=True)
