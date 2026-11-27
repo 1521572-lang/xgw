@@ -1,6 +1,8 @@
-# Следующий шаг · штатный ExecStart при pid=0
+# Следующий шаг · служебный маршрут замера FreePool R39
 
-Flash на ThinkCentre с Ubuntu 24.04 проверяет `d546299`. Один проход включает восстановление ключа штатного Xray по живому MainPID, отклонение изменённого ExecStart, активный слот sing-box и регрессии R39/R16. [ТЗ повторной проверки ExecStart](FREEPOOL-R39-EXECSTART-RELOAD-2026-11-27.md) · [ROADMAP](../plans/ROADMAP.md)
+Flash на ThinkCentre с Ubuntu 24.04 проверяет `21e37f9`. Один проход включает реальную смену правила пробы через API отдельного Xray, учёт байтов и регрессии обоих ядер. [ТЗ служебного маршрута](FREEPOOL-R39-PROBE-ROUTE-2026-11-27.md) · [ROADMAP](../plans/ROADMAP.md)
+
+На `d546299` прошли 235 проверок R39, 250 регрессий R16, 21 проверка подписок и 20 проверок watchdog. Штатный Xray при `pid=0` дал стабильный ключ с `ARGV0`. У активного sing-box `blue` ключ стабилен. Три закрытия маршрута R16 прошли с RESET, EOF и EOF. Состояние пяти юнитов совпало, M3 остаётся не готов. [Отчёт повтора ExecStart](https://github.com/1521572-lang/xgw/blob/2b5e8166d15946c7fcdacc0b251afc41c77decc6/docs/reports/2026-11-27T112058Z_freepool-r39-execstart-reload.md)
 
 На `8708e51` прошли 234 проверки R39, 250 регрессий R16, 21 проверка подписок и 20 проверок watchdog. Путь с пробелом и штатный слот sing-box `blue` приняты. Ключ штатного Xray не получен, поскольку ExecStart содержит `pid=0` при живом MainPID. Все три прогона R16 прошли, в одном закрытие пришло как TCP reset. Состояния пяти юнитов совпали. [Отчёт ExecStart](https://github.com/1521572-lang/xgw/blob/2d5088688ba76a47c3dfde8b1fc10048396f7c3c/docs/reports/2026-11-27T110800Z_freepool-r39-systemd-execstart.md)
 
