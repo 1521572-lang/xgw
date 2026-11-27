@@ -20,6 +20,7 @@ from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths, atomic_write_json, file_lock
 from xgw.sbcore import binary as sbbinary
+from xgw.xraycore import service as runtime_service
 from xgw.xraycore.binary import BinaryError
 from xgw.xraycore.service import XrayServiceError
 
@@ -316,8 +317,21 @@ def test_bridge_measurement_context_requires_active_slot_and_matching_configs(
     installed = core.paths.singbox_bin
     installed.parent.mkdir(parents=True, exist_ok=True)
     installed.write_bytes(b"fixture-one")
-    generation = ["blue-start"]
-    monkeypatch.setattr(service, "runtime_generation", lambda: generation[0])
+    loaded = core.paths.run / "loaded-singbox"
+    loaded.write_bytes(b"fixture-one")
+    fields = {"ActiveState": "active", "MainPID": "20", "InvocationID": "a" * 32}
+
+    def show(*args, timeout):
+        assert args[:1] == ("show",) and timeout <= 1
+        return "\n".join(f"{key}={value}" for key, value in fields.items())
+
+    fingerprint_core = runtime_service._binary_fingerprint
+
+    def fingerprint_file(path):
+        return fingerprint_core(loaded if path == Path("/proc/20/exe") else path)
+
+    monkeypatch.setattr(service, "_systemctl", show)
+    monkeypatch.setattr(runtime_service, "_binary_fingerprint", fingerprint_file)
     before = core.bridge_measurement_contexts()
     assert set(before) == {(port, letter)}
     assert before[port, letter][0] == fingerprint
@@ -328,9 +342,9 @@ def test_bridge_measurement_context_requires_active_slot_and_matching_configs(
     with file_lock(core.paths.lock_file):
         assert not core.bridge_measurement_contexts()
 
-    generation[0] = None
+    fields["ActiveState"] = "inactive"
     assert not core.bridge_measurement_contexts()
-    generation[0] = "next-blue-start"
+    fields.update(ActiveState="active", InvocationID="b" * 32)
     restarted = core.bridge_measurement_contexts()
     assert restarted and restarted != changed_binary
     config["outbounds"][0]["server_port"] += 1

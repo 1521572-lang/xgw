@@ -415,8 +415,17 @@ def region_route(binary, root):
             blocked = config(new)
             assert blocked["routing"]["rules"][-1]["outboundTag"] == "block"
             apply(api, new, blocked)
+            assert new["outbounds"][-1]["tag"] not in api.list_outbounds()
             with connect_proxy(proxy_port, origin_b) as fresh:
-                assert exchange(fresh) == b""
+                try:
+                    assert exchange(fresh) == b""
+                except ConnectionResetError:
+                    observed_close = "RESET"
+                except BrokenPipeError:
+                    observed_close = "BROKEN_PIPE"
+                else:
+                    observed_close = "EOF"
+            print(f"OBSERVED R16_ROUTE_CLOSE_TRANSPORT={observed_close}")
             print("R16_ROUTE_CLOSED=PASS")
 
             worker._record(second, good)
