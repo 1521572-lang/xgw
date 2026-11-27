@@ -652,6 +652,7 @@ def _daemon(paths):
     for name, value in (("_pool_pinned", ""), ("_pool_pin_key", 0.0),
                         ("_pool_checked_at", NOW), ("_pool_rebuilt_at", 0.0),
                         ("_pool_region_valid_until", None),
+                        ("_pool_region_expired", False),
                         ("_pool_names", {}), ("_pool_traffic", None),
                         ("_pool_wait_since", 0.0), ("_house_synced_at", None),
                         ("_pool_ids", {}), ("_pool_speed", {}), ("_pool_since", 0.0),
@@ -732,6 +733,22 @@ def test_pool_region_deadline_bypasses_composition_cooldown(paths, monkeypatch, 
         assert last["balancerTag"] == "pool"
     else:
         assert not rebuilt.pool and last["outboundTag"] == "block"
+    daemon._urgent_rebuild = ""
+    daemon._pool_step(rebuilt.config, {info.tag: {"alive": True} for info in rebuilt.pool})
+    flow = daemon._pool_traffic
+    if alternative:
+        assert not flow["closed"] and "closed_reason" not in flow
+    else:
+        assert flow["closed"] and flow["closed_reason"] == "region_evidence_expired"
+        assert "срок подтверждения страны выхода истёк" in traffic.text(flow)
+        assert "срок подтверждения страны выхода истёк" in daemon.events[-1]
+
+        records[variant]["checked_at"] = records[variant]["geo_checked_at"] = clock[0]
+        store.save_candidates(records)
+        daemon._pool_due(rebuilt.config, clock[0])
+        daemon._pool_step(rebuilt.config, {})
+        assert "closed_reason" not in daemon._pool_traffic  # появился пригодный выход
+        assert traffic.text(daemon._pool_traffic).endswith("допущенных серверов нет")
 
 
 def test_pool_detects_conflicting_country_during_composition_cooldown(paths):
@@ -747,6 +764,25 @@ def test_pool_detects_conflicting_country_during_composition_cooldown(paths):
     assert not daemon._urgent_rebuild
     daemon._pool_due({"outbounds": [{"tag": f"pool-de-{ids['fast'][:8]}"}]}, NOW)
     assert "противоречивые сведения" in daemon._urgent_rebuild
+
+
+def test_pool_expiry_cause_requires_a_compatible_country_and_catalog(paths):
+    ids = _pool(paths)
+    cfg = _cfg("on")
+    store = PoolStore(paths)
+    record = store.candidates()[ids["us"]]
+    record["geo_checked_at"] = NOW - cfg.free_pool.geo_ttl_seconds
+    store.save_candidates({ids["us"]: record})
+
+    assert not traffic.admission_snapshot(cfg, paths, NOW).expired_region
+    cfg.free_pool.region = "US"
+    snapshot = traffic.admission_snapshot(cfg, paths, NOW)
+    assert snapshot.expired_region and not snapshot.servers
+
+    later = NOW + SOURCE_LEASE
+    record["checked_at"] = later
+    store.save_candidates({ids["us"]: record})
+    assert not traffic.admission_snapshot(cfg, paths, later).expired_region
 
 
 def test_daemon_pins_a_live_pool_server_without_jumping(paths):

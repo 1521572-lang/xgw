@@ -430,6 +430,8 @@
   // несущий канал шлюза, трафик устройств — через пул.
   const poolHouse = (s) => (s.free_pool || {}).mode === "on";
   const poolFlow = (s) => ((s.free_pool || {}).summary || {}).traffic || null;
+  const poolRegionExpired = (flow) => flow?.closed_reason === "region_evidence_expired";
+  const poolExpiryText = "срок подтверждения страны выхода истёк";
 
   function health(s, stale) {
     if (!s.updated) return ["off", "Запускается…"];
@@ -440,7 +442,10 @@
       if (s.capture.mode === "on" && s.capture.lan_problem) return ["bad", "Нет интернета в сети"];
       const flow = poolFlow(s);
       if (!flow) return ["warn", "Бесплатные серверы подключаются"];
-      return flow.closed ? ["bad", "Бесплатных серверов нет"] : ["ok", "Через бесплатные серверы"];
+      if (flow.closed) {
+        return ["bad", poolRegionExpired(flow) ? "Истёк срок подтверждения" : "Бесплатных серверов нет"];
+      }
+      return ["ok", "Через бесплатные серверы"];
     }
     if (!s.members.length) return ["off", "Серверов нет"];
     // Серверы в порядке ещё не значит, что у устройств сети есть интернет.
@@ -524,7 +529,9 @@
         heroTone = "bad";
         sub = `Устройства сети без интернета: ${s.capture.lan_problem}`;
       } else if (poolHouse(s) && (poolFlow(s) || {}).closed) {
-        sub = "Бесплатных серверов нет — зарубежные сайты закрыты, российские открываются напрямую";
+        const reason = poolRegionExpired(poolFlow(s))
+          ? "Истёк срок подтверждения страны выхода" : "Бесплатных серверов нет";
+        sub = `${reason} — зарубежные сайты закрыты, российские открываются напрямую`;
       } else if (poolHouse(s) && tone !== "bad") {
         sub = scopeText(s.capture).replace("через VPN", "через бесплатные серверы");
       } else if (tone === "bad") sub = `VPN включён, но сейчас не работает: ${s.action || "нет связи"}`;
@@ -1651,7 +1658,9 @@
     }).join(", ");
     if (flow.closed) {
       const back = flow.all ? "Вернуть подписку — «Вернуть режим подписок»." : "Вернуть на подписку — «Сервер: авто» в списке устройств.";
-      return `Через бесплатные серверы: ${names} — закрыто: ${flow.members ? "все серверы пула молчат" : "допущенных серверов нет"}. ${back}`;
+      const reason = poolRegionExpired(flow) ? poolExpiryText
+        : flow.members ? "все серверы пула молчат" : "допущенных серверов нет";
+      return `Через бесплатные серверы: ${names} — закрыто: ${reason}. ${back}`;
     }
     const rate = flow.mbps !== null && flow.mbps !== undefined ? `, ${mbps(flow.mbps)}` : "";
     return `Через бесплатные серверы: ${names} — сервер «${flow.server || "?"}»${flow.country ? ` (${flow.country})` : ""}${rate}, задержка ${flow.delay_ms || 0} мс; живых ${flow.alive || 0} из ${flow.members || 0}.`;

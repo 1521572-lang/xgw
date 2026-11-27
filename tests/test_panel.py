@@ -1024,6 +1024,13 @@ def test_free_pool_card_switches_observation(rig, user):
     assert rig.saved()["free_pool_mode"] == "off"
 
 
+def test_free_pool_region_expiry_is_visible_in_panel_state(rig, user):
+    flow = {"all": True, "closed": True, "members": 0, "alive": 0,
+            "closed_reason": "region_evidence_expired"}
+    status.write_status(rig.paths, {**_snapshot(), "free_pool": {"traffic": flow}})
+    assert user.state()["free_pool"]["summary"]["traffic"] == flow
+
+
 def test_refresh_without_subscriptions_is_refused(rig, user):
     rig.config_path.write_text("", encoding="utf-8")
     rig.panel.configure(config.load(rig.config_path)[0], rig.daemon)

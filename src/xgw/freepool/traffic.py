@@ -124,6 +124,7 @@ class AdmissionSnapshot:
     servers: list[TrafficServer]
     region_valid_until: float | None = None
     denied_region: Admission | None = None
+    expired_region: bool = False
 
 
 REGIONAL_REFUSALS = frozenset({
@@ -395,6 +396,11 @@ def admission_snapshot(cfg: Config, paths: Paths, now: float, *, store: PoolStor
             if (member and outcome in REGIONAL_REFUSALS
                     and (snapshot.denied_region is None or outcome == Admission.EGRESS_EXPIRED)):
                 snapshot.denied_region = outcome
+            if (outcome == Admission.EGRESS_EXPIRED and isinstance(record, dict)
+                    and (fresh or (member and cfg.free_pool.retain_active_on_catalog_stale))):
+                country = country_code(record.get("egress_country"))
+                if any(regions.allowed(country, region) for region in wanted):
+                    snapshot.expired_region = True
             if outcome != Admission.ELIGIBLE:
                 continue
             assert isinstance(record, dict)
@@ -445,6 +451,8 @@ def text(flow: dict) -> str:
     if flow.get("closed"):
         why = ("допущенных серверов нет" if not flow.get("members")
                else "все серверы пула молчат")
+        if flow.get("closed_reason") == Admission.EGRESS_EXPIRED:
+            why = ADMISSION_TEXT[Admission.EGRESS_EXPIRED]
         return f"{head} — закрыто: {why}"
     country = f" ({flow['country']})" if flow.get("country") else ""
     mbps = flow.get("mbps")

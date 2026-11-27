@@ -752,6 +752,7 @@ class Daemon:
         self._pool_pin_key = 0.0
         self._pool_checked_at = 0.0
         self._pool_region_valid_until: float | None = None
+        self._pool_region_expired = False
         self._pool_rebuilt_at = 0.0
         self._pool_names: dict[str, tuple[str, str]] = {}
         self._pool_traffic: dict | None = None
@@ -1391,6 +1392,7 @@ class Daemon:
         self._pool_pin_key = previous._pool_pin_key
         self._pool_checked_at = previous._pool_checked_at
         self._pool_region_valid_until = previous._pool_region_valid_until
+        self._pool_region_expired = previous._pool_region_expired
         self._pool_rebuilt_at = previous._pool_rebuilt_at
         self._pool_names = dict(previous._pool_names)
         self._pool_traffic = previous._pool_traffic
@@ -4103,6 +4105,7 @@ class Daemon:
                 self._pool_due(applied, now)
         else:
             self._pool_region_valid_until = None
+            self._pool_region_expired = False
         self._house_mark(whole)
         if not (devices or whole):
             self._pool_pinned, self._pool_traffic, self._pool_boot = "", None, ""
@@ -4227,6 +4230,8 @@ class Daemon:
                 **self._youtube_view(self._pool_ids.get(info.tag, "")),
             } for info in pool],
         }
+        if not pool and self._pool_region_expired:
+            self._pool_traffic["closed_reason"] = traffic.Admission.EGRESS_EXPIRED
         self._pool_traffic_context = self._pool_probe_context()
         self._pool_traffic_paths = self._pool_paths
 
@@ -5015,7 +5020,9 @@ class Daemon:
                     + (f" ({country})" if country else "")
                     + (f", {speed.mbps_text(mbps)}" if mbps is not None else "") + note)
         if not pool:
-            return f"бесплатный пул: допущенных серверов нет — {target} закрыто"
+            reason = (traffic.ADMISSION_TEXT[traffic.Admission.EGRESS_EXPIRED]
+                      if self._pool_region_expired else "допущенных серверов нет")
+            return f"бесплатный пул: {reason} — {target} закрыто"
         return f"бесплатный пул: все серверы пула молчат — {target} закрыто"
 
     def _pool_due(self, applied: dict, now: float) -> None:
@@ -5026,6 +5033,7 @@ class Daemon:
         Состав выбирает engine.assemble."""
         members = {info.fingerprint for info in builder.applied_pool(applied)}
         self._pool_region_valid_until = None
+        self._pool_region_expired = False
         try:
             snapshot = traffic.admission_snapshot(self.cfg, self.paths, now, members=members)
         except (OSError, ValueError) as exc:
@@ -5033,6 +5041,7 @@ class Daemon:
             return
         found = snapshot.servers
         self._pool_region_valid_until = snapshot.region_valid_until
+        self._pool_region_expired = not found and snapshot.expired_region
         infos = builder.applied_pool(applied, [item.node for item in found])
         names = {item.node.fingerprint: (item.node.name, item.node.country.upper())
                  for item in found}
