@@ -399,6 +399,17 @@ def _started(daemon: Harness) -> Harness:
     return daemon
 
 
+def _finish_queued_rotation(daemon: Harness) -> None:
+    """Пройти очередь сборки и дождаться готового результата между шагами."""
+    queued = daemon._build_next
+    assert queued is not None and queued.reason == "замена участника"
+    daemon.tick()
+    job = daemon._build
+    assert job is not None and job.request.reason == "замена участника"
+    assert job.done.wait(5)
+    daemon.tick()
+
+
 def test_first_tick_builds_and_starts(daemon):
     assert daemon.tick() is State.HEALTHY
     assert len(daemon.applied) == 1 and daemon.applied[0][1] is True  # первый запуск — срочно
@@ -598,6 +609,7 @@ def test_stale_scans_trigger_rescan_before_rotation(daemon):
 
 def test_all_dead_refreshes_directly_and_rotates_at_once(daemon):
     _started(daemon)
+    daemon.refresh_wait = None
     daemon.next_refresh = daemon.t + 3600
     old_members, spares = daemon.tags("proxy"), daemon.tags("spare")
     daemon.set_alive(**{tag.replace("-", "_"): False for tag in old_members})
@@ -607,12 +619,12 @@ def test_all_dead_refreshes_directly_and_rotates_at_once(daemon):
     # и внеочередной скан: каждый запасной проверен на этом же шаге (вместе с упавшими
     # участниками; запасные — до смены состояния и ещё раз сканом ALL_DEAD)
     assert set(spares) <= set(daemon.scanned)
-    # замена сразу, без ожидания rotate_after_min (15 мин); перезапуск разрешён
-    apply_count = len(daemon.applied)
-    assert apply_count == 1
+    # Запрос замены на том же шаге, без ожидания rotate_after_min.
+    assert daemon.applied == []
+    assert daemon._build_next is not None and daemon._build_next.urgent
+    _finish_queued_rotation(daemon)
+    assert len(daemon.applied) == 1
     assert daemon.applied[0][1] is True
-    daemon.tick()
-    daemon.tick()
     assert not set(old_members) & set(daemon.tags("proxy"))
     assert any(event.startswith("ALL_DEAD:") for event in daemon.events())
     # пока все мертвы, подписка не опрашивается на каждом шаге
@@ -2088,10 +2100,12 @@ def test_member_failing_the_first_check_is_replaced_at_once(daemon, verdict, lim
     bad, _other = _fail_first_member(daemon, verdict)
     assert daemon.tick() is State.HEALTHY  # по ядру сведений ещё нет
     (victim,) = bad
-    # Первый шаг: участники проверены раньше запасных, замена — в тот же шаг.
+    # Первый шаг: участники проверены раньше запасных, замена поставлена в очередь.
     assert daemon.scanned[:2] == [victim, daemon.scanned[1]] and len(daemon.scanned) == 5
-    apply_count = len(daemon.applied)
-    assert apply_count == 2
+    assert len(daemon.applied) == 1 and daemon.bad_members[victim] == verdict
+    assert not any(event.startswith("rotation:") for event in daemon.events())
+    _finish_queued_rotation(daemon)
+    assert len(daemon.applied) == 2
     assert daemon.applied[1][1] is False  # через API, не срочно
     members = daemon.tags("proxy")
     assert victim not in members and len(members) == 2
@@ -2112,6 +2126,29 @@ def test_member_failing_the_first_check_is_replaced_at_once(daemon, verdict, lim
     # Выбывший стал запасным со своим вердиктом — обратно его не возьмут.
     spares = {spare["tag"]: spare["verdict"] for spare in daemon.status()["spares"]}
     assert spares[victim.replace("proxy-", "spare-")] == verdict
+
+
+@pytest.mark.parametrize("outcome", ["rejected", "rollback"])
+def test_failed_rotation_keeps_first_failure_until_apply_succeeds(daemon, outcome):
+    bad, _other = _fail_first_member(daemon)
+    daemon.tick()
+    (victim,) = bad
+
+    daemon.apply_mode = outcome
+    _finish_queued_rotation(daemon)
+    assert victim in daemon.tags("proxy") and daemon.bad_members[victim] == "FROZEN"
+    assert not any(event.startswith("rotation:") for event in daemon.events())
+    assert daemon._selection is None
+
+    daemon.apply_mode = "api"
+    if outcome == "rollback":
+        # После отката новый запрос возникает на первом следующем шаге.
+        daemon.refresh_wait = None
+        daemon.tick()
+    else:
+        _finish_queued_rotation(daemon)
+    assert victim not in daemon.tags("proxy") and victim not in daemon.bad_members
+    assert len([event for event in daemon.events() if event.startswith("rotation:")]) == 1
 
 
 def test_first_check_waits_for_a_spare_that_passed_the_scan(daemon):

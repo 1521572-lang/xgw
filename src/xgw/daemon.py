@@ -3967,37 +3967,48 @@ class Daemon:
             if waiting and pairs and not self.scan_queue and now >= self.next_rescan:
                 self._queue_scan(view, now)  # менять пора, а свежих сканов нет
             return False
-        names = ", ".join(
-            f"{tag} → «{node.name}»" + (f" ({rotation.reasons[tag]})" if tag in rotation.reasons
-                                       else "")
-            for tag, node in rotation.replacements)
-        self._selection = {"ts": self.wall(), "reasons": sorted(set(rotation.reasons.values()))}
-        failed = [
-            f"{tag} — {self.bad_members[tag]}"
-            for tag, _node in rotation.replacements if tag in self.bad_members
-        ]
-        leaking = [tag for tag, _node in rotation.replacements if tag in home]
-        text = f"замена участников: {names}"
-        if failed:
-            text += f" (не прошли первую проверку: {', '.join(failed)})"
-        if leaking:
-            text += (
-                f" (сами выходят в {self.cfg.routing.home_country.upper()}: "
-                f"{', '.join(leaking)})"
+        failed = dict(self.bad_members)
+
+        def complete(changed: bool) -> None:
+            if not changed or self.inventory is None:
+                return
+            applied = engine.read_json(self.paths.xray_config_file)
+            active = {info.tag: info.fingerprint
+                      for info in builder.applied_nodes(applied, self.inventory.nodes)
+                      if info.role == "proxy"}
+            fingerprints = set(active.values())
+            completed = [(tag, node) for tag, node in rotation.replacements
+                         if tag not in active and node.fingerprint in fingerprints]
+            if not completed:
+                return
+            tags = {tag for tag, _ in completed}
+            replacements = ", ".join(
+                f"{tag} → «{node.name}»"
+                + (f" ({rotation.reasons[tag]})" if tag in rotation.reasons else "")
+                for tag, node in completed
             )
-        self.notifier.event("rotation", text)  # шлюз справился сам — уведомлять незачем
-        # Замены пришли из запасных, прошедших скан, — проверять их заново незачем. Кроме
-        # лимитированных: их проверяли дешёвым запросом, «заморозку» он не ловит.
-        self.vetted.update(
-            node.fingerprint for _tag, node in rotation.replacements
-            if prices.get(node.fingerprint, 1.0) == 0
-        )
-        for tag, _node in rotation.replacements:
-            self.bad_members.pop(tag, None)
+            reasons = {reason for tag, reason in rotation.reasons.items() if tag in tags}
+            self._selection = {"ts": self.wall(), "reasons": sorted(reasons)}
+            failed_probes = [f"{tag} — {failed[tag]}" for tag, _ in completed if tag in failed]
+            leaking = [tag for tag, _ in completed if tag in home]
+            message = f"замена участников: {replacements}"
+            if failed_probes:
+                message += f" (не прошли первую проверку: {', '.join(failed_probes)})"
+            if leaking:
+                message += (f" (сами выходят в {self.cfg.routing.home_country.upper()}: "
+                            f"{', '.join(leaking)})")
+            self.notifier.event("rotation", message)
+            for tag, node in completed:
+                # У лимитированных запасных короткая проба: новому участнику нужна полная.
+                if prices.get(node.fingerprint, 1.0) == 0:
+                    self.vetted.add(node.fingerprint)
+                self.bad_members.pop(tag, None)
+
         return self._rebuild(
             preferred_members(members, rotation),
             urgent=state is State.ALL_DEAD,
             reason="замена участника",
+            complete={"rotation": complete},
         )
 
     # --- свой сервер устройства (Ф4) ------------------------------------------------
