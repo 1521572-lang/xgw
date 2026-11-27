@@ -6,14 +6,27 @@
 """
 
 import base64
+import copy
+import datetime
 import json
 import os
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
 from ports import free_port
 
+from docs.helpers.freepool_lifecycle import (
+    EchoServer,
+    connect_proxy,
+    exchange,
+    routing_config,
+    serving,
+)
+from xgw.apply.applier import Applier
+from xgw.config import Config
+from xgw.paths import Paths, atomic_write_json
 from xgw.xraycore.api import ApiClient, ApiError
 from xgw.xraycore.service import ProcessXrayService
 
@@ -148,3 +161,61 @@ def test_adrules_replaces_routing(runtime):
     # adrules заменил правила: наш ruleTag виден, балансировщик жив
     assert "xgw-test-direct" in rules
     assert runtime.balancer_info("auto").strip()
+
+
+@pytest.mark.parametrize("interruption", ["before_disk", "after_disk"])
+def test_apply_recovers_interrupted_commit_with_current_config(tmp_path, monkeypatch, interruption):
+    binary = Path(XRAY_BIN)
+    api_port, proxy_port = free_port(), free_port()
+    paths = Paths(tmp_path)
+    cfg = Config()
+    cfg.apply.restart_window = "03:00-03:30"
+    with ExitStack() as stack:
+        origin_a = stack.enter_context(serving(EchoServer(b"A")))
+        origin_b = stack.enter_context(serving(EchoServer(b"B")))
+        current = routing_config(proxy_port, api_port, "proxy-first", origin_a)
+        extra = {"tag": "proxy-second", "protocol": "freedom",
+                 "settings": {"redirect": f"127.0.0.1:{origin_b}"}}
+        current["outbounds"].append(extra)
+        desired = copy.deepcopy(current)
+        desired["routing"]["rules"][0]["outboundTag"] = "proxy-second"
+        atomic_write_json(paths.xray_config_file, current)
+        api = ApiClient(binary, server=f"127.0.0.1:{api_port}", timeout=3)
+        service = ProcessXrayService(binary, paths.xray_config_file)
+        stack.callback(service.stop)
+        service.start()
+        before = service._proc
+        applier = Applier(cfg, paths, api, service, xray_bin=binary,
+                          now_fn=lambda: datetime.time(12, 0), wait_seconds=5)
+        promote = applier._promote
+
+        def interrupt(config, **kwargs):
+            assert paths.api_dirty_file.is_file()
+            if interruption == "after_disk":
+                promote(config, **kwargs)
+            raise OSError("injected interruption")
+
+        with connect_proxy(proxy_port, origin_a) as flow:
+            assert exchange(flow) == b"Ax"
+        with monkeypatch.context() as inject:
+            inject.setattr(applier, "_promote", interrupt)
+            with pytest.raises(OSError, match="injected interruption"):
+                applier.apply(desired)
+        on_disk = current if interruption == "before_disk" else desired
+        assert json.loads(paths.xray_config_file.read_bytes()) == on_disk
+        assert paths.api_dirty_file.is_file()
+        assert service._proc is before and service.is_active()
+        with connect_proxy(proxy_port, origin_a) as flow:
+            assert exchange(flow) == b"Bx"
+
+        assert applier.apply(on_disk).mode == "restart_deferred"
+        assert json.loads(paths.pending_config_file.read_bytes()) == on_disk
+        assert paths.api_dirty_file.is_file() and service._proc is before
+        applier.now_fn = lambda: datetime.time(3, 15)
+        assert applier.apply(on_disk).mode == "restart"
+        assert service._proc is not before and service.is_active()
+        assert not paths.api_dirty_file.exists() and not paths.pending_config_file.exists()
+        if interruption == "after_disk":
+            assert json.loads(paths.last_good_file.read_bytes()) == current
+        with connect_proxy(proxy_port, origin_a) as flow:
+            assert exchange(flow) == (b"Ax" if interruption == "before_disk" else b"Bx")

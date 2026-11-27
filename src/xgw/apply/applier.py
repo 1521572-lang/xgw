@@ -10,8 +10,8 @@ Xray не умеет перечитывать конфиг, поэтому:
   на который указывает системный прокси) — всегда сразу: пока Xray не перезапущен с
   ним, правила вели бы трафик в никуда (см. net/capture.py);
 - ошибка любого вызова API → полный перезапуск с новым конфигом по тем же
-  правилам; до перезапуска ядро считается изменённым частично, и через API
-  больше ничего не применяется;
+  правилам; незавершённое применение оставляет метку неопределённого состояния,
+  до подтверждённого восстановления через API больше ничего не применяется;
 - Xray не поднялся за 15 с после перезапуска → откат на last-good.
 
 Все операции — под файловой блокировкой; файлы пишутся атомарно.
@@ -143,7 +143,8 @@ class Applier:
         with file_lock(self.paths.lock_file):
             if self._read_current() != base or not self.paths.api_dirty_file.exists():
                 return ApplyOutcome("rejected", detail="поколение изменилось до восстановления")
-            return self._restart(new_config, reason="восстановление маршрутов после отказа API",
+            return self._restart(new_config, current=base,
+                                 reason="восстановление маршрутов после отказа API",
                                  source=ApplySource.API_RECOVERY)
 
     def rollback(self, reason: str) -> ApplyOutcome:
@@ -165,8 +166,9 @@ class Applier:
         source: ApplySource = ApplySource.APPLY,
     ) -> ApplyOutcome:
         current = self._read_current()
+        dirty = self.paths.api_dirty_file.exists()
         if api_only:
-            if current is None or self.paths.api_dirty_file.exists():
+            if current is None or dirty:
                 return ApplyOutcome("rejected", detail="API не готово к смене поколения")
             diff = diff_configs(current, new_config)
             if diff.restart_reasons or diff.plan is None:
@@ -190,15 +192,15 @@ class Applier:
             self._clear_dirty()
             return ApplyOutcome("api", ops=ops)
         if current is None:
-            return self._restart(new_config, reason="первый запуск", source=source)
-        if current == new_config:
+            return self._restart(new_config, current=current, reason="первый запуск", source=source)
+        if current == new_config and not dirty:
             self._clear_pending()
             return ApplyOutcome("unchanged")
 
         diff = diff_configs(current, new_config)
         reasons = list(diff.restart_reasons)
-        if diff.plan is not None and self.paths.api_dirty_file.exists():
-            reasons.append("ядро изменено через API частично")
+        if dirty:
+            reasons.append("состояние Xray не подтверждено после применения")
 
         if capture_inbounds(current) != capture_inbounds(new_config):
             # Inbound перехвата появился, исчез или изменился: откладывать нельзя.
@@ -210,21 +212,24 @@ class Applier:
             restart_now = True
 
         if not reasons and diff.plan is not None:
+            self._mark_dirty()
             try:
                 ops = apply_plan(self.api, diff.plan)
             except ApiError as exc:
                 self.log.error("ошибка API (%s) — нужен полный перезапуск", exc)
-                self._mark_dirty()
                 reasons.append("ошибка API")
             else:
                 self._promote(new_config, source=source, method="api")
+                self._clear_dirty()
                 return ApplyOutcome("api", ops=ops + diff.deferred)
 
         if restart_now:
-            return self._restart(new_config, reason="срочное применение: " + ", ".join(reasons),
+            return self._restart(new_config, current=current,
+                                 reason="срочное применение: " + ", ".join(reasons),
                                  source=source)
         if in_restart_window(self.cfg.apply.restart_window, self.now_fn()):
-            return self._restart(new_config, reason="окно перезапуска: " + ", ".join(reasons),
+            return self._restart(new_config, current=current,
+                                 reason="окно перезапуска: " + ", ".join(reasons),
                                  source=source)
         atomic_write_json(self.paths.pending_config_file, new_config)
         return ApplyOutcome(
@@ -258,8 +263,15 @@ class Applier:
         if incomplete:
             raise ApiError("откат обработчиков Xray не подтверждён")
 
-    def _restart(self, config: dict, *, reason: str, source: ApplySource) -> ApplyOutcome:
-        self._promote(config, source=source, method="restart")
+    def _restart(
+        self, config: dict, *, current: dict | None, reason: str, source: ApplySource,
+    ) -> ApplyOutcome:
+        self._mark_dirty()
+        if config == current:
+            # Reapplying the on-disk config must preserve its rollback target.
+            self._clear_pending()
+        else:
+            self._promote(config, source=source, method="restart")
         error = self._restart_and_wait()
         if error is None:
             return ApplyOutcome("restart", ops=[f"restart ({reason})"])
@@ -288,26 +300,24 @@ class Applier:
             self.service.restart()
         except XrayServiceError as exc:
             return f"перезапуск не удался: {exc}"
-        # Ядро запущено заново с конфигом с диска — следов частичного применения нет.
-        self._clear_dirty()
         deadline = time.monotonic() + self.wait_seconds
         while True:
             try:
                 # Балансировщик называем явно: без тега `xray api bi` отвечает ошибкой.
                 self.api.balancer_info(BALANCER_TAG)
-                return None
             except ApiError:
                 try:
                     # Standalone-маршрутизация собирается без балансировщика (builder
                     # заменяет routing целиком): живость ядра подтверждается любым
                     # ответом API (список outbound-ов), а не наличие `auto`.
                     self.api.list_outbounds()
-                    return None
                 except ApiError:
-                    pass
-            if time.monotonic() >= deadline:
-                return f"Xray не поднялся за {self.wait_seconds:.0f} с"
-            time.sleep(0.5)
+                    if time.monotonic() >= deadline:
+                        return f"Xray не поднялся за {self.wait_seconds:.0f} с"
+                    time.sleep(0.5)
+                    continue
+            self._clear_dirty()
+            return None
 
     def _rollback(self, *, reason: str, source: ApplySource) -> ApplyOutcome:
         last_good = self.paths.last_good_file
@@ -317,6 +327,7 @@ class Applier:
         except (OSError, json.JSONDecodeError) as exc:
             self.log.error("%s; откат невозможен: last-good не читается (%s)", reason, exc)
             return ApplyOutcome("failed", detail=f"{reason}; last-good отсутствует или бит")
+        self._mark_dirty()
         self._write_current(good_text, source=source, method="rollback")
         error = self._restart_and_wait()
         if error is not None:

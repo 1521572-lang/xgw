@@ -150,6 +150,7 @@ def test_api_path_promotes_files(env):
     assert outcome.mode == "api"
     assert api.calls == ["adi", "ado", "adrules"]
     assert "proxy-zz-ffffffff" in [o["tag"] for o in _on_disk(paths)["outbounds"]]
+    assert not paths.api_dirty_file.exists()
     # старый конфиг стал last-good
     assert json.loads(paths.last_good_file.read_text(encoding="utf-8")) == current
     logger.info.assert_called_once()
@@ -429,6 +430,61 @@ def test_api_error_restarts_immediately_when_urgent(env):
     assert service.restarts == 1
 
 
+def test_interrupted_api_call_sets_dirty_before_the_first_change(env, monkeypatch):
+    paths, current = env
+    api = StubApi()
+    applier = _applier(paths, api)
+
+    def interrupt(_inbounds):
+        assert paths.api_dirty_file.is_file()
+        raise OSError("interrupted before apply could finish")
+
+    monkeypatch.setattr(api, "add_inbounds", interrupt)
+    with pytest.raises(OSError, match="interrupted"):
+        applier.apply(_with_extra_outbound(current))
+    assert _on_disk(paths) == current
+    assert paths.api_dirty_file.is_file()
+
+
+def test_interrupted_restart_leaves_marker_and_previous_config(env, monkeypatch):
+    paths, current = env
+    desired = _needs_restart(current)
+    service = StubService()
+    applier = _applier(paths, StubApi(), service)
+
+    def interrupt():
+        assert _on_disk(paths) == desired and paths.api_dirty_file.is_file()
+        raise OSError("interrupted before service restart")
+
+    monkeypatch.setattr(service, "restart", interrupt)
+    with pytest.raises(OSError, match="interrupted"):
+        applier.apply(desired, force_now=True)
+    assert paths.api_dirty_file.is_file()
+    assert json.loads(paths.last_good_file.read_bytes()) == current
+
+
+def test_same_config_recovery_preserves_last_good_when_restart_fails(env, monkeypatch):
+    paths, current = env
+    previous = _with_routing_change(current)
+    paths.last_good_file.write_text(json.dumps(previous), encoding="utf-8")
+    paths.api_dirty_file.touch()
+    service = StubService()
+    api = StubApi(service=service, healthy_after=2)
+    require_ready = api._require_ready
+
+    def check_dirty_while_waiting():
+        assert paths.api_dirty_file.is_file()
+        require_ready()
+
+    monkeypatch.setattr(api, "_require_ready", check_dirty_while_waiting)
+    applier = _applier(paths, api, service, wait_seconds=0)
+    assert applier.apply(current).mode == "restart_deferred"
+    assert service.restarts == 0 and paths.pending_config_file.is_file()
+    assert applier.apply(current, force_now=True).mode == "rollback"
+    assert service.restarts == 2 and _on_disk(paths) == previous
+    assert not paths.api_dirty_file.exists() and not paths.pending_config_file.exists()
+
+
 def test_window_wrap_around_midnight():
     assert in_restart_window("23:00-01:00", datetime.time(0, 30))
     assert in_restart_window("23:00-01:00", datetime.time(23, 30))
@@ -474,6 +530,7 @@ def test_failed_when_rollback_does_not_help(env):
     assert outcome.mode == "failed"
     assert service.restarts == 2
     assert _on_disk(paths) == current  # на диске — last-good, не неработающий конфиг
+    assert paths.api_dirty_file.is_file()
 
 
 def test_first_start_without_last_good_reports_failure(tmp_path, monkeypatch):
