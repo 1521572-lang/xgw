@@ -297,13 +297,32 @@ def pool_outbound_keys(
     config: Mapping | None, *,
     bridge_contexts: Callable[[], Mapping[tuple[int, str], tuple[str, str]]] | None = None,
 ) -> dict[str, str]:
-    """Отпечатки выходов пула и всех их звеньев в применённом конфиге Xray."""
+    """Применённые цепочки выходов пула и маршруты их служебных проб."""
     if not isinstance(config, Mapping):
         return {}
+    outbound_rows = config.get("outbounds") or []
     outbounds = {
-        row["tag"]: row for row in config.get("outbounds") or ()
+        row["tag"]: row for row in outbound_rows
         if isinstance(row, dict) and isinstance(row.get("tag"), str)
     }
+    inbounds = {
+        row["tag"]: row for row in config.get("inbounds") or ()
+        if isinstance(row, Mapping) and isinstance(row.get("tag"), str)
+    }
+    routing = config.get("routing")
+    rules = routing.get("rules") or [] if isinstance(routing, Mapping) else []
+    first_rules = {}
+    for rule in rules:
+        tags = rule.get("inboundTag") if isinstance(rule, Mapping) else None
+        if isinstance(tags, str):
+            tags = [tags]
+        if not isinstance(tags, list) or not tags:
+            break  # Общее правило может перехватить любой следующий probe-inbound.
+        for inbound_tag in tags:
+            if isinstance(inbound_tag, str):
+                first_rules.setdefault(inbound_tag, rule)
+    first_outbound = next(iter(outbound_rows), None)
+    default = first_outbound.get("tag") if isinstance(first_outbound, Mapping) else None
 
     def collect(tag: str, path: set[str], chain: dict[str, dict]) -> bool:
         outbound = outbounds.get(tag)
@@ -325,6 +344,15 @@ def pool_outbound_keys(
         match = _POOL_TAG_RE.fullmatch(tag)
         if match is None:
             continue
+        probe_tag = "probe-" + tag.removeprefix(POOL_PREFIX)
+        inbound, rule = inbounds.get(probe_tag), first_rules.get(probe_tag)
+        if inbound is not None:
+            if rules:
+                if (rule is None or set(rule) != {"type", "inboundTag", "outboundTag"}
+                        or rule["type"] != "field" or rule["outboundTag"] != tag):
+                    continue
+            elif default != tag:
+                continue
         chain: dict[str, dict] = {}
         if not collect(tag, set(), chain):
             continue
@@ -341,7 +369,7 @@ def pool_outbound_keys(
                 break
             bridges[hop] = found[1]
         else:
-            payload = [chain, bridges] if bridges else chain
+            payload = [chain, bridges, inbound, rule]
             keys[tag] = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     return keys
 

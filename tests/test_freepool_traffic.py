@@ -1044,6 +1044,34 @@ def test_pool_outbound_keys_follow_chains():
     assert builder.pool_outbound_keys({"outbounds": rows}) == {b: original[b]}
 
 
+def _pool_probe_routes(*tags):
+    return {"rules": [{"type": "field", "inboundTag": ["probe-" + tag.removeprefix("pool-")],
+                       "outboundTag": tag} for tag in tags]}
+
+
+def test_pool_outbound_keys_require_the_applied_probe_route():
+    a, b = "pool-de-aaaa", "pool-de-bbbb"
+    inbounds = [{"tag": "probe-de-aaaa", "port": 20001},
+                {"tag": "probe-de-bbbb", "port": 20002}]
+    config = {"outbounds": [{"tag": a}, {"tag": b}], "inbounds": inbounds,
+              "routing": _pool_probe_routes(a, b)}
+    original = builder.pool_outbound_keys(config)
+    assert set(original) == {a, b}
+    inbounds[0]["port"] = 20003
+    changed = builder.pool_outbound_keys(config)
+    assert changed[a] != original[a] and changed[b] == original[b]
+
+    rules = config["routing"]["rules"]
+    rules.append({"type": "field", "network": "tcp", "outboundTag": b})
+    assert builder.pool_outbound_keys(config) == changed
+    rules[0]["outboundTag"] = b
+    assert builder.pool_outbound_keys(config) == {b: original[b]}
+    rules.insert(0, rules.pop())
+    assert not builder.pool_outbound_keys(config)
+    config.pop("routing")
+    assert set(builder.pool_outbound_keys(config)) == {a}
+
+
 def test_singbox_bridge_depends_on_serving_context_only_for_its_outbound(paths, monkeypatch):
     from xgw.generator import singbox
     from xgw.watch import speed
@@ -1309,6 +1337,7 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
         {"tag": f"probe-de-{name}", "port": port,
          "settings": {"accounts": [{"user": "probe", "pass": "secret"}]}}
         for name, port in (("aaaa", 20001), ("bbbb", 20002))]}
+    applied["routing"] = _pool_probe_routes(a, b)
     atomic_write_json(paths.xray_config_file, applied)
     measured = []
 
@@ -1439,6 +1468,7 @@ def test_pool_speed_waits_for_the_youtube_check_of_the_pinned_server(paths, monk
         {"tag": f"probe-de-{name}", "port": port,
          "settings": {"accounts": [{"user": "probe", "pass": "secret"}]}}
         for name, port in (("aaaa", 20001), ("bbbb", 20002))]}
+    applied["routing"] = _pool_probe_routes(a, b)
     atomic_write_json(paths.xray_config_file, applied)
     measured = []
 
@@ -1574,6 +1604,7 @@ def test_youtube_is_checked_through_the_pool_server_that_carries_traffic(paths):
         {"tag": f"probe-de-{name}", "port": port,
          "settings": {"accounts": [{"user": "probe", "pass": "secret"}]}}
         for name, port in (("aaaa", 20001), ("bbbb", 20002))]}
+    applied["routing"] = _pool_probe_routes(a, b)
     clock = [NOW]
     daemon = _daemon(paths)
     daemon.cfg = _cfg("on")
