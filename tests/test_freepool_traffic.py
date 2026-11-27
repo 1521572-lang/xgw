@@ -1324,7 +1324,8 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
     daemon._stop = threading.Event()
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     daemon._pool_pinned = b
-    daemon._youtube = {"b" * 32: {"state": "ok", "fails": 0, "ts": NOW}}  # YouTube проверен
+    daemon._pool_paths = daemon._pool_outbound_keys(applied)
+    _youtube(daemon, "b" * 32, state="ok", fails=0, pool_tag=b)
 
     def load(downlink):
         daemon._metrics = {"stats": {"outbound": {a: {"uplink": 0, "downlink": downlink}}}}
@@ -1453,7 +1454,7 @@ def test_pool_speed_waits_for_the_youtube_check_of_the_pinned_server(paths, monk
     daemon._pool_speed_step(applied, alive, 100.0)
     daemon._pool_speed_step(applied, alive, 120.0)
     assert measured == [b]  # «a» ждёт: YouTube через «b» ещё не проверялся
-    daemon._youtube = {"b" * 32: {"state": "ok", "fails": 0, "ts": NOW}}
+    _youtube(daemon, "b" * 32, state="ok", fails=0, pool_tag=b)
     daemon._pool_speed_step(applied, alive, 140.0)
     assert measured == [b, a]
 
@@ -1496,10 +1497,12 @@ def test_switching_the_whole_house_on_is_connecting_not_closed(paths):
 
 
 def _youtube(daemon, key: str, *, state: str = "blocked", fails: int = 2,
-             mbps: float | None = None) -> None:
+             mbps: float | None = None, pool_tag: str | None = None) -> None:
     """Итог проверки YouTube сервера (Daemon._youtube_step) — прямо в память демона."""
     daemon._youtube[key] = {"state": state, "fails": fails, "mbps": mbps, "error": "",
                             "ts": daemon.wall()}
+    if pool_tag is not None:
+        daemon._youtube[key]["context"] = daemon._pool_youtube_context(pool_tag)
 
 
 def test_pool_leaves_a_server_youtube_does_not_pass(paths):
@@ -1510,23 +1513,24 @@ def test_pool_leaves_a_server_youtube_does_not_pass(paths):
     applied = {"outbounds": [{"tag": a}, {"tag": b}]}
     paths.xray_config_file.write_text("{}", encoding="utf-8")
     daemon = _daemon(paths)
+    daemon._freepool_summary = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     daemon._pool_names = {a: ("Первый", "DE"), b: ("Второй", "DE")}
     alive = {a: {"alive": True, "delay": 0.1}, b: {"alive": True, "delay": 0.3}}
     daemon._pool_step(applied, alive)
     assert daemon._pool_pinned == a
-    _youtube(daemon, "a" * 32, fails=1)
+    _youtube(daemon, "a" * 32, fails=1, pool_tag=a)
     daemon._pool_step(applied, alive)
     assert daemon._pool_pinned == a
-    _youtube(daemon, "a" * 32, state="slow", mbps=1.8)
+    _youtube(daemon, "a" * 32, state="slow", mbps=1.8, pool_tag=a)
     daemon._pool_step(applied, alive)
     assert daemon.api.calls[-1] == ("pin", "pool", b)
     assert daemon.events[-1] == (
         f"бесплатный пул: устройства {DEVICE} идут через «Второй» (DE) — «Первый» тормозит на "
         "YouTube (1,8 Мбит/с с серверов Google)")
     assert daemon.diary.days()[poolstats.day_of(NOW)]["switch_youtube"] == 1
-    assert daemon._pool_traffic["servers"][0]["youtube"] == "slow"
-    _youtube(daemon, "b" * 32)
+    assert daemon._pool_summary()["traffic"]["servers"][0]["youtube"] == "slow"
+    _youtube(daemon, "b" * 32, pool_tag=b)
     daemon._pool_step(applied, alive)
     assert daemon._pool_pinned == b and len(daemon.events) == 2
 
@@ -1574,6 +1578,8 @@ def test_youtube_is_checked_through_the_pool_server_that_carries_traffic(paths):
     daemon = _daemon(paths)
     daemon.cfg = _cfg("on")
     daemon.cfg.managed.routes = {}
+    atomic_write_json(paths.xray_config_file, applied)
+    daemon._observe_pool_measurement_path()
     daemon.wall = lambda: clock[0]
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     daemon._pool_pinned = b
@@ -1613,6 +1619,63 @@ def test_youtube_is_checked_through_the_pool_server_that_carries_traffic(paths):
     saved = json.loads(daemon.store.meta[daemon_module.YOUTUBE_META])
     assert saved["b" * 32]["fails"] == 3 and saved["a" * 32]["state"] == "ok"
     assert daemon.diary.days()[poolstats.day_of(NOW)]["youtube_slow"] == 3
+
+
+def test_pool_youtube_rechecks_after_wan_and_discards_a_policy_race(paths):
+    from xgw.daemon import YOUTUBE_META, YOUTUBE_RETRY
+    from xgw.watch import youtube
+
+    tag, key = "pool-de-aaaa", "a" * 32
+    applied = {
+        "outbounds": [{"tag": tag}],
+        "inbounds": [{"tag": "probe-de-aaaa", "port": 20001,
+                      "settings": {"accounts": [{"user": "probe", "pass": "secret"}]}}],
+    }
+    atomic_write_json(paths.xray_config_file, applied)
+    daemon = _daemon(paths)
+    daemon._freepool_summary = {}
+    daemon._pool_ids = {tag: key}
+    clock = [NOW]
+    daemon.wall = lambda: clock[0]
+    alive = {tag: {"alive": True, "delay": 0.1}}
+    daemon._pool_step(applied, alive)
+    _youtube(daemon, key)  # старая запись без контекста
+    assert not daemon._youtube_bad(key, pool_tag=tag)
+    assert "youtube" not in daemon._pool_summary()["traffic"]["servers"][0]
+
+    blocked = youtube.Verdict(youtube.BLOCKED, bytes_used=1024)
+    daemon._youtube_check = lambda *args, **kwargs: blocked
+    daemon._youtube_step([], applied, alive, clock[0])
+    assert daemon._youtube[key]["fails"] == 1
+    clock[0] += YOUTUBE_RETRY
+    daemon._youtube_step([], applied, alive, clock[0])
+    assert daemon._youtube_bad(key, pool_tag=tag)
+
+    daemon.cfg.speed.max_mb += 1
+    assert daemon._youtube_bad(key, pool_tag=tag)
+    daemon.cfg.speed.youtube_mbps += 1
+    assert not daemon._youtube_bad(key, pool_tag=tag)
+    assert "youtube" not in daemon._pool_summary()["traffic"]["servers"][0]
+    daemon.cfg.speed.youtube_mbps -= 1
+
+    daemon._observe_pool_wan = lambda: daemon._pool_wan.observe("new-wan")
+    daemon._observe_pool_measurement_path()
+    assert "youtube" not in daemon._pool_summary()["traffic"]["servers"][0]
+    daemon._youtube_step([], applied, alive, clock[0])
+    assert daemon._youtube[key]["fails"] == 1 and not daemon._youtube_bad(key, pool_tag=tag)
+    assert daemon.api.calls == [("pin", "pool", tag)]
+
+    def changed_policy(*args, **kwargs):
+        daemon.cfg.free_pool.region = "US"
+        return blocked
+
+    saved = daemon.store.meta[YOUTUBE_META]
+    daemon._youtube_check = changed_policy
+    clock[0] += YOUTUBE_RETRY
+    daemon._youtube_step([], applied, alive, clock[0])
+    assert daemon.store.meta[YOUTUBE_META] == saved
+    assert daemon._youtube_own == (tag, 1024)
+    assert "youtube" not in daemon._pool_summary()["traffic"]["servers"][0]
 
 
 def test_youtube_switches_pause_when_every_server_is_bad(paths):

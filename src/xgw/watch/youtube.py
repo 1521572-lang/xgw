@@ -27,6 +27,7 @@ YouTube, у Google — плохая связность с его сетью ил
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import threading
 import zlib
@@ -128,6 +129,13 @@ def google(url: str) -> bool:
 def reached(result: DownloadResult) -> bool:
     """YouTube ответил через сервер: 2xx или переадресация."""
     return result.ok or (result.kind == "http" and 300 <= result.status < 400)
+
+
+def measurement_key(cfg: Config) -> str:
+    """Параметры, от которых зависит результат пробы канала YouTube."""
+    settings = (cfg.speed.youtube_urls, cfg.speed.youtube_speed_url,
+                cfg.speed.youtube_mbps, cfg.probe.user_agent)
+    return hashlib.sha256(json.dumps(settings).encode()).hexdigest()
 
 
 def check(

@@ -1709,7 +1709,9 @@ class Daemon:
             self._write_status(view, observatory, signals.xray_ok)
             return state
 
-        if self.cfg.free_pool.mode != "off" and speed.every_hours(self.cfg, 0.0):
+        pool_measuring = (speed.every_hours(self.cfg, 0.0)
+                          or (self.cfg.speed.youtube and traffic.pool_active(self.cfg)))
+        if self.cfg.free_pool.mode != "off" and pool_measuring:
             self._observe_pool_wan()
             self._pool_paths = self._pool_outbound_keys(applied)
             self._observe_pool_xray()
@@ -4161,10 +4163,11 @@ class Daemon:
         candidates = [self._pool_candidate(info, observatory) for info in alive]
         # YouTube (_youtube_step): сервер, через который YouTube не проходит или тормозит, не
         # выбирается, пока есть другие живые; плохи все — выбор как без проверки.
-        fine = [item for item in candidates if not self._youtube_bad(item.key)]
+        fine = [item for item in candidates if not self._youtube_bad(item.key, pool_tag=item.tag)]
         why = ""
         if fine and len(fine) < len(candidates) and self._pool_pinned in live:
-            why = self._youtube_bad(self._pool_ids.get(self._pool_pinned, ""))
+            why = self._youtube_bad(self._pool_ids.get(self._pool_pinned, ""),
+                                    pool_tag=self._pool_pinned)
         # Выбранный вручную на вкладке «Бесплатные серверы» — пока жив; молчит или ещё не в
         # составе — сервер выбирает шлюз, как у выбранного вручную сервера подписки.
         pin = self.cfg.managed.free_pool_pin
@@ -4229,7 +4232,6 @@ class Daemon:
                 "id": info.fingerprint, "tag": info.tag, "alive": info.tag in live,
                 "delay_ms": round(((observatory.get(info.tag) or {}).get("delay") or 0) * 1000),
                 **self._pool_speed_view(info),
-                **self._youtube_view(self._pool_ids.get(info.tag, "")),
             } for info in pool],
         }
         if not pool and self._pool_region_expired:
@@ -4303,6 +4305,12 @@ class Daemon:
 
     def _observe_pool_policy(self) -> None:
         self._pool_policy.observe(traffic.policy_identity(self.cfg))
+
+    def _observe_pool_measurement_path(self) -> None:
+        self._observe_pool_wan()
+        self._observe_pool_policy()
+        self._pool_paths = self._pool_outbound_keys(engine.read_json(self.paths.xray_config_file))
+        self._observe_pool_xray()
 
     def _pool_outbound_keys(self, applied: dict | None) -> dict[str, str]:
         return builder.pool_outbound_keys(
@@ -4466,10 +4474,7 @@ class Daemon:
         self._pool_measured = (info.tag, result.bytes_read)
         if result.mbps is None and self.stopping:
             return  # замер прервала остановка демона: это не неудача сервера
-        self._observe_pool_wan()
-        self._observe_pool_policy()
-        self._pool_paths = self._pool_outbound_keys(engine.read_json(self.paths.xray_config_file))
-        self._observe_pool_xray()
+        self._observe_pool_measurement_path()
         if context != self._pool_probe_context() or path != self._pool_paths.get(info.tag):
             self.log.info("изменился контекст или выход пробы — замер скорости пула пропущен")
             return
@@ -4513,27 +4518,38 @@ class Daemon:
             } if isinstance(loaded, dict) else {}
         return self._youtube
 
-    def _youtube_record(self, key: str) -> dict | None:
+    def _pool_youtube_context(self, tag: str) -> list[str] | None:
+        wan, policy = self._pool_wan.current, self._pool_policy.current
+        generation, path = self._pool_xray_generation, self._pool_paths.get(tag)
+        if wan is None or policy is None or generation is None or path is None:
+            return None
+        return [wan, policy, generation, path, youtube.measurement_key(self.cfg)]
+
+    def _youtube_record(self, key: str, *, pool_tag: str | None = None) -> dict | None:
         """Итог последней проверки сервера, если он не старше YOUTUBE_STALE."""
         record = self._youtube_records().get(key) if key else None
         if record is None or self.wall() - float(record.get("ts") or 0) > YOUTUBE_STALE:
             return None
+        if pool_tag is not None:
+            context = self._pool_youtube_context(pool_tag)
+            if context is None or record.get("context") != context:
+                return None
         return record
 
-    def _youtube_bad(self, key: str) -> str:
+    def _youtube_bad(self, key: str, *, pool_tag: str | None = None) -> str:
         """Чем сервер плох для YouTube (youtube.problem): YOUTUBE_CONFIRM неудач подряд, итог не
         старше YOUTUBE_STALE. Пусто — годен, не проверялся, проверка выключена или смены из-за
         YouTube приостановлены (_youtube_switched)."""
         if not self.cfg.speed.youtube or self.wall() < self._youtube_paused_until:
             return ""
-        record = self._youtube_record(key)
+        record = self._youtube_record(key, pool_tag=pool_tag)
         if record is None or int(record.get("fails") or 0) < YOUTUBE_CONFIRM:
             return ""
         return youtube.problem(record)
 
-    def _youtube_view(self, key: str) -> dict:
+    def _youtube_view(self, key: str, *, pool_tag: str) -> dict:
         """YouTube через сервер для сводки: итог последней проверки и скорость с серверов Google."""
-        record = self._youtube_record(key)
+        record = self._youtube_record(key, pool_tag=pool_tag)
         if record is None:
             return {}
         mbps = record.get("mbps")
@@ -4617,11 +4633,16 @@ class Daemon:
                 targets.append((info, info.fingerprint, carries, price <= 0, False))
         return targets
 
-    def _youtube_due(self, key: str, carries: bool) -> bool:
+    def _youtube_due(self, key: str, carries: bool, *, pool_tag: str | None = None) -> bool:
         """Пора ли проверять: сервер, через который идёт трафик, — раз в speed.youtube_minutes,
         остальные — раз в YOUTUBE_OTHERS; первая неудача подтверждается раньше (YOUTUBE_RETRY и
         YOUTUBE_SUSPECT): плохим сервер считается после YOUTUBE_CONFIRM неудач подряд."""
-        record = self._youtube_records().get(key)
+        if pool_tag is None:
+            record = self._youtube_records().get(key)
+        else:
+            if self._pool_youtube_context(pool_tag) is None:
+                return False
+            record = self._youtube_record(key, pool_tag=pool_tag)
         if record is None:
             return True
         age = self.wall() - float(record.get("ts") or 0)
@@ -4637,7 +4658,7 @@ class Daemon:
         проверка ведущего через ~15 мин после включения «весь дом» (было 8 серверов без замера)."""
         key = self._pool_ids.get(self._pool_pinned, "")
         return bool(self.cfg.speed.youtube and key and not self.probe_target
-                    and self._youtube_due(key, True))
+                    and self._youtube_due(key, True, pool_tag=self._pool_pinned))
 
     def _media_budget(self, wall: float) -> dict[str, int]:
         """Расход дополнительных проверок за сутки (UTC): запись переживает перезапуск демона."""
@@ -4749,12 +4770,15 @@ class Daemon:
             return
         records = self._youtube_records()
         possible = self._youtube_targets(view, applied, observatory)
-        targets = [item for item in possible if self._youtube_due(item[1], item[2])]
+        targets = [item for item in possible
+                   if self._youtube_due(item[1], item[2], pool_tag=item[0].tag if item[4] else None)]
         current = [item for item in targets if item[2]]
         wall = self.wall()
 
         def oldest(item: tuple) -> tuple[float, str]:
-            return float((records.get(item[1]) or {}).get("ts") or 0), item[0].tag
+            info, key, _, _, pooled = item
+            record = self._youtube_record(key, pool_tag=info.tag) if pooled else records.get(key)
+            return float((record or {}).get("ts") or 0), info.tag
 
         extra = False
         if current:
@@ -4770,6 +4794,11 @@ class Daemon:
                 return
             target, extra = min(extras, key=oldest), True
         info, key, carries, measure, pooled = target
+        context = self._pool_youtube_context(info.tag) if pooled else None
+        if pooled:
+            self._observe_pool_measurement_path()
+            if context is None or context != self._pool_youtube_context(info.tag):
+                return
         client = self._youtube_rates.get(info.tag, 0.0) if carries else 0.0
         verdict = self._youtube_check(info, password, client=client, measure=measure)
         self._youtube_ran = True
@@ -4785,13 +4814,20 @@ class Daemon:
             self._pool_measured = (info.tag, verdict.bytes_used)
         if not carries:
             self._youtube_bg_at = wall
+        if pooled:
+            self._observe_pool_measurement_path()
+            if context != self._pool_youtube_context(info.tag):
+                return
+        previous = self._youtube_record(key, pool_tag=info.tag) if pooled else records.get(key)
         fails = 0 if verdict.state == youtube.OK else int(
-            (records.get(key) or {}).get("fails") or 0) + 1
+            (previous or {}).get("fails") or 0) + 1
         record = {"state": verdict.state, "fails": fails, "mbps": verdict.mbps,
                   "error": verdict.error, "ts": wall}
         sign = (records.get(key) or {}).get("sign")
         if sign is not None:
             record["sign"] = sign
+        if context is not None:
+            record["context"] = context
         if client >= 0.1:
             record["client"] = round(client, 1)
         records[key] = record
@@ -4947,7 +4983,7 @@ class Daemon:
                         pooled: bool) -> None:
         """Выбранный вручную сервер плох для YouTube — событие, раз на сервер, пока он плох: ручной
         выбор главнее, шлюз его не меняет (как с выходом в домашнюю страну)."""
-        why = self._youtube_bad(key)
+        why = self._youtube_bad(key, pool_tag=info.tag) if pooled else self._youtube_bad(key)
         if not why:
             self._youtube_noted.discard(key)
             return
@@ -5133,7 +5169,11 @@ class Daemon:
                 row.pop("speed_busy", None)
             flow = {**flow, "mbps": None if flow["tag"] in stale else flow["mbps"],
                     "servers": servers}
-        return {**summary, "traffic": flow}
+        rows = [
+            {**row, **self._youtube_view(self._pool_ids.get(row["tag"], ""), pool_tag=row["tag"])}
+            for row in flow["servers"]
+        ]
+        return {**summary, "traffic": {**flow, "servers": rows}}
 
     # --- сетевая задержка (RTT, п. 2.3) ----------------------------------------------
 
