@@ -9,7 +9,7 @@ from ..generator import singbox as sb
 from ..paths import Paths
 from ..watch import checks
 from ..xraycore import metrics
-from ..xraycore.api import ApiError
+from ..xraycore.api import ApiClient, ApiError
 from . import singbox_process as processes
 
 MAX_SECONDS = 12.0
@@ -82,6 +82,15 @@ def _downlink(cfg: Config, tag: str) -> int | None:
     return metrics.outbound_downlinks(snapshot).get(tag)
 
 
+def _bridge_problem(
+    api: ApiClient, bridge: tuple[str, int, str, str], *, mismatch: str,
+) -> str | None:
+    try:
+        return None if api.socks_bridge_matches(*bridge) else mismatch
+    except ApiError:
+        return "xray_api_unavailable"
+
+
 def probe(cfg: Config, paths: Paths, *, via_xray: bool = False) -> dict:
     """Check one identifiable member through its configured listener, without writing state."""
     result = {"ok": False, "attempted": False, "reason": None, "http_status": 0, "bytes": 0}
@@ -125,6 +134,7 @@ def probe(cfg: Config, paths: Paths, *, via_xray: bool = False) -> dict:
     user = inbound["users"][0]
     username, password = user["username"], user["password"]
     xray_service, xray_run, before = None, None, None
+    api = None
     if via_xray:
         result["xray_downlink_delta"] = None
         target = _xray_inbound(xray, candidates[0], inbound)
@@ -137,14 +147,10 @@ def probe(cfg: Config, paths: Paths, *, via_xray: bool = False) -> dict:
         xray_run = xray_service.runtime_generation()
         if xray_run is None:
             return result | {"reason": "xray_process_unconfirmed"}
-        try:
-            matches = engine.make_api(paths, binary).socks_bridge_matches(
-                tag, inbound["listen_port"], user["username"], user["password"],
-            )
-        except ApiError:
-            return result | {"reason": "xray_api_unavailable"}
-        if not matches:
-            return result | {"reason": "xray_bridge_unconfirmed"}
+        api = engine.make_api(paths, binary)
+        bridge = (tag, inbound["listen_port"], user["username"], user["password"])
+        if problem := _bridge_problem(api, bridge, mismatch="xray_bridge_unconfirmed"):
+            return result | {"reason": problem}
         before = _downlink(cfg, tag)
         if before is None:
             return result | {"reason": "xray_counters_unavailable"}
@@ -167,7 +173,10 @@ def probe(cfg: Config, paths: Paths, *, via_xray: bool = False) -> dict:
         max_total=MAX_SECONDS, max_bytes=BODY_LIMIT, min_body=expected or 1,
     )
     result["attempted"] = True
-    after = _downlink(cfg, tag) if before is not None and reply.ok else None
+    after, bridge_problem = None, None
+    if api is not None and reply.ok:
+        after = _downlink(cfg, tag)
+        bridge_problem = _bridge_problem(api, bridge, mismatch="xray_bridge_changed")
     if not stable():
         return result | {"reason": "state_changed"}
     result.update(http_status=reply.status, bytes=reply.downloaded)
@@ -176,9 +185,12 @@ def probe(cfg: Config, paths: Paths, *, via_xray: bool = False) -> dict:
     if not reply.ok:
         return result | {"reason": reply.kind or "request_failed"}
     if before is not None:
-        if after is None or after < before:
+        delta = after - before if after is not None and after >= before else None
+        result["xray_downlink_delta"] = delta
+        if bridge_problem:
+            return result | {"reason": bridge_problem}
+        if delta is None:
             return result | {"reason": "xray_counters_unavailable"}
-        result["xray_downlink_delta"] = after - before
-        if after - before < reply.downloaded:
+        if delta < reply.downloaded:
             return result | {"reason": "xray_traffic_unconfirmed"}
     return result | {"ok": True}

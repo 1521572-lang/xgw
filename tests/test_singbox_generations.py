@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -15,8 +15,7 @@ from xgw.apply import singbox_probe as probe
 from xgw.apply import singbox_process as p
 from xgw.apply.applier import Applier
 from xgw.apply.singbox import SingboxCore
-from xgw.config import Config
-from xgw.config import DEFAULT_PROBE_SIZE
+from xgw.config import DEFAULT_PROBE_SIZE, Config
 from xgw.daemon import SINGBOX_RETRY, Daemon
 from xgw.generator import singbox as sb
 from xgw.paths import Paths, atomic_write_json
@@ -361,7 +360,8 @@ def test_probe_bridge_via_xray_checks_live_handler_and_selected_downlink(
     raw = capsys.readouterr().out
     assert json.loads(raw) == dict(ok=True, attempted=True, reason=None, http_status=200,
                                   bytes=DEFAULT_PROBE_SIZE, xray_downlink_delta=DEFAULT_PROBE_SIZE)
-    api.socks_bridge_matches.assert_called_once_with("proxy-nl-aabb1122", 22001, "xgw-d", "fake")
+    bridge_call = call("proxy-nl-aabb1122", 22001, "xgw-d", "fake")
+    assert api.socks_bridge_matches.call_args_list == [bridge_call, bridge_call]
     assert get.call_args.args[:2] == (sb.LOCAL, 22002)
     assert get.call_args.kwargs["proxy_pass"] == "probe-password"
     assert all(value not in raw for value in ("probe-password", "fake", "22001", "aabb1122"))
@@ -372,6 +372,8 @@ def test_probe_bridge_via_xray_checks_live_handler_and_selected_downlink(
     ("handler", "xray_bridge_unconfirmed", False),
     ("missing_counter", "xray_counters_unavailable", False),
     ("counter", "xray_traffic_unconfirmed", True),
+    ("handler_changed", "xray_bridge_changed", True),
+    ("api_lost", "xray_api_unavailable", True),
     ("restart", "state_changed", True),
 ])
 def test_probe_bridge_via_xray_requires_route_handler_counters_and_stable_process(
@@ -389,12 +391,20 @@ def test_probe_bridge_via_xray_requires_route_handler_counters_and_stable_proces
         samples = [None]
     elif scenario == "counter":
         samples = [100, 101]
+    elif scenario == "handler_changed":
+        api.socks_bridge_matches.side_effect = [True, False]
+    elif scenario == "api_lost":
+        api.socks_bridge_matches.side_effect = [True, ApiError("no response")]
     elif scenario == "restart":
         service.runtime_generation.side_effect = ["old", "old", "new"]
     monkeypatch.setattr(probe, "_downlink", Mock(side_effect=samples))
     proof = probe.probe(w.core.cfg, w.paths, via_xray=True)
     assert (proof["ok"], proof["attempted"], proof["reason"]) == (False, attempted, reason)
     assert get.call_count == int(attempted)
+    if scenario in ("handler_changed", "api_lost"):
+        assert (proof["http_status"], proof["bytes"], proof["xray_downlink_delta"]) == (
+            200, DEFAULT_PROBE_SIZE, DEFAULT_PROBE_SIZE,
+        )
 
 
 @pytest.mark.parametrize("changed", ["xray", "sing-box"])

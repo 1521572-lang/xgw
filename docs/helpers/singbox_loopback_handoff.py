@@ -193,18 +193,45 @@ def configure_https_proof(w, xray_config, https_port, probe_port, metrics_port):
     return route, probe_rule
 
 
-def check_https(w, https_port, label, *, bypassed=False):
+def check_https(w, https_port, label, *, reason=None):
     cfg = replace(w.core.cfg, probe=replace(w.core.cfg.probe,
                                            url=f"https://{LOOPBACK}:{https_port}/probe"))
     proof = singbox_probe.probe(cfg, w.paths, via_xray=True)
     assert proof["attempted"] and proof["http_status"] == 200 and proof["bytes"] == 6 * 8192, proof
-    if bypassed:
-        assert not proof["ok"] and proof["reason"] == "xray_traffic_unconfirmed", proof
+    assert proof["ok"] == (reason is None) and proof["reason"] == reason, proof
+    if reason == "xray_traffic_unconfirmed":
         assert proof["xray_downlink_delta"] == 0, proof
     else:
-        assert proof["ok"] and proof["xray_downlink_delta"] >= proof["bytes"], proof
+        assert proof["xray_downlink_delta"] >= proof["bytes"], proof
     print(f"{label}=PASS http=200 bytes={proof['bytes']} "
           f"downlink_delta={proof['xray_downlink_delta']}", flush=True)
+
+
+def check_handler_change(w, https_port, bridge):
+    api = w.applier.api
+    tag = bridge["tag"]
+    downlink = singbox_probe._downlink
+    readings = []
+
+    def collect(cfg, outbound):
+        value = downlink(cfg, outbound)
+        assert outbound == tag and value is not None
+        readings.append(value)
+        if len(readings) == 2:
+            api.remove_outbound(tag)
+        return value
+
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(singbox_probe, "_downlink", collect)
+            check_https(
+                w, https_port, "HTTPS_HANDLER_CHANGE_REJECTED", reason="xray_bridge_changed",
+            )
+    finally:
+        if tag not in api.handler_tags("outbound"):
+            api.add_outbounds([bridge])
+    assert len(readings) == 2
+    check_https(w, https_port, "HTTPS_HANDLER_RESTORED")
 
 
 def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=None,
@@ -295,9 +322,12 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
             bypassed_rule = probe_rule | {"outboundTag": "fixture-direct"}
             w.applier.api.replace_routing(route | {"rules": [bypassed_rule, *route["rules"][1:]]})
             try:
-                check_https(w, https_port, "HTTPS_BYPASS_REJECTED", bypassed=True)
+                check_https(
+                    w, https_port, "HTTPS_BYPASS_REJECTED", reason="xray_traffic_unconfirmed",
+                )
             finally:
                 w.applier.api.replace_routing(route)
+            check_handler_change(w, https_port, old_bridge)
         old_contexts = w.core.bridge_measurement_contexts()
         assert set(old_contexts) == {(old_port, "d")}
         with connect_proxy(proxy_port, echo_port) as held:
