@@ -9,7 +9,7 @@ import pytest
 from xgw import cli, config, fetch
 from xgw.freepool import pool, probe, traffic
 from xgw.freepool.models import Access, Backend, ProviderResult, Status, Variant
-from xgw.freepool.store import PoolStore
+from xgw.freepool.store import SOURCE_LEASE, PoolStore
 from xgw.paths import Paths
 from xgw.watch import checks, scan
 
@@ -99,6 +99,88 @@ def test_candidates_distinguishes_empty_and_unreadable_cache(cache, capsys):
     assert cli.main(["pool", "candidates", "--json"]) == 1
     result = capsys.readouterr()
     assert not result.out and "не удалось прочитать кеш" in result.err
+
+
+def test_horizons_count_only_currently_eligible_candidates_and_explain_losses(
+    cache, monkeypatch, capsys,
+):
+    _, store = cache
+    now = int(time.time())
+    monkeypatch.setattr(cli.time, "time", lambda: now)
+    expiry = now + 1200
+    variants = [
+        Variant("mahdibland", Backend.XRAY, "vless", "", f"198.51.100.{slot}",
+                443, "tcp", "private", "US", credential_expires_at=expiry if slot == 2 else 0)
+        for slot in range(1, 6)
+    ]
+    first, _, old_check, old_geo, rejected = variants
+    assert store.commit(ProviderResult(
+        "mahdibland", Status.SUCCESS, [first], now - SOURCE_LEASE + 3600,
+        complete_response=True, authoritative=True,
+    ))
+    assert store.commit(ProviderResult(
+        "mahdibland", Status.PARTIAL, variants[1:], now - 120,
+    ))
+    records = {
+        item.variant_id: {"checked_at": now - 120, "verdict": "OK", "egress_country": "US",
+                          "credential_expires_at": item.credential_expires_at}
+        for item in variants
+    }
+    records[old_check.variant_id]["checked_at"] = now - traffic.FRESH + 120
+    records[old_geo.variant_id]["geo_checked_at"] = now - 6 * 3600 + 600
+    records[rejected.variant_id]["egress_country"] = "AU"
+    store.save_candidates(records)
+    before = {path: path.read_bytes() for path in store.dir.rglob("*.json")}
+
+    base = ["pool", "candidates", "--json"]
+    assert cli.main(base) == 0
+    plain = json.loads(capsys.readouterr().out)
+    args = [item for horizon in (60, 20, 2, 2) for item in ("--horizon-minutes", str(horizon))]
+    assert cli.main([*base, *args]) == 0
+    raw = capsys.readouterr().out
+    expanded = json.loads(raw)
+    assert expanded.pop("admission_horizons") == [
+        {"minutes": 2, "eligible": 4, "lost_by_reason": {}},
+        {"minutes": 20, "eligible": 1, "lost_by_reason": {
+            "credentials_expired": 1, "region_evidence_expired": 1, "stale_check": 1,
+        }},
+        {"minutes": 60, "eligible": 0, "lost_by_reason": {
+            "catalog_stale": 1, "credentials_expired": 1,
+            "region_evidence_expired": 1, "stale_check": 1,
+        }},
+    ]
+    assert plain == expanded and plain["eligible"] == 4
+    assert all(row.variant_id not in raw and row.address not in raw for row in variants)
+    assert {path: path.read_bytes() for path in store.dir.rglob("*.json")} == before
+    assert cli.main([*base, "--horizon-minutes", "0"]) == 2
+    assert "--horizon-minutes" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("bad_stamp", ["damaged", True, "nan", "inf", "future"])
+def test_invalid_check_time_does_not_block_recovery_or_drop_a_pin(cache, bad_stamp):
+    paths, store = cache
+    now = time.time()
+    cfg, _ = config.load(paths.config_file)
+    variant = Variant(
+        "mahdibland", Backend.XRAY, "vless", "", "198.51.100.25", 443, "tcp", "private", "US",
+    )
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, [variant], now - 60))
+    store.save_candidates({variant.variant_id: {
+        "checked_at": now + 600 if bad_stamp == "future" else bad_stamp,
+        "geo_checked_at": now - 100, "egress_country": "US", "verdict": "OK",
+        "recovery": {"until": now + 3600, "country": "US", "failures": 3},
+    }})
+
+    worker = pool.FreePool(cfg, paths, clock=lambda: now)
+    assert traffic.candidate_report(cfg, paths, now)["by_reason"] == {"unchecked": 1}
+    assert traffic.admitted(cfg, paths, now) == []
+    assert traffic.pin_gone(cfg, paths, variant.variant_id, now=now) == ""
+    assert worker.next_checks(1) == [variant]
+    assert worker.summary()["checked"] == worker.summary()["ready"] == 0
+    [row] = pool.server_rows(cfg, paths, now)
+    assert row["checked_at"] is None and not row["verdict"]
+    worker._record(variant, probe.Outcome("OK", egress_country="US"))
+    assert traffic.candidate_report(cfg, paths, now)["eligible"] == 1
 
 
 def test_device_pilot_distinguishes_cached_eligibility_from_an_active_route(cache, capsys):

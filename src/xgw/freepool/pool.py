@@ -412,8 +412,10 @@ class FreePool:
             selected = key == requested
             request_present |= selected
             record = state.get(key, {})
-            matches = trafficking.credentials_match(variant, record)
-            checked = float(record.get("checked_at") or 0.0) if matches else 0.0
+            checked = (trafficking.check_time(record, now)
+                       if trafficking.credentials_match(variant, record) else 0.0)
+            if not checked:
+                record = {}
             if tunnels and variant.backend == Backend.SSTP \
                     and record.get("verdict") == "REACHABLE":
                 checked = 0.0
@@ -421,17 +423,18 @@ class FreePool:
                 else CHECK_EVERY
             member = _listed(key, members)
             urgent = _listed(key, urgent_ids) and now - checked >= URGENT_GAP
-            recovery = _recovery(record, wanted) if matches else None
+            recovery = _recovery(record, wanted)
             if recovery:
                 due = max(recovery[1], checked + URGENT_GAP) if member else recovery[1]
                 if now < due:
                     continue
-            elif not urgent and now < _regular_check_at(self.cfg, record, checked, every):
+            elif (checked and not urgent
+                  and now < _regular_check_at(self.cfg, record, checked, every)):
                 continue
             # Последняя подтверждённая страна сохраняет приоритет повторной пробы даже
             # после истечения допуска. Свежесть страны для маршрута проверяется отдельно.
             country, _ = trafficking.egress_evidence(self.cfg, record, checked)
-            good = matches and record.get("verdict") in ("OK", "SLOW") and self._in_region(country)
+            good = record.get("verdict") in ("OK", "SLOW") and self._in_region(country)
             tier = 0 if urgent else 1 if member else 2 if selected else 3 if good or recovery else 4
             if tier == 4 and not fresh and variant.provider in providers.LIST_PROVIDERS:
                 continue
@@ -651,6 +654,9 @@ class FreePool:
             state["_tunnels"] = {"items": [
                 *self._tunnels(state), [now, outcome.verdict, 1 if outcome.tunnel_up else 0]]}
         old = state.get(variant.variant_id) or {}
+        old_check = trafficking.check_time(old, now)
+        if not old_check:
+            old = {}
         record = {
             "checked_at": now, "verdict": outcome.verdict, "seconds": outcome.seconds,
             "error": outcome.error[:160],
@@ -674,7 +680,6 @@ class FreePool:
             # Расписание проверок опирается на здоровье. Срок каталога проверяется при допуске.
             previous = (_recovery(old, self.wanted_regions())
                         if trafficking.credentials_match(variant, old) else None)
-            old_check = trafficking.evidence_time(old.get("checked_at"))
             if previous:
                 failures, _, country = previous
             elif (old_check and 0 <= now - old_check <= trafficking.KEEP
@@ -711,10 +716,12 @@ class FreePool:
         ]
         variants = [variant for variant, _ in entries]
         sources = source_rows(self.cfg, self.store, now)
-        checked = [state[v.variant_id] for v in variants if v.variant_id in state]
+        checked = [record for v in variants if (record := state.get(v.variant_id))
+                   and trafficking.check_time(record, now)]
         ready = [
             record for variant, fresh in entries
             if fresh and (record := state.get(variant.variant_id))
+            and trafficking.check_time(record, now)
             and not variant.credentials_expired(now)
             and trafficking.credentials_match(variant, record)
             and record.get("verdict") in ("OK", "SLOW")
@@ -859,7 +866,9 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
             seen.add(key)
             found = records.get(key)
             record = found if isinstance(found, dict) else {}
-            checked = float(record.get("checked_at") or 0.0)
+            checked = trafficking.check_time(record, now)
+            if not checked:
+                record = {}
             verdict = str(record.get("verdict") or "") if checked else ""
             egress, _ = trafficking.egress_evidence(cfg, record, now)
             seconds = float(record.get("seconds") or 0.0)

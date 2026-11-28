@@ -34,7 +34,7 @@ from ..paths import Paths
 from ..watch import speed
 from . import regions
 from .models import CHECK_PHASE_SCHEMA, Access, Backend, Variant
-from .store import PoolStore
+from .store import PoolStore, catalog_fresh
 
 POOL_ROUTE = managed.POOL_ROUTE  # managed.routes[адрес] — устройство через бесплатные серверы
 # Серверы списков перепроверяются раз в 2 часа (pool.LIST_CHECK_EVERY): час — запас на очередь.
@@ -158,11 +158,18 @@ def geo_source(cfg: Config) -> str:
 
 
 def evidence_time(value: object) -> float:
+    if isinstance(value, bool):
+        return 0.0
     try:
         when = float(value or 0)
     except (TypeError, ValueError, OverflowError):
         return 0.0
     return when if math.isfinite(when) and when > 0 else 0.0
+
+
+def check_time(record: dict, now: float | None) -> float:
+    when = evidence_time(record.get("checked_at"))
+    return when if now is None or when <= now else 0.0
 
 
 def geo_checked_at(record: dict) -> float:
@@ -199,7 +206,8 @@ def _admission(
 ) -> Admission:
     if variant.credentials_expired(now):
         return Admission.CREDENTIAL_EXPIRED
-    if isinstance(record, dict) and record.get("verdict") == "CERT_TIME_INVALID":
+    checked_at = check_time(record, now) if isinstance(record, dict) else 0.0
+    if checked_at and record.get("verdict") == "CERT_TIME_INVALID":
         return Admission.CERTIFICATE_TIME
     if variant.backend not in (Backend.XRAY, Backend.SINGBOX):
         return Admission.BACKEND
@@ -209,11 +217,9 @@ def _admission(
     # следующим шагом.
     if not variant.address:
         return Admission.ADDRESS
-    if not isinstance(record, dict):
-        return Admission.UNCHECKED
-    checked_at = evidence_time(record.get("checked_at"))
     if not checked_at:
         return Admission.UNCHECKED
+    assert isinstance(record, dict)
     if str(record.get("verdict") or "") not in ("OK", "SLOW"):
         return Admission.CHECK_FAILED
     if not credentials_match(variant, record):
@@ -354,6 +360,7 @@ def _tls_timeout_summary(backend: str, records: list[dict]) -> dict:
 def candidate_report(
     cfg: Config, paths: Paths, now: float, *, region: str | None = None, explain: bool = False,
     checked_since: int | None = None, tls_timing: bool = False,
+    horizon_minutes: tuple[int, ...] = (),
 ) -> dict:
     """Диагностика допуска новых участников из сохранённых каталогов и проверок."""
     store = PoolStore(paths, strict_reads=True)
@@ -361,6 +368,7 @@ def candidate_report(
     mode = cfg.free_pool.mode
     wanted = [region] if region else wanted_regions(cfg)
     totals: Counter[Admission] = Counter()
+    horizons: dict[int, Counter] = {minute: Counter() for minute in horizon_minutes}
     groups: Counter[tuple[str, Admission, str]] = Counter()
     failures: Counter[tuple] = Counter()
     checked: Counter[str] = Counter()
@@ -374,7 +382,7 @@ def candidate_report(
     withdrawn = {source: len(store.withdrawn(source)) for source in cfg.free_pool.providers}
     seen: set[str] = set()
     for source in cfg.free_pool.providers:
-        for variant, fresh in store.catalog(source, now):
+        for variant, last_seen in store.catalog_evidence(source):
             if variant.access != Access.FREE:
                 continue
             key = variant.variant_id
@@ -383,8 +391,7 @@ def candidate_report(
             seen.add(key)
             record = records.get(key)
             if checked_since is not None and isinstance(record, dict):
-                timestamp = record.get("checked_at")
-                when = 0.0 if isinstance(timestamp, bool) else evidence_time(timestamp)
+                when = check_time(record, now)
                 if checked_since <= when <= now:
                     backend = variant.backend
                     timed_out = record.get("verdict") == "TIMEOUT"
@@ -407,9 +414,17 @@ def candidate_report(
                 outcome = Admission.POOL_OFF
             else:
                 outcome = _admission(
-                    cfg, variant, record, now, wanted, catalog_fresh=fresh,
+                    cfg, variant, record, now, wanted, catalog_fresh=catalog_fresh(last_seen, now),
                 )
             totals[outcome] += 1
+            if outcome == Admission.ELIGIBLE:
+                for minute, counts in horizons.items():
+                    then = now + minute * 60
+                    projected = _admission(
+                        cfg, variant, record, then, wanted,
+                        catalog_fresh=catalog_fresh(last_seen, then),
+                    )
+                    counts[projected] += 1
             if explain:
                 country, _ = egress_evidence(cfg, record, now)
                 groups[source, outcome, country] += 1
@@ -423,6 +438,13 @@ def candidate_report(
     }
     if any(withdrawn.values()):
         report["withdrawn"] = {source: count for source, count in withdrawn.items() if count}
+    if horizons:
+        report["admission_horizons"] = [
+            {"minutes": minute, "eligible": counts[Admission.ELIGIBLE],
+             "lost_by_reason": {reason: count for reason, count in sorted(counts.items())
+                                if reason != Admission.ELIGIBLE}}
+            for minute, counts in sorted(horizons.items())
+        ]
     if explain:
         report["groups"] = [
             {"source": source, "reason": outcome, "country": country or None, "count": count}
@@ -486,6 +508,11 @@ def render_candidate_report(report: dict) -> str:
     ]
     for reason, count in report["by_reason"].items():
         lines.append(f"  {ADMISSION_TEXT[reason]} — {count}")
+    for horizon in report.get("admission_horizons", []):
+        lines.append(f"  Через {horizon['minutes']} мин без новых проверок и публикаций "
+                     f"останутся пригодны {horizon['eligible']} из {report['eligible']}")
+        for reason, count in horizon["lost_by_reason"].items():
+            lines.append(f"    {ADMISSION_TEXT[reason]} — {count}")
     for source, count in report.get("withdrawn", {}).items():
         lines.append(f"  {source} · WITHDRAWN (сняты источником) — {count}")
     for group in report.get("groups", []):
@@ -611,7 +638,9 @@ def pin_gone(cfg: Config, paths: Paths, pin: str, *,
     if now is not None and variant.credentials_expired(now):
         return ADMISSION_TEXT[Admission.CREDENTIAL_EXPIRED]
     record = store.candidates().get(pin)
-    checked = float(record.get("checked_at") or 0) if isinstance(record, dict) else 0.0
+    checked = check_time(record, now) if isinstance(record, dict) else 0.0
+    if not checked:
+        return ""
     # Временное истечение каталога или проверки не сбрасывает предпочтение пользователя.
     why = refusal(cfg, variant, record, checked, catalog_fresh=True)
     temporary = (Admission.CREDENTIAL_RECHECK, Admission.EGRESS, Admission.EGRESS_EXPIRED,

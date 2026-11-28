@@ -226,6 +226,8 @@ def main(argv: list[str] | None = None) -> int:
                                  help="свести ожидание TLS и байты TCP за окно --checked-since")
     pool_candidates.add_argument("--pilot", action="store_true",
                                  help="добавить преддопуск одного устройства по рабочим данным")
+    pool_candidates.add_argument("--horizon-minutes", type=int, action="append", default=[],
+                                 help="оценить сохранение допуска через заданное число минут")
     pool_candidates.add_argument("--json", action="store_true", help="вывести JSON")
     pool_mode = pool_sub.add_parser(
         "mode", help="off — выключен, observe — наблюдение (трафик идёт через подписку), "
@@ -1326,10 +1328,14 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
             return _fail("--tls-timing требует --checked-since", 2)
         if args.checked_since is not None and not 1 <= args.checked_since <= now:
             return _fail("--checked-since ожидает прошедшее время в секундах Unix", 2)
+        horizons = tuple(sorted(set(args.horizon_minutes)))
+        if len(horizons) > 6 or any(not 1 <= minute <= 1440 for minute in horizons):
+            return _fail("--horizon-minutes: до 6 разных значений от 1 до 1440", 2)
         try:
             report = fptraffic.candidate_report(
                 cfg, paths, now, region=args.region, explain=args.explain,
                 checked_since=args.checked_since, tls_timing=args.tls_timing,
+                horizon_minutes=horizons,
             )
         except (OSError, ValueError):
             return _fail("не удалось прочитать кеш кандидатов бесплатного пула")

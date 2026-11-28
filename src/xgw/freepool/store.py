@@ -349,6 +349,10 @@ class PoolStore:
         """Варианты и срок каждого из них по последней подтверждённой публикации."""
         return self.catalog_entries(self.snapshot(provider), now)
 
+    def catalog_evidence(self, provider: str) -> list[tuple[Variant, float | None]]:
+        """Варианты одного снимка и время публикации каждой строки."""
+        return self._entries(self.snapshot(provider))
+
     def catalog_entries(self, snapshot: dict, now: float) -> list[tuple[Variant, bool]]:
         """Срок вариантов из уже прочитанного снимка."""
         return [(variant, catalog_fresh(last_seen, now))
