@@ -4,6 +4,7 @@
 
 import base64
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import links
@@ -562,6 +563,73 @@ def test_github_servers_are_checked_without_the_budget(tmp_path, monkeypatch):
     assert (summary["lists"], summary["lists_singbox"], summary["ready"]) == (7, 1, 7)
     assert summary["ready_by_source"] == {"igareck": 7}  # пригодность — по выходу (DE, NL)
     assert "серверы списков GitHub — 20.0 МБ (без предела)" in pool_module.render(summary, 0)
+
+
+def test_list_exploration_spreads_tcp_checks_without_dropping_variants(tmp_path, monkeypatch):
+    from xgw.freepool import pool as pool_module
+    from xgw.freepool.models import Variant
+    from xgw.freepool.probe import Outcome
+
+    worker, _fetcher, clock = _pool(tmp_path, {}, region="EU", list_checks_per_step=2)
+    first = Variant("igareck", Backend.XRAY, "vless", "", "192.0.2.10", 443, "tcp", "", "DE")
+    sibling = replace(first, provider="mahdibland", protocol="vmess")
+    different_port = replace(first, port=8443)
+    different_address = replace(first, address="192.0.2.11")
+    variants = [first, sibling, different_port, different_address]
+    monkeypatch.setattr(worker, "variants", lambda: variants)
+    monkeypatch.setattr(worker, "refresh_backend", lambda: "fixture")
+    seen = []
+
+    def check(variant, **_kwargs):
+        seen.append(variant)
+        return Outcome("TIMEOUT")
+
+    monkeypatch.setattr(worker, "_check_proxy", check)
+    worker.store.save_candidates({
+        variant.variant_id: {"checked_at": clock[0] - pool_module.LIST_CHECK_EVERY - 10 + i,
+                             "verdict": "TIMEOUT"}
+        for i, variant in enumerate(variants)
+    })
+
+    assert worker.next_checks(None, spread_exploration=False) == variants
+    assert worker.next_checks(None) == [first, different_port, different_address, sibling]
+    assert worker.next_checks(2) == [first, different_port]
+    assert worker.check_some(mark=None, xray_bin=None) == 2
+    assert seen == [first, different_port]
+    assert worker.check_some(mark=None, xray_bin=None) == 2
+    assert seen == [first, different_port, sibling, different_address]
+
+
+def test_list_exploration_keeps_priority_and_uses_remaining_slots(tmp_path, monkeypatch):
+    from xgw.freepool import pool as pool_module
+    from xgw.freepool.models import Variant
+
+    worker, _fetcher, clock = _pool(tmp_path, {}, region="EU", list_checks_per_step=8)
+    first = Variant("igareck", Backend.XRAY, "vless", "", "192.0.2.10", 443, "tcp", "", "DE")
+    variants = [
+        first, replace(first, protocol="vmess"),
+        replace(first, protocol="trojan"), replace(first, protocol="shadowsocks"),
+        replace(first, provider="mahdibland"),
+        replace(first, provider="mahdibland", protocol="vmess"),
+        replace(first, address="192.0.2.11", country_hint="US"),
+    ]
+    urgent, member, requested, recovery, explore, sibling, outside = variants
+    monkeypatch.setattr(worker, "variants", lambda: variants)
+    worker.urgent = frozenset({urgent.variant_id})
+    worker.members = frozenset({urgent.variant_id, member.variant_id})
+    records = {
+        variant.variant_id: {"checked_at": clock[0] - pool_module.LIST_CHECK_EVERY - 10 + i,
+                             "verdict": "TIMEOUT"}
+        for i, variant in enumerate(variants)
+    }
+    records[recovery.variant_id]["recovery"] = {
+        "failures": 1, "until": clock[0] - 1, "country": "DE",
+    }
+    worker.store.save_candidates(records)
+
+    assert worker.next_checks(None, requested=requested.variant_id) == [
+        urgent, member, requested, recovery, explore, sibling, outside,
+    ]
 
 
 def test_server_name_must_resolve_to_a_public_address(tmp_path, monkeypatch):

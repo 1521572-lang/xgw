@@ -381,6 +381,7 @@ class FreePool:
 
     def next_checks(
         self, limit: int | None, *, tunnels: bool = False, requested: str | None = None,
+        spread_exploration: bool = True,
     ) -> list[Variant]:
         """Кого проверить сейчас (None — всех по порядку). Первыми — серверы «pool», которые
         молчат у проб ядра (urgent): вне расписания, но не чаще URGENT_GAP. Затем, когда им пора,
@@ -391,7 +392,9 @@ class FreePool:
         Ранее пригодные после временного сбоя снова допускаются к проверке по сроку recovery.
         Для действующего участника сохраняется минимальный промежуток URGENT_GAP.
         Сервер SSTP, у которого проверяли только адрес (REACHABLE, без бэкенда), туннелем
-        проверяется сразу, а не через 6 часов."""
+        проверяется сразу, а не через 6 часов. При поиске новых серверов из списков GitHub
+        в каждой группе подсказок региона сначала идут разные IPv4:порт Xray/TCP,
+        затем повторные варианты тех же адресов. Отключение нужно для сравнения очередей."""
         now = self.clock()
         state = self.store.candidates()
         members, urgent_ids = self.members, self.urgent
@@ -432,7 +435,23 @@ class FreePool:
         if requested and not request_present:
             self._finish_test(requested)
         ready.sort(key=lambda item: item[0])
-        return [variant for _key, variant in ready[:limit]]
+        queued = [variant for _key, variant in ready]
+        if spread_exploration:
+            seen: set[tuple[bool, str, int]] = set()
+            deferred: set[int] = set()
+            for index, (rank, variant) in enumerate(ready):
+                if (rank[0] != 4 or variant.provider not in providers.LIST_PROVIDERS
+                        or variant.backend != Backend.XRAY or variant.transport != "tcp"
+                        or variant.host or not variant.address):
+                    continue
+                endpoint = (rank[1], variant.address, variant.port)
+                if endpoint in seen:
+                    deferred.add(index)
+                seen.add(endpoint)
+            if deferred:
+                order = sorted(range(len(ready)), key=lambda i: (*ready[i][0][:2], i in deferred))
+                queued = [ready[i][1] for i in order]
+        return queued[:limit]
 
     def spent_today(self) -> int:
         ledger = self.store.candidates().get("_ledger") or {}
