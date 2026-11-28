@@ -641,6 +641,7 @@ class FreePool:
             record["credential_expires_at"] = variant.credential_expires_at
         if (variant.backend in (Backend.XRAY, Backend.SINGBOX) and outcome.stage == "download"
                 and outcome.verdict not in ("OK", "SLOW") and outcome.probe_kind in RECOVERY_KINDS
+                and outcome.probe_phase != "proxy_connect"
                 and outcome.http_status < 400):
             # Расписание проверок опирается на здоровье. Срок каталога проверяется при допуске.
             previous = (_recovery(old, self.wanted_regions())

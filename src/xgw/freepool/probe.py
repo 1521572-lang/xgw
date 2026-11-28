@@ -149,6 +149,10 @@ def _probe(port: int, password: str, cfg: Config, *, cancel=None) -> Outcome:
         scan.verdict, scan.seconds, scan.bytes_read, error=scan.error, stage="download",
         probe_kind=scan.kind, probe_phase=scan.phase, http_status=scan.status,
     )
+    if scan.proxy_connect_timed_out:
+        outcome.verdict = "TIMEOUT"
+        outcome.probe_kind = "timeout"
+        outcome.probe_phase = "proxy_connect"
     if scan.verdict in ("OK", "SLOW") and cfg.probe.trace_url:
         trace = checks.http_get_via_proxy(
             "127.0.0.1", port, cfg.probe.trace_url, timeout=10.0, keep_body=TRACE_BYTES,

@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from xgw import cli, config
+from xgw import cli, config, fetch
 from xgw.freepool import pool, probe, traffic
 from xgw.freepool.models import Access, Backend, ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
@@ -201,3 +201,32 @@ def test_candidates_reject_invalid_check_window(cache, capsys, stamp):
     assert cli.main(["pool", "candidates", "--checked-since", stamp]) == 2
     result = capsys.readouterr()
     assert not result.out and "--checked-since" in result.err
+
+
+def test_freepool_saves_timeout_waiting_for_connect_reply(cache, monkeypatch):
+    paths, store = cache
+    cfg, _ = config.load(paths.config_file)
+    now = int(time.time())
+    variant = Variant(
+        provider="mahdibland", backend=Backend.XRAY, protocol="fixture", host="",
+        address="198.51.100.25", port=443, transport="tcp", name="fixture", country_hint="US",
+    )
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, [variant], now))
+
+    def timed_out(*_args, **_kwargs):
+        raise fetch.ProxyConnectTimeout("fixture")
+
+    monkeypatch.setattr(fetch, "open_tunnel", timed_out)
+    outcome = probe._probe(1, "", cfg)
+    assert (outcome.verdict, outcome.stage, outcome.probe_kind, outcome.probe_phase) == (
+        "TIMEOUT", "download", "timeout", "proxy_connect",
+    )
+    store.save_candidates({
+        variant.variant_id: {"checked_at": now - 60, "verdict": "OK", "egress_country": "US"},
+    })
+    pool.FreePool(cfg, paths, clock=lambda: now)._record(variant, outcome)
+    assert "recovery" not in store.candidates()[variant.variant_id]
+    report = traffic.candidate_report(cfg, paths, now, checked_since=now)
+    assert report["check_window"]["timeout_groups"] == [
+        {"backend": "xray", "stage": "download", "phase": "proxy_connect", "count": 1},
+    ]

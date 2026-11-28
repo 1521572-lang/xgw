@@ -428,6 +428,16 @@ def test_connect_rejected_by_proxy():
     assert classify(result, 0.1) == "CONNECT_FAIL"
 
 
+def test_timeout_waiting_for_connect_reply_is_distinct_from_tcp_failure(serve):
+    proxy = serve(1.0)
+    result = http_get_via_proxy(
+        "127.0.0.1", proxy.port, "https://origin.example.com/", timeout=0.3,
+    )
+    assert proxy.requests[0].startswith(b"CONNECT ")
+    assert not result.ok and result.phase == "connect" and result.proxy_connect_timed_out
+    assert classify(result, 0.1) == "CONNECT_FAIL"
+
+
 def test_tls_timeout_has_tls_phase_after_connect(serve):
     proxy = serve(b"HTTP/1.1 200 Connection Established\r\n\r\n", 2.0)
     result = http_get_via_proxy(

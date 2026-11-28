@@ -68,6 +68,7 @@ class ScanResult:
     status: int = 0
     rtt_ms: float | None = None  # сетевая задержка (checks.DownloadResult.rtt_ms)
     phase: str = ""
+    proxy_connect_timed_out: bool = False
 
 
 def classify(result: DownloadResult, seconds: float, slow: float = SLOW_SECONDS) -> str:
@@ -137,6 +138,7 @@ def scan_node(
         status=result.status,
         rtt_ms=result.rtt_ms,
         phase=result.phase,
+        proxy_connect_timed_out=result.proxy_connect_timed_out,
     )
 
 

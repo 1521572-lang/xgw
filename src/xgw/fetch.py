@@ -185,6 +185,10 @@ class ProxyError(FetchError):
         self.status = status
 
 
+class ProxyConnectTimeout(TimeoutError):
+    """TCP со входом прокси открыт, обмен HTTP CONNECT не завершился в срок."""
+
+
 class ResolveError(Exception):
     pass
 
@@ -679,6 +683,9 @@ def open_tunnel(
             raise ProxyError("прокси ответил на CONNECT не по HTTP")
         if not fields[1].startswith("2"):
             raise ProxyError(f"CONNECT отклонён: {status_line}", status=int(fields[1]))
+    except TimeoutError as exc:
+        sock.close()
+        raise ProxyConnectTimeout(*exc.args) from exc
     except BaseException:
         sock.close()
         raise

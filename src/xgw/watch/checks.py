@@ -53,6 +53,7 @@ class DownloadResult:
     body_time_limited: bool = False  # чтение прервал именно лимит времени тела
     phase: str = ""  # connect, tls, request, headers или body
     range_verified: bool = False
+    proxy_connect_timed_out: bool = False
 
     @property
     def frozen(self) -> bool:
@@ -146,6 +147,9 @@ def http_get_via_proxy(
             except fetch.ProxyError as exc:
                 return DownloadResult(ok=False, kind="proxy", status=exc.status, error=str(exc),
                                       phase=phase)
+            except fetch.ProxyConnectTimeout as exc:
+                return DownloadResult(ok=False, kind="connect", error=f"connect: {exc}",
+                                      phase=phase, proxy_connect_timed_out=True)
             except OSError as exc:  # в т. ч. таймаут: inbound не открыл туннель
                 return DownloadResult(ok=False, kind="connect", error=f"connect: {exc}",
                                       phase=phase)
