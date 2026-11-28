@@ -1,0 +1,116 @@
+"""Read-only comparison of two staged XGW payloads with an installed prefix."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+PACKAGE = Path("opt/xgw/lib/xgw")
+LAYOUT = (
+    (Path("src/xgw"), PACKAGE),
+    (Path("vpn_ui"), PACKAGE / "_desktop/vpn_ui"),
+    (Path("packaging"), Path("opt/xgw/packaging")),
+)
+EXAMPLE = Path("opt/xgw/config.example.toml")
+PENDING = (
+    Path("opt/xgw/.install-code-pending.json"),
+    *(PACKAGE.with_name("xgw" + suffix) for suffix in (".new", ".old")),
+    *(Path("opt/xgw/packaging" + suffix) for suffix in (".new", ".old")),
+    *(EXAMPLE.with_name(EXAMPLE.name + suffix) for suffix in (".new", ".old")),
+    Path("usr/local/bin/.xgw.install.old"),
+)
+
+
+def files(directory: Path) -> Iterator[Path]:
+    for path in directory.rglob("*"):
+        if "__pycache__" in path.parts:
+            continue
+        if path.is_symlink() or not path.is_dir():
+            yield path
+
+
+def digest(path: Path) -> str:
+    if not path.is_file() or path.resolve() != path:
+        raise ValueError("expected a regular file in the mapped tree")
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def manifest(tree: Path) -> dict[Path, str]:
+    tree = tree.resolve()
+    expected = {EXAMPLE: digest(tree / "config.example.toml")}
+    for source, destination in LAYOUT:
+        directory = tree / source
+        paths = list(files(directory))
+        if directory.resolve() != directory or not paths:
+            raise ValueError("incomplete staged payload")
+        for path in paths:
+            expected[destination / path.relative_to(directory)] = digest(path)
+    return expected
+
+
+def readiness(baseline: Path, candidate: Path, root: Path) -> dict:
+    old, new = manifest(baseline), manifest(candidate)
+    paths = old.keys() | new.keys()
+    changed = {path for path in paths if old.get(path) != new.get(path)}
+    code_only = old.keys() == new.keys() and all(
+        path.is_relative_to(PACKAGE) and not path.is_relative_to(PACKAGE / "_desktop")
+        for path in changed
+    )
+    root = root.resolve()
+    interrupted = any((root / path).exists() or (root / path).is_symlink() for path in PENDING)
+    installed = {
+        path.relative_to(root) for directory in (PACKAGE, Path("opt/xgw/packaging"))
+        for path in files(root / directory)
+    }
+    if (root / EXAMPLE).exists() or (root / EXAMPLE).is_symlink():
+        installed.add(EXAMPLE)
+    matched_old = matched_new = drift = 0
+    for path in installed & paths:
+        try:
+            current = digest(root / path)
+        except (OSError, ValueError):
+            drift += 1
+            continue
+        if current != old.get(path) and current != new.get(path):
+            drift += 1
+        matched_old += current == old.get(path)
+        matched_new += current == new.get(path)
+    missing = len(paths - installed)
+    extra = len(installed - paths)
+    if interrupted:
+        state = "INTERRUPTED"
+    elif missing or extra or drift:
+        state = "DRIFT"
+    elif matched_old == len(old):
+        state = "BASELINE"
+    elif matched_new == len(new):
+        state = "CANDIDATE"
+    else:
+        state = "MIXED"
+    return {"state": state, "code_only": code_only, "expected": len(paths),
+            "changed": len(changed), "missing": missing, "extra": extra, "drift": drift,
+            "matched_baseline": matched_old, "matched_candidate": matched_new}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("baseline", type=Path)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("--root", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        result = readiness(args.baseline, args.candidate, args.root)
+    except (OSError, ValueError):
+        print("Не удалось прочитать или сверить деревья XGW", file=sys.stderr)
+        return 2
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
