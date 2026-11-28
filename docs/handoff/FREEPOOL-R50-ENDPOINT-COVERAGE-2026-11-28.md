@@ -4,11 +4,13 @@ Ubuntu 24.04 LTS amd64. Кандидат `7ecc9de1683be6936040892c747502c7299fd6
 
 В отчёте «адрес» означает IP из каталога или имя, порт и транспорт. Внутри ядра совпавшие адреса учитываются один раз, в том числе между источниками. Сравнение имён выполняется без DNS. Ключи группировки остаются в памяти команды.
 
+Рабочий демон обновлён до `6113fc7`. Найдена схема 1 в свежем статусе, и HTTPS через VPN прошёл. На момент отчёта после запуска ещё не было записей. Окно `SINCE_UPDATE` нужно для проверки первых штатных записей с фазами. [Отчёт рабочего обновления](https://github.com/1521572-lang/xgw/blob/ce4bc5d137ad6b778a13b76bca34006f6e4e1d01/docs/reports/2026-11-28T115046Z_xgw-code-update-6113fc7.md)
+
 Flash сама запускает команды и публикует обезличенный отчёт при любом исходе. Если нет доступа к терминалу или sudo для чтения, запросить его и выполнить доступные этапы. На ThinkCentre кандидат читает рабочий кеш. Контракты используют временный префикс.
 
 ## Команды
 
-Из полного клона XGW выполнить блок. Для pytest можно выбрать интерпретатор через `XGW_TEST_PYTHON`. Если уже известно время запуска согласованного обновления писателя фаз, задать `XGW_FREEPOOL_SINCE` в секундах Unix. Будет добавлено отдельное окно после обновления.
+Из клона XGW выполнить блок. Для pytest можно выбрать интерпретатор через `XGW_TEST_PYTHON`. Команда прочитает время запуска из systemd и добавит `SINCE_UPDATE` после сверки исходников писателя и свежего статуса. Сохранить текущий интервал плановых проверок.
 
 ~~~bash
 bash <<'BASH'
@@ -22,10 +24,14 @@ BUNDLE=docs/handoff/artifacts/xgw-freepool-r50-endpoint-coverage.bundle
 TEST_PY=${XGW_TEST_PYTHON:-/usr/bin/python3}
 D=$(mktemp -d "${TMPDIR:-/tmp}/xgw-handoff.XXXXXXXX")
 printf 'PRIVATE_ARTIFACTS %s\nCANDIDATE %s\nOS %s\n' "$D" "$CODE" "$PRETTY_NAME"
-HANDOFF=7ebb28e3c2287f024f8fd2efc731d89e7871ec59
+HANDOFF=da9207231eafbcd66d1d33519845758a533898a3
+BASE=9e4c025efb5404086ae601f3dc535a9e881521dd
 git -C "$REPO" fetch --no-tags origin "$HANDOFF"
 git -C "$REPO" show "$HANDOFF:$BUNDLE" >"$D/code.bundle"
 printf '%s  %s\n' '0beec9e1cc557506c6ff0e8359443306f4078274a307f34cfc1e8ae68e28617e' "$D/code.bundle" | sha256sum --check --status -
+if ! git -C "$REPO" cat-file -e "$BASE^{commit}"; then
+    git -C "$REPO" fetch --no-tags origin "$BASE"
+fi
 git -C "$REPO" bundle verify "$D/code.bundle"
 git -C "$REPO" fetch --no-tags "$D/code.bundle" refs/heads/feat/reproducible-proton-ui-and-manifest
 [[ $(git -C "$REPO" rev-parse FETCH_HEAD) == "$CODE" ]]
@@ -105,6 +111,45 @@ candidate() {
         /usr/bin/python3 -B -P -m xgw pool candidates --explain --json "$@"
 }
 
+writer_unit() {
+    LC_ALL=C TZ=UTC timeout -k 1 5 systemctl show xgw.service \
+        -p ActiveState -p MainPID -p InvocationID -p ExecMainStartTimestamp
+}
+
+writer_cutoff() {
+    local rel stamp start
+    grep -qx 'ActiveState=active' "$D/writer.unit.before" || return 1
+    grep -Eq '^MainPID=[1-9][0-9]*$' "$D/writer.unit.before" || return 1
+    grep -Eq '^InvocationID=[a-f0-9]{32}$' "$D/writer.unit.before" || return 1
+    stamp=$(sed -n 's/^ExecMainStartTimestamp=//p' "$D/writer.unit.before")
+    [[ -n $stamp ]] || return 1
+    start=$(LC_ALL=C date -u -d "$stamp" +%s) || return 1
+    [[ $start =~ ^[1-9][0-9]*$ ]] && (( start <= now )) || return 1
+    for rel in daemon.py fetch.py watch/checks.py watch/scan.py freepool/models.py \
+               freepool/pool.py freepool/probe.py; do
+        sudo -n /usr/bin/timeout -k 1 5 /usr/bin/cmp -s \
+            "$PWD/src/xgw/$rel" "/opt/xgw/lib/xgw/$rel" || return 1
+    done
+    sudo -n /usr/bin/timeout -k 2 8 /usr/bin/python3 -I -B - "$start" >"$D/writer.context.json" <<'PY' || return 1
+import json
+import sys
+from pathlib import Path
+
+start = int(sys.argv[1])
+status = json.loads(Path("/run/xgw/status.json").read_bytes())
+pool = status.get("free_pool") or {}
+assert status.get("updated", 0) >= start
+assert pool.get("computed_at", 0) >= start
+assert type(pool.get("check_phase_schema")) is int and pool["check_phase_schema"] == 1
+mode = pool.get("mode")
+print(json.dumps({
+    "mode": mode if mode in ("on", "off", "observe") else "unknown",
+    "background_paused": pool.get("background_paused") is True,
+}))
+PY
+    printf '%s\n' "$start"
+}
+
 run CONTRACTS timeout -k 4 180 "$TEST_PY" -B -P -m pytest -o addopts= -p no:cacheprovider \
     --color=no -q -rs -rfE --tb=short --show-capture=no \
     tests/test_freepool_candidates.py tests/test_freepool_sources.py
@@ -117,11 +162,25 @@ if sudo -n true 2>/dev/null; then
     classify HOST_SETTINGS host_settings || settings_before=$?
     classify POOL_CACHE pool_digest || pool_before=$?
     now=$(date -u +%s)
+    since=
+    if writer_unit >"$D/writer.unit.before" 2>"$D/writer.unit.err"; then
+        since=$(writer_cutoff 2>"$D/writer.status.err") || since=
+    fi
     run ORIGINAL candidate
     run ALL_CACHED candidate --checked-since 1
     run LAST_24H candidate --checked-since "$((now - 86400))"
     run LAST_3H candidate --checked-since "$((now - 10800))"
-    if [[ -v XGW_FREEPOOL_SINCE ]]; then run SINCE_UPDATE candidate --checked-since "$XGW_FREEPOOL_SINCE"; fi
+    if [[ -n $since ]]; then
+        run SINCE_UPDATE candidate --checked-since "$since"
+        if writer_unit >"$D/writer.unit.after" 2>>"$D/writer.unit.err" &&
+            cmp -s "$D/writer.unit.before" "$D/writer.unit.after"; then
+            echo 'WRITER=PASS' | tee -a "$D/status"
+        else
+            echo 'WRITER=STATE_CHANGED_OR_UNREADABLE' | tee -a "$D/status"
+        fi
+    else
+        echo 'WRITER=NOT_CONFIRMED' | tee -a "$D/status"
+    fi
     compare HOST_SETTINGS "$settings_before" host_settings | tee -a "$D/status"
     compare POOL_CACHE "$pool_before" pool_digest | tee -a "$D/status"
     run VERIFY /usr/bin/python3 -I -B - "$D" <<'PY'
@@ -190,7 +249,18 @@ for name in names:
         assert known <= entry["checked"] - missing
 
     totals[name], coverage[name] = observed, by_endpoint
-    print(json.dumps({"case": name, "mode": row["mode"], **window}, ensure_ascii=False))
+    if name != "SINCE_UPDATE" or status.get("WRITER") == "PASS":
+        print(json.dumps({"case": name, "mode": row["mode"], **window}, ensure_ascii=False))
+
+if status.get("WRITER") == "PASS":
+    fresh = totals["SINCE_UPDATE"]
+    has_schema = any(entry["schema_records"] > 0 for entry in fresh.values())
+    has_phases = any(entry["known_phase_timeouts"] > 0 for entry in fresh.values())
+    print("LIVE=" + ("PASS" if has_schema else "WAITING_FOR_ROUTINE_CHECKS"))
+    print("TIMEOUT_PHASES=" + ("OBSERVED" if has_phases else "NOT_OBSERVED"))
+    print((root / "writer.context.json").read_text().strip())
+else:
+    print("LIVE=NOT_RUN writer not confirmed for this sample")
 
 if (status.get("POOL_CACHE") == "MATCH" and status.get("HOST_SETTINGS") == "MATCH"
         and all(name in totals for name in fixed)):
@@ -221,7 +291,7 @@ BASH
 - `HOST_FIELDS`, `HOST_SETTINGS`, `POOL_CACHE` — опубликовать итог сравнения. При естественном обновлении кеша указать категорию дрейфа без имён файлов и хэшей.
 - Указать протоколы с наибольшим числом таймаутов и число отдельных адресов по ядру. Записи относятся к активному каталогу и содержат последний сохранённый результат на вариант. Доли для разных наборов отражают состав выборки.
 
-При согласованном обновлении `6113fc7` пройти принятый этап B и добавить `SINCE_UPDATE` с отсечкой по времени запуска. Причина задержек остаётся открытой, если новых записей с фазами ещё нет. [Этап B FreePool](https://github.com/1521572-lang/xgw/blob/66fc0e8f20a56ed7d7cabdf37acc0e26ed1d75d1/docs/handoff/FREEPOOL-R50-INSTALL-PREFLIGHT-2026-11-28.md#b-чтение-после-согласованного-обновления)
+Сообщить исходы `WRITER`, `LIVE` и `TIMEOUT_PHASES`. Для `LIVE=PASS` нужна хотя бы одна запись схемы 1 с момента текущего запуска. Если записей пока нет, указать состояние паузы и режим пула. При расхождении идентификатора запуска или недоступном статусе сохранить исторические окна, а свежий результат оставить открытым. Известная фаза локализует ожидание со стороны пробы. Она может оставлять точную причину задержки открытой.
 
 ## Автоматическая публикация
 
@@ -234,7 +304,7 @@ BASH
   set -euo pipefail
   umask 077
   [[ $REPORT_SRC == /* && -s $REPORT_SRC ]]
-  ref=${XGW_REPORT_REF:-refs/heads/docs/flash-proton-ui-manifest}
+  ref=${XGW_REPORT_REF:-refs/heads/docs/thinkcentre-updates}
   [[ $ref == refs/heads/* ]]
   git check-ref-format "$ref"
   repo=$(git rev-parse --show-toplevel)
