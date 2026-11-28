@@ -254,8 +254,7 @@ class ApiClient:
     def list_inbounds(self) -> str:
         return self._run("lsi")
 
-    def handler_tags(self, kind: Literal["inbound", "outbound"]) -> set[str]:
-        """Read exact handler tags for rollback; leave full API responses private."""
+    def _handlers(self, kind: Literal["inbound", "outbound"]) -> list[dict]:
         command = "lsi" if kind == "inbound" else "lso"
         output = self._run(command, raw_stdout=True)
         try:
@@ -265,9 +264,29 @@ class ApiClient:
                 for item in entries
             ):
                 raise ValueError("invalid handler list")
-            return {item["tag"] for item in entries}
+            return entries
         except (TypeError, ValueError, KeyError):
             raise ApiError(f"xray api {command}: не удалось прочитать список тегов") from None
+
+    def handler_tags(self, kind: Literal["inbound", "outbound"]) -> set[str]:
+        """Read exact handler tags for rollback; leave full API responses private."""
+        return {item["tag"] for item in self._handlers(kind)}
+
+    def socks_bridge_matches(self, tag: str, port: int, user: str, password: str) -> bool:
+        """Check the live SOCKS handler against a single authenticated loopback listener."""
+        matching = [item for item in self._handlers("outbound") if item["tag"] == tag]
+        if len(matching) != 1:
+            return False
+        try:
+            proxy = matching[0]["proxySettings"]
+            endpoint = proxy["server"]
+            account = endpoint["user"]["account"]
+            return (proxy["_TypedMessage_"] == "xray.proxy.socks.ClientConfig"
+                    and endpoint["address"] == "127.0.0.1" and endpoint["port"] == port
+                    and account["_TypedMessage_"] == "xray.proxy.socks.Account"
+                    and account["username"] == user and account["password"] == password)
+        except (TypeError, KeyError):
+            return False
 
     def pin(self, balancer: str, outbound_tag: str) -> str:
         """Ручное закрепление узла (xgw pin); отключает автопереключение!"""

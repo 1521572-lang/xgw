@@ -326,6 +326,77 @@ def test_probe_bridge_discards_success_after_process_restart(probe_gateway, monk
     get.assert_called_once()
 
 
+@pytest.fixture
+def xray_probe_gateway(probe_gateway, monkeypatch):
+    w = probe_gateway
+    w.xray["outbounds"] = [sb.bridge_outbound(22001, "d", "fake") | {"tag": "proxy-nl-aabb1122"}]
+    w.xray["inbounds"] = [{
+        "tag": "probe-nl-aabb1122", "protocol": "http", "listen": sb.LOCAL, "port": 22002,
+        "settings": {"accounts": [{"user": "xgw", "pass": "probe-password"}]},
+    }]
+    w.xray["routing"]["rules"] = [
+        {"type": "field", "inboundTag": ["probe-nl-aabb1122"], "outboundTag": "proxy-nl-aabb1122"},
+    ]
+    atomic_write_json(w.paths.xray_config_file, w.xray)
+    monkeypatch.setattr(probe.validate, "find_xray", lambda *_: Path("xray"))
+    api = Mock()
+    api.socks_bridge_matches.return_value = True
+    monkeypatch.setattr(probe.engine, "make_api", lambda *_: api)
+    service = Mock()
+    service.runtime_generation.return_value = "unchanged-xray"
+    monkeypatch.setattr(probe.engine, "make_service", lambda *_: service)
+    get = Mock(return_value=DownloadResult(True, downloaded=DEFAULT_PROBE_SIZE, status=200))
+    monkeypatch.setattr(probe.checks, "http_get_via_proxy", get)
+    return w, api, get, service
+
+
+def test_probe_bridge_via_xray_checks_live_handler_and_selected_downlink(
+    xray_probe_gateway, monkeypatch, capsys,
+):
+    w, api, get, _service = xray_probe_gateway
+    monkeypatch.setattr(cli.desktop, "is_root", lambda: True)
+    monkeypatch.setattr(probe, "_downlink", Mock(side_effect=[100, 100 + DEFAULT_PROBE_SIZE]))
+    args = SimpleNamespace(operation="probe-bridge", via_xray=True)
+    assert cli._cmd_singbox(args, w.core.cfg, w.paths, Mock()) == 0
+    raw = capsys.readouterr().out
+    assert json.loads(raw) == dict(ok=True, attempted=True, reason=None, http_status=200,
+                                  bytes=DEFAULT_PROBE_SIZE, xray_downlink_delta=DEFAULT_PROBE_SIZE)
+    api.socks_bridge_matches.assert_called_once_with("proxy-nl-aabb1122", 22001, "xgw-d", "fake")
+    assert get.call_args.args[:2] == (sb.LOCAL, 22002)
+    assert get.call_args.kwargs["proxy_pass"] == "probe-password"
+    assert all(value not in raw for value in ("probe-password", "fake", "22001", "aabb1122"))
+
+
+@pytest.mark.parametrize("scenario,reason,attempted", [
+    ("route", "xray_probe_route_unconfirmed", False),
+    ("handler", "xray_bridge_unconfirmed", False),
+    ("missing_counter", "xray_counters_unavailable", False),
+    ("counter", "xray_traffic_unconfirmed", True),
+    ("restart", "state_changed", True),
+])
+def test_probe_bridge_via_xray_requires_route_handler_counters_and_stable_process(
+    xray_probe_gateway, monkeypatch, scenario, reason, attempted,
+):
+    w, api, get, service = xray_probe_gateway
+    samples = [100, 100 + DEFAULT_PROBE_SIZE]
+    if scenario == "route":
+        w.xray["routing"]["rules"].insert(0, {"type": "field", "network": "tcp",
+                                              "outboundTag": "direct"})
+        atomic_write_json(w.paths.xray_config_file, w.xray)
+    elif scenario == "handler":
+        api.socks_bridge_matches.return_value = False
+    elif scenario == "missing_counter":
+        samples = [None]
+    elif scenario == "counter":
+        samples = [100, 101]
+    elif scenario == "restart":
+        service.runtime_generation.side_effect = ["old", "old", "new"]
+    monkeypatch.setattr(probe, "_downlink", Mock(side_effect=samples))
+    proof = probe.probe(w.core.cfg, w.paths, via_xray=True)
+    assert (proof["ok"], proof["attempted"], proof["reason"]) == (False, attempted, reason)
+    assert get.call_count == int(attempted)
+
+
 @pytest.mark.parametrize("changed", ["xray", "sing-box"])
 def test_manual_rotate_rejects_a_stale_config_snapshot(gateway, changed):
     w = gateway

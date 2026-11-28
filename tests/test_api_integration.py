@@ -26,6 +26,7 @@ from docs.helpers.freepool_lifecycle import (
 )
 from xgw.apply.applier import Applier
 from xgw.config import Config
+from xgw.generator import singbox as sb
 from xgw.paths import Paths, atomic_write_json
 from xgw.xraycore.api import ApiClient, ApiError
 from xgw.xraycore.service import ProcessXrayService
@@ -114,6 +115,20 @@ def runtime(tmp_path_factory):
 def test_balancer_info(runtime):
     info = runtime.balancer_info("auto")
     assert isinstance(info, str) and info.strip()
+
+
+def test_socks_bridge_matches_uses_real_handler_settings(runtime):
+    tag = "bridge-contract"
+    password = "test-account"
+    outbound = sb.bridge_outbound(22001, "d", password) | {"tag": tag}
+    runtime.add_outbounds([outbound])
+    try:
+        assert runtime.socks_bridge_matches(tag, 22001, "xgw-d", password)
+        assert not runtime.socks_bridge_matches(tag, 22002, "xgw-d", password)
+        assert not runtime.socks_bridge_matches(tag, 22001, "xgw-d", "wrong-password")
+        assert not runtime.socks_bridge_matches("direct", 22001, "xgw-d", password)
+    finally:
+        runtime.remove_outbound(tag)
 
 
 def test_add_and_remove_outbound_and_inbound(runtime):

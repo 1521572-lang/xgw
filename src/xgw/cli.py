@@ -95,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
                                                    "rotate", "legacy"))
     generations.add_argument(
         "--yes", action="store_true", help="согласиться на возврат обычной службы")
+    generations.add_argument("--via-xray", action="store_true",
+                             help="в probe-bridge проверить путь через настроенный мост Xray")
     prio = subparsers.add_parser(
         "priority", parents=[common],
         help="приоритет сервера: high, medium (по умолчанию) или low; в работе — серверы "
@@ -392,6 +394,9 @@ def _cmd_singbox(args, cfg, paths, logger):
 
     if not desktop.is_root():
         return _fail("нужен sudo xgw singbox " + args.operation)
+    via_xray = getattr(args, "via_xray", False)
+    if via_xray and args.operation != "probe-bridge":
+        return _fail("--via-xray применяется только с probe-bridge", 2)
     if args.operation == "status":
         print(json.dumps(processes.summary(paths), ensure_ascii=False))
         return 0
@@ -399,7 +404,7 @@ def _cmd_singbox(args, cfg, paths, logger):
         from .apply import singbox_probe
 
         try:
-            result = singbox_probe.probe(cfg, paths)
+            result = singbox_probe.probe(cfg, paths, via_xray=via_xray)
         except (ValueError, OSError, LookupError, TypeError, AttributeError, cmd.CommandError):
             return _fail("не удалось прочитать состояние моста sing-box")
         print(json.dumps(result, ensure_ascii=False))
