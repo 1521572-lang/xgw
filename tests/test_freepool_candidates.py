@@ -290,7 +290,7 @@ def test_freepool_saves_tls_timeout_timing_from_probe(cache, monkeypatch):
         host="", address="198.51.100.25", port=443, transport="tcp",
         name="fixture", country_hint="US",
     )
-    timing = checks.TLSWait("total", 5500, 2500, 2500)
+    timing = checks.TLSWait("total", 5500, 2500, 2500, tcp_sent_bytes=517, tcp_received_bytes=0)
     monkeypatch.setattr(
         scan, "http_get_via_proxy",
         lambda *args, **kwargs: checks.DownloadResult(
@@ -302,6 +302,7 @@ def test_freepool_saves_tls_timeout_timing_from_probe(cache, monkeypatch):
     pool.FreePool(cfg, paths)._record(variant, outcome)
     assert store.candidates()[variant.variant_id]["tls_wait"] == {
         "limit": "total", "pre_tls_ms": 5500, "budget_ms": 2500, "wait_ms": 2500,
+        "tcp_sent_bytes": 517, "tcp_received_bytes": 0,
     }
 
 

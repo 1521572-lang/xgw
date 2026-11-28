@@ -13,6 +13,8 @@ import random
 import re
 import socket
 import ssl
+import struct
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -27,6 +29,8 @@ MAX_TOTAL_SECONDS = 60.0
 # Строка разметки тела «частями» (размер части с расширениями, трейлер) длиннее — не HTTP.
 CHUNK_LINE_LIMIT = 4096
 _CHUNK_SIZE = re.compile(rb"[0-9A-Fa-f]{1,16}")
+# Linux UAPI tcp_info: tcpi_bytes_received at 128 and tcpi_bytes_sent at 200.
+_TCP_INFO_COUNTS = struct.Struct("=128xQ64xQ")
 
 
 @dataclass(frozen=True)
@@ -37,6 +41,31 @@ class TLSWait:
     pre_tls_ms: int
     budget_ms: int
     wait_ms: int
+    tcp_sent_bytes: int | None = None
+    tcp_received_bytes: int | None = None
+
+
+def _tcp_byte_counts(sock: socket.socket) -> tuple[int, int] | None:
+    """Return sent and received byte counts for only this TCP socket."""
+    option = getattr(socket, "TCP_INFO", None)
+    if sys.platform != "linux" or option is None:
+        return None
+    try:
+        info = sock.getsockopt(socket.IPPROTO_TCP, option, _TCP_INFO_COUNTS.size)
+    except OSError:
+        return None
+    if not isinstance(info, bytes) or len(info) < _TCP_INFO_COUNTS.size:
+        return None
+    received, sent = _TCP_INFO_COUNTS.unpack_from(info)
+    return sent, received
+
+
+def _tcp_byte_delta(
+    before: tuple[int, int] | None, after: tuple[int, int] | None,
+) -> tuple[int | None, int | None]:
+    if before is None or after is None or after[0] < before[0] or after[1] < before[1]:
+        return None, None
+    return after[0] - before[0], after[1] - before[1]
 
 
 @dataclass
@@ -179,6 +208,7 @@ def http_get_via_proxy(
                                       phase=phase)
             except OSError as exc:
                 return DownloadResult(ok=False, kind="tls", error=f"TLS: {exc}", phase=phase)
+            before = _tcp_byte_counts(sock)
             tls_started = time.monotonic()
             remaining = deadline - tls_started
             pre_tls_ms = round((tls_started - started) * 1000)
@@ -193,9 +223,10 @@ def http_get_via_proxy(
                 fetch.wait_io(sock, sock.do_handshake, budget, cancel)
             except TimeoutError as exc:
                 waited_ms = round((time.monotonic() - tls_started) * 1000)
+                sent, received = _tcp_byte_delta(before, _tcp_byte_counts(sock))
                 timing = TLSWait(
                     "total" if remaining <= handshake_cap else "handshake",
-                    pre_tls_ms, round(budget * 1000), waited_ms,
+                    pre_tls_ms, round(budget * 1000), waited_ms, sent, received,
                 )
                 return DownloadResult(ok=False, kind="timeout", error=f"таймаут TLS: {exc}",
                                       phase=phase, tls_wait=timing)

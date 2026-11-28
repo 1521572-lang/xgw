@@ -5,6 +5,7 @@ import shutil
 import socket
 import ssl
 import subprocess
+import sys
 import threading
 import time
 from types import SimpleNamespace
@@ -24,7 +25,7 @@ URL = "http://origin.example.com/big"
 
 class FakeServer(threading.Thread):
     """Локальный сервер: на каждое соединение читает запрос и выполняет сценарий —
-    список шагов: bytes (отправить) или float (пауза, секунды)."""
+    список шагов: bytes (отправить), float (пауза) или функция от сокета."""
 
     def __init__(self, script: list):
         super().__init__(daemon=True)
@@ -52,6 +53,8 @@ class FakeServer(threading.Thread):
             for step in self.script:
                 if isinstance(step, bytes):
                     conn.sendall(step)
+                elif callable(step):
+                    step(conn)
                 else:
                     time.sleep(step)
         except OSError:
@@ -446,6 +449,36 @@ def test_tls_timeout_has_tls_phase_after_connect(serve):
     assert not result.ok and (result.phase, result.kind, result.status) == ("tls", "timeout", 0)
     assert result.tls_wait is not None
     assert result.tls_wait.limit == "handshake" and result.tls_wait.budget_ms == 500
+
+
+@pytest.mark.skipif(sys.platform != "linux" or not hasattr(socket, "TCP_INFO"),
+                    reason="счётчики Linux TCP_INFO")
+@pytest.mark.parametrize("partial_reply", [False, True])
+def test_tls_timeout_counts_bytes_after_connect(serve, partial_reply):
+    fragment = b"\x16\x03\x03\x00\x20\x02" if partial_reply else b""
+
+    def reply_after_client_hello(conn):
+        conn.settimeout(2)
+        assert conn.recv(65536)
+        if fragment:
+            conn.sendall(fragment)
+
+    proxy = serve(b"HTTP/1.1 200 Connection Established\r\n\r\n", reply_after_client_hello, 2.0)
+    result = http_get_via_proxy(
+        "127.0.0.1", proxy.port, "https://origin.example.com/", timeout=0.5,
+    )
+    assert (result.phase, result.kind) == ("tls", "timeout")
+    timing = result.tls_wait
+    assert timing is not None
+    assert timing.tcp_sent_bytes is not None and timing.tcp_sent_bytes > 0
+    assert timing.tcp_received_bytes == len(fragment)
+
+
+def test_tls_tcp_delta_keeps_unknown_samples_distinct_from_zero():
+    assert checks._tcp_byte_delta((10, 20), (10, 20)) == (0, 0)
+    assert checks._tcp_byte_delta((10, 20), (11, 19)) == (None, None)
+    assert checks._tcp_byte_delta(None, (11, 20)) == (None, None)
+    assert checks._tcp_byte_delta((10, 20), None) == (None, None)
 
 
 @pytest.mark.parametrize(("tls_timeout", "total", "expected", "limit"), [
