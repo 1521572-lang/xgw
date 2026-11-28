@@ -20,7 +20,7 @@ import hashlib
 import json
 import math
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
@@ -278,6 +278,10 @@ PROBE_KINDS = frozenset({
     "reset", "io", "cancelled",
     "certificate_time",
 })
+POOL_PROTOCOLS = frozenset({
+    "anytls", "hysteria2", "shadowsocks", "socks", "sstp", "trojan", "tuic", "vless", "vmess",
+    "wireguard",
+})
 FAILURE_FIELDS = ("source", "backend", "verdict", "stage", "phase", "kind", "http_status", "stale")
 
 
@@ -297,6 +301,17 @@ def _failure_group(source: str, variant: Variant, record: dict, now: float) -> t
     )
 
 
+def _endpoint_coverage(backend: str, endpoints: Collection[Counter[bool]], checked: int) -> dict:
+    represented = sum(outcomes.total() for outcomes in endpoints)
+    return {
+        "backend": backend,
+        "checked_endpoints": len(endpoints),
+        "endpoints_with_timeout": sum(outcomes[True] > 0 for outcomes in endpoints),
+        "endpoints_all_timeouts": sum(outcomes[False] == 0 for outcomes in endpoints),
+        "checked_variants_without_endpoint": checked - represented,
+    }
+
+
 def candidate_report(
     cfg: Config, paths: Paths, now: float, *, region: str | None = None, explain: bool = False,
     checked_since: int | None = None,
@@ -312,6 +327,10 @@ def candidate_report(
     checked: Counter[str] = Counter()
     schema_records: Counter[str] = Counter()
     timeouts: Counter[tuple[str, str, str]] = Counter()
+    protocols: dict[tuple[str, str], Counter[bool]] = defaultdict(Counter)
+    endpoints: dict[str, dict[tuple[str, int, str], Counter[bool]]] = defaultdict(
+        lambda: defaultdict(Counter),
+    )
     withdrawn = {source: len(store.withdrawn(source)) for source in cfg.free_pool.providers}
     seen: set[str] = set()
     for source in cfg.free_pool.providers:
@@ -328,14 +347,20 @@ def candidate_report(
                 when = 0.0 if isinstance(timestamp, bool) else evidence_time(timestamp)
                 if checked_since <= when <= now:
                     backend = variant.backend
+                    timed_out = record.get("verdict") == "TIMEOUT"
                     checked[backend] += 1
+                    protocols[backend, _known(variant.protocol, POOL_PROTOCOLS)][timed_out] += 1
+                    # Entries with different keys or sources may share a network endpoint.
+                    host = (variant.address or variant.host).lower().rstrip(".")
+                    if host and 1 <= variant.port <= 65535 and variant.transport in ("tcp", "udp"):
+                        endpoints[backend][host, variant.port, variant.transport][timed_out] += 1
                     schema = record.get("check_phase_schema")
                     if type(schema) is int and schema == CHECK_PHASE_SCHEMA:
                         schema_records[backend] += 1
-                    if record.get("verdict") == "TIMEOUT":
+                    if timed_out:
                         stage = _known(record.get("stage"), FAILURE_STAGES)
                         phase = _known(record.get("probe_phase"), PROBE_PHASES)
-                        timeouts[variant.backend, stage, phase] += 1
+                        timeouts[backend, stage, phase] += 1
             if mode == "off":
                 outcome = Admission.POOL_OFF
             else:
@@ -387,6 +412,15 @@ def candidate_report(
                 }
                 for backend in sorted(checked)
             ],
+            "by_protocol": [
+                {"backend": backend, "protocol": protocol,
+                 "checked": outcomes.total(), "timeouts": outcomes[True]}
+                for (backend, protocol), outcomes in sorted(protocols.items())
+            ],
+            "endpoints_by_backend": [
+                _endpoint_coverage(backend, endpoints[backend].values(), checked[backend])
+                for backend in sorted(checked)
+            ],
             "timeout_groups": [
                 {"backend": backend, "stage": stage, "phase": phase, "count": count}
                 for (backend, stage, phase), count in sorted(timeouts.items())
@@ -431,6 +465,14 @@ def render_candidate_report(report: dict) -> str:
             lines.append(
                 f"  {row['backend']} · таймаутов {row['timeouts']} из {row['checked']}, "
                 f"с известной фазой {row['known_phase_timeouts']}"
+            )
+        for row in window.get("by_protocol", []):
+            lines.append(f"  {row['backend']} · {row['protocol']} · "
+                         f"таймаутов {row['timeouts']} из {row['checked']}")
+        for row in window.get("endpoints_by_backend", []):
+            lines.append(
+                f"  {row['backend']} · адресов с таймаутом {row['endpoints_with_timeout']} "
+                f"из {row['checked_endpoints']}, только таймауты у {row['endpoints_all_timeouts']}"
             )
         for group in window["timeout_groups"]:
             lines.append(f"  {group['backend']} · {group['stage']}/{group['phase']}"

@@ -2,6 +2,7 @@
 
 import json
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -188,6 +189,16 @@ def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
             {"backend": "xray", "checked": 2, "timeouts": 1, "known_phase_timeouts": 1,
              "schema_records": 1},
         ],
+        "by_protocol": [
+            {"backend": "sing-box", "protocol": "unknown", "checked": 1, "timeouts": 1},
+            {"backend": "xray", "protocol": "unknown", "checked": 2, "timeouts": 1},
+        ],
+        "endpoints_by_backend": [
+            {"backend": "sing-box", "checked_endpoints": 1, "endpoints_with_timeout": 1,
+             "endpoints_all_timeouts": 1, "checked_variants_without_endpoint": 0},
+            {"backend": "xray", "checked_endpoints": 2, "endpoints_with_timeout": 1,
+             "endpoints_all_timeouts": 1, "checked_variants_without_endpoint": 0},
+        ],
         "timeout_groups": [
             {"backend": "sing-box", "stage": "download", "phase": "unknown", "count": 1},
             {"backend": "xray", "stage": "download", "phase": "tls", "count": 1},
@@ -210,8 +221,58 @@ def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
             {"backend": "xray", "checked": 1, "timeouts": 0, "known_phase_timeouts": 0,
              "schema_records": 0},
         ],
+        "by_protocol": [
+            {"backend": "xray", "protocol": "unknown", "checked": 1, "timeouts": 0},
+        ],
+        "endpoints_by_backend": [
+            {"backend": "xray", "checked_endpoints": 1, "endpoints_with_timeout": 0,
+             "endpoints_all_timeouts": 0, "checked_variants_without_endpoint": 0},
+        ],
     }
     assert {file: file.read_bytes() for file in store.dir.rglob("*.json")} == before
+
+
+def test_candidates_count_endpoints_across_sources_without_leaking_catalog_fields(cache):
+    paths, store = cache
+    cfg, _ = config.load(paths.config_file)
+    cfg.free_pool.providers = ["mahdibland", "igareck"]
+    now = int(time.time())
+    first = Variant(
+        provider="mahdibland", backend=Backend.XRAY, protocol="vless", host="Private.Example.",
+        address="", port=443, transport="tcp", name="private", country_hint="DE",
+    )
+    success = replace(first, provider="igareck", protocol="vmess", host="private.example")
+    variants = [
+        first,
+        replace(first, transport="udp"),
+        replace(first, port=444, protocol="private protocol"),
+        replace(first, host=""),
+    ]
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, variants, now))
+    assert store.commit(ProviderResult("igareck", Status.SUCCESS, [success], now))
+    verdicts = ("TIMEOUT", "TIMEOUT", "CONNECT_FAIL", "TIMEOUT")
+    records = {variant.variant_id: {"checked_at": now, "verdict": verdict}
+               for variant, verdict in zip(variants, verdicts, strict=True)}
+    records[success.variant_id] = {"checked_at": now - 60, "verdict": "OK"}
+    store.save_candidates(records)
+
+    report = traffic.candidate_report(cfg, paths, now, checked_since=now - 60)
+    window = report["check_window"]
+    assert window["by_protocol"] == [
+        {"backend": "xray", "protocol": "unknown", "checked": 1, "timeouts": 0},
+        {"backend": "xray", "protocol": "vless", "checked": 3, "timeouts": 3},
+        {"backend": "xray", "protocol": "vmess", "checked": 1, "timeouts": 0},
+    ]
+    assert window["endpoints_by_backend"] == [
+        {"backend": "xray", "checked_endpoints": 3, "endpoints_with_timeout": 2,
+         "endpoints_all_timeouts": 1, "checked_variants_without_endpoint": 1},
+    ]
+    recent = traffic.candidate_report(cfg, paths, now, checked_since=now)["check_window"]
+    assert recent["endpoints_by_backend"][0]["endpoints_all_timeouts"] == 2
+    assert "private" not in json.dumps(report).lower()
+    rendered = traffic.render_candidate_report(report)
+    assert "xray · vless · таймаутов 3 из 3" in rendered
+    assert "адресов с таймаутом 2 из 3" in rendered
 
 
 @pytest.mark.parametrize("stamp", ["0", "999999999999"])
