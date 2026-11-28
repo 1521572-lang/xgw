@@ -1,9 +1,20 @@
 """Evidence from only the new marked socket owned by the sampled Xray process."""
 
+import os
+import shutil
+import socket
+import sys
+from contextlib import contextmanager
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import pytest
 
 from docs.helpers import cdn_tcp_observation as tcp
+from docs.helpers import freepool_r50_phase_sample as freepool
+from xgw.freepool.probe import Outcome
 from xgw.net.cmd import CommandError
+from xgw.watch.checks import TLSWait
 
 PEER = "198.51.100.2"
 PID = 42
@@ -106,7 +117,9 @@ def test_tcp_coverage_distinguishes_syn_sent_from_established_without_tcp_info()
     ((5, 9.7), True, "insufficient_coverage"),
     ((2, 5, 9.7), False, "insufficient_coverage"),
 ])
-def test_syn_sent_verdict_requires_a_terminal_timeout_and_late_coverage(times, tls_timeout, expected):
+def test_syn_sent_verdict_requires_a_terminal_timeout_and_late_coverage(
+    times, tls_timeout, expected,
+):
     socket = socket_row(state="SYN-SENT", retrans_total=3)
     result = tcp.summarize(
         listing(), [(at, listing(socket, socket)) for at in times],
@@ -130,3 +143,80 @@ def test_tcp_sampler_uses_only_one_marked_peer_and_keeps_transfer_when_unavailab
     assert tcp.watch_transfer(PEER, PID, lambda: answer) == (
         answer, {"state": "socket_stats_unavailable"},
     )
+
+
+def test_freepool_egress_reads_only_the_selected_peer_and_port(monkeypatch):
+    def run(argv, *, timeout):
+        assert argv == ["ss", "-HtaOeinp", "state", "big", "dst", "=", f"{PEER}:8443"]
+        assert timeout == 1
+        return (f'ESTAB 0 0 192.0.2.12:45678 {PEER}:8443 users:(("xray",pid=42,fd=3)) '
+                "sk:abc rto:200 bytes_acked:518 bytes_sent:517")
+
+    monkeypatch.setattr(freepool.cmd, "run", run)
+    [row] = freepool.read_egress(PEER, 8443)["sockets"]
+    assert (row["peer_ip"], row["owner_pids"], row["bytes_acked"]) == (PEER, [PID], 518)
+
+
+@pytest.mark.skipif(sys.platform != "linux" or not shutil.which("ss"), reason="нужен Linux ss")
+def test_freepool_egress_reads_a_real_loopback_socket():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        peer, port = listener.getsockname()
+        with (
+            socket.create_connection((peer, port), timeout=2) as client,
+            listener.accept()[0] as accepted,
+        ):
+            accepted.settimeout(2)
+            client.sendall(b"test")
+            assert accepted.recv(4) == b"test"
+            evidence = freepool.read_egress(peer, port)
+    assert evidence["state"] == "read"
+    [outgoing] = evidence["sockets"]
+    assert outgoing["state"] == "ESTAB" and outgoing["owner_pids"] == [os.getpid()]
+    assert outgoing["bytes_sent"] == 4
+
+
+def test_freepool_egress_keeps_only_the_child_socket(monkeypatch, tmp_path):
+    worker = SimpleNamespace(cfg=object(), resolve=object(), paths=SimpleNamespace(run=tmp_path))
+    variant = SimpleNamespace(port=8443)
+    child = Mock(pid=PID)
+    child.poll.return_value = None
+    answer = Outcome("TIMEOUT", stage="download", probe_phase="tls",
+                     tls_wait=TLSWait("handshake", 50, 15000, 15000))
+    monkeypatch.setattr(freepool.probe, "server_hosts", lambda *args, **kwargs: ({}, ""))
+    monkeypatch.setattr(freepool.subprocess, "Popen", Mock(return_value=child))
+    baseline = listing(socket_row(socket="existing"))
+    active = listing(socket_row(bytes_acked=518), socket_row(socket="existing"),
+                     socket_row(socket="foreign", owner_pids=[7], bytes_received=128,
+                                data_segs_in=1))
+    read_peer = Mock(side_effect=[baseline, active, active, active, active])
+    monkeypatch.setattr(freepool, "read_egress", read_peer)
+    monkeypatch.setattr(freepool, "time", SimpleNamespace(monotonic=Mock(side_effect=(0, 3))))
+
+    samples = []
+    sampler = None
+
+    @contextmanager
+    def collect(read, **kwargs):
+        nonlocal sampler
+        sampler = read
+        yield samples
+        assert read() == {"state": "read", "sockets": []}
+
+    def check(checked_variant, cfg, binary, run_dir, *, spawn, hosts):
+        assert checked_variant is variant and cfg is worker.cfg and hosts == {}
+        assert (binary, run_dir) == ("xray", tmp_path / "freepool")
+        assert spawn([binary]) is child
+        for at in (1, 2, 2.8):
+            samples.append((at, sampler()))
+        child.poll.return_value = 0
+        return answer
+
+    monkeypatch.setattr(freepool, "sample_sockets", collect)
+    monkeypatch.setattr(freepool.probe, "check_xray", check)
+    outcome, evidence = freepool.probe_egress(worker, variant, PEER, 1, "xray")
+    assert outcome is answer
+    assert evidence["state"] == "ack_without_tcp_data" and evidence["samples"] == 3
+    assert evidence["bytes_received"] == 0 and evidence["bytes_acked"] == 518
+    assert PEER not in repr(evidence) and "cookie" not in repr(evidence)

@@ -101,7 +101,7 @@ def worker_invocation():
     return value if re.fullmatch(r"[0-9a-f]{32}", value) and int(value, 16) else None
 
 
-def parse_socket_stats(text, *, include_local_endpoint=False):
+def parse_socket_stats(text, *, include_local_endpoint=False, peer_port=443):
     sockets = []
     for line in text.splitlines():
         if not line.strip():
@@ -113,7 +113,7 @@ def parse_socket_stats(text, *, include_local_endpoint=False):
             raise ValueError("invalid socket row")
         state, _, _, local, remote, details = fields
         address, sep, port = remote.rpartition(":")
-        if not sep or port != "443":
+        if not sep or port != str(peer_port):
             raise ValueError("invalid socket destination")
         peer = ipaddress.ip_address(address.removeprefix("[").removesuffix("]"))
         if isinstance(peer, ipaddress.IPv6Address) and peer.ipv4_mapped:
@@ -141,7 +141,9 @@ def _tcp_metrics(details):
         retrans = re.fullmatch(r"[0-9]+/([0-9]+)", field[1])
         present["retrans_total"] = int(retrans[1]) if retrans else None
     # ss can suppress rto, and it prints many TCP counters only when they are nonzero.
-    tcp_info = TCP_INFO_OPTIONS.search(details) or any(value is not None for value in present.values())
+    tcp_info = TCP_INFO_OPTIONS.search(details) or any(
+        value is not None for value in present.values()
+    )
     absent = 0 if tcp_info else None
     return {name: present.get(name, absent) for name in (*TCP_FIELDS, "retrans_total")}
 

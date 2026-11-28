@@ -4,6 +4,7 @@ import argparse
 import ast
 import ipaddress
 import json
+import subprocess
 import tempfile
 import time
 from collections import Counter
@@ -11,13 +12,18 @@ from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from docs.helpers.cdn_tcp_observation import INTERVAL, sample_sockets, summarize
+from docs.helpers.selective_probe_watch import parse_socket_stats
 from xgw import config, engine, fetch, log
-from xgw.freepool import pool, traffic
+from xgw.freepool import pool, probe, traffic
 from xgw.freepool.models import Access, Backend
 from xgw.freepool.store import PoolStore
 from xgw.generator import validate
+from xgw.net import cmd
 from xgw.paths import Paths
 from xgw.watch.scan import SCAN_CAP_BYTES, body_cap
+
+EGRESS_WINDOW = 72  # Core startup, bounded HTTPS probe and cleanup.
 
 
 def recent_timeouts(cfg, store, now):
@@ -68,7 +74,56 @@ def audit(paths, rows):
                       )}))
 
 
-def sample(cfg, paths, store, rows, scratch):
+def read_egress(peer, port):
+    try:
+        listing = cmd.run(
+            ["ss", "-HtaOeinp", "state", "big", "dst", "=", f"{peer}:{port}"],
+            timeout=1,
+        )
+        return parse_socket_stats(listing, peer_port=port)
+    except (cmd.CommandError, ValueError):
+        return {"state": "unavailable", "sockets": []}
+
+
+def probe_egress(worker, variant, address, mark, xray):
+    hosts, reason = probe.server_hosts(variant, worker.cfg, mark, resolve=worker.resolve)
+    if reason:
+        return probe.Outcome("UNTESTED", stage="endpoint_validation"), {"state": "not_started"}
+    peer, port = str(address), variant.port
+    baseline = read_egress(peer, port)
+    process = None
+
+    def spawn(*args, **kwargs):
+        nonlocal process
+        process = subprocess.Popen(*args, **kwargs)
+        return process
+
+    def read():
+        if process is None or process.poll() is not None:
+            return {"state": "read", "sockets": []}
+        observed = read_egress(peer, port)
+        if process.poll() is not None:
+            return {"state": "read", "sockets": []}
+        return observed
+
+    started = time.monotonic()
+    with sample_sockets(read, window=EGRESS_WINDOW, limit=int(EGRESS_WINDOW / INTERVAL)) as samples:
+        outcome = probe.check_xray(
+            variant, worker.cfg, xray, worker.paths.run / "freepool", spawn=spawn, hosts=hosts,
+        )
+        finished = time.monotonic()
+    if process is None:
+        return outcome, {"state": "not_started"}
+    tls_timeout = (
+        outcome.verdict == "TIMEOUT" and outcome.probe_phase == "tls"
+        and outcome.tls_wait is not None and outcome.tls_wait.limit != "before_handshake"
+    )
+    report = summarize(baseline, samples, peer=peer, pid=process.pid, started=started,
+                       finished=finished, tls_timeout=tls_timeout)
+    return outcome, report
+
+
+def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False):
     mark = engine.bypass_mark(cfg, log.get_logger("r50-sample"))
     target = urlsplit(cfg.probe.url)
     if (cfg.free_pool.mode != "observe" or store.background_paused() or not mark
@@ -78,13 +133,18 @@ def sample(cfg, paths, store, rows, scratch):
         return
     xray = validate.find_xray(None, paths)
     cfg = replace(cfg, probe=replace(cfg.probe, trace_url=""))
-    limits = {Backend.XRAY: 2, Backend.SINGBOX: 1}
+    if egress_tcp and xray is None:
+        print("SAMPLE=NOT_RUN xray_unavailable")
+        return
+    limits = {Backend.XRAY: 2} if egress_tcp else {Backend.XRAY: 2, Backend.SINGBOX: 1}
     endpoints = set()
     summary = Counter()
     with tempfile.TemporaryDirectory(prefix="r50-", dir=scratch) as directory:
         worker = pool.FreePool(cfg, Paths(Path(directory)))
         for variant, _, _ in rows:
             if not limits.get(variant.backend, 0) or variant.credentials_expired(time.time()):
+                continue
+            if egress_tcp and (variant.transport != "tcp" or not 1 <= variant.port <= 65535):
                 continue
             try:
                 address = ipaddress.IPv4Address(variant.address)
@@ -93,7 +153,11 @@ def sample(cfg, paths, store, rows, scratch):
             endpoint = (address, variant.port, variant.transport)
             if not address.is_global or fetch.is_bogon(str(address)) or endpoint in endpoints:
                 continue
-            outcome = worker._check_proxy(variant, mark=mark, xray_bin=xray)
+            egress = None
+            if egress_tcp:
+                outcome, egress = probe_egress(worker, variant, address, mark, xray)
+            else:
+                outcome = worker._check_proxy(variant, mark=mark, xray_bin=xray)
             if outcome is None:
                 continue
             limits[variant.backend] -= 1
@@ -109,6 +173,8 @@ def sample(cfg, paths, store, rows, scratch):
             verdict = traffic._known(saved["verdict"], traffic.FAILURE_VERDICTS | {"OK", "SLOW"})
             if timing := saved.get("tls_wait"):
                 print(json.dumps({"backend": variant.backend, "tls_wait": timing}))
+            if egress is not None:
+                print(json.dumps({"backend": variant.backend, "egress_tcp": egress}))
             summary[variant.backend, verdict, stage, phase, kind] += 1
             if not any(limits.values()):
                 break
@@ -124,7 +190,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sample", type=Path, metavar="PRIVATE_SCRATCH")
     parser.add_argument("--tls-only", action="store_true")
+    parser.add_argument("--egress-tcp", action="store_true")
     args = parser.parse_args()
+    if args.egress_tcp and args.sample is None:
+        parser.error("--egress-tcp requires --sample")
     paths = Paths.from_env()
     cfg, _ = config.load(paths.config_file)
     store = PoolStore(paths, strict_reads=True)
@@ -136,7 +205,7 @@ def main():
     else:
         if paths.root != Path("/") or not args.sample.is_dir():
             parser.error("sample requires the actual gateway and a private scratch directory")
-        sample(cfg, paths, store, rows, args.sample)
+        sample(cfg, paths, store, rows, args.sample, egress_tcp=args.egress_tcp)
 
 
 if __name__ == "__main__":

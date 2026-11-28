@@ -2,6 +2,7 @@
 
 import threading
 import time
+from contextlib import contextmanager
 from itertools import pairwise
 
 from xgw import zapret2
@@ -150,21 +151,18 @@ def summarize(baseline, observations, *, peer, pid, finished, tls_timeout, start
     return {"state": state, **result, **coverage}
 
 
-def watch_transfer(peer, pid, transfer):
-    baseline = read_sockets(peer)
-    if baseline["state"] != "read":
-        return transfer(), {"state": "socket_stats_unavailable"}
-
+@contextmanager
+def sample_sockets(read, *, window=MAX_WINDOW, limit=MAX_SAMPLES):
+    """Collect bounded socket listings until the observed operation leaves the context."""
     stop = threading.Event()
     observations = []
-    started = time.monotonic()
-    deadline = started + MAX_WINDOW
+    deadline = time.monotonic() + window
 
     def collect():
-        for _ in range(MAX_SAMPLES):
+        for _ in range(limit):
             if stop.is_set() or time.monotonic() >= deadline:
                 return
-            result = read_sockets(peer)
+            result = read()
             observed_at = time.monotonic()
             if observed_at > deadline:
                 return
@@ -175,11 +173,21 @@ def watch_transfer(peer, pid, transfer):
     watcher = threading.Thread(target=collect)
     watcher.start()
     try:
-        result = transfer()
-        finished = time.monotonic()
+        yield observations
     finally:
         stop.set()
         watcher.join()
+
+
+def watch_transfer(peer, pid, transfer):
+    baseline = read_sockets(peer)
+    if baseline["state"] != "read":
+        return transfer(), {"state": "socket_stats_unavailable"}
+
+    started = time.monotonic()
+    with sample_sockets(lambda: read_sockets(peer)) as observations:
+        result = transfer()
+        finished = time.monotonic()
     tls_timeout = (result.get("curl_rc") == 28 and bool(result.get("tcp"))
                    and not result.get("tls"))
     return result, summarize(baseline, observations, peer=peer, pid=pid, started=started,
