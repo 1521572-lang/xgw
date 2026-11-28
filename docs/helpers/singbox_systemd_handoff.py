@@ -146,17 +146,34 @@ def exercise_drain(core, held, fresh, blue_run, green_run, started, finished):
     print("SYSTEMD_REAP=PASS old_flow=CLOSED", flush=True)
 
 
-def restart_candidate(core, prepared, namespace):
+def restart_status(unit):
+    output = cmd.run(["systemctl", "show", unit, "-p", "Restart", "-p", "NRestarts"], timeout=5)
+    return dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+
+
+def restart_candidate(core, prepared, namespace, *, automatic):
     service = SystemdSingboxService(processes.unit(prepared.slot))
-    service.restart()
+    if automatic:
+        # The temporary fixture has a short runtime limit. Only the manager restarts it.
+        assert restart_status(service.unit) == {"Restart": "always", "NRestarts": "0"}
+        deadline = time.monotonic() + 30
+        while True:
+            current = processes.generation_run(prepared.slot)
+            if current is not None and current != prepared.run:
+                break
+            assert time.monotonic() < deadline, "systemd did not restart the candidate"
+            time.sleep(0.2)
+        assert restart_status(service.unit) == {"Restart": "always", "NRestarts": "1"}
+        print("SYSTEMD_AUTO_RESTART=PASS", flush=True)
+    else:
+        service.restart()
     assert core._wait_ready(prepared.config) is None
     current = processes.generation_run(prepared.slot)
     assert current is not None and current != prepared.run
     verify_policy(core, prepared.slot, namespace)
 
 
-def check_rejected_restart(core, applier, prepared, namespace, held, proxy_port, echo_a):
-    restart_candidate(core, prepared, namespace)
+def check_rejected_restart(core, applier, prepared, held, proxy_port, echo_a):
     outcome = generations.finish(core, applier, prepared)
     assert outcome.mode == "rejected" and "сменился после проверки моста" in outcome.detail
     assert json.loads(core.paths.xray_config_file.read_bytes()) == prepared.previous_xray
@@ -172,9 +189,7 @@ def check_rejected_restart(core, applier, prepared, namespace, held, proxy_port,
     print("SYSTEMD_RESTART_BEFORE=PASS", flush=True)
 
 
-def check_active_restart(core, prepared, namespace, held, proxy_port, echo_b):
-    assert processes.summary(core.paths)["identity_ok"] is True
-    restart_candidate(core, prepared, namespace)
+def check_active_restart(core, held, proxy_port, echo_b):
     status = processes.summary(core.paths)
     assert status["active"] == "green" and status["identity_ok"] is None
     assert exchange(held) == b"Ax"
@@ -187,15 +202,23 @@ def handoff(paths: Paths, xray_bin: Path, namespace: Path, restart_check: str | 
     names = {slot: f"xgw-lab-{secrets.token_hex(8)}-{slot}.service" for slot in ("blue", "green")}
     print("PRIVATE_UNITS", *names.values(), flush=True)
     run = cmd.run
+    automatic = restart_check in {"auto-before", "auto-after"}
 
     def bounded_run(argv, **kwargs):
         if argv[0] == "systemd-run":
-            assert argv[argv.index("--unit") + 1] in names.values()
+            unit = argv[argv.index("--unit") + 1]
+            assert unit in names.values()
             # Bound test services even if the harness is interrupted.
             argv = list(argv)
             restart = next(i for i, value in enumerate(argv) if value.startswith("Restart="))
-            argv[restart] = "Restart=no"
-            argv = [*argv[:-5], "--property=RuntimeMaxSec=420s", "--property=TimeoutStopSec=6s",
+            if automatic and unit == names["green"]:
+                assert argv[restart] == "Restart=always"
+                runtime = ["--property=RuntimeMaxSec=18s", "--property=StartLimitIntervalSec=10min",
+                           "--property=StartLimitBurst=2"]
+            else:
+                argv[restart] = "Restart=no"
+                runtime = ["--property=RuntimeMaxSec=420s"]
+            argv = [*argv[:-5], *runtime, "--property=TimeoutStopSec=6s",
                     "--property=IPAddressDeny=any", "--property=IPAddressAllow=localhost",
                     f"--property=NetworkNamespacePath={namespace}",
                     *argv[-5:]]
@@ -275,8 +298,9 @@ def handoff(paths: Paths, xray_bin: Path, namespace: Path, restart_check: str | 
             assert processes.xray_ports(persisted) == {blue_port}
             assert exchange(held) == b"Ax"
             print("SYSTEMD_GREEN_POLICY=PASS", flush=True)
-            if restart_check == "before":
-                check_rejected_restart(core, applier, prepared, namespace, held, proxy_port, echo_a)
+            if restart_check in {"before", "auto-before"}:
+                restart_candidate(core, prepared, namespace, automatic=automatic)
+                check_rejected_restart(core, applier, prepared, held, proxy_port, echo_a)
             else:
                 started = time.monotonic()
                 outcome = generations.finish(core, applier, prepared)
@@ -289,8 +313,10 @@ def handoff(paths: Paths, xray_bin: Path, namespace: Path, restart_check: str | 
                 with connect_proxy(proxy_port, echo_b) as fresh:
                     assert exchange(fresh) == b"Bx" and exchange(held) == b"Ax"
                     print("SYSTEMD_HANDOFF=PASS", flush=True)
-                    if restart_check == "after":
-                        check_active_restart(core, prepared, namespace, held, proxy_port, echo_b)
+                    if restart_check in {"after", "auto-after"}:
+                        assert processes.summary(core.paths)["identity_ok"] is True
+                        restart_candidate(core, prepared, namespace, automatic=automatic)
+                        check_active_restart(core, held, proxy_port, echo_b)
                     else:
                         exercise_drain(core, held, fresh, blue_run, prepared.run, started, finished)
                         assert generations.available(core)
@@ -313,7 +339,7 @@ def main():
     parser.add_argument("root", type=lab_root)
     parser.add_argument("xray", type=Path)
     parser.add_argument("singbox", type=Path)
-    parser.add_argument("--restart-check", choices=("before", "after"))
+    parser.add_argument("--restart-check", choices=("before", "after", "auto-before", "auto-after"))
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error("systemd lab requires delegated root access")
