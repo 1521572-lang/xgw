@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from xgw import cli
-from xgw.freepool import stats
+from xgw import cli, config
+from xgw.freepool import stats, traffic
 from xgw.paths import Paths
 from xgw.store import Store
 
@@ -207,6 +207,30 @@ def test_diary_readiness_rejects_known_blockers(blocker):
         "future": "status_stale", "stale": "status_stale", "closed": "no_live_exit",
         "capture": "capture_unready", "xray": "xray_unready", "off": "pool_off",
     }[blocker]
+
+
+@pytest.mark.parametrize("reason", (
+    "status_stale", "observe_required", "pool_route_present", "lan_unconfigured",
+    "standalone_active", "capture_unready", "xray_unready",
+))
+def test_device_pilot_fails_closed_even_with_a_cached_candidate(reason):
+    cfg = config.Config()
+    cfg.free_pool.mode = "observe"
+    cfg.network.lan_if = "" if reason == "lan_unconfigured" else "lan0"
+    if reason == "pool_route_present":
+        cfg.managed.routes["192.168.50.11"] = traffic.POOL_ROUTE
+    if reason == "standalone_active":
+        cfg.zapret2.mode = "standalone"
+    updated = NOW - stats.STATUS_MAX_AGE - 1 if reason == "status_stale" else NOW
+    status = {
+        "daemon": True, "updated": updated,
+        "free_pool": {"mode": "on" if reason == "observe_required" else "observe"},
+        "xray": {"ok": reason != "xray_unready"},
+        "capture": {"mode": "on", "loaded": True, "blocked": reason == "capture_unready"},
+    }
+    result = stats.pilot_readiness(cfg, status, NOW, 1)
+    assert result["reason"] == reason
+    assert not result["ready_for_device"]
 
 
 def test_cli_json_distinguishes_missing_usage_table_from_zero_traffic(store, capsys):

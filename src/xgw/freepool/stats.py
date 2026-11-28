@@ -25,8 +25,11 @@ import sqlite3
 import time
 from collections.abc import Callable
 
+from ..config import Config
+from ..net import lan
 from ..usage import size
 from ..watch.speed import mbps_text
+from .traffic import pool_active
 
 STATS_META = "pool_stats"
 KEEP_DAYS = 30
@@ -167,6 +170,17 @@ def snapshot(store, days: int, *, clock: Callable[[], float] = time.time) -> dic
     }
 
 
+def _transport_problem(status: dict) -> str | None:
+    capture = status.get("capture")
+    if (not isinstance(capture, dict) or capture.get("mode") != "on"
+            or capture.get("loaded") is not True or capture.get("blocked") is not False):
+        return "capture_unready"
+    xray = status.get("xray")
+    if not isinstance(xray, dict) or xray.get("ok") is not True:
+        return "xray_unready"
+    return None
+
+
 def readiness(status: object, now: float) -> dict:
     """Проверяет, готов ли штатный маршрут пула к наблюдению М3."""
     report = {"ready": False, "reason": "status_unavailable", "mode": "unknown",
@@ -193,16 +207,34 @@ def readiness(status: object, now: float) -> dict:
         return {**report, "reason": "pool_off"}
     if scope == "none":
         return {**report, "reason": "traffic_unassigned"}
-    capture = status.get("capture")
-    if (not isinstance(capture, dict) or capture.get("mode") != "on"
-            or capture.get("loaded") is not True or capture.get("blocked") is not False):
-        return {**report, "reason": "capture_unready"}
-    xray = status.get("xray")
-    if not isinstance(xray, dict) or xray.get("ok") is not True:
-        return {**report, "reason": "xray_unready"}
+    if problem := _transport_problem(status):
+        return {**report, "reason": problem}
     if flow.get("closed") is not False or not report["live_exits"]:
         return {**report, "reason": "no_live_exit"}
     return {**report, "ready": True, "reason": "ready"}
+
+
+def pilot_readiness(cfg: Config, status: object, now: float, eligible: int) -> dict:
+    """Допуск к согласованной пробе одного устройства по сохранённым данным."""
+    route = readiness(status, now)
+    result = {"ready_for_device": False, "cached_eligible": eligible, "route": route}
+    reason = route["reason"]
+    if reason in ("status_unavailable", "status_stale", "pool_status_unavailable"):
+        return {**result, "reason": reason}
+    if cfg.free_pool.mode != "observe" or route["mode"] != "observe":
+        return {**result, "reason": "observe_required"}
+    if pool_active(cfg) or route["scope"] != "none":
+        return {**result, "reason": "pool_route_present"}
+    if not lan.lan_interface(cfg) or lan.gateway(cfg) is None:
+        return {**result, "reason": "lan_unconfigured"}
+    if cfg.zapret2.mode == "standalone":
+        return {**result, "reason": "standalone_active"}
+    assert isinstance(status, dict)
+    if problem := _transport_problem(status):
+        return {**result, "reason": problem}
+    if not eligible:
+        return {**result, "reason": "no_cached_candidate"}
+    return {**result, "ready_for_device": True, "reason": "ready_for_device"}
 
 
 def duration(seconds: float) -> str:

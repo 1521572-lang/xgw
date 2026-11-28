@@ -101,6 +101,55 @@ def test_candidates_distinguishes_empty_and_unreadable_cache(cache, capsys):
     assert not result.out and "не удалось прочитать кеш" in result.err
 
 
+def test_device_pilot_distinguishes_cached_eligibility_from_an_active_route(cache, capsys):
+    paths, store = cache
+    with paths.config_file.open("a", encoding="utf-8") as config_file:
+        config_file.write('\n[network]\nlan_if = "lan0"\nlan_address = "192.168.50.1/24"\n')
+    now = time.time()
+    status = {
+        "daemon": True, "updated": now, "xray": {"ok": True},
+        "capture": {"mode": "on", "loaded": True, "blocked": False},
+        "free_pool": {"mode": "observe"},
+    }
+    paths.run.mkdir(parents=True)
+    paths.status_file.write_text(json.dumps(status), encoding="utf-8")
+    variant = Variant(
+        provider="mahdibland", backend=Backend.XRAY, protocol="fixture", host="private.example",
+        address="198.51.100.15", port=443, transport="tcp", name="private", country_hint="US",
+    )
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, [variant], now))
+
+    args = ["pool", "candidates", "--json"]
+    assert cli.main([*args, "--pilot"]) == 0
+    pilot = json.loads(capsys.readouterr().out)["pilot"]
+    assert (pilot["ready_for_device"], pilot["cached_eligible"], pilot["reason"]) == (
+        False, 0, "no_cached_candidate",
+    )
+    store.save_candidates({
+        variant.variant_id: {"checked_at": now, "egress_country": "US", "verdict": "OK"},
+    })
+    before = {file: file.read_bytes() for file in store.dir.rglob("*.json")}
+    assert cli.main(args) == 0
+    plain = json.loads(capsys.readouterr().out)
+    assert cli.main([*args, "--pilot"]) == 0
+    output = capsys.readouterr().out
+    expanded = json.loads(output)
+    pilot = expanded.pop("pilot")
+    assert expanded == plain
+    assert pilot == {
+        "ready_for_device": True, "cached_eligible": 1, "reason": "ready_for_device",
+        "route": {"mode": "observe", "scope": "none", "assigned_devices": 0,
+                  "live_exits": 0, "ready": False, "reason": "traffic_unassigned"},
+    }
+    assert "private" not in output and variant.address not in output
+    assert variant.variant_id not in output
+    assert {file: file.read_bytes() for file in store.dir.rglob("*.json")} == before
+
+    assert cli.main(["pool", "candidates", "--pilot"]) == 2
+    assert cli.main([*args, "--pilot", "--region", "EU"]) == 2
+    assert capsys.readouterr().err.count("--pilot требует --json") == 2
+
+
 def test_probe_failure_metadata_is_recorded_and_rendered(cache, monkeypatch, capsys):
     paths, store = cache
     cfg, _ = config.load(paths.config_file)
