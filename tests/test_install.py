@@ -675,6 +675,64 @@ def test_reinstall_compiles_before_stopping_daemon(box, stop_fails):
     _gateway_works(box)
 
 
+@pytest.mark.parametrize("phase", ["copy_packaging", "activate_example", "write_launcher"])
+def test_reinstall_preserves_complete_previous_package_on_code_file_failure(
+    box, tmp_path, monkeypatch, phase,
+):
+    assert box.install() == 0
+    paths = box.paths
+    assets = [paths.lib_dir / "xgw/daemon.py", paths.lib_dir / "xgw/_desktop/vpn_ui/qt.py",
+              paths.opt / "packaging/xgw.service", paths.opt / "config.example.toml",
+              paths.launcher]
+    for path in assets:
+        path.write_bytes(path.read_bytes() + b"\n# previous revision\n")
+    before = {path: path.read_bytes() for path in [*assets, paths.config_file]}
+    install = box.installer()
+    install.source_root = release = tmp_path / "release"
+    gui_bundle.copy_to_stage(REPO / "vpn_ui", release / "vpn_ui")
+    shutil.copytree(REPO / "packaging", release / "packaging")
+    shutil.copyfile(REPO / "config.example.toml", release / "config.example.toml")
+    staged_example = paths.opt / "config.example.toml.new"
+
+    real_copytree, real_replace = shutil.copytree, os.replace
+
+    def copytree(source, destination, *args, **kwargs):
+        if phase == "copy_packaging" and source == release / "packaging":
+            destination.mkdir()
+            (destination / "incomplete").touch()
+            raise OSError("injected package failure")
+        return real_copytree(source, destination, *args, **kwargs)
+
+    def replace(source, destination):
+        if ((phase == "activate_example" and source == staged_example)
+                or (phase == "write_launcher" and destination == paths.launcher)):
+            raise OSError("injected package failure")
+        real_replace(source, destination)
+
+    def leftovers():
+        return [path for directory in (paths.opt, paths.lib_dir) for path in directory.iterdir()
+                if path.suffix in (".new", ".old")]
+
+    box.system.calls.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "copytree", copytree)
+        patch.setattr(os, "replace", replace)
+        assert install.run(assume_yes=True) == 1
+
+    assert "injected package failure" in box.text()
+    assert {path: path.read_bytes() for path in before} == before
+    assert not leftovers()
+    stopped = box.system.commands("systemctl", "stop", "xgw.service")
+    assert bool(stopped) == (phase != "copy_packaging")
+    assert box.system.units["xgw.service"]["active"]
+    _gateway_works(box)
+
+    assert box.install() == 0
+    assert all(path.read_bytes() != before[path] for path in assets)
+    assert paths.config_file.read_bytes() == before[paths.config_file]
+    assert not leftovers()
+
+
 # --- удаление ---------------------------------------------------------------------
 
 

@@ -292,6 +292,13 @@ def _lock_down(directory: Path) -> None:
             os.chmod(path, 0o755 if path.is_dir() else 0o644)
 
 
+def _remove_staged_path(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
 class Installer:
     def __init__(
         self,
@@ -833,60 +840,74 @@ class Installer:
         return Path(__file__).resolve().parent != (self.paths.lib_dir / "xgw").resolve()
 
     def _install_code(self, *, before_switch: Callable[[], None] | None = None) -> None:
-        package = Path(__file__).resolve().parent
         target = self.paths.lib_dir / "xgw"
+        launcher = LAUNCHER.format(lib=self.paths.lib_dir.as_posix())
         if self._replacing_code():
-            staging = self.paths.lib_dir / "xgw.new"
-            old = self.paths.lib_dir / "xgw.old"
-            # Recover a previous installation interrupted between the two renames.
-            if old.exists() and not target.exists():
-                os.replace(old, target)
-            shutil.rmtree(staging, ignore_errors=True)
-            exclude = shutil.ignore_patterns("__pycache__", "_desktop")
-            try:
-                shutil.copytree(package, staging, ignore=exclude)
-                gui_bundle.copy_to_stage(self.source_root / "vpn_ui",
-                                         staging / "_desktop" / "vpn_ui")
-                _lock_down(staging)
-                # Reject invalid Python before replacing the installed package.
-                self.runner(
-                    [sys.executable, "-I", "-m", "compileall", "-q",
-                     "-s", str(staging), "-p", str(target), str(staging)],
-                    timeout=120.0,
-                )
-                if before_switch is not None:
-                    before_switch()
-            except (OSError, InstallError, cmd.CommandError):
-                shutil.rmtree(staging, ignore_errors=True)
-                raise
-            shutil.rmtree(old, ignore_errors=True)
-            if target.exists():
-                os.replace(target, old)
-            try:
-                os.replace(staging, target)
-            except OSError:
-                if old.exists():
-                    os.replace(old, target)
-                raise
-            shutil.rmtree(old, ignore_errors=True)
-            for name in ("packaging", "config.example.toml"):
-                source = self.source_root / name
-                destination = self.paths.opt / name
-                if source.is_dir():
-                    shutil.rmtree(destination, ignore_errors=True)
-                    shutil.copytree(source, destination)
-                elif source.is_file():
-                    shutil.copyfile(source, destination)
-            # Код выполняется от root: писать в него может только root, какими бы
-            # ни были права в каталоге, откуда шла установка.
-            for directory in (self.paths.lib_dir, self.paths.opt / "packaging"):
-                _lock_down(directory)
-        elif before_switch is not None:
-            before_switch()
-        atomic_write_text(
-            self.paths.launcher, LAUNCHER.format(lib=self.paths.lib_dir.as_posix()), mode=0o755
-        )
+            self._replace_code_files(target, launcher, before_switch)
+        else:
+            if before_switch is not None:
+                before_switch()
+            atomic_write_text(self.paths.launcher, launcher, mode=0o755)
         self._step(f"код — {target}, команда — {self.paths.launcher}")
+
+    def _replace_code_files(
+        self, target: Path, launcher: str, before_switch: Callable[[], None] | None,
+    ) -> None:
+        sources = [(Path(__file__).resolve().parent, target)]
+        for name in ("packaging", "config.example.toml"):
+            source = self.source_root / name
+            if source.exists():
+                sources.append((source, self.paths.opt / name))
+        files = [
+            (source, dest.with_name(dest.name + ".new"), dest, dest.with_name(dest.name + ".old"))
+            for source, dest in sources
+        ]
+        try:
+            for source, stage, dest, old in files:
+                # Вернуть прежнее дерево при прерывании между двумя переименованиями.
+                if os.path.lexists(old) and not os.path.lexists(dest):
+                    os.replace(old, dest)
+                _remove_staged_path(stage)
+                if dest == target:
+                    exclude = shutil.ignore_patterns("__pycache__", "_desktop")
+                    shutil.copytree(source, stage, ignore=exclude)
+                    gui_bundle.copy_to_stage(self.source_root / "vpn_ui", stage / "_desktop/vpn_ui")
+                elif source.is_dir():
+                    shutil.copytree(source, stage)
+                else:
+                    shutil.copyfile(source, stage)
+                if stage.is_dir():
+                    _lock_down(stage)
+                elif dest.is_file():
+                    stage.chmod(dest.stat().st_mode & 0o777)
+            staging = files[0][1]
+            self.runner(
+                [sys.executable, "-I", "-m", "compileall", "-q",
+                 "-s", str(staging), "-p", str(target), str(staging)],
+                timeout=120.0,
+            )
+            # Подготовка файлов и удаление резервов прежнего запуска идут до паузы.
+            for _source, _stage, _dest, old in files:
+                _remove_staged_path(old)
+            if before_switch is not None:
+                before_switch()
+            with contextlib.ExitStack() as rollback:
+                for _source, stage, dest, old in files:
+                    if os.path.lexists(dest):
+                        os.replace(dest, old)
+                        rollback.callback(os.replace, old, dest)
+                    os.replace(stage, dest)
+                    rollback.callback(os.replace, dest, stage)
+                target.parent.chmod(0o755)
+                atomic_write_text(self.paths.launcher, launcher, mode=0o755)
+                rollback.pop_all()
+            for _source, _stage, _dest, old in files:
+                with contextlib.suppress(OSError):
+                    _remove_staged_path(old)
+        finally:
+            for _source, stage, _dest, _old in files:
+                with contextlib.suppress(OSError):
+                    _remove_staged_path(stage)
 
     def _xray(self, facts: Facts) -> None:
         if self._xray_fits(facts.xray_version):
