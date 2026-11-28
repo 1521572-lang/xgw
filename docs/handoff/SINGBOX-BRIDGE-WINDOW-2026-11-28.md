@@ -21,8 +21,9 @@ TEST_PY=${XGW_TEST_PYTHON:-/usr/bin/python3}
 XRAY=${XGW_TEST_XRAY:-/opt/xgw/xray/xray}
 D=$(mktemp -d "${TMPDIR:-/tmp}/xgw-handoff.XXXXXXXX")
 printf 'PRIVATE_ARTIFACTS %s\nCANDIDATE %s\nOS %s\n' "$D" "$CODE" "$PRETTY_NAME"
-git -C "$REPO" fetch --no-tags origin refs/heads/docs/flash-proton-ui-manifest
-git -C "$REPO" show "FETCH_HEAD:$BUNDLE" >"$D/code.bundle"
+HANDOFF=32b8ab7848af5b1af18e910fe29f83678d76e6c2
+git -C "$REPO" fetch --no-tags origin "$HANDOFF"
+git -C "$REPO" show "$HANDOFF:$BUNDLE" >"$D/code.bundle"
 printf '%s  %s\n' '00ab8a7dd64b154e79cb2bbd7fbe8ed5e04665b95c0e4a5356a6972ff21488d8' "$D/code.bundle" | sha256sum --check --status -
 git -C "$REPO" bundle verify "$D/code.bundle"
 git -C "$REPO" fetch --no-tags "$D/code.bundle" refs/heads/feat/reproducible-proton-ui-and-manifest
@@ -349,6 +350,8 @@ BASH
 
 ## Автоматическая публикация
 
+Если владелец перенёс публикацию в другую существующую ветку, задать её полный ref в `XGW_REPORT_REF`. При недоступности ветки сохранить обезличенный отчёт и передать его владельцу. Повторный прогон для публикации не требуется.
+
 Включить SHA карточки и кандидата, версии Ubuntu, Python, pytest, Xray и sing-box, UTC, исходы фаз и факт согласования окна. Приватные пути, адреса, порты, PID, данные сокетов, конфиги и полные журналы оставить на ThinkCentre. Задать абсолютный путь к обезличенному Markdown в `REPORT_SRC`. Выполнить из полного клона при любом исходе.
 
 ~~~bash
@@ -356,7 +359,9 @@ BASH
   set -euo pipefail
   umask 077
   [[ $REPORT_SRC == /* && -s $REPORT_SRC ]]
-  ref=refs/heads/docs/flash-proton-ui-manifest
+  ref=${XGW_REPORT_REF:-refs/heads/docs/flash-proton-ui-manifest}
+  [[ $ref == refs/heads/* ]]
+  git check-ref-format "$ref"
   repo=$(git rev-parse --show-toplevel)
   pub=$(mktemp -d)
   file=docs/reports/$(date -u -r "$REPORT_SRC" +%Y-%m-%dT%H%M%SZ)_singbox-bridge-window.md
@@ -365,7 +370,10 @@ BASH
   local_ref=refs/xgw-report/$(basename "$pub")
   trap 'git -C "$repo" update-ref -d "$local_ref"' EXIT
   for i in 1 2 3; do
-    git -C "$repo" fetch --quiet --no-tags --no-write-fetch-head origin "$ref:$local_ref"
+    if ! git -C "$repo" fetch --quiet --no-tags --no-write-fetch-head origin "$ref:$local_ref"; then
+      printf 'PUBLISH_FETCH_FAILED %s; отчёт сохранён в %s\n' "$ref" "$REPORT_SRC" >&2
+      exit 1
+    fi
     tip=$(git -C "$repo" rev-parse "$local_ref")
     if prev=$(git -C "$repo" rev-parse --verify "$tip:$file" 2>/dev/null); then
       [[ $prev == "$blob" ]] || exit 1

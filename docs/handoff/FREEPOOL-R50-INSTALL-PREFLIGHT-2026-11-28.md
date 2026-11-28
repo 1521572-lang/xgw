@@ -20,8 +20,9 @@ BUNDLE=docs/handoff/artifacts/xgw-freepool-r50-install-preflight.bundle
 TEST_PY=${XGW_TEST_PYTHON:-/usr/bin/python3}
 D=$(mktemp -d "${TMPDIR:-/tmp}/xgw-handoff.XXXXXXXX")
 printf 'PRIVATE_ARTIFACTS %s\nCANDIDATE %s\nOS %s\n' "$D" "$CODE" "$PRETTY_NAME"
-git -C "$REPO" fetch --no-tags origin refs/heads/docs/flash-proton-ui-manifest
-git -C "$REPO" show "FETCH_HEAD:$BUNDLE" >"$D/code.bundle"
+HANDOFF=66fc0e8f20a56ed7d7cabdf37acc0e26ed1d75d1
+git -C "$REPO" fetch --no-tags origin "$HANDOFF"
+git -C "$REPO" show "$HANDOFF:$BUNDLE" >"$D/code.bundle"
 printf '%s  %s\n' '41550f03f656b20d7dea3de265caf91f7bd069bce640850f88f8c3d4ba8ca89a' "$D/code.bundle" | sha256sum --check --status -
 git -C "$REPO" bundle verify "$D/code.bundle"
 git -C "$REPO" fetch --no-tags "$D/code.bundle" refs/heads/feat/reproducible-proton-ui-and-manifest
@@ -261,6 +262,8 @@ BASH
 
 ## Автоматическая публикация
 
+Если владелец перенёс публикацию в другую существующую ветку, задать её полный ref в `XGW_REPORT_REF`. При недоступности ветки сохранить обезличенный отчёт и передать его владельцу. Повторный прогон для публикации не требуется.
+
 Сохранить SHA карточки, SHA кандидата, SHA-256 бандла, версии Ubuntu, Python и pytest, время UTC и результаты всех фаз. При отказе приложить первую обезличенную ошибку. Приватные пути, адреса, настройки, PID и полные журналы хранить только на ThinkCentre. Задать `REPORT_SRC` как абсолютный путь к готовому обезличенному Markdown. Из полного клона выполнить блок при любом исходе.
 
 ~~~bash
@@ -268,7 +271,9 @@ BASH
   set -euo pipefail
   umask 077
   [[ $REPORT_SRC == /* && -s $REPORT_SRC ]]
-  ref=refs/heads/docs/flash-proton-ui-manifest
+  ref=${XGW_REPORT_REF:-refs/heads/docs/flash-proton-ui-manifest}
+  [[ $ref == refs/heads/* ]]
+  git check-ref-format "$ref"
   repo=$(git rev-parse --show-toplevel)
   pub=$(mktemp -d)
   file=docs/reports/$(date -u -r "$REPORT_SRC" +%Y-%m-%dT%H%M%SZ)_freepool-r50-install-preflight.md
@@ -277,7 +282,10 @@ BASH
   local_ref=refs/xgw-report/$(basename "$pub")
   trap 'git -C "$repo" update-ref -d "$local_ref"' EXIT
   for i in 1 2 3; do
-    git -C "$repo" fetch --quiet --no-tags --no-write-fetch-head origin "$ref:$local_ref"
+    if ! git -C "$repo" fetch --quiet --no-tags --no-write-fetch-head origin "$ref:$local_ref"; then
+      printf 'PUBLISH_FETCH_FAILED %s; отчёт сохранён в %s\n' "$ref" "$REPORT_SRC" >&2
+      exit 1
+    fi
     tip=$(git -C "$repo" rev-parse "$local_ref")
     if prev=$(git -C "$repo" rev-parse --verify "$tip:$file" 2>/dev/null); then
       [[ $prev == "$blob" ]] || exit 1

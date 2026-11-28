@@ -16,7 +16,7 @@ SQLite, запросить доступ. До суточного запуска 
 
 Выполнить из полного клона XGW с базой `9e4c025efb5404086ae601f3dc535a9e881521dd`. Код извлекается в приватный
 каталог. При необходимости заранее задать `XGW_TEST_PYTHON` с путём к Python, в
-котором уже установлен pytest. [Бандл кандидата](https://github.com/1521572-lang/xgw/blob/docs/flash-proton-ui-manifest/docs/handoff/artifacts/xgw-freepool-m3-diary.bundle)
+котором уже установлен pytest. [Бандл кандидата](https://github.com/1521572-lang/xgw/blob/610810cadbaa03d9ef8e37d86a84d7d0056473b9/docs/handoff/artifacts/xgw-freepool-m3-diary.bundle)
 
 ```bash
 bash <<'BASH'
@@ -32,8 +32,9 @@ TEST_PY=$PY
 if [[ -v XGW_TEST_PYTHON ]]; then TEST_PY=$XGW_TEST_PYTHON; fi
 printf 'PRIVATE_ARTIFACTS %s\n' "$D"
 
-git -C "$REPO" fetch --no-tags origin refs/heads/docs/flash-proton-ui-manifest
-git -C "$REPO" show FETCH_HEAD:docs/handoff/artifacts/xgw-freepool-m3-diary.bundle >"$D/code.bundle"
+HANDOFF=610810cadbaa03d9ef8e37d86a84d7d0056473b9
+git -C "$REPO" fetch --no-tags origin "$HANDOFF"
+git -C "$REPO" show "$HANDOFF:docs/handoff/artifacts/xgw-freepool-m3-diary.bundle" >"$D/code.bundle"
 printf '%s  %s\n' 'cbe682c2ba339779f035b9c77aa89b6d23c8278fe99d4f0d40c6837b9f7014ac' "$D/code.bundle" | sha256sum --check -
 git -C "$REPO" bundle verify "$D/code.bundle"
 git -C "$REPO" fetch "$D/code.bundle" refs/heads/feat/reproducible-proton-ui-and-manifest
@@ -257,3 +258,5 @@ BASH
 длительность и достаточность доказательств. Адреса, теги выходов, имена устройств
 и содержимое базы, конфигов и журналов оставить локально. При конфликте ветки
 перенести только свой новый отчёт поверх её текущей вершины.
+
+При недоступности ветки сохранить обезличенный Markdown и передать его владельцу для публикации. Повторная проверка для этого не требуется.

@@ -1,6 +1,6 @@
 # ThinkCentre · охват таймаутов FreePool по адресам и протоколам
 
-Ubuntu 24.04 LTS amd64. Кандидат `7ecc9de1683be6936040892c747502c7299fd643`. В последней суточной выборке у Xray было 256 таймаутов на 287 сохранённых проверок, у sing-box — 1 на 17, у SSTP — 0 на 3. Проверить, совпадают ли адреса у разных вариантов и на каких протоколах сосредоточены таймауты. Выполнить расчёт по сохранённому рабочему кешу. [Отчёт о долях по ядрам](https://github.com/1521572-lang/xgw/blob/2f0097f35613315dfd5417ac922e8b794fbbb088/docs/reports/2026-11-28T103123Z_freepool-r50-endpoint-coverage.md)
+Ubuntu 24.04 LTS amd64. Кандидат `7ecc9de1683be6936040892c747502c7299fd643`. В последней суточной выборке у Xray было 256 таймаутов на 287 сохранённых проверок, у sing-box — 1 на 17, у SSTP — 0 на 3. Проверить, совпадают ли адреса у разных вариантов и на каких протоколах сосредоточены таймауты. Выполнить расчёт по сохранённому рабочему кешу. [Отчёт о долях по ядрам](https://github.com/1521572-lang/xgw/blob/2f0097f35613315dfd5417ac922e8b794fbbb088/docs/reports/2026-11-28T103123Z_freepool-r50-backend-coverage.md)
 
 В отчёте «адрес» означает IP из каталога или имя, порт и транспорт. Внутри ядра совпавшие адреса учитываются один раз, в том числе между источниками. Сравнение имён выполняется без DNS. Ключи группировки остаются в памяти команды.
 
@@ -22,8 +22,9 @@ BUNDLE=docs/handoff/artifacts/xgw-freepool-r50-endpoint-coverage.bundle
 TEST_PY=${XGW_TEST_PYTHON:-/usr/bin/python3}
 D=$(mktemp -d "${TMPDIR:-/tmp}/xgw-handoff.XXXXXXXX")
 printf 'PRIVATE_ARTIFACTS %s\nCANDIDATE %s\nOS %s\n' "$D" "$CODE" "$PRETTY_NAME"
-git -C "$REPO" fetch --no-tags origin refs/heads/docs/flash-proton-ui-manifest
-git -C "$REPO" show "FETCH_HEAD:$BUNDLE" >"$D/code.bundle"
+HANDOFF=7ebb28e3c2287f024f8fd2efc731d89e7871ec59
+git -C "$REPO" fetch --no-tags origin "$HANDOFF"
+git -C "$REPO" show "$HANDOFF:$BUNDLE" >"$D/code.bundle"
 printf '%s  %s\n' '0beec9e1cc557506c6ff0e8359443306f4078274a307f34cfc1e8ae68e28617e' "$D/code.bundle" | sha256sum --check --status -
 git -C "$REPO" bundle verify "$D/code.bundle"
 git -C "$REPO" fetch --no-tags "$D/code.bundle" refs/heads/feat/reproducible-proton-ui-and-manifest
@@ -224,6 +225,8 @@ BASH
 
 ## Автоматическая публикация
 
+Если владелец перенёс публикацию в другую существующую ветку, задать её полный ref в `XGW_REPORT_REF`. При недоступности ветки сохранить обезличенный отчёт и передать его владельцу. Повторный прогон для публикации не требуется.
+
 Включить SHA карточки и кандидата, версии Ubuntu, Python и pytest, UTC и исходы фаз. Приватные пути, адреса, порты, PID, данные сокетов, конфиги и полные журналы оставить на ThinkCentre. Задать абсолютный путь к обезличенному Markdown в `REPORT_SRC`. Выполнить из полного клона при любом исходе.
 
 ~~~bash
@@ -231,16 +234,21 @@ BASH
   set -euo pipefail
   umask 077
   [[ $REPORT_SRC == /* && -s $REPORT_SRC ]]
-  ref=refs/heads/docs/flash-proton-ui-manifest
+  ref=${XGW_REPORT_REF:-refs/heads/docs/flash-proton-ui-manifest}
+  [[ $ref == refs/heads/* ]]
+  git check-ref-format "$ref"
   repo=$(git rev-parse --show-toplevel)
   pub=$(mktemp -d)
-  file=docs/reports/$(date -u -r "$REPORT_SRC" +%Y-%m-%dT%H%M%SZ)_freepool-r50-backend-coverage.md
+  file=docs/reports/$(date -u -r "$REPORT_SRC" +%Y-%m-%dT%H%M%SZ)_freepool-r50-endpoint-coverage.md
   export GIT_INDEX_FILE="$pub/index"
   blob=$(git -C "$repo" hash-object -w -- "$REPORT_SRC")
   local_ref=refs/xgw-report/$(basename "$pub")
   trap 'git -C "$repo" update-ref -d "$local_ref"' EXIT
   for i in 1 2 3; do
-    git -C "$repo" fetch --quiet --no-tags --no-write-fetch-head origin "$ref:$local_ref"
+    if ! git -C "$repo" fetch --quiet --no-tags --no-write-fetch-head origin "$ref:$local_ref"; then
+      printf 'PUBLISH_FETCH_FAILED %s; отчёт сохранён в %s\n' "$ref" "$REPORT_SRC" >&2
+      exit 1
+    fi
     tip=$(git -C "$repo" rev-parse "$local_ref")
     if prev=$(git -C "$repo" rev-parse --verify "$tip:$file" 2>/dev/null); then
       [[ $prev == "$blob" ]] || exit 1

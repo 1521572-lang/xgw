@@ -4,7 +4,7 @@
 
 ## 1. Подготовка без смены выхода
 
-В графическом сеансе обычного пользователя выполнить команды в Bash из клона XGW. При отсутствии доступа запросить его. [Git bundle](https://github.com/1521572-lang/xgw/blob/docs/flash-proton-ui-manifest/docs/handoff/artifacts/xgw-proton-p1-server-change.bundle)
+В графическом сеансе обычного пользователя выполнить команды в Bash из клона XGW. При отсутствии доступа запросить его. [Git bundle](https://github.com/1521572-lang/xgw/blob/a6ef60cf2c12ab33e0e0cfd58bb1c260674b157a/docs/handoff/artifacts/xgw-proton-p1-server-change.bundle)
 
 ```bash
 set -euo pipefail
@@ -18,8 +18,9 @@ candidate=179d63a3a0c42682349b3d03b333e1734c609427
 umask 077
 d=$(mktemp -d)
 bundle="$d/server-change.bundle"
-git -C "$repo" fetch --no-tags origin refs/heads/docs/flash-proton-ui-manifest
-git -C "$repo" show FETCH_HEAD:docs/handoff/artifacts/xgw-proton-p1-server-change.bundle >"$bundle"
+HANDOFF=a6ef60cf2c12ab33e0e0cfd58bb1c260674b157a
+git -C "$repo" fetch --no-tags origin "$HANDOFF"
+git -C "$repo" show "$HANDOFF:docs/handoff/artifacts/xgw-proton-p1-server-change.bundle" >"$bundle"
 printf '%s  %s\n' 'eec362866a968c04f8cd9eb045e56965456b8fae046c3e26ee0241c402b83c68' "$bundle" | sha256sum --check -
 git -C "$repo" bundle verify "$bundle"
 git -C "$repo" fetch "$bundle" refs/heads/feat/reproducible-proton-ui-and-manifest
@@ -51,3 +52,5 @@ app="$XGW_ROOT/usr/local/bin/xgw"
 ## 3. Отчёт
 
 Закрыть тестовое окно, удалить временную копию сессии после фиксации результатов. При любом исходе опубликовать один обезличенный `docs/reports/<UTC>_proton-ui-server-change.md` в ветке `docs/flash-proton-ui-manifest`. Записать полный SHA, исходный тип выбора, наблюдаемые страны и время смены, результат контрольного HTTPS и способ возврата. Отдельно указать исход диалога с отменой. Полный системный install и обновление служб в это ТЗ не входят.
+
+При недоступности ветки сохранить обезличенный Markdown и передать его владельцу для публикации. Повторная проверка для этого не требуется.
