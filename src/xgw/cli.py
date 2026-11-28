@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     subparsers.add_parser("unpin", parents=[common], help="автовыбор: снять ручной выбор сервера")
     generations = subparsers.add_parser("singbox", parents=[common], help="поколения sing-box")
-    generations.add_argument("operation", choices=("status", "rotate", "legacy"))
+    generations.add_argument("operation", choices=("status", "preview", "rotate", "legacy"))
     generations.add_argument(
         "--yes", action="store_true", help="согласиться на возврат обычной службы")
     prio = subparsers.add_parser(
@@ -394,6 +394,14 @@ def _cmd_singbox(args, cfg, paths, logger):
     if args.operation == "status":
         print(json.dumps(processes.summary(paths), ensure_ascii=False))
         return 0
+    if args.operation == "preview":
+        try:
+            result = generations.preview(engine.make_singbox(cfg, paths))
+        except (ValueError, OSError, LookupError, TypeError, AttributeError, cmd.CommandError):
+            result = {"active": None, "candidate": None, "ready": False,
+                      "reason": "state_unavailable", "bridge_ports": 0}
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result["ready"] else 1
     core = engine.make_singbox(cfg, paths)
     binary_path = _require_xray(paths)
     if binary_path is None:

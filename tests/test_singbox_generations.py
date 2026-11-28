@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from xgw import zapret2
+from xgw import cli, zapret2
 from xgw.apply import singbox_generation as g
 from xgw.apply import singbox_process as p
 from xgw.apply.applier import Applier
@@ -102,6 +102,74 @@ def gateway(tmp_path, monkeypatch):
     monkeypatch.setattr(applier, "_restart", lambda *args, **kwargs: pytest.fail("Xray restart"))
     return SimpleNamespace(core=core, applier=applier, old=old, xray=xray, api=api,
                            paths=paths, alive=alive, service=Service)
+
+
+def test_preview_cli_plans_a_rotation_without_writing(gateway, monkeypatch, capsys):
+    w = gateway
+    original = w.paths.xray_config_file.read_bytes()
+    monkeypatch.setattr(cli.desktop, "is_root", lambda: True)
+    monkeypatch.setattr(cli.engine, "make_singbox", lambda *_: w.core)
+    monkeypatch.setattr(p, "reap", lambda *_: pytest.fail("preview called reap"))
+    monkeypatch.setattr(g, "prepare", lambda *_: pytest.fail("preview called prepare"))
+    status = cli._cmd_singbox(SimpleNamespace(operation="preview"), w.core.cfg, w.paths, Mock())
+    assert status == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output == {"active": "legacy", "candidate": "blue", "ready": True, "reason": None,
+                      "bridge_ports": 1}
+    assert not w.api.calls and w.alive == {p.LEGACY}
+    assert w.paths.xray_config_file.read_bytes() == original
+    assert not w.paths.lock_file.exists() and not p.state_path(w.paths).exists()
+
+
+@pytest.mark.parametrize("reason", ["standalone", "api_dirty", "xray_restart_pending", "generation_busy",
+                                     "no_active_bridge", "bridge_config_mismatch",
+                                     "wireguard", "active_config_mismatch",
+                                     "active_process_unconfirmed", "candidate_slot_unconfirmed"])
+def test_preview_reports_blockers_without_reaping(gateway, monkeypatch, reason):
+    w = gateway
+    if reason == "standalone":
+        w.core.cfg.zapret2.mode = "standalone"
+    elif reason == "api_dirty":
+        w.paths.run.mkdir(parents=True)
+        w.paths.api_dirty_file.touch()
+    elif reason == "xray_restart_pending":
+        atomic_write_json(w.paths.pending_config_file, w.xray)
+    elif reason == "generation_busy":
+        p.write(w.paths, {"active": "blue", "pending": None,
+                          "draining": {"slot": "green", "until": 0}})
+    elif reason == "no_active_bridge":
+        xray = copy.deepcopy(w.xray)
+        xray["outbounds"][0]["tag"] = "spare-only"
+        atomic_write_json(w.paths.xray_config_file, xray)
+    elif reason == "bridge_config_mismatch":
+        xray = copy.deepcopy(w.xray)
+        xray["outbounds"][0]["settings"]["servers"][0]["port"] = 22002
+        atomic_write_json(w.paths.xray_config_file, xray)
+    elif reason == "wireguard":
+        atomic_write_json(w.paths.singbox_config_file, w.old | {"endpoints": [{"tag": "wg"}]})
+    elif reason == "active_config_mismatch":
+        p.write(w.paths, {"active": "green", "pending": None, "draining": None})
+        atomic_write_json(p.config_path(w.paths, "green"), {})
+    elif reason == "active_process_unconfirmed":
+        w.alive.clear()
+    elif reason == "candidate_slot_unconfirmed":
+        w.alive.add(p.unit("blue"))
+    monkeypatch.setattr(p, "reap", lambda *_: pytest.fail("preview called reap"))
+    result = g.preview(w.core)
+    assert not result["ready"] and result["reason"] == reason
+    assert not w.api.calls
+
+
+def test_preview_does_not_accept_a_changed_snapshot(gateway, monkeypatch):
+    w = gateway
+
+    def change_config(slot):
+        atomic_write_json(w.paths.xray_config_file, w.xray | {"log": {"loglevel": "warning"}})
+        return True
+
+    monkeypatch.setattr(p, "stopped", change_config)
+    result = g.preview(w.core)
+    assert result["ready"] is False and result["reason"] == "state_changed"
 
 
 def test_prepare_api_switch_drain_and_next_generation(gateway, monkeypatch):
