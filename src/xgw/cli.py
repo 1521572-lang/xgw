@@ -222,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
         "--checked-since", type=int, metavar="UNIX",
         help="отдельно показать сохранённые проверки и фазы таймаутов с этого времени UTC",
     )
+    pool_candidates.add_argument("--tls-timing", action="store_true",
+                                 help="свести ожидание TLS и байты TCP за окно --checked-since")
     pool_candidates.add_argument("--json", action="store_true", help="вывести JSON")
     pool_mode = pool_sub.add_parser(
         "mode", help="off — выключен, observe — наблюдение (трафик идёт через подписку), "
@@ -1311,12 +1313,14 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         from .freepool import traffic as fptraffic
 
         now = time.time()
+        if args.tls_timing and args.checked_since is None:
+            return _fail("--tls-timing требует --checked-since", 2)
         if args.checked_since is not None and not 1 <= args.checked_since <= now:
             return _fail("--checked-since ожидает прошедшее время в секундах Unix", 2)
         try:
             report = fptraffic.candidate_report(
                 cfg, paths, now, region=args.region, explain=args.explain,
-                checked_since=args.checked_since,
+                checked_since=args.checked_since, tls_timing=args.tls_timing,
             )
         except (OSError, ValueError):
             return _fail("не удалось прочитать кеш кандидатов бесплатного пула")

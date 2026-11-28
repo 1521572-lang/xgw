@@ -306,6 +306,57 @@ def test_freepool_saves_tls_timeout_timing_from_probe(cache, monkeypatch):
     }
 
 
+def test_tls_timing_window_keeps_missing_counters_and_legacy_records_distinct(cache, capsys):
+    _paths, store = cache
+    now = int(time.time())
+    since = now - 60
+    timing = {"limit": "handshake", "pre_tls_ms": 73, "budget_ms": 15000, "wait_ms": 15016,
+              "tcp_sent_bytes": 517, "tcp_received_bytes": 0}
+    base = {"checked_at": since, "verdict": "TIMEOUT", "stage": "download", "probe_phase": "tls"}
+    cases = [
+        (Backend.XRAY, {**base, "tls_wait": timing}),
+        (Backend.XRAY, {**base, "tls_wait": {**timing, "limit": "total", "wait_ms": 10000,
+                                           "tcp_received_bytes": 6}}),
+        (Backend.XRAY, {**base, "tls_wait": {**timing, "limit": "before_handshake",
+                                           "budget_ms": 0, "wait_ms": 0}}),
+        (Backend.XRAY, {**base, "tls_wait": {**timing, "wait_ms": True}}),
+        (Backend.XRAY, base),
+        (Backend.XRAY, {**base, "checked_at": since - 1, "tls_wait": timing}),
+        (Backend.XRAY, {**base, "probe_phase": "proxy_connect", "tls_wait": timing}),
+        (Backend.SINGBOX, {**base, "tls_wait": {**timing, "tcp_received_bytes": None}}),
+    ]
+    variants, records = [], {}
+    for offset, (backend, record) in enumerate(cases, 1):
+        variant = Variant(
+            "mahdibland", backend, "vless", "", f"198.51.100.{offset}", 443, "tcp", "private", "US",
+        )
+        variants.append(variant)
+        records[variant.variant_id] = {**record, "error": "private"}
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, variants, now))
+    store.save_candidates(records)
+
+    command = ["pool", "candidates", "--checked-since", str(since)]
+    assert cli.main([*command, "--json"]) == 0
+    plain = json.loads(capsys.readouterr().out)
+    assert cli.main([*command, "--tls-timing", "--json"]) == 0
+    output = capsys.readouterr().out
+    report = json.loads(output)
+    singbox, xray = report["check_window"].pop("tls_timeouts")
+    assert report == plain and "private" not in output
+    assert xray["backend"] == "xray" and xray["timeouts"] == 5
+    assert (xray["timing_records"], xray["missing_timing"], xray["invalid_timing"]) == (3, 1, 1)
+    assert xray["limits"] == {"handshake": 1, "total": 1, "before_handshake": 1}
+    assert xray["milliseconds"]["wait_ms"] == {"min": 0, "median": 10000, "max": 15016}
+    assert (xray["tcp_observed"], xray["tcp_sent_no_receive"], xray["tcp_received"]) == (2, 1, 1)
+    assert singbox["backend"] == "sing-box" and singbox["timing_records"] == 1
+    assert singbox["tcp_observed"] == singbox["tcp_received"] == 0
+
+    assert cli.main([*command, "--tls-timing"]) == 0
+    assert "TLS: замеров 3 из 5" in capsys.readouterr().out
+    assert cli.main(["pool", "candidates", "--tls-timing"]) == 2
+    assert "--tls-timing требует --checked-since" in capsys.readouterr().err
+
+
 def test_freepool_saves_timeout_waiting_for_connect_reply(cache, monkeypatch):
     paths, store = cache
     cfg, _ = config.load(paths.config_file)

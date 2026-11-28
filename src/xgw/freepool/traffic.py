@@ -24,6 +24,7 @@ from collections import Counter, defaultdict
 from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
+from statistics import median
 
 from .. import managed
 from ..config import Config
@@ -283,6 +284,8 @@ POOL_PROTOCOLS = frozenset({
     "wireguard",
 })
 FAILURE_FIELDS = ("source", "backend", "verdict", "stage", "phase", "kind", "http_status", "stale")
+TLS_LIMITS = frozenset({"before_handshake", "handshake", "total"})
+TLS_TIMES = ("pre_tls_ms", "budget_ms", "wait_ms")
 
 
 def _known(value: object, allowed: frozenset[str]) -> str:
@@ -312,9 +315,45 @@ def _endpoint_coverage(backend: str, endpoints: Collection[Counter[bool]], check
     }
 
 
+def _tls_timeout_summary(backend: str, records: list[dict]) -> dict:
+    limits: Counter[str] = Counter()
+    measurements: dict[str, list[int]] = {field: [] for field in TLS_TIMES}
+    missing = invalid = observed = sent_no_receive = received = 0
+    for record in records:
+        if "tls_wait" not in record:
+            missing += 1
+            continue
+        timing = record["tls_wait"]
+        limit = _known(timing.get("limit"), TLS_LIMITS) if isinstance(timing, dict) else "unknown"
+        if limit == "unknown" or any(
+            type(timing.get(field)) is not int or not 0 <= timing[field] < 2**63
+            for field in TLS_TIMES
+        ):
+            invalid += 1
+            continue
+        limits[limit] += 1
+        for field, values in measurements.items():
+            values.append(timing[field])
+        sent, got = timing.get("tcp_sent_bytes"), timing.get("tcp_received_bytes")
+        if limit != "before_handshake" and all(
+            type(value) is int and 0 <= value < 2**64 for value in (sent, got)
+        ):
+            observed += 1
+            sent_no_receive += sent > 0 and got == 0
+            received += got > 0
+    return {
+        "backend": backend, "timeouts": len(records), "timing_records": limits.total(),
+        "missing_timing": missing, "invalid_timing": invalid,
+        "limits": dict(sorted(limits.items())),
+        "milliseconds": {field: {"min": min(values), "median": median(values), "max": max(values)}
+                         for field, values in measurements.items() if values},
+        "tcp_observed": observed, "tcp_sent_no_receive": sent_no_receive, "tcp_received": received,
+    }
+
+
 def candidate_report(
     cfg: Config, paths: Paths, now: float, *, region: str | None = None, explain: bool = False,
-    checked_since: int | None = None,
+    checked_since: int | None = None, tls_timing: bool = False,
 ) -> dict:
     """Диагностика допуска новых участников из сохранённых каталогов и проверок."""
     store = PoolStore(paths, strict_reads=True)
@@ -327,6 +366,7 @@ def candidate_report(
     checked: Counter[str] = Counter()
     schema_records: Counter[str] = Counter()
     timeouts: Counter[tuple[str, str, str]] = Counter()
+    tls_timeouts: dict[str, list[dict]] = defaultdict(list)
     protocols: dict[tuple[str, str], Counter[bool]] = defaultdict(Counter)
     endpoints: dict[str, dict[tuple[str, int, str], Counter[bool]]] = defaultdict(
         lambda: defaultdict(Counter),
@@ -361,6 +401,8 @@ def candidate_report(
                         stage = _known(record.get("stage"), FAILURE_STAGES)
                         phase = _known(record.get("probe_phase"), PROBE_PHASES)
                         timeouts[backend, stage, phase] += 1
+                        if tls_timing and phase == "tls":
+                            tls_timeouts[backend].append(record)
             if mode == "off":
                 outcome = Admission.POOL_OFF
             else:
@@ -426,6 +468,11 @@ def candidate_report(
                 for (backend, stage, phase), count in sorted(timeouts.items())
             ],
         }
+        if tls_timing:
+            report["check_window"]["tls_timeouts"] = [
+                _tls_timeout_summary(backend, per_backend)
+                for backend, per_backend in sorted(tls_timeouts.items())
+            ]
     return report
 
 
@@ -477,6 +524,19 @@ def render_candidate_report(report: dict) -> str:
         for group in window["timeout_groups"]:
             lines.append(f"  {group['backend']} · {group['stage']}/{group['phase']}"
                          f" — {group['count']}")
+        for row in window.get("tls_timeouts", []):
+            lines.append(
+                f"  {row['backend']} · TLS: замеров {row['timing_records']} "
+                f"из {row['timeouts']}, без замера {row['missing_timing']}, "
+                f"повреждённых {row['invalid_timing']}"
+            )
+            if wait := row["milliseconds"].get("wait_ms"):
+                lines.append(f"    ожидание TLS, мс · {wait['min']}–{wait['max']}, "
+                             f"медиана {wait['median']}")
+            lines.append(
+                f"    TCP · замеров {row['tcp_observed']}, отправка без ответа "
+                f"{row['tcp_sent_no_receive']}, получены данные {row['tcp_received']}"
+            )
     return "\n".join(lines)
 
 
