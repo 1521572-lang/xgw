@@ -243,6 +243,8 @@ def main(argv: list[str] | None = None) -> int:
                             help="за сколько дней, включая сегодня (по умолчанию 2)")
     pool_stats.add_argument("--json", action="store_true",
                             help="снимок числовых данных, до 30 дней, только чтение базы")
+    pool_stats.add_argument("--readiness", action="store_true",
+                            help="добавить в JSON готовность штатного маршрута к наблюдению М3")
     # Агент поколения туннеля SSTP — его запускает служба xgw-fp@<gen> (freepool/agent.py).
     pool_agent = pool_sub.add_parser("agent", help=argparse.SUPPRESS)
     pool_agent.add_argument("gen")
@@ -317,8 +319,11 @@ def main(argv: list[str] | None = None) -> int:
     paths = Paths.from_env()
     if args.command == "pool" and args.pool_action == "rollback-check":
         return _cmd_pool_rollback_check(Path(args.config or paths.config_file), args.json)
-    if args.command == "pool" and args.pool_action == "stats" and args.json:
-        return _cmd_pool_stats_json(paths, args.days)
+    if args.command == "pool" and args.pool_action == "stats":
+        if args.readiness and not args.json:
+            return _fail("--readiness требует --json", 2)
+        if args.json:
+            return _cmd_pool_stats_json(paths, args.days, readiness=args.readiness)
     if args.command == "pool" and args.pool_action == "agent":
         # Служба xgw-fp@<gen>: config.toml агенту не нужен — только задание демона.
         from .freepool import agent as agenting
@@ -1415,7 +1420,7 @@ def _cmd_pool_rollback_check(config_path: Path, as_json: bool) -> int:
     return 2 if blockers else 0
 
 
-def _cmd_pool_stats_json(paths: Paths, days: int) -> int:
+def _cmd_pool_stats_json(paths: Paths, days: int, *, readiness: bool = False) -> int:
     from .freepool import stats as poolstats
 
     try:
@@ -1424,6 +1429,12 @@ def _cmd_pool_stats_json(paths: Paths, days: int) -> int:
             snapshot = poolstats.snapshot(store, days)
     except (OSError, sqlite3.Error) as exc:
         return _fail(f"дневник пула не прочитан: {exc}")
+    if readiness:
+        try:
+            snapshot_status = json.loads(paths.status_file.read_bytes())
+        except (OSError, ValueError):
+            snapshot_status = None
+        snapshot["readiness"] = poolstats.readiness(snapshot_status, time.time())
     print(json.dumps(snapshot, allow_nan=False))
     return 0
 

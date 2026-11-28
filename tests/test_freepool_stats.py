@@ -64,6 +64,25 @@ def test_diary_keeps_a_month(store):
     assert list(stats.load(store)) == [DAY]
 
 
+@pytest.mark.parametrize("closed", [False, True])
+def test_diary_splits_a_watchdog_interval_at_local_midnight(store, closed):
+    midnight = datetime.datetime(2026, 10, 31).timestamp()
+    clock = [midnight - 5]
+    diary = stats.Diary(store, clock=lambda: clock[0])
+    diary.tick(closed=closed, mbps=20.0)
+    clock[0] += 12
+    diary.tick(closed=closed, mbps=20.0)
+    diary.flush(force=True)
+    rows = stats.load(store)
+    assert [rows[day]["active_s"] for day in (YESTERDAY, DAY)] == [5, 7]
+    if closed:
+        assert [rows[day]["closed_s"] for day in (YESTERDAY, DAY)] == [5, 7]
+        assert all("speed_s" not in row for row in rows.values())
+    else:
+        assert [rows[day]["speed_s"] for day in (YESTERDAY, DAY)] == [100, 140]
+        assert [rows[day]["speed_dt"] for day in (YESTERDAY, DAY)] == [5, 7]
+
+
 def test_stats_text_by_day_with_pool_and_subscription_traffic(store):
     clock = [NOW]
     diary = stats.Diary(store, clock=lambda: clock[0])
@@ -131,6 +150,63 @@ def test_cli_json_does_not_create_database(tmp_path, monkeypatch, capsys):
     assert not paths.var.exists()
     output = capsys.readouterr()
     assert not output.out and "дневник пула не прочитан" in output.err
+
+
+def test_cli_diary_readiness_uses_status_without_config_or_private_route_details(
+    store, monkeypatch, capsys,
+):
+    monkeypatch.setattr(cli.time, "time", lambda: NOW)
+    paths = Paths.from_env()
+    status = {
+        "updated": NOW - 4, "daemon": True, "xray": {"ok": True},
+        "capture": {"mode": "on", "loaded": True, "blocked": False},
+        "free_pool": {
+            "mode": "observe", "traffic": {
+                "all": False, "closed": False, "alive": 1, "devices": ["private-device"],
+                "tag": "private-server",
+            },
+        },
+    }
+    paths.status_file.write_text(json.dumps(status))
+    assert cli.main(["pool", "stats", "--json"]) == 0
+    original = json.loads(capsys.readouterr().out)
+    assert cli.main(["pool", "stats", "--json", "--readiness"]) == 0
+    output = capsys.readouterr().out
+    result = json.loads(output)
+    summary = result.pop("readiness")
+    assert summary == {"mode": "observe", "scope": "devices", "assigned_devices": 1,
+                       "live_exits": 1, "ready": True, "reason": "ready"}
+    assert result["schema"] == original["schema"] and result["days"] == original["days"]
+    assert "private" not in output
+    assert not paths.config_file.exists()
+    assert cli.main(["pool", "stats", "--readiness"]) == 2
+    assert "--readiness требует --json" in capsys.readouterr().err
+
+    status["free_pool"].pop("traffic")
+    paths.status_file.write_text(json.dumps(status))
+    assert cli.main(["pool", "stats", "--json", "--readiness"]) == 0
+    assert json.loads(capsys.readouterr().out)["readiness"]["reason"] == "traffic_unassigned"
+    paths.status_file.write_text("{broken")
+    assert cli.main(["pool", "stats", "--json", "--readiness"]) == 0
+    assert json.loads(capsys.readouterr().out)["readiness"]["reason"] == "status_unavailable"
+
+
+@pytest.mark.parametrize("blocker", ("future", "stale", "closed", "capture", "xray", "off"))
+def test_diary_readiness_rejects_known_blockers(blocker):
+    flow = {"all": True, "alive": 2, "closed": blocker == "closed"}
+    capture = {"mode": "on", "loaded": True, "blocked": blocker == "capture"}
+    stamps = {"future": NOW + 1, "stale": NOW - stats.STATUS_MAX_AGE - 1}
+    state = {
+        "daemon": True, "updated": stamps.get(blocker, NOW),
+        "free_pool": {"mode": "off" if blocker == "off" else "on", "traffic": flow},
+        "capture": capture, "xray": {"ok": blocker != "xray"},
+    }
+    summary = stats.readiness(state, NOW)
+    assert not summary["ready"]
+    assert summary["reason"] == {
+        "future": "status_stale", "stale": "status_stale", "closed": "no_live_exit",
+        "capture": "capture_unready", "xray": "xray_unready", "off": "pool_off",
+    }[blocker]
 
 
 def test_cli_json_distinguishes_missing_usage_table_from_zero_traffic(store, capsys):

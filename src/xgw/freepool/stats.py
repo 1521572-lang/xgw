@@ -43,6 +43,7 @@ DIARY_FIELDS = (
     "youtube_unknown", *(f"switch_{reason}" for reason in REASONS),
 )
 TRAFFIC_FIELDS = ("pool_up", "pool_down", "sub_up", "sub_down")
+STATUS_MAX_AGE = 180.0
 
 
 def day_of(ts: float) -> str:
@@ -79,9 +80,9 @@ class Diary:
             self._days = load(self.store)
         return self._days
 
-    def _add(self, field: str, amount: float) -> None:
-        day = self.days().setdefault(day_of(self.clock()), {})
-        day[field] = day.get(field, 0.0) + amount
+    def _add(self, field: str, amount: float, *, day: str | None = None) -> None:
+        row = self.days().setdefault(day or day_of(self.clock()), {})
+        row[field] = row.get(field, 0.0) + amount
         self._dirty = True
 
     def count(self, field: str, amount: float = 1.0) -> None:
@@ -95,13 +96,22 @@ class Diary:
         last, self._last = self._last, now
         if last is None or not 0 < now - last <= STEP_CAP:
             return
-        spent = now - last
-        self._add("active_s", spent)
-        if closed:
-            self._add("closed_s", spent)
-        elif mbps is not None:
-            self._add("speed_s", mbps * spent)
-            self._add("speed_dt", spent)
+        today, previous = day_of(now), day_of(last)
+        portions = [(today, now - last)]
+        if previous != today:
+            midnight = datetime.datetime.combine(
+                datetime.date.fromtimestamp(now), datetime.time.min,
+            ).timestamp()
+            portions = [(previous, midnight - last), (today, now - midnight)]
+        for day, spent in portions:
+            if spent <= 0:
+                continue
+            self._add("active_s", spent, day=day)
+            if closed:
+                self._add("closed_s", spent, day=day)
+            elif mbps is not None:
+                self._add("speed_s", mbps * spent, day=day)
+                self._add("speed_dt", spent, day=day)
         self.flush()
 
     def idle(self) -> None:
@@ -155,6 +165,44 @@ def snapshot(store, days: int, *, clock: Callable[[], float] = time.time) -> dic
             for row in rows
         ],
     }
+
+
+def readiness(status: object, now: float) -> dict:
+    """Проверяет, готов ли штатный маршрут пула к наблюдению М3."""
+    report = {"ready": False, "reason": "status_unavailable", "mode": "unknown",
+              "scope": "none", "assigned_devices": 0, "live_exits": 0}
+    if not isinstance(status, dict) or status.get("daemon") is not True:
+        return report
+    updated = status.get("updated")
+    if type(updated) not in (int, float) or not 0 < updated <= now \
+            or now - updated > STATUS_MAX_AGE:
+        return {**report, "reason": "status_stale"}
+    pool = status.get("free_pool")
+    if not isinstance(pool, dict) or pool.get("mode") not in ("off", "observe", "on"):
+        return {**report, "reason": "pool_status_unavailable"}
+    report["mode"] = pool["mode"]
+    flow = pool.get("traffic")
+    flow = flow if isinstance(flow, dict) else {}
+    devices = flow.get("devices")
+    count = len(devices) if isinstance(devices, list) else 0
+    scope = "house" if flow.get("all") is True else ("devices" if count else "none")
+    live = flow.get("alive")
+    report.update(scope=scope, assigned_devices=count,
+                  live_exits=live if type(live) is int and live >= 0 else 0)
+    if pool["mode"] == "off":
+        return {**report, "reason": "pool_off"}
+    if scope == "none":
+        return {**report, "reason": "traffic_unassigned"}
+    capture = status.get("capture")
+    if (not isinstance(capture, dict) or capture.get("mode") != "on"
+            or capture.get("loaded") is not True or capture.get("blocked") is not False):
+        return {**report, "reason": "capture_unready"}
+    xray = status.get("xray")
+    if not isinstance(xray, dict) or xray.get("ok") is not True:
+        return {**report, "reason": "xray_unready"}
+    if flow.get("closed") is not False or not report["live_exits"]:
+        return {**report, "reason": "no_live_exit"}
+    return {**report, "ready": True, "reason": "ready"}
 
 
 def duration(seconds: float) -> str:
