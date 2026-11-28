@@ -4,11 +4,15 @@ import argparse
 import copy
 import http.server
 import json
+import ssl
+import subprocess
 import time
 from contextlib import ExitStack
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from test_singbox_generations import gateway
 
 from docs.helpers.freepool_lifecycle import (
     EchoServer,
@@ -21,9 +25,12 @@ from docs.helpers.freepool_lifecycle import (
     xray_running,
 )
 from docs.helpers.singbox_handover_observe import bridge_sockets, image
-from test_singbox_generations import gateway
+from xgw import engine
 from xgw.apply import singbox_generation as generations
+from xgw.apply import singbox_probe
 from xgw.apply import singbox_process as processes
+from xgw.generator import builder
+from xgw.generator import singbox as sb
 from xgw.paths import atomic_write_json, file_lock
 from xgw.xraycore.api import ApiClient, ApiError
 from xgw.xraycore.service import ProcessXrayService
@@ -132,7 +139,76 @@ def check_rollback(w, prepared, extra_tag, failure):
         assert processes.generation_run("green") == prepared.run and extra_tag in tags
 
 
-def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=None):
+def https_origin(root, stack, patch):
+    cert, key = root / "https.pem", root / "https.key"
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+         "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+         "-out", str(cert), "-keyout", str(key)],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
+    )
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert, key)
+    server = http.server.ThreadingHTTPServer((LOOPBACK, 0), ProbeOrigin)
+    tls_socket = tls.wrap_socket(server.socket, server_side=True)
+    server.socket = tls_socket
+    patch.setenv("SSL_CERT_FILE", str(cert))
+    return stack.enter_context(serving(server))
+
+
+def configure_https_proof(w, xray_config, https_port, probe_port, metrics_port):
+    fingerprint = "aabb1122"
+    probe_tag = "probe-nl-aabb1122"
+    tag = "proxy-nl-aabb1122"
+    old_bridge = xray_config["outbounds"][1]
+    old_bridge["tag"] = tag
+    xray_config["inbounds"].append({
+        "tag": probe_tag, "protocol": "http", "listen": LOOPBACK, "port": probe_port,
+        "settings": {"accounts": [{"user": builder.PROBE_USER, "pass": "fixture-auth"}]},
+    })
+    route, probe_rule = xray_config["routing"], {
+        "type": "field", "inboundTag": [probe_tag], "outboundTag": tag,
+    }
+    route["rules"][0]["outboundTag"] = tag
+    route["rules"].insert(0, probe_rule)
+    xray_config["outbounds"].append({
+        "tag": "fixture-direct", "protocol": "freedom",
+        "settings": {"finalRules": [
+            {"action": "allow", "network": "tcp", "ip": [LOOPBACK], "port": str(https_port)},
+        ]},
+    })
+    xray_config["metrics"] = {"tag": "metrics", "listen": f"{LOOPBACK}:{metrics_port}"}
+    xray_config["stats"] = {}
+    xray_config["policy"] = {"system": {"statsOutboundDownlink": True}}
+    w.core.cfg.xray.metrics_port = metrics_port
+    singbox_out = sb.tag_out(fingerprint, "d")
+    w.old["outbounds"] = [{"tag": singbox_out, "type": "direct"}]
+    w.old["route"] = {"rules": [
+        {"inbound": [sb.tag_in(fingerprint, "d")], "action": "route", "outbound": singbox_out},
+        {"action": "reject"},
+    ]}
+    atomic_write_json(engine.inventory_file(w.paths), {
+        "servers": [{"fingerprint": fingerprint, "core": "dual"}],
+    })
+    return route, probe_rule
+
+
+def check_https(w, https_port, label, *, bypassed=False):
+    cfg = replace(w.core.cfg, probe=replace(w.core.cfg.probe,
+                                           url=f"https://{LOOPBACK}:{https_port}/probe"))
+    proof = singbox_probe.probe(cfg, w.paths, via_xray=True)
+    assert proof["attempted"] and proof["http_status"] == 200 and proof["bytes"] == 6 * 8192, proof
+    if bypassed:
+        assert not proof["ok"] and proof["reason"] == "xray_traffic_unconfirmed", proof
+        assert proof["xray_downlink_delta"] == 0, proof
+    else:
+        assert proof["ok"] and proof["xray_downlink_delta"] >= proof["bytes"], proof
+    print(f"{label}=PASS http=200 bytes={proof['bytes']} "
+          f"downlink_delta={proof['xray_downlink_delta']}", flush=True)
+
+
+def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=None,
+            https_proof=False):
     real_run = processes.generation_run
     real_bridge_check = generations.bridge_check
     old_port, next_port, return_port, proxy_port, api_port = ports(5)
@@ -157,6 +233,11 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
             "routing": {"rules": [{"type": "field", "inboundTag": ["fixture-in"],
                                    "outboundTag": old_bridge["tag"]}]},
         }
+        if https_proof:
+            https_port = https_origin(root, stack, patch)
+            probe_port, metrics_port = ports(2)
+            route, probe_rule = configure_https_proof(w, xray_config, https_port,
+                                                       probe_port, metrics_port)
         atomic_write_json(w.paths.singbox_config_file, w.old)
         atomic_write_json(processes.config_path(w.paths, "blue"), w.old)
         atomic_write_json(w.paths.xray_config_file, xray_config)
@@ -166,13 +247,15 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
 
         def start(core, slot, config):
             path = root / f"{slot}.json"
+            outbound = config["outbounds"][0]["tag"] if https_proof else "fixture"
+            allowed = [echo_port, http_port, https_port] if https_proof else [echo_port, http_port]
             atomic_write_json(path, {
                 "log": {"level": "error"},
                 "inbounds": config["inbounds"],
-                "outbounds": [{"type": "direct", "tag": "fixture"}],
+                "outbounds": [{"type": "direct", "tag": outbound}],
                 "route": {"rules": [
-                    {"ip_cidr": [LOOPBACK + "/32"], "port": [echo_port, http_port],
-                     "action": "route", "outbound": "fixture"},
+                    {"ip_cidr": [LOOPBACK + "/32"], "port": allowed,
+                     "action": "route", "outbound": outbound},
                     {"action": "reject"},
                 ]},
             })
@@ -204,6 +287,17 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
         xray_run = image(xray.pid)
         old_run = real_run("blue")
         assert old_run is not None
+        if https_proof:
+            patch.setenv("XGW_XRAY_SERVICE", "process")
+            patch.setenv("XGW_XRAY_BIN", str(xray_binary))
+            (w.paths.run / "xray.pid").write_text(str(xray.pid), encoding="ascii")
+            check_https(w, https_port, "HTTPS_BLUE")
+            bypassed_rule = probe_rule | {"outboundTag": "fixture-direct"}
+            w.applier.api.replace_routing(route | {"rules": [bypassed_rule, *route["rules"][1:]]})
+            try:
+                check_https(w, https_port, "HTTPS_BYPASS_REJECTED", bypassed=True)
+            finally:
+                w.applier.api.replace_routing(route)
         old_contexts = w.core.bridge_measurement_contexts()
         assert set(old_contexts) == {(old_port, "d")}
         with connect_proxy(proxy_port, echo_port) as held:
@@ -250,6 +344,8 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
             green_context = green_contexts[green_port, "d"]
             assert blue_context[0] == green_context[0] and blue_context[1] != green_context[1]
             print("HANDOFF_MEASUREMENT_CONTEXT=PASS", flush=True)
+            if https_proof:
+                check_https(w, https_port, "HTTPS_GREEN")
 
             with connect_proxy(proxy_port, echo_port) as fresh:
                 assert exchange(fresh) == b"Tx" and sockets(services["green"], green_port)
@@ -324,9 +420,11 @@ def main():
     case = parser.add_mutually_exclusive_group()
     case.add_argument("--full-drain", action="store_true")
     case.add_argument("--rollback", choices=("removed", "present", "unreadable"))
+    case.add_argument("--https-proof", action="store_true")
     args = parser.parse_args()
     args.root.mkdir(mode=0o700)
-    handoff(args.root, args.xray, args.singbox, full_drain=args.full_drain, rollback=args.rollback)
+    handoff(args.root, args.xray, args.singbox, full_drain=args.full_drain, rollback=args.rollback,
+            https_proof=args.https_proof)
 
 
 if __name__ == "__main__":
