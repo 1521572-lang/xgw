@@ -11,10 +11,12 @@ import pytest
 
 from xgw import cli, zapret2
 from xgw.apply import singbox_generation as g
+from xgw.apply import singbox_probe as probe
 from xgw.apply import singbox_process as p
 from xgw.apply.applier import Applier
 from xgw.apply.singbox import SingboxCore
 from xgw.config import Config
+from xgw.config import DEFAULT_PROBE_SIZE
 from xgw.daemon import SINGBOX_RETRY, Daemon
 from xgw.generator import singbox as sb
 from xgw.paths import Paths, atomic_write_json
@@ -252,6 +254,76 @@ def test_manual_rotate_refuses_missing_active_bridge_before_reaping(gateway, mon
     monkeypatch.setattr(p, "reap", lambda *_: pytest.fail("blocked rotation called reap"))
     assert cli._cmd_singbox(SimpleNamespace(operation="rotate"), w.core.cfg, w.paths, Mock()) == 1
     assert not w.api.calls and not p.state_path(w.paths).exists() and w.alive == {p.LEGACY}
+
+
+@pytest.fixture
+def probe_gateway(gateway):
+    w = gateway
+    w.xray["outbounds"] = [{"tag": "proxy-nl-aabb1122", "protocol": "vless"}]
+    w.old["route"]["rules"] = [
+        {"inbound": ["sb-in-aabb1122-d"], "action": "route", "outbound": "sb-out-aabb1122-d"},
+        {"action": "reject"},
+    ]
+    p.write(w.paths, {"active": "green", "pending": None, "draining": None})
+    atomic_write_json(w.paths.xray_config_file, w.xray)
+    atomic_write_json(w.paths.singbox_config_file, w.old)
+    atomic_write_json(p.config_path(w.paths, "green"), w.old)
+    atomic_write_json(cli.engine.inventory_file(w.paths), {
+        "servers": [{"core": "dual", "fingerprint": "aabb1122", "name": "private"}],
+    })
+    w.alive.add(p.unit("green"))
+    return w
+
+
+def test_probe_bridge_cli_returns_sanitized_https_proof(probe_gateway, monkeypatch, capsys):
+    w = probe_gateway
+    monkeypatch.setattr(cli.desktop, "is_root", lambda: True)
+    get = Mock(return_value=DownloadResult(True, downloaded=DEFAULT_PROBE_SIZE, status=200))
+    monkeypatch.setattr(probe.checks, "http_get_via_proxy", get)
+    assert cli._cmd_singbox(SimpleNamespace(operation="probe-bridge"), w.core.cfg, w.paths, Mock()) == 0
+    output = capsys.readouterr().out
+    assert json.loads(output) == dict(ok=True, attempted=True, reason=None, http_status=200,
+                                      bytes=DEFAULT_PROBE_SIZE)
+    get.assert_called_once_with(sb.LOCAL, 22001, w.core.cfg.probe.url, proxy_user="xgw-d",
+                                proxy_pass="fake", user_agent=w.core.cfg.probe.user_agent,
+                                max_total=probe.MAX_SECONDS, max_bytes=probe.BODY_LIMIT,
+                                min_body=DEFAULT_PROBE_SIZE)
+    assert not w.api.calls and not w.paths.lock_file.exists()
+
+
+@pytest.mark.parametrize("reason", ["active_config_mismatch", "listener_unconfirmed",
+                                     "no_candidate", "unsupported_probe_url", "generation_busy"])
+def test_probe_bridge_does_not_connect_when_preconditions_fail(probe_gateway, monkeypatch, reason):
+    w = probe_gateway
+    slot = p.config_path(w.paths, "green")
+    if reason == "active_config_mismatch":
+        atomic_write_json(slot, {})
+    elif reason == "listener_unconfirmed":
+        w.old["route"]["rules"].insert(0, {"action": "reject"})
+        atomic_write_json(slot, w.old)
+        atomic_write_json(w.paths.singbox_config_file, w.old)
+    elif reason == "no_candidate":
+        w.core.cfg.managed.disabled = ["aabb1122"]
+    elif reason == "unsupported_probe_url":
+        w.core.cfg.probe.url = "http://example.test/"
+    elif reason == "generation_busy":
+        p.write(w.paths, {"active": "green", "pending": {"slot": "blue"}, "draining": None})
+    get = Mock(side_effect=AssertionError("HTTPS attempted"))
+    monkeypatch.setattr(probe.checks, "http_get_via_proxy", get)
+    assert probe.probe(w.core.cfg, w.paths) == dict(ok=False, attempted=False, reason=reason,
+                                                   http_status=0, bytes=0)
+    get.assert_not_called()
+
+
+def test_probe_bridge_discards_success_after_process_restart(probe_gateway, monkeypatch):
+    w = probe_gateway
+    monkeypatch.setattr(p, "generation_run", Mock(side_effect=[(4242, "1"), (4242, "1"),
+                                                              (4242, "2")]))
+    get = Mock(return_value=DownloadResult(True, downloaded=DEFAULT_PROBE_SIZE, status=200))
+    monkeypatch.setattr(probe.checks, "http_get_via_proxy", get)
+    assert probe.probe(w.core.cfg, w.paths) == dict(ok=False, attempted=True, reason="state_changed",
+                                                   http_status=0, bytes=0)
+    get.assert_called_once()
 
 
 @pytest.mark.parametrize("changed", ["xray", "sing-box"])

@@ -91,7 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     subparsers.add_parser("unpin", parents=[common], help="автовыбор: снять ручной выбор сервера")
     generations = subparsers.add_parser("singbox", parents=[common], help="поколения sing-box")
-    generations.add_argument("operation", choices=("status", "preview", "rotate", "legacy"))
+    generations.add_argument("operation", choices=("status", "preview", "probe-bridge",
+                                                   "rotate", "legacy"))
     generations.add_argument(
         "--yes", action="store_true", help="согласиться на возврат обычной службы")
     prio = subparsers.add_parser(
@@ -394,6 +395,15 @@ def _cmd_singbox(args, cfg, paths, logger):
     if args.operation == "status":
         print(json.dumps(processes.summary(paths), ensure_ascii=False))
         return 0
+    if args.operation == "probe-bridge":
+        from .apply import singbox_probe
+
+        try:
+            result = singbox_probe.probe(cfg, paths)
+        except (ValueError, OSError, LookupError, TypeError, AttributeError, cmd.CommandError):
+            return _fail("не удалось прочитать состояние моста sing-box")
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result["ok"] else 1
     if args.operation == "preview":
         try:
             result = generations.preview(

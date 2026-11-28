@@ -194,13 +194,16 @@ def _singbox_inventory_counts(cfg: config.Config, rows: list[dict]) -> dict:
     return counts
 
 
-def _singbox_member_counts(cfg: config.Config, rows: list[dict], xray: dict, singbox: dict) -> dict:
-    """Count applied Xray members that have an eligible, configured direct sing-box inbound."""
+def _singbox_members(
+    cfg: config.Config, rows: list[dict], xray: dict, singbox: dict,
+) -> tuple[dict, list[str]]:
+    """Identify applied Xray members with an eligible, configured direct sing-box inbound."""
     ports = singboxing.bridge_ports(singbox)
     prefixes = [
         node.fingerprint for node in builder.applied_nodes(xray) if node.role == "proxy"
     ]
     counts = {"total": len(prefixes), "unresolved": 0, "eligible_dual": 0, "prepared": 0}
+    prepared = []
     for prefix in prefixes:
         matches = [row for row in rows if row["fingerprint"].startswith(prefix)]
         if len(matches) != 1 or prefixes.count(prefix) != 1:
@@ -210,25 +213,40 @@ def _singbox_member_counts(cfg: config.Config, rows: list[dict], xray: dict, sin
         if cfg.core.mode != "xray" and _inventory_core(cfg, row) == "dual":
             counts["eligible_dual"] += 1
             if (row["fingerprint"], "d") in ports:
-                counts["prepared"] += 1
-    return counts
+                prepared.append(row["fingerprint"])
+    counts["prepared"] = len(prepared)
+    return counts, prepared
+
+
+def _singbox_inventory(paths: Paths) -> list[dict] | None:
+    servers = (read_json(inventory_file(paths)) or {}).get("servers")
+    if not isinstance(servers, list):
+        return None
+    return [
+        row for row in servers
+        if isinstance(row, dict) and isinstance(row.get("fingerprint"), str)
+    ]
 
 
 def singbox_admission(cfg: config.Config, paths: Paths, xray: dict, singbox: dict) -> dict:
     """Summarize the cached inventory against the same configs the preview inspected."""
-    servers = (read_json(inventory_file(paths)) or {}).get("servers")
-    if not isinstance(servers, list):
+    rows = _singbox_inventory(paths)
+    if rows is None:
         return {"core_mode": cfg.core.mode, "subscription_inventory": None,
                 "bridge_admission": None}
-    rows = [
-        row for row in servers
-        if isinstance(row, dict) and isinstance(row.get("fingerprint"), str)
-    ]
+    counts, _prepared = _singbox_members(cfg, rows, xray, singbox)
     return {
         "core_mode": cfg.core.mode,
         "subscription_inventory": _singbox_inventory_counts(cfg, rows),
-        "bridge_admission": _singbox_member_counts(cfg, rows, xray, singbox),
+        "bridge_admission": counts,
     }
+
+
+def singbox_direct_candidates(
+    cfg: config.Config, paths: Paths, xray: dict, singbox: dict,
+) -> list[str] | None:
+    rows = _singbox_inventory(paths)
+    return _singbox_members(cfg, rows, xray, singbox)[1] if rows is not None else None
 
 
 # История выдачи отпечатков (model.split_variants): отпечаток → {сводка полей варианта →
