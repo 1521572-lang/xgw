@@ -733,6 +733,44 @@ def test_reinstall_preserves_complete_previous_package_on_code_file_failure(
     assert not leftovers()
 
 
+@pytest.mark.parametrize("cut", ["packaging_saved", "launcher_published"])
+def test_retry_recovers_interrupted_code_install_before_new_preparation(
+    box, tmp_path, monkeypatch, cut,
+):
+    install = box.installer()
+    install._code()
+    paths = box.paths
+    assets = [paths.lib_dir / "xgw/daemon.py", paths.opt / "packaging/xgw.service",
+              paths.opt / "config.example.toml", paths.launcher]
+    for path in assets:
+        path.write_bytes(path.read_bytes() + b"\n# prior revision\n")
+    previous = {path: path.read_bytes() for path in [*assets, paths.config_file]}
+    real_replace = os.replace
+
+    def replace(source, destination):
+        real_replace(source, destination)
+        if ((cut == "packaging_saved" and destination == paths.opt / "packaging.old")
+                or (cut == "launcher_published" and destination == paths.launcher)):
+            raise SystemExit(23)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", replace)
+        with pytest.raises(SystemExit, match="23"):
+            install._code()
+    assert install._code_pending().is_file()
+    assert assets[0].read_bytes() != previous[assets[0]]
+
+    retry = box.installer()
+    retry.source_root = tmp_path / "invalid-source"
+    with pytest.raises(OSError, match="Proton UI"):
+        retry._code()
+    assert {path: path.read_bytes() for path in previous} == previous
+    assert not install._code_pending().exists()
+    assert not (paths.lib_dir / "xgw.old").exists()
+    assert not (paths.launcher.parent / ".xgw.install.old").exists()
+    assert not (paths.opt / "packaging.new").exists()
+
+
 # --- удаление ---------------------------------------------------------------------
 
 

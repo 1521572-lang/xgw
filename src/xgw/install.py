@@ -832,9 +832,55 @@ class Installer:
     def _code(self, *, before_switch: Callable[[], None] | None = None) -> None:
         try:
             with file_lock(self.paths.opt / ".install-code.lock", mode=0o600):
+                self._recover_code_files()
                 self._install_code(before_switch=before_switch)
         except LockTimeout as exc:
             raise InstallError(str(exc)) from exc
+
+    def _code_targets(self) -> dict[str, Path]:
+        return {"package": self.paths.lib_dir / "xgw", "packaging": self.paths.opt / "packaging",
+                "example": self.paths.opt / "config.example.toml", "launcher": self.paths.launcher}
+
+    def _code_pending(self) -> Path:
+        return self.paths.opt / ".install-code-pending.json"
+
+    def _recover_code_files(self) -> None:
+        pending = self._code_pending()
+        try:
+            saved = json.loads(pending.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return
+        except ValueError as exc:
+            raise InstallError("повреждена запись прерванного обновления XGW") from exc
+        targets = self._code_targets()
+        if (not isinstance(saved, dict) or not {"package", "launcher"} <= saved.keys()
+                or not saved.keys() <= targets.keys()
+                or any(type(existed) is not bool for existed in saved.values())):
+            raise InstallError("повреждена запись прерванного обновления XGW")
+        for key in reversed(targets):
+            if key not in saved:
+                continue
+            dest = targets[key]
+            stage = dest.with_name(dest.name + ".new")
+            old = dest.with_name(".xgw.install.old" if key == "launcher" else dest.name + ".old")
+            if not saved[key]:
+                _remove_staged_path(dest)
+            elif os.path.lexists(old):
+                if key == "launcher":
+                    # Пока launcher не заменён, резерв — вторая ссылка на тот же inode.
+                    if os.path.lexists(dest) and os.path.samestat(old.lstat(), dest.lstat()):
+                        old.unlink()
+                    else:
+                        os.replace(old, dest)
+                else:
+                    if os.path.lexists(dest):
+                        os.replace(dest, stage)
+                    os.replace(old, dest)
+            elif not os.path.lexists(dest):
+                raise InstallError(f"не найден прежний файл при восстановлении XGW: {dest.name}")
+            if key != "launcher":
+                _remove_staged_path(stage)
+        pending.unlink()
 
     def _replacing_code(self) -> bool:
         return Path(__file__).resolve().parent != (self.paths.lib_dir / "xgw").resolve()
@@ -853,15 +899,19 @@ class Installer:
     def _replace_code_files(
         self, target: Path, launcher: str, before_switch: Callable[[], None] | None,
     ) -> None:
-        sources = [(Path(__file__).resolve().parent, target)]
-        for name in ("packaging", "config.example.toml"):
-            source = self.source_root / name
+        targets = self._code_targets()
+        sources = {"package": Path(__file__).resolve().parent}
+        for key in ("packaging", "example"):
+            source = self.source_root / targets[key].name
             if source.exists():
-                sources.append((source, self.paths.opt / name))
-        files = [
-            (source, dest.with_name(dest.name + ".new"), dest, dest.with_name(dest.name + ".old"))
-            for source, dest in sources
-        ]
+                sources[key] = source
+        files = []
+        for key, source in sources.items():
+            dest = targets[key]
+            files.append((source, dest.with_name(dest.name + ".new"), dest,
+                          dest.with_name(dest.name + ".old")))
+        pending = self._code_pending()
+        old_launcher = self.paths.launcher.with_name(".xgw.install.old")
         try:
             for source, stage, dest, old in files:
                 # Вернуть прежнее дерево при прерывании между двумя переименованиями.
@@ -889,25 +939,32 @@ class Installer:
             # Подготовка файлов и удаление резервов прежнего запуска идут до паузы.
             for _source, _stage, _dest, old in files:
                 _remove_staged_path(old)
+            _remove_staged_path(old_launcher)
             if before_switch is not None:
                 before_switch()
-            with contextlib.ExitStack() as rollback:
+            saved = {key: os.path.lexists(targets[key]) for key in (*sources, "launcher")}
+            atomic_write_json(pending, saved, mode=0o600)
+            try:
+                if saved["launcher"]:
+                    os.link(self.paths.launcher, old_launcher, follow_symlinks=False)
                 for _source, stage, dest, old in files:
                     if os.path.lexists(dest):
                         os.replace(dest, old)
-                        rollback.callback(os.replace, old, dest)
                     os.replace(stage, dest)
-                    rollback.callback(os.replace, dest, stage)
                 target.parent.chmod(0o755)
                 atomic_write_text(self.paths.launcher, launcher, mode=0o755)
-                rollback.pop_all()
-            for _source, _stage, _dest, old in files:
+                pending.unlink()
+            except OSError:
+                self._recover_code_files()
+                raise
+            for old in [old_launcher, *(row[3] for row in files)]:
                 with contextlib.suppress(OSError):
                     _remove_staged_path(old)
         finally:
-            for _source, stage, _dest, _old in files:
-                with contextlib.suppress(OSError):
-                    _remove_staged_path(stage)
+            if not pending.exists():
+                for _source, stage, _dest, _old in files:
+                    with contextlib.suppress(OSError):
+                        _remove_staged_path(stage)
 
     def _xray(self, facts: Facts) -> None:
         if self._xray_fits(facts.xray_version):
