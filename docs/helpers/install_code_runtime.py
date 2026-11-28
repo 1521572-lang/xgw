@@ -1,0 +1,130 @@
+"""Read-only runtime checks for the XGW code-only update preflight."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+STATE = Path("run/xgw/singbox-generations.json")
+MARKER = Path("run/xgw/singbox-managed")
+BASE_CONFIG = Path("etc/xgw/sing-box/config.json")
+MANAGED = ("blue", "green")
+SERVICE = {"legacy": "xgw-singbox.service",
+           **{slot: f"xgw-singbox-{slot}.service" for slot in MANAGED}}
+
+
+class StateError(ValueError):
+    """A stable runtime could not be confirmed."""
+
+
+def optional_bytes(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        if path.is_symlink():
+            raise
+        return None
+
+
+def settings(root: Path) -> dict[str, str]:
+    required = (Path("etc/xgw/config.toml"), Path("etc/xgw/panel.json"), BASE_CONFIG)
+    recorded = {path.as_posix(): hashlib.sha256((root / path).read_bytes()).hexdigest()
+                for path in required}
+    optional = (STATE, MARKER, *(BASE_CONFIG.with_name(f"generation-{slot}.json")
+                                 for slot in MANAGED))
+    for path in optional:
+        data = optional_bytes(root / path)
+        recorded[path.as_posix()] = "ABSENT" if data is None else hashlib.sha256(data).hexdigest()
+    return recorded
+
+
+def stable_slot(
+    state: dict | None, marker: bytes | None, summary: dict,
+    units: dict[str, tuple[str, str, int]],
+) -> str:
+    # Like singbox_process.read(), an absent volatile state starts in legacy.
+    current = {"active": "legacy"} if state is None else state
+    slot = current["active"]
+    if slot not in SERVICE or summary["active"] != slot:
+        raise StateError("SINGBOX_STATE_MISMATCH")
+    if any(data.get("pending") is not None or data.get("draining") is not None
+           or data.get("resume_managed") for data in (current, summary)):
+        raise StateError("SINGBOX_TRANSITION")
+    if marker != (None if slot == "legacy" else b"managed\n"):
+        raise StateError("SINGBOX_MARKER_MISMATCH")
+    for name, (loaded, activity, pid) in units.items():
+        if name == slot:
+            if loaded != "loaded" or activity != "active" or pid <= 0:
+                raise StateError("SINGBOX_EXPECTED_UNIT_INACTIVE")
+        elif loaded not in ("loaded", "not-found") or activity != "inactive" or pid != 0:
+            raise StateError("SINGBOX_OTHER_UNIT_PRESENT")
+    return slot
+
+
+def unit_state(unit: str) -> tuple[str, str, int]:
+    result = subprocess.run(
+        ["/usr/bin/systemctl", "show", unit, "-p", "LoadState", "-p", "ActiveState",
+         "-p", "MainPID"],
+        capture_output=True, text=True, timeout=5, check=False,
+    )
+    fields = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    loaded = fields["LoadState"]
+    if result.returncode and loaded != "not-found":
+        raise StateError("SYSTEMD_READ_FAILED")
+    return loaded, fields["ActiveState"], int(fields["MainPID"])
+
+
+def runtime(root: Path, now: float) -> tuple[str, int]:
+    status = json.loads((root / "run/xgw/status.json").read_bytes())
+    if (status["daemon"] is not True or not 0 <= now - status["updated"] <= 180
+            or status["xray"]["ok"] is not True or status["pending_restart"] is not False
+            or status["capture"]["mode"] != "on"
+            or status["capture"]["lifecycle"] != "connected"):
+        raise StateError("XGW_STATUS_UNREADY")
+    raw = optional_bytes(root / STATE)
+    state = None if raw is None else json.loads(raw)
+    if raw is not None and not isinstance(state, dict):
+        raise StateError("SINGBOX_STATE_INVALID")
+    units = {slot: unit_state(unit) for slot, unit in SERVICE.items()}
+    summary = status["singbox"]["generations"]
+    slot = stable_slot(state, optional_bytes(root / MARKER), summary, units)
+    config = BASE_CONFIG if slot == "legacy" else BASE_CONFIG.with_name(f"generation-{slot}.json")
+    if not (root / config).is_file():
+        raise StateError("SINGBOX_ACTIVE_CONFIG_MISSING")
+    for unit in ("xgw.service", "xgw-xray.service"):
+        loaded, active, pid = unit_state(unit)
+        if (loaded, active) != ("loaded", "active") or pid <= 0:
+            raise StateError("XGW_UNIT_INACTIVE")
+    cfg = tomllib.loads((root / "etc/xgw/config.toml").read_text(encoding="utf-8"))
+    port = cfg.get("xray", {}).get("http_port", 10809)
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise StateError("XGW_PROXY_PORT_INVALID")
+    return slot, port
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("settings", "runtime"))
+    mode = parser.parse_args().mode
+    try:
+        if mode == "settings":
+            print(json.dumps(settings(Path("/")), sort_keys=True))
+        else:
+            print(*runtime(Path("/"), time.time()))
+    except StateError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        print("HOST_STATE_UNREADABLE", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
