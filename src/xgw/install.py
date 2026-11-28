@@ -847,7 +847,13 @@ class Installer:
                 gui_bundle.copy_to_stage(self.source_root / "vpn_ui",
                                          staging / "_desktop" / "vpn_ui")
                 _lock_down(staging)
-            except OSError:
+                # Reject invalid Python before replacing the installed package.
+                self.runner(
+                    [sys.executable, "-I", "-m", "compileall", "-q",
+                     "-s", str(staging), "-p", str(target), str(staging)],
+                    timeout=120.0,
+                )
+            except (OSError, cmd.CommandError):
                 shutil.rmtree(staging, ignore_errors=True)
                 raise
             shutil.rmtree(old, ignore_errors=True)
@@ -872,9 +878,6 @@ class Installer:
             # ни были права в каталоге, откуда шла установка.
             for directory in (self.paths.lib_dir, self.paths.opt / "packaging"):
                 _lock_down(directory)
-            self.runner(
-                [sys.executable, "-m", "compileall", "-q", str(target)], timeout=120.0, check=False
-            )
         atomic_write_text(
             self.paths.launcher, LAUNCHER.format(lib=self.paths.lib_dir.as_posix()), mode=0o755
         )

@@ -23,7 +23,7 @@ from xgw.install import (
     InstallError,
     Journal,
 )
-from xgw.net import nm, sleep, sysctl, ufw
+from xgw.net import cmd, nm, sleep, sysctl, ufw
 from xgw.net.cmd import CommandError
 from xgw.paths import Paths
 from xgw.uninstall import Uninstaller
@@ -619,6 +619,36 @@ def test_failed_reinstall_keeps_the_working_gateway(box):
     assert box.system.units["xgw.service"]["active"]
     # Журнал помнит прошлую установку: следующий сбой тоже не откатит сеть.
     assert "finished" in Journal(box.paths.journal_file)
+
+
+def test_reinstall_rejects_invalid_python_before_replacing_package(box, tmp_path):
+    assert box.install() == 0
+    paths = box.paths
+    target = paths.lib_dir / "xgw"
+    qt = target / "_desktop/vpn_ui/qt.py"
+    installed = {path: path.read_bytes() for path in
+                 (qt, target / "daemon.py", paths.config_file, paths.launcher)}
+    installer = box.installer()
+    installer.source_root = release = tmp_path / "release"
+    gui_bundle.copy_to_stage(REPO / "vpn_ui", release / "vpn_ui")
+    shutil.copytree(REPO / "packaging", release / "packaging")
+    (release / "vpn_ui/qt.py").write_text("def broken(:\n", encoding="utf-8")
+
+    def run(argv, **kwargs):
+        if "compileall" in argv:
+            return cmd.run(argv, **kwargs)
+        return box.system(argv, **kwargs)
+
+    installer.runner = run
+    box.system.calls.clear()
+    assert installer.run(assume_yes=True) == 1
+    assert "SyntaxError" in box.text() and "qt.py" in box.text()
+    assert {path: path.read_bytes() for path in installed} == installed
+    assert not any((paths.lib_dir / name).exists() for name in ("xgw.new", "xgw.old"))
+    assert len(box.system.commands("systemctl", "stop", "xgw.service")) == 1
+    assert len(box.system.commands("systemctl", "start", "xgw.service")) == 1
+    assert box.system.units["xgw.service"]["active"]
+    _gateway_works(box)
 
 
 # --- удаление ---------------------------------------------------------------------
