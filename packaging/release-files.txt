@@ -23,6 +23,7 @@ src/xgw/apply/applier.py
 src/xgw/apply/rotation.py
 src/xgw/apply/singbox.py
 src/xgw/apply/singbox_generation.py
+src/xgw/apply/singbox_probe.py
 src/xgw/apply/singbox_process.py
 src/xgw/cli.py
 src/xgw/config.py

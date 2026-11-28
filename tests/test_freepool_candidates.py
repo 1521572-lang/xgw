@@ -162,6 +162,10 @@ def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
             "checked_at": stamp, "verdict": verdict, "probe_phase": phase,
             "stage": "download", "error": "private error",
         }
+        if index == 2:
+            records[variant.variant_id]["check_phase_schema"] = 1
+        if index == 3:
+            records[variant.variant_id]["check_phase_schema"] = True
     assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, variants, now))
     store.save_candidates(records)
     before = {file: file.read_bytes() for file in store.dir.rglob("*.json")}
@@ -176,7 +180,8 @@ def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
     window = report.pop("check_window")
     assert report == original
     assert window == {
-        "since": since, "checked": 3, "timeouts": 2,
+        "since": since, "checked": 3, "timeouts": 2, "check_phase_schema": 1,
+        "schema_records": 1,
         "timeout_groups": [
             {"backend": "sing-box", "stage": "download", "phase": "unknown", "count": 1},
             {"backend": "xray", "stage": "download", "phase": "tls", "count": 1},
@@ -192,6 +197,7 @@ def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
     assert paused["eligible"] == 0
     assert traffic.candidate_report(cfg, paths, now, checked_since=now)["check_window"] == {
         "since": now, "checked": 1, "timeouts": 0, "timeout_groups": [],
+        "check_phase_schema": 1, "schema_records": 0,
     }
     assert {file: file.read_bytes() for file in store.dir.rglob("*.json")} == before
 
@@ -224,9 +230,13 @@ def test_freepool_saves_timeout_waiting_for_connect_reply(cache, monkeypatch):
     store.save_candidates({
         variant.variant_id: {"checked_at": now - 60, "verdict": "OK", "egress_country": "US"},
     })
-    pool.FreePool(cfg, paths, clock=lambda: now)._record(variant, outcome)
-    assert "recovery" not in store.candidates()[variant.variant_id]
+    worker = pool.FreePool(cfg, paths, clock=lambda: now)
+    worker._record(variant, outcome)
+    saved = store.candidates()[variant.variant_id]
+    assert "recovery" not in saved and saved["check_phase_schema"] == 1
+    assert worker.summary()["check_phase_schema"] == 1
     report = traffic.candidate_report(cfg, paths, now, checked_since=now)
+    assert report["check_window"]["schema_records"] == 1
     assert report["check_window"]["timeout_groups"] == [
         {"backend": "xray", "stage": "download", "phase": "proxy_connect", "count": 1},
     ]

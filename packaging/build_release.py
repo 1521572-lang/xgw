@@ -52,11 +52,12 @@ def stage_sources(root: Path, tree: Path) -> None:
     if upstream["commit"] != bundle.COMMIT or upstream["version"] != bundle.VERSION:
         raise ValueError("Неожиданная версия upstream")
     required = {SOURCE_MANIFEST, GUI_MANIFEST, UPSTREAM_MANIFEST, "packaging/build_release.py",
-                "packaging/install.sh", "config.example.toml", "pyproject.toml"}
+                "packaging/install.sh", "config.example.toml", "pyproject.toml",
+                "src/xgw/apply/singbox_probe.py"}
     required.update(f"packaging/{unit}" for unit in UNIT_FILES)
     missing = required.difference(names)
     if missing:
-        raise ValueError("В манифесте отсутствуют файлы установки или пересборки: "
+        raise ValueError("В манифесте отсутствуют обязательные файлы поставки: "
                          + ", ".join(sorted(missing)))
     if not REQUIRED_GUI_FILES.issubset(gui):
         raise ValueError("Неполный манифест Proton GUI")

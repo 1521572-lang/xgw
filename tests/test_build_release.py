@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -65,16 +66,19 @@ def test_missing_gui_resource_stops_staging(checkout, tmp_path):
         release.stage_sources(checkout, tmp_path / "stage")
 
 
-def test_release_manifest_requires_installer_units(checkout, tmp_path):
-    unit = "packaging/xgw-panel-read.socket"
+@pytest.mark.parametrize("required_path", [
+    "packaging/xgw-panel-read.socket",
+    "src/xgw/apply/singbox_probe.py",
+])
+def test_release_manifest_requires_runtime_files(checkout, tmp_path, required_path):
     manifest = checkout / release.SOURCE_MANIFEST
     names = manifest.read_text(encoding="utf-8").splitlines()
-    names.remove(unit)
+    names.remove(required_path)
     manifest.write_text("\n".join(names) + "\n", encoding="utf-8")
     stage = tmp_path / "stage"
 
-    assert (checkout / unit).is_file()
-    with pytest.raises(ValueError, match=r"xgw-panel-read\.socket"):
+    assert (checkout / required_path).is_file()
+    with pytest.raises(ValueError, match=re.escape(required_path)):
         release.stage_sources(checkout, stage)
     assert not stage.exists()
 

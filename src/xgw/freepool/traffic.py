@@ -32,7 +32,7 @@ from ..parsers.common import SingboxSpec
 from ..paths import Paths
 from ..watch import speed
 from . import regions
-from .models import Access, Backend, Variant
+from .models import CHECK_PHASE_SCHEMA, Access, Backend, Variant
 from .store import PoolStore
 
 POOL_ROUTE = managed.POOL_ROUTE  # managed.routes[адрес] — устройство через бесплатные серверы
@@ -309,7 +309,7 @@ def candidate_report(
     totals: Counter[Admission] = Counter()
     groups: Counter[tuple[str, Admission, str]] = Counter()
     failures: Counter[tuple] = Counter()
-    checked = 0
+    checked = schema_records = 0
     timeouts: Counter[tuple[str, str, str]] = Counter()
     withdrawn = {source: len(store.withdrawn(source)) for source in cfg.free_pool.providers}
     seen: set[str] = set()
@@ -327,6 +327,9 @@ def candidate_report(
                 when = 0.0 if isinstance(timestamp, bool) else evidence_time(timestamp)
                 if checked_since <= when <= now:
                     checked += 1
+                    schema = record.get("check_phase_schema")
+                    if type(schema) is int and schema == CHECK_PHASE_SCHEMA:
+                        schema_records += 1
                     if record.get("verdict") == "TIMEOUT":
                         stage = _known(record.get("stage"), FAILURE_STAGES)
                         phase = _known(record.get("probe_phase"), PROBE_PHASES)
@@ -363,6 +366,7 @@ def candidate_report(
     if checked_since is not None:
         report["check_window"] = {
             "since": checked_since, "checked": checked, "timeouts": sum(timeouts.values()),
+            "check_phase_schema": CHECK_PHASE_SCHEMA, "schema_records": schema_records,
             "timeout_groups": [
                 {"backend": backend, "stage": stage, "phase": phase, "count": count}
                 for (backend, stage, phase), count in sorted(timeouts.items())
@@ -399,6 +403,9 @@ def render_candidate_report(report: dict) -> str:
         since = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(window["since"]))
         lines.append(
             f"Последние проверки с {since} — {window['checked']}, таймаутов {window['timeouts']}"
+        )
+        lines.append(
+            f"  Записей схемы {window['check_phase_schema']} — {window['schema_records']}"
         )
         for group in window["timeout_groups"]:
             lines.append(f"  {group['backend']} · {group['stage']}/{group['phase']}"

@@ -13,6 +13,8 @@ import json
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+CHECK_PHASE_SCHEMA = 1
+
 
 class Status(StrEnum):
     """Итог опроса источника (R08). PARTIAL и ошибки не удаляют пропавшие узлы."""

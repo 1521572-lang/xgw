@@ -37,7 +37,7 @@ from . import backend as backending
 from . import probe as probing
 from . import providers, regions
 from . import traffic as trafficking
-from .models import Access, Backend, ProviderResult, Status, Variant
+from .models import CHECK_PHASE_SCHEMA, Access, Backend, ProviderResult, Status, Variant
 from .store import PoolStore, catalog_fresh, catalog_retrieved_at
 
 MAX_DOCUMENT = 8 * 1024 * 1024
@@ -633,6 +633,7 @@ class FreePool:
             "connect_seconds": outcome.connect_seconds, "bytes": outcome.bytes_used,
             "tunnel_up": outcome.tunnel_up,
             "diagnosis": outcome.diagnosis[:probing.DIAGNOSIS_MAX],
+            "check_phase_schema": CHECK_PHASE_SCHEMA,
             "stage": outcome.stage, "probe_kind": outcome.probe_kind,
             "probe_phase": outcome.probe_phase, "http_status": outcome.http_status,
             **_geo_record(self.cfg, variant, old, outcome, now),
@@ -715,6 +716,7 @@ class FreePool:
         return {
             # Когда сводка посчитана: по нему панель берёт заново список серверов (/api/pool).
             "computed_at": now,
+            "check_phase_schema": CHECK_PHASE_SCHEMA,
             "background_paused": self.store.background_paused(),
             "refresh_pending": list(self.refresh_requests()),
             "test_pending": self.test_request() is not None,
