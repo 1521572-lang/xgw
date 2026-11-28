@@ -135,3 +135,69 @@ def test_probe_failure_metadata_is_recorded_and_rendered(cache, monkeypatch, cap
     [group] = traffic.candidate_report(cfg, paths, now, explain=True)["failed_checks"]
     assert (group["verdict"], group["stage"], group["phase"], group["kind"]) == ("unknown",) * 4
     assert group["http_status"] == 0
+
+
+def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
+    paths, store = cache
+    now = int(time.time())
+    since = now - 60
+    cases = [
+        (since - 1, "TIMEOUT", "", Backend.XRAY, Access.FREE),
+        (since, "TIMEOUT", "tls", Backend.XRAY, Access.FREE),
+        (since + 1, "TIMEOUT", "private value", Backend.SINGBOX, Access.FREE),
+        (now, "OK", "", Backend.XRAY, Access.FREE),
+        (now + 86400, "TIMEOUT", "body", Backend.XRAY, Access.FREE),
+        (since, "TIMEOUT", "body", Backend.XRAY, Access.PAID),
+        ("invalid", "TIMEOUT", "connect", Backend.XRAY, Access.FREE),
+    ]
+    variants, records = [], {}
+    for index, (stamp, verdict, phase, backend, access) in enumerate(cases, 1):
+        variant = Variant(
+            provider="mahdibland", backend=backend, protocol="fixture", host="private.example",
+            address=f"198.51.100.{index}", port=443, transport="tcp",
+            name="private", country_hint="DE", access=access,
+        )
+        variants.append(variant)
+        records[variant.variant_id] = {
+            "checked_at": stamp, "verdict": verdict, "probe_phase": phase,
+            "stage": "download", "error": "private error",
+        }
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, variants, now))
+    store.save_candidates(records)
+    before = {file: file.read_bytes() for file in store.dir.rglob("*.json")}
+    assert cli.main(["pool", "candidates", "--explain", "--json"]) == 0
+    original = json.loads(capsys.readouterr().out)
+
+    command = ["pool", "candidates", "--explain", "--checked-since", str(since)]
+    assert cli.main([*command, "--json"]) == 0
+    output = capsys.readouterr().out
+    assert "private" not in output and not any(row.variant_id in output for row in variants)
+    report = json.loads(output)
+    window = report.pop("check_window")
+    assert report == original
+    assert window == {
+        "since": since, "checked": 3, "timeouts": 2,
+        "timeout_groups": [
+            {"backend": "sing-box", "stage": "download", "phase": "unknown", "count": 1},
+            {"backend": "xray", "stage": "download", "phase": "tls", "count": 1},
+        ],
+    }
+    assert cli.main(command) == 0
+    assert "таймаутов 2" in capsys.readouterr().out
+
+    cfg, _ = config.load(paths.config_file)
+    cfg.free_pool.mode = "off"
+    paused = traffic.candidate_report(cfg, paths, now, checked_since=since)
+    assert paused["check_window"] == window
+    assert paused["eligible"] == 0
+    assert traffic.candidate_report(cfg, paths, now, checked_since=now)["check_window"] == {
+        "since": now, "checked": 1, "timeouts": 0, "timeout_groups": [],
+    }
+    assert {file: file.read_bytes() for file in store.dir.rglob("*.json")} == before
+
+
+@pytest.mark.parametrize("stamp", ["0", "999999999999"])
+def test_candidates_reject_invalid_check_window(cache, capsys, stamp):
+    assert cli.main(["pool", "candidates", "--checked-since", stamp]) == 2
+    result = capsys.readouterr()
+    assert not result.out and "--checked-since" in result.err

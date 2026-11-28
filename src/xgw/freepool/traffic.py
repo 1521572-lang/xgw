@@ -19,6 +19,7 @@ import copy
 import hashlib
 import json
 import math
+import time
 from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -298,6 +299,7 @@ def _failure_group(source: str, variant: Variant, record: dict, now: float) -> t
 
 def candidate_report(
     cfg: Config, paths: Paths, now: float, *, region: str | None = None, explain: bool = False,
+    checked_since: int | None = None,
 ) -> dict:
     """Диагностика допуска новых участников из сохранённых каталогов и проверок."""
     store = PoolStore(paths, strict_reads=True)
@@ -307,6 +309,8 @@ def candidate_report(
     totals: Counter[Admission] = Counter()
     groups: Counter[tuple[str, Admission, str]] = Counter()
     failures: Counter[tuple] = Counter()
+    checked = 0
+    timeouts: Counter[tuple[str, str, str]] = Counter()
     withdrawn = {source: len(store.withdrawn(source)) for source in cfg.free_pool.providers}
     seen: set[str] = set()
     for source in cfg.free_pool.providers:
@@ -318,6 +322,15 @@ def candidate_report(
                 continue
             seen.add(key)
             record = records.get(key)
+            if checked_since is not None and isinstance(record, dict):
+                timestamp = record.get("checked_at")
+                when = 0.0 if isinstance(timestamp, bool) else evidence_time(timestamp)
+                if checked_since <= when <= now:
+                    checked += 1
+                    if record.get("verdict") == "TIMEOUT":
+                        stage = _known(record.get("stage"), FAILURE_STAGES)
+                        phase = _known(record.get("probe_phase"), PROBE_PHASES)
+                        timeouts[variant.backend, stage, phase] += 1
             if mode == "off":
                 outcome = Admission.POOL_OFF
             else:
@@ -347,6 +360,14 @@ def candidate_report(
             {**dict(zip(FAILURE_FIELDS, key, strict=True)), "count": count}
             for key, count in sorted(failures.items())
         ]
+    if checked_since is not None:
+        report["check_window"] = {
+            "since": checked_since, "checked": checked, "timeouts": sum(timeouts.values()),
+            "timeout_groups": [
+                {"backend": backend, "stage": stage, "phase": phase, "count": count}
+                for (backend, stage, phase), count in sorted(timeouts.items())
+            ],
+        }
     return report
 
 
@@ -374,6 +395,14 @@ def render_candidate_report(report: dict) -> str:
             f"  {group['source']} · {group['backend']} · {group['verdict']} · "
             f"{group['stage']}/{group['phase']}/{group['kind']}{status}{age} — {group['count']}"
         )
+    if window := report.get("check_window"):
+        since = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(window["since"]))
+        lines.append(
+            f"Последние проверки с {since} — {window['checked']}, таймаутов {window['timeouts']}"
+        )
+        for group in window["timeout_groups"]:
+            lines.append(f"  {group['backend']} · {group['stage']}/{group['phase']}"
+                         f" — {group['count']}")
     return "\n".join(lines)
 
 

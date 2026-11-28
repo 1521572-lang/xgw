@@ -216,6 +216,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     pool_candidates.add_argument("--explain", action="store_true",
                                  help="разбить причины по источникам и странам выхода")
+    pool_candidates.add_argument(
+        "--checked-since", type=int, metavar="UNIX",
+        help="отдельно показать сохранённые проверки и фазы таймаутов с этого времени UTC",
+    )
     pool_candidates.add_argument("--json", action="store_true", help="вывести JSON")
     pool_mode = pool_sub.add_parser(
         "mode", help="off — выключен, observe — наблюдение (трафик идёт через подписку), "
@@ -1304,9 +1308,13 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
     if args.pool_action == "candidates":
         from .freepool import traffic as fptraffic
 
+        now = time.time()
+        if args.checked_since is not None and not 1 <= args.checked_since <= now:
+            return _fail("--checked-since ожидает прошедшее время в секундах Unix", 2)
         try:
             report = fptraffic.candidate_report(
-                cfg, paths, time.time(), region=args.region, explain=args.explain,
+                cfg, paths, now, region=args.region, explain=args.explain,
+                checked_since=args.checked_since,
             )
         except (OSError, ValueError):
             return _fail("не удалось прочитать кеш кандидатов бесплатного пула")
