@@ -347,8 +347,12 @@ class PoolStore:
 
     def catalog(self, provider: str, now: float) -> list[tuple[Variant, bool]]:
         """Варианты и срок каждого из них по последней подтверждённой публикации."""
+        return self.catalog_entries(self.snapshot(provider), now)
+
+    def catalog_entries(self, snapshot: dict, now: float) -> list[tuple[Variant, bool]]:
+        """Срок вариантов из уже прочитанного снимка."""
         return [(variant, catalog_fresh(last_seen, now))
-                for variant, last_seen in self._entries(self.snapshot(provider))]
+                for variant, last_seen in self._entries(snapshot)]
 
     def _entries(self, snapshot: dict) -> list[tuple[Variant, float | None]]:
         retrieved_at = catalog_retrieved_at(snapshot)

@@ -790,38 +790,50 @@ class FreePool:
                    if isinstance(item, list) and now - float(item[0]) < DAY)
 
 
-def source_rows(cfg: Config, store: PoolStore, now: float) -> list[dict]:
+def source_rows(cfg: Config, store: PoolStore, now: float, *, leases: bool = False) -> list[dict]:
     """Последний принятый каталог и последняя попытка загрузки каждого источника."""
     rows = []
     for provider in cfg.free_pool.providers:
         try:
             snap = store.snapshot(provider, strict=True)
+            entries = store.catalog_entries(snap, now) if leases else None
         except (OSError, ValueError):
-            rows.append({"id": provider, "status": "CACHE_INVALID", "retrieved_at": None,
-                         "attempted_at": None, "detail": "", "variants": 0, "stale": False})
+            row = {"id": provider, "status": "CACHE_INVALID", "retrieved_at": None,
+                   "attempted_at": None, "detail": "", "variants": 0, "stale": False}
+            if leases:
+                row["leases"] = None
+            rows.append(row)
             continue
         attempt = snap.get("last_attempt")
         if not isinstance(attempt, dict):
             attempt = {}
         retrieved_at = catalog_retrieved_at(snap)
         count = len(snap.get("variants") or [])
-        rows.append({
+        row = {
             "id": provider, "status": attempt.get("status") or "—",
             "retrieved_at": retrieved_at, "attempted_at": attempt.get("retrieved_at"),
             "detail": attempt.get("detail") or "",
             "variants": count,
             "stale": bool(count or retrieved_at) and not catalog_fresh(retrieved_at, now),
-        })
+        }
+        if entries is not None:
+            free = [fresh for variant, fresh in entries if variant.access == Access.FREE]
+            fresh = sum(free)
+            row["leases"] = {"fresh": fresh, "stale": len(free) - fresh}
+        rows.append(row)
     return rows
 
 
-def sources(cfg: Config, paths: Paths, now: float) -> dict:
+def sources(cfg: Config, paths: Paths, now: float, *, leases: bool = False) -> dict:
     """Инвентарь CLI без учётных данных, адресов и свободного текста источников."""
     fields = ("id", "status", "retrieved_at", "attempted_at", "variants", "stale")
+    if leases:
+        fields += ("leases",)
+    store = PoolStore(paths, strict_reads=leases)
     return {
         "mode": cfg.free_pool.mode,
         "sources": [{key: row[key] for key in fields}
-                    for row in source_rows(cfg, PoolStore(paths), now)],
+                    for row in source_rows(cfg, store, now, leases=leases)],
     }
 
 
@@ -899,6 +911,13 @@ def render_sources(summary: dict, now: float) -> str:
             extra.append(f"вариантов {source['variants']}")
         if source.get("stale"):
             extra.append("список устарел")
+        if "leases" in source:
+            leases = source["leases"]
+            if leases is None:
+                extra.append("сроки публикаций недоступны")
+            else:
+                extra.extend((f"свежих записей {leases['fresh']}",
+                              f"просроченных записей {leases['stale']}"))
         if source.get("detail"):
             extra.append(str(source["detail"]))
         name = POOL_SOURCES.get(source.get("id"), source.get("id"))

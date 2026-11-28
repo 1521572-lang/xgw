@@ -190,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     pool_sub.add_parser("resume-background", help="возобновить поиск и фоновые замеры")
     pool_sources = pool_sub.add_parser("sources", help="каталоги пула и результат их загрузки")
     pool_sources.add_argument("--json", action="store_true", help="вывести JSON")
+    pool_sources.add_argument("--leases", action="store_true",
+                              help="посчитать свежие и просроченные записи по источникам")
     pool_refresh = pool_sub.add_parser("refresh", help="запросить опрос одного источника")
     pool_refresh.add_argument("--source", choices=config.FREE_POOL_PROVIDERS, required=True)
     pool_test = pool_sub.add_parser("test", help="поставить одну проверку кандидата в очередь")
@@ -1327,7 +1329,7 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
 
     if args.pool_action == "sources":
         now = time.time()
-        summary = pooling.sources(cfg, paths, now)
+        summary = pooling.sources(cfg, paths, now, leases=args.leases)
         if args.json:
             print(json.dumps(summary, ensure_ascii=False, indent=2))
         else:

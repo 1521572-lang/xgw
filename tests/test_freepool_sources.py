@@ -10,7 +10,7 @@ from xgw import actions, cli, fetch
 from xgw.config import Config
 from xgw.freepool import pool, providers, traffic
 from xgw.freepool import store as storage
-from xgw.freepool.models import Backend, ProviderResult, Status, Variant
+from xgw.freepool.models import Access, Backend, ProviderResult, Status, Variant
 from xgw.freepool.store import SNAPSHOT_SHA256, SOURCE_LEASE, PoolStore
 from xgw.paths import Paths, atomic_write_json
 
@@ -30,7 +30,8 @@ def test_sources_keeps_last_good_catalog_after_failed_refresh(tmp_path, monkeypa
         address="", port=443, transport="tcp", name="private", country_hint="NL",
         source_url="https://private.example/catalog?token=private",
     )
-    assert store.commit(ProviderResult("vpngate", Status.SUCCESS, [variant], when))
+    paid = replace(variant, host="paid.example", access=Access.PAID)
+    assert store.commit(ProviderResult("vpngate", Status.SUCCESS, [variant, paid], when))
     assert not store.commit(ProviderResult(
         "vpngate", Status.RATE_LIMITED, retrieved_at=now, detail="private refresh response",
     ))
@@ -46,7 +47,7 @@ def test_sources_keeps_last_good_catalog_after_failed_refresh(tmp_path, monkeypa
         "mode": "observe",
         "sources": [
             {"id": "vpngate", "status": "RATE_LIMITED", "retrieved_at": when,
-             "attempted_at": now, "variants": 1, "stale": True},
+             "attempted_at": now, "variants": 2, "stale": True},
             {"id": "vpnbook", "status": "—", "retrieved_at": None, "attempted_at": None,
              "variants": 0, "stale": False},
         ],
@@ -55,6 +56,19 @@ def test_sources_keeps_last_good_catalog_after_failed_refresh(tmp_path, monkeypa
     text = capsys.readouterr().out
     assert "просит реже" in text and "список устарел" in text and "списка ещё нет" in text
     assert "private" not in text
+
+    assert cli.main(["pool", "sources", "--json", "--leases"]) == 0
+    expanded = capsys.readouterr().out
+    assert json.loads(expanded) == {
+        "mode": "observe",
+        "sources": [
+            {**payload["sources"][0], "leases": {"fresh": 0, "stale": 1}},
+            {**payload["sources"][1], "leases": {"fresh": 0, "stale": 0}},
+        ],
+    }
+    assert "private" not in expanded and "paid.example" not in expanded
+    assert cli.main(["pool", "sources", "--leases"]) == 0
+    assert "свежих записей 0 · просроченных записей 1" in capsys.readouterr().out
     assert {file: file.read_bytes() for file in store.dir.rglob("*.json")} == files
     assert not paths.db_file.exists()
 
@@ -98,6 +112,11 @@ def test_catalog_lease_follows_each_variant_when_an_update_is_incomplete(
     clock[0] = end
     assert worker.next_checks(None) == [visible]
     assert worker.next_checks(1, requested=old.variant_id) == [old]
+    [before] = pool.sources(cfg, paths, end - 1, leases=True)["sources"]
+    [boundary] = pool.sources(cfg, paths, end, leases=True)["sources"]
+    assert before["leases"] == {"fresh": 2, "stale": 0}
+    assert boundary["leases"] == {"fresh": 1, "stale": 1}
+    assert boundary["stale"] is False and boundary["variants"] == 1
 
     store.save_candidates({variant.variant_id: {
         "checked_at": end - 1, "verdict": "OK", "egress_country": "DE", "provider": "igareck",
@@ -122,6 +141,8 @@ def test_catalog_lease_follows_each_variant_when_an_update_is_incomplete(
     store.save_candidates({})
     clock[0] = end + 2
     assert {v.variant_id for v in worker.next_checks(None)} == {old.variant_id, visible.variant_id}
+    [returned] = pool.sources(cfg, paths, clock[0], leases=True)["sources"]
+    assert returned["leases"] == {"fresh": 2, "stale": 0}
 
 
 def test_list_scheduler_skips_expired_exploration_and_probes_priority_variants(
@@ -286,6 +307,9 @@ def test_corrupt_catalog_waits_for_refresh_and_new_checks(tmp_path, damage):
     [row] = payload["sources"]
     assert row["status"] == "CACHE_INVALID" and row["variants"] == 0
     assert "private" not in str(payload) and SNAPSHOT_SHA256 not in str(payload)
+    expanded = pool.sources(cfg, paths, 302, leases=True)
+    assert expanded["sources"] == [{**row, "leases": None}]
+    assert "сроки публикаций недоступны" in pool.render_sources(expanded, 302)
     with pytest.raises(ValueError):
         traffic.candidate_report(cfg, paths, 302)
     assert not store.commit(ProviderResult(source, Status.RATE_LIMITED, retrieved_at=303))
