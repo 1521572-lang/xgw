@@ -2,6 +2,7 @@
 
 import argparse
 import ast
+import errno
 import ipaddress
 import json
 import subprocess
@@ -14,7 +15,7 @@ from urllib.parse import urlsplit
 
 from docs.helpers.cdn_tcp_observation import INTERVAL, sample_sockets, summarize
 from docs.helpers.selective_probe_watch import parse_socket_stats
-from xgw import config, engine, fetch, log
+from xgw import config, engine, fetch, log, marknet
 from xgw.freepool import pool, probe, traffic
 from xgw.freepool.models import Access, Backend
 from xgw.freepool.store import PoolStore
@@ -24,9 +25,14 @@ from xgw.paths import Paths
 from xgw.watch.scan import SCAN_CAP_BYTES, body_cap
 
 EGRESS_WINDOW = 72  # Core startup, bounded HTTPS probe and cleanup.
+DIRECT_TCP_TIMEOUT = 4.0
 
 
 def recent_timeouts(cfg, store, now):
+    return recent_records(cfg, store, now, verdicts={"TIMEOUT"}, age=86400)
+
+
+def recent_records(cfg, store, now, *, verdicts, age):
     records = store.candidates()
     result = {}
     for source in cfg.free_pool.providers:
@@ -35,7 +41,7 @@ def recent_timeouts(cfg, store, now):
                 continue
             row = records.get(variant.variant_id, {})
             timestamp = traffic.evidence_time(row.get("checked_at"))
-            if row.get("verdict") == "TIMEOUT" and now - 86400 <= timestamp <= now:
+            if row.get("verdict") in verdicts and now - age <= timestamp <= now:
                 result[variant.variant_id] = (variant, row, timestamp)
     return sorted(result.values(), key=lambda item: item[2], reverse=True)
 
@@ -123,7 +129,29 @@ def probe_egress(worker, variant, address, mark, xray):
     return outcome, report
 
 
-def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False):
+def direct_tcp(address, port, mark):
+    started = time.monotonic()
+    try:
+        with marknet.connect_marked(address, port, timeout=DIRECT_TCP_TIMEOUT, mark=mark):
+            state = "connected"
+    except TimeoutError:
+        state = "timeout"
+    except marknet.MarkUnavailable:
+        state = "unavailable"
+    except OSError as exc:
+        state = {errno.ECONNREFUSED: "refused", errno.ENETUNREACH: "unreachable",
+                 errno.EHOSTUNREACH: "unreachable"}.get(exc.errno, "local_error")
+    return {"state": state, "elapsed_ms": round((time.monotonic() - started) * 1000)}
+
+
+def paired_probe(worker, variant, address, mark, xray):
+    before = direct_tcp(str(address), variant.port, mark)
+    outcome, egress = probe_egress(worker, variant, address, mark, xray)
+    after = direct_tcp(str(address), variant.port, mark)
+    return outcome, egress, {"before": before, "after": after}
+
+
+def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=False):
     mark = engine.bypass_mark(cfg, log.get_logger("r50-sample"))
     target = urlsplit(cfg.probe.url)
     if (cfg.free_pool.mode != "observe" or store.background_paused() or not mark
@@ -139,12 +167,22 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False):
     limits = {Backend.XRAY: 2} if egress_tcp else {Backend.XRAY: 2, Backend.SINGBOX: 1}
     endpoints = set()
     summary = Counter()
+    selected = [(entry, "timeout") for entry in rows]
+    if paired_tcp:
+        healthy = recent_records(
+            cfg, store, time.time(), verdicts={"OK", "SLOW"}, age=traffic.FRESH,
+        )
+        selected.extend((entry, "control") for entry in healthy if entry[0].backend == Backend.XRAY)
+    control_attempted = False
     with tempfile.TemporaryDirectory(prefix="r50-", dir=scratch) as directory:
         worker = pool.FreePool(cfg, Paths(Path(directory)))
-        for variant, _, _ in rows:
-            if not limits.get(variant.backend, 0) or variant.credentials_expired(time.time()):
+        for (variant, record, _), group in selected:
+            available = not control_attempted if group == "control" else limits.get(variant.backend)
+            if not available or variant.credentials_expired(time.time()):
                 continue
             if egress_tcp and (variant.transport != "tcp" or not 1 <= variant.port <= 65535):
+                continue
+            if paired_tcp and not traffic.credentials_match(variant, record):
                 continue
             try:
                 address = ipaddress.IPv4Address(variant.address)
@@ -154,13 +192,23 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False):
             if not address.is_global or fetch.is_bogon(str(address)) or endpoint in endpoints:
                 continue
             egress = None
-            if egress_tcp:
+            if paired_tcp:
+                outcome, egress, direct = paired_probe(worker, variant, address, mark, xray)
+                print(json.dumps({
+                    "group": group, "result": traffic._known(
+                        outcome.verdict, traffic.FAILURE_VERDICTS | {"OK", "SLOW"},
+                    ), "egress_tcp": egress, "direct_tcp": direct,
+                }))
+            elif egress_tcp:
                 outcome, egress = probe_egress(worker, variant, address, mark, xray)
             else:
                 outcome = worker._check_proxy(variant, mark=mark, xray_bin=xray)
             if outcome is None:
                 continue
-            limits[variant.backend] -= 1
+            if group == "control":
+                control_attempted = True
+            else:
+                limits[variant.backend] -= 1
             endpoints.add(endpoint)
             worker._record(variant, outcome)
             if outcome.verdict == "CANCELLED":
@@ -173,11 +221,13 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False):
             verdict = traffic._known(saved["verdict"], traffic.FAILURE_VERDICTS | {"OK", "SLOW"})
             if timing := saved.get("tls_wait"):
                 print(json.dumps({"backend": variant.backend, "tls_wait": timing}))
-            if egress is not None:
+            if egress is not None and not paired_tcp:
                 print(json.dumps({"backend": variant.backend, "egress_tcp": egress}))
             summary[variant.backend, verdict, stage, phase, kind] += 1
-            if not any(limits.values()):
+            if not any(limits.values()) and (not paired_tcp or control_attempted):
                 break
+    if paired_tcp and not control_attempted:
+        print("CONTROL=NOT_RUN no_recent_distinct_healthy_xray_tcp")
     if not summary:
         print("SAMPLE=NOT_RUN no_eligible_recent_timeouts")
         return
@@ -191,9 +241,12 @@ def main():
     parser.add_argument("--sample", type=Path, metavar="PRIVATE_SCRATCH")
     parser.add_argument("--tls-only", action="store_true")
     parser.add_argument("--egress-tcp", action="store_true")
+    parser.add_argument("--paired-tcp", action="store_true")
     args = parser.parse_args()
     if args.egress_tcp and args.sample is None:
         parser.error("--egress-tcp requires --sample")
+    if args.paired_tcp and not (args.sample and args.egress_tcp and args.tls_only):
+        parser.error("--paired-tcp requires --sample, --egress-tcp and --tls-only")
     paths = Paths.from_env()
     cfg, _ = config.load(paths.config_file)
     store = PoolStore(paths, strict_reads=True)
@@ -205,7 +258,8 @@ def main():
     else:
         if paths.root != Path("/") or not args.sample.is_dir():
             parser.error("sample requires the actual gateway and a private scratch directory")
-        sample(cfg, paths, store, rows, args.sample, egress_tcp=args.egress_tcp)
+        sample(cfg, paths, store, rows, args.sample, egress_tcp=args.egress_tcp,
+               paired_tcp=args.paired_tcp)
 
 
 if __name__ == "__main__":

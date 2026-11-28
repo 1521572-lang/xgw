@@ -1,5 +1,6 @@
 """Evidence from only the new marked socket owned by the sampled Xray process."""
 
+import errno
 import os
 import shutil
 import socket
@@ -12,8 +13,11 @@ import pytest
 
 from docs.helpers import cdn_tcp_observation as tcp
 from docs.helpers import freepool_r50_phase_sample as freepool
+from xgw.config import Config
+from xgw.freepool.models import Backend, Variant
 from xgw.freepool.probe import Outcome
 from xgw.net.cmd import CommandError
+from xgw.paths import Paths
 from xgw.watch.checks import TLSWait
 
 PEER = "198.51.100.2"
@@ -220,3 +224,79 @@ def test_freepool_egress_keeps_only_the_child_socket(monkeypatch, tmp_path):
     assert evidence["state"] == "ack_without_tcp_data" and evidence["samples"] == 3
     assert evidence["bytes_received"] == 0 and evidence["bytes_acked"] == 518
     assert PEER not in repr(evidence) and "cookie" not in repr(evidence)
+
+
+@pytest.mark.parametrize(("failure", "expected"), [
+    (None, "connected"),
+    (TimeoutError(), "timeout"),
+    (OSError(errno.ECONNREFUSED, "private"), "refused"),
+    (OSError(errno.ENETUNREACH, "private"), "unreachable"),
+    (PermissionError(errno.EPERM, "private"), "local_error"),
+    (freepool.marknet.MarkUnavailable(), "unavailable"),
+])
+def test_freepool_direct_tcp_preserves_the_cause_without_addresses(monkeypatch, failure, expected):
+    connection = Mock()
+    connection.__enter__ = Mock()
+    connection.__exit__ = Mock(return_value=False)
+    connect = Mock(return_value=connection, side_effect=failure)
+    monkeypatch.setattr(freepool.marknet, "connect_marked", connect)
+
+    result = freepool.direct_tcp(PEER, 8443, 17)
+    assert result["state"] == expected and result["elapsed_ms"] >= 0
+    connect.assert_called_once_with(PEER, 8443, mark=17, timeout=4.0)
+    assert connection.__exit__.call_count == int(failure is None)
+    assert PEER not in repr(result) and "private" not in repr(result)
+
+
+def test_freepool_paired_tcp_uses_the_same_host_and_port_in_order(monkeypatch):
+    events = []
+    worker = object()
+    variant = SimpleNamespace(port=8443)
+    address = object()
+    verdict, egress = Outcome("TIMEOUT"), {"state": "syn_sent_without_established"}
+
+    def direct(peer, port, mark):
+        assert (peer, port, mark) == (str(address), 8443, 17)
+        events.append("direct")
+        return {"state": "timeout"}
+
+    def xray(*args):
+        assert args == (worker, variant, address, 17, "xray")
+        events.append("xray")
+        return verdict, egress
+
+    monkeypatch.setattr(freepool, "direct_tcp", direct)
+    monkeypatch.setattr(freepool, "probe_egress", xray)
+    result, observation, pair = freepool.paired_probe(worker, variant, address, 17, "xray")
+    assert result is verdict and observation is egress
+    assert events == ["direct", "xray", "direct"]
+    assert pair == {"before": {"state": "timeout"}, "after": {"state": "timeout"}}
+
+
+def test_freepool_sample_limits_pairs_and_uses_a_distinct_control(monkeypatch, tmp_path, capsys):
+    def row(ip, stamp=0):
+        return (Variant("mahdibland", Backend.XRAY, "vless", "", ip, 8443, "tcp", "", ""),
+                {}, stamp)
+
+    first, second, third = map(row, ("1.1.1.1", "8.8.8.8", "9.9.9.9"))
+    cfg = Config()
+    cfg.free_pool.mode = "observe"
+    monkeypatch.setattr(freepool.engine, "bypass_mark", Mock(return_value=17))
+    monkeypatch.setattr(freepool.validate, "find_xray", Mock(return_value="xray"))
+    monkeypatch.setattr(freepool, "recent_records", Mock(return_value=[first, third]))
+    have = []
+
+    def measure(worker, variant, address, mark, xray):
+        have.append(str(address))
+        assert (variant.address, mark, xray) == (str(address), 17, "xray")
+        return Outcome("TIMEOUT"), {"state": "unobserved"}, {}
+
+    monkeypatch.setattr(freepool, "paired_probe", measure)
+    store = Mock()
+    store.background_paused.return_value = False
+    freepool.sample(cfg, Paths(tmp_path), store, [first, first, second, third], tmp_path,
+                    egress_tcp=True, paired_tcp=True)
+    assert have == ["1.1.1.1", "8.8.8.8", "9.9.9.9"]
+    output = capsys.readouterr().out
+    assert output.count('"group": "timeout"') == 2 and output.count('"group": "control"') == 1
+    assert all(address not in output for address in have)
