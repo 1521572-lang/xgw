@@ -282,6 +282,29 @@ def test_candidates_reject_invalid_check_window(cache, capsys, stamp):
     assert not result.out and "--checked-since" in result.err
 
 
+def test_freepool_saves_tls_timeout_timing_from_probe(cache, monkeypatch):
+    paths, store = cache
+    cfg, _ = config.load(paths.config_file)
+    variant = Variant(
+        provider="mahdibland", backend=Backend.XRAY, protocol="vless",
+        host="", address="198.51.100.25", port=443, transport="tcp",
+        name="fixture", country_hint="US",
+    )
+    timing = checks.TLSWait("total", 5500, 2500, 2500)
+    monkeypatch.setattr(
+        scan, "http_get_via_proxy",
+        lambda *args, **kwargs: checks.DownloadResult(
+            ok=False, kind="timeout", phase="tls", tls_wait=timing,
+        ),
+    )
+    outcome = probe._probe(1234, "", cfg)
+    assert outcome.verdict == "TIMEOUT" and outcome.tls_wait == timing
+    pool.FreePool(cfg, paths)._record(variant, outcome)
+    assert store.candidates()[variant.variant_id]["tls_wait"] == {
+        "limit": "total", "pre_tls_ms": 5500, "budget_ms": 2500, "wait_ms": 2500,
+    }
+
+
 def test_freepool_saves_timeout_waiting_for_connect_reply(cache, monkeypatch):
     paths, store = cache
     cfg, _ = config.load(paths.config_file)

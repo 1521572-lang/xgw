@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 from ..config import Config, probe_bytes
 from ..generator.builder import PROBE_USER, NodeInfo
-from .checks import DownloadResult, http_get_via_proxy
+from .checks import DownloadResult, TLSWait, http_get_via_proxy
 
 SLOW_SECONDS = 3.0  # эмпирический порог «медленно, но живо»
 # Сколько трафика уходит на одну дешёвую проверку: ответ trace_url — несколько сотен
@@ -69,6 +69,7 @@ class ScanResult:
     rtt_ms: float | None = None  # сетевая задержка (checks.DownloadResult.rtt_ms)
     phase: str = ""
     proxy_connect_timed_out: bool = False
+    tls_wait: TLSWait | None = None
 
 
 def classify(result: DownloadResult, seconds: float, slow: float = SLOW_SECONDS) -> str:
@@ -139,6 +140,7 @@ def scan_node(
         rtt_ms=result.rtt_ms,
         phase=result.phase,
         proxy_connect_timed_out=result.proxy_connect_timed_out,
+        tls_wait=result.tls_wait,
     )
 
 

@@ -17,6 +17,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 from urllib.parse import urlsplit
 
 from .. import fetch, marknet
@@ -26,6 +27,16 @@ MAX_TOTAL_SECONDS = 60.0
 # Строка разметки тела «частями» (размер части с расширениями, трейлер) длиннее — не HTTP.
 CHUNK_LINE_LIMIT = 4096
 _CHUNK_SIZE = re.compile(rb"[0-9A-Fa-f]{1,16}")
+
+
+@dataclass(frozen=True)
+class TLSWait:
+    """Client-side TLS wait, measured after the HTTPS proxy accepts CONNECT."""
+
+    limit: Literal["handshake", "total", "before_handshake"]
+    pre_tls_ms: int
+    budget_ms: int
+    wait_ms: int
 
 
 @dataclass
@@ -54,6 +65,7 @@ class DownloadResult:
     phase: str = ""  # connect, tls, request, headers или body
     range_verified: bool = False
     proxy_connect_timed_out: bool = False
+    tls_wait: TLSWait | None = None
 
     @property
     def frozen(self) -> bool:
@@ -124,7 +136,8 @@ def http_get_via_proxy(
     if not host or parts.scheme not in ("http", "https"):
         return DownloadResult(ok=False, kind="http", error="неподдерживаемый URL пробы")
     port = parts.port or (443 if parts.scheme == "https" else 80)
-    deadline = time.monotonic() + max_total
+    started = time.monotonic()
+    deadline = started + max_total
 
     def left(cap: float) -> float:
         """Ожидание этапа: не дольше cap и не дольше, чем осталось до общего срока."""
@@ -161,13 +174,34 @@ def http_get_via_proxy(
                 sock = context.wrap_socket(
                     sock, server_hostname=host, do_handshake_on_connect=False
                 )
-                handshake_cap = timeout if tls_timeout is None else tls_timeout
-                fetch.wait_io(sock, sock.do_handshake, left(handshake_cap), cancel)
             except TimeoutError as exc:
                 return DownloadResult(ok=False, kind="timeout", error=f"таймаут TLS: {exc}",
                                       phase=phase)
-            except (ssl.SSLError, OSError) as exc:
+            except OSError as exc:
                 return DownloadResult(ok=False, kind="tls", error=f"TLS: {exc}", phase=phase)
+            tls_started = time.monotonic()
+            remaining = deadline - tls_started
+            pre_tls_ms = round((tls_started - started) * 1000)
+            if remaining <= 0:
+                return DownloadResult(
+                    ok=False, kind="timeout", error="общий срок пробы исчерпан перед TLS",
+                    phase=phase, tls_wait=TLSWait("before_handshake", pre_tls_ms, 0, 0),
+                )
+            handshake_cap = timeout if tls_timeout is None else tls_timeout
+            budget = min(handshake_cap, remaining)
+            try:
+                fetch.wait_io(sock, sock.do_handshake, budget, cancel)
+            except TimeoutError as exc:
+                waited_ms = round((time.monotonic() - tls_started) * 1000)
+                timing = TLSWait(
+                    "total" if remaining <= handshake_cap else "handshake",
+                    pre_tls_ms, round(budget * 1000), waited_ms,
+                )
+                return DownloadResult(ok=False, kind="timeout", error=f"таймаут TLS: {exc}",
+                                      phase=phase, tls_wait=timing)
+            except OSError as exc:
+                return DownloadResult(ok=False, kind="tls", error=f"TLS: {exc}", phase=phase)
+            phase = "request"
             sock.settimeout(left(timeout))
             path = parts.path or "/"
             if parts.query:

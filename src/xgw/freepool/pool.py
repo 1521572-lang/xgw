@@ -25,7 +25,7 @@ import random
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -640,6 +640,8 @@ class FreePool:
         }
         if variant.credential_expires_at:
             record["credential_expires_at"] = variant.credential_expires_at
+        if outcome.verdict == "TIMEOUT" and outcome.probe_phase == "tls" and outcome.tls_wait:
+            record["tls_wait"] = asdict(outcome.tls_wait)
         if (variant.backend in (Backend.XRAY, Backend.SINGBOX) and outcome.stage == "download"
                 and outcome.verdict not in ("OK", "SLOW") and outcome.probe_kind in RECOVERY_KINDS
                 and outcome.probe_phase != "proxy_connect"

@@ -444,17 +444,19 @@ def test_tls_timeout_has_tls_phase_after_connect(serve):
         "127.0.0.1", proxy.port, "https://origin.example.com/", timeout=0.5,
     )
     assert not result.ok and (result.phase, result.kind, result.status) == ("tls", "timeout", 0)
+    assert result.tls_wait is not None
+    assert result.tls_wait.limit == "handshake" and result.tls_wait.budget_ms == 500
 
 
-@pytest.mark.parametrize(("tls_timeout", "total", "expected"), [
-    (None, 12, 5), (10, 12, 10), (10, 8, 6),
+@pytest.mark.parametrize(("tls_timeout", "total", "expected", "limit"), [
+    (None, 12, 5, "handshake"), (10, 12, 10, "total"), (10, 8, 6, "total"),
 ])
-def test_tls_timeout_respects_deadline(monkeypatch, tls_timeout, total, expected):
+def test_tls_timeout_respects_deadline(monkeypatch, tls_timeout, total, expected, limit):
     sock, context = Mock(), Mock()
     context.wrap_socket.return_value = sock
     connect = Mock(return_value=sock)
     handshake = Mock(side_effect=TimeoutError)
-    clock = iter((0, 0, 2))  # CONNECT takes two seconds of the shared budget.
+    clock = iter((0, 0, 2, 2 + expected))  # CONNECT spends two seconds of the shared budget.
     monkeypatch.setattr(checks, "time", SimpleNamespace(monotonic=lambda: next(clock)))
     monkeypatch.setattr(fetch, "open_tunnel", connect)
     monkeypatch.setattr(fetch, "wait_io", handshake)
@@ -466,6 +468,32 @@ def test_tls_timeout_respects_deadline(monkeypatch, tls_timeout, total, expected
     assert connect.call_args.kwargs["deadline"] == total
     handshake.assert_called_once_with(sock, sock.do_handshake, expected, None)
     assert (result.ok, result.phase, result.kind) == (False, "tls", "timeout")
+    assert result.tls_wait == checks.TLSWait(limit, 2000, expected * 1000, expected * 1000)
+    sock.close.assert_called_once()
+
+
+@pytest.mark.parametrize("expires_before_handshake", [True, False])
+def test_tls_deadline_boundary_distinguishes_io_from_setup(monkeypatch, expires_before_handshake):
+    sock, context = Mock(), Mock()
+    context.wrap_socket.return_value = sock
+    handshake = Mock()
+    clock = iter((0, 0, 5) if expires_before_handshake else (0, 0, 2, 5))
+    monkeypatch.setattr(checks, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    monkeypatch.setattr(fetch, "open_tunnel", Mock(return_value=sock))
+    monkeypatch.setattr(fetch, "wait_io", handshake)
+
+    result = http_get_via_proxy("127.0.0.1", 1234, "https://origin.example.com/",
+                                max_total=5, tls_context=context)
+    assert not result.ok and result.kind == "timeout"
+    if expires_before_handshake:
+        assert (result.phase, result.tls_wait) == (
+            "tls", checks.TLSWait("before_handshake", 5000, 0, 0),
+        )
+        handshake.assert_not_called()
+    else:
+        assert (result.phase, result.tls_wait) == ("request", None)
+        handshake.assert_called_once()
+    sock.sendall.assert_not_called()
     sock.close.assert_called_once()
 
 

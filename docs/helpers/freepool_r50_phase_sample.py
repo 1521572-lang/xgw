@@ -107,6 +107,8 @@ def sample(cfg, paths, store, rows, scratch):
             phase = traffic._known(saved["probe_phase"], traffic.PROBE_PHASES)
             kind = traffic._known(saved["probe_kind"], traffic.PROBE_KINDS)
             verdict = traffic._known(saved["verdict"], traffic.FAILURE_VERDICTS | {"OK", "SLOW"})
+            if timing := saved.get("tls_wait"):
+                print(json.dumps({"backend": variant.backend, "tls_wait": timing}))
             summary[variant.backend, verdict, stage, phase, kind] += 1
             if not any(limits.values()):
                 break
@@ -121,11 +123,14 @@ def sample(cfg, paths, store, rows, scratch):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sample", type=Path, metavar="PRIVATE_SCRATCH")
+    parser.add_argument("--tls-only", action="store_true")
     args = parser.parse_args()
     paths = Paths.from_env()
     cfg, _ = config.load(paths.config_file)
     store = PoolStore(paths, strict_reads=True)
     rows = recent_timeouts(cfg, store, time.time())
+    if args.tls_only:
+        rows = [entry for entry in rows if entry[1].get("probe_phase") == "tls"]
     if args.sample is None:
         audit(paths, rows)
     else:

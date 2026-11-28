@@ -80,6 +80,7 @@ class Outcome:
     http_status: int = 0
     egress_ip_key: str = ""
     geo_conflict: bool = False
+    tls_wait: checks.TLSWait | None = None
 
 
 @dataclass
@@ -148,6 +149,7 @@ def _probe(port: int, password: str, cfg: Config, *, cancel=None) -> Outcome:
     outcome = Outcome(
         scan.verdict, scan.seconds, scan.bytes_read, error=scan.error, stage="download",
         probe_kind=scan.kind, probe_phase=scan.phase, http_status=scan.status,
+        tls_wait=scan.tls_wait,
     )
     if scan.proxy_connect_timed_out:
         outcome.verdict = "TIMEOUT"
