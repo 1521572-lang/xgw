@@ -1,4 +1,4 @@
-"""Inspect saved phases and sample up to three recent timeouts using temporary cores."""
+"""Inspect saved phases and run bounded samples using temporary cores."""
 
 import argparse
 import ast
@@ -8,7 +8,7 @@ import json
 import subprocess
 import tempfile
 import time
-from collections import Counter
+from collections import Counter, defaultdict, deque
 from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -26,6 +26,10 @@ from xgw.watch.scan import SCAN_CAP_BYTES, body_cap
 
 EGRESS_WINDOW = 72  # Core startup, bounded HTTPS probe and cleanup.
 DIRECT_TCP_TIMEOUT = 4.0
+MATRIX_LIMITS = {"timeout": 8, "control": 4}
+FULL_SUCCESS = frozenset({"OK", "SLOW"})
+FULL_FAILURE = traffic.FAILURE_VERDICTS - {"UNTESTED", "CANCELLED"}
+KNOWN_VERDICTS = traffic.FAILURE_VERDICTS | FULL_SUCCESS
 
 
 def recent_timeouts(cfg, store, now):
@@ -41,7 +45,8 @@ def recent_records(cfg, store, now, *, verdicts, age):
                 continue
             row = records.get(variant.variant_id, {})
             timestamp = traffic.evidence_time(row.get("checked_at"))
-            if row.get("verdict") in verdicts and now - age <= timestamp <= now:
+            verdict = row.get("verdict")
+            if isinstance(verdict, str) and verdict in verdicts and now - age <= timestamp <= now:
                 result[variant.variant_id] = (variant, row, timestamp)
     return sorted(result.values(), key=lambda item: item[2], reverse=True)
 
@@ -151,7 +156,48 @@ def paired_probe(worker, variant, address, mark, xray):
     return outcome, egress, {"before": before, "after": after}
 
 
-def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=False):
+def by_protocol(rows):
+    groups = defaultdict(deque)
+    for entry in rows:
+        groups[traffic._known(entry[0].protocol, traffic.POOL_PROTOCOLS)].append(entry)
+    while groups:
+        for protocol in tuple(groups):
+            entries = groups[protocol]
+            yield entries.popleft()
+            if not entries:
+                del groups[protocol]
+
+
+def matrix_summary(pairs):
+    counts = dict.fromkeys((
+        "tcp_timeout_full_success", "tcp_timeout_full_failure",
+        "no_tcp_timeout_full_success", "no_tcp_timeout_full_failure",
+        "inconclusive", "direct_changed",
+    ), 0)
+    baseline_ms = model_ms = 0
+    for row in pairs:
+        before, after = (row["direct_tcp"][side] for side in ("before", "after"))
+        first = before["state"]
+        counts["direct_changed"] += first != after["state"]
+        result = row["result"]
+        if first not in ("connected", "timeout", "refused", "unreachable") or (
+            result not in FULL_SUCCESS and result not in FULL_FAILURE
+        ):
+            counts["inconclusive"] += 1
+            continue
+        prefix = "tcp_timeout" if first == "timeout" else "no_tcp_timeout"
+        suffix = "full_success" if result in FULL_SUCCESS else "full_failure"
+        counts[f"{prefix}_{suffix}"] += 1
+        baseline_ms += row["full_sample_ms"]
+        model_ms += before["elapsed_ms"]
+        if first != "timeout":
+            model_ms += row["full_sample_ms"]
+    return {"pairs": len(pairs), **counts, "observed_full_ms": baseline_ms,
+            "modeled_total_ms": model_ms, "modeled_saving_ms": baseline_ms - model_ms}
+
+
+def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=False,
+           tcp_matrix=False):
     mark = engine.bypass_mark(cfg, log.get_logger("r50-sample"))
     target = urlsplit(cfg.probe.url)
     if (cfg.free_pool.mode != "observe" or store.background_paused() or not mark
@@ -167,17 +213,27 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=Fal
     limits = {Backend.XRAY: 2} if egress_tcp else {Backend.XRAY: 2, Backend.SINGBOX: 1}
     endpoints = set()
     summary = Counter()
+    pairs = []
+    pair_counts = Counter()
+    pair_limits = MATRIX_LIMITS if tcp_matrix else {"timeout": 2, "control": 1}
+    if tcp_matrix:
+        rows = by_protocol(entry for entry in rows if entry[0].backend == Backend.XRAY)
     selected = [(entry, "timeout") for entry in rows]
     if paired_tcp:
         healthy = recent_records(
-            cfg, store, time.time(), verdicts={"OK", "SLOW"}, age=traffic.FRESH,
+            cfg, store, time.time(), verdicts=FULL_SUCCESS, age=traffic.FRESH,
         )
-        selected.extend((entry, "control") for entry in healthy if entry[0].backend == Backend.XRAY)
-    control_attempted = False
+        controls = (entry for entry in healthy if entry[0].backend == Backend.XRAY)
+        selected.extend((entry, "control") for entry in (
+            by_protocol(controls) if tcp_matrix else controls
+        ))
     with tempfile.TemporaryDirectory(prefix="r50-", dir=scratch) as directory:
         worker = pool.FreePool(cfg, Paths(Path(directory)))
         for (variant, record, _), group in selected:
-            available = not control_attempted if group == "control" else limits.get(variant.backend)
+            available = limits.get(variant.backend, 0)
+            if paired_tcp:
+                available = (variant.backend == Backend.XRAY
+                             and pair_counts[group] < pair_limits[group])
             if not available or variant.credentials_expired(time.time()):
                 continue
             if egress_tcp and (variant.transport != "tcp" or not 1 <= variant.port <= 65535):
@@ -193,20 +249,30 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=Fal
                 continue
             egress = None
             if paired_tcp:
+                started = time.monotonic()
                 outcome, egress, direct = paired_probe(worker, variant, address, mark, xray)
-                print(json.dumps({
-                    "group": group, "result": traffic._known(
-                        outcome.verdict, traffic.FAILURE_VERDICTS | {"OK", "SLOW"},
-                    ), "egress_tcp": egress, "direct_tcp": direct,
-                }))
+                result = {
+                    "group": group,
+                    "result": traffic._known(outcome.verdict, KNOWN_VERDICTS),
+                    "egress_tcp": egress,
+                    "direct_tcp": direct,
+                }
+                if tcp_matrix:
+                    elapsed_ms = round((time.monotonic() - started) * 1000)
+                    result["protocol"] = traffic._known(variant.protocol, traffic.POOL_PROTOCOLS)
+                    result["full_sample_ms"] = max(0, elapsed_ms - sum(
+                        measurement["elapsed_ms"] for measurement in direct.values()
+                    ))
+                    pairs.append(result)
+                print(json.dumps(result), flush=True)
             elif egress_tcp:
                 outcome, egress = probe_egress(worker, variant, address, mark, xray)
             else:
                 outcome = worker._check_proxy(variant, mark=mark, xray_bin=xray)
             if outcome is None:
                 continue
-            if group == "control":
-                control_attempted = True
+            if paired_tcp:
+                pair_counts[group] += 1
             else:
                 limits[variant.backend] -= 1
             endpoints.add(endpoint)
@@ -218,16 +284,23 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=Fal
             stage = traffic._known(saved["stage"], traffic.FAILURE_STAGES)
             phase = traffic._known(saved["probe_phase"], traffic.PROBE_PHASES)
             kind = traffic._known(saved["probe_kind"], traffic.PROBE_KINDS)
-            verdict = traffic._known(saved["verdict"], traffic.FAILURE_VERDICTS | {"OK", "SLOW"})
+            verdict = traffic._known(saved["verdict"], KNOWN_VERDICTS)
             if timing := saved.get("tls_wait"):
                 print(json.dumps({"backend": variant.backend, "tls_wait": timing}))
             if egress is not None and not paired_tcp:
                 print(json.dumps({"backend": variant.backend, "egress_tcp": egress}))
             summary[variant.backend, verdict, stage, phase, kind] += 1
-            if not any(limits.values()) and (not paired_tcp or control_attempted):
+            if not paired_tcp and not any(limits.values()):
                 break
-    if paired_tcp and not control_attempted:
+            if paired_tcp and all(pair_counts[g] >= limit for g, limit in pair_limits.items()):
+                break
+    if paired_tcp and not pair_counts["control"]:
         print("CONTROL=NOT_RUN no_recent_distinct_healthy_xray_tcp")
+    if tcp_matrix:
+        for group in pair_limits:
+            print(json.dumps({"matrix_group": group, **matrix_summary(
+                [row for row in pairs if row["group"] == group],
+            )}))
     if not summary:
         print("SAMPLE=NOT_RUN no_eligible_recent_timeouts")
         return
@@ -242,11 +315,14 @@ def main():
     parser.add_argument("--tls-only", action="store_true")
     parser.add_argument("--egress-tcp", action="store_true")
     parser.add_argument("--paired-tcp", action="store_true")
+    parser.add_argument("--tcp-matrix", action="store_true")
     args = parser.parse_args()
     if args.egress_tcp and args.sample is None:
         parser.error("--egress-tcp requires --sample")
     if args.paired_tcp and not (args.sample and args.egress_tcp and args.tls_only):
         parser.error("--paired-tcp requires --sample, --egress-tcp and --tls-only")
+    if args.tcp_matrix and not args.paired_tcp:
+        parser.error("--tcp-matrix requires --paired-tcp")
     paths = Paths.from_env()
     cfg, _ = config.load(paths.config_file)
     store = PoolStore(paths, strict_reads=True)
@@ -259,7 +335,7 @@ def main():
         if paths.root != Path("/") or not args.sample.is_dir():
             parser.error("sample requires the actual gateway and a private scratch directory")
         sample(cfg, paths, store, rows, args.sample, egress_tcp=args.egress_tcp,
-               paired_tcp=args.paired_tcp)
+               paired_tcp=args.paired_tcp, tcp_matrix=args.tcp_matrix)
 
 
 if __name__ == "__main__":

@@ -300,3 +300,38 @@ def test_freepool_sample_limits_pairs_and_uses_a_distinct_control(monkeypatch, t
     output = capsys.readouterr().out
     assert output.count('"group": "timeout"') == 2 and output.count('"group": "control"') == 1
     assert all(address not in output for address in have)
+
+
+def test_matrix_summary_counts_missed_successes_and_includes_tcp_overhead():
+    def pair(before, after, full_result, full_ms):
+        return {
+            "direct_tcp": {
+                "before": {"state": before, "elapsed_ms": 4000 if before == "timeout" else 25},
+                "after": {"state": after, "elapsed_ms": 25},
+            },
+            "result": full_result, "full_sample_ms": full_ms,
+        }
+
+    rows = [
+        pair("timeout", "connected", "SLOW", 11000),
+        pair("timeout", "timeout", "TIMEOUT", 15000),
+        pair("connected", "connected", "TIMEOUT", 15000),
+        pair("connected", "connected", "OK", 500),
+        pair("local_error", "connected", "OK", 500),
+        pair("connected", "connected", "UNTESTED", 100),
+    ]
+    assert freepool.matrix_summary(rows) == {
+        "pairs": 6, "tcp_timeout_full_success": 1, "tcp_timeout_full_failure": 1,
+        "no_tcp_timeout_full_success": 1, "no_tcp_timeout_full_failure": 1,
+        "inconclusive": 2, "direct_changed": 2, "observed_full_ms": 41500,
+        "modeled_total_ms": 23550, "modeled_saving_ms": 17950,
+    }
+    assert freepool.matrix_summary(rows[2:4])["modeled_saving_ms"] == -50
+
+
+def test_matrix_samples_recent_records_across_protocols():
+    vless1, vless2, ss = (
+        (SimpleNamespace(protocol=protocol), {}, stamp)
+        for protocol, stamp in (("vless", 5), ("vless", 4), ("shadowsocks", 3))
+    )
+    assert list(freepool.by_protocol(iter([vless1, vless2, ss]))) == [vless1, ss, vless2]
