@@ -44,7 +44,7 @@ def _client_route(client, gateway, before, after):
                                  "tproxy-in", "", (str(peer), 443))
 
 
-def analyze(client, gateway, journal, before, after):
+def analyze(client, gateway, journal, before, after, *, include_role=False):
     route_evidence.deltas(before, after)
     http, size, curl_rc = (client.get(field) for field in ("http", "bytes", "curl_rc"))
     if (type(http) is not int or not 0 <= http <= 599 or type(size) is not int
@@ -60,7 +60,9 @@ def analyze(client, gateway, journal, before, after):
     except ValueError:
         result["accepted_route"] = {"state": "client_route_unconfirmed", "reason": "invalid_socket"}
     else:
-        result["accepted_route"] = vpn_access.match(connection, journal, before, after)
+        result["accepted_route"] = vpn_access.match(
+            connection, journal, before, after, include_role=include_role,
+        )
     return result
 
 
@@ -76,8 +78,11 @@ def _read(path, limit):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gateway", required=True, help="LAN IPv4 of the observed gateway")
-    parser.add_argument("--require-vpn", action="store_true",
-                        help="require complete HTTPS and an attributed VPN route")
+    required = parser.add_mutually_exclusive_group()
+    required.add_argument("--require-vpn", action="store_true",
+                          help="require complete HTTPS and an attributed VPN route")
+    required.add_argument("--require-path", choices=("pool", "subscription"),
+                          help="require complete HTTPS and the selected XGW route")
     for name in ("client", "before", "after", "journal"):
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
@@ -88,7 +93,8 @@ def main():
         journal = [json.loads(line) for line in _read(args.journal, MAX_JOURNAL_BYTES).splitlines()]
         if not isinstance(client, dict) or not all(isinstance(row, dict) for row in journal):
             raise ValueError("evidence_schema")
-        result = analyze(client, args.gateway, journal, before, after)
+        result = analyze(client, args.gateway, journal, before, after,
+                         include_role=args.require_path is not None)
     except route_evidence.EvidenceError as exc:
         result = {"state": "inconclusive", "reason": str(exc), **exc.details()}
     except (OSError, ValueError, TypeError, AttributeError, OverflowError, KeyError,
@@ -97,10 +103,13 @@ def main():
     print(json.dumps(result, sort_keys=True))
     if result.get("state") == "inconclusive":
         return 2
-    if args.require_vpn:
+    if args.require_vpn or args.require_path:
         route = result["accepted_route"]
-        if not (result["https_complete"] and route["state"] == "observed"
-                and route.get("group") in ("xray", "sing-box")):
+        if not result["https_complete"] or route["state"] != "observed":
+            return 2
+        if args.require_vpn and route.get("group") not in ("xray", "sing-box"):
+            return 2
+        if args.require_path and route.get("outbound_role") != args.require_path:
             return 2
     return 0
 

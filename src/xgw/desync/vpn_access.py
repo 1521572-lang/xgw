@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from json import loads
 
+from ..generator.builder import POOL_PREFIX
 from ..net import cmd
 from ..xraycore.access import destination, endpoint, journal_identity, parse_accepted
 from .route_evidence import GROUPS
@@ -32,7 +33,7 @@ def _journal_rows(epoch, start, end):
     return [loads(line) for line in raw.splitlines() if line]
 
 
-def match(connection, journal, before, after):
+def match(connection, journal, before, after, *, include_role=False):
     if connection.source is None:
         return {"state": "no_connect_socket"}
     first, last = (round(row["unix"] * MICROSECONDS) for row in (before, after))
@@ -75,8 +76,17 @@ def match(connection, journal, before, after):
     group = before["tags"].get(tag, {}).get("group")
     if group not in GROUPS:
         group = {"direct": "direct", "block": "blocked"}.get(tag, "other")
-    return {"state": "observed", "group": group,
-            "matches_pinned_outbound": tag == connection.pinned if connection.pinned else None}
+    result = {"state": "observed", "group": group,
+              "matches_pinned_outbound": tag == connection.pinned if connection.pinned else None}
+    if include_role:
+        role = "other"
+        if group in ("xray", "sing-box") and tag in before["tags"] and tag in after["tags"]:
+            if tag.startswith(POOL_PREFIX):
+                role = "pool"
+            elif tag.startswith(("proxy-", "spare-")):
+                role = "subscription"
+        result["outbound_role"] = role
+    return result
 
 
 def routes(connections, before, after):

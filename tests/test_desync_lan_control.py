@@ -18,10 +18,10 @@ BEFORE = {"unix": 100.0, "monotonic_ns": 10**9, "xray_epoch": f"{BOOT}:41:1",
 AFTER = BEFORE | {"unix": 102.0, "monotonic_ns": 3 * 10**9}
 
 
-def log_entry(target, *, source="192.168.100.6:16000", inbound="tproxy-in"):
+def log_entry(target, *, source="192.168.100.6:16000", inbound="tproxy-in", tag=TAG):
     return {"_SYSTEMD_UNIT": "xgw-xray.service", "_BOOT_ID": BOOT, "_PID": "41",
             "__REALTIME_TIMESTAMP": "101000000",
-            "MESSAGE": f"from {source} accepted tcp:{target} [{inbound} -> {TAG}]"}
+            "MESSAGE": f"from {source} accepted tcp:{target} [{inbound} -> {tag}]"}
 
 
 @pytest.mark.parametrize("target", ["www.cloudflare.com:443", "1.1.1.1:443"])
@@ -97,7 +97,7 @@ def test_require_vpn_checks_https_and_route_without_changing_default(
     result = {"https_complete": complete, "accepted_route": route}
     monkeypatch.setattr(lan_control, "_read", lambda path, limit: b"{}\n")
     monkeypatch.setattr(lan_control.route_evidence, "_read_snapshot", lambda path: {})
-    monkeypatch.setattr(lan_control, "analyze", lambda *args: result)
+    monkeypatch.setattr(lan_control, "analyze", lambda *args, **kwargs: result)
 
     monkeypatch.setattr(sys, "argv", [*argv, "--require-vpn"])
     assert lan_control.main() == exit_code
@@ -105,3 +105,37 @@ def test_require_vpn_checks_https_and_route_without_changing_default(
     monkeypatch.setattr(sys, "argv", argv)
     assert lan_control.main() == 0
     assert json.loads(capsys.readouterr().out) == result
+
+
+@pytest.mark.parametrize(("tag", "group", "role", "complete", "registered", "accepted"), [
+    ("pool-de-aaab", "xray", "pool", True, True, True),
+    ("pool-de-aaab", "sing-box", "pool", True, True, True),
+    ("spare-de-aaab", "sing-box", "subscription", True, True, True),
+    (TAG, "xray", "subscription", True, True, True),
+    ("pool-de-aaab", "xray", "other", True, False, False),
+    ("pool-de-aaab", "xray", "pool", False, True, False),
+])
+def test_require_path_checks_journal_and_applied_tags(
+    monkeypatch, capsys, tag, group, role, complete, registered, accepted,
+):
+    tags = {tag: {"group": group, "uplink": 0, "downlink": 0}} if registered else {}
+    snapshots = {"before": BEFORE | {"tags": tags}, "after": AFTER | {"tags": tags}}
+    records = {
+        "client": CLIENT | {"curl_rc": 0 if complete else 28},
+        "journal": log_entry("www.cloudflare.com:443", tag=tag),
+    }
+    monkeypatch.setattr(lan_control, "_read",
+                        lambda path, limit: json.dumps(records[path.name]).encode())
+    monkeypatch.setattr(lan_control.route_evidence, "_read_snapshot",
+                        lambda path: snapshots[path.name])
+    argv = ["lan_control", "--gateway", GATEWAY, "client", "before", "after", "journal"]
+    for expected in ("pool", "subscription"):
+        monkeypatch.setattr(sys, "argv", [*argv, "--require-path", expected])
+        assert lan_control.main() == (0 if accepted and expected == role else 2)
+        raw = capsys.readouterr().out
+        assert json.loads(raw)["accepted_route"]["outbound_role"] == role
+        assert tag not in raw and CLIENT["local_ip"] not in raw
+
+    monkeypatch.setattr(sys, "argv", argv)
+    assert lan_control.main() == 0
+    assert "outbound_role" not in json.loads(capsys.readouterr().out)["accepted_route"]
