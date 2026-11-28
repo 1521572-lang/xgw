@@ -309,7 +309,8 @@ def candidate_report(
     totals: Counter[Admission] = Counter()
     groups: Counter[tuple[str, Admission, str]] = Counter()
     failures: Counter[tuple] = Counter()
-    checked = schema_records = 0
+    checked: Counter[str] = Counter()
+    schema_records: Counter[str] = Counter()
     timeouts: Counter[tuple[str, str, str]] = Counter()
     withdrawn = {source: len(store.withdrawn(source)) for source in cfg.free_pool.providers}
     seen: set[str] = set()
@@ -326,10 +327,11 @@ def candidate_report(
                 timestamp = record.get("checked_at")
                 when = 0.0 if isinstance(timestamp, bool) else evidence_time(timestamp)
                 if checked_since <= when <= now:
-                    checked += 1
+                    backend = variant.backend
+                    checked[backend] += 1
                     schema = record.get("check_phase_schema")
                     if type(schema) is int and schema == CHECK_PHASE_SCHEMA:
-                        schema_records += 1
+                        schema_records[backend] += 1
                     if record.get("verdict") == "TIMEOUT":
                         stage = _known(record.get("stage"), FAILURE_STAGES)
                         phase = _known(record.get("probe_phase"), PROBE_PHASES)
@@ -364,9 +366,27 @@ def candidate_report(
             for key, count in sorted(failures.items())
         ]
     if checked_since is not None:
+        timeout_counts: Counter[str] = Counter()
+        known_phases: Counter[str] = Counter()
+        for (backend, _, phase), count in timeouts.items():
+            timeout_counts[backend] += count
+            if phase != "unknown":
+                known_phases[backend] += count
         report["check_window"] = {
-            "since": checked_since, "checked": checked, "timeouts": sum(timeouts.values()),
-            "check_phase_schema": CHECK_PHASE_SCHEMA, "schema_records": schema_records,
+            "since": checked_since, "checked": sum(checked.values()),
+            "timeouts": sum(timeout_counts.values()),
+            "check_phase_schema": CHECK_PHASE_SCHEMA,
+            "schema_records": sum(schema_records.values()),
+            "by_backend": [
+                {
+                    "backend": backend,
+                    "checked": checked[backend],
+                    "timeouts": timeout_counts[backend],
+                    "known_phase_timeouts": known_phases[backend],
+                    "schema_records": schema_records[backend],
+                }
+                for backend in sorted(checked)
+            ],
             "timeout_groups": [
                 {"backend": backend, "stage": stage, "phase": phase, "count": count}
                 for (backend, stage, phase), count in sorted(timeouts.items())
@@ -407,6 +427,11 @@ def render_candidate_report(report: dict) -> str:
         lines.append(
             f"  Записей схемы {window['check_phase_schema']} — {window['schema_records']}"
         )
+        for row in window["by_backend"]:
+            lines.append(
+                f"  {row['backend']} · таймаутов {row['timeouts']} из {row['checked']}, "
+                f"с известной фазой {row['known_phase_timeouts']}"
+            )
         for group in window["timeout_groups"]:
             lines.append(f"  {group['backend']} · {group['stage']}/{group['phase']}"
                          f" — {group['count']}")

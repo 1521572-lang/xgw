@@ -182,13 +182,21 @@ def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
     assert window == {
         "since": since, "checked": 3, "timeouts": 2, "check_phase_schema": 1,
         "schema_records": 1,
+        "by_backend": [
+            {"backend": "sing-box", "checked": 1, "timeouts": 1, "known_phase_timeouts": 0,
+             "schema_records": 0},
+            {"backend": "xray", "checked": 2, "timeouts": 1, "known_phase_timeouts": 1,
+             "schema_records": 1},
+        ],
         "timeout_groups": [
             {"backend": "sing-box", "stage": "download", "phase": "unknown", "count": 1},
             {"backend": "xray", "stage": "download", "phase": "tls", "count": 1},
         ],
     }
     assert cli.main(command) == 0
-    assert "таймаутов 2" in capsys.readouterr().out
+    rendered = capsys.readouterr().out
+    assert "таймаутов 2" in rendered
+    assert "xray · таймаутов 1 из 2" in rendered
 
     cfg, _ = config.load(paths.config_file)
     cfg.free_pool.mode = "off"
@@ -198,6 +206,10 @@ def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
     assert traffic.candidate_report(cfg, paths, now, checked_since=now)["check_window"] == {
         "since": now, "checked": 1, "timeouts": 0, "timeout_groups": [],
         "check_phase_schema": 1, "schema_records": 0,
+        "by_backend": [
+            {"backend": "xray", "checked": 1, "timeouts": 0, "known_phase_timeouts": 0,
+             "schema_records": 0},
+        ],
     }
     assert {file: file.read_bytes() for file in store.dir.rglob("*.json")} == before
 
