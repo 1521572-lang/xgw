@@ -170,6 +170,33 @@ def load_inventory(paths: Paths) -> list[dict]:
     return [item for item in servers if isinstance(item, dict)] if isinstance(servers, list) else []
 
 
+def singbox_inventory_counts(cfg: config.Config, paths: Paths) -> dict | None:
+    """Summarize saved subscription capabilities without probing or exposing entries."""
+    loaded = read_json(inventory_file(paths)) or {}
+    servers = loaded.get("servers")
+    if not isinstance(servers, list):
+        return None
+    counts = dict.fromkeys(("xray", "singbox", "dual", "disabled", "pinned_xray", "filtered"), 0)
+    for node in servers:
+        if not isinstance(node, dict):
+            continue
+        kind, fingerprint = node.get("core"), node.get("fingerprint")
+        if not isinstance(fingerprint, str):
+            continue
+        if kind == "xray":
+            counts["xray"] += 1
+        elif kind in ("singbox", "dual"):
+            if fingerprint in cfg.managed.disabled or fingerprint in cfg.managed.removed:
+                counts["disabled"] += 1
+            elif cfg.managed.core.get(fingerprint) == "xray":
+                counts["pinned_xray"] += 1
+            elif node.get("skip"):
+                counts["filtered"] += 1
+            else:
+                counts[kind] += 1
+    return counts
+
+
 # История выдачи отпечатков (model.split_variants): отпечаток → {сводка полей варианта →
 # [выданный отпечаток, когда виден]}. Записи старше FINGERPRINTS_KEEP забываются. Ни адресов,
 # ни ключей в ней нет — только хеши.

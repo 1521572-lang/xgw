@@ -115,7 +115,7 @@ def test_preview_cli_plans_a_rotation_without_writing(gateway, monkeypatch, caps
     assert status == 0
     output = json.loads(capsys.readouterr().out)
     assert output == {"active": "legacy", "candidate": "blue", "ready": True, "reason": None,
-                      "bridge_ports": 1}
+                      "bridge_ports": 1, "configured_bridge_ports": 1, "runtime_checked": True}
     assert not w.api.calls and w.alive == {p.LEGACY}
     assert w.paths.xray_config_file.read_bytes() == original
     assert not w.paths.lock_file.exists() and not p.state_path(w.paths).exists()
@@ -141,6 +141,7 @@ def test_preview_reports_blockers_without_reaping(gateway, monkeypatch, reason):
         xray = copy.deepcopy(w.xray)
         xray["outbounds"][0]["tag"] = "spare-only"
         atomic_write_json(w.paths.xray_config_file, xray)
+        monkeypatch.setattr(p, "generation_run", lambda *_: pytest.fail("runtime was checked"))
     elif reason == "bridge_config_mismatch":
         xray = copy.deepcopy(w.xray)
         xray["outbounds"][0]["settings"]["servers"][0]["port"] = 22002
@@ -157,7 +158,61 @@ def test_preview_reports_blockers_without_reaping(gateway, monkeypatch, reason):
     monkeypatch.setattr(p, "reap", lambda *_: pytest.fail("preview called reap"))
     result = g.preview(w.core)
     assert not result["ready"] and result["reason"] == reason
+    assert not result["runtime_checked"]
+    if reason == "no_active_bridge":
+        assert result["configured_bridge_ports"] == result["bridge_ports"] == 1
     assert not w.api.calls
+
+
+def test_preview_cli_reports_only_inventory_counts_when_no_bridge_is_routed(
+    gateway, monkeypatch, capsys,
+):
+    w = gateway
+    assert cli.engine.singbox_inventory_counts(w.core.cfg, w.paths) is None
+    w.core.cfg.managed.disabled = ["hidden"]
+    w.core.cfg.managed.core = {"pinned": "xray"}
+    inventory = [
+        {"core": "xray", "fingerprint": "one", "name": "private"},
+        {"core": "dual", "fingerprint": "both"},
+        {"core": "singbox", "fingerprint": "two"},
+        {"core": "singbox", "fingerprint": "hidden"},
+        {"core": "dual", "fingerprint": "pinned"},
+        {"core": "dual", "fingerprint": "filtered", "skip": "filter"},
+    ]
+    atomic_write_json(cli.engine.inventory_file(w.paths), {"servers": inventory})
+    atomic_write_json(w.paths.xray_config_file, w.xray | {"outbounds": []})
+    monkeypatch.setattr(cli.desktop, "is_root", lambda: True)
+    monkeypatch.setattr(cli.engine, "make_singbox", lambda *_: w.core)
+    assert cli._cmd_singbox(SimpleNamespace(operation="preview"), w.core.cfg, w.paths, Mock()) == 1
+    output = json.loads(capsys.readouterr().out)
+    assert output["reason"] == "no_active_bridge" and not output["runtime_checked"]
+    assert output["bridge_ports"] == 0 and output["configured_bridge_ports"] == 1
+    assert output["subscription_inventory"] == dict(xray=1, dual=1, singbox=1, disabled=1,
+                                                   pinned_xray=1, filtered=1)
+
+
+def test_manual_rotate_refuses_missing_active_bridge_before_reaping(gateway, monkeypatch):
+    w = gateway
+    atomic_write_json(w.paths.xray_config_file, w.xray | {"outbounds": []})
+    monkeypatch.setattr(cli.desktop, "is_root", lambda: True)
+    monkeypatch.setattr(cli.engine, "make_singbox", lambda *_: w.core)
+    monkeypatch.setattr(cli.engine, "make_applier", lambda *_: w.applier)
+    monkeypatch.setattr(cli, "_require_xray", lambda *_: Path("xray"))
+    monkeypatch.setattr(p, "reap", lambda *_: pytest.fail("blocked rotation called reap"))
+    assert cli._cmd_singbox(SimpleNamespace(operation="rotate"), w.core.cfg, w.paths, Mock()) == 1
+    assert not w.api.calls and not p.state_path(w.paths).exists() and w.alive == {p.LEGACY}
+
+
+@pytest.mark.parametrize("changed", ["xray", "sing-box"])
+def test_manual_rotate_rejects_a_stale_config_snapshot(gateway, changed):
+    w = gateway
+    if changed == "xray":
+        atomic_write_json(w.paths.xray_config_file, w.xray | {"log": {"loglevel": "warning"}})
+    else:
+        atomic_write_json(w.paths.singbox_config_file, w.old | {"log": {"level": "error"}})
+    with pytest.raises(ValueError, match="изменился до ручной смены поколения"):
+        g.prepare(w.core, w.old, w.xray, require_active_bridge=True)
+    assert not w.api.calls and not p.state_path(w.paths).exists() and w.alive == {p.LEGACY}
 
 
 def test_preview_does_not_accept_a_changed_snapshot(gateway, monkeypatch):

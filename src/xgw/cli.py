@@ -399,7 +399,11 @@ def _cmd_singbox(args, cfg, paths, logger):
             result = generations.preview(engine.make_singbox(cfg, paths))
         except (ValueError, OSError, LookupError, TypeError, AttributeError, cmd.CommandError):
             result = {"active": None, "candidate": None, "ready": False,
-                      "reason": "state_unavailable", "bridge_ports": 0}
+                      "reason": "state_unavailable", "bridge_ports": 0,
+                      "configured_bridge_ports": None, "runtime_checked": False}
+        if result["reason"] == "no_active_bridge":
+            result["core_mode"] = cfg.core.mode
+            result["subscription_inventory"] = engine.singbox_inventory_counts(cfg, paths)
         print(json.dumps(result, ensure_ascii=False))
         return 0 if result["ready"] else 1
     core = engine.make_singbox(cfg, paths)
@@ -423,7 +427,7 @@ def _cmd_singbox(args, cfg, paths, logger):
         routed = engine.read_json(paths.xray_config_file)
         if current is None or routed is None:
             return _fail("нет рабочего конфига для смены поколения")
-        prepared = generations.prepare(core, current, routed)
+        prepared = generations.prepare(core, current, routed, require_active_bridge=True)
         outcome = generations.finish(core, applier, prepared)
         if outcome.mode == "api":
             _restore_pin(paths, applier.api, logger)
@@ -432,7 +436,7 @@ def _cmd_singbox(args, cfg, paths, logger):
         return _fail(outcome.detail)
     except (ValueError, OSError, cmd.CommandError, XrayServiceError) as exc:
         logger.warning("смена поколения sing-box не выполнена: %s", exc)
-        return _fail("поколение не переключено; прочитайте xgw singbox status и приватный журнал")
+        return _fail("поколение не переключено; прочитайте xgw singbox preview и приватный журнал")
 
 
 def _cmd_generate(args, cfg: config.Config, paths: Paths, logger) -> int:

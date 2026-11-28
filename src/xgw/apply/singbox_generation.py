@@ -229,7 +229,7 @@ def preview(core) -> dict:
     active = state["active"]
     slot = next(slot for slot in processes.SLOTS if slot != active)
     result = {"active": active, "candidate": slot, "ready": False, "reason": None,
-              "bridge_ports": 0}
+              "bridge_ports": 0, "configured_bridge_ports": None, "runtime_checked": False}
     if core.cfg.zapret2.mode == "standalone":
         return result | {"reason": "standalone"}
     if paths.api_dirty_file.exists():
@@ -247,10 +247,12 @@ def preview(core) -> dict:
         if _has_wireguard(old):
             return result | {"reason": "wireguard"}
         ports = processes.xray_ports(xray)
+        configured = processes.ports(old)
         result["bridge_ports"] = len(ports)
+        result["configured_bridge_ports"] = len(configured)
         if not _carries_traffic(xray):
             return result | {"reason": "no_active_bridge"}
-        if not ports.issubset(processes.ports(old)):
+        if not ports.issubset(configured):
             return result | {"reason": "bridge_config_mismatch"}
         _, routed = remap(core, old, xray, old)
         if diff_configs(xray, routed).restart_reasons:
@@ -270,7 +272,7 @@ def preview(core) -> dict:
             return result | {"reason": "state_changed"}
     except (OSError, ValueError, LookupError, TypeError, AttributeError):
         return result | {"reason": "plan_unavailable"}
-    return result | {"ready": True}
+    return result | {"ready": True, "runtime_checked": True}
 
 
 def bridge_check(core, config, routed, rank=None, usable=None):
@@ -332,22 +334,32 @@ def bridge_check(core, config, routed, rank=None, usable=None):
                               + (f": {outcomes}" if outcomes else ""))
 
 
-def prepare(core, config, xray, rank=None, usable=None):
+def prepare(core, config, xray, rank=None, usable=None, *, require_active_bridge=False):
     """Никаких API-записей Xray. Кандидат не получает пользовательский трафик. rank и usable —
     порядок и запасной набор серверов для проверки мостов (bridge_check)."""
     with file_lock(core.paths.lock_file):
+        previous_xray = None
+        if require_active_bridge:
+            previous_xray = json.loads(core.paths.xray_config_file.read_text(encoding="utf-8"))
+            if previous_xray != xray:
+                raise ValueError("применённый конфиг Xray изменился до ручной смены поколения")
+            if not _carries_traffic(previous_xray):
+                raise ValueError("нет активного моста в применённом конфиге Xray")
         state = processes.reap(core)
         if state["pending"] or state["draining"] or core.paths.api_dirty_file.exists():
             raise ValueError("предыдущее поколение ещё завершается или API требует восстановления")
         old = core.read()
         if old is None:
             raise ValueError("нет исходного поколения sing-box")
+        if require_active_bridge and old != config:
+            raise ValueError("применённый конфиг sing-box изменился до ручной смены поколения")
         # Параллельные WireGuard peers с тем же ключом могут перетянуть endpoint друг у друга.
         # Отказ до старта: даже проверка кандидата не должна мешать текущему туннелю.
         if _has_wireguard(old) or _has_wireguard(config):
             raise ValueError(
                 "параллельная смена WireGuard не поддерживается; прежний туннель сохранён")
-        previous_xray = json.loads(core.paths.xray_config_file.read_text(encoding="utf-8"))
+        if previous_xray is None:
+            previous_xray = json.loads(core.paths.xray_config_file.read_text(encoding="utf-8"))
         candidate, routed = remap(core, config, xray, old)
         diff = diff_configs(previous_xray, routed)
         if diff.restart_reasons:
