@@ -10,7 +10,7 @@ from datetime import date
 from itertools import pairwise
 from pathlib import Path
 
-from .stats import DIARY_FIELDS, TRAFFIC_FIELDS
+from .stats import DIARY_FIELDS, ROUTE_REASONS, TRAFFIC_FIELDS
 
 MAX_BYTES = 1024 * 1024
 DAY_SECONDS = 86_400
@@ -68,17 +68,26 @@ def _accumulate(previous: dict, current: dict, first_day: str, totals: dict) -> 
 
 def summarize(rows: list[dict]) -> dict:
     elapsed, routing, totals = [], Counter(), {}
+    reasons, last_state = Counter(), None
+    transitions = {"ready_to_not_ready": 0, "not_ready_to_ready": 0}
     good, last = 0, None
     first_day = ""
     diary_issue = None
     for row in rows:
-        seconds, state = row["elapsed_s"], row["routing"]["state"]
+        seconds, route = row["elapsed_s"], row["routing"]
+        state = route["state"]
         if not _number(seconds) or (elapsed and seconds <= elapsed[-1]):
             raise ValueError("sample_order")
         if state not in ROUTING_STATES:
             raise ValueError("invalid_routing_state")
+        transition = f"{last_state}_to_{state}"
+        if elapsed and seconds - elapsed[-1] <= MAX_GAP and transition in transitions:
+            transitions[transition] += 1
+        last_state = state
         elapsed.append(seconds)
         routing[state] += 1
+        reason = route.get("reason")
+        reasons[reason if reason in ROUTE_REASONS else "unspecified"] += 1
         if row["snapshot"] is None:
             continue
         observed, days = _snapshot(row["snapshot"])
@@ -129,7 +138,8 @@ def summarize(rows: list[dict]) -> dict:
         }
     return {"schema": 1, "samples": len(rows), "missing_snapshots": missing,
             "start_elapsed_s": elapsed[0], "end_elapsed_s": elapsed[-1], "max_gap_s": gap,
-            "routing_states": dict(routing), "coverage": "incomplete" if issues else "complete",
+            "routing_states": dict(routing), "routing_reasons": dict(reasons),
+            "routing_transitions": transitions, "coverage": "incomplete" if issues else "complete",
             "issues": issues, "diary": diary}
 
 

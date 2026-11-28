@@ -24,9 +24,12 @@ import math
 import sqlite3
 import time
 from collections.abc import Callable
+from contextlib import closing
 
 from ..config import Config
 from ..net import lan
+from ..paths import Paths
+from ..store import Store
 from ..usage import size
 from ..watch.speed import mbps_text
 from .traffic import pool_active
@@ -47,6 +50,10 @@ DIARY_FIELDS = (
 )
 TRAFFIC_FIELDS = ("pool_up", "pool_down", "sub_up", "sub_down")
 STATUS_MAX_AGE = 180.0
+ROUTE_REASONS = (
+    "ready", "status_unavailable", "status_stale", "pool_status_unavailable", "pool_off",
+    "traffic_unassigned", "capture_unready", "xray_unready", "no_live_exit",
+)
 
 
 def day_of(ts: float) -> str:
@@ -168,6 +175,19 @@ def snapshot(store, days: int, *, clock: Callable[[], float] = time.time) -> dic
             for row in rows
         ],
     }
+
+
+def read_snapshot(paths: Paths, days: int) -> dict:
+    with closing(Store(paths.db_file, read_only=True)) as store, store.conn:
+        store.conn.execute("BEGIN")
+        return snapshot(store, days)
+
+
+def read_status(paths: Paths) -> object:
+    try:
+        return json.loads(paths.status_file.read_bytes())
+    except (OSError, ValueError):
+        return None
 
 
 def _transport_problem(status: dict) -> str | None:

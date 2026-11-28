@@ -60,6 +60,7 @@ src/xgw/fetch.py
 src/xgw/freepool/__init__.py
 src/xgw/freepool/agent.py
 src/xgw/freepool/backend.py
+src/xgw/freepool/diary_collect.py
 src/xgw/freepool/diary_window.py
 src/xgw/freepool/models.py
 src/xgw/freepool/pool.py

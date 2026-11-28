@@ -1336,7 +1336,7 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         if args.pilot:
             from .freepool import stats as poolstats
 
-            live = _read_pool_live_status(paths)
+            live = poolstats.read_status(paths)
             report["pilot"] = poolstats.pilot_readiness(cfg, live, time.time(), report["eligible"])
         if args.json:
             print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -1429,24 +1429,15 @@ def _cmd_pool_rollback_check(config_path: Path, as_json: bool) -> int:
     return 2 if blockers else 0
 
 
-def _read_pool_live_status(paths: Paths) -> object:
-    try:
-        return json.loads(paths.status_file.read_bytes())
-    except (OSError, ValueError):
-        return None
-
-
 def _cmd_pool_stats_json(paths: Paths, days: int, *, readiness: bool = False) -> int:
     from .freepool import stats as poolstats
 
     try:
-        with contextlib.closing(Store(paths.db_file, read_only=True)) as store, store.conn:
-            store.conn.execute("BEGIN")
-            snapshot = poolstats.snapshot(store, days)
+        snapshot = poolstats.read_snapshot(paths, days)
     except (OSError, sqlite3.Error) as exc:
         return _fail(f"дневник пула не прочитан: {exc}")
     if readiness:
-        snapshot_status = _read_pool_live_status(paths)
+        snapshot_status = poolstats.read_status(paths)
         snapshot["readiness"] = poolstats.readiness(snapshot_status, time.time())
     print(json.dumps(snapshot, allow_nan=False))
     return 0

@@ -62,6 +62,16 @@ def test_reports_missing_stale_and_time_gaps_independently():
     assert report["diary"] is not None
 
 
+def test_route_transition_requires_adjacent_fresh_samples():
+    rows = [
+        sample(0, {}), sample(900, {}, previous={}, state="status_stale"),
+        sample(1800, {}, previous={}, state="not_ready"), sample(2900, {}, previous={}),
+    ]
+    report = diary_window.summarize(rows)
+    assert report["routing_reasons"] == {"unspecified": 4}
+    assert report["routing_transitions"] == {"ready_to_not_ready": 0, "not_ready_to_ready": 0}
+
+
 @pytest.mark.parametrize(("second", "issue"), [
     (sample(900, {}, previous={}, shift=120), "clock_changed"),
     (sample(900, {}), "days_unaligned"),
