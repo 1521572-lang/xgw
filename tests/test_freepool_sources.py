@@ -90,6 +90,15 @@ def test_catalog_lease_follows_each_variant_when_an_update_is_incomplete(
     assert [row["name"] for row in snap["variants"]] == ["fixture B"]
     assert [row["last_seen"] for row in snap["carried_variants"]] == [now]
     assert store.variants("igareck") == [visible, old]
+    clock = [end - 1]
+    worker = pool.FreePool(cfg, paths, clock=lambda: clock[0])
+    assert set(v.variant_id for v in worker.next_checks(None)) == {
+        old.variant_id, visible.variant_id,
+    }
+    clock[0] = end
+    assert worker.next_checks(None) == [visible]
+    assert worker.next_checks(1, requested=old.variant_id) == [old]
+
     store.save_candidates({variant.variant_id: {
         "checked_at": end - 1, "verdict": "OK", "egress_country": "DE", "provider": "igareck",
     } for variant in (old, visible)})
@@ -110,6 +119,49 @@ def test_catalog_lease_follows_each_variant_when_an_update_is_incomplete(
         ProviderResult("igareck", status, [old, visible], end + 2, complete, authoritative),
     )
     assert traffic.candidate_report(cfg, paths, end + 2)["eligible"] == 2
+    store.save_candidates({})
+    clock[0] = end + 2
+    assert {v.variant_id for v in worker.next_checks(None)} == {old.variant_id, visible.variant_id}
+
+
+def test_list_scheduler_skips_expired_exploration_and_probes_priority_variants(
+    tmp_path, monkeypatch,
+):
+    cfg = Config()
+    cfg.free_pool.mode = "observe"
+    cfg.free_pool.region = "EU"
+    cfg.free_pool.providers = ["igareck"]
+    cfg.free_pool.list_checks_per_step = 8
+    now = 1_800_000_000.0
+    paths = Paths(tmp_path)
+    worker = pool.FreePool(cfg, paths, clock=lambda: now)
+    first = Variant("igareck", Backend.XRAY, "vless", "", "192.0.2.10", 443, "tcp", "", "DE")
+    urgent, member, requested, recovering, ignored = variants = [
+        replace(first, port=port) for port in range(443, 448)
+    ]
+    result = ProviderResult("igareck", Status.SUCCESS, variants, now - SOURCE_LEASE)
+    assert worker.store.commit(result)
+    worker.members = frozenset({urgent.variant_id[:8], member.variant_id[:8]})
+    worker.urgent = frozenset({urgent.variant_id[:8]})
+    worker.store.save_candidates({recovering.variant_id: {
+        "checked_at": now - 60, "verdict": "TIMEOUT",
+        "recovery": {"failures": 1, "until": now, "country": "DE"},
+    }})
+    assert actions.request_pool_test(paths, cfg, requested.variant_id).ok
+    assert worker.next_checks(None, requested=requested.variant_id) == variants[:-1]
+
+    seen = []
+
+    def check(variant, **_kwargs):
+        seen.append(variant)
+        return pool.probing.Outcome("TIMEOUT")
+
+    monkeypatch.setattr(worker, "refresh_backend", lambda: "fixture")
+    monkeypatch.setattr(worker, "_check_proxy", check)
+    assert worker.check_some(mark=None, xray_bin=None) == 4
+    assert seen == variants[:-1]
+    assert worker.store.test_request() is None
+    assert ignored.variant_id not in worker.store.candidates()
 
 
 def test_withdrawal_requires_two_distinct_complete_catalogs(tmp_path):

@@ -24,7 +24,7 @@ import math
 import random
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -354,11 +354,14 @@ class FreePool:
 
     # --- кандидаты и проверки -------------------------------------------------------------
 
-    def variants(self) -> list[Variant]:
-        found: list[Variant] = []
+    def _catalog(self, now: float) -> Iterator[tuple[Variant, bool]]:
         for provider in self.cfg.free_pool.providers:
-            found.extend(self.store.variants(provider))
-        return [variant for variant in found if variant.access == Access.FREE]
+            for variant, fresh in self.store.catalog(provider, now):
+                if variant.access == Access.FREE:
+                    yield variant, fresh
+
+    def variants(self) -> list[Variant]:
+        return [variant for variant, _fresh in self._catalog(self.clock())]
 
     def wanted_regions(self) -> list[str]:
         return trafficking.wanted_regions(self.cfg)
@@ -393,15 +396,16 @@ class FreePool:
         Для действующего участника сохраняется минимальный промежуток URGENT_GAP.
         Сервер SSTP, у которого проверяли только адрес (REACHABLE, без бэкенда), туннелем
         проверяется сразу, а не через 6 часов. При поиске новых серверов из списков GitHub
-        в каждой группе подсказок региона сначала идут разные IPv4:порт Xray/TCP,
-        затем повторные варианты тех же адресов. Отключение нужно для сравнения очередей."""
+        учитывается срок каждой строки на начало планирования. В каждой группе подсказок региона
+        сначала идут разные IPv4:порт Xray/TCP, затем повторные варианты тех же адресов.
+        Отключение перестановки нужно для сравнения очередей."""
         now = self.clock()
         state = self.store.candidates()
         members, urgent_ids = self.members, self.urgent
         wanted = self.wanted_regions()
         ready: list[tuple[tuple, Variant]] = []
         request_present = False
-        for variant in self.variants():
+        for variant, fresh in self._catalog(now):
             if variant.credentials_expired(now):
                 continue
             key = variant.variant_id
@@ -429,6 +433,8 @@ class FreePool:
             country, _ = trafficking.egress_evidence(self.cfg, record, checked)
             good = matches and record.get("verdict") in ("OK", "SLOW") and self._in_region(country)
             tier = 0 if urgent else 1 if member else 2 if selected else 3 if good or recovery else 4
+            if tier == 4 and not fresh and variant.provider in providers.LIST_PROVIDERS:
+                continue
             hint_ok = self._in_region(variant.country_hint)
             ready.append(((tier, not hint_ok, checked, variant.backend != Backend.XRAY, key),
                           variant))

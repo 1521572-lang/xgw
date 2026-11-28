@@ -576,7 +576,7 @@ def test_list_exploration_spreads_tcp_checks_without_dropping_variants(tmp_path,
     different_port = replace(first, port=8443)
     different_address = replace(first, address="192.0.2.11")
     variants = [first, sibling, different_port, different_address]
-    monkeypatch.setattr(worker, "variants", lambda: variants)
+    monkeypatch.setattr(worker, "_catalog", lambda now: [(variant, True) for variant in variants])
     monkeypatch.setattr(worker, "refresh_backend", lambda: "fixture")
     seen = []
 
@@ -614,7 +614,7 @@ def test_list_exploration_keeps_priority_and_uses_remaining_slots(tmp_path, monk
         replace(first, address="192.0.2.11", country_hint="US"),
     ]
     urgent, member, requested, recovery, explore, sibling, outside = variants
-    monkeypatch.setattr(worker, "variants", lambda: variants)
+    monkeypatch.setattr(worker, "_catalog", lambda now: [(variant, True) for variant in variants])
     worker.urgent = frozenset({urgent.variant_id})
     worker.members = frozenset({urgent.variant_id, member.variant_id})
     records = {
