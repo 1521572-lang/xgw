@@ -621,7 +621,7 @@ def test_failed_reinstall_keeps_the_working_gateway(box):
     assert "finished" in Journal(box.paths.journal_file)
 
 
-def test_reinstall_rejects_invalid_python_before_replacing_package(box, tmp_path):
+def test_reinstall_rejects_invalid_python_without_stopping_daemon(box, tmp_path):
     assert box.install() == 0
     paths = box.paths
     target = paths.lib_dir / "xgw"
@@ -645,8 +645,32 @@ def test_reinstall_rejects_invalid_python_before_replacing_package(box, tmp_path
     assert "SyntaxError" in box.text() and "qt.py" in box.text()
     assert {path: path.read_bytes() for path in installed} == installed
     assert not any((paths.lib_dir / name).exists() for name in ("xgw.new", "xgw.old"))
-    assert len(box.system.commands("systemctl", "stop", "xgw.service")) == 1
-    assert len(box.system.commands("systemctl", "start", "xgw.service")) == 1
+    assert not box.system.commands("systemctl", "stop", "xgw.service")
+    assert not box.system.commands("systemctl", "start", "xgw.service")
+    assert box.system.units["xgw.service"]["active"]
+    _gateway_works(box)
+
+
+@pytest.mark.parametrize("stop_fails", [False, True])
+def test_reinstall_compiles_before_stopping_daemon(box, stop_fails):
+    assert box.install() == 0
+    lib = box.paths.lib_dir
+    installed_qt = lib / "xgw/_desktop/vpn_ui/qt.py"
+    previous = installed_qt.read_bytes() + b"\n# previous version\n"
+    installed_qt.write_bytes(previous)
+    box.system.calls.clear()
+    if stop_fails:
+        box.system.refuse["systemctl stop xgw.service"] = "failed to stop xgw.service"
+
+    assert box.install() == int(stop_fails)
+    calls = box.system.calls
+    compile_at, = (index for index, call in enumerate(calls) if "compileall" in call)
+    stop_at = calls.index(("systemctl", "stop", "xgw.service"))
+    start_at = calls.index(("systemctl", "start", "xgw.service"))
+    assert compile_at < stop_at < start_at
+    expected = previous if stop_fails else (REPO / "vpn_ui/qt.py").read_bytes()
+    assert installed_qt.read_bytes() == expected
+    assert not any((lib / name).exists() for name in ("xgw.new", "xgw.old"))
     assert box.system.units["xgw.service"]["active"]
     _gateway_works(box)
 

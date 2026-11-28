@@ -715,9 +715,13 @@ class Installer:
         self._user(facts)
         self._xray(facts)
         self._singbox(facts)
-        # Загрузки могут быть долгими: правила и прежний демон в это время работают.
-        # Перед заменой Python-кода останавливаем только контроллер. Правила и ядра
-        # не снимаются. Новый код и конфиг больше не применяют два писателя одновременно.
+        # Копирование и проверка Python могут занять время. Контроллер
+        # останавливаем после подготовки, перед записью установленных файлов.
+        self._code(before_switch=self._prepare_code_switch)
+        self._tidy_config()
+        self._permissions()
+
+    def _prepare_code_switch(self) -> None:
         self._pause_daemon()
         packaged = self.source_root / zapret2_bundle.RELATIVE
         if packaged.exists():
@@ -726,9 +730,6 @@ class Installer:
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 raise InstallError(f"комплект zapret2 не установлен: {exc}") from exc
             self._step(f"zapret2 — {destination}")
-        self._code()
-        self._tidy_config()
-        self._permissions()
 
     def _pause_daemon(self) -> None:
         active = self.runner(["systemctl", "is-active", "xgw.service"], check=False).strip()
@@ -821,17 +822,17 @@ class Installer:
             pass
         raise InstallError(f"{name}: нужна отдельная системная учётная запись без входа")
 
-    def _code(self) -> None:
+    def _code(self, *, before_switch: Callable[[], None] | None = None) -> None:
         try:
             with file_lock(self.paths.opt / ".install-code.lock", mode=0o600):
-                self._install_code()
+                self._install_code(before_switch=before_switch)
         except LockTimeout as exc:
             raise InstallError(str(exc)) from exc
 
     def _replacing_code(self) -> bool:
         return Path(__file__).resolve().parent != (self.paths.lib_dir / "xgw").resolve()
 
-    def _install_code(self) -> None:
+    def _install_code(self, *, before_switch: Callable[[], None] | None = None) -> None:
         package = Path(__file__).resolve().parent
         target = self.paths.lib_dir / "xgw"
         if self._replacing_code():
@@ -853,7 +854,9 @@ class Installer:
                      "-s", str(staging), "-p", str(target), str(staging)],
                     timeout=120.0,
                 )
-            except (OSError, cmd.CommandError):
+                if before_switch is not None:
+                    before_switch()
+            except (OSError, InstallError, cmd.CommandError):
                 shutil.rmtree(staging, ignore_errors=True)
                 raise
             shutil.rmtree(old, ignore_errors=True)
@@ -878,6 +881,8 @@ class Installer:
             # ни были права в каталоге, откуда шла установка.
             for directory in (self.paths.lib_dir, self.paths.opt / "packaging"):
                 _lock_down(directory)
+        elif before_switch is not None:
+            before_switch()
         atomic_write_text(
             self.paths.launcher, LAUNCHER.format(lib=self.paths.lib_dir.as_posix()), mode=0o755
         )
