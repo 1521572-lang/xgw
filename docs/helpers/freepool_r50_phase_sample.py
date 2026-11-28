@@ -3,8 +3,10 @@
 import argparse
 import ast
 import errno
+import hashlib
 import ipaddress
 import json
+import re
 import subprocess
 import tempfile
 import time
@@ -27,6 +29,7 @@ from xgw.watch.scan import SCAN_CAP_BYTES, body_cap
 EGRESS_WINDOW = 72  # Core startup, bounded HTTPS probe and cleanup.
 DIRECT_TCP_TIMEOUT = 4.0
 MATRIX_LIMITS = {"timeout": 8, "control": 4}
+CATALOG_MATRIX_LIMIT = 24
 FULL_SUCCESS = frozenset({"OK", "SLOW"})
 FULL_FAILURE = traffic.FAILURE_VERDICTS - {"UNTESTED", "CANCELLED"}
 KNOWN_VERDICTS = traffic.FAILURE_VERDICTS | FULL_SUCCESS
@@ -196,8 +199,43 @@ def matrix_summary(pairs):
             "modeled_total_ms": model_ms, "modeled_saving_ms": baseline_ms - model_ms}
 
 
+def public_endpoint(variant):
+    try:
+        address = ipaddress.IPv4Address(variant.address)
+    except ipaddress.AddressValueError:
+        return None
+    if not address.is_global or fetch.is_bogon(str(address)):
+        return None
+    return address, variant.port, variant.transport
+
+
+def catalog_matrix_rows(cfg, store, now, seed):
+    """Rank current distinct Xray TCP endpoints before looking at saved outcomes."""
+    def order(value):
+        return hashlib.sha256(f"{seed}:{value}".encode("ascii")).digest()
+
+    endpoints = {}
+    for source in cfg.free_pool.providers:
+        for variant, fresh in store.catalog(source, now):
+            if (not fresh or variant.access != Access.FREE or variant.backend != Backend.XRAY
+                    or variant.transport != "tcp" or not 1 <= variant.port <= 65535
+                    or variant.credentials_expired(now)):
+                continue
+            endpoint = public_endpoint(variant)
+            if endpoint is None:
+                continue
+            rank = order(variant.variant_id)
+            if endpoint not in endpoints or rank < endpoints[endpoint][0]:
+                endpoints[endpoint] = rank, variant
+    ordered = sorted(endpoints, key=lambda key: order(f"{key[0]}:{key[1]}"))
+    selected = [endpoints[key][1] for key in ordered[:CATALOG_MATRIX_LIMIT]]
+    records = store.candidates()
+    print(json.dumps({"eligible_endpoints": len(ordered), "selected_endpoints": len(selected)}))
+    return [(variant, records.get(variant.variant_id, {}), now) for variant in selected]
+
+
 def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=False,
-           tcp_matrix=False):
+           tcp_matrix=False, catalog_seed=None):
     mark = engine.bypass_mark(cfg, log.get_logger("r50-sample"))
     target = urlsplit(cfg.probe.url)
     if (cfg.free_pool.mode != "observe" or store.background_paused() or not mark
@@ -215,11 +253,16 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=Fal
     summary = Counter()
     pairs = []
     pair_counts = Counter()
-    pair_limits = MATRIX_LIMITS if tcp_matrix else {"timeout": 2, "control": 1}
-    if tcp_matrix:
-        rows = by_protocol(entry for entry in rows if entry[0].backend == Backend.XRAY)
-    selected = [(entry, "timeout") for entry in rows]
-    if paired_tcp:
+    if catalog_seed is not None:
+        rows = catalog_matrix_rows(cfg, store, time.time(), catalog_seed)
+        pair_limits = {"catalog": CATALOG_MATRIX_LIMIT}
+        selected = [(entry, "catalog") for entry in rows]
+    else:
+        pair_limits = MATRIX_LIMITS if tcp_matrix else {"timeout": 2, "control": 1}
+        if tcp_matrix:
+            rows = by_protocol(entry for entry in rows if entry[0].backend == Backend.XRAY)
+        selected = [(entry, "timeout") for entry in rows]
+    if paired_tcp and catalog_seed is None:
         healthy = recent_records(
             cfg, store, time.time(), verdicts=FULL_SUCCESS, age=traffic.FRESH,
         )
@@ -238,15 +281,13 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=Fal
                 continue
             if egress_tcp and (variant.transport != "tcp" or not 1 <= variant.port <= 65535):
                 continue
-            if paired_tcp and not traffic.credentials_match(variant, record):
+            credentials_current = traffic.credentials_match(variant, record)
+            if paired_tcp and catalog_seed is None and not credentials_current:
                 continue
-            try:
-                address = ipaddress.IPv4Address(variant.address)
-            except ipaddress.AddressValueError:
+            endpoint = public_endpoint(variant)
+            if endpoint is None or endpoint in endpoints:
                 continue
-            endpoint = (address, variant.port, variant.transport)
-            if not address.is_global or fetch.is_bogon(str(address)) or endpoint in endpoints:
-                continue
+            address = endpoint[0]
             egress = None
             if paired_tcp:
                 started = time.monotonic()
@@ -260,6 +301,10 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=Fal
                 if tcp_matrix:
                     elapsed_ms = round((time.monotonic() - started) * 1000)
                     result["protocol"] = traffic._known(variant.protocol, traffic.POOL_PROTOCOLS)
+                    if catalog_seed is not None:
+                        result["prior_result"] = traffic._known(
+                            record.get("verdict") if credentials_current else None, KNOWN_VERDICTS,
+                        )
                     result["full_sample_ms"] = max(0, elapsed_ms - sum(
                         measurement["elapsed_ms"] for measurement in direct.values()
                     ))
@@ -294,7 +339,7 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=Fal
                 break
             if paired_tcp and all(pair_counts[g] >= limit for g, limit in pair_limits.items()):
                 break
-    if paired_tcp and not pair_counts["control"]:
+    if paired_tcp and catalog_seed is None and not pair_counts["control"]:
         print("CONTROL=NOT_RUN no_recent_distinct_healthy_xray_tcp")
     if tcp_matrix:
         for group in pair_limits:
@@ -302,7 +347,8 @@ def sample(cfg, paths, store, rows, scratch, *, egress_tcp=False, paired_tcp=Fal
                 [row for row in pairs if row["group"] == group],
             )}))
     if not summary:
-        print("SAMPLE=NOT_RUN no_eligible_recent_timeouts")
+        reason = "no_eligible_catalog_endpoints" if catalog_seed else "no_eligible_recent_timeouts"
+        print("SAMPLE=NOT_RUN", reason)
         return
     for (backend, verdict, stage, phase, kind), count in sorted(summary.items()):
         print(json.dumps({"backend": backend, "verdict": verdict, "stage": stage,
@@ -316,17 +362,23 @@ def main():
     parser.add_argument("--egress-tcp", action="store_true")
     parser.add_argument("--paired-tcp", action="store_true")
     parser.add_argument("--tcp-matrix", action="store_true")
+    parser.add_argument("--catalog-seed", metavar="HEX_SEED")
     args = parser.parse_args()
     if args.egress_tcp and args.sample is None:
         parser.error("--egress-tcp requires --sample")
-    if args.paired_tcp and not (args.sample and args.egress_tcp and args.tls_only):
-        parser.error("--paired-tcp requires --sample, --egress-tcp and --tls-only")
+    if args.paired_tcp and not (args.sample and args.egress_tcp
+                               and (args.tls_only or args.catalog_seed)):
+        parser.error("--paired-tcp requires --sample, --egress-tcp and a selection mode")
     if args.tcp_matrix and not args.paired_tcp:
         parser.error("--tcp-matrix requires --paired-tcp")
+    if args.catalog_seed is not None and (
+        not args.tcp_matrix or args.tls_only or not re.fullmatch(r"[0-9a-f]{32}", args.catalog_seed)
+    ):
+        parser.error("use 32 lowercase hex digits for --catalog-seed with --tcp-matrix only")
     paths = Paths.from_env()
     cfg, _ = config.load(paths.config_file)
     store = PoolStore(paths, strict_reads=True)
-    rows = recent_timeouts(cfg, store, time.time())
+    rows = [] if args.catalog_seed else recent_timeouts(cfg, store, time.time())
     if args.tls_only:
         rows = [entry for entry in rows if entry[1].get("probe_phase") == "tls"]
     if args.sample is None:
@@ -335,7 +387,8 @@ def main():
         if paths.root != Path("/") or not args.sample.is_dir():
             parser.error("sample requires the actual gateway and a private scratch directory")
         sample(cfg, paths, store, rows, args.sample, egress_tcp=args.egress_tcp,
-               paired_tcp=args.paired_tcp, tcp_matrix=args.tcp_matrix)
+               paired_tcp=args.paired_tcp, tcp_matrix=args.tcp_matrix,
+               catalog_seed=args.catalog_seed)
 
 
 if __name__ == "__main__":

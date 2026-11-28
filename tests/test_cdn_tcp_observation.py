@@ -6,6 +6,7 @@ import shutil
 import socket
 import sys
 from contextlib import contextmanager
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -14,7 +15,7 @@ import pytest
 from docs.helpers import cdn_tcp_observation as tcp
 from docs.helpers import freepool_r50_phase_sample as freepool
 from xgw.config import Config
-from xgw.freepool.models import Backend, Variant
+from xgw.freepool.models import Access, Backend, Variant
 from xgw.freepool.probe import Outcome
 from xgw.net.cmd import CommandError
 from xgw.paths import Paths
@@ -335,3 +336,42 @@ def test_matrix_samples_recent_records_across_protocols():
         for protocol, stamp in (("vless", 5), ("vless", 4), ("shadowsocks", 3))
     )
     assert list(freepool.by_protocol(iter([vless1, vless2, ss]))) == [vless1, ss, vless2]
+
+
+def test_catalog_matrix_selects_fresh_unique_endpoints_independent_of_results(monkeypatch):
+    cfg = Config()
+    cfg.free_pool.providers = ["mahdibland", "igareck"]
+    now = 100
+    seed = "01" * 16
+    base = Variant("mahdibland", Backend.XRAY, "vless", "", "1.1.1.1", 443, "tcp", "", "")
+    same = replace(base, provider="igareck", protocol="vmess")
+    rows = [
+        (base, True), (same, True), (replace(base, port=8443), True),
+        (replace(base, address="8.8.8.8"), True),
+        (replace(base, address="9.9.9.9", credential_expires_at=now), True),
+        (replace(base, address="10.1.1.1"), True),
+        (replace(base, address="4.2.2.2", access=Access.PAID), True),
+        (replace(base, address="4.2.2.1", backend=Backend.SINGBOX), True),
+        (replace(base, address="4.2.2.3", transport="udp"), True),
+        (replace(base, address="4.2.2.4"), False),
+        (replace(base, address="4.2.2.5", port=0), True),
+    ]
+    store = Mock()
+    store.catalog.side_effect = lambda source, _: [
+        entry for entry in rows if entry[0].provider == source
+    ]
+    store.candidates.return_value = {base.variant_id: {"verdict": "TIMEOUT"}}
+    first = freepool.catalog_matrix_rows(cfg, store, now, seed)
+    assert {(variant.address, variant.port) for variant, _, _ in first} == {
+        ("1.1.1.1", 443), ("1.1.1.1", 8443), ("8.8.8.8", 443),
+    }
+    assert len(first) == 3
+
+    rows.reverse()
+    cfg.free_pool.providers.reverse()
+    store.candidates.return_value = {same.variant_id: {"verdict": "OK"}}
+    again = freepool.catalog_matrix_rows(cfg, store, now, seed)
+    assert [item[0] for item in again] == [item[0] for item in first]
+    monkeypatch.setattr(freepool, "CATALOG_MATRIX_LIMIT", 2)
+    limited = freepool.catalog_matrix_rows(cfg, store, now, seed)
+    assert limited == again[:2]
