@@ -170,31 +170,65 @@ def load_inventory(paths: Paths) -> list[dict]:
     return [item for item in servers if isinstance(item, dict)] if isinstance(servers, list) else []
 
 
-def singbox_inventory_counts(cfg: config.Config, paths: Paths) -> dict | None:
-    """Summarize saved subscription capabilities without probing or exposing entries."""
-    loaded = read_json(inventory_file(paths)) or {}
-    servers = loaded.get("servers")
-    if not isinstance(servers, list):
+def _inventory_core(cfg: config.Config, node: dict) -> str | None:
+    kind, fingerprint = node.get("core"), node.get("fingerprint")
+    if not isinstance(fingerprint, str):
         return None
+    if kind == "xray":
+        return kind
+    if kind not in ("singbox", "dual"):
+        return None
+    if fingerprint in cfg.managed.disabled or fingerprint in cfg.managed.removed:
+        return "disabled"
+    if cfg.managed.core.get(fingerprint) == "xray":
+        return "pinned_xray"
+    return "filtered" if node.get("skip") else kind
+
+
+def _singbox_inventory_counts(cfg: config.Config, rows: list[dict]) -> dict:
     counts = dict.fromkeys(("xray", "singbox", "dual", "disabled", "pinned_xray", "filtered"), 0)
-    for node in servers:
-        if not isinstance(node, dict):
-            continue
-        kind, fingerprint = node.get("core"), node.get("fingerprint")
-        if not isinstance(fingerprint, str):
-            continue
-        if kind == "xray":
-            counts["xray"] += 1
-        elif kind in ("singbox", "dual"):
-            if fingerprint in cfg.managed.disabled or fingerprint in cfg.managed.removed:
-                counts["disabled"] += 1
-            elif cfg.managed.core.get(fingerprint) == "xray":
-                counts["pinned_xray"] += 1
-            elif node.get("skip"):
-                counts["filtered"] += 1
-            else:
-                counts[kind] += 1
+    for node in rows:
+        kind = _inventory_core(cfg, node)
+        if kind is not None:
+            counts[kind] += 1
     return counts
+
+
+def _singbox_member_counts(cfg: config.Config, rows: list[dict], xray: dict, singbox: dict) -> dict:
+    """Count applied Xray members that have an eligible, configured direct sing-box inbound."""
+    ports = singboxing.bridge_ports(singbox)
+    prefixes = [
+        node.fingerprint for node in builder.applied_nodes(xray) if node.role == "proxy"
+    ]
+    counts = {"total": len(prefixes), "unresolved": 0, "eligible_dual": 0, "prepared": 0}
+    for prefix in prefixes:
+        matches = [row for row in rows if row["fingerprint"].startswith(prefix)]
+        if len(matches) != 1 or prefixes.count(prefix) != 1:
+            counts["unresolved"] += 1
+            continue
+        row = matches[0]
+        if cfg.core.mode != "xray" and _inventory_core(cfg, row) == "dual":
+            counts["eligible_dual"] += 1
+            if (row["fingerprint"], "d") in ports:
+                counts["prepared"] += 1
+    return counts
+
+
+def singbox_admission(cfg: config.Config, paths: Paths, xray: dict, singbox: dict) -> dict:
+    """Summarize the cached inventory against the same configs the preview inspected."""
+    servers = (read_json(inventory_file(paths)) or {}).get("servers")
+    if not isinstance(servers, list):
+        return {"core_mode": cfg.core.mode, "subscription_inventory": None,
+                "bridge_admission": None}
+    rows = [
+        row for row in servers
+        if isinstance(row, dict) and isinstance(row.get("fingerprint"), str)
+    ]
+    return {
+        "core_mode": cfg.core.mode,
+        "subscription_inventory": _singbox_inventory_counts(cfg, rows),
+        "bridge_admission": _singbox_member_counts(cfg, rows, xray, singbox),
+    }
 
 
 # История выдачи отпечатков (model.split_variants): отпечаток → {сводка полей варианта →

@@ -222,7 +222,7 @@ def _has_wireguard(config):
     )
 
 
-def preview(core) -> dict:
+def preview(core, *, admission=None) -> dict:
     """Inspect the current rotation plan without preparing or reaping a generation."""
     paths = core.paths
     state = processes.read(paths)
@@ -251,7 +251,8 @@ def preview(core) -> dict:
         result["bridge_ports"] = len(ports)
         result["configured_bridge_ports"] = len(configured)
         if not _carries_traffic(xray):
-            return result | {"reason": "no_active_bridge"}
+            counts = admission(xray, old) if admission is not None else {}
+            return result | {"reason": "no_active_bridge"} | counts
         if not ports.issubset(configured):
             return result | {"reason": "bridge_config_mismatch"}
         _, routed = remap(core, old, xray, old)

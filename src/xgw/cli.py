@@ -396,14 +396,14 @@ def _cmd_singbox(args, cfg, paths, logger):
         return 0
     if args.operation == "preview":
         try:
-            result = generations.preview(engine.make_singbox(cfg, paths))
+            result = generations.preview(
+                engine.make_singbox(cfg, paths),
+                admission=lambda xray, singbox: engine.singbox_admission(cfg, paths, xray, singbox),
+            )
         except (ValueError, OSError, LookupError, TypeError, AttributeError, cmd.CommandError):
             result = {"active": None, "candidate": None, "ready": False,
                       "reason": "state_unavailable", "bridge_ports": 0,
                       "configured_bridge_ports": None, "runtime_checked": False}
-        if result["reason"] == "no_active_bridge":
-            result["core_mode"] = cfg.core.mode
-            result["subscription_inventory"] = engine.singbox_inventory_counts(cfg, paths)
         print(json.dumps(result, ensure_ascii=False))
         return 0 if result["ready"] else 1
     core = engine.make_singbox(cfg, paths)

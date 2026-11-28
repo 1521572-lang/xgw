@@ -168,7 +168,9 @@ def test_preview_cli_reports_only_inventory_counts_when_no_bridge_is_routed(
     gateway, monkeypatch, capsys,
 ):
     w = gateway
-    assert cli.engine.singbox_inventory_counts(w.core.cfg, w.paths) is None
+    assert cli.engine.singbox_admission(w.core.cfg, w.paths, w.xray, w.old) == {
+        "core_mode": "auto", "subscription_inventory": None, "bridge_admission": None,
+    }
     w.core.cfg.managed.disabled = ["hidden"]
     w.core.cfg.managed.core = {"pinned": "xray"}
     inventory = [
@@ -189,6 +191,55 @@ def test_preview_cli_reports_only_inventory_counts_when_no_bridge_is_routed(
     assert output["bridge_ports"] == 0 and output["configured_bridge_ports"] == 1
     assert output["subscription_inventory"] == dict(xray=1, dual=1, singbox=1, disabled=1,
                                                    pinned_xray=1, filtered=1)
+    assert output["bridge_admission"] == dict(total=0, unresolved=0, eligible_dual=0, prepared=0)
+
+
+@pytest.mark.parametrize("mode,eligible,prepared", [("auto", 2, 1), ("xray", 0, 0)])
+def test_preview_matches_members_to_direct_bridges_without_exposing_inventory(
+    gateway, monkeypatch, capsys, mode, eligible, prepared,
+):
+    w = gateway
+    cfg = w.core.cfg
+    cfg.core.mode = mode
+    cfg.managed.disabled = ["11110003"]
+    cfg.managed.removed = ["11110004"]
+    cfg.managed.core = {"11110005": "xray"}
+    rows = [
+        {"core": "dual", "fingerprint": f"1111000{i}", "name": "private"}
+        for i in range(1, 8)
+    ]
+    rows[5]["skip"] = "filter"
+    rows[6]["core"] = "xray"
+    rows += [
+        {"core": "dual", "fingerprint": "abcd1111"},
+        {"core": "xray", "fingerprint": "abcd2222"},
+        {"core": "dual", "fingerprint": "33333333"},
+    ]
+    atomic_write_json(cli.engine.inventory_file(w.paths), {"servers": rows})
+    tags = ["proxy-nl-" + row["fingerprint"] for row in rows[:7]]
+    tags += ["proxy-de-abcd", "proxy-us-99999999", "spare-nl-33333333"]
+    atomic_write_json(w.paths.xray_config_file, w.xray | {
+        "outbounds": [{"tag": tag, "protocol": "vless"} for tag in tags],
+    })
+    inbounds = [
+        w.old["inbounds"][0] | {"tag": f"sb-in-{key}", "listen_port": 22001 + i}
+        for i, key in enumerate(("11110001-d", "11110002-f", "11110003-d", "11110004-d",
+                                 "11110005-d", "11110006-d", "11110007-d", "abcd1111-d",
+                                 "33333333-d"))
+    ]
+    atomic_write_json(w.paths.singbox_config_file, w.old | {"inbounds": inbounds})
+    monkeypatch.setattr(cli.desktop, "is_root", lambda: True)
+    monkeypatch.setattr(cli.engine, "make_singbox", lambda *_: w.core)
+    monkeypatch.setattr(p, "generation_run", lambda *_: pytest.fail("runtime was checked"))
+
+    assert cli._cmd_singbox(SimpleNamespace(operation="preview"), cfg, w.paths, Mock()) == 1
+    raw = capsys.readouterr().out
+    output = json.loads(raw)
+    assert output["reason"] == "no_active_bridge" and not output["runtime_checked"]
+    assert output["bridge_admission"] == dict(total=9, unresolved=2, eligible_dual=eligible,
+                                              prepared=prepared)
+    secrets = ("private", "11110001", "22001", "proxy-nl-", "fake")
+    assert all(secret not in raw for secret in secrets)
 
 
 def test_manual_rotate_refuses_missing_active_bridge_before_reaping(gateway, monkeypatch):
