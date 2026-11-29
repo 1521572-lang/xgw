@@ -15,8 +15,8 @@
 
 | Критерий | Владелец | Свидетельство | Статус | Остаток |
 |---|---|---|---|---|
-| P0. Миграция журнала SQLite и защита от неизвестной версии | [Store](../../src/xgw/store.py) | [Регрессии](../../tests/test_store.py), `2f60dcd`, [ТЗ ThinkCentre](../handoff/AUDIT-STATE-DB-BASELINE-2026-11-29.md) | **Реализовано в коде** | Ubuntu 24.04, изолированная миграция копии, целостность и восстановление. |
-| P0. Исходный набор unit/GUI для CI | [Настройки тестов](../../pyproject.toml) · [pytest](../../tests/conftest.py) | Аудит описывает другую ветку и pytest 7.4.4. [ТЗ ThinkCentre](../handoff/AUDIT-STATE-DB-BASELINE-2026-11-29.md) | **Открыто** | Снять baseline кандидата с pytest ≥8 и PyQt6, классифицировать каждый сбой по JUnit. |
+| P0. Миграция журнала SQLite и защита от неизвестной версии | [Store](../../src/xgw/store.py) · [Контракты](../../tests/test_store.py) | [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2f3c3ccd1e95141aca16b08aea97d130350f7f34/docs/reports/2026-11-29T010054Z_audit-state-db-baseline.md) | **Подтверждено на ThinkCentre** | 39 контрактов. В частной копии мигрировали схему 0 → 1, сохранили 31 128 строк. Рабочая установка требует окна. |
+| P0. Исходный набор unit/GUI для CI | [Настройки тестов](../../pyproject.toml) · [pytest](../../tests/conftest.py) | [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2f3c3ccd1e95141aca16b08aea97d130350f7f34/docs/reports/2026-11-29T010054Z_audit-state-db-baseline.md) | **Открыто** | Набор выполнен целиком. 3403 прошли, 24 упали, 42 пропущены. Исправления `ce5a827` ждут [полного повтора](../handoff/AUDIT-UNIT-BASELINE-R2-2026-11-29.md). |
 
 ## Шлюз и приёмка T01–T12
 
