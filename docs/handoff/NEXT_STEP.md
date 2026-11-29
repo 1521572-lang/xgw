@@ -1,6 +1,8 @@
-# Следующий шаг · время остановки демона по фазам
+# Следующий шаг · остановка демона при ошибках очистки
 
-Flash проверяет `c675680b` на ThinkCentre с Ubuntu 24.04. Один проход охватывает регрессии демона и три остановки временного юнита с отдельной базой SQLite. [ТЗ для Flash](P1-DAEMON-SHUTDOWN-TIMING-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+Flash проверяет `e20685d0` на ThinkCentre с Ubuntu 24.04. Один проход охватывает регрессии, пять остановок временного юнита, список отказов, код процесса и целостность SQLite. [ТЗ для Flash](P1-DAEMON-SHUTDOWN-FAILURES-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+
+На `c675680b` прошли 314 тестов, один пропущен. Три временные остановки дали полный набор девяти фаз и quick_check=ok. В занятом шаге XGW измерил 1,746 с, systemctl — 2,005 с. Ошибка панели записана как error. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f424f57356cc33b9b20b0bef85d79396c256acba/docs/reports/2026-11-29T220335Z_p1-daemon-shutdown-timing.md)
 
 На `1c16d170` прошли 45 тестов, один пропущен. Все семь пар APK дали ожидаемый исход. Gradle собрал release с versionCode 9. Проверка приняла обновление прежнего тестового APK и отклонила исторический APK с другим сертификатом. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/faf68f3c0a47bb39eb7a71676ddab6a56e8948e0/docs/reports/2026-11-29T214008Z_p1-android-update-preflight.md)
 
