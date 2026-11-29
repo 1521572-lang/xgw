@@ -14,7 +14,8 @@ reports=$(realpath -m -- "$2")
 mkdir -- "$reports"
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
-state=$(mktemp -d)
+# systemd may set a long TMPDIR. Linux pathname Unix sockets have a 107-byte limit.
+state=$(mktemp -d /tmp/xgwci.XXXXXXXX)
 trap 'rm -rf -- "$state"' EXIT
 mkdir -- "$state/home" "$state/tmp" "$state/runtime"
 
@@ -42,17 +43,12 @@ PY
 pytest_rc=0
 ci_python -m coverage run --branch --source=src/xgw,vpn_ui -m pytest \
     -o addopts= -p no:cacheprovider -q -rfEs --tb=short --durations=10 \
-    --junitxml="$reports/junit.xml" --ignore=tests/stand tests || pytest_rc=$?
+    --basetemp="$state/pytest" --junitxml="$reports/junit.xml" --ignore=tests/stand tests || pytest_rc=$?
 coverage_rc=0
 ci_python -m coverage xml -o "$reports/coverage.xml" || coverage_rc=$?
-if (( pytest_rc != 0 )); then
-    exit "$pytest_rc"
-fi
-if (( coverage_rc != 0 )); then
-    exit "$coverage_rc"
-fi
-
-ci_python - "$reports" <<'PY'
+report_rc=0
+if [[ -s "$reports/junit.xml" && -s "$reports/coverage.xml" ]]; then
+    ci_python - "$reports" <<'PY' || report_rc=$?
 import sys
 from collections import Counter
 from pathlib import Path
@@ -69,10 +65,21 @@ for node, case in cases.items():
     module = node.partition("::")[0].rsplit(".", 1)[-1]
     if module in required_gui and case["outcome"] == "passed":
         executed_gui[module] += 1
-if missing := required_gui - executed_gui.keys():
-    raise SystemExit("GUI suites without passing tests: " + ", ".join(sorted(missing)))
 print("GUI_PASS", dict(sorted(executed_gui.items())))
 summary = ET.parse(reports / "coverage.xml").getroot().attrib
 print(f"LINE_COVERAGE={100 * float(summary['line-rate']):.2f}%")
 print(f"BRANCH_COVERAGE={100 * float(summary['branch-rate']):.2f}%")
+if missing := required_gui - executed_gui.keys():
+    raise SystemExit("GUI suites without passing tests: " + ", ".join(sorted(missing)))
 PY
+else
+    echo 'JUnit or coverage XML is missing' >&2
+    report_rc=1
+fi
+if (( pytest_rc != 0 )); then
+    exit "$pytest_rc"
+fi
+if (( coverage_rc != 0 )); then
+    exit "$coverage_rc"
+fi
+exit "$report_rc"

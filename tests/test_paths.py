@@ -3,6 +3,7 @@
 import os
 import stat
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -36,16 +37,28 @@ def test_atomic_write_sets_mode(tmp_path):
 
 def test_atomic_write_fsyncs_the_directory(tmp_path, monkeypatch):
     """После os.replace — fsync каталога: иначе после сбоя питания мог вернуться прежний файл."""
+    target = tmp_path / "a.txt"
+    unrelated = tmp_path / "background.txt"
+    writer = threading.get_ident()
     synced = []
     real_fsync = os.fsync
 
-    def fsync(fd):
-        synced.append(stat.S_ISDIR(os.fstat(fd).st_mode))
-        real_fsync(fd)
+    def identity(info):
+        return info.st_dev, info.st_ino
 
-    monkeypatch.setattr(paths.os, "fsync", fsync)
-    atomic_write_text(tmp_path / "a.txt", "текст")
-    assert synced == [False, True]  # сам файл, затем каталог
+    with ThreadPoolExecutor(max_workers=1) as background:
+        def fsync(fd):
+            if threading.get_ident() == writer:
+                if not synced:
+                    # A second writer also syncs this directory before the first one resumes.
+                    background.submit(atomic_write_text, unrelated, "другое").result(timeout=5)
+                synced.append(identity(os.fstat(fd)))
+            real_fsync(fd)
+
+        monkeypatch.setattr(paths.os, "fsync", fsync)
+        atomic_write_text(target, "текст")
+    assert unrelated.read_text(encoding="utf-8") == "другое"
+    assert synced == [identity(target.stat()), identity(tmp_path.stat())]
 
 
 def test_threads_writing_one_file_do_not_share_a_temp_file(tmp_path):
