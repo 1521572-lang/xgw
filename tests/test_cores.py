@@ -579,6 +579,148 @@ def test_recovery_preserves_the_journal_and_bundles_on_failure(gw, blocker):
         assert gw.xray.installed() == "26.10.30" and gw.xray.restarts == 0
 
 
+def test_update_syncs_files_layout_and_state_before_retiring_the_journal(gw, monkeypatch):
+    target = gw.paths.xray_dir
+    staging = target.with_name("xray.new")
+    previous = cores.prev_dir(gw.paths, "xray")
+    pending = cores._pending_update(gw.paths, "xray")
+    gw.xray.install("26.10.20", where=previous)
+    history = []
+    sync = cores.sync_directory
+    save = cores.save_state
+    exchange = cores._exchange_core_dirs
+
+    def synced(directory):
+        sync(directory)
+        history.append(("sync", directory.name, pending.exists()))
+
+    def swapped(first, second):
+        history.append(("exchange", first.name, second.name))
+        exchange(first, second)
+
+    def saved(paths, state):
+        save(paths, state)
+        if state.get("xray", {}).get("accepted") == "26.10.30" and pending.exists():
+            history.append(("accepted",))
+
+    monkeypatch.setattr(cores, "sync_directory", synced)
+    monkeypatch.setattr(cores, "_exchange_core_dirs", swapped)
+    monkeypatch.setattr(cores, "save_state", saved)
+    gw.xray.on_restart = lambda: history.append(("restart",))
+    assert gw.job().run("xray", "update", "26.10.30") == 0
+    assert history == [
+        ("sync", staging.name, False),
+        ("sync", target.name, False),
+        ("exchange", target.name, staging.name),
+        ("sync", target.parent.name, True),
+        ("restart",),
+        ("exchange", staging.name, previous.name),
+        ("sync", target.parent.name, True),
+        ("accepted",),
+        ("sync", target.parent.name, False),
+    ]
+    assert not staging.exists() and not pending.exists()
+
+
+def test_update_cannot_activate_when_syncing_a_staged_asset_fails(gw, monkeypatch):
+    target = gw.paths.xray_dir
+    staging = target.with_name("xray.new")
+    original = gw.xray.installed()
+    sync = os.fsync
+    touched = []
+
+    def failing(fd):
+        path = os.readlink(f"/proc/self/fd/{fd}")
+        if path == str(staging / "geoip.dat"):
+            touched.append(path)
+            raise OSError(errno.EIO, "staged geoip.dat not synced")
+        sync(fd)
+
+    monkeypatch.setattr(os, "fsync", failing)
+    assert gw.job().run("xray", "update", "26.10.30") == 1
+    assert len(touched) == 1
+    assert gw.xray.installed() == original and gw.xray.restarts == 0
+    assert not cores._pending_update(gw.paths, "xray").exists()
+
+
+@pytest.mark.parametrize(("barrier", "phase", "restart_count"), [
+    ("input", None, 0),
+    ("activate", "activating", 0),
+    ("publish", "verified", 1),
+    ("retire", None, 1),
+])
+def test_update_keeps_a_recoverable_layout_when_directory_sync_fails(
+    gw, monkeypatch, barrier, phase, restart_count,
+):
+    target = gw.paths.xray_dir
+    staging = target.with_name("xray.new")
+    previous = cores.prev_dir(gw.paths, "xray")
+    pending = cores._pending_update(gw.paths, "xray")
+    gw.xray.install("26.10.20", where=previous)
+    original = target.stat().st_ino
+    sync = cores.sync_directory
+    syncs = []
+
+    def failing(directory):
+        if directory == staging and barrier == "input":
+            raise OSError(errno.EIO, "cannot sync staged files")
+        if directory == target.parent:
+            syncs.append(directory)
+            if len(syncs) == {"activate": 1, "publish": 2, "retire": 3}.get(barrier):
+                raise OSError(errno.EIO, "cannot sync layout")
+        sync(directory)
+
+    with monkeypatch.context() as m:
+        m.setattr(cores, "sync_directory", failing)
+        assert gw.job().run("xray", "update", "26.10.30") == 1
+    assert gw.state()["job"]["state"] == "failed"
+    assert gw.xray.restarts == restart_count
+    assert (cores._read(pending).get("phase") if pending.exists() else None) == phase
+    if barrier == "input":
+        assert target.stat().st_ino == original
+    elif barrier == "activate":
+        assert staging.stat().st_ino == original
+        assert gw.job().recover("xray", before_start=True) == 0
+        assert target.stat().st_ino == original
+    else:
+        assert previous.stat().st_ino == original
+        assert (staging / "xray").read_text(encoding="utf-8") == "26.10.20"
+        assert gw.job().recover("xray", before_start=True) == 0
+        assert gw.xray.installed() == "26.10.30"
+        assert gw.state()["xray"]["accepted"] == "26.10.30"
+
+
+@pytest.mark.parametrize("failure", ["journal", "state"])
+def test_update_requires_durable_journal_and_accepted_state(gw, monkeypatch, failure):
+    from xgw import paths as path_io
+
+    target = gw.paths.xray_dir
+    previous = cores.prev_dir(gw.paths, "xray")
+    pending = cores._pending_update(gw.paths, "xray")
+    original = target.stat().st_ino
+    sync = path_io.sync_directory
+
+    def failing(directory):
+        if failure == "journal" and directory == target.parent and pending.exists():
+            raise OSError(errno.EIO, "cannot sync journal")
+        if (failure == "state" and directory == gw.paths.var
+                and gw.state().get("xray", {}).get("accepted") == "26.10.30"):
+            raise OSError(errno.EIO, "cannot sync accepted state")
+        sync(directory)
+
+    with monkeypatch.context() as m:
+        m.setattr(path_io, "sync_directory", failing)
+        assert gw.job().run("xray", "update", "26.10.30") == 1
+    assert pending.exists()
+    if failure == "journal":
+        assert target.stat().st_ino == original and not previous.exists()
+        assert gw.xray.restarts == 0
+    else:
+        assert previous.stat().st_ino == original and gw.xray.restarts == 1
+        assert gw.job().recover("xray", before_start=True) == 0
+        assert gw.state()["xray"]["accepted"] == "26.10.30"
+
+
 def test_update_state_write_failure_keeps_recovery_marker(gw, monkeypatch):
     save = cores.save_state
 

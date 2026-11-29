@@ -254,7 +254,9 @@ def secret_tempdir() -> str | None:
     return None
 
 
-def atomic_write_bytes(path: Path, data: bytes, *, mode: int = 0o640) -> None:
+def atomic_write_bytes(
+    path: Path, data: bytes, *, mode: int = 0o640, strict_sync: bool = False,
+) -> None:
     """Атомарная запись: временный файл рядом, fsync, os.replace, fsync каталога.
 
     Файл сразу создаётся с нужными правами — содержимое с секретами ни на
@@ -270,33 +272,41 @@ def atomic_write_bytes(path: Path, data: bytes, *, mode: int = 0o640) -> None:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
+            with contextlib.suppress(OSError):
+                os.fchmod(handle.fileno(), mode)  # временный файл мог иметь прежние права
             os.fsync(handle.fileno())
-        with contextlib.suppress(OSError):
-            os.chmod(tmp, mode)  # файл мог остаться от прошлого запуска с другими правами
         os.replace(tmp, path)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
         raise
-    _fsync_dir(path.parent)
+    if strict_sync:
+        sync_directory(path.parent)
+    else:
+        with contextlib.suppress(OSError):
+            sync_directory(path.parent)
 
 
-def _fsync_dir(directory: Path) -> None:
-    """Запись о переименовании — на диск; где каталог так не открыть, обходимся без этого."""
-    with contextlib.suppress(OSError):
-        fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+def sync_directory(directory: Path) -> None:
+    """Записать изменения имён в каталоге на диск или вернуть ошибку ОС."""
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
-def atomic_write_text(path: Path, text: str, *, mode: int = 0o640) -> None:
-    atomic_write_bytes(path, text.encode("utf-8"), mode=mode)
+def atomic_write_text(
+    path: Path, text: str, *, mode: int = 0o640, strict_sync: bool = False,
+) -> None:
+    atomic_write_bytes(path, text.encode("utf-8"), mode=mode, strict_sync=strict_sync)
 
 
-def atomic_write_json(path: Path, payload: object, *, mode: int = 0o640) -> None:
-    atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n", mode=mode)
+def atomic_write_json(
+    path: Path, payload: object, *, mode: int = 0o640, strict_sync: bool = False,
+) -> None:
+    atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                      mode=mode, strict_sync=strict_sync)
 
 
 def _try_lock(handle) -> None:

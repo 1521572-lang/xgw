@@ -38,7 +38,7 @@ from . import engine, fetch, log
 from .config import SINGBOX_VERSION, XRAY_VERSION, Config
 from .generator import singbox as singboxing
 from .net import cmd
-from .paths import LockTimeout, Paths, atomic_write_json, file_lock
+from .paths import LockTimeout, Paths, atomic_write_json, file_lock, sync_directory
 from .sbcore import binary as sbbinary
 from .store import Store
 from .watch import checks, scan
@@ -137,7 +137,7 @@ def load_state(paths: Paths) -> dict:
 
 
 def save_state(paths: Paths, state: dict) -> None:
-    atomic_write_json(paths.cores_state_file, state, mode=0o644)
+    atomic_write_json(paths.cores_state_file, state, mode=0o644, strict_sync=True)
 
 
 def load_check(paths: Paths) -> dict:
@@ -673,6 +673,18 @@ def _exchange_core_dirs(current: Path, previous: Path) -> None:
         raise OSError(err, os.strerror(err))
 
 
+def _sync_bundle(directory: Path) -> None:
+    for path in directory.iterdir():
+        if path.is_symlink():
+            continue
+        if path.is_dir():
+            _sync_bundle(path)
+        elif path.is_file():
+            with path.open("rb") as handle:
+                os.fsync(handle.fileno())
+    sync_directory(directory)
+
+
 class Job:
     """Обновление или возврат одного ядра. Итог — событие «обновление ядер» и запись в
     cores.json, которую показывает панель."""
@@ -811,21 +823,24 @@ class Job:
         before = adapter.probe() if configured else None
 
         self._stage(f"ставлю {title} {version} и перезапускаю")
+        os.chmod(new_bin, 0o755)
+        _sync_bundle(staging)
         with file_lock(self.paths.lock_file):
+            # Прежний комплект мог быть установлен до появления журнала обновлений.
+            _sync_bundle(target)
             # Пока запись существует, .new может содержать последнее рабочее ядро.
             journal = {
                 "from": old, "to": version_text(wanted), "phase": "activating",
                 "old_inode": target.stat().st_ino, "new_inode": staging.stat().st_ino,
             }
-            atomic_write_json(pending, journal, mode=0o644)
+            atomic_write_json(pending, journal, mode=0o644, strict_sync=True)
             try:
                 _exchange_core_dirs(target, staging)
             except OSError as exc:
-                pending.unlink()
-                shutil.rmtree(staging, ignore_errors=True)
+                self._finish_update(pending, staging)
                 raise JobError(f"файлы {title} не заменены ({exc}). Стоит прежний {old}") from exc
-            with contextlib.suppress(OSError):
-                os.chmod(target / name, 0o755)
+            # После обмена ошибка fsync оставляет журнал и оба комплекта для восстановления.
+            sync_directory(target.parent)
             error = self._restart_problem(adapter) if configured else None
         if error is None and before is not None:
             self._stage(f"проверяю запрос через серверы с {title} {version}")
@@ -838,16 +853,17 @@ class Job:
         with file_lock(self.paths.lock_file):
             if error is None:
                 journal.update(phase="verified", watch=configured)
-                atomic_write_json(pending, journal, mode=0o644)
+                atomic_write_json(pending, journal, mode=0o644, strict_sync=True)
                 try:
                     self._publish_previous(staging, prev)
                 except OSError as exc:
                     journal["phase"] = "activating"
-                    atomic_write_json(pending, journal, mode=0o644)
+                    atomic_write_json(pending, journal, mode=0o644, strict_sync=True)
                     error = f"не удалось сохранить рабочую версию в .prev ({exc})"
             if error is not None:
                 self._restore_after_update(core, adapter, configured, old, version, error)
             else:
+                sync_directory(target.parent)
                 self._accept_update(core, version, old, configured)
                 self._finish_update(pending, staging)
         note = ""
@@ -879,6 +895,8 @@ class Job:
     def _finish_update(pending: Path, staging: Path) -> None:
         # После записи состояния .new содержит только остаток, который можно убрать при повторе.
         pending.unlink()
+        # К моменту уборки восстановление уже не должно ожидать комплект в .new.
+        sync_directory(pending.parent)
         shutil.rmtree(staging, ignore_errors=True)
 
     def _recover_update(self, core: str, *, before_start: bool) -> str:
@@ -920,6 +938,7 @@ class Job:
                     self._publish_previous(staging, prev)
                 elif not matches(prev, old, old_inode):
                     raise bad_layout
+                sync_directory(target.parent)
                 self._accept_update(core, wanted_text, old_text, journal["watch"])
                 self._finish_update(pending, staging)
                 return f"{title}: завершено проверенное обновление {old_text} → {wanted_text}"
@@ -932,6 +951,7 @@ class Job:
             else:
                 raise bad_layout
 
+            sync_directory(target.parent)
             error = (self._restart_problem(adapter)
                      if not before_start and adapter.configured() else None)
             if error is not None:
@@ -974,6 +994,7 @@ class Job:
                 f"({exc}). Оба комплекта сохранены: {version} в активном каталоге, {old} в "
                 f"каталоге .new. Требуется сверить запущенное ядро."
             ) from exc
+        sync_directory(target.parent)
         again = self._restart_problem(adapter) if configured else None
         self._reject(core, version, error, stop_watching=again is not None)
         if again is None:
@@ -1085,7 +1106,7 @@ class Job:
         if stop_watching:
             entry["watch_until"] = 0
         state[core] = entry
-        self._save(state)
+        save_state(self.paths, state)
 
     def _stage(self, text: str) -> None:
         self.log.info("%s", text)
