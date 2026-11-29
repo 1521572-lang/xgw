@@ -21,6 +21,8 @@ cores-check.json.
 from __future__ import annotations
 
 import contextlib
+import ctypes
+import errno
 import http.client
 import json
 import os
@@ -635,6 +637,26 @@ def adapters(cfg: Config, paths: Paths) -> dict[str, Adapter]:
     return {"xray": XrayAdapter(cfg, paths), "sing-box": SingboxAdapter(cfg, paths)}
 
 
+_AT_FDCWD = -100
+_RENAME_EXCHANGE = 2
+
+
+def _exchange_core_dirs(current: Path, previous: Path) -> None:
+    """Обмен двух существующих каталогов одной операцией Linux renameat2."""
+    try:
+        exchange = ctypes.CDLL(None, use_errno=True).renameat2
+    except AttributeError as exc:
+        raise OSError(errno.ENOSYS, os.strerror(errno.ENOSYS)) from exc
+    exchange.argtypes = (
+        ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint,
+    )
+    exchange.restype = ctypes.c_int
+    if exchange(_AT_FDCWD, os.fsencode(current), _AT_FDCWD, os.fsencode(previous),
+                _RENAME_EXCHANGE) != 0:
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err))
+
+
 class Job:
     """Обновление или возврат одного ядра. Итог — событие «обновление ядер» и запись в
     cores.json, которую показывает панель."""
@@ -800,33 +822,52 @@ class Job:
         prev = prev_dir(self.paths, core)
         rejected = target.with_name(target.name + ".new")
         name = core_bin(self.paths, core).name
-        if not (prev / name).exists():
-            raise JobError(f"прежней версии {title} нет — возвращаться не к чему")
-        back = adapter.version(prev / name)
-        current = adapter.version(target / name)
-        if back is None:
-            raise JobError(f"прежний {title} в {prev} не запускается — оставлен текущий")
-        old, now_text = version_text(back), version_text(current) or "?"
-        self._stage(f"проверяю прежний {title} {old} на рабочем конфиге")
-        problem = adapter.precheck(prev / name, back)
-        if problem:
-            raise JobError(f"прежний {title} {old} не подходит — {problem}. Оставлен {now_text}")
-        configured = adapter.configured()
-        self._stage(f"возвращаю {title} {old}")
+        cleanup_error = None
         with file_lock(self.paths.lock_file):
-            shutil.rmtree(rejected, ignore_errors=True)
-            os.replace(target, rejected)
-            os.replace(prev, target)
-            error = adapter.restart() if configured else None
+            if not (prev / name).exists():
+                raise JobError(f"прежней версии {title} нет — возвращаться не к чему")
+            back = adapter.version(prev / name)
+            current = adapter.version(target / name)
+            if back is None:
+                raise JobError(f"прежний {title} в {prev} не запускается — оставлен текущий")
+            old, now_text = version_text(back), version_text(current) or "?"
+            self._stage(f"проверяю прежний {title} {old} на рабочем конфиге")
+            problem = adapter.precheck(prev / name, back)
+            if problem:
+                raise JobError(f"прежний {title} {old} не подходит — {problem}. Оставлен {now_text}")
+            configured = adapter.configured()
+            self._stage(f"возвращаю {title} {old}")
+            try:
+                _exchange_core_dirs(target, prev)
+            except OSError as exc:
+                raise JobError(f"обмен каталогов {title} не выполнен ({exc}). Оставлен {now_text}") from exc
+            error = self._rollback_restart(adapter) if configured else None
             if error is not None:
-                os.replace(target, prev)
-                os.replace(rejected, target)
-                again = adapter.restart()
+                try:
+                    _exchange_core_dirs(target, prev)
+                except OSError as exc:
+                    state = load_state(self.paths)
+                    entry = dict(_core_state(state, core))
+                    entry.update(accepted="", previous="", watch_until=0)
+                    state[core] = entry
+                    self._save(state)
+                    raise JobError(
+                        f"прежний {title} {old} не поднялся ({error}). Обратный обмен не выполнен "
+                        f"({exc}). Оба комплекта сохранены: {old} в активном каталоге, "
+                        f"{now_text} в каталоге .prev. Требуется сверить запущенное ядро."
+                    ) from exc
+                again = self._rollback_restart(adapter)
                 raise JobError(
                     f"прежний {title} {old} не поднялся ({error}) — оставлен {now_text}"
                     + ("" if again is None else f", но и он не отвечает: {again}")
                 )
-        shutil.rmtree(rejected, ignore_errors=True)
+            shutil.rmtree(rejected, ignore_errors=True)
+            try:
+                os.replace(prev, rejected)
+            except OSError as exc:
+                cleanup_error = exc
+            else:
+                shutil.rmtree(rejected, ignore_errors=True)
         why = ("новое ядро перестало отвечать во время наблюдения" if reason == "watch"
                else "возвращена прежняя версия")
         state = load_state(self.paths)
@@ -837,9 +878,20 @@ class Job:
             },
         }
         self._save(state)
+        if cleanup_error is not None:
+            raise JobError(
+                f"возвращён {title} {old}, но комплект {now_text} остался в каталоге .prev ({cleanup_error})"
+            ) from cleanup_error
         if reason == "watch":
             return f"{title} {now_text} перестал отвечать — шлюз вернул прежний {old}"
         return f"{title} {now_text} убран, возвращён прежний {old}"
+
+    def _rollback_restart(self, adapter: Adapter) -> str | None:
+        try:
+            return adapter.restart()
+        except Exception as exc:
+            self.log.exception("перезапуск ядра при откате завершился исключением")
+            return str(exc) or type(exc).__name__
 
     # --- мелочи ------------------------------------------------------------------
 

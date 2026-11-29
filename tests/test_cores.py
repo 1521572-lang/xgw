@@ -2,6 +2,7 @@
 xgw-core, обновление с проверкой и возвратом прежней версии, принятая шлюзом версия, карточка
 панели и `xgw cores`."""
 
+import errno
 import http.server
 import json
 import os
@@ -431,12 +432,100 @@ def test_rollback_from_the_watch_says_why(gw):
     assert "перестал отвечать — шлюз вернул прежний 1.14.3" in gw.out[-1]
 
 
-def test_rollback_keeps_the_current_core_when_the_old_one_does_not_start(gw):
+@pytest.mark.parametrize(("core", "current_version"), [("xray", "26.10.30"), ("sing-box", "1.14.4")])
+def test_rollback_exchanges_two_existing_core_directories(gw, monkeypatch, core, current_version):
+    assert gw.job().run(core, "update", current_version) == 0
+    current = cores.core_bin(gw.paths, core)
+    previous = cores.prev_dir(gw.paths, core) / current.name
+    original_inode, previous_inode = current.stat().st_ino, previous.stat().st_ino
+    adapter = gw.job().cores[core]
+    replace = os.replace
+
+    def guarded_replace(src, dst):
+        assert current.parent not in (Path(src), Path(dst))
+        return replace(src, dst)
+
+    def restart():
+        assert current.stat().st_ino == previous_inode
+        assert previous.stat().st_ino == original_inode
+
+    monkeypatch.setattr(os, "replace", guarded_replace)
+    monkeypatch.setattr(adapter, "restart", restart)
+    assert gw.job().run(core, "rollback") == 0
+    assert current.stat().st_ino == previous_inode
+    assert not previous.exists()
+    assert gw.state()[core]["accepted"] == cores.baseline(core)
+
+
+@pytest.mark.parametrize("failure", ["return", "exception"])
+def test_rollback_keeps_the_current_core_when_the_old_one_does_not_start(gw, monkeypatch, failure):
     assert gw.job().run("xray", "update", "26.10.30") == 0
-    gw.xray.restart_errors = ["не запустился"]
+    attempts = []
+
+    def restart():
+        attempts.append(gw.xray.installed())
+        if len(attempts) == 1:
+            if failure == "exception":
+                raise OSError("не запустился")
+            return "не запустился"
+        return None
+
+    monkeypatch.setattr(gw.xray, "restart", restart)
     assert gw.job().run("xray", "rollback") == 1
+    assert attempts == ["26.10.21", "26.10.30"]
     assert gw.xray.installed() == "26.10.30" and cores.previous(gw.paths, "xray") == "26.10.21"
     assert "прежний Xray 26.10.21 не поднялся" in gw.out[-1]
+
+
+@pytest.mark.parametrize("fail_reverse", [False, True])
+def test_rollback_exchange_failure_preserves_both_versions(gw, monkeypatch, fail_reverse):
+    assert gw.job().run("xray", "update", "26.10.30") == 0
+    assert gw.xray.restarts == 1
+    exchange = cores._exchange_core_dirs
+    calls = []
+
+    def fail(current, previous):
+        calls.append((current, previous))
+        if fail_reverse and len(calls) == 1:
+            return exchange(current, previous)
+        raise OSError(errno.EOPNOTSUPP, "exchange unavailable")
+
+    if fail_reverse:
+        gw.xray.restart_errors = ["не запустился"]
+    monkeypatch.setattr(cores, "_exchange_core_dirs", fail)
+    assert gw.job().run("xray", "rollback") == 1
+    assert gw.leftovers() == ["sing-box", "xray", "xray.prev"]
+    if fail_reverse:
+        assert gw.xray.restarts == 2 and len(calls) == 2
+        assert gw.xray.installed() == "26.10.21"
+        assert (cores.prev_dir(gw.paths, "xray") / "xray").read_text(encoding="utf-8") == "26.10.30"
+        assert gw.state()["xray"]["accepted"] == ""
+        assert not cores.previous(gw.paths, "xray")
+        assert not cores.watching(gw.paths, "xray", gw.t)
+        assert "Оба комплекта сохранены" in gw.out[-1]
+    else:
+        assert gw.xray.restarts == 1 and len(calls) == 1
+        assert gw.xray.installed() == "26.10.30" and cores.previous(gw.paths, "xray") == "26.10.21"
+        assert "обмен каталогов Xray не выполнен" in gw.out[-1]
+
+
+def test_rollback_records_returned_version_if_rejected_directory_cannot_be_retired(gw, monkeypatch):
+    assert gw.job().run("xray", "update", "26.10.30") == 0
+    previous = cores.prev_dir(gw.paths, "xray")
+    replace = os.replace
+
+    def fail_retirement(src, dst):
+        if Path(src) == previous:
+            raise OSError(errno.EACCES, "cannot retire directory")
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", fail_retirement)
+    assert gw.job().run("xray", "rollback") == 1
+    assert gw.xray.installed() == "26.10.21"
+    assert (previous / "xray").read_text(encoding="utf-8") == "26.10.30"
+    assert gw.state()["xray"]["accepted"] == "26.10.21"
+    assert not cores.previous(gw.paths, "xray")
+    assert "остался в каталоге .prev" in gw.out[-1]
 
 
 def test_rollback_refuses_an_old_core_that_does_not_accept_the_config(gw):
