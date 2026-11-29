@@ -1373,6 +1373,48 @@ def test_rules_before_xgw_are_reported_and_left_alone(gateway):
     assert iprule.early(kernel, 4, (cap.route_table,)) == [10, 80]
 
 
+def test_route_conflicts_include_same_priority_and_resolved_jumps():
+    rules = [
+        {"priority": 0, "table": "local"},
+        {"priority": 7, "goto": 150},
+        {"priority": 8, "goto": 151, "unresolved": None},
+        {"priority": 9, "goto": iprule.PREF},
+        {"priority": 10, "action": "prohibit"},
+        {"priority": iprule.PREF, "table": "main"},
+        {"priority": iprule.PREF, "table": "100"},
+        {"priority": iprule.PREF + 1, "table": "main"},
+    ]
+
+    def runner(argv):
+        assert argv == ["ip", "-j", "rule", "show"]
+        return json.dumps(rules)
+
+    assert iprule.early(runner, 4, (100,)) == [7, iprule.PREF]
+
+
+@pytest.mark.parametrize("payload", ["", "{}", "null", "[false]", '[{"priority": "10"}]'])
+def test_route_conflicts_reject_malformed_rule_list(payload):
+    with pytest.raises(cmd.CommandError, match="ip -j rule show"):
+        iprule.early(lambda argv: payload, 4, (100,))
+
+
+def test_route_conflicts_keep_ipv4_findings_when_ipv6_is_unreadable(gateway6):
+    assert gateway6.enable() == "on"
+    gateway6.kernel.rules.append({"priority": iprule.PREF, "table": "main"})
+    real = gateway6.runner
+
+    def run(argv, **kwargs):
+        if list(argv) == ["ip", "-6", "-j", "rule", "show"]:
+            return '{"incomplete": true}'
+        return real(argv, **kwargs)
+
+    gateway6.runner = run
+    result = gateway6.describe()
+    assert result["early_rules"] == [iprule.PREF]
+    assert result["early_rules_known"] is False
+    assert result["early_rules_error"].startswith("IPv6:")
+
+
 def test_extra_route_in_an_xgw_table_is_noticed_and_removed():
     """N04: лишний маршрут в своей таблице (сеть через WAN, unreachable…) прежде проверке не
     мешал: локальный маршрут на месте — значит, всё на месте, а помеченные пакеты к той сети

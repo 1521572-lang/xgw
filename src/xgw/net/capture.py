@@ -1174,13 +1174,13 @@ class Capture:
         cap = self.cfg.capture
         checked = check and self.mode() == "on"
         found: set[int] = set()
-        early_error = ""
+        early_errors: list[str] = []
         for family in self._families() if checked else ():
             try:
                 found.update(iprule.early(
                     self.runner, family, (cap.route_table, cap.tun_route_table)))
             except cmd.CommandError as exc:
-                early_error = str(exc)[:300]
+                early_errors.append(f"IPv{family}: {str(exc)[:300]}")
         return {
             "mode": self.mode(),
             "lan_if": rules.lan_if,
@@ -1209,11 +1209,11 @@ class Capture:
             # Чем таблицы расходились с текстом правил сразу после своей загрузки (_load):
             # эталона тогда нет, а loaded() это расхождение терпит. Пусто — сходились.
             "mismatch": str(self._state().get("mismatch") or ""),
-            # Чужие правила ip rule раньше правил XGW (iprule.early): их приоритеты. Пустой
-            # список значит «таких нет», только если early_rules_known (п. 347, A-05).
+            # Приоритеты возможных конфликтов. При сбое сохраняем найденное в другом семействе
+            # и отдельно показываем, что список неполный.
             "early_rules": sorted(found),
-            "early_rules_known": checked and not early_error,
-            "early_rules_error": early_error,
+            "early_rules_known": checked and not early_errors,
+            "early_rules_error": " | ".join(early_errors),
             # Не удалось прочитать маршруты: loaded = None, и это не «маршрутов нет» (A-04).
             "routes_unknown": self.routes_error if loaded is None else "",
             # Снятие правил (down) не завершилось: что осталось сделать (A-03).

@@ -88,10 +88,12 @@ def _number(value: object) -> int | None:
 
 def _listing(runner: Runner, family: int) -> list[dict]:
     try:
-        listing = json.loads(runner([*_ip(family), "-j", "rule", "show"]) or "[]")
+        listing = json.loads(runner([*_ip(family), "-j", "rule", "show"]))
     except json.JSONDecodeError as exc:
         raise CommandError(f"ip -j rule show: непонятный ответ ({exc})") from exc
-    return [rule for rule in listing if isinstance(rule, dict)]
+    if not isinstance(listing, list) or any(not isinstance(rule, dict) for rule in listing):
+        raise CommandError("ip -j rule show: ожидался массив правил")
+    return listing
 
 
 def _rules(
@@ -235,21 +237,29 @@ def has_rule(
 
 
 def early(runner: Runner, family: int, tables: tuple[int, ...], before: int = PREF) -> list[int]:
-    """Приоритеты чужих правил `ip rule` раньше правил XGW (кросс-аудит 4cc96b9, N03): такое
-    правило может увести помеченный трафик мимо таблиц XGW, по main мимо VPN. Не в счёт
-    обычное «from all lookup local» (pref 0), правила в таблицы XGW (tables) и правила без
-    lookup (unreachable, prohibit — они трафик не выпускают). Ничего не меняет: чужие правила
-    XGW не трогает, о них говорит `xgw diag`. Сбой чтения — CommandError: пустой список значит
-    только «таких правил нет» (п. 347, A-05)."""
+    """Приоритеты возможных конфликтов до или на границе before включительно.
+
+    Учитываются lookup в чужую таблицу и разрешённый ядром goto за границу before.
+    Штатное local, таблицы XGW и завершающие отказы исключены. Проверка только
+    читает список. Влияние конкретного правила на пакет зависит от селектора.
+    """
     listing = _listing(runner, family)
     own = {str(table) for table in tables}
     found = set()
     for rule in listing:
         priority = rule.get("priority")
-        target = rule.get("table")
-        if not isinstance(priority, int) or priority >= before or target is None:
+        if type(priority) is not int or priority < 0:
+            raise CommandError("ip -j rule show: неверный приоритет правила")
+        if priority > before:
             continue
-        if str(target) in own or (priority == 0 and str(target) == "local" and _plain(rule)):
+        jump = rule.get("goto")
+        if type(jump) is int and jump > before and "unresolved" not in rule:
+            found.add(priority)
+            continue
+        target = rule.get("table")
+        if target is None or str(target) in own or (
+            priority == 0 and str(target) == "local" and _plain(rule)
+        ):
             continue
         found.add(priority)
     return sorted(found)

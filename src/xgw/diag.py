@@ -1065,16 +1065,15 @@ class Diag:
                 prefs = ", ".join(str(pref) for pref in info["early_rules"])
                 result.append(Check(
                     "Маршрутизация", WARN,
-                    f"чужие правила ip rule раньше правил XGW (pref {prefs}): помеченный трафик "
-                    "может уйти мимо VPN",
-                    "ip rule show — чьи это правила; XGW чужие не трогает",
+                    f"возможный конфликт ip rule до или на приоритете XGW (pref {prefs}): "
+                    "проверьте влияние сторонних правил на маршрут",
+                    "сверьте ip -4 rule show и ip -6 rule show с настройками маршрутизации",
                 ))
-            elif info.get("early_rules_error"):
+            if info.get("early_rules_error"):
                 result.append(Check(
                     "Маршрутизация", WARN,
-                    "правила ip rule не прочитаны: неизвестно, есть ли чужие правила раньше "
-                    f"правил XGW ({info['early_rules_error']})",
-                    "ip rule show; повторите sudo xgw diag",
+                    f"проверка ip rule неполная ({info['early_rules_error']})",
+                    "сверьте ip -4 rule show и ip -6 rule show, затем повторите диагностику",
                 ))
             if info.get("routes_unknown"):
                 result.append(Check(

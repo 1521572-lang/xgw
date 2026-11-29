@@ -487,6 +487,18 @@ def test_services_and_capture_after_install(box):
     assert off.level == WARN and off.advice == "sudo xgw enable"
 
 
+def test_route_conflict_diagnostic_shows_partial_read_error_alongside_warning(box, monkeypatch):
+    box.installed()
+    monkeypatch.setattr(diag.Capture, "describe", lambda self: {
+        "mode": "on", "loaded": True, "early_rules": [100], "early_rules_known": False,
+        "early_rules_error": "IPv6: непонятный ответ",
+    })
+    checks = _by_name(box.diag()._services())["Маршрутизация"]
+    assert [check.level for check in checks] == [WARN, WARN]
+    assert "pref 100" in checks[0].text
+    assert "проверка ip rule неполная" in checks[1].text and "IPv6" in checks[1].text
+
+
 def test_before_install_the_old_state_is_not_a_failure(box):
     """Установка поверх прежней версии (отчёт 0.1.4, G1): службы, которой у прежней версии
     нет, и правил без новой цепочки — не FAIL, а WARN: установка их и исправит. Иначе
