@@ -531,7 +531,7 @@ def test_the_working_config_follows_the_mode(paths):
     check = Diag(_cfg(), paths, net=False)._pool_traffic()[0]
     assert check.level == FAIL and "всё ещё ведёт весь дом" in check.text
     # Фоновый шаг пула пересчитывает сводку после проверок — режим в ней из настроек.
-    daemon.cfg, daemon._freepool_summary = _cfg(), {"mode": "on", "region": "EU", "found": 3}
+    daemon.cfg, daemon.freepool.summary_snapshot = _cfg(), {"mode": "on", "region": "EU", "found": 3}
     assert daemon._pool_summary() == {"mode": "observe", "region": "EU",
                                       "region_policy": "strict", "found": 3,
                                       "background_paused": False}
@@ -685,6 +685,7 @@ def _daemon(paths):
     daemon._observe_pool_wan = lambda: daemon._pool_wan.observe("test-route")
     daemon.freepool = SimpleNamespace(
         members=frozenset(), urgent=frozenset(), store=PoolStore(paths),
+        cached_summary=lambda: daemon.freepool.summary_snapshot, summary_snapshot=None,
     )
     daemon.diary = poolstats.Diary(_Meta(), clock=lambda: daemon.wall())
     return daemon
@@ -890,7 +891,7 @@ def test_wan_epoch_expires_speed_without_switching_the_live_pool(paths):
     a, b = "pool-de-aaaa", "pool-nl-bbbb"
     applied = {"outbounds": [{"tag": tag} for tag in (a, b)]}
     daemon = _daemon(paths)
-    daemon._freepool_summary = {}
+    daemon.freepool.summary_snapshot = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     epoch_a, recipe, xray, policy = daemon._pool_probe_context()
     tagged = {
@@ -935,7 +936,7 @@ def test_freepool_speed_requires_matching_measurement_parameters(paths):
     applied = {"outbounds": [{"tag": tag}]}
     live = {tag: {"alive": True, "delay": 0.1}}
     daemon = _daemon(paths)
-    daemon._freepool_summary = {}
+    daemon.freepool.summary_snapshot = {}
     daemon._pool_ids = {tag: "a" * 32}
     epoch, recipe, xray, policy = daemon._pool_probe_context()
     record = {
@@ -965,7 +966,7 @@ def test_pool_policy_epoch_hides_old_speed_without_unpinning(paths):
     applied = {"outbounds": [{"tag": tag}]}
     live = {tag: {"alive": True, "delay": 0.1}}
     daemon = _daemon(paths)
-    daemon._freepool_summary = {}
+    daemon.freepool.summary_snapshot = {}
     daemon._pool_ids = {tag: "a" * 32}
     wan, recipe, xray, first = daemon._pool_probe_context()
     record = {"mbps": 25.0, "ts": NOW, "epoch": wan, "recipe": recipe, "xray": xray,
@@ -1095,7 +1096,7 @@ def test_singbox_bridge_depends_on_serving_context_only_for_its_outbound(paths, 
     }) == native  # порт относится к другому узлу
 
     daemon = _daemon(paths)
-    daemon._freepool_summary = {}
+    daemon.freepool.summary_snapshot = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     bridge_key = ["blue-1"]
     daemon.singbox = SimpleNamespace(bridge_measurement_contexts=lambda: {
@@ -1135,7 +1136,7 @@ def test_freepool_speed_checks_only_the_measured_path(paths):
     a, b = "pool-de-aaaa", "pool-de-bbbb"
     applied = {"outbounds": [{"tag": a}, {"tag": b}, {"tag": "proxy-nl-0001"}]}
     daemon = _daemon(paths)
-    daemon._freepool_summary = {}
+    daemon.freepool.summary_snapshot = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     epoch, recipe, xray, policy = daemon._pool_probe_context()
     paths_before = builder.pool_outbound_keys(applied)
@@ -1171,7 +1172,7 @@ def test_freepool_speed_requires_the_current_xray_run(paths):
     applied = {"outbounds": [{"tag": tag}]}
     live = {tag: {"alive": True, "delay": 0.1}}
     daemon = _daemon(paths)
-    daemon._freepool_summary = {}
+    daemon.freepool.summary_snapshot = {}
     daemon._pool_ids = {tag: "a" * 32}
     epoch, recipe, xray, policy = daemon._pool_probe_context()
     record = {
@@ -1543,7 +1544,7 @@ def test_pool_leaves_a_server_youtube_does_not_pass(paths):
     applied = {"outbounds": [{"tag": a}, {"tag": b}]}
     paths.xray_config_file.write_text("{}", encoding="utf-8")
     daemon = _daemon(paths)
-    daemon._freepool_summary = {}
+    daemon.freepool.summary_snapshot = {}
     daemon._pool_ids = {a: "a" * 32, b: "b" * 32}
     daemon._pool_names = {a: ("Первый", "DE"), b: ("Второй", "DE")}
     alive = {a: {"alive": True, "delay": 0.1}, b: {"alive": True, "delay": 0.3}}
@@ -1664,7 +1665,7 @@ def test_pool_youtube_rechecks_after_wan_and_discards_a_policy_race(paths):
     }
     atomic_write_json(paths.xray_config_file, applied)
     daemon = _daemon(paths)
-    daemon._freepool_summary = {}
+    daemon.freepool.summary_snapshot = {}
     daemon._pool_ids = {tag: key}
     clock = [NOW]
     daemon.wall = lambda: clock[0]

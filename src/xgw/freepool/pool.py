@@ -164,6 +164,9 @@ class FreePool:
         self.members: frozenset[str] = frozenset()
         self.urgent: frozenset[str] = frozenset()
         self._lock = threading.Lock()
+        self._summary_lock = threading.Lock()
+        self._summary_revision = 0
+        self._summary_snapshot: dict | None = None
         self._prune_retired()
 
     def _prune_retired(self) -> None:
@@ -463,10 +466,7 @@ class FreePool:
         return queued[:limit]
 
     def spent_today(self) -> int:
-        ledger = self.store.candidates().get("_ledger") or {}
-        now = self.clock()
-        return sum(int(item[1]) for item in ledger.get("items", [])
-                   if isinstance(item, list) and now - float(item[0]) < DAY)
+        return self._spent(self.store.candidates(), "_ledger", self.clock())
 
     def refresh_backend(self) -> str:
         """Годится ли бэкенд туннелей сейчас (backend.unavailable); при первой проверке —
@@ -480,8 +480,11 @@ class FreePool:
         return self.backend_problem
 
     def handshakes(self) -> list[list]:
-        data = self.store.candidates().get("_handshakes") or {}
-        now = self.clock()
+        return self._handshakes(self.store.candidates(), self.clock())
+
+    @staticmethod
+    def _handshakes(state: dict, now: float) -> list[list]:
+        data = state.get("_handshakes") or {}
         return [item for item in data.get("items", [])
                 if isinstance(item, list) and len(item) == 2 and now - float(item[0]) < DAY]
 
@@ -652,7 +655,7 @@ class FreePool:
             return
         if tunnel:
             state["_tunnels"] = {"items": [
-                *self._tunnels(state), [now, outcome.verdict, 1 if outcome.tunnel_up else 0]]}
+                *self._tunnels(state, now), [now, outcome.verdict, 1 if outcome.tunnel_up else 0]]}
         old = state.get(variant.variant_id) or {}
         old_check = trafficking.check_time(old, now)
         if not old_check:
@@ -705,42 +708,72 @@ class FreePool:
 
     # --- сводка ---------------------------------------------------------------------------
 
-    def summary(self) -> dict:
+    def reconfigure(self, cfg: Config) -> bool:
+        """Keep the published summary only under equivalent summary settings."""
+        with self._summary_lock:
+            changed = (
+                cfg.free_pool != self.cfg.free_pool
+                or trafficking.geo_source(cfg) != trafficking.geo_source(self.cfg)
+            )
+            self.cfg = cfg
+            if changed:
+                self._summary_snapshot = None
+                self._summary_revision += 1
+            return changed
+
+    def cached_summary(self) -> dict | None:
+        with self._summary_lock:
+            return self._summary_snapshot
+
+    def refresh_summary(self) -> None:
+        with self._summary_lock:
+            cfg, revision = self.cfg, self._summary_revision
+        if cfg.free_pool.mode == "off":
+            return
+        snapshot = self.summary(cfg=cfg)
+        with self._summary_lock:
+            if revision == self._summary_revision:
+                self._summary_snapshot = snapshot
+
+    def summary(self, *, cfg: Config | None = None) -> dict:
         """Для status.json и панели: «найдено / поддерживается / проверено / пригодно» (R51),
         по источникам — итог опроса и время, по регионам — пригодные."""
+        cfg = self.cfg if cfg is None else cfg
         now = self.clock()
         state = self.store.candidates()
+        wanted = trafficking.wanted_regions(cfg)
         entries = [
-            (variant, fresh) for name in self.cfg.free_pool.providers
+            (variant, fresh) for name in cfg.free_pool.providers
             for variant, fresh in self.store.catalog(name, now) if variant.access == Access.FREE
         ]
         variants = [variant for variant, _ in entries]
-        sources = source_rows(self.cfg, self.store, now)
+        sources = source_rows(cfg, self.store, now)
         checked = [record for v in variants if (record := state.get(v.variant_id))
                    and trafficking.check_time(record, now)]
-        ready = [
-            record for variant, fresh in entries
-            if fresh and (record := state.get(variant.variant_id))
-            and trafficking.check_time(record, now)
-            and not variant.credentials_expired(now)
-            and trafficking.credentials_match(variant, record)
-            and record.get("verdict") in ("OK", "SLOW")
-            and self._in_region(trafficking.egress_evidence(self.cfg, record, now)[0])
-        ]
+        ready = []
+        for variant, fresh in entries:
+            record = state.get(variant.variant_id)
+            if not (fresh and record and trafficking.check_time(record, now)
+                    and not variant.credentials_expired(now)
+                    and trafficking.credentials_match(variant, record)
+                    and record.get("verdict") in ("OK", "SLOW")):
+                continue
+            country, _reason = trafficking.egress_evidence(cfg, record, now)
+            if any(regions.allowed(country, region) for region in wanted):
+                ready.append(record)
         by_region: dict[str, int] = {}
-        wanted = self.wanted_regions()
         for record in ready:  # Кипр — и EU, и ASIA: показываются только нужные группы
             for region in regions.regions_of(record.get("egress_country") or ""):
                 if "auto" in wanted or region in wanted:
                     by_region[region] = by_region.get(region, 0) + 1
         # Подключения туннелей за сутки — по журналу, а не по итогам вариантов из снимков.
-        tunnels = self._tunnels(state)
+        tunnels = self._tunnels(state, now)
         failures: dict[str, int] = {}
         for _when, verdict, up in tunnels:
             if not up:
                 failures[verdict] = failures.get(verdict, 0) + 1
-        day_items = self.handshakes()
-        day_limit = self.cfg.free_pool.handshakes_per_day
+        day_items = self._handshakes(state, now)
+        day_limit = cfg.free_pool.handshakes_per_day
         hour = [item for item in day_items if now - float(item[0]) < HOUR]
         ready_by_source: dict[str, int] = {}
         for record in ready:
@@ -764,9 +797,9 @@ class FreePool:
             # когда освободится следующее подключение: окно скользящее, 24 ч от самого старого.
             "handshakes_free_at": (min(float(item[0]) for item in day_items) + DAY
                                    if day_items and len(day_items) >= day_limit else 0.0),
-            "mode": self.cfg.free_pool.mode, "region": self.cfg.free_pool.region,
-            "region_policy": self.cfg.free_pool.region_policy,
-            "retain_active_on_catalog_stale": self.cfg.free_pool.retain_active_on_catalog_stale,
+            "mode": cfg.free_pool.mode, "region": cfg.free_pool.region,
+            "region_policy": cfg.free_pool.region_policy,
+            "retain_active_on_catalog_stale": cfg.free_pool.retain_active_on_catalog_stale,
             "found": len(variants),
             "supported_now": len([v for v in variants
                                   if v.backend in (Backend.XRAY, Backend.SINGBOX)]),
@@ -779,20 +812,20 @@ class FreePool:
             "ready_by_source": ready_by_source,
             "reachable_tunnel": len([r for r in checked if r.get("verdict") == "REACHABLE"]),
             "closed": len([r for r in checked if r.get("verdict") == "CLOSED"]),
-            "spent_mb": round(self.spent_today() / 1_048_576, 1),
-            "budget_mb": self.cfg.free_pool.budget_mb,
-            "lists_spent_mb": round(self._spent(state, "_list_ledger") / 1_048_576, 1),
+            "spent_mb": round(self._spent(state, "_ledger", now) / 1_048_576, 1),
+            "budget_mb": cfg.free_pool.budget_mb,
+            "lists_spent_mb": round(self._spent(state, "_list_ledger", now) / 1_048_576, 1),
             "sources": sources,
         }
 
-    def _tunnels(self, state: dict) -> list[list]:
+    @staticmethod
+    def _tunnels(state: dict, now: float) -> list[list]:
         """Подключения туннелей за сутки: [время, вердикт, 1 — туннель поднимался]."""
-        now = self.clock()
         return [item for item in (state.get("_tunnels") or {}).get("items", [])
                 if isinstance(item, list) and len(item) == 3 and now - float(item[0]) < DAY]
 
-    def _spent(self, state: dict, key: str) -> int:
-        now = self.clock()
+    @staticmethod
+    def _spent(state: dict, key: str, now: float) -> int:
         return sum(int(item[1]) for item in (state.get(key) or {}).get("items", [])
                    if isinstance(item, list) and now - float(item[0]) < DAY)
 

@@ -1604,6 +1604,73 @@ def test_pool_region_reload_only_prioritizes_rebuild_when_pool_carries_traffic(d
         second.store.close()
 
 
+@pytest.mark.parametrize("change", ["unrelated", "region", "geolocation", "off"])
+def test_freepool_worker_publishes_only_for_compatible_reload(daemon, monkeypatch, change):
+    daemon.cfg.free_pool.mode = "observe"
+    from xgw.freepool import traffic
+
+    pool = daemon.freepool
+    pool.refresh_summary()
+    previous = pool.cached_summary()
+    assert previous is not None
+
+    entered, release = threading.Event(), threading.Event()
+
+    def delayed_summary(*, cfg=None):
+        entered.set()
+        assert release.wait(5)
+        return {"computed_at": 42, "region": cfg.free_pool.region, "ready": 2,
+                "geo_source": traffic.geo_source(cfg)}
+
+    def modify(cfg):
+        if change == "region":
+            cfg.free_pool.region = "US"
+        elif change == "geolocation":
+            cfg.probe.trace_url = "https://geo.example.invalid/trace"
+        elif change == "off":
+            cfg.free_pool.mode = "off"
+        else:
+            cfg.watchdog.interval_s += 1
+
+    monkeypatch.setattr(pool, "summary", delayed_summary)
+    monkeypatch.setattr(pool, "refresh_due", lambda **_kwargs: None)
+    monkeypatch.setattr(pool, "check_some", lambda **_kwargs: None)
+    daemon._freepool_step(daemon.clock(), {})
+    worker = daemon._freepool_thread
+    assert worker is not None
+    second = None
+    try:
+        assert entered.wait(5)
+        second = _second(daemon, modify)
+        assert second._freepool_thread is worker
+        assert second.freepool is pool
+        assert pool.cached_summary() is (previous if change == "unrelated" else None)
+        release.set()
+        worker.join(5)
+        assert not worker.is_alive()
+        published = second._pool_summary()
+        if change == "unrelated":
+            assert published["computed_at"] == 42 and published["ready"] == 2
+        else:
+            assert published is None and second._freepool_next == 0.0
+            second._freepool_step(second.clock(), {})
+            successor = second._freepool_thread
+            if change != "off":
+                assert successor is not None and successor is not worker
+                successor.join(5)
+                assert not successor.is_alive()
+                fresh = second._pool_summary()
+                assert fresh["region"] == second.cfg.free_pool.region
+                assert fresh["geo_source"] == traffic.geo_source(second.cfg)
+            else:
+                assert successor is worker and pool.cached_summary() is None
+    finally:
+        release.set()
+        worker.join(5)
+        if second is not None:
+            second.store.close()
+
+
 def test_disabled_server_leaves_the_core_without_asking_subscriptions_again(daemon):
     _started(daemon)
     from xgw.generator import builder

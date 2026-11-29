@@ -36,6 +36,29 @@ def test_pause_and_resume_commands_preserve_mode_and_assignments(tmp_path, monke
     assert settings.read_bytes() == before
 
 
+def test_summary_uses_one_candidate_snapshot_for_all_counters(tmp_path, monkeypatch):
+    cfg = Config()
+    cfg.free_pool.providers = []
+    now = 1000
+    worker = pool.FreePool(cfg, Paths(tmp_path), clock=lambda: now)
+    reads = []
+
+    def candidates():
+        reads.append(True)
+        return {
+            "_tunnels": {"items": [[now, "OK", 1]]},
+            "_handshakes": {"items": [[now, "vpngate"]]},
+            "_ledger": {"items": [[now, 1_048_576]]},
+            "_list_ledger": {"items": [[now, 2_097_152]]},
+        }
+
+    monkeypatch.setattr(worker.store, "candidates", candidates)
+    summary = worker.summary()
+    assert reads == [True]
+    assert summary["tunnels_up"] == summary["handshakes_day"] == 1
+    assert (summary["spent_mb"], summary["lists_spent_mb"]) == (1, 2)
+
+
 def test_paused_refresh_keeps_provider_deadlines(tmp_path, monkeypatch):
     cfg = Config()
     cfg.free_pool.providers = ["mahdibland"]

@@ -609,7 +609,6 @@ class Daemon:
         self.freepool = FreePool(cfg, paths, logger=self.log)
         self._freepool_next = 0.0
         self._freepool_thread: threading.Thread | None = None
-        self._freepool_summary: dict | None = None
         self._freepool_force = False
         # Учёт расхода трафика по устройствам и подпискам (usage.py): nftables — только у
         # настоящего шлюза (с перехватом), счётчики Xray — всегда.
@@ -1267,7 +1266,6 @@ class Daemon:
         (FreePool.next_checks) и после запуска демона — с первой же пачки (отчёт
         freepool-recovery: в первую пачку после запуска вклинился посторонний сервер)."""
         if self.cfg.free_pool.mode == "off":
-            self._freepool_summary = None
             return
         if self.freepool.store.background_paused():
             self._freepool_force = False
@@ -1287,12 +1285,12 @@ class Daemon:
 
         def work() -> None:
             try:
-                if self._freepool_summary is None:  # после запуска — сразу то, что сохранено
-                    self._freepool_summary = self.freepool.summary()
+                if self.freepool.cached_summary() is None:
+                    self.freepool.refresh_summary()
                 self.freepool.refresh_due(via=via, mark=self.mark, force=force)
                 self.freepool.check_some(mark=self.mark, xray_bin=xray_bin, via=via,
                                          cancel=cancel)
-                self._freepool_summary = self.freepool.summary()
+                self.freepool.refresh_summary()
             except Exception:  # опытный режим не должен останавливать шлюз — в журнал целиком
                 self.log.exception("бесплатный пул: шаг не выполнен")
 
@@ -1495,10 +1493,9 @@ class Daemon:
         self._worked = dict(previous._worked)
         self._failed_steps = dict(previous._failed_steps)
         self.freepool = previous.freepool
-        self.freepool.cfg = self.cfg
-        self._freepool_next = previous._freepool_next
+        policy_changed = self.freepool.reconfigure(self.cfg)
+        self._freepool_next = 0.0 if policy_changed else previous._freepool_next
         self._freepool_thread = previous._freepool_thread
-        self._freepool_summary = previous._freepool_summary
         self._freepool_force = previous._freepool_force
         self.meter = previous.meter
         self.meter.cfg = self.cfg
@@ -5158,12 +5155,15 @@ class Daemon:
 
     def _pool_summary(self) -> dict | None:
         """Сводка пула для состояния и панели; с устройствами через пул — и их «traffic»."""
-        if self.cfg.free_pool.mode == "off" or self._freepool_summary is None:
+        if self.cfg.free_pool.mode == "off":
+            return None
+        snapshot = self.freepool.cached_summary()
+        if snapshot is None:
             return None
         # Сводку пересчитывает фоновый шаг пула после своих проверок — режим в ней отставал от
         # настроек на минуты (отчёт m2b2fix2, наблюдение 7): режим и регион — из настроек.
         pool = self.cfg.free_pool
-        summary = {**self._freepool_summary, "mode": pool.mode, "region": pool.region,
+        summary = {**snapshot, "mode": pool.mode, "region": pool.region,
                    "region_policy": pool.region_policy,
                    "background_paused": self.freepool.store.background_paused()}
         flow = self._pool_traffic
