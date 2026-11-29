@@ -5,7 +5,6 @@ umask 077
 . /etc/os-release
 [[ $ID == ubuntu && $VERSION_ID == 24.04 && $EUID != 0 ]]
 printf '%s | %s\n' "$PRETTY_NAME" "$(uname -r)"
-sudo -n true
 [[ $# == 1 && $1 =~ ^[0-9a-f]{40}$ ]]
 CODE=$1
 git merge-base --is-ancestor "$CODE" FETCH_HEAD
@@ -101,22 +100,23 @@ trap 'exit 143' TERM
 
 git -C "$REPO" worktree add --detach "$SRC" "$CODE"
 printf 'PINNED %s\n' "$CODE"
-capture_state before
-https_control
-BASELINE=yes
-printf 'BASELINE_OK\n'
-
 test_rc=0
 (
   cd "$SRC"
   timeout -k 4 600 env "PYTHONPATH=$SRC/src:$SRC" "$TEST_PY" -B -P -m pytest \
     -o addopts='' -p no:cacheprovider -q tests/test_panel_ipc.py \
     tests/test_panel_read_http.py tests/test_desync_event_socket.py \
+    tests/test_panel_installed_trial.py \
     tests/test_panel.py tests/test_t11_panel_login_check.py tests/test_install.py \
     tests/test_singbox_generations.py::test_prepare_api_switch_drain_and_next_generation \
     tests/test_singbox_generations.py::test_failed_bridge_leaves_old_without_api
 ) | tee "$WORK/tests.out" || test_rc=$?
 printf 'CONTRACT_TESTS_RC %s\n' "$test_rc"
+
+capture_state before
+https_control
+BASELINE=yes
+printf 'BASELINE_OK\n'
 
 TOOLS=$(sudo -n mktemp -d /run/xgw-panel-sandbox.XXXXXXXX)
 [[ $TOOLS =~ ^/run/xgw-panel-sandbox\.[A-Za-z0-9]{8}$ ]]

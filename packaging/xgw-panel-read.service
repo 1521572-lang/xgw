@@ -17,6 +17,8 @@ ProtectSystem=strict
 ReadOnlyPaths=/run
 ProtectHome=yes
 PrivateTmp=yes
+# The inherited listener and the backend use filesystem Unix sockets.
+PrivateNetwork=yes
 PrivateDevices=yes
 ProtectProc=invisible
 ProtectKernelTunables=yes

@@ -69,6 +69,19 @@ def request(port, path, *, headers=None):
         return response.status, response.read(262145), response.getheader("Set-Cookie")
 
 
+def check_reader_isolation(pid, identity):
+    check_process(pid, identity, sandbox=True)
+    proc = Path(f"/proc/{pid}")
+    check(not os.path.samefile(proc / "ns/net", "/proc/self/ns/net"),
+          "reader_shared_network_namespace")
+    devices = (proc / "net/dev").read_text().splitlines()[2:]
+    check({line.split(":", 1)[0].strip() for line in devices} == {"lo"},
+          "reader_has_non_loopback_interfaces")
+    print("reader_private_network OK", flush=True)
+    check(os.statvfs(proc / "root/run").f_flag & os.ST_RDONLY, "reader_run_writable")
+    print("reader_run_readonly OK", flush=True)
+
+
 def run():
     identity = pwd.getpwnam("daemon")
     # The trial reuses an existing UID. Installation provisions its own identity.
@@ -139,10 +152,7 @@ def run():
         payload = json.loads(raw)
         pid = int(show_unit(f"{units}.service", "MainPID"))
         check(pid > 0, "activated_service_pid")
-        check_process(pid, identity, sandbox=True)
-        check(os.statvfs(f"/proc/{pid}/root/run").f_flag & os.ST_RDONLY,
-              "reader_run_writable")
-        print("reader_run_readonly OK", flush=True)
+        check_reader_isolation(pid, identity)
         print(f"cold_activation_ms {round((time.monotonic() - before) * 1000)}", flush=True)
         print("allowed", json.dumps(payload["zapret2"], sort_keys=True), flush=True)
 
@@ -157,7 +167,9 @@ def run():
         subprocess.run(["/usr/bin/systemctl", "stop", f"{units}.service"], check=True, timeout=6)
         check(show_unit(f"{units}.service", "ActiveState") == "inactive", "service_did_not_stop")
         check(request(view.port, route, headers=headers)[:2] == (200, raw), "reactivation")
-        check(int(show_unit(f"{units}.service", "MainPID")) not in (0, pid), "service_pid_reused")
+        new_pid = int(show_unit(f"{units}.service", "MainPID"))
+        check(new_pid not in (0, pid), "service_pid_reused")
+        check_reader_isolation(new_pid, identity)
         print("worker_reactivated OK", flush=True)
     finally:
         view.stop()

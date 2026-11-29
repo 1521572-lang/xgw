@@ -1448,6 +1448,19 @@ def test_xray_api_socket_is_open_only_to_the_xray_group():
     assert Path(builder.API_SOCKET).parent.name == core["RuntimeDirectory"]
 
 
+def test_panel_reader_is_installed_with_private_network_and_unix_activation(box):
+    assert box.install() == 0, box.text()
+    directory = box.paths.systemd_dir
+    service = (directory / "xgw-panel-read.service").read_text(encoding="utf-8").splitlines()
+    activation = (directory / "xgw-panel-read.socket").read_text(encoding="utf-8").splitlines()
+    assert "PrivateNetwork=yes" in service
+    assert "RestrictAddressFamilies=AF_UNIX" in service
+    assert "ReadOnlyPaths=/run" in service
+    assert "ListenStream=/run/xgw-panel-read.sock" in activation
+    assert "SocketMode=0600" in activation
+    assert not (directory / "xgw-panel-read.service.d").exists()
+
+
 def test_reinstall_notices_changed_service_files(box):
     assert box.install() == 0, box.text()
     installer = box.installer()
