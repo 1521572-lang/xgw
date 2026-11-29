@@ -37,6 +37,8 @@ python3 -I -B verify_apk_update.py /path/to/previous.apk /path/to/candidate.apk
 
 Код 0 означает, что оба файла прошли проверку подписи, оба пакета имеют идентификатор `net.xgw.android`, SHA-256 единственного сертификата совпадает и полный versionCode кандидата больше. Код 1 означает несовместимость пакета, номера или сертификата. Код 2 означает, что файл или проверку не удалось подтвердить. Для обновления с ротацией ключа и для split APK нужна отдельная процедура. Сохранность привязки и локальных данных проверяется на телефоне в согласованном окне. [apksigner](https://developer.android.com/tools/apksigner) · [apkanalyzer](https://developer.android.com/tools/apkanalyzer)
 
+На ThinkCentre проверены семь пар APK и полная Gradle release-сборка с versionCode 9. Рабочий сертификат и сохранность данных при обновлении телефона проверяются отдельно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/faf68f3c0a47bb39eb7a71676ddab6a56e8948e0/docs/reports/2026-11-29T214008Z_p1-android-update-preflight.md)
+
 ## Обновление ранее установленной сборки
 
 У [исторического APK с versionCode 8](apk/XGW-android-8.apk) идентификатор
