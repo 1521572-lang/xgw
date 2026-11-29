@@ -177,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     cores_back.add_argument("core", choices=("xray", "sing-box"))
     # Задание от панели — его выполняет служба xgw-core.service.
     cores_sub.add_parser("run-job", help=argparse.SUPPRESS)
+    cores_sub.add_parser("recover", help="восстановить прерванное обновление ядра")
     pool_parser = subparsers.add_parser(
         "pool", parents=[common],
         help="бесплатный пул (VPN Gate, VPNBook): сводка наблюдения и режим",
@@ -1169,6 +1170,8 @@ def _cmd_cores(args, cfg: config.Config, paths: Paths, logger) -> int:
         return _fail(problem)
     if action == "run-job":
         return cores.run_request(cfg, paths, logger=logger)
+    if action == "recover":
+        return cores.Job(cfg, paths, logger=logger).recover()
     installed = {
         core: cores.read_version(core, cores.core_bin(paths, core)) for core in cores.CORES
     }

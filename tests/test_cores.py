@@ -444,6 +444,107 @@ def test_interrupted_update_blocks_retry_and_manual_rollback(gw, monkeypatch):
     assert not cores.watching(gw.paths, "xray", gw.t)
 
 
+@pytest.mark.parametrize(("core", "wanted"), [("xray", "26.10.30"), ("sing-box", "1.14.4")])
+def test_service_recovers_interrupted_update_without_a_request(gw, monkeypatch, core, wanted):
+    job = gw.job()
+    adapter = job.cores[core]
+    prior = adapter.installed()
+    target = cores.core_dir(gw.paths, core)
+    previous = cores.prev_dir(gw.paths, core)
+    original_inode = target.stat().st_ino
+    adapter.install("1.0.0", where=previous)
+    previous_inode = previous.stat().st_ino
+    cores.save_state(gw.paths, {core: {"previous": "1.0.0", "watch_until": gw.t + 60}})
+
+    def stop(_before):
+        raise SystemExit("interrupted during verification")
+
+    monkeypatch.setattr(adapter, "verify", stop)
+    with pytest.raises(SystemExit):
+        job.run(core, "update", wanted)
+    assert not gw.paths.cores_request_file.exists()
+    assert cores.run_request(config.Config(), gw.paths, job=gw.job()) == 0
+    assert target.stat().st_ino == original_inode and adapter.installed() == prior
+    assert previous.stat().st_ino == previous_inode and cores.previous(gw.paths, core) == "1.0.0"
+    assert sorted(item.name for item in gw.paths.opt.iterdir()) == sorted(
+        [*cores.CORES, previous.name])
+    assert adapter.restarts == 2
+    assert gw.state()["job"]["action"] == "recover" and gw.state()["job"]["state"] == "ok"
+    assert gw.state()[core]["rejected"]["version"] == wanted
+    assert job.recover() == 0 and adapter.restarts == 2
+
+
+@pytest.mark.parametrize("exchange_done", [False, True])
+def test_recovery_accepts_legacy_activation_marker(gw, exchange_done):
+    target, staging = gw.paths.xray_dir, gw.paths.opt / "xray.new"
+    original_inode = target.stat().st_ino
+    gw.xray.install("26.10.30", where=staging)
+    pending = cores._pending_update(gw.paths, "xray")
+    atomic_write_json(pending, {"from": "26.10.21", "to": "26.10.30"})
+    if exchange_done:
+        cores._exchange_core_dirs(target, staging)
+    assert gw.job().recover() == 0
+    assert target.stat().st_ino == original_inode
+    assert not pending.exists() and not staging.exists()
+
+
+@pytest.mark.parametrize("previous_published", [False, True])
+def test_recovery_completes_verified_update(gw, monkeypatch, previous_published):
+    job = gw.job()
+    target = gw.paths.xray_dir
+    original_inode = target.stat().st_ino
+    previous = cores.prev_dir(gw.paths, "xray")
+    # A prior rollback bundle can have the same version as the downloaded candidate.
+    gw.xray.install("26.10.30", where=previous)
+    publish = job._publish_previous
+
+    def stop(staging, prev):
+        if previous_published:
+            publish(staging, prev)
+        raise SystemExit("interrupted while publishing previous")
+
+    monkeypatch.setattr(job, "_publish_previous", stop)
+    with pytest.raises(SystemExit):
+        job.run("xray", "update", "26.10.30")
+    assert gw.job().recover() == 0
+    assert not (gw.paths.opt / "xray.new").exists()
+    assert not cores._pending_update(gw.paths, "xray").exists()
+    assert previous.stat().st_ino == original_inode
+    assert gw.xray.installed() == "26.10.30" and gw.xray.restarts == 1
+    assert cores.previous(gw.paths, "xray") == "26.10.21"
+    assert cores.watching(gw.paths, "xray", gw.t)
+
+
+@pytest.mark.parametrize("blocker", ["journal", "inode", "config", "restart"])
+def test_recovery_preserves_the_journal_and_bundles_on_failure(gw, blocker):
+    target, staging = gw.paths.xray_dir, gw.paths.opt / "xray.new"
+    pending = cores._pending_update(gw.paths, "xray")
+    gw.xray.install("26.10.30", where=staging)
+    journal = {
+        "from": "26.10.21", "to": "26.10.30", "phase": "activating",
+        "old_inode": target.stat().st_ino, "new_inode": staging.stat().st_ino,
+    }
+    cores._exchange_core_dirs(target, staging)
+    if blocker == "inode":
+        staging.rename(staging.with_name("original-saved"))
+        gw.xray.install("26.10.21", where=staging)
+    if blocker == "config":
+        gw.xray.problem = "конфиг не подходит"
+    if blocker == "restart":
+        gw.xray.restart_errors = ["служба не отвечает"]
+    atomic_write_json(pending, journal if blocker != "journal" else {"phase": "verified"})
+    before = sorted([target.stat().st_ino, staging.stat().st_ino])
+    assert gw.job().recover() == 1
+    assert pending.exists()
+    assert sorted([target.stat().st_ino, staging.stat().st_ino]) == before
+    if blocker == "restart":
+        assert gw.xray.installed() == "26.10.21"  # second attempt should only retry the restart
+        assert gw.job().recover() == 0
+        assert not pending.exists() and not staging.exists()
+    else:
+        assert gw.xray.installed() == "26.10.30" and gw.xray.restarts == 0
+
+
 def test_update_state_write_failure_keeps_recovery_marker(gw, monkeypatch):
     save = cores.save_state
 
@@ -740,8 +841,11 @@ def test_service_file_runs_the_job_with_write_access_to_the_cores(tmp_path):
     assert "ExecStart=/usr/local/bin/xgw cores run-job" in text
     assert "Type=oneshot" in text and "ProtectSystem=strict" in text
     assert "ReadWritePaths=/opt/xgw /var/lib/xgw -/run/xgw" in text
-    assert "ConditionPathExists=/run/xgw/core-request.json" in text
-    assert "[Install]" not in text  # не включается: работает только по заданию демона
+    assert "ConditionPathExists=|/run/xgw/core-request.json" in text
+    for core in cores.CORES:
+        assert f"ConditionPathExists=|/opt/xgw/{core}.pending.json" in text
+    assert "Restart=on-abnormal" in text
+    assert "[Install]" not in text  # запуск по заданию, затем возможен повтор после аварии
     assert cores.UNIT in install.UNIT_FILES and cores.UNIT not in install.UNITS
     # У демона /opt/xgw только для чтения — поэтому и нужна отдельная служба.
     daemon_unit = (REPO / "packaging" / "xgw.service").read_text(encoding="utf-8")
@@ -952,6 +1056,8 @@ def test_cores_command_prints_the_card_and_runs_the_job(tmp_path, monkeypatch, c
     atomic_write_json(paths.cores_request_file, {"core": "xray", "action": "rollback"})
     assert cli.main(["cores", "run-job"]) == 0
     assert calls[-1] == ("xray", "rollback", "", "panel")
+    monkeypatch.setattr(cores.Job, "recover", lambda self: 1)
+    assert cli.main(["cores", "recover"]) == 1
 
 
 # --- живые проверки (настоящие бинарники) ---------------------------------------------

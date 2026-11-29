@@ -704,6 +704,19 @@ class Job:
             self.out("ошибка: уже идёт обновление или возврат ядра")
             return 1
 
+    def recover(self) -> int:
+        lock = self.paths.cores_state_file.with_suffix(".lock")
+        try:
+            with file_lock(lock, timeout=0, mode=0o600):
+                result = 0
+                for core in self.cores:
+                    if _pending_update(self.paths, core).exists():
+                        result |= self._run_locked(core, "recover", "", "recovery")
+                return result
+        except LockTimeout:
+            self.out("ошибка: уже идёт обновление или возврат ядра")
+            return 1
+
     def _run_locked(self, core: str, action: str, version: str, reason: str) -> int:
         state = load_state(self.paths)
         state["job"] = {
@@ -711,13 +724,16 @@ class Job:
             "state": "running", "stage": "", "text": "", "started": self.now(), "finished": None,
         }
         self._save(state)
-        self.paths.cores_request_file.unlink(missing_ok=True)  # задание взято (take_request)
+        if action != "recover":
+            self.paths.cores_request_file.unlink(missing_ok=True)  # задание взято (take_request)
         ok, text = False, ""
         try:
             if action == "update":
                 text = self.update(core, version, reason)
-            else:
+            elif action == "rollback":
                 text = self.rollback(core, reason)
+            else:
+                text = self._recover_update(core)
             ok = True
         except JobError as exc:
             text = str(exc)
@@ -780,7 +796,11 @@ class Job:
         self._stage(f"ставлю {title} {version} и перезапускаю")
         with file_lock(self.paths.lock_file):
             # Пока запись существует, .new может содержать последнее рабочее ядро.
-            atomic_write_json(pending, {"from": old, "to": version}, mode=0o644)
+            journal = {
+                "from": old, "to": version_text(wanted), "phase": "activating",
+                "old_inode": target.stat().st_ino, "new_inode": staging.stat().st_ino,
+            }
+            atomic_write_json(pending, journal, mode=0o644)
             try:
                 _exchange_core_dirs(target, staging)
             except OSError as exc:
@@ -800,25 +820,19 @@ class Job:
 
         with file_lock(self.paths.lock_file):
             if error is None:
+                journal.update(phase="verified", watch=configured)
+                atomic_write_json(pending, journal, mode=0o644)
                 try:
-                    if prev.exists():
-                        _exchange_core_dirs(staging, prev)
-                    else:
-                        os.replace(staging, prev)
+                    self._publish_previous(staging, prev)
                 except OSError as exc:
+                    journal["phase"] = "activating"
+                    atomic_write_json(pending, journal, mode=0o644)
                     error = f"не удалось сохранить рабочую версию в .prev ({exc})"
             if error is not None:
                 self._restore_after_update(core, adapter, configured, old, version, error)
             else:
-                state = load_state(self.paths)
-                state[core] = {
-                    "accepted": version, "previous": old, "updated": self.now(),
-                    "watch_until": self.now() + WATCH_SECONDS if configured else 0, "rejected": None,
-                }
-                # При отказе записи оставляем отметку незавершённого обновления и оба комплекта.
-                save_state(self.paths, state)
-                pending.unlink()
-                shutil.rmtree(staging, ignore_errors=True)
+                self._accept_update(core, version, old, configured)
+                self._finish_update(pending, staging)
         note = ""
         if configured and before is None:
             note = " (запрос через серверы не проверялся: он не проходил и до обновления)"
@@ -828,6 +842,101 @@ class Job:
                  if configured else "")
         return (f"{title} обновлён: {old} → {version}, проверки пройдены{note}.{watch} Вернуть "
                 f"{old} — кнопка «Вернуть {old}» в панели")
+
+    @staticmethod
+    def _publish_previous(staging: Path, prev: Path) -> None:
+        if prev.exists():
+            _exchange_core_dirs(staging, prev)
+        else:
+            os.replace(staging, prev)
+
+    def _accept_update(self, core: str, version: str, old: str, watch: bool) -> None:
+        state = load_state(self.paths)
+        state[core] = {
+            "accepted": version, "previous": old, "updated": self.now(),
+            "watch_until": self.now() + WATCH_SECONDS if watch else 0, "rejected": None,
+        }
+        save_state(self.paths, state)
+
+    @staticmethod
+    def _finish_update(pending: Path, staging: Path) -> None:
+        # После записи состояния .new содержит только остаток, который можно убрать при повторе.
+        pending.unlink()
+        shutil.rmtree(staging, ignore_errors=True)
+
+    def _recover_update(self, core: str) -> str:
+        title, adapter = TITLES[core], self.cores[core]
+        target = core_dir(self.paths, core)
+        staging = target.with_name(target.name + ".new")
+        pending = _pending_update(self.paths, core)
+        name = core_bin(self.paths, core).name
+        self._stage(f"восстанавливаю незавершённое обновление {title}")
+        with file_lock(self.paths.lock_file):
+            journal = _read(pending)
+            old, wanted = parse(journal.get("from")), parse(journal.get("to"))
+            phase = journal.get("phase", "activating")
+            bad_layout = JobError(
+                f"{title}: журнал или каталоги незавершённого обновления не совпадают. "
+                "Комплекты сохранены, требуется сверка."
+            )
+            if old is None or wanted is None or old == wanted or phase not in ("activating", "verified"):
+                raise bad_layout
+            old_inode, new_inode = journal.get("old_inode"), journal.get("new_inode")
+            if "phase" in journal and any(type(inode) is not int or inode <= 0 for inode in (old_inode, new_inode)):
+                raise bad_layout
+            if phase == "verified" and type(journal.get("watch")) is not bool:
+                raise bad_layout
+
+            def matches(directory: Path, version: tuple[int, int, int], inode: int | None) -> bool:
+                return ((directory / name).is_file()
+                        and (inode is None or directory.stat().st_ino == inode)
+                        and adapter.version(directory / name) == version)
+
+            old_text, wanted_text = version_text(old), version_text(wanted)
+            if phase == "verified":
+                prev = prev_dir(self.paths, core)
+                if not matches(target, wanted, new_inode):
+                    raise bad_layout
+                self._precheck_recovery(adapter, target / name, wanted, title)
+                if matches(staging, old, old_inode):
+                    self._publish_previous(staging, prev)
+                elif not matches(prev, old, old_inode):
+                    raise bad_layout
+                self._accept_update(core, wanted_text, old_text, journal["watch"])
+                self._finish_update(pending, staging)
+                return f"{title}: завершено проверенное обновление {old_text} → {wanted_text}"
+
+            if matches(target, wanted, new_inode) and matches(staging, old, old_inode):
+                self._precheck_recovery(adapter, staging / name, old, title)
+                _exchange_core_dirs(target, staging)
+            elif matches(target, old, old_inode) and matches(staging, wanted, new_inode):
+                self._precheck_recovery(adapter, target / name, old, title)
+            else:
+                raise bad_layout
+
+            error = self._restart_problem(adapter) if adapter.configured() else None
+            if error is not None:
+                raise JobError(f"{title} {old_text} на месте, но не поднимается ({error}). "
+                               "Журнал и оба комплекта сохранены.")
+            state = load_state(self.paths)
+            entry = dict(_core_state(state, core))
+            entry.update(accepted=old_text, rejected={
+                "version": wanted_text, "reason": "обновление прервано", "at": self.now(),
+                "kind": "check",
+            })
+            state[core] = entry
+            save_state(self.paths, state)
+            self._finish_update(pending, staging)
+            return f"{title}: после прерывания обновления возвращён {old_text}"
+
+    @staticmethod
+    def _precheck_recovery(
+        adapter: Adapter, binary_path: Path, version: tuple[int, int, int], title: str,
+    ) -> None:
+        problem = adapter.precheck(binary_path, version)
+        if problem:
+            raise JobError(f"{title}: восстановление не прошло проверку конфига ({problem}). "
+                           "Журнал и оба комплекта сохранены.")
 
     def _restore_after_update(
         self, core: str, adapter: Adapter, configured: bool, old: str, version: str, error: str,
@@ -848,8 +957,8 @@ class Job:
             ) from exc
         again = self._restart_problem(adapter) if configured else None
         self._reject(core, version, error, stop_watching=again is not None)
-        _pending_update(self.paths, core).unlink()
-        shutil.rmtree(staging, ignore_errors=True)
+        if again is None:
+            self._finish_update(_pending_update(self.paths, core), staging)
         raise JobError(
             f"{title} {version} не прошёл проверку: {error} — возвращён прежний {old}"
             + ("" if again is None else f", но и он не отвечает: {again}")
@@ -989,6 +1098,11 @@ def run_request(
 ) -> int:
     """`xgw cores run-job` — то, что выполняет служба xgw-core по заданию демона."""
     request = take_request(paths)
+    if any(_pending_update(paths, core).exists() for core in CORES):
+        job = job or Job(cfg, paths, logger=logger, out=out)
+        result = job.recover()
+        if result or request is None:
+            return result
     if request is None:
         out("заданий нет")
         return 0
