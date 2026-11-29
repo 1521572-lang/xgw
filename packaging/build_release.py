@@ -8,6 +8,7 @@ import gzip
 import hashlib
 import json
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -78,10 +79,22 @@ def stage_sources(root: Path, tree: Path) -> None:
 
 def compile_bundle(tree: Path, workspace: Path) -> None:
     upstream = tree / "third_party/zapret2"
+    epoch = json.loads((tree / UPSTREAM_MANIFEST).read_text(encoding="utf-8")).get(
+        "source_date_epoch")
+    if type(epoch) is not int or epoch < 0:
+        raise ValueError("Недопустимое время коммита в манифесте upstream")
     build_dir = workspace / "build"
     shutil.copytree(upstream / "nfq2", build_dir)
+    # CFLAGS is expanded first by make, then by the shell.
+    prefix_map = shlex.quote(f"-ffile-prefix-map={build_dir.resolve()}=.").replace("$", "$$")
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "LC_ALL": "C",
+        "TZ": "UTC",
+        "SOURCE_DATE_EPOCH": str(epoch),
+    }
     subprocess.run(["make", "-C", str(build_dir), "LUA_JIT=0", "LUA_VER=5.4",
-                    "LUA_PKG=lua5.4"], check=True)
+                    "LUA_PKG=lua5.4"], check=True, env={**env, "CFLAGS": prefix_map})
     dest = tree / bundle.RELATIVE
     (dest / "lua").mkdir(parents=True)
     shutil.copyfile(build_dir / "nfqws2", dest / "nfqws2")
@@ -94,12 +107,12 @@ def compile_bundle(tree: Path, workspace: Path) -> None:
     licenses.mkdir()
     packages = {}
     for package in (*bundle.RUNTIME_PACKAGES, "libc6"):
-        packages[package] = run(["dpkg-query", "-W", "-f=${Version}", package])
+        packages[package] = run(["dpkg-query", "-W", "-f=${Version}", package], env=env)
         shutil.copyfile(Path("/usr/share/doc") / package / "copyright",
                         licenses / (package + ".copyright"))
     for name in ("GPL-2", "LGPL-2.1", "GPL-3", "LGPL-3"):
         shutil.copyfile(Path("/usr/share/common-licenses") / name, licenses / name)
-    version = run([str(dest / "nfqws2"), "--version"])
+    version = run([str(dest / "nfqws2"), "--version"], env=env)
     # nfqws2 checks Lua after dropping privileges. Expose only the two shipped scripts,
     # even when the caller uses a private TMPDIR or umask 077.
     with tempfile.TemporaryDirectory(prefix="xgw-release-lua-", dir="/tmp") as temp:
@@ -111,10 +124,11 @@ def compile_bundle(tree: Path, workspace: Path) -> None:
             copy.chmod(0o644)
             args.append("--lua-init=@" + str(copy))
         probe.chmod(0o711)
-        subprocess.run(args, check=True)
+        subprocess.run(args, check=True, env=env)
     data = {"version": bundle.VERSION, "commit": bundle.COMMIT,
+            "source_date_epoch": epoch,
             "machine": platform.machine(), "system": "Linux", "packages": packages,
-            "compiler": run(["cc", "--version"]).splitlines()[0],
+            "compiler": run(["cc", "--version"], env=env).splitlines()[0],
             "build_system": platform.freedesktop_os_release(), "binary_version": version,
             "files": {p.relative_to(dest).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                       for p in sorted(dest.rglob("*")) if p.is_file()}}

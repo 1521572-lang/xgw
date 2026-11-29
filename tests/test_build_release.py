@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tarfile
@@ -81,6 +82,37 @@ def test_release_manifest_requires_runtime_files(checkout, tmp_path, required_pa
     with pytest.raises(ValueError, match=re.escape(required_path)):
         release.stage_sources(checkout, stage)
     assert not stage.exists()
+
+
+def test_compile_bundle_uses_pinned_epoch_and_clean_tool_environment(tmp_path, monkeypatch):
+    manifest = ROOT / release.UPSTREAM_MANIFEST
+    epoch = json.loads(manifest.read_text(encoding="utf-8"))["source_date_epoch"]
+    workspace = tmp_path / "different root $test"
+    tree = workspace / "xgw"
+    (tree / release.UPSTREAM_MANIFEST).parent.mkdir(parents=True)
+    shutil.copyfile(manifest, tree / release.UPSTREAM_MANIFEST)
+    (tree / "third_party/zapret2/nfq2").mkdir()
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "0")
+    monkeypatch.setenv("CFLAGS", "-fsyntax-only")
+    monkeypatch.setenv("MAKEFLAGS", "--dry-run")
+
+    class CapturedMake(Exception):
+        pass
+
+    def make(argv, *, check, env):
+        build_dir = workspace / "build"
+        assert argv[:3] == ["make", "-C", str(build_dir)] and check
+        assert {k: v for k, v in env.items() if k != "CFLAGS"} == {
+            "PATH": "/usr/bin:/bin", "LC_ALL": "C", "TZ": "UTC",
+            "SOURCE_DATE_EPOCH": str(epoch),
+        }
+        assert shlex.split(env["CFLAGS"].replace("$$", "$")) == [
+            f"-ffile-prefix-map={build_dir.resolve()}=."]
+        raise CapturedMake
+
+    monkeypatch.setattr(release.subprocess, "run", make)
+    with pytest.raises(CapturedMake):
+        release.compile_bundle(tree, workspace)
 
 
 def test_archive_bytes_and_modes_are_independent_of_staging(tmp_path):

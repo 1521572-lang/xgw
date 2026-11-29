@@ -2,6 +2,7 @@
   "repository": "https://github.com/bol-van/zapret2",
   "version": "1.0.7",
   "commit": "038c97e5819df10f8e8c22a2f1fffe57f2f7379b",
+  "source_date_epoch": 1793864438,
   "files": {
     "docs/LICENSE.txt": "d089978dd77d53cb6aa5dff51cfdbff617e52dd44af1ac44a6df02c6644f17d5",
     "lua/zapret-antidpi.lua": "6d1fa9168e5de1682fef91fd174f68b58c50f6739ef00f42ca7db2b940b6246d",
