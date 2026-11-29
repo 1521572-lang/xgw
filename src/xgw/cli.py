@@ -265,7 +265,10 @@ def main(argv: list[str] | None = None) -> int:
     logs = subparsers.add_parser("logs", parents=[common], help="журнал служб XGW")
     logs.add_argument("-n", "--lines", type=int, default=200, help="сколько строк показать")
     logs.add_argument("-f", "--follow", action="store_true", help="следить за журналом")
-    logs.add_argument("--export", action="store_true", help="собрать архив без секретов")
+    logs_mode = logs.add_mutually_exclusive_group()
+    logs_mode.add_argument("--export", action="store_true", help="собрать архив без секретов")
+    logs_mode.add_argument("--shutdown", action="store_true", help="показать замеры остановки демона")
+    logs.add_argument("--json", action="store_true", help="вывести замеры в JSON (с --shutdown)")
     logs.add_argument("--out", default=None, help="куда записать архив (с --export)")
     panel = subparsers.add_parser(
         "panel", parents=[common], help="одноразовая ссылка входа в панель управления"
@@ -324,6 +327,15 @@ def main(argv: list[str] | None = None) -> int:
         from .gui import app as gui_app
 
         return gui_app.main(builtin=args.builtin, set_default=args.set_default)
+    if args.command == "logs":
+        if args.shutdown:
+            from . import logs
+
+            if args.follow or args.out is not None:
+                return _fail("--shutdown используется без --follow и --out", 2)
+            return logs.show_shutdown(args.lines, as_json=args.json)
+        if args.json:
+            return _fail("--json используется с --shutdown", 2)
     paths = Paths.from_env()
     if args.command == "pool" and args.pool_action == "rollback-check":
         return _cmd_pool_rollback_check(Path(args.config or paths.config_file), args.json)

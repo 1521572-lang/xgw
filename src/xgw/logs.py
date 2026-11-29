@@ -8,9 +8,11 @@ URL подписок остаётся домен, от ссылок сервер
 from __future__ import annotations
 
 import contextlib
+import datetime
 import errno
 import io
 import json
+import math
 import os
 import platform
 import subprocess
@@ -31,6 +33,11 @@ from .xraycore import binary
 
 EXPORT_LINES = 5000
 TAIL_BYTES = 4 * 1024 * 1024  # сколько читать с конца файла журнала
+SHUTDOWN_MAX_LINES = 1000
+SHUTDOWN_PHASES = (
+    "finish_tick", "cancel_provider_dns", "retire_desync", "background", "diary", "store",
+    "status_page", "final_desync", "net_events", "panel",
+)
 
 
 def journal_args(lines: int, *, follow: bool = False) -> list[str]:
@@ -51,6 +58,97 @@ def show(lines: int, follow: bool, paths: Paths | None = None) -> int:
         return 1
     except KeyboardInterrupt:
         return 0
+
+
+def shutdown_journal_args(lines: int) -> list[str]:
+    return [
+        "journalctl", "--no-pager", "--reverse", "--output=json",
+        "--output-fields=MESSAGE,__REALTIME_TIMESTAMP", "--case-sensitive=yes",
+        r"--grep=(^|[[:space:]])shutdown=\{", "--lines", str(min(max(1, lines), SHUTDOWN_MAX_LINES)),
+        "_SYSTEMD_UNIT=xgw.service",
+    ]
+
+
+def _valid_seconds(value: object) -> bool:
+    return (type(value) in (int, float) and 0 <= value <= sys.maxsize
+            and math.isfinite(value))
+
+
+def _shutdown_record(line: str) -> dict:
+    row = json.loads(line)
+    if not isinstance(row, dict):
+        raise ValueError("journal entry is not an object")
+    message = row.get("MESSAGE")
+    stamp = row.get("__REALTIME_TIMESTAMP")
+    if not isinstance(message, str) or not isinstance(stamp, str):
+        raise ValueError("journal entry has no timestamp or message")
+    prefix, separator, payload = message.partition("shutdown=")
+    if not separator or (prefix and not prefix[-1].isspace()):
+        raise ValueError("not a shutdown message")
+    entry = json.loads(payload)
+    if not isinstance(entry, dict):
+        raise ValueError("shutdown entry is not an object")
+    outcome, total, durations = entry.get("result"), entry.get("total_s"), entry.get("phases_s")
+    if outcome not in ("complete", "error") or not _valid_seconds(total):
+        raise ValueError("invalid shutdown result")
+    if not isinstance(durations, dict):
+        raise ValueError("invalid shutdown phases")
+    phases = {name: durations[name] for name in SHUTDOWN_PHASES if name in durations}
+    if not all(_valid_seconds(value) and value <= total for value in phases.values()):
+        raise ValueError("invalid shutdown duration")
+    failed = entry.get("failed_phases")
+    if failed is not None and (
+        not isinstance(failed, list)
+        or any(not isinstance(name, str) or name not in phases for name in failed)
+        or (failed and outcome == "complete")
+    ):
+        raise ValueError("invalid shutdown failures")
+    seconds, micros = divmod(int(stamp), 1_000_000)
+    at = datetime.datetime.fromtimestamp(seconds, datetime.UTC).replace(microsecond=micros)
+    return {"at_utc": at.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+            "result": outcome, "total_s": total, "phases_s": phases, "failed_phases": failed}
+
+
+def show_shutdown(lines: int, *, as_json: bool = False) -> int:
+    """Show only structured shutdown entries from the XGW unit."""
+    try:
+        proc = subprocess.run(
+            shutdown_journal_args(lines), capture_output=True, text=True, encoding="utf-8",
+            check=False, timeout=15, env={**os.environ, "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.TimeoutExpired, UnicodeError):
+        print("ошибка: journalctl недоступен или не ответил", file=sys.stderr)
+        return 1
+    no_entries = proc.stdout.strip() in ("", "-- No entries --")
+    if (proc.returncode not in (0, 1) or (proc.returncode == 1 and not no_entries)
+            or (no_entries and proc.stderr.strip())):
+        print("ошибка: журнал остановок XGW не прочитан — проверьте доступ к системному журналу",
+              file=sys.stderr)
+        return 1
+
+    records, skipped = [], 0
+    for line in proc.stdout.splitlines():
+        if not line.strip() or line.strip() == "-- No entries --":
+            continue
+        try:
+            records.append(_shutdown_record(line))
+        except (ValueError, OSError, OverflowError, RecursionError):
+            skipped += 1
+    if as_json:
+        print(json.dumps({"records": records, "skipped": skipped}, allow_nan=False))
+        return 0
+    if not records:
+        print("В доступном журнале нет замеров остановки XGW.")
+    for row in records:
+        result = "завершено" if row["result"] == "complete" else "со сбоями"
+        print(f"{row['at_utc']}  {result}  {row['total_s']:.3f} с")
+        if row["phases_s"]:
+            print("  " + "  ".join(f"{name}={spent:.3f}" for name, spent in row["phases_s"].items()))
+        if row["failed_phases"]:
+            print("  Сбои в фазах " + ", ".join(row["failed_phases"]))
+    if skipped:
+        print(f"Пропущено неподходящих записей: {skipped}", file=sys.stderr)
+    return 0
 
 
 def known_secrets(cfg: Config | None, paths: Paths) -> set[str]:

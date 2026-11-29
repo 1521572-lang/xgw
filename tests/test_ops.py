@@ -4,6 +4,7 @@ import io
 import json
 import logging
 import os
+import subprocess
 import tarfile
 import threading
 import time
@@ -125,6 +126,80 @@ def test_journal_command_covers_all_units():
         "xgw-net.service", "xgw-xray.service", "xgw-singbox.service", "xgw.service",
         "xgw-core.service", "xgw-core-recover@xray.service",
         "xgw-core-recover@sing-box.service"]
+
+
+def test_logs_shutdown_json_validates_normalizes_and_omits_raw_messages(monkeypatch, capsys):
+    def row(payload, stamp="1764504000123456"):
+        return json.dumps({
+            "MESSAGE": "2026-11-30 00:00:00 INFO xgw: shutdown=" + json.dumps(payload),
+            "__REALTIME_TIMESTAMP": stamp, "_HOSTNAME": "private machine",
+        })
+
+    current = {
+        "result": "error", "total_s": 1.9, "phases_s": {"diary": 0.03, "background": 0.84},
+        "failed_phases": ["diary"], "private_exception": "private detail",
+    }
+    legacy = {"result": "complete", "total_s": 0.3, "phases_s": {"store": 0.0}}
+    sample = "\n".join((
+        row(current),
+        row(legacy, stamp="1764504000000000"),
+        row({**current, "total_s": float("nan")}),
+        row({**current, "total_s": False}),
+        row({**current, "phases_s": {"diary": 9.0}}),
+        row({**current, "failed_phases": [[]]}),
+        row(current, stamp="not a timestamp"),
+        row(current, stamp="99999999999999999999999999999999999999999999999999"),
+        "{malformed",
+    ))
+
+    def journal(argv, *, capture_output, text, encoding, check, timeout, env):
+        assert capture_output and text and encoding == "utf-8" and not check and timeout == 15
+        assert env["LC_ALL"] == "C"
+        assert argv[:4] == ["journalctl", "--no-pager", "--reverse", "--output=json"]
+        assert argv[-3:] == ["--lines", "1000", "_SYSTEMD_UNIT=xgw.service"]
+        assert any(arg.startswith("--grep=") and "shutdown=" in arg for arg in argv)
+        return subprocess.CompletedProcess(argv, 0, sample, "")
+
+    def unexpected_config(*_):
+        pytest.fail("a journal query must not load the gateway config")
+
+    monkeypatch.setattr(config, "load", unexpected_config)
+    monkeypatch.setattr(logs.subprocess, "run", journal)
+    assert main(["logs", "--shutdown", "--json", "-n", "1200"]) == 0
+    out = capsys.readouterr().out
+    assert "private" not in out
+    table = json.loads(out)
+    first, second = table["records"]
+    assert first["at_utc"].endswith(".123Z") and second["at_utc"].endswith(".000Z")
+    assert first["failed_phases"] == ["diary"] and second["failed_phases"] is None
+    assert first["phases_s"] == {"diary": 0.03, "background": 0.84}
+    assert table["skipped"] == 7
+
+
+@pytest.mark.parametrize(("rc", "stderr", "status"), [
+    (1, "", 0), (1, "private detail about journal permissions", 1),
+    (0, "private detail about journal permissions", 1),
+])
+def test_logs_shutdown_distinguishes_no_matches_from_journal_errors(
+    monkeypatch, capsys, rc, stderr, status,
+):
+    def empty_journal(argv, **_):
+        return subprocess.CompletedProcess(argv, rc, "", stderr)
+
+    monkeypatch.setattr(logs.subprocess, "run", empty_journal)
+    assert main(["logs", "--shutdown"]) == status
+    result = capsys.readouterr()
+    if status:
+        assert "журнал остановок XGW не прочитан" in result.err
+        assert "private detail" not in result.err
+    else:
+        assert "нет замеров" in result.out
+
+
+@pytest.mark.parametrize("flags", [["--shutdown", "-f"], ["--shutdown", "--out", "out"], ["--json"]])
+def test_logs_shutdown_rejects_incompatible_modes(capsys, flags):
+    assert main(["logs", *flags]) == 2
+    assert "используется" in capsys.readouterr().err
 
 
 # --- обновление Xray ----------------------------------------------------------------
