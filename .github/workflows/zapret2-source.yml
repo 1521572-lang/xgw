@@ -1,0 +1,37 @@
+name: zapret2 source provenance
+
+on:
+  push:
+    paths:
+      - '.github/workflows/zapret2-source.yml'
+      - 'packaging/build_release.py'
+      - 'src/xgw/zapret2_bundle.py'
+      - 'third_party/zapret2/**'
+  pull_request:
+    paths:
+      - '.github/workflows/zapret2-source.yml'
+      - 'packaging/build_release.py'
+      - 'src/xgw/zapret2_bundle.py'
+      - 'third_party/zapret2/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Compare vendor source bytes to the pinned upstream tag
+        run: |
+          version=$(python3 -I -B -c 'import json; print(json.load(open("third_party/zapret2/UPSTREAM.json"))["version"])')
+          ref="refs/tags/v$version"
+          upstream=$(mktemp -d "$RUNNER_TEMP/xgw-zapret2-upstream.XXXXXXXX")
+          git init --quiet --bare "$upstream"
+          GIT_TERMINAL_PROMPT=0 git -c fetch.fsckObjects=true --git-dir "$upstream" fetch \
+            --depth=1 --no-tags https://github.com/bol-van/zapret2.git "$ref:$ref"
+          python3 -I -B packaging/build_release.py --check-upstream "$upstream"

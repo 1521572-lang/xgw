@@ -134,6 +134,34 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
         binary.download_release(dest, "26.10.21")
 
 
+@pytest.mark.parametrize(("machine", "asset"), [
+    ("x86_64", "Xray-linux-64.zip"), ("aarch64", "Xray-linux-arm64-v8a.zip"),
+])
+@pytest.mark.parametrize("with_api_digest", [False, True])
+def test_reviewed_release_uses_pinned_sha_before_installing(
+    tmp_path, monkeypatch, machine, asset, with_api_digest,
+):
+    version = "26.11.9"
+    mocked = b"unexpected archive"
+    digest = hashlib.sha256(mocked).hexdigest()
+    calls = []
+
+    def fake_fetch(url, **_kwargs):
+        calls.append(url)
+        body = f"SHA2-256= {digest}\n".encode() if url.endswith(".dgst") else mocked
+        return fetch.FetchResult(status=200, headers={}, body=body, url=url)
+
+    monkeypatch.setattr(binary, "platform_pair", lambda: ("linux", machine))
+    monkeypatch.setattr(binary.fetch, "fetch_url", fake_fetch)
+    release = binary.Release(f"v{version}", {asset: "https://example.invalid/asset"})
+    if with_api_digest:
+        release.digests[asset] = f"sha256:{digest}"
+    with pytest.raises(binary.BinaryError, match="SHA-256"):
+        binary.download_release(tmp_path / "stage", version, release=release)
+    assert len(calls) == (0 if with_api_digest else 2)
+    assert not (tmp_path / "stage").exists()
+
+
 @pytest.mark.parametrize("case", ["pin", "api", "malformed_api", "tag"])
 def test_download_refuses_unverified_release_before_writing(tmp_path, monkeypatch, case):
     asset = "Xray-linux-64.zip"

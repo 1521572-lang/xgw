@@ -25,6 +25,7 @@ from xgw.gui.bundle import REQUIRED_FILES as REQUIRED_GUI_FILES  # noqa: E402
 SOURCE_MANIFEST = "packaging/release-files.txt"
 GUI_MANIFEST = "src/xgw/gui/proton-files.txt"
 UPSTREAM_MANIFEST = "third_party/zapret2/UPSTREAM.json"
+UPSTREAM_REMOTE = "https://github.com/bol-van/zapret2"
 EXECUTABLE_MEMBERS = {"xgw/packaging/install.sh", f"xgw/{bundle.RELATIVE.as_posix()}/nfqws2"}
 
 
@@ -43,15 +44,62 @@ def source_file(root: Path, name: str) -> Path:
     return source
 
 
+def read_upstream(root: Path) -> dict:
+    upstream = json.loads(source_file(root, UPSTREAM_MANIFEST).read_text(encoding="utf-8"))
+    if (upstream["commit"] != bundle.COMMIT or upstream["version"] != bundle.VERSION
+            or upstream.get("repository") != UPSTREAM_REMOTE):
+        raise ValueError("Неожиданная ревизия или репозиторий zapret2")
+    return upstream
+
+
+def verify_upstream_sources(root: Path, git_dir: Path) -> int:
+    """Compare the vendored files with raw objects from the pinned upstream tag."""
+    upstream = read_upstream(root)
+    pin = upstream["commit"]
+    tag = f"refs/tags/v{bundle.VERSION}"
+    git = ["git", "--no-replace-objects", "--git-dir", str(git_dir)]
+
+    def read_git(*args: str) -> bytes:
+        return subprocess.check_output([*git, *args], timeout=20)
+
+    resolved = read_git("rev-parse", "--verify", tag + "^{commit}").strip().decode("ascii")
+    if resolved != pin:
+        raise ValueError(f"Тег zapret2 v{bundle.VERSION} указывает на {resolved}, ожидается {pin}")
+    epoch = int(read_git("show", "-s", "--no-show-signature", "--format=%ct", pin).strip())
+    if type(upstream.get("source_date_epoch")) is not int or upstream["source_date_epoch"] != epoch:
+        raise ValueError("Время коммита zapret2 не совпадает с манифестом")
+
+    entries = {}
+    for record in read_git("ls-tree", "-r", "-z", pin).split(b"\0"):
+        if record:
+            header, name = record.split(b"\t", 1)
+            mode, kind, oid = header.split(b" ")
+            if kind == b"blob" and mode in (b"100644", b"100755"):
+                entries[name] = oid.decode("ascii")
+
+    files = upstream.get("files")
+    if not isinstance(files, dict) or not files:
+        raise ValueError("Пустой или ошибочный список исходников zapret2")
+    for name, expected in files.items():
+        local = source_file(root, f"third_party/zapret2/{name}")
+        oid = entries.get(name.encode("utf-8"))
+        if oid is None:
+            raise ValueError(f"В закреплённом Git-дереве нет обычного файла: {name}")
+        official = read_git("cat-file", "blob", oid)
+        if hashlib.sha256(official).hexdigest() != expected:
+            raise ValueError(f"SHA-256 Git-объекта не совпадает с манифестом: {name}")
+        if local.read_bytes() != official:
+            raise ValueError(f"Локальные байты не совпадают с Git-объектом: {name}")
+    return len(files)
+
+
 def stage_sources(root: Path, tree: Path) -> None:
     """Скопировать заявленные исходники и проверить именно те байты, которые будут собраны."""
     from xgw.install import UNIT_FILES
 
     names = source_file(root, SOURCE_MANIFEST).read_text(encoding="utf-8").splitlines()
     gui = source_file(root, GUI_MANIFEST).read_text(encoding="utf-8").splitlines()
-    upstream = json.loads(source_file(root, UPSTREAM_MANIFEST).read_text(encoding="utf-8"))
-    if upstream["commit"] != bundle.COMMIT or upstream["version"] != bundle.VERSION:
-        raise ValueError("Неожиданная версия upstream")
+    upstream = read_upstream(root)
     required = {SOURCE_MANIFEST, GUI_MANIFEST, UPSTREAM_MANIFEST, "packaging/build_release.py",
                 "packaging/install.sh", "config.example.toml", "pyproject.toml",
                 "src/xgw/apply/singbox_probe.py"}
@@ -172,6 +220,16 @@ def build(output: Path) -> Path:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--output", type=Path, default=ROOT / "dist")
+    mode.add_argument("--check-upstream", type=Path, metavar="GIT_DIR",
+                      help="сверить исходники zapret2 с Git-объектами, доступными локально")
     args = parser.parse_args()
-    print(build(args.output.resolve()))
+    if args.check_upstream is None:
+        print(build(args.output.resolve()))
+    else:
+        try:
+            count = verify_upstream_sources(ROOT, args.check_upstream.resolve())
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            sys.exit(f"UPSTREAM_SOURCE=FAIL: {exc}")
+        print(f"UPSTREAM_SOURCE=PASS tag=v{bundle.VERSION} commit={bundle.COMMIT} files={count}")

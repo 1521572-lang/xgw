@@ -61,6 +61,52 @@ def test_release_archive_contains_only_declared_sources(checkout, tmp_path, monk
     assert Path(str(archive) + ".sha256").read_text() == f"{digest}  {archive.name}\n"
 
 
+@pytest.mark.parametrize("change", [None, "tag", "epoch", "local", "local_and_hash"])
+def test_vendor_sources_are_verified_against_pinned_git_objects(tmp_path, monkeypatch, change):
+    upstream = tmp_path / "publisher"
+    upstream.mkdir()
+    git = ["git", "-C", str(upstream), "-c", "user.name=Publisher",
+           "-c", "user.email=publisher@example.invalid", "-c", "commit.gpgSign=false"]
+    subprocess.run([*git, "init", "--quiet"], check=True)
+    name = "lua/reviewed.lua"
+    original = b"return 42\n"
+    (upstream / name).parent.mkdir()
+    (upstream / name).write_bytes(original)
+    subprocess.run([*git, "add", name], check=True)
+    subprocess.run([*git, "commit", "--quiet", "-m", "reviewed"], check=True)
+    subprocess.run([*git, "tag", "v1.0.7"], check=True)
+    pin = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+    epoch = int(subprocess.check_output([*git, "show", "-s", "--format=%ct", pin]))
+    monkeypatch.setattr(release.bundle, "COMMIT", pin)
+
+    root = tmp_path / "candidate"
+    local = root / "third_party/zapret2" / name
+    local.parent.mkdir(parents=True)
+    local.write_bytes(original)
+    manifest = {
+        "repository": release.UPSTREAM_REMOTE, "version": "1.0.7", "commit": pin,
+        "source_date_epoch": epoch, "files": {name: hashlib.sha256(original).hexdigest()},
+    }
+    if change == "tag":
+        subprocess.run([*git, "commit", "--allow-empty", "--quiet", "-m", "other"], check=True)
+        subprocess.run([*git, "tag", "--force", "v1.0.7"], check=True)
+    if change == "epoch":
+        manifest["source_date_epoch"] += 1
+    if change in ("local", "local_and_hash"):
+        local.write_bytes(b"modified")
+        if change == "local_and_hash":
+            manifest["files"][name] = hashlib.sha256(local.read_bytes()).hexdigest()
+    (root / release.UPSTREAM_MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
+
+    errors = {"tag": "указывает на", "epoch": "Время коммита",
+              "local": "Локальные байты", "local_and_hash": "SHA-256 Git-объекта"}
+    if change is None:
+        assert release.verify_upstream_sources(root, upstream / ".git") == 1
+    else:
+        with pytest.raises(ValueError, match=errors[change]):
+            release.verify_upstream_sources(root, upstream / ".git")
+
+
 def test_missing_gui_resource_stops_staging(checkout, tmp_path):
     (checkout / "vpn_ui/assets/NOTICE.md").unlink()
     with pytest.raises(ValueError, match=r"NOTICE\.md"):

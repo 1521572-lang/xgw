@@ -2,7 +2,7 @@
 
 Версия не ниже 25.7.23 (поле httpMethod и дочитывание тела при GET);
 SHA-256 сверяется с .dgst, хешем из GitHub API при наличии и закреплённым
-хешем для базового выпуска на Linux.
+хешем для проверенных выпусков на Linux.
 """
 
 from __future__ import annotations
@@ -30,6 +30,14 @@ PINNED_VERSION = "26.10.21"  # config.XRAY_VERSION
 PINNED_SHA256 = {
     ("linux", "x86_64"): "0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978",
     ("linux", "aarch64"): "d1304946c486d98e6b886e9b931eaaaebb23835b30e217638037b7f2721d4e9c",
+}
+
+REVIEWED_SHA256 = {
+    PINNED_VERSION: PINNED_SHA256,
+    "26.11.9": {
+        ("linux", "x86_64"): "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82",
+        ("linux", "aarch64"): "64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be",
+    },
 }
 
 _ASSETS = {
@@ -197,10 +205,9 @@ def release_from_api(data: dict) -> Release:
 
 
 def expected_sha256(release: Release, name: str, goos: str, machine: str) -> str:
-    """Сверить независимый от ответа API хеш для базовой версии."""
-    pinned = PINNED_SHA256.get((goos, machine), "") if (
-        release.tag.strip().lower().removeprefix("v") == PINNED_VERSION
-    ) else ""
+    """Сверить метаданные выпуска с хешем, закреплённым при приёмке Linux-архива."""
+    version = release.tag.strip().lower().removeprefix("v")
+    pinned = REVIEWED_SHA256.get(version, {}).get((goos, machine), "")
     digest = release.digests.get(name, "")
     if not digest:
         return pinned
