@@ -1433,6 +1433,77 @@ def test_watchdog_failure_preserves_last_snapshot_until_tick_recovers(
     assert recovered["watchdog"]["phase"] == "complete"
 
 
+def test_daemon_stop_waits_for_background_release_before_flushing(daemon, monkeypatch):
+    from types import SimpleNamespace
+
+    stop, freepool_done = threading.Event(), threading.Event()
+    dns_cancel, dns_done = threading.Event(), threading.Event()
+    daemon._provider_dns_refresh = SimpleNamespace(cancel=dns_cancel, done=dns_done)
+
+    def finish_after(event, done):
+        if event.wait(5):
+            done.set()
+
+    daemon._freepool_thread = freepool = threading.Thread(
+        target=finish_after, args=(stop, freepool_done), daemon=True,
+    )
+    dns = threading.Thread(target=finish_after, args=(dns_cancel, dns_done), daemon=True)
+    freepool.start()
+    dns.start()
+
+    def flush(*, force):
+        assert force and freepool_done.is_set() and dns_done.is_set()
+        assert not freepool.is_alive()
+
+    monkeypatch.setattr(daemon.diary, "flush", flush)
+    try:
+        stop.set()
+        assert _run_once(daemon, stop) == []
+    finally:
+        stop.set()
+        dns_cancel.set()
+        freepool.join(5)
+        dns.join(5)
+
+
+def test_daemon_stop_uses_one_deadline_for_pending_workers(daemon, monkeypatch, caplog):
+    from types import SimpleNamespace
+
+    import xgw.daemon as module
+
+    clock = [10.0]
+    waits = []
+
+    def wait(timeout):
+        waits.append(timeout)
+        clock[0] += timeout
+
+    monkeypatch.setattr(module.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(module, "BACKGROUND_STOP_GRACE", 3.0)
+    worker = SimpleNamespace(is_alive=lambda: True, join=wait)
+    daemon._freepool_thread = worker
+    daemon._netmon_thread = worker
+    daemon._fetch = SimpleNamespace(done=SimpleNamespace(wait=wait, is_set=lambda: False))
+    daemon._drain_background_on_stop()
+    assert waits == [3.0, 0.0, 0.0]
+    assert "3.000 с, не завершились: freepool, netmon, subscriptions" in caplog.text
+
+
+def test_daemon_reload_keeps_background_handoff_without_waiting(daemon, monkeypatch):
+    from types import SimpleNamespace
+
+    dns_cancel = threading.Event()
+    daemon._provider_dns_refresh = SimpleNamespace(cancel=dns_cancel)
+    closing = []
+
+    monkeypatch.setattr(daemon, "close_desync", lambda *, keep_engine: closing.append(keep_engine))
+    monkeypatch.setattr(daemon, "_drain_background_on_stop", lambda: pytest.fail("reload waited"))
+    daemon.run(threading.Event(), changed=lambda: True)
+    daemon.store = Store(daemon.paths.db_file)
+    assert dns_cancel.is_set()
+    assert closing == [True]
+
+
 def test_stop_during_scans_ends_the_step_at_once(daemon):
     """SIGTERM посреди сканов: прерванный скан не записывается, следующие не начинаются,
     run возвращается сразу после этого шага (на машине шаг доделывался 79 с)."""

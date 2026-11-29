@@ -200,6 +200,8 @@ PROFILE_RECHECK = 24 * 3600.0
 CLOSED_RECHECK = PROFILE_RETRY
 # Бесплатный пул: шаг наблюдения не чаще (опрос источников — по своим интервалам внутри).
 FREEPOOL_EVERY = 60.0
+# Общий бюджет ожидания уже начатых задач при остановке процесса.
+BACKGROUND_STOP_GRACE = 3.0
 # Белые списки (анти-ТСПУ 2.0): провайдер пускает только на российские адреса. Признак: VPN не
 # работает (ALL_DEAD, RESERVE), российские адреса напрямую открываются (watchdog.wan_check и
 # wan_checks — provider_ok), а из зарубежных проверочных хостов (probe.url, probe.urls) напрямую
@@ -1077,9 +1079,43 @@ class Daemon:
         if self._provider_dns_refresh is not None:
             self._provider_dns_refresh.cancel.set()
         self.close_desync(keep_engine=not stop.is_set())
+        if stop.is_set():
+            self._drain_background_on_stop()
         self.diary.flush(force=True)
         self.store.close()
         self.log.info("демон XGW остановлен" if stop.is_set() else "настройки изменены")
+
+    def _drain_background_on_stop(self) -> None:
+        """Wait for owned workers once, without applying any pending result."""
+        threads = {
+            "freepool": self._freepool_thread,
+            "cores": self._cores_thread,
+            "netmon": self._netmon_thread,
+        }
+        jobs = {
+            "provider-dns": self._provider_dns_refresh,
+            "subscriptions": self._fetch,
+            "config-build": self._build,
+        }
+        started = time.monotonic()
+        deadline = started + BACKGROUND_STOP_GRACE
+        for thread in threads.values():
+            if thread is not None and thread.is_alive():
+                thread.join(timeout=max(0.0, deadline - time.monotonic()))
+        for job in jobs.values():
+            if job is not None:
+                job.done.wait(max(0.0, deadline - time.monotonic()))
+
+        pending = [name for name, thread in threads.items()
+                   if thread is not None and thread.is_alive()]
+        pending.extend(name for name, job in jobs.items()
+                       if job is not None and not job.done.is_set())
+        spent = time.monotonic() - started
+        if pending:
+            self.log.warning("фоновые задачи при остановке: %.3f с, не завершились: %s",
+                             spent, ", ".join(pending))
+        else:
+            self.log.info("фоновые задачи при остановке завершились за %.3f с", spent)
 
     def _publish_tick_failure(self) -> None:
         try:
