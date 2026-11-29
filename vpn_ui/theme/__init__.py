@@ -11,8 +11,8 @@ class ThemeManager(QtCore.QObject):
 
     changed = Signal()
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, parent: QtCore.QObject | None = None) -> None:
+        super().__init__(parent)
         self.palette: Palette = tokens.DARK
         self._family: str | None = None
 
@@ -31,14 +31,14 @@ class ThemeManager(QtCore.QObject):
         return self._family
 
 
-_manager: ThemeManager | None = None
-
-
 def manager() -> ThemeManager:
-    global _manager
-    if _manager is None:
-        _manager = ThemeManager()
-    return _manager
+    app = QtCore.QCoreApplication.instance()
+    if app is None:
+        raise RuntimeError("Создайте приложение Qt перед настройкой темы")
+    current = getattr(app, "_xgw_theme_manager", None)
+    if current is None:
+        current = app._xgw_theme_manager = ThemeManager(app)
+    return current
 
 
 def palette() -> Palette:

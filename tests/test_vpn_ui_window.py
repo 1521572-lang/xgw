@@ -2,6 +2,8 @@
 
 import json
 import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -15,6 +17,29 @@ pytest.importorskip("PyQt6.QtSvg")
 from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, login  # noqa: E402
+
+
+def test_theme_belongs_to_current_qapplication():
+    code = """
+from PyQt6 import QtWidgets, sip
+from vpn_ui import theme
+
+app = QtWidgets.QApplication([])
+first = theme.manager()
+first.set_theme("light")
+assert first.parent() is app
+sip.delete(app)
+
+app = QtWidgets.QApplication([])
+second = theme.manager()
+assert second is not first and second.parent() is app
+assert second.palette.name == "dark"
+second.set_theme("light")
+assert second.palette.name == "light"
+"""
+    root = Path(__file__).resolve().parents[1]
+    subprocess.run([sys.executable, "-B", "-c", code], cwd=root, check=True, timeout=15,
+                   env={**os.environ, "PYTHONPATH": str(root), "XGW_UI_QT": "PyQt6"})
 
 
 def test_standalone_status_tracks_the_confirmed_route(tmp_path):
