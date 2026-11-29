@@ -16,7 +16,8 @@
 | Критерий | Владелец | Свидетельство | Статус | Остаток |
 |---|---|---|---|---|
 | P0. Миграция журнала SQLite и защита от неизвестной версии | [Store](../../src/xgw/store.py) · [Контракты](../../tests/test_store.py) | [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2f3c3ccd1e95141aca16b08aea97d130350f7f34/docs/reports/2026-11-29T010054Z_audit-state-db-baseline.md) | **Подтверждено на ThinkCentre** | 39 контрактов. В частной копии мигрировали схему 0 → 1, сохранили 31 128 строк. Рабочая установка требует окна. |
-| P0. Исходный набор unit/GUI для CI | [Настройки тестов](../../pyproject.toml) · [pytest](../../tests/conftest.py) | [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2f3c3ccd1e95141aca16b08aea97d130350f7f34/docs/reports/2026-11-29T010054Z_audit-state-db-baseline.md) | **Открыто** | Набор выполнен целиком. 3403 прошли, 24 упали, 42 пропущены. Исправления `ce5a827` ждут [полного повтора](../handoff/AUDIT-UNIT-BASELINE-R2-2026-11-29.md). |
+| P0. Исходный набор unit/GUI для CI | [Настройки тестов](../../pyproject.toml) · [pytest](../../tests/conftest.py) | [Отчёт R2](https://github.com/1521572-lang/xgw/blob/df932fc4041d8faaa05bc61a93a5398e744b63d0/docs/reports/2026-11-29T013915Z_audit-unit-baseline-r2.md) | **Подтверждено на ThinkCentre** | 3430 прошедших, 42 ожидаемых пропуска, все четыре группы GUI исполнены. |
+| P0. Воспроизводимый запуск CI и исходное покрытие | [Workflow](../../.github/workflows/unit.yml) · [Сценарий](../../tests/run_unit_ci.sh) | [ТЗ Ubuntu 24.04](../handoff/UNIT-CI-UBUNTU2404-2026-11-29.md) | **Реализовано в коде** | Получить JUnit и coverage XML на ThinkCentre. Проверить запуск и артефакты на GitHub-hosted runner после публикации ветки разработки. |
 
 ## Шлюз и приёмка T01–T12
 
