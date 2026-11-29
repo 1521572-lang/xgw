@@ -1,7 +1,8 @@
 """Загрузка официального Xray-core с GitHub и проверка установленной версии.
 
 Версия не ниже 25.7.23 (поле httpMethod и дочитывание тела при GET);
-SHA-256 сверяется с файлом .dgst того же релиза.
+SHA-256 сверяется с .dgst, хешем из GitHub API при наличии и закреплённым
+хешем для базового выпуска на Linux.
 """
 
 from __future__ import annotations
@@ -18,13 +19,18 @@ import sys
 import tempfile
 import zipfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import fetch
 
 RELEASES_API = "https://api.github.com/repos/XTLS/Xray-core/releases"
 MIN_VERSION = (25, 7, 23)
+PINNED_VERSION = "26.10.21"  # config.XRAY_VERSION
+PINNED_SHA256 = {
+    ("linux", "x86_64"): "0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978",
+    ("linux", "aarch64"): "d1304946c486d98e6b886e9b931eaaaebb23835b30e217638037b7f2721d4e9c",
+}
 
 _ASSETS = {
     ("linux", "x86_64"): ("xray-linux-64.zip", "x-ray-linux-64.zip"),
@@ -40,6 +46,7 @@ class BinaryError(Exception):
 class Release:
     tag: str
     assets: dict[str, str]
+    digests: dict[str, str] = field(default_factory=dict)
 
 
 def parse_version(text: str) -> tuple[int, int, int]:
@@ -53,6 +60,14 @@ def parse_version(text: str) -> tuple[int, int, int]:
     while len(numbers) < 3:
         numbers.append(0)
     return (numbers[0], numbers[1], numbers[2])
+
+
+def require_release_version(version: str, tag: str) -> None:
+    """Не начинать загрузку файлов, если метаданные относятся к другому выпуску."""
+    expected = version.strip().lower().removeprefix("v")
+    actual = tag.strip().lower().removeprefix("v")
+    if re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", expected) is None or actual != expected:
+        raise BinaryError("тег GitHub не совпал с запрошенной версией")
 
 
 def version_ok(text: str) -> bool:
@@ -168,14 +183,34 @@ def get_release(
 def release_from_api(data: dict) -> Release:
     """Release из одного выпуска в ответе API GitHub (и /tags/…, и списка /releases)."""
     tag = str(data.get("tag_name") or "")
-    assets = {
-        str(asset.get("name")): str(asset.get("browser_download_url"))
-        for asset in data.get("assets") or []
-        if isinstance(asset, dict)
-    }
+    assets = {}
+    digests = {}
+    for asset in data.get("assets") or []:
+        if not isinstance(asset, dict):
+            continue
+        name = str(asset.get("name"))
+        assets[name] = str(asset.get("browser_download_url"))
+        digests[name] = str(asset.get("digest") or "")
     if not tag or not assets:
         raise BinaryError("в релизе нет тега или файлов")
-    return Release(tag=tag, assets=assets)
+    return Release(tag=tag, assets=assets, digests=digests)
+
+
+def expected_sha256(release: Release, name: str, goos: str, machine: str) -> str:
+    """Сверить независимый от ответа API хеш для базовой версии."""
+    pinned = PINNED_SHA256.get((goos, machine), "") if (
+        release.tag.strip().lower().removeprefix("v") == PINNED_VERSION
+    ) else ""
+    digest = release.digests.get(name, "")
+    if not digest:
+        return pinned
+    match = re.fullmatch(r"sha256:([0-9a-fA-F]{64})", digest)
+    if match is None:
+        raise BinaryError("GitHub API вернул неверный формат SHA-256 архива")
+    published = match[1].lower()
+    if pinned and pinned != published:
+        raise BinaryError("SHA-256 архива в GitHub API не совпал с закреплённым в XGW")
+    return published
 
 
 def verify_sha256(data: bytes, dgst_text: str) -> bool:
@@ -188,7 +223,7 @@ def verify_sha256(data: bytes, dgst_text: str) -> bool:
     declared = re.findall(
         r"(?im)^\s*SHA(?:2-)?256\s*=\s*([0-9a-f]{64})\s*$", dgst_text
     )
-    return any(value.lower() == digest for value in declared)
+    return {value.lower() for value in declared} == {digest}
 
 
 def download_release(
@@ -212,10 +247,12 @@ def download_release(
         release = get_release(version, mark=mark, bootstrap=bootstrap, proxy=proxy)
     if enforce_min and not version_ok(release.tag):
         raise BinaryError(f"версия {release.tag} ниже требуемой v{min_version_text()}")
+    require_release_version(version, release.tag)
     goos, machine = platform_pair()
     asset = pick_asset(release, goos, machine)
     if asset is None:
         raise BinaryError(f"для {goos}/{machine} нет подходящего файла в релизе {release.tag}")
+    wanted = expected_sha256(release, asset, goos, machine)
     dgst_url = release.assets.get(asset + ".dgst") or release.assets[asset] + ".dgst"
 
     zip_result = fetch.fetch_url(
@@ -230,6 +267,8 @@ def download_release(
         )
     if not verify_sha256(zip_result.body, dgst_result.body.decode("utf-8", "replace")):
         raise BinaryError("SHA-256 архива не совпал с .dgst релиза")
+    if wanted and hashlib.sha256(zip_result.body).hexdigest() != wanted:
+        raise BinaryError("SHA-256 архива не совпал с ожидаемым из XGW или GitHub API")
 
     dest_dir.mkdir(parents=True, exist_ok=True)
     binary_name = "xray"

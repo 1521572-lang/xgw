@@ -66,6 +66,9 @@ def test_xray_offer_includes_prereleases_and_needs_a_dgst_file():
         _xray_release("v26.10.28", dgst=False),  # хеш сверить нечем
         _xray_release("v26.3.27"),
     ]
+    malformed = _xray_release("v26.11.1")
+    malformed["assets"][0]["digest"] = "sha256:invalid"
+    releases.insert(0, malformed)
     offer = cores.pick_offer("xray", releases, (26, 10, 21), LINUX64)
     assert offer == cores.Offer("26.10.30", True, "2026-10-23T10:00:00Z")
     assert cores.pick_offer("xray", releases, (26, 10, 30), LINUX64) is None

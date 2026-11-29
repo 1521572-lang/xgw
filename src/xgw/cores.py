@@ -303,7 +303,10 @@ def _downloadable(core: str, item: dict, platform: tuple[str, str]) -> bool:
         if core == "xray":
             release = binary.release_from_api(item)
             asset = binary.pick_asset(release, goos, machine)
-            return asset is not None and asset + ".dgst" in release.assets
+            if asset is None or asset + ".dgst" not in release.assets:
+                return False
+            binary.expected_sha256(release, asset, goos, machine)
+            return True
         sb_release = sbbinary.release_from_api(item)
         name = sbbinary.asset_name(sb_release.tag, goos, machine)
         if name is None or name not in sb_release.assets:

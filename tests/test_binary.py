@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from xgw import fetch
+from xgw import config, fetch
 from xgw.xraycore import binary
 from xgw.xraycore.binary import (
     MIN_VERSION,
@@ -63,6 +63,7 @@ def test_verify_sha256_reads_only_the_sha256_line():
     assert verify_sha256(data, f"SHA256= {good.upper()}\n")
     fake = f"SHA2-256= {'1' * 64}\nSHA2-512= {good}{'0' * 64}\n"
     assert not verify_sha256(data, fake)
+    assert not verify_sha256(data, f"SHA2-256= {good}\nSHA256= {'0' * 64}\n")
 
 
 def test_installed_version(monkeypatch):
@@ -99,6 +100,8 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
         ],
     }
     digest = {"value": hashlib.sha256(payload).hexdigest()}
+    assert config.XRAY_VERSION == binary.PINNED_VERSION
+    monkeypatch.setitem(binary.PINNED_SHA256, ("linux", "x86_64"), digest["value"])
 
     def fake_fetch(url, **_kwargs):
         if url.endswith("/tags/v26.10.21"):  # RELEASES_API в тестах подменён (conftest)
@@ -129,6 +132,37 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
     release["tag_name"] = "v25.6.8"  # в этой версии ещё нет httpMethod
     with pytest.raises(binary.BinaryError, match="ниже требуемой"):
         binary.download_release(dest, "26.10.21")
+
+
+@pytest.mark.parametrize("case", ["pin", "api", "malformed_api", "tag"])
+def test_download_refuses_unverified_release_before_writing(tmp_path, monkeypatch, case):
+    asset = "Xray-linux-64.zip"
+    payload = b"inert fixture bytes"
+    sha = hashlib.sha256(payload).hexdigest()
+    calls = []
+
+    def fake_fetch(url, **_kwargs):
+        calls.append(url)
+        body = f"SHA2-256= {sha}\n".encode() if url.endswith(".dgst") else payload
+        return fetch.FetchResult(status=200, headers={}, body=body, url=url)
+
+    monkeypatch.setattr(binary.fetch, "fetch_url", fake_fetch)
+    monkeypatch.setattr(binary, "platform_pair", lambda: ("linux", "x86_64"))
+    version = binary.PINNED_VERSION if case == "pin" else "26.11.1"
+    release = binary.release_from_api({
+        "tag_name": "v26.11.9" if case == "tag" else f"v{version}",
+        "assets": [
+            {"name": asset, "browser_download_url": "https://example.invalid/asset",
+             "digest": {"api": "sha256:" + "f" * 64, "malformed_api": "sha256:bad"}.get(case)},
+        ],
+    })
+    existing = tmp_path / "xray"
+    existing.write_bytes(b"existing")
+    with pytest.raises(binary.BinaryError, match="тег GitHub" if case == "tag" else "SHA-256"):
+        binary.download_release(tmp_path, version, release=release)
+    assert existing.read_bytes() == b"existing"
+    assert list(tmp_path.iterdir()) == [existing]
+    assert len(calls) == (2 if case in {"pin", "api"} else 0)
 
 
 def test_release_is_asked_by_its_version_never_as_latest(monkeypatch):

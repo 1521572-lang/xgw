@@ -537,13 +537,23 @@ def test_download_refuses_a_wrong_hash_a_second_opinion_and_a_missing_binary(tmp
 
 
 def test_hash_comes_from_the_api_where_none_is_pinned():
-    release = _release(b"x", "a" * 64)
-    name = sbbinary.asset_name("v1.14.3", "linux", "aarch64")
-    release.assets[name] = ("https://example.invalid/b", "b" * 64)
+    tag = "v1.14.4"
+    name = sbbinary.asset_name(tag, "linux", "aarch64")
+    release = sbbinary.Release(tag, {name: ("https://example.invalid/b", "b" * 64)})
     assert sbbinary.expected_sha256(release, name, "linux", "aarch64") == "b" * 64
     release.assets[name] = ("https://example.invalid/b", "")
     with pytest.raises(BinaryError):
         sbbinary.expected_sha256(release, name, "linux", "aarch64")
+
+
+def test_download_refuses_unexpected_release_tag_before_fetch(tmp_path, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("archive download must follow tag verification")
+
+    monkeypatch.setattr(sbbinary.fetch, "fetch_url", unexpected)
+    with pytest.raises(BinaryError, match="тег GitHub"):
+        sbbinary.download_release(tmp_path, "1.14.4", release=_release(b"x"))
+    assert not list(tmp_path.iterdir())
 
 
 def test_only_the_verified_version_is_accepted():

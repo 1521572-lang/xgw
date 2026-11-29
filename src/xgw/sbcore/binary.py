@@ -2,7 +2,7 @@
 
 XGW работает с одной проверенной версией — config.SINGBOX_VERSION (1.14.3): поля конфига,
 которые строит generator/singbox.py, проверены именно на ней, а у другой выпуск мог что-то
-переименовать. Для linux/amd64 хеш архива этой версии зашит в код (PINNED_SHA256) и сверяется
+переименовать. Для Linux amd64 и arm64 хеш архива этой версии зашит в код (PINNED_SHA256) и сверяется
 независимо от того, что скажет GitHub; для остальных платформ и для более новых выпусков, которые
 предлагает проверка обновлений (cores.py), берётся хеш (`digest`) из ответа API GitHub для этого
 же файла. Из архива извлекается только сам бинарник `sing-box`.
@@ -23,12 +23,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import fetch
-from ..xraycore.binary import BinaryError, platform_pair
+from ..xraycore.binary import BinaryError, platform_pair, require_release_version
 
 RELEASES_API = "https://api.github.com/repos/SagerNet/sing-box/releases"
 PINNED_VERSION = "1.14.3"  # к какой версии относятся зашитые хеши (config.SINGBOX_VERSION)
 PINNED_SHA256 = {
     ("linux", "x86_64"): "e2bdf179c15a3652955dc44867e33ca0965c9c9b91b34267dcc5a5d639a5feee",
+    ("linux", "aarch64"): "29dae24d76bea3bc62d07dd3e60cfc12003de7debbd6b768df9be9c68360174e",
 }
 _ARCH = {("linux", "x86_64"): "amd64", ("linux", "aarch64"): "arm64"}
 MAX_BINARY_BYTES = 200 * 1024 * 1024
@@ -130,6 +131,7 @@ def download_release(
     дала бы ETXTBSY)."""
     if release is None:
         release = get_release(version, mark=mark, bootstrap=bootstrap, proxy=proxy)
+    require_release_version(version, release.tag)
     goos, machine = platform_pair()
     name = asset_name(release.tag, goos, machine)
     if name is None or name not in release.assets:
