@@ -1,0 +1,33 @@
+name: sing-box provenance
+
+on:
+  push:
+    paths:
+      - '.github/workflows/singbox-provenance.yml'
+      - 'docs/helpers/verify_singbox_attestation.py'
+      - 'src/xgw/sbcore/binary.py'
+      - 'tests/test_singbox_attestation.py'
+  pull_request:
+    paths:
+      - '.github/workflows/singbox-provenance.yml'
+      - 'docs/helpers/verify_singbox_attestation.py'
+      - 'src/xgw/sbcore/binary.py'
+      - 'tests/test_singbox_attestation.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Verify release and build provenance for each reviewed archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B docs/helpers/verify_singbox_attestation.py --reviewed

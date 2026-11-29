@@ -1,10 +1,13 @@
 """Validate the release preflight policy without network access or GitHub CLI."""
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
 from docs.helpers import verify_singbox_attestation as check
+from xgw.config import SINGBOX_VERSION
+from xgw.sbcore.binary import PINNED_VERSION
 
 
 @pytest.mark.parametrize("failure", [None, "release", "attestation"])
@@ -61,3 +64,50 @@ def test_wrong_archive_or_missing_cli_cannot_pass(tmp_path, monkeypatch):
     valid.touch()
     with pytest.raises(RuntimeError, match="GitHub CLI"):
         check.verify("1.14.3", valid)
+
+
+def test_pinned_singbox_is_in_the_preflight():
+    assert {SINGBOX_VERSION, PINNED_VERSION} <= check.SOURCE_COMMITS.keys()
+
+
+@pytest.mark.parametrize("failed_phase", [None, "download", "signature"])
+def test_reviewed_archives_require_every_download_and_signature(
+    monkeypatch, capsys, failed_phase,
+):
+    downloads = []
+    verified = []
+    monkeypatch.setattr(check.shutil, "which", lambda _: "/usr/bin/gh")
+
+    def download(argv, *, check, timeout):
+        assert check and timeout == 130
+        assert argv[:3] == ["curl", "-q", "--fail"]
+        for flag in ("--proto", "--proto-redir"):
+            assert argv[argv.index(flag) + 1] == "=https"
+        archive = Path(argv[argv.index("--output") + 1])
+        downloads.append(archive)
+        tag = "v" + archive.name.split("-")[2]
+        assert argv[-1] == f"https://github.com/SagerNet/sing-box/releases/download/{tag}/{archive.name}"
+        archive.write_bytes(b"fixture archive")
+        if len(downloads) == 1 and failed_phase == "download":
+            raise subprocess.CalledProcessError(22, argv)
+
+    def verify(version, archive):
+        assert archive.read_bytes() == b"fixture archive"
+        assert archive.name.startswith(f"sing-box-{version}-")
+        verified.append(archive)
+        if archive == downloads[0] and failed_phase == "signature":
+            raise RuntimeError("BUILD_PROVENANCE=FAIL (fixture)")
+
+    monkeypatch.setattr(check.subprocess, "run", download)
+    monkeypatch.setattr(check, "verify", verify)
+    monkeypatch.setattr(check.sys, "argv", ["verify_singbox_attestation.py", "--reviewed"])
+    assert check.main() == int(failed_phase is not None)
+    assert [path.name for path in downloads] == [
+        f"sing-box-{version}-linux-{arch}.tar.gz"
+        for version in check.SOURCE_COMMITS for arch in ("amd64", "arm64")
+    ]
+    assert verified == (downloads[1:] if failed_phase == "download" else downloads)
+    assert not any(archive.parent.exists() for archive in downloads)
+    captured = capsys.readouterr()
+    assert captured.out.splitlines()[-1] == ("ATTESTATIONS=FAIL" if failed_phase else "ATTESTATIONS=PASS")
+    assert captured.err.count("ARCHIVE_FAIL") == int(failed_phase is not None)

@@ -7,11 +7,13 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = "SagerNet/sing-box"
 WORKFLOW = f"{REPO}/.github/workflows/build.yml"
 SOURCE_REF = "refs/heads/stable"
+LINUX_ARCHES = ("amd64", "arm64")
 # Commits resolved from the official v1.14.3 and v1.14.5 Git tags.
 SOURCE_COMMITS = {
     "1.14.3": "7054cac5124465ffdb145870d7c01885566711b1",
@@ -23,7 +25,7 @@ def verify(version: str, archive: Path) -> None:
     commit = SOURCE_COMMITS.get(version)
     if commit is None:
         raise ValueError("версия sing-box не сверена для приёмки")
-    names = {f"sing-box-{version}-linux-{arch}.tar.gz" for arch in ("amd64", "arm64")}
+    names = {f"sing-box-{version}-linux-{arch}.tar.gz" for arch in LINUX_ARCHES}
     if archive.name not in names or archive.is_symlink() or not archive.is_file():
         raise ValueError("нужен обычный файл официального Linux-архива указанной версии")
     gh = shutil.which("gh")
@@ -51,12 +53,56 @@ def verify(version: str, archive: Path) -> None:
         print(f"{phase}=PASS", flush=True)
 
 
+def _download_archive(version: str, archive: Path) -> None:
+    url = f"https://github.com/{REPO}/releases/download/v{version}/{archive.name}"
+    subprocess.run([
+        "curl", "-q", "--fail", "--silent", "--show-error", "--location",
+        "--proto", "=https", "--proto-redir", "=https",
+        "--max-time", "120", "--max-filesize", str(80 * 1024 * 1024),
+        "--output", str(archive), url,
+    ], check=True, timeout=130)
+
+
+def verify_reviewed() -> int:
+    """Download and verify all reviewed Linux archives, keeping each result separate."""
+    if shutil.which("gh") is None:
+        raise RuntimeError("нужен GitHub CLI с командами release verify-asset и attestation verify")
+    failed = 0
+    with tempfile.TemporaryDirectory(prefix="xgw-singbox-proof-") as temp:
+        for version in SOURCE_COMMITS:
+            for arch in LINUX_ARCHES:
+                archive = Path(temp) / f"sing-box-{version}-linux-{arch}.tar.gz"
+                print(f"ARCHIVE {version} {arch}", flush=True)
+                try:
+                    _download_archive(version, archive)
+                    verify(version, archive)
+                except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+                    # Child diagnostics are already printed. Avoid repeating full paths and argv.
+                    detail = exc if isinstance(exc, (ValueError, RuntimeError)) else type(exc).__name__
+                    print(f"ARCHIVE_FAIL {version} {arch}: {detail}", file=sys.stderr, flush=True)
+                    failed += 1
+                else:
+                    print(f"ARCHIVE_PASS {version} {arch}", flush=True)
+                finally:
+                    archive.unlink(missing_ok=True)
+    print(f"ATTESTATIONS={'FAIL' if failed else 'PASS'}", flush=True)
+    return int(bool(failed))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version", choices=SOURCE_COMMITS)
-    parser.add_argument("archive", type=Path)
+    parser.add_argument("--reviewed", action="store_true",
+                        help="скачать и проверить все закреплённые архивы")
+    parser.add_argument("version", choices=SOURCE_COMMITS, nargs="?")
+    parser.add_argument("archive", type=Path, nargs="?")
     args = parser.parse_args()
+    if args.reviewed and (args.version is not None or args.archive is not None):
+        parser.error("--reviewed используется без версии и пути к архиву")
+    if not args.reviewed and (args.version is None or args.archive is None):
+        parser.error("укажите версию и архив или --reviewed")
     try:
+        if args.reviewed:
+            return verify_reviewed()
         verify(args.version, args.archive)
     except (ValueError, RuntimeError, OSError) as exc:
         print(exc, file=sys.stderr)
