@@ -419,6 +419,68 @@ def test_fail_closed_then_disable_gives_direct_internet(gateway):
     assert wait_for(lambda: gateway.exit_ip("lan") == VIA_VPN, 20)
 
 
+def test_lan_outage_keeps_protected_tcp_off_the_wan(gateway):
+    """Count direct SYNs at the synthetic peer while only the lab Xray is stopped."""
+    observer = gateway.workdir / "observe-wan.nft"
+    match = (
+        f'iifname "eth0" ip daddr {netns.INET_IP} tcp dport {gateway.origin_port} '
+        'tcp flags & (syn | ack) == syn counter name "direct_syn"'
+    )
+    observer.write_text(f"""table inet xgw_test_wan {{
+    counter direct_syn {{ }}
+    chain input {{
+        type filter hook input priority 0; policy accept;
+        {match}
+    }}
+}}
+""", encoding="ascii")
+    installed = gateway.run_in("inet", "nft", "-f", str(observer))
+    assert installed.returncode == 0, installed.stderr
+
+    def direct_syns():
+        result = gateway.run_in("inet", "nft", "-j", "list", "counter",
+                                "inet", "xgw_test_wan", "direct_syn")
+        assert result.returncode == 0, result.stderr
+        packets, = (
+            item["counter"]["packets"] for item in json.loads(result.stdout)["nftables"]
+            if item.get("counter", {}).get("name") == "direct_syn"
+        )
+        assert type(packets) is int and packets >= 0
+        return packets
+
+    assert gateway.exit_ip("lan") == VIA_VPN
+    assert direct_syns() == 0
+    assert gateway.exit_ip("lan", "--bind", netns.LAN_BYPASS_IP) == DIRECT
+    before_outage = direct_syns()
+    assert before_outage > 0, "authorized direct request must reach the WAN witness"
+
+    gateway.xray_service().stop()
+    began = time.monotonic()
+    assert gateway.exit_ip("lan") == ""
+    blocked_seconds = time.monotonic() - began
+    protected_syns = direct_syns() - before_outage
+    assert protected_syns == 0, "protected TCP must send zero SYNs to the WAN"
+
+    assert gateway.exit_ip("lan", "--bind", netns.LAN_BYPASS_IP) == DIRECT
+    before_restore = direct_syns()
+    assert before_restore > before_outage, "the WAN witness must work during the outage"
+
+    config_file = gateway.root / "etc/xgw/xray/config.json"
+    began = time.monotonic()
+    gateway.gw_popen("xray-again", [str(gateway.xray_bin), "run", "-c", str(config_file)])
+    assert wait_for(lambda: gateway.exit_ip("lan") == VIA_VPN, 20)
+    restore_seconds = time.monotonic() - began
+    assert direct_syns() == before_restore, "protected TCP must use the proxy during recovery"
+    evidence = {
+        "protected_syns": protected_syns,
+        "allowed_syns_before_outage": before_outage,
+        "allowed_syns_during_outage": before_restore - before_outage,
+        "blocked_request_s": round(blocked_seconds, 3),
+        "proxy_restore_s": round(restore_seconds, 3),
+    }
+    print("WAN_CONTROL", json.dumps(evidence))
+
+
 def test_frozen_node_new_connections_use_another_server(gateway):
     """Цель из раздела 2: при «заморозке» текущего сервера новые соединения
     устройств идут через рабочий сервер — без действий пользователя."""
