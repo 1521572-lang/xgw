@@ -135,6 +135,11 @@ val verifyXgwReleaseSigning = tasks.register<VerifyXgwReleaseSigning>("verifyXgw
 tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle", "validateSigningRelease") }
     .configureEach { dependsOn(verifyXgwReleaseSigning) }
 
+val xgwVersionCode = providers.gradleProperty("xgw.versionCode").getOrElse("8").let {
+    it.toIntOrNull()?.takeIf { code -> code in 1..2_100_000_000 }
+        ?: throw GradleException("xgw.versionCode должен быть целым числом от 1 до 2100000000")
+}
+
 android {
     namespace = "net.xgw.android"
     compileSdk = 36
@@ -143,7 +148,7 @@ android {
         applicationId = "net.xgw.android"
         minSdk = 30
         targetSdk = 36
-        versionCode = 8
+        versionCode = xgwVersionCode
         versionName = "0.1.18"
     }
     signingConfigs {
