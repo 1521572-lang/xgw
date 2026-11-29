@@ -1,5 +1,6 @@
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
@@ -69,6 +70,71 @@ val unpackXrayAssets = tasks.register<UnpackXray>("unpackXrayAssets") {
     outputDir.set(layout.buildDirectory.dir("generated/xray/assets"))
 }
 
+abstract class VerifyXgwReleaseSigning : DefaultTask() {
+    @get:Input abstract val problem: Property<String>
+
+    @TaskAction
+    fun verify() {
+        val message = problem.get()
+        if (message.isNotEmpty()) throw GradleException(message)
+    }
+}
+
+val signingNames = listOf(
+    "XGW_ANDROID_KEYSTORE", "XGW_ANDROID_STORE_PASSWORD", "XGW_ANDROID_KEY_ALIAS",
+    "XGW_ANDROID_KEY_PASSWORD", "XGW_ANDROID_CERT_SHA256",
+)
+// Do not read or pass signing secrets to AGP when configuration caching is enabled.
+val signingCacheEnabled = gradle.startParameter.isConfigurationCacheRequested
+val releaseValues = if (signingCacheEnabled) emptyMap() else signingNames.mapNotNull { name ->
+    providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }?.let { name to it }
+}.toMap()
+val missingSigning = signingNames.filterNot { it in releaseValues }
+val releaseStore = releaseValues["XGW_ANDROID_KEYSTORE"]?.let { File(it) }
+val expectedCert = releaseValues["XGW_ANDROID_CERT_SHA256"]?.lowercase()
+val repoRoot = rootProject.projectDir.parentFile.canonicalFile.toPath()
+
+val injectedSigning = listOf("store.file", "store.password", "key.alias", "key.password").any {
+    providers.gradleProperty("android.injected.signing.$it").isPresent
+}
+val signingProblem = when {
+    injectedSigning -> "Для XGW release используйте XGW_ANDROID_* вместо android.injected.signing.*"
+    signingCacheEnabled -> "Для подписи XGW release нужен --no-configuration-cache"
+    missingSigning.isNotEmpty() -> "Для подписи XGW release задайте: " + missingSigning.joinToString()
+    releaseStore == null || !releaseStore.isAbsolute || !releaseStore.isFile ||
+        releaseStore.canonicalFile.toPath().startsWith(repoRoot) ->
+        "XGW_ANDROID_KEYSTORE должен указывать на файл вне репозитория по абсолютному пути"
+    expectedCert == null || !expectedCert.matches(Regex("[0-9a-f]{64}")) ->
+        "XGW_ANDROID_CERT_SHA256 должен содержать 64 шестнадцатеричных символа"
+    else -> {
+        val keyStore = runCatching {
+            val password = releaseValues.getValue("XGW_ANDROID_STORE_PASSWORD").toCharArray()
+            try {
+                KeyStore.getInstance(releaseStore, password)
+            } finally {
+                password.fill('\u0000')
+            }
+        }.getOrNull()
+        val alias = releaseValues.getValue("XGW_ANDROID_KEY_ALIAS")
+        val certificate = keyStore?.getCertificate(alias)
+        val actual = certificate?.encoded?.let {
+            MessageDigest.getInstance("SHA-256").digest(it).joinToString("") { byte -> "%02x".format(byte) }
+        }
+        when {
+            keyStore == null -> "Не удалось открыть keystore для подписи XGW release"
+            !keyStore.isKeyEntry(alias) || actual == null -> "В keystore нет ключа с указанным alias"
+            actual != expectedCert -> "SHA-256 сертификата ключа XGW release не совпал"
+            else -> ""
+        }
+    }
+}
+
+val verifyXgwReleaseSigning = tasks.register<VerifyXgwReleaseSigning>("verifyXgwReleaseSigning") {
+    problem.set(signingProblem)
+}
+tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle", "validateSigningRelease") }
+    .configureEach { dependsOn(verifyXgwReleaseSigning) }
+
 android {
     namespace = "net.xgw.android"
     compileSdk = 36
@@ -80,6 +146,16 @@ android {
         versionCode = 8
         versionName = "0.1.18"
     }
+    signingConfigs {
+        create("xgwRelease") {
+            if (signingProblem.isEmpty()) {
+                storeFile = releaseStore
+                storePassword = releaseValues.getValue("XGW_ANDROID_STORE_PASSWORD")
+                keyAlias = releaseValues.getValue("XGW_ANDROID_KEY_ALIAS")
+                keyPassword = releaseValues.getValue("XGW_ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         getByName("debug") {
             // Только для эмулятора: шлюз-демо по http://10.0.2.2 (tests/panel_demo.py --app-port).
@@ -90,8 +166,7 @@ android {
         getByName("release") {
             buildConfigField("boolean", "DEV_HTTP", "false")
             isMinifyEnabled = false
-            // Одна подпись у всех сборок с этой машины: новый APK ставится поверх прежнего.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("xgwRelease")
             // Телефон заказчика — Galaxy S25 Ultra (arm64); x86_64 — только эмулятору.
             ndk { abiFilters += listOf("arm64-v8a") }
         }
