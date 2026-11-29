@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "p1-daemon-shutdown-logs-r2-2026-11-30-6a671889",
+  "target": "thinkcentre",
+  "mode": "isolated",
+  "recipe": "daemon-shutdown-logs-r2-v1",
+  "candidate": "6a67188938475a140d3b5c5474ab58eb2184c380",
+  "card": {
+    "commit": "679135d56d6b9106597dac01f87646749392a733",
+    "path": "docs/handoff/P1-DAEMON-SHUTDOWN-LOGS-R2-2026-11-30.md",
+    "sha256": "4e0fe742219fd70bc7f4ac009cf233d17714109d4dfb96ca4dadc938c10ed650"
+  },
+  "bundle": {
+    "commit": "2fbd41490ed1b443628dde8e9e0d9ffe7ee5660e",
+    "path": "docs/handoff/artifacts/xgw-p1-daemon-shutdown-logs-r2.bundle",
+    "sha256": "36ed9ba4107f2b6db2a5ce4bad2847824e43b51f5fec889f9f2cbd968981c6b0"
+  },
+  "timeout_s": 2100
+}
