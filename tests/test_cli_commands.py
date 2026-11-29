@@ -593,7 +593,7 @@ def test_failed_reload_closes_preserved_nfqws2(gateway, monkeypatch):
             if not keep_engine:
                 self._nfqws2.close()
 
-        def run(self, stop, changed):
+        def run(self, stop, changed, *, shutdown=None):
             monkeypatch.setattr(cli.config, "load", Mock(side_effect=RuntimeError("reload failed")))
 
     monkeypatch.setattr(xgw.daemon, "Daemon", FakeDaemon)

@@ -922,7 +922,7 @@ def _sync_panel(panel, cfg: config.Config, paths: Paths, config_path: Path, daem
 
 
 def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
-    from .daemon import Daemon
+    from .daemon import Daemon, ShutdownTiming
     from .watch import notify
     from .watch.events import NetEvents
     from .watch.status_page import StatusPage
@@ -932,9 +932,10 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
         return 1
     paths.ensure()
     stop = threading.Event()
+    shutdown = ShutdownTiming(stop)
     for name in ("SIGTERM", "SIGINT"):
         with contextlib.suppress(ValueError, AttributeError):  # не главный поток / нет сигнала
-            signal.signal(getattr(signal, name), lambda *_args: stop.set())
+            signal.signal(getattr(signal, name), shutdown.request)
 
     with contextlib.suppress(managed.ManagedError, OSError):
         if managed.drop_telegram(managed.path_for(args.config_path)):
@@ -956,6 +957,7 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
     panel = None
     events = None
     current: list = [None]  # демон, которого будят события (после перечитывания — новый)
+    normal_stop = False
     try:
         while True:
             stamp = _stamp(args.config_path)
@@ -1009,11 +1011,14 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
                 logger.error("страница статуса не запущена: %s", exc)
                 page = None
             try:
-                daemon.run(stop, changed=lambda stamp=stamp: _stamp(args.config_path) != stamp)
+                daemon.run(stop, changed=lambda stamp=stamp: _stamp(args.config_path) != stamp,
+                           shutdown=shutdown)
             finally:
                 if page is not None:
-                    page.stop()
+                    with shutdown.measure("status_page"):
+                        page.stop()
             if stop.is_set():
+                normal_stop = True
                 return 0
             # Настройки изменены (config.toml либо панель): перечитываем, не перезапуская
             # процесс. Иначе демон при следующем обновлении подписки вернул бы ядро к прежним.
@@ -1028,13 +1033,21 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
             logger.info("настройки перечитаны из %s", args.config_path)
             reloaded = True
     finally:
-        # В том числе исключение между выходом run по reload и запуском нового цикла.
-        if previous is not None:
-            previous.close_desync()
-        if events is not None:
-            events.stop()
-        if panel is not None:
-            panel.stop()
+        cleanup_complete = False
+        try:
+            # В том числе исключение между выходом run по reload и запуском нового цикла.
+            if previous is not None:
+                with shutdown.measure("final_desync"):
+                    previous.close_desync()
+            if events is not None:
+                with shutdown.measure("net_events"):
+                    events.stop()
+            if panel is not None:
+                with shutdown.measure("panel"):
+                    panel.stop()
+            cleanup_complete = True
+        finally:
+            shutdown.report(logger, complete=normal_stop and cleanup_complete)
 
 
 # --- install / uninstall / diag / update-xray / logs ----------------------------

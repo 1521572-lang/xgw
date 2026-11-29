@@ -433,6 +433,53 @@ def _write_gateway_config(path: Path, max_members: int) -> None:
     )
 
 
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_run_reports_time_through_final_cleanup(root, tmp_path, monkeypatch, cleanup_fails):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    import xgw.daemon
+
+    config_path = tmp_path / "config.toml"
+    _write_gateway_config(config_path, 2)
+    monkeypatch.setattr(cli, "_require_xray", lambda paths: tmp_path / "xray")
+    monkeypatch.setattr(cli, "capture_for", lambda *_args: SimpleNamespace(configured=False))
+    monkeypatch.setattr(cli.engine, "bypass_mark", lambda *_args: None)
+    signals = {}
+    monkeypatch.setattr(cli.signal, "signal", lambda name, callback: signals.update({name: callback}))
+    status_page = Mock()
+    panel = Mock()
+    if cleanup_fails:
+        panel.stop.side_effect = RuntimeError("private detail")
+    monkeypatch.setattr("xgw.watch.status_page.StatusPage.from_config", lambda *_args: status_page)
+    monkeypatch.setattr(cli, "_sync_panel", lambda *_args: panel)
+
+    class FakeDaemon(FakeDaemonLifecycle):
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def run(self, stop, changed, *, shutdown):
+            signals[cli.signal.SIGTERM](cli.signal.SIGTERM, None)
+            shutdown.loop_exited()
+            assert stop.is_set()
+
+    monkeypatch.setattr(xgw.daemon, "Daemon", FakeDaemon)
+    logger = Mock()
+    cfg, _ = cli.config.load(config_path)
+    args = SimpleNamespace(config_path=config_path, once=False)
+    if cleanup_fails:
+        with pytest.raises(RuntimeError, match="private detail"):
+            cli._cmd_run(args, cfg, root, logger)
+    else:
+        assert cli._cmd_run(args, cfg, root, logger) == 0
+    report, = [json.loads(call.args[1]) for call in logger.info.call_args_list
+               if call.args[0] == "shutdown=%s"]
+    assert report["result"] == ("error" if cleanup_fails else "complete")
+    assert report["total_s"] >= 0
+    assert set(report["phases_s"]) == {"finish_tick", "status_page", "final_desync", "panel"}
+    assert "private detail" not in json.dumps(report)
+
+
 def test_daemon_rereads_changed_config_without_restarting(root, tmp_path, monkeypatch):
     """Правка config.toml подхватывается на ходу; с битым файлом демон работает дальше."""
     import xgw.daemon
@@ -458,7 +505,7 @@ def test_daemon_rereads_changed_config_without_restarting(root, tmp_path, monkey
         def adopt(self, previous) -> None:
             adopted.append(previous.cfg.filters.max_members)
 
-        def run(self, stop: threading.Event, changed) -> None:
+        def run(self, stop: threading.Event, changed, *, shutdown=None) -> None:
             seen.append(self.cfg.filters.max_members)
             assert not changed()
             script = scripts.pop(0)
@@ -507,7 +554,7 @@ def test_daemon_reloads_capture_rules_after_config_change(root, tmp_path, monkey
         def adopt(self, previous) -> None:
             pass
 
-        def run(self, stop: threading.Event, changed) -> None:
+        def run(self, stop: threading.Event, changed, *, shutdown=None) -> None:
             runs.append(bool(kernel.table))
             if len(runs) == 2:
                 stop.set()
@@ -882,7 +929,7 @@ def test_daemon_serves_the_panel_and_keeps_it_across_reloads(root, tmp_path, mon
         def adopt(self, previous) -> None:
             pass
 
-        def run(self, stop: threading.Event, changed) -> None:
+        def run(self, stop: threading.Event, changed, *, shutdown=None) -> None:
             answers.append(_panel_answers(port))
             assert panels[-1].daemon is self  # кнопки панели обращаются к текущему демону
             if len(daemons) == 2:
@@ -923,7 +970,7 @@ def test_busy_panel_port_does_not_stop_the_daemon(root, tmp_path, monkeypatch, c
             def __init__(self, cfg, paths, *, xray_bin, capture=None, sinks=()):
                 pass
 
-            def run(self, stop: threading.Event, changed) -> None:
+            def run(self, stop: threading.Event, changed, *, shutdown=None) -> None:
                 ran.append(True)
                 stop.set()
 
@@ -1004,7 +1051,7 @@ def test_reload_keeps_the_old_rules_until_xray_gets_the_new_capture_inbound(
         def adopt(self, previous) -> None:
             pass
 
-        def run(self, stop: threading.Event, changed) -> None:
+        def run(self, stop: threading.Event, changed, *, shutdown=None) -> None:
             seen.append((kernel.table, dict(kernel.links)))
             if len(seen) == 2:
                 # Демон применил конфиг (Xray перезапущен с tun-in) и проверил правила.

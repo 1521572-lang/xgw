@@ -14,7 +14,7 @@ from xgw import engine, fetch
 from xgw.apply.applier import ApplyOutcome
 from xgw.apply.singbox import SingboxOutcome
 from xgw.config import Config, Subscription
-from xgw.daemon import MEDIA_RETRY, MEDIA_VERIFY, Daemon
+from xgw.daemon import MEDIA_RETRY, MEDIA_VERIFY, Daemon, ShutdownTiming
 from xgw.generator import builder
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
@@ -1431,6 +1431,44 @@ def test_watchdog_failure_preserves_last_snapshot_until_tick_recovers(
         assert "updated" not in failed and "state" not in failed
     assert recovered["watchdog"]["tick_failed_at"] is None
     assert recovered["watchdog"]["phase"] == "complete"
+
+
+def test_daemon_stop_records_phases_from_the_first_signal(daemon, monkeypatch):
+    now = [0.0]
+    stop = threading.Event()
+    timing = ShutdownTiming(stop, clock=lambda: now[0])
+    with timing.measure("reload"):
+        now[0] += 1
+    assert timing.phases == {}
+
+    def spend(seconds):
+        now[0] += seconds
+
+    def tick():
+        timing.request()
+        spend(1)
+        timing.request()  # subsequent signals must not reset the baseline
+        spend(1)
+        return daemon.machine.state
+
+    monkeypatch.setattr(daemon, "tick", tick)
+    monkeypatch.setattr(daemon, "_sleep", lambda *args: None)
+    monkeypatch.setattr(daemon, "close_desync", lambda **kwargs: spend(0.5))
+    monkeypatch.setattr(daemon, "_drain_background_on_stop", lambda: spend(3))
+    monkeypatch.setattr(daemon.diary, "flush", lambda **kwargs: spend(0.2))
+    close = daemon.store.close
+
+    def close_store():
+        close()
+        spend(0.1)
+
+    monkeypatch.setattr(daemon.store, "close", close_store)
+    daemon.run(stop, shutdown=timing)
+    daemon.store = Store(daemon.paths.db_file)
+    assert timing.phases == {
+        "finish_tick": 2.0, "retire_desync": 0.5, "background": 3.0,
+        "diary": 0.2, "store": 0.1,
+    }
 
 
 def test_daemon_stop_waits_for_background_release_before_flushing(daemon, monkeypatch):

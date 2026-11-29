@@ -559,6 +559,43 @@ class _Build:
     generation_core: object = None
 
 
+class ShutdownTiming:
+    """Monotonic timing from the first stop signal through CLI cleanup."""
+
+    def __init__(self, stop: threading.Event, *, clock=time.monotonic) -> None:
+        self.stop = stop
+        self.clock = clock
+        self.requested_at: float | None = None
+        self.phases: dict[str, float] = {}
+
+    def request(self, *_signal_args) -> None:
+        if self.requested_at is None:
+            self.requested_at = self.clock()
+            self.stop.set()
+
+    def loop_exited(self) -> None:
+        if self.requested_at is not None:
+            self.phases["finish_tick"] = round(self.clock() - self.requested_at, 3)
+
+    @contextlib.contextmanager
+    def measure(self, name: str):
+        started = self.clock()
+        try:
+            yield
+        finally:
+            if self.requested_at is not None:
+                start = max(started, self.requested_at)
+                self.phases[name] = round(self.clock() - start, 3)
+
+    def report(self, logger, *, complete: bool) -> None:
+        if self.requested_at is not None:
+            logger.info("shutdown=%s", json.dumps({
+                "result": "complete" if complete else "error",
+                "total_s": round(self.clock() - self.requested_at, 3),
+                "phases_s": self.phases,
+            }, separators=(",", ":")))
+
+
 class Daemon:
     def __init__(
         self,
@@ -1001,7 +1038,9 @@ class Daemon:
 
     # --- цикл ------------------------------------------------------------------
 
-    def run(self, stop: threading.Event, changed=lambda: False) -> None:
+    def run(
+        self, stop: threading.Event, changed=lambda: False, *, shutdown: ShutdownTiming | None = None,
+    ) -> None:
         """Цикл watchdog до остановки либо до изменения config.toml (changed)."""
         self.log.info("демон XGW запущен, шаг watchdog %d с", self.cfg.watchdog.interval_s)
         self._stop = stop
@@ -1076,13 +1115,20 @@ class Daemon:
             self._loop_progress("sleep", started=started, deadline=deadline,
                                 period=period, step_s=spent)
             self._sleep(stop, changed, max(0.0, deadline - time.monotonic()))
+        measure = shutdown.measure if shutdown is not None else contextlib.nullcontext
+        if shutdown is not None:
+            shutdown.loop_exited()
         if self._provider_dns_refresh is not None:
             self._provider_dns_refresh.cancel.set()
-        self.close_desync(keep_engine=not stop.is_set())
+        with measure("retire_desync"):
+            self.close_desync(keep_engine=not stop.is_set())
         if stop.is_set():
-            self._drain_background_on_stop()
-        self.diary.flush(force=True)
-        self.store.close()
+            with measure("background"):
+                self._drain_background_on_stop()
+        with measure("diary"):
+            self.diary.flush(force=True)
+        with measure("store"):
+            self.store.close()
         self.log.info("демон XGW остановлен" if stop.is_set() else "настройки изменены")
 
     def _drain_background_on_stop(self) -> None:
