@@ -62,6 +62,8 @@ def test_apk_update_decision(tmp_path, monkeypatch, capsys, fault, status, resul
     assert check.main([str(previous), str(candidate)]) == status
     output = capsys.readouterr()
     assert f"APK_UPDATE={result}" in output.out + output.err
+    if status == 0:
+        assert b"->" in output.out.encode("ascii")
     assert "private path" not in output.err
     assert calls[:3] == [("apksigner", previous), ("apkanalyzer", previous), ("apksigner", candidate)]
     if fault in {"bad_signature", "more_signers"}:

@@ -76,14 +76,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"APK_UPDATE=ERROR {exc}", file=sys.stderr)
         return 2
     if previous.package != PACKAGE or candidate.package != previous.package:
-        print(f"APK_UPDATE=REFUSED PACKAGE {previous.package} → {candidate.package}", file=sys.stderr)
+        print(f"APK_UPDATE=REFUSED PACKAGE {previous.package} -> {candidate.package}", file=sys.stderr)
     elif candidate.certificate != previous.certificate:
         print("APK_UPDATE=REFUSED CERTIFICATE отпечатки SHA-256 различаются", file=sys.stderr)
     elif candidate.version <= previous.version:
-        print(f"APK_UPDATE=REFUSED VERSION_CODE {previous.version} → {candidate.version}",
+        print(f"APK_UPDATE=REFUSED VERSION_CODE {previous.version} -> {candidate.version}",
               file=sys.stderr)
     else:
-        print(f"APK_UPDATE=PASS package={PACKAGE} versionCode={previous.version}→{candidate.version}")
+        print(f"APK_UPDATE=PASS package={PACKAGE} versionCode={previous.version}->{candidate.version}")
         return 0
     return 1
 
