@@ -25,6 +25,18 @@ apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 Для публикации допуск даёт подтверждённый ключ владельца и проверка подписи готового APK.
 Debug остаётся сборкой `net.xgw.android.dev` и использует обычную подпись Android SDK.
 
+## Проверка APK перед обновлением
+
+Для сборки кандидата задайте утверждённый номер через `-Pxgw.versionCode=N`. Он должен быть больше номера APK, который предстоит обновить. Если свойство не задано, Gradle использует 8.
+
+Из каталога `android` укажите точный предыдущий APK и кандидат. Нужны `apksigner` из Build Tools и `apkanalyzer` из cmdline-tools. Если их нет в PATH, передайте пути через одноимённые параметры.
+
+~~~bash
+python3 -I -B verify_apk_update.py /path/to/previous.apk /path/to/candidate.apk
+~~~
+
+Код 0 означает, что оба файла прошли проверку подписи, оба пакета имеют идентификатор `net.xgw.android`, SHA-256 единственного сертификата совпадает и полный versionCode кандидата больше. Код 1 означает несовместимость пакета, номера или сертификата. Код 2 означает, что файл или проверку не удалось подтвердить. Для обновления с ротацией ключа и для split APK нужна отдельная процедура. Сохранность привязки и локальных данных проверяется на телефоне в согласованном окне. [apksigner](https://developer.android.com/tools/apksigner) · [apkanalyzer](https://developer.android.com/tools/apkanalyzer)
+
 ## Обновление ранее установленной сборки
 
 У [исторического APK с versionCode 8](apk/XGW-android-8.apk) идентификатор
