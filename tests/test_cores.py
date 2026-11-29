@@ -488,6 +488,40 @@ def test_recovery_accepts_legacy_activation_marker(gw, exchange_done):
     assert not pending.exists() and not staging.exists()
 
 
+@pytest.mark.parametrize("core", cores.CORES)
+def test_boot_recovers_only_its_core_without_restarting_a_service(gw, core):
+    job = gw.job()
+    original_inodes = {}
+    for name, candidate in (("xray", "26.10.30"), ("sing-box", "1.14.4")):
+        adapter = job.cores[name]
+        target = cores.core_dir(gw.paths, name)
+        staging = target.with_name(target.name + ".new")
+        original_inodes[name] = target.stat().st_ino
+        adapter.install(candidate, where=staging)
+        atomic_write_json(cores._pending_update(gw.paths, name), {
+            "phase": "activating", "from": adapter.installed(), "to": candidate,
+            "old_inode": target.stat().st_ino, "new_inode": staging.stat().st_ino,
+        })
+        cores._exchange_core_dirs(target, staging)
+
+    assert not gw.paths.cores_request_file.exists()
+    assert job.recover(core, before_start=True) == 0
+    assert cores.core_dir(gw.paths, core).stat().st_ino == original_inodes[core]
+    assert job.cores[core].installed() == cores.baseline(core)
+    assert cores.pending_updates(gw.paths) == tuple(name for name in cores.CORES if name != core)
+    assert gw.state()["job"]["reason"] == "boot"
+    assert gw.xray.restarts == gw.singbox.restarts == 0
+
+
+def test_boot_recovery_does_not_wait_while_configuration_starts_a_core(gw):
+    atomic_write_json(cores._pending_update(gw.paths, "xray"), {"phase": "activating"})
+    with cores.file_lock(gw.paths.lock_file):
+        assert gw.job().recover("xray", before_start=True) == 1
+    assert gw.state()["job"]["state"] == "failed"
+    assert cores.pending_updates(gw.paths) == ("xray",)
+    assert gw.xray.restarts == 0
+
+
 @pytest.mark.parametrize("previous_published", [False, True])
 def test_recovery_completes_verified_update(gw, monkeypatch, previous_published):
     job = gw.job()
@@ -1056,8 +1090,14 @@ def test_cores_command_prints_the_card_and_runs_the_job(tmp_path, monkeypatch, c
     atomic_write_json(paths.cores_request_file, {"core": "xray", "action": "rollback"})
     assert cli.main(["cores", "run-job"]) == 0
     assert calls[-1] == ("xray", "rollback", "", "panel")
-    monkeypatch.setattr(cores.Job, "recover", lambda self: 1)
+    def recover(self, core, *, before_start):
+        calls.append((core, before_start))
+        return 1
+
+    monkeypatch.setattr(cores.Job, "recover", recover)
     assert cli.main(["cores", "recover"]) == 1
+    assert cli.main(["cores", "recover", "sing-box", "--before-start"]) == 1
+    assert calls[-2:] == [(None, False), ("sing-box", True)]
 
 
 # --- живые проверки (настоящие бинарники) ---------------------------------------------

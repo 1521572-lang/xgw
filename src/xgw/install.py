@@ -47,11 +47,14 @@ SINGBOX_UNIT = "xgw-singbox.service"
 UNITS = ("xgw-net.service", "xgw-xray.service", SINGBOX_UNIT, "xgw.service")
 # Все файлы служб XGW: и DHCP для сети LAN (свой dnsmasq) — её включают, только когда
 # LAN настроен, — и обновление ядер из панели (cores.UNIT): её не включают вовсе, она
-# работает только по заданию демона. Порядок — порядок запуска; останавливаются в обратном.
+# работает по заданию демона или повторяет прерванное обновление. Восстановление при
+# загрузке (cores.BOOT_UNIT) запускается как зависимость ядра. Службы останавливаются
+# в обратном порядке.
 # Бесплатный пул: служба одного поколения туннеля SSTP (шаблон; её запускает только демон).
 FP_UNIT = "xgw-fp@.service"
 UNIT_FILES = (
-    "xgw-net.service", "xgw-xray.service", SINGBOX_UNIT, dnsmasq.UNIT, "xgw.service", cores.UNIT,
+    "xgw-net.service", cores.BOOT_UNIT, "xgw-xray.service", SINGBOX_UNIT, dnsmasq.UNIT,
+    "xgw.service", cores.UNIT,
     FP_UNIT, panel_status_runtime.SOCKET, panel_status_runtime.SERVICE,
 )
 XRAY_USER = "xray"
@@ -606,6 +609,10 @@ class Installer:
     # --- запуск -----------------------------------------------------------------
 
     def run(self, *, assume_yes: bool = False, force: bool = False) -> int:
+        pending = cores.pending_updates(self.paths)
+        if pending:
+            self.out("Установка не начата: сначала восстановите обновление " + ", ".join(pending))
+            return 1
         packaged = self.source_root / zapret2_bundle.RELATIVE
         if packaged.exists() or packaged.is_symlink():
             try:

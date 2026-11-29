@@ -22,6 +22,7 @@ from xgw.paths import Paths, atomic_write_json
 from xgw.watch.checks import DownloadResult
 from xgw.watch.standalone import _return_to_vpn, _stop_bridges
 from xgw.xraycore.api import ApiError
+from xgw.xraycore.service import XrayServiceError
 
 NL = chr(10)
 REAL_BRIDGE_CHECK = g.bridge_check
@@ -928,12 +929,15 @@ def test_failed_bridges_are_counted_in_the_refusal(gateway, monkeypatch):
     assert w.alive == {p.LEGACY} and p.read(w.paths)["pending"] is None
 
 
-def test_transient_unit_keeps_installed_sandbox(gateway, monkeypatch):
+@pytest.mark.parametrize("with_recovery_unit", [False, True])
+def test_transient_unit_keeps_installed_sandbox(gateway, monkeypatch, with_recovery_unit):
     w = gateway
     # Restore actual start, whose only external operation is captured cmd.run.
     source = Path(__file__).resolve().parents[1] / "packaging/xgw-singbox.service"
     w.paths.systemd_dir.mkdir(parents=True)
     (w.paths.systemd_dir / p.LEGACY).write_bytes(source.read_bytes())
+    if with_recovery_unit:
+        (w.paths.systemd_dir / "xgw-core-recover@.service").touch()
     captured = []
     monkeypatch.setattr(p.sb, "find_binary", lambda *args: w.paths.singbox_bin)
     monkeypatch.setattr(p.cmd, "run", lambda argv, **kw: captured.extend(argv))
@@ -943,7 +947,16 @@ def test_transient_unit_keeps_installed_sandbox(gateway, monkeypatch):
     assert "NoNewPrivileges=true" in captured and "ReadOnlyPaths=/run" in captured
     assert "ProtectSystem=strict" in captured and "Type=exec" in captured
     assert not any("SIGHUP" in part for part in captured)
+    for key in ("Requires", "After"):
+        assert (f"{key}=xgw-core-recover@sing-box.service" in captured) == with_recovery_unit
 
+
+def test_new_generation_waits_for_pending_update(gateway):
+    directory = gateway.paths.opt
+    directory.mkdir(parents=True)
+    (directory / "sing-box.pending.json").touch()
+    with pytest.raises(XrayServiceError, match="обновление sing-box требует восстановления"):
+        REAL_START(gateway.core, "blue", gateway.old)
 
 
 def test_boot_condition_is_checked_by_pid1_without_cli_config_access():

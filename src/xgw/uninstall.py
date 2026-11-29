@@ -14,7 +14,7 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
-from . import log, managed, tray, usage
+from . import cores, log, managed, tray, usage
 from . import tailscale as ts
 from .config import Config
 from .install import DAEMON_STOP_WAIT, FP_UNIT, SINGBOX_USER, UNIT_FILES, XRAY_USER, Journal
@@ -114,6 +114,11 @@ class Uninstaller:
                 # Шаблон: останавливаются запущенные поколения бесплатного пула.
                 self.runner(["systemctl", "stop", "xgw-fp@*.service"], timeout=60.0,
                             check=False)
+                continue
+            if unit == cores.BOOT_UNIT:
+                if (self.paths.systemd_dir / unit).exists():
+                    self.runner(["systemctl", "stop", *(cores.boot_unit(core) for core in cores.CORES)],
+                                timeout=60.0, check=False)
                 continue
             if (self.paths.systemd_dir / unit).exists():
                 self.runner(

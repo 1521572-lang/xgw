@@ -35,8 +35,7 @@ TAIL_BYTES = 4 * 1024 * 1024  # сколько читать с конца фай
 
 def journal_args(lines: int, *, follow: bool = False) -> list[str]:
     args = ["journalctl", "--no-pager", "-o", "short-iso", "-n", str(lines)]
-    # И служба обновления ядер из панели: её итог и сбои — тоже в журнале.
-    for unit in (*UNITS, cores.UNIT):
+    for unit in (*UNITS, cores.UNIT, *(cores.boot_unit(core) for core in cores.CORES)):
         args += ["-u", unit]
     if follow:
         args.append("-f")

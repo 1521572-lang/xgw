@@ -3,8 +3,9 @@
 [Unit]
 Description=XGW: Xray-core
 Documentation=https://github.com/XTLS/Xray-core
-After=network.target nss-lookup.target xgw-net.service
+After=network.target nss-lookup.target xgw-net.service xgw-core-recover@xray.service
 Wants=xgw-net.service
+Requires=xgw-core-recover@xray.service
 ConditionPathExists=/etc/xgw/xray/config.json
 
 [Service]

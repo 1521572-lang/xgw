@@ -43,6 +43,9 @@ def update_xray(
     download=None,
     wait: float = WAIT_SECONDS,
 ) -> int:
+    if "xray" in cores.pending_updates(paths):
+        out("ошибка: сначала восстановите прерванное обновление xray")
+        return 1
     logger = logger or log.get_logger("update")
     get_release = get_release or binary.get_release
     download = download or binary.download_release

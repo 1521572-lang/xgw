@@ -1,0 +1,16 @@
+# Восстановление дисковых комплектов до первого запуска ядра. Runtime-обновление
+# перезапускает ядра из xgw-core.service, поэтому здесь restart не вызывается.
+[Unit]
+Description=XGW: восстановление обновления ядра %i перед запуском
+Documentation=https://github.com/1521572-lang/xgw
+RequiresMountsFor=/opt/xgw /var/lib/xgw
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/xgw cores recover %i --before-start
+TimeoutStartSec=150s
+ProtectSystem=strict
+ReadWritePaths=/opt/xgw /var/lib/xgw -/run/xgw
+PrivateTmp=true
+NoNewPrivileges=true

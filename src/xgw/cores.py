@@ -49,6 +49,7 @@ CORES = ("xray", "sing-box")
 TITLES = {"xray": "Xray", "sing-box": "sing-box"}
 ACTIONS = ("update", "rollback")
 UNIT = "xgw-core.service"
+BOOT_UNIT = "xgw-core-recover@.service"
 CHECK_EVERY = 24 * 3600.0  # проверка выпусков на GitHub — раз в сутки
 CHECK_RETRY = 3 * 3600.0  # не удалась — повтор через 3 часа
 WATCH_SECONDS = 24 * 3600.0  # сколько демон следит за ядром после обновления
@@ -102,6 +103,14 @@ def prev_dir(paths: Paths, core: str) -> Path:
 def _pending_update(paths: Paths, core: str) -> Path:
     directory = core_dir(paths, core)
     return directory.with_name(directory.name + ".pending.json")
+
+
+def pending_updates(paths: Paths) -> tuple[str, ...]:
+    return tuple(core for core in CORES if _pending_update(paths, core).exists())
+
+
+def boot_unit(core: str) -> str:
+    return BOOT_UNIT.replace("@.", f"@{core}.")
 
 
 def read_version(core: str, path: Path) -> tuple[int, int, int] | None:
@@ -704,14 +713,22 @@ class Job:
             self.out("ошибка: уже идёт обновление или возврат ядра")
             return 1
 
-    def recover(self) -> int:
+    def recover(self, core: str | None = None, *, before_start: bool = False) -> int:
+        selected = (core,) if core is not None else self.cores
+        if core is not None and core not in self.cores:
+            self.out("ошибка: ожидается ядро xray или sing-box")
+            return 2
+        if not any(_pending_update(self.paths, name).exists() for name in selected):
+            return 0
         lock = self.paths.cores_state_file.with_suffix(".lock")
         try:
-            with file_lock(lock, timeout=0, mode=0o600):
+            # Загрузочные юниты обоих ядер могут стартовать одновременно.
+            with file_lock(lock, timeout=60 if before_start else 0, mode=0o600):
                 result = 0
-                for core in self.cores:
-                    if _pending_update(self.paths, core).exists():
-                        result |= self._run_locked(core, "recover", "", "recovery")
+                for name in selected:
+                    if _pending_update(self.paths, name).exists():
+                        reason = "boot" if before_start else "recovery"
+                        result |= self._run_locked(name, "recover", "", reason)
                 return result
         except LockTimeout:
             self.out("ошибка: уже идёт обновление или возврат ядра")
@@ -733,7 +750,7 @@ class Job:
             elif action == "rollback":
                 text = self.rollback(core, reason)
             else:
-                text = self._recover_update(core)
+                text = self._recover_update(core, before_start=reason == "boot")
             ok = True
         except JobError as exc:
             text = str(exc)
@@ -864,14 +881,15 @@ class Job:
         pending.unlink()
         shutil.rmtree(staging, ignore_errors=True)
 
-    def _recover_update(self, core: str) -> str:
+    def _recover_update(self, core: str, *, before_start: bool) -> str:
         title, adapter = TITLES[core], self.cores[core]
         target = core_dir(self.paths, core)
         staging = target.with_name(target.name + ".new")
         pending = _pending_update(self.paths, core)
         name = core_bin(self.paths, core).name
         self._stage(f"восстанавливаю незавершённое обновление {title}")
-        with file_lock(self.paths.lock_file):
+        # Daemon apply can be waiting for PID1 to start a core under this lock.
+        with file_lock(self.paths.lock_file, timeout=0 if before_start else 60):
             journal = _read(pending)
             old, wanted = parse(journal.get("from")), parse(journal.get("to"))
             phase = journal.get("phase", "activating")
@@ -914,7 +932,8 @@ class Job:
             else:
                 raise bad_layout
 
-            error = self._restart_problem(adapter) if adapter.configured() else None
+            error = (self._restart_problem(adapter)
+                     if not before_start and adapter.configured() else None)
             if error is not None:
                 raise JobError(f"{title} {old_text} на месте, но не поднимается ({error}). "
                                "Журнал и оба комплекта сохранены.")
@@ -1098,7 +1117,7 @@ def run_request(
 ) -> int:
     """`xgw cores run-job` — то, что выполняет служба xgw-core по заданию демона."""
     request = take_request(paths)
-    if any(_pending_update(paths, core).exists() for core in CORES):
+    if pending_updates(paths):
         job = job or Job(cfg, paths, logger=logger, out=out)
         result = job.recover()
         if result or request is None:

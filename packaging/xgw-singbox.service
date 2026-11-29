@@ -6,8 +6,9 @@
 [Unit]
 Description=XGW: sing-box
 Documentation=https://github.com/SagerNet/sing-box
-After=network.target nss-lookup.target xgw-net.service
+After=network.target nss-lookup.target xgw-net.service xgw-core-recover@sing-box.service
 Wants=xgw-net.service
+Requires=xgw-core-recover@sing-box.service
 ConditionPathExists=/etc/xgw/sing-box/config.json
 ConditionPathExists=!/run/xgw/singbox-managed
 

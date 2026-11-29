@@ -72,8 +72,16 @@ def config_write(paths, slot, config):
 
 def start(core, slot, config):
     """Те же ограничения, что у установленного обычного unit; без capabilities и SIGHUP."""
+    from ..cores import BOOT_UNIT, boot_unit, pending_updates
+
+    if "sing-box" in pending_updates(core.paths):
+        raise XrayServiceError("обновление sing-box требует восстановления перед сменой поколения")
     path = config_path(core.paths, slot)
     properties = []
+    if (core.paths.systemd_dir / BOOT_UNIT).is_file():
+        dependency = boot_unit("sing-box")
+        properties.extend(["--property", f"Requires={dependency}",
+                           "--property", f"After={dependency}"])
     allowed = {
         "User", "Group", "AmbientCapabilities", "CapabilityBoundingSet", "NoNewPrivileges",
         "Restart", "RestartSec", "LimitNOFILE", "ProtectSystem", "ProtectHome", "PrivateTmp",

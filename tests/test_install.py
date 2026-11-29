@@ -789,9 +789,12 @@ def test_uninstall_returns_everything(box):
     assert not system.kernel.tables and not system.kernel.rules and not system.kernel.route
     for unit in UNIT_FILES:
         assert not (paths.systemd_dir / unit).exists()
-        if unit != FP_UNIT:  # шаблон не включают; останавливаются его поколения
+        if unit not in (FP_UNIT, "xgw-core-recover@.service"):
+            # Шаблоны не включают. При удалении останавливаются их экземпляры.
             assert system.units[unit] == {"active": False, "enabled": False}
     assert ("systemctl", "stop", "xgw-fp@*.service") in system.calls
+    assert ("systemctl", "stop", "xgw-core-recover@xray.service",
+            "xgw-core-recover@sing-box.service") in system.calls
     assert not set(FP_USERS) & set(system.users)
     assert not (paths.etc / "dnsmasq.conf").exists()
     assert "dnsmasq.service" not in system.units  # штатную службу XGW не трогал
@@ -1459,6 +1462,30 @@ def test_panel_reader_is_installed_with_private_network_and_unix_activation(box)
     assert "ListenStream=/run/xgw-panel-read.sock" in activation
     assert "SocketMode=0600" in activation
     assert not (directory / "xgw-panel-read.service.d").exists()
+
+
+def test_install_refuses_to_replace_cores_with_an_open_update(box):
+    pending = box.paths.opt / "xray.pending.json"
+    pending.parent.mkdir(parents=True, exist_ok=True)
+    pending.write_text("{}", encoding="utf-8")
+    assert box.install() == 1, box.text()
+    assert "сначала восстановите обновление xray" in box.text()
+    assert pending.read_text(encoding="utf-8") == "{}"
+
+
+def test_boot_recovery_unit_orders_each_core_and_is_not_enabled(box):
+    assert box.install() == 0, box.text()
+    units = box.paths.systemd_dir
+    template = (units / "xgw-core-recover@.service").read_text(encoding="utf-8")
+    assert "RemainAfterExit=yes" in template
+    assert "ExecStart=/usr/local/bin/xgw cores recover %i --before-start" in template
+    assert "[Install]" not in template
+    for name, core in (("xgw-xray.service", "xray"), ("xgw-singbox.service", "sing-box")):
+        recovery = f"xgw-core-recover@{core}.service"
+        text = (units / name).read_text(encoding="utf-8")
+        assert f"Requires={recovery}" in text
+        assert any(line.startswith("After=") and recovery in line.split()
+                   for line in text.splitlines())
 
 
 def test_reinstall_notices_changed_service_files(box):

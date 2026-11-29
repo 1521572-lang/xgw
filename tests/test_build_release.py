@@ -69,6 +69,7 @@ def test_missing_gui_resource_stops_staging(checkout, tmp_path):
 
 @pytest.mark.parametrize("required_path", [
     "packaging/xgw-panel-read.socket",
+    "packaging/xgw-core-recover@.service",
     "src/xgw/apply/singbox_probe.py",
 ])
 def test_release_manifest_requires_runtime_files(checkout, tmp_path, required_path):

@@ -36,6 +36,9 @@ def update_singbox(
     get_release=None,
     download=None,
 ) -> int:
+    if "sing-box" in cores.pending_updates(paths):
+        out("ошибка: сначала восстановите прерванное обновление sing-box")
+        return 1
     logger = logger or log.get_logger("update")
     get_release = get_release or binary.get_release
     download = download or binary.download_release
