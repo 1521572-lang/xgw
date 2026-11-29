@@ -34,6 +34,7 @@ from .xraycore import binary
 EXPORT_LINES = 5000
 TAIL_BYTES = 4 * 1024 * 1024  # сколько читать с конца файла журнала
 SHUTDOWN_MAX_LINES = 1000
+SHUTDOWN_QUERY_TIMEOUT = 15
 SHUTDOWN_PHASES = (
     "finish_tick", "cancel_provider_dns", "retire_desync", "background", "diary", "store",
     "status_page", "final_desync", "net_events", "panel",
@@ -60,13 +61,15 @@ def show(lines: int, follow: bool, paths: Paths | None = None) -> int:
         return 0
 
 
-def shutdown_journal_args(lines: int) -> list[str]:
-    return [
+def shutdown_journal_args(lines: int, *, since: str | None = None) -> list[str]:
+    args = [
         "journalctl", "--no-pager", "--reverse", "--output=json",
         "--output-fields=MESSAGE,__REALTIME_TIMESTAMP", "--case-sensitive=yes",
         r"--grep=(^|[[:space:]])shutdown=\{", "--lines", str(min(max(1, lines), SHUTDOWN_MAX_LINES)),
-        "_SYSTEMD_UNIT=xgw.service",
     ]
+    if since is not None:
+        args.append(f"--since={since}")
+    return [*args, "_SYSTEMD_UNIT=xgw.service"]
 
 
 def _valid_seconds(value: object) -> bool:
@@ -109,21 +112,32 @@ def _shutdown_record(line: str) -> dict:
             "result": outcome, "total_s": total, "phases_s": phases, "failed_phases": failed}
 
 
-def show_shutdown(lines: int, *, as_json: bool = False) -> int:
+def show_shutdown(lines: int, *, as_json: bool = False, since: str | None = None) -> int:
     """Show only structured shutdown entries from the XGW unit."""
     try:
         proc = subprocess.run(
-            shutdown_journal_args(lines), capture_output=True, text=True, encoding="utf-8",
-            check=False, timeout=15, env={**os.environ, "LC_ALL": "C"},
+            shutdown_journal_args(lines, since=since), capture_output=True, text=True,
+            encoding="utf-8", check=False, timeout=SHUTDOWN_QUERY_TIMEOUT,
+            env={**os.environ, "LC_ALL": "C"},
         )
-    except (OSError, subprocess.TimeoutExpired, UnicodeError):
-        print("ошибка: journalctl недоступен или не ответил", file=sys.stderr)
+    except subprocess.TimeoutExpired:
+        print(f"ошибка: поиск в журнале превысил {SHUTDOWN_QUERY_TIMEOUT} с. "
+              "Сузьте период параметром --since.", file=sys.stderr)
+        return 1
+    except FileNotFoundError:
+        print("ошибка: journalctl не найден в PATH", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        print(f"ошибка: не удалось запустить journalctl (errno={exc.errno})", file=sys.stderr)
+        return 1
+    except UnicodeError:
+        print("ошибка: вывод journalctl содержит некорректный UTF-8", file=sys.stderr)
         return 1
     no_entries = proc.stdout.strip() in ("", "-- No entries --")
     if (proc.returncode not in (0, 1) or (proc.returncode == 1 and not no_entries)
             or (no_entries and proc.stderr.strip())):
-        print("ошибка: журнал остановок XGW не прочитан — проверьте доступ к системному журналу",
-              file=sys.stderr)
+        print(f"ошибка: журнал остановок XGW не прочитан (код journalctl {proc.returncode}). "
+              "Проверьте права чтения журнала и формат --since.", file=sys.stderr)
         return 1
 
     records, skipped = [], 0

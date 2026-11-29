@@ -196,10 +196,45 @@ def test_logs_shutdown_distinguishes_no_matches_from_journal_errors(
         assert "нет замеров" in result.out
 
 
-@pytest.mark.parametrize("flags", [["--shutdown", "-f"], ["--shutdown", "--out", "out"], ["--json"]])
-def test_logs_shutdown_rejects_incompatible_modes(capsys, flags):
+@pytest.mark.parametrize(("exception", "message"), [
+    (subprocess.TimeoutExpired("private command", 15, output=b"private data"), "превысил 15 с"),
+    (FileNotFoundError("private path"), "не найден в PATH"),
+    (PermissionError(13, "private executable"), "errno=13"),
+    (UnicodeDecodeError("utf-8", b"\\xff", 0, 1, "private data"), "некорректный UTF-8"),
+])
+def test_logs_shutdown_reports_subprocess_failure_without_raw_output(
+    monkeypatch, capsys, exception, message,
+):
+    def journal(*args, **kwargs):
+        raise exception
+
+    monkeypatch.setattr(logs.subprocess, "run", journal)
+    assert main(["logs", "--shutdown", "--json"]) == 1
+    result = capsys.readouterr()
+    assert result.out == ""
+    assert message in result.err and "private" not in result.err
+
+
+def test_logs_shutdown_since_limits_journal_query(monkeypatch, capsys):
+    def journal(argv, **_):
+        assert argv[-2:] == ["--since=24 hours ago", "_SYSTEMD_UNIT=xgw.service"]
+        return subprocess.CompletedProcess(argv, 1, "", "")
+
+    monkeypatch.setattr(logs.subprocess, "run", journal)
+    assert main(["logs", "--shutdown", "--json", "--since", "24 hours ago"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"records": [], "skipped": 0}
+
+
+@pytest.mark.parametrize(("flags", "message"), [
+    (["--shutdown", "-f"], "используется"),
+    (["--shutdown", "--out", "out"], "используется"),
+    (["--json"], "используются"),
+    (["--since", "today"], "используются"),
+    (["--shutdown", "--since", ""], "непустое начало"),
+])
+def test_logs_shutdown_rejects_incompatible_modes(capsys, flags, message):
     assert main(["logs", *flags]) == 2
-    assert "используется" in capsys.readouterr().err
+    assert message in capsys.readouterr().err
 
 
 # --- обновление Xray ----------------------------------------------------------------

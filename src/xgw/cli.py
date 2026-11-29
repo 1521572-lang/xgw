@@ -269,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     logs_mode.add_argument("--export", action="store_true", help="собрать архив без секретов")
     logs_mode.add_argument("--shutdown", action="store_true", help="показать замеры остановки демона")
     logs.add_argument("--json", action="store_true", help="вывести замеры в JSON (с --shutdown)")
+    logs.add_argument("--since", help="начало периода в формате journalctl (с --shutdown)")
     logs.add_argument("--out", default=None, help="куда записать архив (с --export)")
     panel = subparsers.add_parser(
         "panel", parents=[common], help="одноразовая ссылка входа в панель управления"
@@ -333,9 +334,11 @@ def main(argv: list[str] | None = None) -> int:
 
             if args.follow or args.out is not None:
                 return _fail("--shutdown используется без --follow и --out", 2)
-            return logs.show_shutdown(args.lines, as_json=args.json)
-        if args.json:
-            return _fail("--json используется с --shutdown", 2)
+            if args.since is not None and not args.since.strip():
+                return _fail("--since требует непустое начало периода", 2)
+            return logs.show_shutdown(args.lines, as_json=args.json, since=args.since)
+        if args.json or args.since is not None:
+            return _fail("--json и --since используются с --shutdown", 2)
     paths = Paths.from_env()
     if args.command == "pool" and args.pool_action == "rollback-check":
         return _cmd_pool_rollback_check(Path(args.config or paths.config_file), args.json)
