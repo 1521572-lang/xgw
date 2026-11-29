@@ -96,7 +96,14 @@ def test_existing_alternative_and_no_retry_after_summary(helper, monkeypatch, tm
     from xgw.paths import Paths
     from xgw.watch import checks
 
-    monkeypatch.setattr(helper, "ROOT", tmp_path)
+    class RootOwnedFixture(type(tmp_path)):
+        def stat(self, *, follow_symlinks=True):
+            metadata = super().stat(follow_symlinks=follow_symlinks)
+            if follow_symlinks and self == tmp_path:
+                return SimpleNamespace(st_uid=0, st_mode=metadata.st_mode)
+            return metadata
+
+    monkeypatch.setattr(helper, "ROOT", RootOwnedFixture(tmp_path))
     monkeypatch.setattr(sys, "argv", ["helper"])
     monkeypatch.setattr(helper, "process_count", lambda: (1, True))
     monkeypatch.setattr(helper, "pin_value", lambda paths: None)

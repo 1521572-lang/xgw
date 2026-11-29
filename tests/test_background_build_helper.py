@@ -20,8 +20,37 @@ def load():
     return module
 
 
+def use_fixture_owner(helper, monkeypatch):
+    # Private files belong to the current tester on an unprivileged checkout.
+    write = helper.write
+
+    def local_write(path, raw, mode=0o600, uid=0, gid=0):
+        return write(path, raw, mode, os.getuid(), os.getgid())
+
+    monkeypatch.setattr(helper, "write", local_write)
+
+
+def test_atomic_write_retains_target_and_allows_retry(tmp_path, monkeypatch):
+    helper = load()
+    path = tmp_path / "installed"
+    path.write_bytes(b"old")
+
+    def fail(*args):
+        raise PermissionError("replace failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(helper.os, "replace", fail)
+        with pytest.raises(PermissionError, match="replace failed"):
+            helper.write(path, b"new", uid=os.getuid(), gid=os.getgid())
+    assert path.read_bytes() == b"old"
+    assert list(tmp_path.iterdir()) == [path]
+    helper.write(path, b"new", uid=os.getuid(), gid=os.getgid())
+    assert path.read_bytes() == b"new"
+
+
 def test_partial_copy_restores_both_files(tmp_path, monkeypatch):
     helper = load()
+    use_fixture_owner(helper, monkeypatch)
     root, lib = tmp_path / "private", tmp_path / "installed"
     root.mkdir(mode=0o700)
     (lib / "watch").mkdir(parents=True)
@@ -79,7 +108,17 @@ def test_changed_settings_or_transport_refuse_acceptance(before_state, after_sta
 
 def prepare_fixture(tmp_path, monkeypatch):
     helper = load()
+    use_fixture_owner(helper, monkeypatch)
     root, lib, repo = tmp_path / "prepared", tmp_path / "installed", tmp_path / "repo"
+    regular = helper.regular
+
+    def installed_metadata(path):
+        data, info = regular(path)
+        if lib in path.parents:
+            info = SimpleNamespace(st_uid=0, st_gid=os.getgid(), st_mode=info.st_mode)
+        return data, info
+
+    monkeypatch.setattr(helper, "regular", installed_metadata)
     (lib / "watch").mkdir(parents=True)
     (repo / "src/xgw/watch").mkdir(parents=True)
     monkeypatch.setattr(helper, "ROOT", root)
@@ -316,6 +355,7 @@ def test_terminal_refresh_uses_local_action_and_keeps_token_private(monkeypatch,
 
 def test_terminal_refresh_claim_prevents_second_request(tmp_path, monkeypatch):
     helper = load()
+    use_fixture_owner(helper, monkeypatch)
     monkeypatch.setattr(helper, "ROOT", tmp_path)
     monkeypatch.setattr(helper, "prepared", lambda: {"phase": "наблюдение"})
     calls = []

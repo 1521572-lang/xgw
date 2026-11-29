@@ -32,6 +32,17 @@ def test_runtime_preflight_remains_non_intercepting_and_tls_only():
             assert "--hostlist-domains=youtube.com" in result
             assert not any(a.startswith(("--filter-udp", "--blob=")) for a in result)
             assert "--new" not in result
+            assert sum(arg.startswith("--lua-init=") for arg in result) == 2
+
+
+def test_inline_init_is_discarded_only_for_the_pinned_recipe():
+    source = incoming("fake-static-md5")
+    index = next(i for i, arg in enumerate(source[4:], 4) if arg.startswith("--lua-init="))
+    approved = source[index]
+    changed = [*source[:index], approved + "\nreturn", *source[index + 1:]]
+    for variant in ([*source, approved], changed):
+        with pytest.raises(ValueError, match="runtime_option"):
+            nfq_lab.build_arguments(variant, settings())
 
 
 def test_passthrough_distinguishes_reassembly_from_lua_transformations():

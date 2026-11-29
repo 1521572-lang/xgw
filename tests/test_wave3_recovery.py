@@ -2,6 +2,7 @@
 
 import importlib.util
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_install import Box
@@ -16,9 +17,15 @@ def test_install_stops_controller_before_code_and_starts_without_second_sigterm(
     order = []
     for method in ("_packages", "_user", "_xray", "_singbox", "_tidy_config", "_permissions"):
         setattr(installer, method, lambda *args: None)
-    installer._code = lambda: order.append(box.system.unit("xgw.service")["active"])
+
+    def replace_code(*, before_switch):
+        order.append(box.system.unit("xgw.service")["active"])
+        before_switch()
+        order.append(box.system.unit("xgw.service")["active"])
+
+    installer._code = replace_code
     installer._system(installer.facts())
-    assert order == [False]
+    assert order == [True, False]
     installer._daemon()
     assert box.system.commands("systemctl", "stop", "xgw.service")
     assert box.system.commands("systemctl", "start", "xgw.service")
@@ -112,7 +119,6 @@ def test_dry_calibration_cannot_authorize_install(tmp_path, monkeypatch):
 def test_fixed_window_cannot_be_cancelled_or_extended_by_operator_files(tmp_path, monkeypatch, dry):
     tool = safety()
     clock = [0.0]
-    monkeypatch.setattr(tool.time, "monotonic", lambda: clock[0])
 
     def sleep(seconds):
         # Даже auto-pulse и disarm-файл не продлевают заранее ограниченный опыт.
@@ -120,7 +126,7 @@ def test_fixed_window_cannot_be_cancelled_or_extended_by_operator_files(tmp_path
         (tmp_path / "disarm").touch()
         clock[0] += seconds
 
-    monkeypatch.setattr(tool.time, "sleep", sleep)
+    monkeypatch.setattr(tool, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
     boot = tool.Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     tool.save(tmp_path / "snapshot.json", {"boot": boot})
     monkeypatch.setattr(tool, "restore", lambda directory:
@@ -152,8 +158,11 @@ def test_launch_refuses_job_if_guard_start_is_not_confirmed(tmp_path, monkeypatc
 def test_expired_local_lease_recovers_without_tester_or_network(tmp_path, monkeypatch):
     tool = safety()
     clock = [0.0]
-    monkeypatch.setattr(tool.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(tool.time, "sleep", lambda seconds: clock.__setitem__(0, clock[0]+seconds))
+
+    def sleep(seconds):
+        clock[0] += seconds
+
+    monkeypatch.setattr(tool, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
     tool.watch(tmp_path, dry=True)
     assert tool.json.loads((tmp_path / "status.json").read_text())["state"] == "DRY_EXPIRED"
     assert clock[0] == tool.LEASE_SECONDS

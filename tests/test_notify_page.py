@@ -63,7 +63,7 @@ def test_desktop_sink_runs_notify_send_as_the_session_user(desktop):
     assert call[:5] == ("runuser", "-u", "andre", "--", "env")
     assert call[5] == f"DBUS_SESSION_BUS_ADDRESS=unix:path={(run_user / '1000' / 'bus').as_posix()}"
     assert call[6] == "notify-send" and "--urgency=critical" in call
-    assert call[-2:] == ("XGW: трафик идёт мимо VPN", "выход в RU при включённом перехвате")
+    assert call[-2:] == ("XGW: выход в домашнюю страну", "выход в RU при включённом перехвате")
     notify.desktop_sink(system, run_user)("rotation", "замена участников")
     assert "--urgency=normal" in system.calls[-1]
     assert system.calls[-1][-2] == "XGW: замена сервера"

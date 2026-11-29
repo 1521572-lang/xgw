@@ -552,7 +552,9 @@ def _connect(
         sock = marknet.connect_marked(host, port, timeout=timeout, mark=mark, connect=connect)
         return sock, False
     last_error: OSError | None = None
-    if dns.guard and (not dns.bootstrap or _literal(host) is not None):
+    # None preserves the unmarked compatibility path. An empty configured
+    # resolver list still follows the strict DNS policy.
+    if dns.guard and (dns.bootstrap is None or _literal(host) is not None):
         for address in _system_addresses(host, port):
             try:
                 sock = marknet.connect_marked(
@@ -564,7 +566,7 @@ def _connect(
             return sock, False
         raise last_error or OSError(f"нет адресов для {host}")
     spare = [ip for ip in dns.fallback.get(host, []) if _is_ip(ip)]
-    entries = encrypted(dns.bootstrap) if dns.strict else list(dns.bootstrap)
+    entries = encrypted(dns.bootstrap or ()) if dns.strict else list(dns.bootstrap or ())
     try:
         if not entries:
             raise ResolveError(

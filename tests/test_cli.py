@@ -1,7 +1,6 @@
 """Сквозные тесты xgw generate без сети: manual-ссылки и подписки из файла."""
 
 import json
-import logging
 
 import links
 import pytest
@@ -69,7 +68,7 @@ def test_generate_does_not_touch_applied_config(root):
     assert not paths.xray_config_file.exists()
 
 
-def test_broken_subscription_falls_back_to_cache(root, caplog):
+def test_broken_subscription_falls_back_to_cache(root, capsys):
     """Пустой или битый ответ кэш не затирает: серверы берутся из последней удачной версии."""
     source = root / "sub.txt"
     config = _write_config(root, _subscription(root, links.FULL_LINKS))
@@ -78,9 +77,8 @@ def test_broken_subscription_falls_back_to_cache(root, caplog):
     good = json.loads(out.read_text(encoding="utf-8"))
 
     source.write_text("<html>502 Bad Gateway</html>", encoding="utf-8")
-    with caplog.at_level(logging.WARNING, logger="xgw"):
-        assert _generate(config, "--out", str(out)) == 0
-    assert "используется кэш" in caplog.text
+    assert _generate(config, "--out", str(out)) == 0
+    assert "используется кэш" in capsys.readouterr().err
     again = json.loads(out.read_text(encoding="utf-8"))
     assert [o["tag"] for o in again["outbounds"]] == [o["tag"] for o in good["outbounds"]]
 
@@ -125,7 +123,7 @@ def test_regenerate_keeps_members_ports_and_password(root):
     assert len(probes(fresh)) == len(probes(applied)) + 1
 
 
-def test_server_rejected_by_xray_is_dropped(root, monkeypatch, caplog):
+def test_server_rejected_by_xray_is_dropped(root, monkeypatch, capsys):
     """Один сервер, который установленный Xray не принимает, не блокирует всю подписку."""
     bad = "203.0.113.20"  # links.TROJAN
     config = _write_config(root, _manual(links.FULL_LINKS))
@@ -141,12 +139,11 @@ def test_server_rejected_by_xray_is_dropped(root, monkeypatch, caplog):
     monkeypatch.setattr(cli.validate, "validate_config", fake_validate)
     monkeypatch.setattr(cli.validate, "find_invalid_outbounds", fake_invalid)
     out = root / "c.json"
-    with caplog.at_level(logging.WARNING, logger="xgw"):
-        assert main(["generate", "--config", str(config), "--out", str(out)]) == 0
+    assert main(["generate", "--config", str(config), "--out", str(out)]) == 0
     payload = json.loads(out.read_text(encoding="utf-8"))
     assert bad not in json.dumps(payload)
     assert len([i for i in payload["inbounds"] if i["tag"].startswith("probe-")]) == 3
-    assert "отброшен" in caplog.text
+    assert "отброшен" in capsys.readouterr().err
 
 
 def test_invalid_config_without_culprit_fails(root, monkeypatch):

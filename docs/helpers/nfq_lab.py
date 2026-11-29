@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import os
@@ -43,6 +44,8 @@ STRATEGIES = {
         "multisplit:pos=1,midsld",
     ),
 }
+# sha256("--lua-init=" + xgw.desync.h05.LUA). Recognized solely to discard it.
+H05_INIT_SHA256 = "e988d86a59c2d56c1b204343c63e033da3d07be5346e90d652c068094bfa4569"
 FIELDS = {"binary", "strategy", "reassembly", "debug", "domains"}
 DOMAIN = re.compile(r"(?=.{1,253}\Z)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\Z")
 
@@ -114,9 +117,19 @@ def build_arguments(incoming: list[str], settings: dict) -> list[str]:
     body = incoming[4:-1] if preflight else incoming[4:]
     allowed = ("--filter-tcp=", "--filter-udp=", "--filter-l7=", "--payload=",
                "--lua-desync=", "--blob=")
-    if any(arg != "--new" and not arg.startswith(allowed) for arg in body):
+    stripped_h05 = False
+    for arg in body:
+        if arg == "--new" or arg.startswith(allowed):
+            if any(c in arg for c in "\r\n\x00"):
+                raise ValueError("runtime_character")
+            continue
+        if not stripped_h05 and arg.startswith("--lua-init=") and (
+            hashlib.sha256(arg.encode()).hexdigest() == H05_INIT_SHA256
+        ):
+            stripped_h05 = True
+            continue
         raise ValueError("runtime_option")
-    if any(any(c in arg for c in "\r\n\x00") for arg in incoming):
+    if any(any(c in arg for c in "\r\n\x00") for arg in (qnum, mark, lib, antidpi)):
         raise ValueError("runtime_character")
     args = [settings["binary"], qnum, mark, lib, antidpi,
             "--debug=1" if settings["debug"] else "--debug=0"]

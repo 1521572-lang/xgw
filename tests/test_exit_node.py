@@ -42,7 +42,9 @@ def test_tailnet_internet_goes_through_xray_and_direct_devices_around_it():
     assert _set(text, "ts_exit_direct") == ["type ipv4_addr", f"elements = {{ {PHONE_TS} }}"]
     forward = _chain(text, "forward")
     generic = forward.index('iifname != "lan0" oifname != "lan0" accept')
-    assert forward.index('iifname "tailscale0" ip saddr @ts_exit_direct counter accept') < generic
+    approved_direct = ('iifname "tailscale0" ip saddr @ts_exit_direct counter '
+                       'ct mark set ct mark or 0x20000000 accept')
+    assert forward.index(approved_direct) < generic
     assert forward.index('iifname "tailscale0" counter reject with icmp type admin-prohibited') \
         < generic
     assert ('iifname "tailscale0" oifname != "tailscale0" ip saddr @ts_exit_direct '
@@ -79,7 +81,8 @@ def test_exit_node_without_capture(mode):
     forward = _chain(text, "forward")
     assert forward[:3] == [
         'iifname "tailscale0" ip daddr @reserved4 accept',
-        'iifname "tailscale0" ip saddr @ts_exit_direct counter accept',
+        'iifname "tailscale0" ip saddr @ts_exit_direct counter '
+        'ct mark set ct mark or 0x20000000 accept',
         'iifname "tailscale0" counter reject with icmp type admin-prohibited',
     ]
     assert nft.ts_exit_state(text) and not nft.ts_state(text)[0]

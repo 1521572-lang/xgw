@@ -856,6 +856,16 @@ def test_system_resolver_answer_is_checked_too(monkeypatch, wire, no_sleep):
     assert wire == ["203.0.113.8"]
 
 
+def test_strict_direct_does_not_fall_back_to_system_resolution(monkeypatch, wire, no_sleep):
+    def unexpected(*args, **kwargs):
+        pytest.fail("strict DNS must not ask the system resolver")
+
+    monkeypatch.setattr(fetch.socket, "getaddrinfo", unexpected)
+    with pytest.raises(ResolveError, match="шифрованных резолверов"):
+        fetch.check_direct("sub.example.com", bootstrap=[], mark=None)
+    assert wire == []
+
+
 def test_connect_names_the_address_and_keeps_the_host_name(monkeypatch, no_sleep):
     """В CONNECT — проверенный адрес, а имя остаётся в Host (и для TLS); резолвер спрошен через
     тот же туннель и память о недоступных резолверах не изменилась."""

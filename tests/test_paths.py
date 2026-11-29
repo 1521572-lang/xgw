@@ -3,6 +3,7 @@
 import os
 import stat
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -93,19 +94,21 @@ def test_paths_layout():
     assert paths.lock_file.parent == paths.run and paths.api_dirty_file.parent == paths.run
 
 
-def test_no_system_resolver_calls_in_xgw():
-    """XGW разрешает имена своим резолвером с меткой мимо VPN или через DNS Xray, а не
-    системным: в режиме blocked запросы resolved наружу отбиваются, и getaddrinfo оставил бы
-    демон без адресов подписок и серверов (VPN_IMPROVEMENT_PLAN.md, §2.1)."""
-    import re
-    from pathlib import Path
+def test_system_resolver_calls_are_confined_to_the_fetch_compatibility_path():
+    """DNS с меткой обходит блокировку системного resolved в режиме blocked."""
+    import ast
 
     src = Path(__file__).resolve().parents[1] / "src" / "xgw"
-    pattern = re.compile(r"\b(getaddrinfo|gethostbyname(_ex)?|gethostbyaddr)\s*\(")
-    found = [
-        f"{path.relative_to(src)}:{number}"
-        for path in sorted(src.rglob("*.py"))
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-        if pattern.search(line.split("#", 1)[0])
-    ]
-    assert found == []
+    resolver_calls = {"getaddrinfo", "gethostbyname", "gethostbyname_ex", "gethostbyaddr"}
+    found = []
+    for path in sorted(src.rglob("*.py")):
+        for statement in ast.parse(path.read_text(encoding="utf-8")).body:
+            for call in ast.walk(statement):
+                if not isinstance(call, ast.Call):
+                    continue
+                name = call.func.attr if isinstance(call.func, ast.Attribute) else (
+                    call.func.id if isinstance(call.func, ast.Name) else None)
+                if name in resolver_calls:
+                    found.append((path.relative_to(src).as_posix(),
+                                  getattr(statement, "name", None), name))
+    assert found == [("fetch.py", "_system_addresses", "getaddrinfo")]

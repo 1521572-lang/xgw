@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Один конечный прогон обновления двух файлов; сеть штатно не меняет."""
 
+import contextlib
 import hashlib
 import hmac
 import http.client
@@ -203,15 +204,18 @@ def wait_status(state, seconds):
 
 
 def write(path, raw, mode=0o600, uid=0, gid=0):
-    temporary = path.with_name(path.name + ".background-next")
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
-    with os.fdopen(fd, "wb") as stream:
-        os.fchown(stream.fileno(), uid, gid)
-        os.fchmod(stream.fileno(), mode)
-        stream.write(raw)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temporary, path)
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.background-")
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            os.fchown(stream.fileno(), uid, gid)
+            os.fchmod(stream.fileno(), mode)
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(temporary)
 
 
 def save(state, directory=None):

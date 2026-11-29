@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import sys
 import types
@@ -67,6 +68,23 @@ def _portable_guard(monkeypatch):
         monkeypatch.setattr("socket.socket.connect", _forbidden)
         monkeypatch.setattr("socket.socket.connect_ex", _forbidden)
         monkeypatch.setattr("xgw.net.cmd.run", _forbidden)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_xgw_logging(monkeypatch):
+    """Return the application logger and registered secrets to their pre-test state."""
+    from xgw import log
+
+    logger = logging.getLogger("xgw")
+    handlers, level, propagate = logger.handlers[:], logger.level, logger.propagate
+    monkeypatch.setattr(log, "_secrets", set())
+    yield
+    for handler in logger.handlers:
+        if handler not in handlers:
+            handler.close()
+    logger.handlers[:] = handlers
+    logger.setLevel(level)
+    logger.propagate = propagate
 
 
 @pytest.fixture(autouse=True)

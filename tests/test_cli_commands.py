@@ -589,6 +589,10 @@ def test_failed_reload_closes_preserved_nfqws2(gateway, monkeypatch):
         def __init__(self, *args, **kwargs):
             self._nfqws2 = SimpleNamespace(close=close)
 
+        def close_desync(self, *, keep_engine=False):
+            if not keep_engine:
+                self._nfqws2.close()
+
         def run(self, stop, changed):
             monkeypatch.setattr(cli.config, "load", Mock(side_effect=RuntimeError("reload failed")))
 

@@ -1,5 +1,6 @@
 import json
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -34,7 +35,9 @@ def test_legacy_return_and_pause_require_a_resume_request():
     assert not standalone_topology.ready("paused", paused | {"resume_managed": False})
 
 
-def test_managed_observation_reports_the_previous_slot_and_drain_phase(tmp_path, monkeypatch, capsys):
+def test_managed_observation_reports_the_previous_slot_and_drain_phase(
+    tmp_path, monkeypatch, capsys,
+):
     paths = Paths(tmp_path)
     paths.run.mkdir(parents=True)
     state = {"active": "blue", "pending": None, "draining": {
@@ -56,7 +59,9 @@ def test_managed_observation_reports_the_previous_slot_and_drain_phase(tmp_path,
 
 
 @pytest.mark.parametrize("clears_at_deadline", [True, False])
-def test_stable_takes_final_sample_at_the_deadline(tmp_path, monkeypatch, capsys, clears_at_deadline):
+def test_stable_takes_final_sample_at_the_deadline(
+    tmp_path, monkeypatch, capsys, clears_at_deadline,
+):
     paths = Paths(tmp_path)
     paths.run.mkdir(parents=True)
     processes.marker_path(paths).touch()
@@ -81,8 +86,8 @@ def test_stable_takes_final_sample_at_the_deadline(tmp_path, monkeypatch, capsys
         return blue + "xgw-singbox.service loaded active running\n"
 
     monkeypatch.setattr(standalone_topology, "Paths", lambda root: paths)
-    monkeypatch.setattr(standalone_topology.time, "monotonic", lambda: clock)
-    monkeypatch.setattr(standalone_topology.time, "sleep", sleep)
+    monkeypatch.setattr(standalone_topology, "time",
+                        SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
     monkeypatch.setattr(standalone_topology.subprocess, "check_output", list_units)
     monkeypatch.setattr(sys, "argv", ["standalone_topology", "stable", "5"])
     if clears_at_deadline:

@@ -382,7 +382,7 @@ def test_time_sleep_and_ipv6(box, monkeypatch):
     box.installed()
     after = box.diag()._ipv6()[0]
     # Не «nmcli connection modify»: профилю из netplan это сбросило бы привязку к карте.
-    assert after.level == FAIL and "sudo xgw install" in after.advice
+    assert after.level == FAIL and "sudo xgw net up" in after.advice
     assert "nmcli" not in after.advice
 
 

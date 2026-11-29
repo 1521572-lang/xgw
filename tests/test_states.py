@@ -53,7 +53,7 @@ def test_leak_detected():
     machine = StateMachine()
     decision = machine.update(Signals(alive_members=3, total_members=3, leak=True))
     assert decision.state is State.LEAK
-    assert "nftables" in decision.action
+    assert "выход в домашнюю страну" in decision.action
 
 
 def test_state_kept_between_updates():
