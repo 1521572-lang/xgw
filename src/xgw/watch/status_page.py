@@ -138,7 +138,11 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
             f'{_esc(_clock(pin.get("until")))} — автопереключение отключено</p>'
         )
     age = now - float(snapshot.get("updated") or 0)
-    if snapshot and age > 180:
+    if (snapshot.get("watchdog") or {}).get("tick_failed_at") is not None:
+        note = ("Показан последний снимок статуса." if snapshot.get("updated")
+                else "Снимок статуса ещё не записан.")
+        parts.append(f'<p class="note">Сбой шага watchdog. {note}</p>')
+    if snapshot.get("updated") and age > 180:
         parts.append(f'<p class="note">Статус устарел: обновлён {int(age // 60)} мин назад.</p>')
 
     selecting = set(snapshot.get("selecting") or [])

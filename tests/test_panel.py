@@ -488,6 +488,21 @@ def test_slow_state_logs_only_stage_durations_and_limits_frequency(rig, monkeypa
                if not field.startswith("tailscale_ms="))
 
 
+def test_state_reports_watchdog_failure_without_refreshing_snapshot(rig, user):
+    before = user.state()
+    assert before["watchdog_failed_at"] is None
+
+    status.set_watchdog_failure(rig.panel.paths, 123.0)
+    failed = user.state()
+    assert failed["watchdog_failed_at"] == 123.0
+    assert failed["updated"] == before["updated"]
+    assert failed["state"] == before["state"]
+    assert "Сбой шага watchdog" in user.request("GET", "/app.js")[1]
+
+    status.set_watchdog_failure(rig.panel.paths, None)
+    assert user.state()["watchdog_failed_at"] is None
+
+
 def test_state_shows_servers_by_subscription_and_no_secrets(rig, user):
     managed.set_servers(rig.store_path, ["dddd4444"], "disabled")
     rig.panel._wake()

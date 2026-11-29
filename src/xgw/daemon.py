@@ -996,6 +996,7 @@ class Daemon:
         self._loop_sequence = 0
         self._last_step: dict | None = None
         self._health_observed: float | None = None
+        self._tick_failed_at: float | None = None
 
     # --- цикл ------------------------------------------------------------------
 
@@ -1011,6 +1012,12 @@ class Daemon:
             except Exception:  # сбой одного шага не должен ронять демон
                 self.log.exception("шаг watchdog завершился ошибкой")
                 state = self.machine.state
+                self._tick_failed_at = self.wall()
+                self._publish_tick_failure()
+            else:
+                if self._tick_failed_at is not None:
+                    self._tick_failed_at = None
+                    self._publish_tick_failure()
             completed_at = time.monotonic()
             spent = completed_at - started
             self._loop_step_s = spent
@@ -1074,6 +1081,12 @@ class Daemon:
         self.diary.flush(force=True)
         self.store.close()
         self.log.info("демон XGW остановлен" if stop.is_set() else "настройки изменены")
+
+    def _publish_tick_failure(self) -> None:
+        try:
+            status.set_watchdog_failure(self.paths, self._tick_failed_at)
+        except OSError as exc:
+            self.log.warning("состояние сбоя watchdog не записано: %s", exc)
 
     def _loop_progress(self, phase: str, **details) -> None:
         """Отдельная запись работы цикла для конечного помощника проверки.
@@ -1370,6 +1383,7 @@ class Daemon:
         на шаг показывал бы, что всё в порядке, а следующее событие начиналось бы с
         «HEALTHY →», хотя до правки было, например, ALL_DEAD."""
         self.machine.state = previous.machine.state
+        self._tick_failed_at = previous._tick_failed_at
         self.state_since = previous.state_since
         self.action = previous.action
         self.e2e_streak = previous.e2e_streak
@@ -7863,6 +7877,7 @@ class Daemon:
         snapshot["watchdog"] = {
             "health_observed": self._health_observed,
             "phase": "checks" if checkpoint else "complete",
+            "tick_failed_at": self._tick_failed_at,
         }
         snapshot["scan_pacing"] = self._pacing()  # PR-4: паузы плановых проб (п. 330)
         snapshot["selection"] = self._selection_status(view)  # разные пути запаса (п. 341)

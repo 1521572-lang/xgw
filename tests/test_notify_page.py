@@ -184,6 +184,14 @@ def test_page_shows_the_probe_url_warning_the_node_summary_and_the_monthly_traff
     assert "ГБ в месяц" not in old and "Узлов:" not in old
 
 
+def test_lan_page_shows_watchdog_failure_alongside_last_snapshot():
+    snapshot = dict(SNAPSHOT, watchdog={"tick_failed_at": time.time()})
+    failed = status_page.render_page(snapshot, DEVICES)
+    assert "Сбой шага watchdog" in failed
+    assert "proxy-nl-1" in failed
+    assert "Сбой шага watchdog" not in status_page.render_page(SNAPSHOT, DEVICES)
+
+
 def test_page_without_status_and_with_stale_status():
     assert "ещё не записал статус" in status_page.render_page(None, [])
     stale = dict(SNAPSHOT, updated=time.time() - 3600)

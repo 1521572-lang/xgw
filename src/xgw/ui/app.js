@@ -434,8 +434,9 @@
   const poolExpiryText = "срок подтверждения страны выхода истёк";
 
   function health(s, stale) {
+    if (s.updated && stale) return ["bad", "Демон XGW не отвечает"];
+    if (s.watchdog_failed_at != null) return ["warn", "Сбой шага watchdog"];
     if (!s.updated) return ["off", "Запускается…"];
-    if (stale) return ["bad", "Демон XGW не отвечает"];
     if (poolHouse(s)) {
       // Здоровье — по пулу: серверы подписки несут только каналы шлюза.
       if (["WAN_DOWN", "XRAY_DOWN", "LEAK"].includes(s.state)) return STATES[s.state];

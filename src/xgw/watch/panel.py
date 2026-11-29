@@ -703,6 +703,7 @@ class Panel:
             "version": __version__,
             "now": now,
             "updated": snapshot.get("updated"),
+            "watchdog_failed_at": (snapshot.get("watchdog") or {}).get("tick_failed_at"),
             "state": snapshot.get("state"),
             "action": snapshot.get("action") or "",
             "since": snapshot.get("since"),

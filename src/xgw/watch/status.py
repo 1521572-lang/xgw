@@ -799,6 +799,20 @@ def write_status(paths: Paths, status: dict) -> None:
     atomic_write_json(paths.status_file, status, mode=0o644)
 
 
+def set_watchdog_failure(paths: Paths, failed_at: float | None) -> None:
+    """Update the watchdog marker while preserving the timestamp of the data."""
+    snapshot = _load_json_file(paths.status_file)
+    if snapshot is None and failed_at is None:
+        return
+    snapshot = snapshot or {}
+    watchdog = snapshot.get("watchdog")
+    snapshot["watchdog"] = {
+        **(watchdog if isinstance(watchdog, dict) else {}),
+        "tick_failed_at": failed_at,
+    }
+    write_status(paths, snapshot)
+
+
 def read_status(paths: Paths, max_age: float) -> dict | None:
     """Статус, записанный демоном, если он свежий; иначе None (демон не запущен)."""
     return _fresh(paths.status_file, max_age)

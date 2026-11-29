@@ -1390,6 +1390,49 @@ def _run_once(daemon: Harness, stop: threading.Event) -> list[int]:
     return ticks
 
 
+@pytest.mark.parametrize("has_snapshot", [True, False])
+def test_watchdog_failure_preserves_last_snapshot_until_tick_recovers(
+    daemon, monkeypatch, has_snapshot,
+):
+    snapshot = {"updated": 123.0, "state": "HEALTHY", "watchdog": {"phase": "complete"}}
+    if has_snapshot:
+        atomic_write_json(daemon.paths.status_file, snapshot)
+    stop = threading.Event()
+    samples = []
+    failed_at = daemon.wall()
+
+    def read():
+        return json.loads(daemon.paths.status_file.read_bytes())
+
+    def tick():
+        if not samples:
+            raise RuntimeError("private exception text")
+        daemon._write_status([], None, False, checkpoint=True)
+        assert read()["watchdog"]["tick_failed_at"] == failed_at
+        daemon._write_status([], None, False)
+        return daemon.machine.state
+
+    def sleep(*_args):
+        samples.append(read())
+        if len(samples) == 2:
+            stop.set()
+
+    monkeypatch.setattr(daemon, "tick", tick)
+    monkeypatch.setattr(daemon, "_sleep", sleep)
+    assert _run_once(daemon, stop) == [1, 1]
+    failed, recovered = samples
+    assert failed["watchdog"]["tick_failed_at"] == failed_at
+    assert "private exception text" not in json.dumps(failed)
+    if has_snapshot:
+        assert failed["updated"] == snapshot["updated"]
+        assert failed["state"] == snapshot["state"]
+        assert failed["watchdog"]["phase"] == "complete"
+    else:
+        assert "updated" not in failed and "state" not in failed
+    assert recovered["watchdog"]["tick_failed_at"] is None
+    assert recovered["watchdog"]["phase"] == "complete"
+
+
 def test_stop_during_scans_ends_the_step_at_once(daemon):
     """SIGTERM посреди сканов: прерванный скан не записывается, следующие не начинаются,
     run возвращается сразу после этого шага (на машине шаг доделывался 79 с)."""
