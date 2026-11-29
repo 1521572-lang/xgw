@@ -76,6 +76,7 @@ def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(app):
         assert sidebar.info.isVisible()
         assert sidebar.info.title.text() == "Имя 18"
         assert sidebar.info.x() > sidebar.geometry().right()
+        assert sidebar.info.slide.startValue().x() > sidebar.geometry().right()
         assert not bridge.sent
         bridge.entries[18] = replace(bridge.entries[18], speed=81, rating=0.5)
         bridge.gateway_changed.emit()

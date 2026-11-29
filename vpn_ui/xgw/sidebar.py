@@ -96,7 +96,10 @@ class ServerDetails(QtWidgets.QFrame):
         target = QtCore.QPoint(x, y)
         self.slide.stop()
         if animate:
-            self.move(max(bounds.left(), x - 10), y)
+            start = max(bounds.left(), x - 10)
+            if x > anchor.right():
+                start = max(start, anchor.right() + 1)
+            self.move(start, y)
         else:
             self.move(target)
         self.show()
