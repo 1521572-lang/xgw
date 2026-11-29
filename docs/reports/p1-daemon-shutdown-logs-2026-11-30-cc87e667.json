@@ -9,6 +9,11 @@
       "rc": 0,
       "summary": "347 passed, 1 skipped in 442.13s (0:07:22)"
     },
+    "DEDUP": {
+      "rc": 0,
+      "repeat": "skipped",
+      "unknown_recipe": "BLOCKED"
+    },
     "HOST_FIELDS": {
       "match": true,
       "rc": 0
@@ -23,6 +28,16 @@
     },
     "PREP": {
       "rc": 0
+    },
+    "RETRY_PUBLISH": {
+      "rc": 0,
+      "unreachable": "pending kept"
+    },
+    "SETUP": {
+      "harness": "0.2.2-rc.5",
+      "rc": 0,
+      "route": "open-code/deepseek-v4.1-flash",
+      "user": "xgwqueue"
     }
   },
   "recipe": "daemon-shutdown-logs-v1",
