@@ -1,8 +1,14 @@
 """Тесты хранилища состояния (SQLite)."""
 
+import sqlite3
 import stat
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from threading import Barrier
 
-from xgw.store import Store, SubscriptionCache
+import pytest
+
+from xgw.store import SCHEMA_VERSION, Store, SubscriptionCache
 
 
 def test_store_roundtrip(tmp_path):
@@ -133,8 +139,6 @@ def test_host_cache_addresses_expire_one_by_one(tmp_path):
 
 
 def test_scan_body_window_retries_and_quota_across_restart(tmp_path):
-    from concurrent.futures import ThreadPoolExecutor
-
     path = tmp_path / "state.db"
     store = Store(path)
     store.conn.execute("INSERT INTO nodes (fingerprint,tag,source,name) VALUES ('a','t','s','x10')")
@@ -153,8 +157,6 @@ def test_scan_body_window_retries_and_quota_across_restart(tmp_path):
 def test_ledger_purposes_and_migration_of_old_journal(tmp_path):
     """C06: замеры скорости и сквозная проверка — в том же журнале со своим назначением;
     журнал первой части C05 (без колонки purpose) дополняется, старые записи — сканы."""
-    import sqlite3
-
     path = tmp_path / "state.db"
     with sqlite3.connect(path) as db:
         db.execute("CREATE TABLE scan_bodies (ts REAL NOT NULL, origin TEXT NOT NULL, "
@@ -193,3 +195,78 @@ def test_scan_body_is_capped_even_if_server_ignores_range():
 
     assert scan.body_cap("https://example.com/x", 50_000) == 50_000
     assert scan.body_cap("https://example.com/unknown") == scan.SCAN_CAP_BYTES
+
+
+@pytest.mark.parametrize("read_only", [False, True])
+def test_future_schema_refused_before_any_writes(tmp_path, read_only):
+    path = tmp_path / "state.db"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
+        db.execute("CREATE TABLE future (id INTEGER PRIMARY KEY)")
+    before = path.read_bytes()
+    with pytest.raises(sqlite3.DatabaseError, match="версия схемы"):
+        Store(path, read_only=read_only)
+    assert path.read_bytes() == before
+
+
+def test_schema_upgrade_serializes_writers_and_preserves_old_data(tmp_path):
+    path = tmp_path / "state.db"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE scan_bodies (ts REAL, origin TEXT, bytes INTEGER, "
+                   "source TEXT, quota_bytes INTEGER)")
+        db.execute("INSERT INTO scan_bodies VALUES (10, 'daemon', 7, NULL, NULL)")
+    before = path.read_bytes()
+    with closing(Store(path, read_only=True)) as reader:
+        assert reader.conn.execute("PRAGMA user_version").fetchone()[0] == 0
+    assert path.read_bytes() == before
+    barrier = Barrier(4)
+
+    def open_writer(index):
+        barrier.wait(timeout=10)
+        with closing(Store(path)) as store:
+            store.set_meta(str(index), "ready")
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(open_writer, range(4)))
+    with closing(Store(path, read_only=True)) as reader:
+        assert reader.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+        assert all(reader.get_meta(str(i)) == "ready" for i in range(4))
+        assert reader.scan_bodies_24h(20)["by_purpose"] == {"scan": {"bytes": 7, "attempts": 1}}
+
+
+def test_schema_upgrade_rolls_back_failed_alter_and_can_retry(tmp_path, monkeypatch):
+    path = tmp_path / "state.db"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE scan_bodies (ts, origin, bytes, source, quota_bytes, x, y, z)")
+        db.execute("INSERT INTO scan_bodies (ts, origin, bytes) VALUES (10, 'daemon', 7)")
+    connect = sqlite3.connect
+
+    def limited_connect(*args, **kwargs):
+        db = connect(*args, **kwargs)
+        db.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 8)
+        return db
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sqlite3, "connect", limited_connect)
+        with pytest.raises(sqlite3.OperationalError, match="too many columns"):
+            Store(path)
+    with closing(connect(path)) as db:
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 0
+        assert db.execute("SELECT name FROM sqlite_master").fetchall() == [("scan_bodies",)]
+        assert db.execute("SELECT bytes FROM scan_bodies").fetchall() == [(7,)]
+    with closing(Store(path)) as store:
+        assert store.scan_bodies_24h(20)["by_purpose"] == {"scan": {"bytes": 7, "attempts": 1}}
+
+
+def test_unversioned_current_journal_keeps_existing_purposes(tmp_path):
+    path = tmp_path / "state.db"
+    with closing(Store(path)) as store:
+        store.record_scan_body("n", 123, "daemon", None, 10, purpose="speed")
+        store.conn.execute("PRAGMA user_version = 0")
+    with closing(Store(path)) as upgraded:
+        stats = upgraded.scan_bodies_24h(20)
+        assert stats["by_purpose"] == {"speed": {"bytes": 123, "attempts": 1}}
+        # Открытие актуальной схемы не требует блокировки на запись.
+        upgraded.conn.execute("BEGIN IMMEDIATE")
+        with closing(Store(path)) as second:
+            assert second.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION

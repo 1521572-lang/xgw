@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import logging
@@ -16,47 +15,48 @@ from pathlib import Path
 from . import cost
 from .paths import atomic_write_bytes, atomic_write_json
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
-CREATE TABLE IF NOT EXISTS nodes (
-    fingerprint TEXT PRIMARY KEY,
-    tag TEXT,
-    role TEXT,
-    name TEXT,
-    source TEXT,
-    address TEXT,
-    port INTEGER,
-    updated INTEGER
-);
-CREATE TABLE IF NOT EXISTS events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ts REAL,
-    kind TEXT,
-    detail TEXT
-);
-CREATE TABLE IF NOT EXISTS scans (
-    probe_tag TEXT PRIMARY KEY,
-    verdict TEXT,
-    bytes INTEGER,
-    seconds REAL,
-    error TEXT,
-    ts REAL
-);
-CREATE TABLE IF NOT EXISTS scan_bodies (
-    ts REAL NOT NULL, origin TEXT NOT NULL, bytes INTEGER NOT NULL,
-    source TEXT, quota_bytes INTEGER
-);
-CREATE INDEX IF NOT EXISTS scan_bodies_ts ON scan_bodies(ts);
-CREATE TABLE IF NOT EXISTS usage (
-    day TEXT,
-    kind TEXT,
-    key TEXT,
-    up INTEGER NOT NULL DEFAULT 0,
-    down INTEGER NOT NULL DEFAULT 0,
-    billed INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (day, kind, key)
-);
-"""
+SCHEMA_VERSION = 1
+SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)",
+    """CREATE TABLE IF NOT EXISTS nodes (
+        fingerprint TEXT PRIMARY KEY,
+        tag TEXT,
+        role TEXT,
+        name TEXT,
+        source TEXT,
+        address TEXT,
+        port INTEGER,
+        updated INTEGER
+    )""",
+    """CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts REAL,
+        kind TEXT,
+        detail TEXT
+    )""",
+    """CREATE TABLE IF NOT EXISTS scans (
+        probe_tag TEXT PRIMARY KEY,
+        verdict TEXT,
+        bytes INTEGER,
+        seconds REAL,
+        error TEXT,
+        ts REAL
+    )""",
+    """CREATE TABLE IF NOT EXISTS scan_bodies (
+        ts REAL NOT NULL, origin TEXT NOT NULL, bytes INTEGER NOT NULL,
+        source TEXT, quota_bytes INTEGER, purpose TEXT
+    )""",
+    "CREATE INDEX IF NOT EXISTS scan_bodies_ts ON scan_bodies(ts)",
+    """CREATE TABLE IF NOT EXISTS usage (
+        day TEXT,
+        kind TEXT,
+        key TEXT,
+        up INTEGER NOT NULL DEFAULT 0,
+        down INTEGER NOT NULL DEFAULT 0,
+        billed INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, kind, key)
+    )""",
+)
 
 
 class Store:
@@ -68,18 +68,35 @@ class Store:
             path.parent.mkdir(parents=True, exist_ok=True)
             self.conn = sqlite3.connect(path, timeout=10)
         self.conn.row_factory = sqlite3.Row
-        if not read_only:
-            self.conn.executescript(SCHEMA)
-            self._migrate()
-            self.conn.commit()
+        try:
+            if self._schema_version() < SCHEMA_VERSION and not read_only:
+                self._migrate()
+        except BaseException:
+            self.conn.close()
+            raise
+
+    def _schema_version(self) -> int:
+        version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+        if not 0 <= version <= SCHEMA_VERSION:
+            raise sqlite3.DatabaseError(
+                f"Неподдерживаемая версия схемы state.db: {version} (XGW: {SCHEMA_VERSION})"
+            )
+        return version
 
     def _migrate(self) -> None:
-        """Назначение записи журнала проверок (C06): scan, speed, e2e. Старые записи — сканы."""
-        columns = {row[1] for row in self.conn.execute("PRAGMA table_info(scan_bodies)")}
-        if "purpose" not in columns:
-            # Колонку мог только что добавить другой процесс (демон и CLI).
-            with contextlib.suppress(sqlite3.OperationalError):
+        """Инициализация и переход с неверсионированного журнала — одна транзакция."""
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE")
+            # Пока ожидали запись, другой процесс мог завершить переход.
+            if self._schema_version() == SCHEMA_VERSION:
+                return
+            for statement in SCHEMA:
+                self.conn.execute(statement)
+            info = self.conn.execute("PRAGMA table_info(scan_bodies)")
+            columns = {row[1].lower() for row in info}
+            if "purpose" not in columns:
                 self.conn.execute("ALTER TABLE scan_bodies ADD COLUMN purpose TEXT")
+            self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     def close(self) -> None:
         self.conn.close()
