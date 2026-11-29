@@ -1,0 +1,40 @@
+name: Unit and Qt
+
+on:
+  push:
+    paths-ignore:
+      - 'docs/handoff/**'
+      - 'docs/reports/**'
+      - 'docs/plans/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Ubuntu 24.04 · Python 3.12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y python3-venv python3-pyqt6 python3-pyqt6.qtsvg openssl iproute2
+          /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/xgw-test-venv"
+          "$RUNNER_TEMP/xgw-test-venv/bin/python" -m pip install -r tests/requirements-ci.txt
+      - name: Run unit and GUI tests with coverage
+        run: bash tests/run_unit_ci.sh "$RUNNER_TEMP/xgw-test-venv/bin/python" "$RUNNER_TEMP/xgw-unit-results"
+      - name: Upload JUnit and coverage
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: xgw-unit-results
+          path: |
+            ${{ runner.temp }}/xgw-unit-results/junit.xml
+            ${{ runner.temp }}/xgw-unit-results/coverage.xml
+          retention-days: 14
