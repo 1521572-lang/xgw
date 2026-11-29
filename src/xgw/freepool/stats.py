@@ -128,10 +128,11 @@ class Diary:
         """Через пул никто не идёт: следующий шаг с трафиком начнёт новый отрезок."""
         self._last = None
 
-    def flush(self, *, force: bool = False) -> None:
+    def flush(self, *, force: bool = False) -> bool:
+        """Return false if saving failed and the pending data remains dirty."""
         now = self.clock()
         if not self._dirty or (not force and now - self._saved_at < SAVE_EVERY):
-            return
+            return True
         oldest = day_of(now - KEEP_DAYS * 86400.0)
         self._days = {day: values for day, values in self.days().items() if day >= oldest}
         data = {day: {key: round(value, 1) for key, value in values.items()}
@@ -139,8 +140,9 @@ class Diary:
         try:
             self.store.set_meta(STATS_META, json.dumps(data, sort_keys=True))
         except sqlite3.Error:
-            return  # запишется следующим разом
+            return False  # запишется следующим разом
         self._saved_at, self._dirty = now, False
+        return True
 
 
 def report(store, days: int, *, clock: Callable[[], float] = time.time) -> list[dict]:

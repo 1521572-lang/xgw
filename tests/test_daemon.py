@@ -1437,7 +1437,7 @@ def test_daemon_stop_records_phases_from_the_first_signal(daemon, monkeypatch):
     now = [0.0]
     stop = threading.Event()
     timing = ShutdownTiming(stop, clock=lambda: now[0])
-    with timing.measure("reload"):
+    with timing.cleanup("reload"):
         now[0] += 1
     assert timing.phases == {}
 
@@ -1469,6 +1469,42 @@ def test_daemon_stop_records_phases_from_the_first_signal(daemon, monkeypatch):
         "finish_tick": 2.0, "retire_desync": 0.5, "background": 3.0,
         "diary": 0.2, "store": 0.1,
     }
+
+
+def test_stop_attempts_background_drain_and_store_close_after_an_early_error(daemon, monkeypatch):
+    import sqlite3
+
+    stop = threading.Event()
+    timing = ShutdownTiming(stop)
+    observed = []
+    with pytest.raises(RuntimeError, match="reload"):
+        with timing.cleanup("before_signal"):
+            raise RuntimeError("reload")
+    assert timing.failed_phases == []
+
+    def close_desync(**_kwargs):
+        observed.append("retire_desync")
+        raise RuntimeError("private details")
+
+    def fail_save(*_args):
+        observed.append("diary")
+        raise sqlite3.OperationalError("private database path")
+
+    daemon.diary.days()
+    daemon.diary._dirty = True
+    original_store = daemon.store
+    monkeypatch.setattr(original_store, "set_meta", fail_save)
+    monkeypatch.setattr(daemon, "close_desync", close_desync)
+    monkeypatch.setattr(daemon, "_drain_background_on_stop", lambda: observed.append("background"))
+
+    timing.request()
+    daemon.run(stop, shutdown=timing)
+    daemon.store = Store(daemon.paths.db_file)
+    assert observed == ["retire_desync", "background", "diary"]
+    assert timing.failed_phases == ["retire_desync", "diary"]
+    assert set(timing.phases) == {"finish_tick", "retire_desync", "background", "diary", "store"}
+    with pytest.raises(sqlite3.ProgrammingError):
+        original_store.conn.execute("PRAGMA quick_check")
 
 
 def test_daemon_stop_waits_for_background_release_before_flushing(daemon, monkeypatch):

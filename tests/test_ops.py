@@ -433,9 +433,8 @@ def _write_gateway_config(path: Path, max_members: int) -> None:
     )
 
 
-@pytest.mark.parametrize("cleanup_fails", [False, True])
-def test_run_reports_time_through_final_cleanup(root, tmp_path, monkeypatch, cleanup_fails):
-    from types import SimpleNamespace
+@pytest.mark.parametrize("failed_phase", [None, "status_page", "final_desync", "net_events", "panel"])
+def test_run_reports_time_through_final_cleanup(root, tmp_path, monkeypatch, failed_phase):
     from unittest.mock import Mock
 
     import xgw.daemon
@@ -443,20 +442,28 @@ def test_run_reports_time_through_final_cleanup(root, tmp_path, monkeypatch, cle
     config_path = tmp_path / "config.toml"
     _write_gateway_config(config_path, 2)
     monkeypatch.setattr(cli, "_require_xray", lambda paths: tmp_path / "xray")
-    monkeypatch.setattr(cli, "capture_for", lambda *_args: SimpleNamespace(configured=False))
+    monkeypatch.setattr(cli, "capture_for", lambda *_args: SimpleNamespace(configured=True))
+    monkeypatch.setattr(cli, "_root_problem", lambda *_args: None)
     monkeypatch.setattr(cli.engine, "bypass_mark", lambda *_args: None)
     signals = {}
     monkeypatch.setattr(cli.signal, "signal", lambda name, callback: signals.update({name: callback}))
-    status_page = Mock()
-    panel = Mock()
-    if cleanup_fails:
-        panel.stop.side_effect = RuntimeError("private detail")
+    status_page, panel, net_events = Mock(), Mock(), Mock()
+    closures = {
+        "status_page": status_page.stop, "final_desync": Mock(),
+        "net_events": net_events.stop, "panel": panel.stop,
+    }
+    if failed_phase is not None:
+        closures[failed_phase].side_effect = RuntimeError("private detail")
+    monkeypatch.setattr("xgw.watch.events.NetEvents", lambda *_args, **_kwargs: net_events)
     monkeypatch.setattr("xgw.watch.status_page.StatusPage.from_config", lambda *_args: status_page)
     monkeypatch.setattr(cli, "_sync_panel", lambda *_args: panel)
 
     class FakeDaemon(FakeDaemonLifecycle):
         def __init__(self, *_args, **_kwargs):
             pass
+
+        def close_desync(self):
+            closures["final_desync"]()
 
         def run(self, stop, changed, *, shutdown):
             signals[cli.signal.SIGTERM](cli.signal.SIGTERM, None)
@@ -467,17 +474,16 @@ def test_run_reports_time_through_final_cleanup(root, tmp_path, monkeypatch, cle
     logger = Mock()
     cfg, _ = cli.config.load(config_path)
     args = SimpleNamespace(config_path=config_path, once=False)
-    if cleanup_fails:
-        with pytest.raises(RuntimeError, match="private detail"):
-            cli._cmd_run(args, cfg, root, logger)
-    else:
-        assert cli._cmd_run(args, cfg, root, logger) == 0
+    assert cli._cmd_run(args, cfg, root, logger) == int(failed_phase is not None)
     report, = [json.loads(call.args[1]) for call in logger.info.call_args_list
                if call.args[0] == "shutdown=%s"]
-    assert report["result"] == ("error" if cleanup_fails else "complete")
+    assert report["result"] == ("error" if failed_phase else "complete")
+    assert report["failed_phases"] == ([failed_phase] if failed_phase else [])
     assert report["total_s"] >= 0
-    assert set(report["phases_s"]) == {"finish_tick", "status_page", "final_desync", "panel"}
+    assert set(report["phases_s"]) == {"finish_tick", *closures}
     assert "private detail" not in json.dumps(report)
+    for close in closures.values():
+        close.assert_called_once_with()
 
 
 def test_daemon_rereads_changed_config_without_restarting(root, tmp_path, monkeypatch):

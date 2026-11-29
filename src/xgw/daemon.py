@@ -567,6 +567,7 @@ class ShutdownTiming:
         self.clock = clock
         self.requested_at: float | None = None
         self.phases: dict[str, float] = {}
+        self.failed_phases: list[str] = []
 
     def request(self, *_signal_args) -> None:
         if self.requested_at is None:
@@ -578,10 +579,15 @@ class ShutdownTiming:
             self.phases["finish_tick"] = round(self.clock() - self.requested_at, 3)
 
     @contextlib.contextmanager
-    def measure(self, name: str):
+    def cleanup(self, name: str):
+        """Measure cleanup and let the remaining phases run after a stop signal."""
         started = self.clock()
         try:
             yield
+        except Exception:
+            if self.requested_at is None:
+                raise
+            self.failed_phases.append(name)
         finally:
             if self.requested_at is not None:
                 start = max(started, self.requested_at)
@@ -590,9 +596,10 @@ class ShutdownTiming:
     def report(self, logger, *, complete: bool) -> None:
         if self.requested_at is not None:
             logger.info("shutdown=%s", json.dumps({
-                "result": "complete" if complete else "error",
+                "result": "complete" if complete and not self.failed_phases else "error",
                 "total_s": round(self.clock() - self.requested_at, 3),
                 "phases_s": self.phases,
+                "failed_phases": self.failed_phases,
             }, separators=(",", ":")))
 
 
@@ -1115,19 +1122,22 @@ class Daemon:
             self._loop_progress("sleep", started=started, deadline=deadline,
                                 period=period, step_s=spent)
             self._sleep(stop, changed, max(0.0, deadline - time.monotonic()))
-        measure = shutdown.measure if shutdown is not None else contextlib.nullcontext
+        cleanup = shutdown.cleanup if shutdown is not None else contextlib.nullcontext
         if shutdown is not None:
             shutdown.loop_exited()
         if self._provider_dns_refresh is not None:
-            self._provider_dns_refresh.cancel.set()
-        with measure("retire_desync"):
+            with cleanup("cancel_provider_dns"):
+                self._provider_dns_refresh.cancel.set()
+        with cleanup("retire_desync"):
             self.close_desync(keep_engine=not stop.is_set())
         if stop.is_set():
-            with measure("background"):
+            with cleanup("background"):
                 self._drain_background_on_stop()
-        with measure("diary"):
-            self.diary.flush(force=True)
-        with measure("store"):
+        with cleanup("diary"):
+            saved = self.diary.flush(force=True)
+            if saved is False and shutdown is not None and shutdown.requested_at is not None:
+                shutdown.failed_phases.append("diary")
+        with cleanup("store"):
             self.store.close()
         self.log.info("демон XGW остановлен" if stop.is_set() else "настройки изменены")
 

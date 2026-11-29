@@ -1015,11 +1015,11 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
                            shutdown=shutdown)
             finally:
                 if page is not None:
-                    with shutdown.measure("status_page"):
+                    with shutdown.cleanup("status_page"):
                         page.stop()
             if stop.is_set():
                 normal_stop = True
-                return 0
+                break
             # Настройки изменены (config.toml либо панель): перечитываем, не перезапуская
             # процесс. Иначе демон при следующем обновлении подписки вернул бы ядро к прежним.
             try:
@@ -1037,17 +1037,18 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
         try:
             # В том числе исключение между выходом run по reload и запуском нового цикла.
             if previous is not None:
-                with shutdown.measure("final_desync"):
+                with shutdown.cleanup("final_desync"):
                     previous.close_desync()
             if events is not None:
-                with shutdown.measure("net_events"):
+                with shutdown.cleanup("net_events"):
                     events.stop()
             if panel is not None:
-                with shutdown.measure("panel"):
+                with shutdown.cleanup("panel"):
                     panel.stop()
             cleanup_complete = True
         finally:
             shutdown.report(logger, complete=normal_stop and cleanup_complete)
+    return int(bool(shutdown.failed_phases))
 
 
 # --- install / uninstall / diag / update-xray / logs ----------------------------
