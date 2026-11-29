@@ -355,6 +355,122 @@ def test_update_keeps_the_previous_version_next_to_the_new_one(gw):
     assert gw.leftovers() == ["sing-box", "xray", "xray.prev"]
 
 
+@pytest.mark.parametrize(("core", "wanted"), [("xray", "26.10.30"), ("sing-box", "1.14.4")])
+def test_update_keeps_active_path_and_previous_bundle_during_verification(gw, monkeypatch, core, wanted):
+    current = cores.core_bin(gw.paths, core)
+    previous = cores.prev_dir(gw.paths, core) / current.name
+    staging = current.parent.with_name(current.parent.name + ".new") / current.name
+    adapter = gw.job().cores[core]
+    adapter.install("1.0.0", where=previous.parent)
+    original_inode, previous_inode = current.stat().st_ino, previous.stat().st_ino
+    replace = os.replace
+    checks = []
+
+    def guarded_replace(src, dst):
+        assert current.parent not in (Path(src), Path(dst))
+        return replace(src, dst)
+
+    def verify(_before):
+        checks.append(current.read_text(encoding="utf-8"))
+        assert staging.stat().st_ino == original_inode
+        assert previous.stat().st_ino == previous_inode
+        return ""
+
+    monkeypatch.setattr(os, "replace", guarded_replace)
+    monkeypatch.setattr(adapter, "verify", verify)
+    assert gw.job().run(core, "update", wanted) == 0
+    assert checks == [wanted]
+    assert previous.stat().st_ino == original_inode
+    assert not staging.parent.exists()
+    assert not cores._pending_update(gw.paths, core).exists()
+
+
+@pytest.mark.parametrize("fail_at", ["activate", "publish_previous", "reverse"])
+def test_update_exchange_failure_preserves_the_old_bundles(gw, monkeypatch, fail_at):
+    current = gw.paths.xray_dir
+    previous = cores.prev_dir(gw.paths, "xray")
+    staging = current.with_name("xray.new")
+    gw.xray.install("26.10.20", where=previous)
+    cores.save_state(gw.paths, {"xray": {
+        "accepted": "26.10.21", "previous": "26.10.20", "watch_until": gw.t + 600,
+    }})
+    exchange = cores._exchange_core_dirs
+    updates = []
+
+    def swap(first, second):
+        updates.append((first, second))
+        if ((fail_at == "activate" and len(updates) == 1)
+                or (fail_at == "publish_previous" and first == staging and second == previous)
+                or (fail_at == "reverse" and len(updates) == 2)):
+            raise OSError(errno.EOPNOTSUPP, "exchange unavailable")
+        exchange(first, second)
+
+    if fail_at == "reverse":
+        gw.xray.verify_error = "нет ответа"
+    monkeypatch.setattr(cores, "_exchange_core_dirs", swap)
+    assert gw.job().run("xray", "update", "26.10.30") == 1
+    assert (previous / "xray").read_text(encoding="utf-8") == "26.10.20"
+    if fail_at == "reverse":
+        assert gw.xray.installed() == "26.10.30"
+        assert (staging / "xray").read_text(encoding="utf-8") == "26.10.21"
+        assert cores._pending_update(gw.paths, "xray").exists()
+        assert not cores.watching(gw.paths, "xray", gw.t)
+        assert gw.state()["xray"]["accepted"] == ""
+        assert "Обратный обмен не выполнен" in gw.out[-1]
+    else:
+        assert gw.xray.installed() == "26.10.21"
+        assert not staging.exists() and not cores._pending_update(gw.paths, "xray").exists()
+        assert cores.previous(gw.paths, "xray") == "26.10.20"
+        assert gw.xray.restarts == (2 if fail_at == "publish_previous" else 0)
+
+
+def test_interrupted_update_blocks_retry_and_manual_rollback(gw, monkeypatch):
+    previous = cores.prev_dir(gw.paths, "xray")
+    gw.xray.install("26.10.20", where=previous)
+    cores.save_state(gw.paths, {"xray": {"previous": "26.10.20", "watch_until": gw.t + 600}})
+
+    def stop(_before):
+        raise SystemExit("interrupted after the exchange")
+
+    monkeypatch.setattr(gw.xray, "verify", stop)
+    with pytest.raises(SystemExit):
+        gw.job().run("xray", "update", "26.10.30")
+    assert gw.job().run("xray", "update", "26.11.4") == 1
+    assert gw.job().run("xray", "rollback") == 1
+    assert all("незавершённое обновление" in message for message in gw.out[-2:])
+    assert gw.xray.installed() == "26.10.30"
+    assert (gw.paths.opt / "xray.new" / "xray").read_text(encoding="utf-8") == "26.10.21"
+    assert (previous / "xray").read_text(encoding="utf-8") == "26.10.20"
+    assert not cores.watching(gw.paths, "xray", gw.t)
+
+
+def test_update_state_write_failure_keeps_recovery_marker(gw, monkeypatch):
+    save = cores.save_state
+
+    def save_or_fail(paths, state):
+        if state.get("xray", {}).get("accepted") == "26.10.30":
+            raise OSError("state write failed")
+        save(paths, state)
+
+    monkeypatch.setattr(cores, "save_state", save_or_fail)
+    assert gw.job().run("xray", "update", "26.10.30") == 1
+    assert gw.state()["job"]["state"] == "failed"
+    assert gw.xray.installed() == "26.10.30"
+    assert (cores.prev_dir(gw.paths, "xray") / "xray").read_text(encoding="utf-8") == "26.10.21"
+    assert cores._pending_update(gw.paths, "xray").exists()
+    assert gw.job().run("xray", "rollback") == 1
+    assert "незавершённое обновление" in gw.out[-1]
+
+
+def test_core_jobs_cannot_overlap(gw):
+    lock = gw.paths.cores_state_file.with_suffix(".lock")
+    with cores.file_lock(lock):
+        assert gw.job().run("xray", "update", "26.10.30") == 1
+    assert gw.state() == {}
+    assert gw.xray.installed() == "26.10.21"
+    assert not gw.xray.routes
+
+
 def test_unsuitable_release_is_rejected_before_anything_is_replaced(gw):
     gw.xray.problem = "рабочий конфиг не проходит xray run -test: unknown field"
     assert gw.job().run("xray", "update", "26.10.30") == 1
@@ -366,15 +482,26 @@ def test_unsuitable_release_is_rejected_before_anything_is_replaced(gw):
     assert not cores.allowed(gw.paths, "xray", (26, 10, 30))
 
 
-@pytest.mark.parametrize("failure", ["restart", "e2e"])
-def test_new_core_that_fails_its_checks_is_replaced_by_the_old_one(gw, failure):
+@pytest.mark.parametrize("failure", ["restart", "e2e", "restart_exception", "e2e_exception"])
+def test_new_core_that_fails_its_checks_is_replaced_by_the_old_one(gw, monkeypatch, failure):
     # Было и прежнее обновление: его «прежняя версия» должна остаться на месте.
     gw.xray.install("26.10.20", where=cores.prev_dir(gw.paths, "xray"))
     cores.save_state(gw.paths, {"xray": {"accepted": "26.10.21", "previous": "26.10.20"}})
     if failure == "restart":
         gw.xray.restart_errors = ["API не отвечает 15 с (нет связи с ядром)"]
-    else:
+    elif failure == "e2e":
         gw.xray.verify_error = "запрос в интернет через серверы не проходит 45 с"
+    elif failure == "restart_exception":
+        def after_restart():
+            if gw.xray.restarts == 1:
+                raise OSError("не запустился")
+
+        gw.xray.on_restart = after_restart
+    else:
+        def verify(_before):
+            raise OSError("нет ответа во время проверки")
+
+        monkeypatch.setattr(gw.xray, "verify", verify)
     assert gw.job().run("xray", "update", "26.10.30") == 1
     assert gw.xray.installed() == "26.10.21"
     assert (gw.paths.xray_dir / "geoip.dat").read_text(encoding="utf-8") == "geo 26.10.21"

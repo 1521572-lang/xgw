@@ -99,6 +99,11 @@ def prev_dir(paths: Paths, core: str) -> Path:
     return directory.with_name(directory.name + ".prev")
 
 
+def _pending_update(paths: Paths, core: str) -> Path:
+    directory = core_dir(paths, core)
+    return directory.with_name(directory.name + ".pending.json")
+
+
 def read_version(core: str, path: Path) -> tuple[int, int, int] | None:
     if not path.exists():
         return None
@@ -169,6 +174,8 @@ def forget(paths: Paths, core: str) -> None:
 
 def previous(paths: Paths, core: str) -> str:
     """Прежняя рабочая версия, к которой можно вернуться; пусто — её нет."""
+    if _pending_update(paths, core).exists():
+        return ""
     entry = _core_state(load_state(paths), core)
     text = str(entry.get("previous") or "")
     binary_name = core_bin(paths, core).name
@@ -689,6 +696,15 @@ class Job:
         if core not in self.cores or action not in ACTIONS:
             self.out("ошибка: ожидается ядро xray или sing-box и действие update или rollback")
             return 2
+        lock = self.paths.cores_state_file.with_suffix(".lock")
+        try:
+            with file_lock(lock, timeout=0, mode=0o600):
+                return self._run_locked(core, action, version, reason)
+        except LockTimeout:
+            self.out("ошибка: уже идёт обновление или возврат ядра")
+            return 1
+
+    def _run_locked(self, core: str, action: str, version: str, reason: str) -> int:
         state = load_state(self.paths)
         state["job"] = {
             "core": core, "action": action, "version": version, "reason": reason,
@@ -727,7 +743,7 @@ class Job:
         target = core_dir(self.paths, core)
         prev = prev_dir(self.paths, core)
         staging = target.with_name(target.name + ".new")
-        older = target.with_name(target.name + ".prev.old")
+        pending = self._require_settled_update(core)
         name = core_bin(self.paths, core).name
         current = adapter.version(target / name)
         wanted = parse(version)
@@ -763,49 +779,46 @@ class Job:
 
         self._stage(f"ставлю {title} {version} и перезапускаю")
         with file_lock(self.paths.lock_file):
-            shutil.rmtree(older, ignore_errors=True)
+            # Пока запись существует, .new может содержать последнее рабочее ядро.
+            atomic_write_json(pending, {"from": old, "to": version}, mode=0o644)
             try:
-                if prev.exists():
-                    os.replace(prev, older)
-                # Работающее ядро продолжает работать на прежнем файле до перезапуска.
-                os.replace(target, prev)
-                os.replace(staging, target)
+                _exchange_core_dirs(target, staging)
             except OSError as exc:
-                if not target.exists() and prev.exists():
-                    os.replace(prev, target)
-                if older.exists() and not prev.exists():
-                    os.replace(older, prev)
+                pending.unlink()
                 shutil.rmtree(staging, ignore_errors=True)
                 raise JobError(f"файлы {title} не заменены ({exc}). Стоит прежний {old}") from exc
             with contextlib.suppress(OSError):
                 os.chmod(target / name, 0o755)
-            error = adapter.restart() if configured else None
+            error = self._restart_problem(adapter) if configured else None
         if error is None and before is not None:
             self._stage(f"проверяю запрос через серверы с {title} {version}")
-            error = adapter.verify(before) or None
-        if error is not None:
-            self.log.error("%s %s не прошёл проверку: %s", title, version, error)
-            self._stage(f"возвращаю {title} {old}")
-            with file_lock(self.paths.lock_file):
+            try:
+                error = adapter.verify(before) or None
+            except Exception as exc:
+                self.log.exception("проверка нового ядра завершилась исключением")
+                error = str(exc) or type(exc).__name__
+
+        with file_lock(self.paths.lock_file):
+            if error is None:
+                try:
+                    if prev.exists():
+                        _exchange_core_dirs(staging, prev)
+                    else:
+                        os.replace(staging, prev)
+                except OSError as exc:
+                    error = f"не удалось сохранить рабочую версию в .prev ({exc})"
+            if error is not None:
+                self._restore_after_update(core, adapter, configured, old, version, error)
+            else:
+                state = load_state(self.paths)
+                state[core] = {
+                    "accepted": version, "previous": old, "updated": self.now(),
+                    "watch_until": self.now() + WATCH_SECONDS if configured else 0, "rejected": None,
+                }
+                # При отказе записи оставляем отметку незавершённого обновления и оба комплекта.
+                save_state(self.paths, state)
+                pending.unlink()
                 shutil.rmtree(staging, ignore_errors=True)
-                os.replace(target, staging)
-                os.replace(prev, target)
-                if older.exists():
-                    os.replace(older, prev)
-                shutil.rmtree(staging, ignore_errors=True)
-                again = adapter.restart() if configured else None
-            self._reject(core, version, error)
-            raise JobError(
-                f"{title} {version} не прошёл проверку: {error} — возвращён прежний {old}"
-                + ("" if again is None else f", но и он не отвечает: {again}")
-            )
-        shutil.rmtree(older, ignore_errors=True)
-        state = load_state(self.paths)
-        state[core] = {
-            "accepted": version, "previous": old, "updated": self.now(),
-            "watch_until": self.now() + WATCH_SECONDS if configured else 0, "rejected": None,
-        }
-        self._save(state)
         note = ""
         if configured and before is None:
             note = " (запрос через серверы не проверялся: он не проходил и до обновления)"
@@ -816,6 +829,48 @@ class Job:
         return (f"{title} обновлён: {old} → {version}, проверки пройдены{note}.{watch} Вернуть "
                 f"{old} — кнопка «Вернуть {old}» в панели")
 
+    def _restore_after_update(
+        self, core: str, adapter: Adapter, configured: bool, old: str, version: str, error: str,
+    ) -> None:
+        title = TITLES[core]
+        target = core_dir(self.paths, core)
+        staging = target.with_name(target.name + ".new")
+        self.log.error("%s %s не прошёл проверку: %s", title, version, error)
+        self._stage(f"возвращаю {title} {old}")
+        try:
+            _exchange_core_dirs(target, staging)
+        except OSError as exc:
+            self._clear_rollback_state(core)
+            raise JobError(
+                f"{title} {version} не прошёл проверку ({error}). Обратный обмен не выполнен "
+                f"({exc}). Оба комплекта сохранены: {version} в активном каталоге, {old} в "
+                f"каталоге .new. Требуется сверить запущенное ядро."
+            ) from exc
+        again = self._restart_problem(adapter) if configured else None
+        self._reject(core, version, error, stop_watching=again is not None)
+        _pending_update(self.paths, core).unlink()
+        shutil.rmtree(staging, ignore_errors=True)
+        raise JobError(
+            f"{title} {version} не прошёл проверку: {error} — возвращён прежний {old}"
+            + ("" if again is None else f", но и он не отвечает: {again}")
+        )
+
+    def _require_settled_update(self, core: str) -> Path:
+        pending = _pending_update(self.paths, core)
+        if pending.exists():
+            raise JobError(
+                f"есть незавершённое обновление {TITLES[core]} ({pending.name}). "
+                "Комплекты сохранены, требуется сверка каталогов и запущенного ядра."
+            )
+        return pending
+
+    def _clear_rollback_state(self, core: str) -> None:
+        state = load_state(self.paths)
+        entry = dict(_core_state(state, core))
+        entry.update(accepted="", previous="", watch_until=0)
+        state[core] = entry
+        self._save(state)
+
     def rollback(self, core: str, reason: str) -> str:
         adapter, title = self.cores[core], TITLES[core]
         target = core_dir(self.paths, core)
@@ -824,6 +879,7 @@ class Job:
         name = core_bin(self.paths, core).name
         cleanup_error = None
         with file_lock(self.paths.lock_file):
+            self._require_settled_update(core)
             if not (prev / name).exists():
                 raise JobError(f"прежней версии {title} нет — возвращаться не к чему")
             back = adapter.version(prev / name)
@@ -841,22 +897,18 @@ class Job:
                 _exchange_core_dirs(target, prev)
             except OSError as exc:
                 raise JobError(f"обмен каталогов {title} не выполнен ({exc}). Оставлен {now_text}") from exc
-            error = self._rollback_restart(adapter) if configured else None
+            error = self._restart_problem(adapter) if configured else None
             if error is not None:
                 try:
                     _exchange_core_dirs(target, prev)
                 except OSError as exc:
-                    state = load_state(self.paths)
-                    entry = dict(_core_state(state, core))
-                    entry.update(accepted="", previous="", watch_until=0)
-                    state[core] = entry
-                    self._save(state)
+                    self._clear_rollback_state(core)
                     raise JobError(
                         f"прежний {title} {old} не поднялся ({error}). Обратный обмен не выполнен "
                         f"({exc}). Оба комплекта сохранены: {old} в активном каталоге, "
                         f"{now_text} в каталоге .prev. Требуется сверить запущенное ядро."
                     ) from exc
-                again = self._rollback_restart(adapter)
+                again = self._restart_problem(adapter)
                 raise JobError(
                     f"прежний {title} {old} не поднялся ({error}) — оставлен {now_text}"
                     + ("" if again is None else f", но и он не отвечает: {again}")
@@ -886,22 +938,24 @@ class Job:
             return f"{title} {now_text} перестал отвечать — шлюз вернул прежний {old}"
         return f"{title} {now_text} убран, возвращён прежний {old}"
 
-    def _rollback_restart(self, adapter: Adapter) -> str | None:
+    def _restart_problem(self, adapter: Adapter) -> str | None:
         try:
             return adapter.restart()
         except Exception as exc:
-            self.log.exception("перезапуск ядра при откате завершился исключением")
+            self.log.exception("перезапуск ядра завершился исключением")
             return str(exc) or type(exc).__name__
 
     # --- мелочи ------------------------------------------------------------------
 
-    def _reject(self, core: str, version: str, reason: str) -> None:
+    def _reject(self, core: str, version: str, reason: str, *, stop_watching: bool = False) -> None:
         """Этот выпуск не прошёл проверку на шлюзе — панель покажет почему."""
         state = load_state(self.paths)
         entry = dict(_core_state(state, core))
         entry["rejected"] = {
             "version": version, "reason": reason, "at": self.now(), "kind": "check",
         }
+        if stop_watching:
+            entry["watch_until"] = 0
         state[core] = entry
         self._save(state)
 
