@@ -1,6 +1,6 @@
 # Следующий шаг · проверка обновления APK до установки
 
-Flash проверяет `0f29ba2c` на ThinkCentre с Ubuntu 24.04. Один проход охватывает контракты, действительные APK с одноразовыми ключами и сборку release с versionCode 9 при доступных SDK и NDK. [ТЗ для Flash](P1-ANDROID-UPDATE-PREFLIGHT-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+Flash проверяет `1c16d170` на ThinkCentre с Ubuntu 24.04. Один проход охватывает контракты, действительные APK с одноразовыми ключами и сборку release с versionCode 9 при доступных SDK и NDK. [ТЗ для Flash](P1-ANDROID-UPDATE-PREFLIGHT-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
 
 На `34dd3826` прошли 157 проверок, одна ожидаемо пропущена. Все 68 файлов zapret2 совпали с Git-объектами, изменение файла вместе с локальным хешем отклонено. Оба архива Xray 26.11.9 проверены, версия amd64 подтверждена запуском. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/431a9a536ec6eff888e54ec4717c318749e0c0b4/docs/reports/2026-11-29T211414Z_p1-upstream-pins.md)
 

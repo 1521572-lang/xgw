@@ -1,6 +1,6 @@
 # ThinkCentre · P1 · проверка обновления APK до установки
 
-Проверить `0f29ba2c5bf2d6c0738595f98fc8bca46f49d7f3` на ThinkCentre с Ubuntu 24.04 LTS amd64. Один проход охватывает контракты Android API, пары действительных APK с одноразовыми ключами и полную сборку release с повышенным номером версии при доступном SDK. Телефон и рабочий ключ в этом задании не используются. [Бандл кандидата](https://github.com/1521572-lang/xgw/blob/9d4128f3d682ca20ac09ae6075a1261c31936914/docs/handoff/artifacts/xgw-p1-android-update-preflight.bundle) · [Принятая проверка подписи](https://github.com/1521572-lang/xgw/blob/da0ff5159cc09bc5f82de0140617fdfdb9bf5b37/docs/reports/2026-11-29T161453Z_p1-android-signing.md)
+Проверить `1c16d17019a4533b82dfda8c5a537d8ae8df7006` на ThinkCentre с Ubuntu 24.04 LTS amd64. Один проход охватывает контракты Android API, пары действительных APK с одноразовыми ключами и полную сборку release с повышенным номером версии при доступном SDK. Телефон и рабочий ключ в этом задании не используются. [Бандл кандидата](https://github.com/1521572-lang/xgw/blob/c32bc618eb5d66b1034c167fb5bc37a9dc015337/docs/handoff/artifacts/xgw-p1-android-update-preflight.bundle) · [Принятая проверка подписи](https://github.com/1521572-lang/xgw/blob/da0ff5159cc09bc5f82de0140617fdfdb9bf5b37/docs/reports/2026-11-29T161453Z_p1-android-signing.md)
 
 Flash сама выполняет доступные фазы, запрашивает терминал или доступ к пользовательскому SDK при необходимости и публикует один обезличенный отчёт при любом исходе. Использовать отдельный приватный каталог, обычную учётную запись, JDK и Android SDK. Установку на телефон, публикацию APK и использование рабочего ключа выполнять только по отдельному заданию.
 
@@ -16,14 +16,14 @@ umask 077
 REPO=$(git rev-parse --show-toplevel)
 D=$(mktemp -d /var/tmp/xgw-android-update.XXXXXXXX)
 printf 'PRIVATE_ARTIFACTS %s\n' "$D"
-CODE=0f29ba2c5bf2d6c0738595f98fc8bca46f49d7f3
-ART=9d4128f3d682ca20ac09ae6075a1261c31936914
+CODE=1c16d17019a4533b82dfda8c5a537d8ae8df7006
+ART=c32bc618eb5d66b1034c167fb5bc37a9dc015337
 BASE=9e4c025efb5404086ae601f3dc535a9e881521dd
 PY=/usr/bin/python3
 TEST_PY=${XGW_TEST_PYTHON:-$PY}
 git -C "$REPO" fetch --no-tags origin "$ART"
 git -C "$REPO" show "$ART:docs/handoff/artifacts/xgw-p1-android-update-preflight.bundle" >"$D/code.bundle"
-printf '%s  %s\n' '3eb028b62ec9ba94716cd11a2a65531a56c4dc22106b327743a9c2edd8f12285' "$D/code.bundle" | sha256sum -c -
+printf '%s  %s\n' 'eafbf75352cbc7e90ff986faf4642b0d49a720a74033c297bdf1cb95492023b3' "$D/code.bundle" | sha256sum -c -
 git -C "$REPO" cat-file -e "$BASE^{commit}" || git -C "$REPO" fetch --no-tags origin "$BASE"
 git -C "$REPO" bundle verify "$D/code.bundle"
 git -C "$REPO" fetch --no-tags "$D/code.bundle" refs/heads/feat/reproducible-proton-ui-and-manifest
@@ -187,7 +187,7 @@ if (( fixtures_ready )) && [[ -d $sdk/ndk/28.2.13676358 && -d $sdk/cmake/3.22.1 
         printf 'RELEASE_RC=%s\n' "$build"
         if (( build == 0 )); then
             apk=android/app/build/outputs/apk/release/app-release.apk
-            compare GRADLE_UPDATE "$base_apk" "$apk" 0 'versionCode=8→9'
+            compare GRADLE_UPDATE "$base_apk" "$apk" 0 'versionCode=8->9'
             compare GRADLE_HISTORICAL android/apk/XGW-android-8.apk "$apk" 1 \
                 'APK_UPDATE=REFUSED CERTIFICATE'
         fi
