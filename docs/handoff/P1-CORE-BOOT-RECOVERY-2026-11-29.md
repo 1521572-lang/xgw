@@ -119,6 +119,7 @@ trace = paths.var / "recovery-invocations"
 started = paths.var / "consumer-started"
 if action == "stage":
     paths.ensure()
+    paths.config_file.touch()
     shutil.copytree(old_cache, target)
     shutil.copytree(new_cache, staging)
     atomic_write_json(conf_file, conf)
