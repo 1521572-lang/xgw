@@ -58,31 +58,33 @@ def _download_archive(version: str, archive: Path) -> None:
     subprocess.run([
         "curl", "-q", "--fail", "--silent", "--show-error", "--location",
         "--proto", "=https", "--proto-redir", "=https",
-        "--max-time", "120", "--max-filesize", str(80 * 1024 * 1024),
-        "--output", str(archive), url,
-    ], check=True, timeout=130)
+        "--max-time", "180", "--retry", "1", "--retry-max-time", "365",
+        "--max-filesize", str(80 * 1024 * 1024), "--output", str(archive), url,
+    ], check=True, timeout=370)
 
 
-def verify_reviewed() -> int:
-    """Download and verify all reviewed Linux archives, keeping each result separate."""
+def verify_reviewed(arch: str | None = None) -> int:
+    """Verify the reviewed archives for one or both Linux architectures."""
     if shutil.which("gh") is None:
         raise RuntimeError("нужен GitHub CLI с командами release verify-asset и attestation verify")
     failed = 0
+    architectures = LINUX_ARCHES if arch is None else (arch,)
     with tempfile.TemporaryDirectory(prefix="xgw-singbox-proof-") as temp:
         for version in SOURCE_COMMITS:
-            for arch in LINUX_ARCHES:
-                archive = Path(temp) / f"sing-box-{version}-linux-{arch}.tar.gz"
-                print(f"ARCHIVE {version} {arch}", flush=True)
+            for architecture in architectures:
+                archive = Path(temp) / f"sing-box-{version}-linux-{architecture}.tar.gz"
+                print(f"ARCHIVE {version} {architecture}", flush=True)
                 try:
                     _download_archive(version, archive)
                     verify(version, archive)
                 except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
                     # Child diagnostics are already printed. Avoid repeating full paths and argv.
                     detail = exc if isinstance(exc, (ValueError, RuntimeError)) else type(exc).__name__
-                    print(f"ARCHIVE_FAIL {version} {arch}: {detail}", file=sys.stderr, flush=True)
+                    print(f"ARCHIVE_FAIL {version} {architecture}: {detail}",
+                          file=sys.stderr, flush=True)
                     failed += 1
                 else:
-                    print(f"ARCHIVE_PASS {version} {arch}", flush=True)
+                    print(f"ARCHIVE_PASS {version} {architecture}", flush=True)
                 finally:
                     archive.unlink(missing_ok=True)
     print(f"ATTESTATIONS={'FAIL' if failed else 'PASS'}", flush=True)
@@ -93,16 +95,20 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reviewed", action="store_true",
                         help="скачать и проверить все закреплённые архивы")
+    parser.add_argument("--arch", choices=LINUX_ARCHES, help="архитектура для --reviewed")
     parser.add_argument("version", choices=SOURCE_COMMITS, nargs="?")
     parser.add_argument("archive", type=Path, nargs="?")
     args = parser.parse_args()
     if args.reviewed and (args.version is not None or args.archive is not None):
         parser.error("--reviewed используется без версии и пути к архиву")
-    if not args.reviewed and (args.version is None or args.archive is None):
-        parser.error("укажите версию и архив или --reviewed")
+    if not args.reviewed:
+        if args.arch is not None:
+            parser.error("--arch используется только с --reviewed")
+        if args.version is None or args.archive is None:
+            parser.error("укажите версию и архив или --reviewed")
     try:
         if args.reviewed:
-            return verify_reviewed()
+            return verify_reviewed(args.arch)
         verify(args.version, args.archive)
     except (ValueError, RuntimeError, OSError) as exc:
         print(exc, file=sys.stderr)

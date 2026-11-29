@@ -70,19 +70,23 @@ def test_pinned_singbox_is_in_the_preflight():
     assert {SINGBOX_VERSION, PINNED_VERSION} <= check.SOURCE_COMMITS.keys()
 
 
-@pytest.mark.parametrize("failed_phase", [None, "download", "signature"])
+@pytest.mark.parametrize(("arch", "failed_phase"), [
+    (None, None), (None, "download"), (None, "signature"), ("amd64", None), ("arm64", "download"),
+])
 def test_reviewed_archives_require_every_download_and_signature(
-    monkeypatch, capsys, failed_phase,
+    monkeypatch, capsys, arch, failed_phase,
 ):
     downloads = []
     verified = []
     monkeypatch.setattr(check.shutil, "which", lambda _: "/usr/bin/gh")
 
     def download(argv, *, check, timeout):
-        assert check and timeout == 130
+        assert check and timeout == 370
         assert argv[:3] == ["curl", "-q", "--fail"]
-        for flag in ("--proto", "--proto-redir"):
-            assert argv[argv.index(flag) + 1] == "=https"
+        for flag, value in (("--proto", "=https"), ("--proto-redir", "=https"),
+                            ("--max-time", "180"), ("--retry", "1"), ("--retry-max-time", "365")):
+            assert argv[argv.index(flag) + 1] == value
+        assert "--retry-all-errors" not in argv
         archive = Path(argv[argv.index("--output") + 1])
         downloads.append(archive)
         tag = "v" + archive.name.split("-")[2]
@@ -100,11 +104,15 @@ def test_reviewed_archives_require_every_download_and_signature(
 
     monkeypatch.setattr(check.subprocess, "run", download)
     monkeypatch.setattr(check, "verify", verify)
-    monkeypatch.setattr(check.sys, "argv", ["verify_singbox_attestation.py", "--reviewed"])
+    argv = ["verify_singbox_attestation.py", "--reviewed"]
+    if arch is not None:
+        argv += ["--arch", arch]
+    monkeypatch.setattr(check.sys, "argv", argv)
     assert check.main() == int(failed_phase is not None)
+    expected_arches = (arch,) if arch else ("amd64", "arm64")
     assert [path.name for path in downloads] == [
-        f"sing-box-{version}-linux-{arch}.tar.gz"
-        for version in check.SOURCE_COMMITS for arch in ("amd64", "arm64")
+        f"sing-box-{version}-linux-{architecture}.tar.gz"
+        for version in check.SOURCE_COMMITS for architecture in expected_arches
     ]
     assert verified == (downloads[1:] if failed_phase == "download" else downloads)
     assert not any(archive.parent.exists() for archive in downloads)
