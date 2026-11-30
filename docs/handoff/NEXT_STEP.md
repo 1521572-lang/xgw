@@ -1,6 +1,12 @@
-# Следующий шаг · приёмка обновлённого кандидата поставки XGW
+# Следующий шаг · подтверждение интервала таймера очереди
 
-DeepSeek проверяет `0459c706` на ThinkCentre. В одном проходе сверяет историю и дерево, проверяет блокировку публикации разных архивов, собирает Linux-пакет, запускает Qt из распакованного архива и выполняет полный CI. GitHub-hosted CI ожидает публикации ветки с workflow. [ТЗ ThinkCentre](P1-RELEASE-INTEGRATION-REFRESH-THINKCENTRE-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+DeepSeek сверяет действующий интервал и источник запуска контрольной пробы по systemd. [ТЗ уточнения](P1-THINKCENTRE-QUEUE-TIMER-EVIDENCE-2026-11-30.md)
+
+`p1-queue-timer-watchdog-2026-11-30-89a344f0` на `89a344f0` — `PASS`. Watchdog прошёл за 1,462 с, поля шлюза совпали, пара опубликована. Markdown указывает 5 минут, фактические 10 минут и два последовательных тика ещё предстоит подтвердить. [Отчёт очереди](https://github.com/1521572-lang/xgw/blob/64c7e2340ea80ed7fb4533f8438de25cf9a85099/docs/reports/p1-queue-timer-watchdog-2026-11-30-89a344f0.md)
+
+`2026-11-30T170947Z_p1-release-archive-gui-lifecycle` на `5619ad13` — `PASS`. Прошли два теста жизненного цикла и шесть Qt-прогонов по 37 тестов. Сегментация не повторилась, архив проверен, поля служб совпали. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d93af729be34ab5e78fd45b2ec306e875c794bb2/docs/reports/2026-11-30T170947Z_p1-release-archive-gui-lifecycle.md)
+
+`2026-11-30T145452Z_p1-release-integration-refresh` на `0459c706` — `PASS с замечанием`. Прошли проверка дерева, 37 контрактов, сборка и CI (3584 прошли, 42 штатных пропуска). Первый Qt-прогон из архива завершился кодом 139, повтор дал 37 из 37. Поля служб совпали. В трассировке был фоновый поток, точная причина сегментации требует проверки. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b238e22ad9706e0db0adb56b8fc7b624f1aa72b1/docs/reports/2026-11-30T145452Z_p1-release-integration-refresh.md)
 
 `2026-11-30T125101Z_release-artifact-publication` на `f123ae62` — `PASS`. 26 контрактов, три сборки, включая две параллельные. Итоговые архив и SHA-256 побайтно совпали с эталоном. Оба сценария отказа и повтор прошли, поля служб сохранились. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/073f808ae5c686b92d3569bfb167b24b7d152fe2/docs/reports/2026-11-30T125101Z_release-artifact-publication.md)
 

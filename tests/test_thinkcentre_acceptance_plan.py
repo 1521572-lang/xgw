@@ -25,6 +25,8 @@ def test_two_plans_share_one_recipe_with_fixed_argv():
     ([{"type": "pytest", "group": "../tests"}], {}),
     ([{"type": "journal-invocation", "argv": ["custom program"]}], {}),
     ([{"type": "unknown"}], {}),
+    ([{"type": "archive-gui", "argv": ["/bin/bash"]}], {}),
+    ([{"type": "archive-gui"}], {"timeout_s": 364}),
     ([{"type": "daemon-contracts"}], {"timeout_s": 30}),
     ([{"type": "pytest", "group": "journal"}], {"mode": "production"}),
     ([{"type": "pytest", "group": "journal"}], {"schema": True}),
@@ -57,3 +59,20 @@ def test_runner_keeps_first_exit_and_private_logs_separate(monkeypatch, tmp_path
     assert all(argv[:2] == ["/usr/bin/timeout", "--kill-after=5s"] for argv, _ in observed)
     assert all(Path(tmp_path, "results", phase, "output.log").is_file() for phase in result["phases"])
     assert b"private fixture output" not in Path(tmp_path, "results", "summary.json").read_bytes()
+
+
+def test_archive_gui_has_fixed_runner_and_private_evidence(monkeypatch, tmp_path):
+    steps = plan.commands(job([{"type": "archive-gui"}], timeout_s=365), "/venv/python")
+    assert steps == [("archive-gui", 360, ["/bin/bash", "tests/run_archive_gui.sh", "/venv/python"])]
+
+    def run(argv, **kwargs):
+        assert kwargs["env"]["XGW_ROOT"] != "/"
+        assert argv[-3:] == [
+            "tests/run_archive_gui.sh", "/venv/python", str(tmp_path / "results/01-archive-gui"),
+        ]
+        return subprocess.CompletedProcess(argv, 1)
+
+    monkeypatch.setattr(plan.subprocess, "run", run)
+    result = plan.run_plan(steps, tmp_path, tmp_path / "results")
+    assert result["status"] == "FAIL"
+    assert result["phases"]["01-archive-gui"]["rc"] == 1
