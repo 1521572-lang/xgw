@@ -1,6 +1,8 @@
-# Следующий шаг · приёмка рабочей остановки XGW
+# Следующий шаг · допуск полного комплекта XGW
 
-Для DeepSeek подготовлены чтение и проверка готовности на ThinkCentre. Перезапуск рабочего `xgw.service` проводится только в согласованное окно. [ТЗ ThinkCentre](THINKCENTRE-DAEMON-LIVE-SHUTDOWN-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+DeepSeek сверяет штатную базу `08f21e2` и полный кандидат `cb3a2378` на ThinkCentre помощником `5fce19de`. В ТЗ входят временное формирование двух комплектов, контракты, аттестация файлов и проверка юнитов. Объём полного обновления согласуется после допуска. [ТЗ ThinkCentre](THINKCENTRE-DAEMON-LIVE-RELEASE-PREFLIGHT-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+
+Рабочий демон пока не готов к измерению остановки на кандидате. `A=BLOCKED_VERSION`, `B=NOT_RUN`. Установленный CLI не поддерживает `--invocation-id`. Дельта затрагивает юниты и поставку, поэтому прежний узкий помощник неприменим. Проверки HTTPS и SQLite прошли на штатном шлюзе. [Исходный отчёт](https://github.com/1521572-lang/xgw/blob/ae64c40ab2a1a46c09baf26131b17d310273dc2d/docs/reports/2026-11-30T094028Z_daemon-live-shutdown.md) · [Уточнение по составу](https://github.com/1521572-lang/xgw/blob/c961b95deda8558fdc390a189c9720973197cb51/docs/reports/2026-11-30T094851Z_daemon-live-shutdown.md)
 
 `p1-queue-journal-systemd-retry-2026-11-30-cb3a2378` на `cb3a2378` — `PASS`. В окружении таймера обе системные фикстуры прошли за 2,286 и 2,424 с. Контракты и поля штатных служб совпали. Исполнитель перевёл таймер очереди на календарь с сохранением пропущенных запусков, затем задание запустилось по расписанию. [Отчёт](https://github.com/1521572-lang/xgw/blob/6acf522b537285ebbc3fdb3f44c385f71baae39f/docs/reports/p1-queue-journal-systemd-retry-2026-11-30-cb3a2378.md)
 
