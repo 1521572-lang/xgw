@@ -5,11 +5,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 
 PACKAGE = Path("opt/xgw/lib/xgw")
+SYSTEMD = Path("etc/systemd/system")
 LAYOUT = (
     (Path("src/xgw"), PACKAGE),
     (Path("vpn_ui"), PACKAGE / "_desktop/vpn_ui"),
@@ -100,14 +102,42 @@ def readiness(baseline: Path, candidate: Path, root: Path) -> dict:
             "matched_baseline": matched_old, "matched_candidate": matched_new}
 
 
+def registered_units(candidate: Path, root: Path, names: list[str]) -> dict:
+    """Compare only the unit files managed by the installer."""
+    if len(set(names)) != len(names) or any(
+        not re.fullmatch(r"xgw(?:-[a-z0-9_.@-]+)?\.(?:service|socket)", name) for name in names
+    ):
+        raise ValueError("invalid managed unit names")
+    missing = []
+    modified = []
+    for name in sorted(names):
+        expected = digest(candidate.resolve() / "packaging" / name)
+        target = root.resolve() / SYSTEMD / name
+        if not target.exists() and not target.is_symlink():
+            missing.append(name)
+            continue
+        try:
+            matches = digest(target) == expected
+        except (OSError, ValueError):
+            matches = False
+        if not matches:
+            modified.append(name)
+    return {"expected": len(names), "matched": len(names) - len(missing) - len(modified),
+            "missing": missing, "modified": modified}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--unit", action="append", default=[],
+                        help="installed systemd unit listed by the candidate installer")
     args = parser.parse_args()
     try:
         result = readiness(args.baseline, args.candidate, args.root)
+        if args.unit:
+            result["registered_units"] = registered_units(args.candidate, args.root, args.unit)
     except (OSError, ValueError):
         print("Не удалось прочитать или сверить деревья XGW", file=sys.stderr)
         return 2

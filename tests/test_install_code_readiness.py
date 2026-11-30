@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from docs.helpers import install_code_readiness as check
 
 
@@ -93,3 +95,27 @@ def test_readiness_accepts_exact_layouts_with_added_and_removed_files(tmp_path):
 
     _write(root, obsolete, "obsolete")
     assert check.readiness(old, new, root)["state"] == "MIXED"
+
+
+def test_registered_units_distinguish_modified_and_missing_files(tmp_path):
+    candidate, root = tmp_path / "candidate", tmp_path / "installed"
+    managed = ["xgw.service", "xgw-panel-read.socket", "xgw-core-recover@.service"]
+    for unit in managed:
+        _write(candidate, Path("packaging") / unit, unit)
+    _write(root, check.SYSTEMD / "xgw.service", "xgw.service")
+    _write(root, check.SYSTEMD / "xgw-panel-read.socket", "different")
+    assert check.registered_units(candidate, root, managed) == {
+        "expected": 3, "matched": 1,
+        "missing": ["xgw-core-recover@.service"], "modified": ["xgw-panel-read.socket"],
+    }
+    (root / check.SYSTEMD / "xgw-core-recover@.service").symlink_to(
+        candidate / "packaging/xgw-core-recover@.service")
+    assert check.registered_units(candidate, root, managed)["modified"] == [
+        "xgw-core-recover@.service", "xgw-panel-read.socket",
+    ]
+
+
+@pytest.mark.parametrize("names", [["../../xgw.service"], ["systemd-user.service"], ["xgw.service"] * 2])
+def test_registered_units_rejects_nonmanaged_or_ambiguous_names(tmp_path, names):
+    with pytest.raises(ValueError, match="invalid managed unit names"):
+        check.registered_units(tmp_path, tmp_path, names)
