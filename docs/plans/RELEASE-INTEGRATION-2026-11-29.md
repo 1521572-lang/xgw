@@ -30,6 +30,8 @@
 
 ThinkCentre подтвердил состав дерева, полный набор с 3454 прошедшими и 42 штатными пропусками, сборку и 37 проверок встроенного Qt и Proton из распакованного архива. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f3119822077b8a3ed70861bf1075f6073448edf9/docs/reports/2026-11-29T171255Z_p1-release-integration.md)
 
+Обновлённый кандидат `0459c7068b020204f4690cca0054ea0e05c31a53` сохраняет историю `3cdb09e` и текущее рабочее дерево. Относительно рабочей ветки добавлены только те же два исторических отчёта, код и конфиги не расходятся. Прогон обновлённого кандидата ожидается на ThinkCentre. [ТЗ](../handoff/P1-RELEASE-INTEGRATION-REFRESH-THINKCENTRE-2026-11-30.md)
+
 ## Внешние точки входа
 
 - CLI, конфигурация и службы: [CLI](../../src/xgw/cli.py), [config.example.toml](../../config.example.toml), [инсталлятор](../../packaging/install.sh), [сборщик](../../packaging/build_release.py).
