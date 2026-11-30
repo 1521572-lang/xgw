@@ -42,7 +42,13 @@ cd "$TMPDIR/unpacked/xgw"
 cp -a "$source_tree/tests" tests
 
 ulimit -c 0
-QT_QPA_PLATFORM=offscreen XGW_UI_QT=PyQt6 "$python" -B -P -X faulthandler -m pytest \
+# Qt puts relative QLocalServer names under TMPDIR. Keep its socket path short
+# even when the queue stages the archive in a deeply nested directory.
+qt_tmp=$(mktemp -d -- /tmp/xgw-archive-qt.XXXXXXXX)
+trap 'rm -rf -- "$qt_tmp"' EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+TMPDIR="$qt_tmp" QT_QPA_PLATFORM=offscreen XGW_UI_QT=PyQt6 "$python" -B -P -X faulthandler -m pytest \
     -o addopts= -p no:cacheprovider -q --tb=short --basetemp="$TMPDIR/pytest" \
     --junitxml="$evidence/junit.xml" tests/test_gui_qt.py tests/test_vpn_ui_sidebar.py \
     tests/test_vpn_ui_window.py tests/test_vpn_ui_map_visibility.py
