@@ -1,0 +1,21 @@
+{
+  "candidate": "aab0c113ee60f4c671e51bfe6ec21268a97fdbd7",
+  "finished_at_utc": "2026-11-30T18:10:44Z",
+  "harness_version": "0.2.2-rc.5",
+  "job_id": "p1-queue-archive-gui-r2-2026-11-30-aab0c113",
+  "model": "open-code/deepseek-v4.1-flash",
+  "phases": {
+    "01-archive-gui": {
+      "rc": 1,
+      "seconds": 29.476
+    },
+    "HOST_FIELDS": {
+      "match": true,
+      "rc": 0
+    }
+  },
+  "recipe": "xgw-acceptance-v1",
+  "schema": 1,
+  "started_at_utc": "2026-11-30T18:10:12Z",
+  "status": "FAIL"
+}
