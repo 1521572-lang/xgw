@@ -1,0 +1,29 @@
+{
+  "candidate": "cb3a23785c8312582641643d6c24d79b4a5e7629",
+  "finished_at_utc": "2026-11-30T08:34:03Z",
+  "harness_version": "0.2.2-rc.5",
+  "job_id": "p1-queue-journal-systemd-2026-11-30-cb3a2378",
+  "model": "open-code/deepseek-v4.1-flash",
+  "phases": {
+    "01-journal-invocation": {
+      "rc": 24,
+      "seconds": 13.531
+    },
+    "02-pytest-journal": {
+      "rc": 0,
+      "seconds": 4.349
+    },
+    "03-journal-invocation": {
+      "rc": 24,
+      "seconds": 14.035
+    },
+    "HOST_FIELDS": {
+      "match": true,
+      "rc": 0
+    }
+  },
+  "recipe": "xgw-acceptance-v1",
+  "schema": 1,
+  "started_at_utc": "2026-11-30T08:33:29Z",
+  "status": "FAIL"
+}
