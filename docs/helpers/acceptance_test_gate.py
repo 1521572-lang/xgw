@@ -58,6 +58,23 @@ def read(path: Path, checkout: Path) -> dict:
     return result
 
 
+def read_coverage(path: Path) -> dict[str, tuple[int, int]]:
+    root = ET.parse(path).getroot()
+    if root.tag != "coverage":
+        raise ValueError("coverage_root")
+    counts = {}
+    for metric in ("lines", "branches"):
+        try:
+            covered = int(root.attrib[f"{metric}-covered"])
+            total = int(root.attrib[f"{metric}-valid"])
+        except (KeyError, ValueError) as exc:
+            raise ValueError(f"coverage_{metric}_counters") from exc
+        if not 0 <= covered <= total or total == 0:
+            raise ValueError(f"coverage_{metric}_counters")
+        counts[metric] = covered, total
+    return counts
+
+
 def compare(current: dict, baseline: dict) -> dict:
     known, changed, fresh = [], [], []
     for identity, row in current.items():

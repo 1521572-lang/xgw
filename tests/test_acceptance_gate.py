@@ -58,3 +58,27 @@ def test_empty_or_ambiguous_junit_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="junit_duplicate"):
         gate.read(path, tmp_path)
 
+
+
+@pytest.mark.parametrize("xml, error", [
+    ("<testsuite/>", "coverage_root"),
+    ('<coverage lines-covered="1" lines-valid="2"/>', "coverage_branches_counters"),
+    ('<coverage lines-covered="1" lines-valid="2" branches-covered="0" branches-valid="0"/>',
+     "coverage_branches_counters"),
+    ('<coverage lines-covered="3" lines-valid="2"/>', "coverage_lines_counters"),
+])
+def test_incomplete_coverage_counters_are_rejected(tmp_path, xml, error):
+    path = tmp_path / "coverage.xml"
+    path.write_text(xml, encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        gate.read_coverage(path)
+
+
+def test_coverage_uses_absolute_counts(tmp_path):
+    path = tmp_path / "coverage.xml"
+    path.write_text(
+        '<coverage lines-covered="2" lines-valid="3" branches-covered="0" branches-valid="2"'
+        ' line-rate="0.6667" branch-rate="0"/>',
+        encoding="utf-8",
+    )
+    assert gate.read_coverage(path) == {"lines": (2, 3), "branches": (0, 2)}

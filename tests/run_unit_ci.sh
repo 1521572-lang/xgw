@@ -52,9 +52,8 @@ if [[ -s "$reports/junit.xml" && -s "$reports/coverage.xml" ]]; then
 import sys
 from collections import Counter
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
-from docs.helpers.acceptance_test_gate import read
+from docs.helpers.acceptance_test_gate import read, read_coverage
 
 reports = Path(sys.argv[1])
 cases = read(reports / "junit.xml", Path.cwd())
@@ -66,9 +65,11 @@ for node, case in cases.items():
     if module in required_gui and case["outcome"] == "passed":
         executed_gui[module] += 1
 print("GUI_PASS", dict(sorted(executed_gui.items())))
-summary = ET.parse(reports / "coverage.xml").getroot().attrib
-print(f"LINE_COVERAGE={100 * float(summary['line-rate']):.2f}%")
-print(f"BRANCH_COVERAGE={100 * float(summary['branch-rate']):.2f}%")
+coverage = read_coverage(reports / "coverage.xml")
+for label, metric in (("LINE", "lines"), ("BRANCH", "branches")):
+    covered, total = coverage[metric]
+    print(f"{label}_COVERAGE={100 * covered / total:.2f}%")
+    print(f"{label}_COVERAGE_COUNTS={covered}/{total}")
 if missing := required_gui - executed_gui.keys():
     raise SystemExit("GUI suites without passing tests: " + ", ".join(sorted(missing)))
 PY
