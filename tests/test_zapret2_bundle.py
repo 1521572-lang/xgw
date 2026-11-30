@@ -143,6 +143,45 @@ def test_installer_checks_bundle_before_any_system_changes_even_force(tmp_path):
     assert "повреждён комплект" in box.text()
 
 
+@pytest.mark.parametrize("kind", ["legacy_link", "different_bundle", "parent_file"])
+def test_installer_rejects_bundle_conflict_before_system_changes(tmp_path, monkeypatch, kind):
+    box = Box(tmp_path / "machine")
+    installer = box.installer()
+    installer.source_root = tmp_path / "release"
+    make_bundle(installer.source_root / bundle.RELATIVE)
+    target = box.paths.opt / bundle.RELATIVE
+    target.parent.mkdir(parents=True)
+    if kind == "legacy_link":
+        legacy = tmp_path / "legacy"
+        legacy.mkdir()
+        (legacy / "nfqws2").write_bytes(b"publisher bytes")
+        target.symlink_to(legacy, target_is_directory=True)
+    elif kind == "different_bundle":
+        make_bundle(target)
+        path = target / "bundle.json"
+        manifest = json.loads(path.read_text())
+        manifest["compiler"] = "previous build"
+        path.write_text(json.dumps(manifest))
+    else:
+        target.parent.rmdir()
+        target.parent.write_bytes(b"file")
+    before = box.paths.config_file.read_bytes()
+    monkeypatch.setattr(installer, "facts", lambda: pytest.fail("installer read system facts"))
+
+    assert installer.run(assume_yes=True, force=True) == 1
+
+    assert "конфликт установленного комплекта zapret2" in box.text()
+    assert not box.paths.journal_file.exists()
+    assert box.paths.config_file.read_bytes() == before
+    if kind == "legacy_link":
+        assert target.is_symlink()
+        assert (legacy / "nfqws2").read_bytes() == b"publisher bytes"
+    elif kind == "different_bundle":
+        assert bundle.validate(target)["compiler"] == "previous build"
+    else:
+        assert target.parent.read_bytes() == b"file"
+
+
 def test_installer_copies_bundle_and_preserves_config(tmp_path):
     from xgw.gui.bundle import copy_to_stage
 

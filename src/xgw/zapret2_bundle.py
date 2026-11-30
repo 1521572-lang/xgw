@@ -46,16 +46,27 @@ def validate(directory: Path) -> dict:
     return data
 
 
-def install(source: Path, opt: Path) -> Path:
-    """Новая версия ставится атомарно; существующий отличный комплект не перезаписывается."""
-    manifest = validate(source)
+def check_install_target(opt: Path, manifest: dict) -> Path | None:
+    """Проверить совместимость существующего места установки только чтением."""
     target = opt / RELATIVE
     if opt.is_symlink() or target.parent.is_symlink():
         raise ValueError("zapret2: каталог установки является ссылкой")
+    if any(path.exists() and not path.is_dir() for path in (opt, target.parent)):
+        raise ValueError("zapret2: место установки должно быть каталогом")
     if target.exists() or target.is_symlink():
         if validate(target) != manifest:
             raise ValueError("zapret2: установлен другой комплект этой версии")
         return target
+    return None
+
+
+def install(source: Path, opt: Path) -> Path:
+    """Новая версия ставится атомарно; существующий отличный комплект не перезаписывается."""
+    manifest = validate(source)
+    installed = check_install_target(opt, manifest)
+    if installed is not None:
+        return installed
+    target = opt / RELATIVE
     parent = target.parent
     parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=".stage-", dir=parent))

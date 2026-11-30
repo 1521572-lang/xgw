@@ -616,10 +616,15 @@ class Installer:
         packaged = self.source_root / zapret2_bundle.RELATIVE
         if packaged.exists() or packaged.is_symlink():
             try:
-                zapret2_bundle.validate(packaged)
+                manifest = zapret2_bundle.validate(packaged)
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 self.out(f"Установка не начата: повреждён комплект zapret2 ({exc})")
                 return 1  # --force не обходит целостность и архитектуру
+            try:
+                zapret2_bundle.check_install_target(self.paths.opt, manifest)
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                self.out(f"Установка не начата: конфликт установленного комплекта zapret2 ({exc})")
+                return 1
         try:
             if self._replacing_code():
                 gui_bundle.source_files(self.source_root / "vpn_ui")
