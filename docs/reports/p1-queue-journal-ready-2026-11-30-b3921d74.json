@@ -1,0 +1,29 @@
+{
+  "candidate": "b3921d74aeeb11a0e3b47e67d8ad5c721e20e729",
+  "finished_at_utc": "2026-11-30T08:12:01Z",
+  "harness_version": "0.2.2-rc.5",
+  "job_id": "p1-queue-journal-ready-2026-11-30-b3921d74",
+  "model": "open-code/deepseek-v4.1-flash",
+  "phases": {
+    "01-journal-invocation": {
+      "rc": 1,
+      "seconds": 13.446
+    },
+    "02-pytest-journal": {
+      "rc": 0,
+      "seconds": 3.385
+    },
+    "03-journal-invocation": {
+      "rc": 1,
+      "seconds": 13.572
+    },
+    "HOST_FIELDS": {
+      "match": true,
+      "rc": 0
+    }
+  },
+  "recipe": "xgw-acceptance-v1",
+  "schema": 1,
+  "started_at_utc": "2026-11-30T08:11:29Z",
+  "status": "FAIL"
+}
