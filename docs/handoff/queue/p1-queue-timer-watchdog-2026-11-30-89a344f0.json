@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "p1-queue-timer-watchdog-2026-11-30-89a344f0",
+  "target": "thinkcentre",
+  "mode": "isolated",
+  "recipe": "xgw-acceptance-v1",
+  "candidate": "89a344f036dc122796f7b87510dd8e6d3b15188d",
+  "card": {
+    "commit": "e2b5ebb458fcf6974d5ff63688bc2609d497eb7d",
+    "path": "docs/handoff/P1-THINKCENTRE-QUEUE-TIMER-DIAGNOSTICS-2026-11-30.md",
+    "sha256": "3becb9e6baa2787fdf42b785650f55bf94b41c096f663d7b348201fc5717b8cd"
+  },
+  "bundle": {
+    "commit": "142e1588dbcdcb590768136cf4a7d00216386785",
+    "path": "docs/handoff/artifacts/xgw-acceptance-plan-v1.bundle",
+    "sha256": "2d642f3c809ea7bb8936f1121bc566d8e88f27a7dadade3aeaeaf17671796109"
+  },
+  "timeout_s": 600,
+  "plan": [
+    {
+      "type": "pytest",
+      "group": "watchdog"
+    }
+  ]
+}
