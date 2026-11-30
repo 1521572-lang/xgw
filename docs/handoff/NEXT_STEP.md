@@ -1,6 +1,8 @@
-# Следующий шаг · полный CI и доказательства покрытия на текущем кандидате
+# Следующий шаг · сохранность файлов сборки дистрибутива
 
-DeepSeek проверяет отказ на ошибочных счётчиках, запускает полный unit/Qt-набор в изоляции ThinkCentre и сохраняет JUnit и coverage XML. GitHub-hosted CI ждёт публикации ветки с workflow. [ТЗ ThinkCentre](P0-CI-COVERAGE-EVIDENCE-THINKCENTRE-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+DeepSeek проверяет отказ записи, повтор и параллельную публикацию файлов в одном приватном каталоге ThinkCentre. GitHub-hosted CI ожидает публикации ветки с workflow. [ТЗ ThinkCentre](P1-RELEASE-ARTIFACT-PUBLICATION-THINKCENTRE-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+
+`2026-11-30T121423Z_p0-ci-coverage-evidence` на `2ea62c76` — `PASS`. 3581 тест прошёл, 42 штатных пропуска, четыре Qt-группы и оба XML. Покрытие 85,80% строк и 79,78% ветвей. Десять контрактов прошли, временный юнит снят, поля служб совпали. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/8f0565e57428a72f1a247e231b2d90579ceb4b7e/docs/reports/2026-11-30T121423Z_p0-ci-coverage-evidence.md)
 
 `2026-11-30T113232Z_p0-routing-fib` на `cb3a2378` — `PASS`. Прошли 13 контрактов и пять FIB-сценариев. При равном приоритете предупреждение было в обоих порядках, а маршрут зависел от порядка. Пользовательское пространство имён было недоступно. Проверки прошли через sudo в отдельном пространстве, поля хоста совпали. Физический LAN ждёт авторизованного клиента. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/fb41b5f508f254de9e9b34de4ba6e6d62dcb4d31/docs/reports/2026-11-30T113232Z_p0-routing-fib.md)
 
