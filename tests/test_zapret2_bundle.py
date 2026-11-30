@@ -1,11 +1,13 @@
 import hashlib
 import json
 import platform
+import shutil
 from pathlib import Path
 
 import pytest
 from test_install import Box
 
+from docs.helpers import zapret2_bundle_evidence as evidence
 from xgw import zapret2_bundle as bundle
 from xgw.config import load
 
@@ -69,6 +71,65 @@ def test_external_parent_is_never_used(tmp_path):
     with pytest.raises(ValueError, match="ссылкой"):
         bundle.install(source, tmp_path / "opt")
     assert not list(external.iterdir())
+
+
+def test_read_only_evidence_accepts_legacy_directory_for_comparison(tmp_path):
+    source = make_bundle(tmp_path / "source")
+    legacy = tmp_path / "legacy"
+    shutil.copytree(source, legacy)
+    (legacy / "bundle.json").unlink()
+    publisher = b"publisher fixture"
+    (legacy / "nfqws2").write_bytes(publisher)
+    installed = tmp_path / "installed"
+    installed.symlink_to(legacy, target_is_directory=True)
+
+    result = evidence.compare(installed, source, hashlib.sha256(publisher).hexdigest())
+
+    assert result == {
+        "layout": "LINKED", "installed": "AVAILABLE", "manifest": "ABSENT",
+        "xgw_archive": {
+            "nfqws2": "DIFFERENT", "lua/zapret-lib.lua": "MATCH", "lua/zapret-antidpi.lua": "MATCH",
+        },
+        "publisher_binary": "MATCH",
+    }
+    assert not (legacy / "bundle.json").exists()
+    assert (legacy / "nfqws2").read_bytes() == publisher
+    with pytest.raises(ValueError, match="ссылка"):
+        bundle.validate(installed)
+
+
+def test_read_only_evidence_refuses_linked_files_and_invalid_reference(tmp_path):
+    source = make_bundle(tmp_path / "source")
+    installed = tmp_path / "installed"
+    installed.mkdir()
+    (installed / "nfqws2").symlink_to(source / "nfqws2")
+    publisher = hashlib.sha256((source / "nfqws2").read_bytes()).hexdigest()
+
+    result = evidence.compare(installed, source, publisher)
+
+    assert result["xgw_archive"]["nfqws2"] == "LINKED"
+    assert result["xgw_archive"]["lua/zapret-lib.lua"] == "MISSING"
+    assert result["publisher_binary"] == "UNAVAILABLE"
+    (source / "nfqws2").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="контрольная сумма"):
+        evidence.compare(installed, source, publisher)
+
+
+@pytest.mark.parametrize(("replace", "expected"), [(False, "MATCH"), (True, "DIFFERENT")])
+def test_read_only_evidence_distinguishes_reference_build_from_unknown(tmp_path, replace, expected):
+    source = make_bundle(tmp_path / "source")
+    installed = tmp_path / "installed"
+    shutil.copytree(source, installed)
+    if replace:
+        (installed / "nfqws2").write_bytes(b"unknown build")
+    publisher = hashlib.sha256(b"publisher fixture").hexdigest()
+
+    result = evidence.compare(installed, source, publisher)
+
+    assert result["layout"] == "DIRECT"
+    assert result["manifest"] == "PRESENT"
+    assert result["xgw_archive"]["nfqws2"] == expected
+    assert result["publisher_binary"] == "DIFFERENT"
 
 
 def test_installer_checks_bundle_before_any_system_changes_even_force(tmp_path):
