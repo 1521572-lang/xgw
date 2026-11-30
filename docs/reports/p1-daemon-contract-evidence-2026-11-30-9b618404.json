@@ -1,0 +1,67 @@
+{
+  "candidate": "9b6184045527d72158f52d609498fe96c1405c22",
+  "finished_at_utc": "2026-11-30T07:38:38Z",
+  "harness_version": "0.2.2-rc.5",
+  "job_id": "p1-daemon-contract-evidence-2026-11-30-9b618404",
+  "model": "open-code/deepseek-v4.1-flash",
+  "phases": {
+    "CONTRACTS": {
+      "evidence_complete": true,
+      "rc": 0,
+      "rounds": {
+        "round_1": {
+          "files": {
+            "exit-code": true,
+            "junit.xml": true,
+            "pytest.log": true,
+            "summary.json": true
+          },
+          "present": true,
+          "rc": 0,
+          "summary": {
+            "counts": {
+              "passed": 361,
+              "skipped": 1
+            },
+            "evidence": "junit",
+            "pytest_rc": 0
+          }
+        },
+        "round_2": {
+          "files": {
+            "exit-code": true,
+            "junit.xml": true,
+            "pytest.log": true,
+            "summary.json": true
+          },
+          "present": true,
+          "rc": 0,
+          "summary": {
+            "counts": {
+              "passed": 361,
+              "skipped": 1
+            },
+            "evidence": "junit",
+            "pytest_rc": 0
+          }
+        }
+      },
+      "seconds": 895.358
+    },
+    "HOST_FIELDS": {
+      "match": true,
+      "rc": 0
+    },
+    "JOURNAL_FIXTURE": {
+      "rc": 0,
+      "summary": "INVOCATION_FIXTURE=PASS TWO_ACTIVATIONS=PASS INTERSECTION=PASS UNKNOWN_ID=PASS"
+    },
+    "PREP": {
+      "rc": 0
+    }
+  },
+  "recipe": "daemon-contract-evidence-v1",
+  "schema": 1,
+  "started_at_utc": "2026-11-30T07:23:36Z",
+  "status": "PASS"
+}
