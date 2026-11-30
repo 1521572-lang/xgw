@@ -1,8 +1,8 @@
 # ThinkCentre · проверка полного комплекта после установки XGW
 
-Рабочий `cb3a23785c8312582641643d6c24d79b4a5e7629` установлен, контрольный перезапуск принят. В опубликованном отчёте сверены три файла телеметрии, проверена одна запись старого запуска и восстановление. Это ТЗ подтверждает полный установленный комплект, файлы systemd, состояние уже загруженных юнитов и обновление статуса демона. Оно заменяет прежнюю проверку состава до установки. [Отчёт рабочего окна](https://github.com/1521572-lang/xgw/blob/ed5914ea352ff102cf36c5db2630e26e3d42f6d0/docs/reports/2026-11-30T095518Z_daemon-live-shutdown.md) · [Бандл помощника](https://github.com/1521572-lang/xgw/blob/5a9a4539ffc0bcef57b59c9ad0dbc72300449246/docs/handoff/artifacts/xgw-daemon-post-install-audit.bundle)
+Рабочий `cb3a23785c8312582641643d6c24d79b4a5e7629` установлен, контрольный перезапуск принят. Установщик завершился за 60 с. Контрольный перезапуск занял 2,169 с, штатная остановка по журналу прежней активации — 1,833 с. Шлюз восстановился, PID Xray сохранился. Строка версии осталась `0.2.0`, поэтому ревизию подтверждаем по составу и хэшам файлов. Это ТЗ подтверждает полный установленный комплект, файлы systemd, состояние уже загруженных юнитов и обновление статуса демона. Оно заменяет прежнюю проверку состава до установки. [Отчёт рабочего окна](https://github.com/1521572-lang/xgw/blob/ed5914ea352ff102cf36c5db2630e26e3d42f6d0/docs/reports/2026-11-30T095518Z_daemon-live-shutdown.md) · [Бандл помощника](https://github.com/1521572-lang/xgw/blob/5a9a4539ffc0bcef57b59c9ad0dbc72300449246/docs/handoff/artifacts/xgw-daemon-post-install-audit.bundle)
 
-DeepSeek выполняет проверки в Ubuntu 24.04 LTS на ThinkCentre и запрашивает доступ к терминалу при необходимости. Используй только подготовку временных файлов и команды чтения. Проверка состояния шлюза идёт на уже установленном комплекте, дополнительных перезапусков для неё не требуется.
+DeepSeek самостоятельно выполняет проверки на ThinkCentre с Ubuntu 24.04 LTS и запрашивает доступ, если терминал недоступен. На работающем шлюзе используются только команды чтения, один ограниченный HTTPS-запрос через действующий прокси и временный каталог. Полная установка и контрольный перезапуск уже приняты.
 
 ## Подготовка двух комплектов
 
@@ -85,49 +85,89 @@ timeout 10s systemctl show \
 printf 'MANAGER_RC=%s\n' "$?"
 ~~~
 
-Для файлов ожидается `CANDIDATE` и 627 совпадений, нулевые `missing/extra/drift`. Отдельно сверь `registered_units` для списка установщика. У активных юнитов отметь совпадение источника загруженного файла, отсутствие потребности в перечитывании и наличие локальных drop-in. Укажи результат службы восстановления Xray. Если есть локальные переопределения, их содержимое оставь в приватном каталоге. [Свойства юнитов systemd 255](https://github.com/systemd/systemd/blob/v255/src/core/dbus-unit.c)
+Для файлов ожидаются `state=CANDIDATE`, `expected=627` и `matched_candidate=627` при нулевых `missing/extra/drift`. В `registered_units` ожидаются 10 совпадений по списку установщика и пустые `missing/modified`. Код 0 помощника означает, что сравнение выполнено. Итог `ATTEST` определяется этими полями. Для каждого из четырёх юнитов в `MANAGER` укажи состояние, результат, совпадение пути с установленным файлом, `NeedDaemonReload` и наличие drop-in. Для экземпляра восстановления ожидаемый файл — `xgw-core-recover@.service`, состояние может быть неактивным после успешного завершения. При переопределении или `NeedDaemonReload=yes` зафиксируй расхождение и продолжи остальные проверки. [Свойства юнитов systemd 255](https://github.com/systemd/systemd/blob/v255/src/core/dbus-unit.c)
 
 ## Контроль работающего процесса
 
+Выполни в той же оболочке после подготовки. Команды сохраняют выходы отдельно. Ошибка чтения в одной фазе оставляет результаты остальных доступными. При ограничении доступа сначала запроси доступ к конкретному чтению. Если получить его нельзя, укажи `BLOCKED_ACCESS` для затронутой фазы.
+
 ~~~bash
-env PYTHONPATH="$D/test:$D/test/src" timeout -k 5s 4m /usr/bin/python3 -B -P - <<'PY'
+run_check() {
+    local name=$1 rc=0
+    shift
+    "$@" >"$D/$name.log" 2>"$D/$name.err" || rc=$?
+    printf '%s_RC=%s\n' "$name" "$rc"
+}
+
+runtime_reader="$D/test/docs/helpers/install_code_runtime.py"
+run_check RUNTIME_BEFORE timeout 40s /usr/bin/python3 -I -B "$runtime_reader" runtime
+run_check SETTINGS_BEFORE timeout 15s /usr/bin/python3 -I -B "$runtime_reader" settings
+
+run_check STATUS env PYTHONPATH="$D/test:$D/test/src" \
+    timeout -k 5s 4m /usr/bin/python3 -B -P - <<'PY'
 import json
-import sqlite3
 import time
 from pathlib import Path
 
-from docs.helpers.install_code_live import https, units
-from docs.helpers.install_code_runtime import runtime, settings
+from docs.helpers.install_code_live import units
 
-root = Path("/")
-status = root / "run/xgw/status.json"
+path = Path("/run/xgw/status.json")
+
+def read_status():
+    data = json.loads(path.read_bytes())
+    if not (data["daemon"] is True and data["xray"]["ok"] is True
+            and data["pending_restart"] is False
+            and 0 <= time.time() - data["updated"] <= 180):
+        raise SystemExit("STATUS=FAIL_UNREADY")
+    return data["updated"]
+
+before = read_status()
 units_before = units()
-settings_before = settings(root)
-slot, port = runtime(root, time.time())
-https(port)
-before = json.loads(status.read_bytes())["updated"]
 deadline = time.monotonic() + 180
 while time.monotonic() < deadline:
     time.sleep(5)
-    if json.loads(status.read_bytes())["updated"] > before:
+    if read_status() > before:
         break
 else:
-    raise SystemExit("RUNTIME=BLOCKED_FRESHNESS")
+    raise SystemExit("STATUS=FAIL_NOT_ADVANCING")
 
-new_slot, new_port = runtime(root, time.time())
-assert (new_slot, new_port) == (slot, port)
-assert settings(root) == settings_before
-assert units() == units_before
-https(port)
-with sqlite3.connect("file:/var/lib/xgw/state.db?mode=ro", uri=True, timeout=5) as db:
-    assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
-print(f"RUNTIME=PASS SLOT={slot} STATUS_ADVANCED=YES HOST_FIELDS=MATCH SQLITE=OK")
+if units() != units_before:
+    raise SystemExit("STATUS=FAIL_UNIT_CHANGED")
+print("STATUS=PASS UPDATED_ADVANCED=YES UNIT_FIELDS=MATCH")
 PY
-printf 'RUNTIME_RC=%s\n' "$?"
+
+run_check RUNTIME_AFTER timeout 40s /usr/bin/python3 -I -B "$runtime_reader" runtime
+run_check SETTINGS_AFTER timeout 15s /usr/bin/python3 -I -B "$runtime_reader" settings
+
+run_check HTTPS env PYTHONPATH="$D/test:$D/test/src" \
+    timeout -k 3s 25s /usr/bin/python3 -B -P - <<'PY'
+import tomllib
+from pathlib import Path
+
+from docs.helpers.install_code_live import https
+
+with Path("/etc/xgw/config.toml").open("rb") as config:
+    port = tomllib.load(config).get("xray", {}).get("http_port", 10809)
+if type(port) is not int or not 1 <= port <= 65535:
+    raise SystemExit("HTTPS=FAIL_INVALID_PORT")
+https(port)
+PY
+
+run_check SQLITE timeout -k 3s 25s /usr/bin/python3 -I -B - <<'PY'
+import sqlite3
+from contextlib import closing
+
+with closing(sqlite3.connect("file:/var/lib/xgw/state.db?mode=ro", uri=True, timeout=5)) as db:
+    if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+        raise SystemExit("SQLITE=FAIL_QUICK_CHECK")
+print("SQLITE=PASS QUICK_CHECK=OK")
+PY
 ~~~
 
-Если доступ на чтение настроек или журнала ограничен, зафиксируй отдельный блокер. Для остальных фаз выполни доступные чтения. Из прошлого окна можно повторно прочитать прежний InvocationID только по уже сохранённому приватному значению. Проверить одну строку `complete` у прежнего запуска, записать длительность и число фаз. Если ID недоступен, используй сигнал `OLD_JOURNAL=NOT_RUN`. Первичный замер уже принят предыдущим отчётом.
+Сравни `RUNTIME_BEFORE.log` с `RUNTIME_AFTER.log` и `SETTINGS_BEFORE.log` с `SETTINGS_AFTER.log` только при нулевых кодах соответствующих команд. `RUNTIME=PASS` означает совпадение слота и порта при здоровом состоянии служб. `SETTINGS=PASS` означает совпадение снимков настроек. Публикуй только итог сравнения и имя слота. В `STATUS` зафиксируй обновление времени и сохранение полей служб. В `HTTPS` укажи код ответа, в `SQLITE` — результат `quick_check`. При ненулевом коде смотри отдельный файл `.err` и приводи только обезличенную причину.
+
+Проверка прежнего InvocationID дополнительная. Если он сохранён приватно, сверь одну строку `complete` прежней активации и запиши длительность и число фаз. Если ID недоступен, укажи `OLD_JOURNAL=NOT_RUN`. Первичный замер уже принят предыдущим отчётом.
 
 ## Отчёт
 
-При любом исходе DeepSeek публикует один обезличенный Markdown в `docs/reports/` ветки `docs/thinkcentre-updates` с суффиксом `_daemon-post-install-audit.md`. Укажи SHA карточки, помощника `6d64537c76cde464486fbfbe9e962141d3d125d5`, приложения `cb3a2378`, версии ОС и systemd, итоги `PREP`, `CONTRACTS`, `ATTEST`, `MANAGER`, `RUNTIME` и `OLD_JOURNAL`. В `ATTEST` укажи число совпадений по полному комплекту и управляемым юнитам. Рабочие хэши, PID, ID запусков, адреса и полное содержимое журналов оставь в приватной области.
+При любом исходе DeepSeek публикует один обезличенный Markdown в `docs/reports/` ветки `docs/thinkcentre-updates` с суффиксом `_daemon-post-install-audit.md`. Укажи SHA карточки, помощника `6d64537c76cde464486fbfbe9e962141d3d125d5`, приложения `cb3a2378`, версии ОС и systemd, отдельные итоги `PREP`, `CONTRACTS`, `ATTEST`, `MANAGER`, `STATUS`, `RUNTIME`, `SETTINGS`, `HTTPS`, `SQLITE` и `OLD_JOURNAL`. Основные фазы получают `PASS`, `FAIL`, `BLOCKED` или `NOT_RUN` с причиной. Общий `PASS` требует прохождения всех основных фаз. В `ATTEST` укажи число совпадений по полному комплекту и управляемым юнитам. Рабочие хэши, PID, ID запусков, адреса и полное содержимое журналов оставь в приватной области.
