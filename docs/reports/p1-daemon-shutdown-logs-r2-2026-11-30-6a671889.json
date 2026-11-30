@@ -1,0 +1,84 @@
+{
+  "candidate": "6a67188938475a140d3b5c5474ab58eb2184c380",
+  "finished_at_utc": "2026-11-30T04:04:21Z",
+  "harness_version": "0.2.2-rc.5",
+  "job_id": "p1-daemon-shutdown-logs-r2-2026-11-30-6a671889",
+  "model": "open-code/deepseek-v4.1-flash",
+  "phases": {
+    "CONTRACTS": {
+      "rc": 0,
+      "summary": "354 passed, 1 skipped in 409.77s (0:06:49)"
+    },
+    "HOST_FIELDS": {
+      "match": true,
+      "rc": 0
+    },
+    "JOURNAL_FIXTURE": {
+      "rc": 0,
+      "summary": "LEGACY=PASS HUMAN=PASS JSON=PASS EMPTY=PASS SINCE=PASS"
+    },
+    "LIVE": {
+      "measured": {
+        "CLI_FULL": {
+          "event": "exit",
+          "label": "CLI_FULL",
+          "ok": true,
+          "rc": 0,
+          "records": 0,
+          "seconds": 14.909,
+          "skipped": 0,
+          "stderr_bytes": 0,
+          "stdout_lines": 1,
+          "utf8": true
+        },
+        "CLI_WINDOW": {
+          "event": "exit",
+          "label": "CLI_WINDOW",
+          "ok": true,
+          "rc": 0,
+          "records": 0,
+          "seconds": 2.776,
+          "skipped": 0,
+          "stderr_bytes": 0,
+          "stdout_lines": 1,
+          "utf8": true
+        },
+        "DIRECT_FULL": {
+          "event": "exit",
+          "label": "DIRECT_FULL",
+          "rc": 1,
+          "seconds": 13.352,
+          "stderr_bytes": 0,
+          "stdout_lines": 0,
+          "utf8": true
+        },
+        "DIRECT_WINDOW": {
+          "event": "exit",
+          "label": "DIRECT_WINDOW",
+          "rc": 1,
+          "seconds": 1.154,
+          "stderr_bytes": 0,
+          "stdout_lines": 0,
+          "utf8": true
+        },
+        "UNIT_CONTROL": {
+          "event": "exit",
+          "label": "UNIT_CONTROL",
+          "rc": 0,
+          "seconds": 0.021,
+          "stderr_bytes": 0,
+          "stdout_lines": 1,
+          "utf8": true
+        }
+      },
+      "rc": 0
+    },
+    "PREP": {
+      "rc": 0
+    }
+  },
+  "recipe": "daemon-shutdown-logs-r2-v1",
+  "schema": 1,
+  "started_at_utc": "2026-11-30T03:56:35Z",
+  "status": "PASS"
+}
