@@ -1,0 +1,31 @@
+{
+  "candidate": "f889a08ed66ff1efc5bc39e0f355b8b0b7abf0a7",
+  "finished_at_utc": "2026-11-30T21:50:46Z",
+  "harness_version": "0.2.2-rc.5",
+  "job_id": "p1-queue-archive-gui-counts-2026-11-30-f889a08e",
+  "model": "open-code/deepseek-v4.1-flash",
+  "phases": {
+    "01-archive-gui": {
+      "passed_by_group": {
+        "test_gui_qt": 21,
+        "test_vpn_ui_map_visibility": 1,
+        "test_vpn_ui_sidebar": 12,
+        "test_vpn_ui_window": 3
+      },
+      "rc": 0,
+      "seconds": 39.564
+    },
+    "02-pytest-watchdog": {
+      "rc": 0,
+      "seconds": 2.149
+    },
+    "HOST_FIELDS": {
+      "match": true,
+      "rc": 0
+    }
+  },
+  "recipe": "xgw-acceptance-v1",
+  "schema": 1,
+  "started_at_utc": "2026-11-30T21:50:03Z",
+  "status": "PASS"
+}
