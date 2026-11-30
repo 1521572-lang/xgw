@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "p1-daemon-contract-evidence-2026-11-30-9b618404",
+  "target": "thinkcentre",
+  "mode": "isolated",
+  "recipe": "daemon-contract-evidence-v1",
+  "candidate": "9b6184045527d72158f52d609498fe96c1405c22",
+  "card": {
+    "commit": "205a964432d2c92bed6c95af3e149a2c0309c623",
+    "path": "docs/handoff/P1-DAEMON-CONTRACT-EVIDENCE-2026-11-30.md",
+    "sha256": "ca2f8086fa1ddefb30435a8e4ab8d7bd71ea077f841dac64b2a21ff53ea7cc1c"
+  },
+  "bundle": {
+    "commit": "e81725c40cbaa664b805438c5dea2e028f6e04d2",
+    "path": "docs/handoff/artifacts/xgw-p1-daemon-contract-evidence.bundle",
+    "sha256": "ec5a53f2b49b5ce8d393775a19b52ca6eeb838712141d16afef470e21d77471f"
+  },
+  "timeout_s": 2100
+}
