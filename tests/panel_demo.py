@@ -424,6 +424,39 @@ class DemoDaemon:
 class DemoPanel(Panel):
     demo_phone = True  # «телефон» привязывается сам; с --app-port — настоящее приложение
 
+    def __init__(self, *args, scene: str, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.scene = scene
+        self._refresh_stop = threading.Event()
+        self._refresh_thread: threading.Thread | None = None
+
+    def refresh_status(self) -> None:
+        cfg, _warnings = config.load(self.config_path)
+        excluded = {*cfg.managed.disabled, *cfg.managed.removed}
+        atomic_write_json(
+            self.paths.status_file, snapshot(self.scene, time.time(), excluded), mode=0o644
+        )
+
+    def _keep_fresh(self) -> None:
+        while not self._refresh_stop.wait(2):
+            self.refresh_status()
+
+    def start(self) -> None:
+        self.refresh_status()
+        super().start()
+        self._refresh_stop.clear()
+        self._refresh_thread = threading.Thread(
+            target=self._keep_fresh, name="xgw-demo-status", daemon=True
+        )
+        self._refresh_thread.start()
+
+    def stop(self) -> None:
+        self._refresh_stop.set()
+        if self._refresh_thread is not None:
+            self._refresh_thread.join()
+            self._refresh_thread = None
+        super().stop()
+
     def _selected(self, xray_ok: bool, now: float) -> list[str]:
         return ["proxy-nl-a1a1"] if xray_ok else []
 
@@ -633,16 +666,6 @@ def build(root: Path, port: int, scene: str) -> DemoPanel:
                 "version": "1.14.4", "prerelease": False, "published": "2026-10-22T18:40:00Z"}},
         }, mode=0o644)
 
-    def keep_fresh() -> None:  # как демон: статус переписывается на каждом шаге
-        while True:
-            cfg, _warnings = config.load(config_path)
-            excluded = {*cfg.managed.disabled, *cfg.managed.removed}
-            atomic_write_json(
-                paths.status_file, snapshot(scene, time.time(), excluded), mode=0o644
-            )
-            time.sleep(2)
-
-    threading.Thread(target=keep_fresh, daemon=True).start()
     if scene == "empty":
         DemoCapture.mode_now = "off"
     if scene == "waiting":
@@ -662,13 +685,15 @@ def build(root: Path, port: int, scene: str) -> DemoPanel:
     socket.parent.mkdir(parents=True, exist_ok=True)
     socket.write_text("", encoding="ascii")
     cfg, _warnings = config.load(config_path)
-    panel = DemoPanel(paths, config_path, TOKEN, port=port, root_problem=lambda: None,
+    panel = DemoPanel(paths, config_path, TOKEN, scene=scene, port=port,
+                      root_problem=lambda: None,
                       capture_factory=DemoCapture, runner=fake,
                       which=lambda name: None if scene == "empty" else f"/usr/bin/{name}",
                       spawn=fake.spawn, sys_net=root / "sys-class-net", app_port=0)
     panel.ts_wait = 1.0
     panel.recorder.opener = DemoSniffer  # «Записать трафик»: кадры выдумывает демо
     panel.configure(cfg, DemoDaemon())
+    panel.refresh_status()
     return panel
 
 
@@ -766,14 +791,14 @@ def main() -> None:
         if args.phone_server:
             atomic_write_json(panel.paths.xray_config_file, phone_gateway(args.phone_server))
         panel.start()
-        code = new_login(panel.paths)
-        print(f"Панель: http://127.0.0.1:{panel.port}/?login={code}", flush=True)
-        if args.gui:
-            start_gui(panel.port, Path(root))
-        if args.app_port:
-            app_forwarder(panel, args.app_port)
-            print(f"API приложения для эмулятора: http://10.0.2.2:{args.app_port}", flush=True)
         try:
+            code = new_login(panel.paths)
+            print(f"Панель: http://127.0.0.1:{panel.port}/?login={code}", flush=True)
+            if args.gui:
+                start_gui(panel.port, Path(root))
+            if args.app_port:
+                app_forwarder(panel, args.app_port)
+                print(f"API приложения для эмулятора: http://10.0.2.2:{args.app_port}", flush=True)
             threading.Event().wait()
         except KeyboardInterrupt:
             pass

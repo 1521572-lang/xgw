@@ -1,6 +1,8 @@
-# Следующий шаг · сохранность файлов сборки дистрибутива
+# Следующий шаг · приёмка обновлённого кандидата поставки XGW
 
-DeepSeek проверяет отказ записи, повтор и параллельную публикацию файлов в одном приватном каталоге ThinkCentre. GitHub-hosted CI ожидает публикации ветки с workflow. [ТЗ ThinkCentre](P1-RELEASE-ARTIFACT-PUBLICATION-THINKCENTRE-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+DeepSeek проверяет `0459c706` на ThinkCentre. В одном проходе сверяет историю и дерево, проверяет блокировку публикации разных архивов, собирает Linux-пакет, запускает Qt из распакованного архива и выполняет полный CI. GitHub-hosted CI ожидает публикации ветки с workflow. [ТЗ ThinkCentre](P1-RELEASE-INTEGRATION-REFRESH-THINKCENTRE-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+
+`2026-11-30T125101Z_release-artifact-publication` на `f123ae62` — `PASS`. 26 контрактов, три сборки, включая две параллельные. Итоговые архив и SHA-256 побайтно совпали с эталоном. Оба сценария отказа и повтор прошли, поля служб сохранились. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/073f808ae5c686b92d3569bfb167b24b7d152fe2/docs/reports/2026-11-30T125101Z_release-artifact-publication.md)
 
 `2026-11-30T121423Z_p0-ci-coverage-evidence` на `2ea62c76` — `PASS`. 3581 тест прошёл, 42 штатных пропуска, четыре Qt-группы и оба XML. Покрытие 85,80% строк и 79,78% ветвей. Десять контрактов прошли, временный юнит снят, поля служб совпали. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/8f0565e57428a72f1a247e231b2d90579ceb4b7e/docs/reports/2026-11-30T121423Z_p0-ci-coverage-evidence.md)
 
