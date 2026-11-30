@@ -1,6 +1,8 @@
-# Следующий шаг · повтор журнальной фикстуры через очередь
+# Следующий шаг · диагностика журналов временной службы
 
-Задание `p1-queue-journal-ready-2026-11-30-b3921d74` на `b3921d74` выполняет две системные фикстуры и журнальные контракты через действующий адаптер. Помощник ждёт появления точной записи текущего запуска до остановки временного юнита. [ТЗ ThinkCentre](THINKCENTRE-QUEUE-JOURNAL-READY-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+Автоматический план `p1-queue-journal-systemd-2026-11-30-cb3a2378` на `cb3a2378` читает InvocationID у systemd и повторяет фикстуру дважды. Разные коды фаз показывают недоступный идентификатор, ошибку чтения, отсутствие записи и отсутствие совпадения по ID. [ТЗ ThinkCentre](THINKCENTRE-QUEUE-JOURNAL-SYSTEMD-2026-11-30.md) · [Дорожная карта](../plans/ROADMAP.md)
+
+Задание `p1-queue-journal-ready-2026-11-30-b3921d74` на `b3921d74` завершилось `FAIL`. Обе фикстуры вернули код 1 за 13,4 и 13,6 с. Контракты и контроль штатных служб прошли. Из отчёта нельзя определить, был ли прочитан ID временного юнита. [Отчёт](https://github.com/1521572-lang/xgw/blob/1077736cabcacca614c5d820369010d8a84d65e9/docs/reports/p1-queue-journal-ready-2026-11-30-b3921d74.md) · [JSON результата](https://github.com/1521572-lang/xgw/blob/1077736cabcacca614c5d820369010d8a84d65e9/docs/reports/p1-queue-journal-ready-2026-11-30-b3921d74.json)
 
 На `89a344f0` очередь автоматически запустила оба плана. `p1-queue-plan-watchdog-2026-11-30-89a344f0` — `PASS`. `p1-queue-plan-journal-2026-11-30-89a344f0` — `FAIL` на журнальной фикстуре, контракты прошли. Оба отчёта доставлены, повторные ID пропущены. [Отчёт по журналу](https://github.com/1521572-lang/xgw/blob/3ea9649368138bc50d6b4be0ad0cbc3f32b25239/docs/reports/p1-queue-plan-journal-2026-11-30-89a344f0.md) · [Отчёт watchdog](https://github.com/1521572-lang/xgw/blob/3ea9649368138bc50d6b4be0ad0cbc3f32b25239/docs/reports/p1-queue-plan-watchdog-2026-11-30-89a344f0.md)
 
