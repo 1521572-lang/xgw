@@ -9,7 +9,9 @@ import shlex
 import shutil
 import subprocess
 import tarfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event, current_thread
 
 import pytest
 
@@ -255,3 +257,59 @@ def test_publication_failure_leaves_no_stale_checksum(tmp_path, monkeypatch):
     release.publish_archive(tree, archive)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     assert checksum.read_text(encoding="ascii").split()[0] == digest
+
+
+def test_publication_serializes_distinct_archives(tmp_path, monkeypatch):
+    import fcntl
+
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    for tree in (first, second):
+        tree.mkdir()
+        (tree / "content").write_text(tree.name, encoding="ascii")
+
+    dest = tmp_path / "dist"
+    dest.mkdir()
+    archive = dest / "test.tar.gz"
+    checksum = dest / "test.tar.gz.sha256"
+    first_ready = Event()
+    allow_first = Event()
+    second_checked_lock = Event()
+    replace = Path.replace
+    flock = fcntl.flock
+
+    def pause_first_checksum(source, target):
+        if target == checksum and current_thread().name.startswith("first"):
+            first_ready.set()
+            assert allow_first.wait(15)
+        return replace(source, target)
+
+    def check_second_lock(fd, operation):
+        if operation == fcntl.LOCK_EX and current_thread().name.startswith("second"):
+            try:
+                with pytest.raises(BlockingIOError):
+                    flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                second_checked_lock.set()
+        return flock(fd, operation)
+
+    monkeypatch.setattr(Path, "replace", pause_first_checksum)
+    monkeypatch.setattr(fcntl, "flock", check_second_lock)
+    with (ThreadPoolExecutor(1, thread_name_prefix="first") as pool_a,
+          ThreadPoolExecutor(1, thread_name_prefix="second") as pool_b):
+        a = pool_a.submit(release.publish_archive, first, archive)
+        try:
+            assert first_ready.wait(15)
+            assert archive.is_file() and not checksum.exists()
+            b = pool_b.submit(release.publish_archive, second, archive)
+            assert second_checked_lock.wait(15)
+        finally:
+            allow_first.set()
+        a.result(timeout=15)
+        b.result(timeout=15)
+
+    with tarfile.open(archive) as tar:
+        assert tar.extractfile("xgw/content").read() == b"second"
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert checksum.read_text(encoding="ascii") == f"{digest}  {archive.name}\n"
+    assert sorted(dest.iterdir()) == [archive, checksum]
