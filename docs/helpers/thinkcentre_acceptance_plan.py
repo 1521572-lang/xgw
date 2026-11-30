@@ -41,6 +41,8 @@ def commands(job: dict, python: str) -> list[tuple[str, int, list[str]]]:
             result.append((kind, 90, [python, "-B", "-P", "docs/helpers/shutdown_invocation_acceptance.py"]))
         elif kind == "daemon-contracts" and set(step) == {"type"}:
             result.append((kind, 1565, ["/bin/bash", "tests/run_daemon_contracts.sh", python]))
+        elif kind == "archive-gui" and set(step) == {"type"}:
+            result.append((kind, 360, ["/bin/bash", "tests/run_archive_gui.sh", python]))
         else:
             raise ValueError("unknown_or_invalid_step")
     budget = job.get("timeout_s")
@@ -75,6 +77,8 @@ def run_plan(steps: list, source: Path, output: Path) -> dict:
                         env[key] = os.environ[key]
             elif kind == "daemon-contracts":
                 argv = [*argv, str(evidence / "rounds")]
+            elif kind == "archive-gui":
+                argv = [*argv, str(evidence)]
             else:
                 argv = [*argv, f"--basetemp={state / 'pytest'}", f"--junitxml={evidence / 'junit.xml'}"]
             started = time.monotonic()
