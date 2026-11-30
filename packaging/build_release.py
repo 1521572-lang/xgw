@@ -7,6 +7,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import platform
 import shlex
 import shutil
@@ -200,6 +201,29 @@ def write_archive(tree: Path, archive: Path) -> None:
         tar.add(tree, arcname="xgw", filter=archive_metadata)
 
 
+def publish_archive(tree: Path, archive: Path) -> None:
+    import fcntl
+
+    checksum = archive.with_name(archive.name + ".sha256")
+    with tempfile.TemporaryDirectory(prefix=".xgw-release-", dir=archive.parent) as temp:
+        staged_archive = Path(temp) / archive.name
+        staged_checksum = Path(temp) / checksum.name
+        write_archive(tree, staged_archive)
+        with staged_archive.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        staged_checksum.write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+
+        directory = os.open(archive.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            fcntl.flock(directory, fcntl.LOCK_EX)
+            # Between the replacements, leave no checksum for a different archive.
+            checksum.unlink(missing_ok=True)
+            staged_archive.replace(archive)
+            staged_checksum.replace(checksum)
+        finally:
+            os.close(directory)
+
+
 def build(output: Path) -> Path:
     if platform.system() != "Linux":
         raise SystemExit("Сборка требует Linux и системные библиотеки; см. packaging/README.md")
@@ -211,10 +235,7 @@ def build(output: Path) -> Path:
         compile_bundle(tree, workspace)
         version = tomllib.loads((tree / "pyproject.toml").read_text())["project"]["version"]
         archive = output / f"xgw-{version}-linux-{platform.machine()}-zapret2.tar.gz"
-        write_archive(tree, archive)
-        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        archive.with_suffix(archive.suffix + ".sha256").write_text(
-            digest + "  " + archive.name + "\n")
+        publish_archive(tree, archive)
         return archive
 
 

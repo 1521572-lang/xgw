@@ -199,3 +199,59 @@ def test_symlinked_input_directory_is_rejected(tmp_path):
     (tmp_path / "src").symlink_to(target, target_is_directory=True)
     with pytest.raises(ValueError, match=r"fake\.py"):
         release.source_file(tmp_path, "src/fake.py")
+
+
+def test_publication_preserves_previous_pair_on_archive_failure(tmp_path, monkeypatch):
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    source = tree / "file"
+    source.write_text("first", encoding="ascii")
+    archive = tmp_path / "release.tar.gz"
+    checksum = tmp_path / "release.tar.gz.sha256"
+    release.publish_archive(tree, archive)
+    previous = archive.read_bytes(), checksum.read_bytes()
+    source.write_text("second", encoding="ascii")
+
+    def partial_write(_tree, destination):
+        destination.write_bytes(b"partial")
+        raise OSError("archive interrupted")
+
+    with monkeypatch.context() as patches:
+        patches.setattr(release, "write_archive", partial_write)
+        with pytest.raises(OSError, match="archive interrupted"):
+            release.publish_archive(tree, archive)
+    assert (archive.read_bytes(), checksum.read_bytes()) == previous
+    assert not list(tmp_path.glob(".xgw-release-*"))
+
+    release.publish_archive(tree, archive)
+    assert archive.read_bytes() != previous[0]
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert checksum.read_text(encoding="ascii").split()[0] == digest
+
+
+def test_publication_failure_leaves_no_stale_checksum(tmp_path, monkeypatch):
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    archive = tmp_path / "release.tar.gz"
+    checksum = tmp_path / "release.tar.gz.sha256"
+    release.publish_archive(tree, archive)
+    (tree / "new").write_text("content", encoding="ascii")
+    old = archive.read_bytes()
+    replace = Path.replace
+
+    def fail_checksum_replace(source, target):
+        if target == checksum:
+            raise OSError("checksum replacement failed")
+        return replace(source, target)
+
+    with monkeypatch.context() as patches:
+        patches.setattr(Path, "replace", fail_checksum_replace)
+        with pytest.raises(OSError, match="checksum replacement failed"):
+            release.publish_archive(tree, archive)
+    assert archive.read_bytes() != old
+    assert not checksum.exists()
+    assert not list(tmp_path.glob(".xgw-release-*"))
+
+    release.publish_archive(tree, archive)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert checksum.read_text(encoding="ascii").split()[0] == digest
