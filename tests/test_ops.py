@@ -225,11 +225,36 @@ def test_logs_shutdown_since_limits_journal_query(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out) == {"records": [], "skipped": 0}
 
 
+def test_logs_shutdown_invocation_keeps_unit_filter_and_period(monkeypatch, capsys):
+    invocation_id = "12ab" * 8
+
+    def journal(argv, **_):
+        assert argv[-3:] == ["--since=today", f"_SYSTEMD_INVOCATION_ID={invocation_id}",
+                             "_SYSTEMD_UNIT=xgw.service"]
+        return subprocess.CompletedProcess(argv, 1, "", "")
+
+    monkeypatch.setattr(logs.subprocess, "run", journal)
+    assert main(["logs", "--shutdown", "--json", "--since", "today",
+                 "--invocation-id", invocation_id.upper()]) == 0
+    assert json.loads(capsys.readouterr().out) == {"records": [], "skipped": 0}
+
+
+@pytest.mark.parametrize("invocation_id", ["", "1" * 31, "f" * 33, "g" * 32, "0" * 32])
+def test_logs_shutdown_rejects_invalid_invocation_before_journal_query(monkeypatch, capsys, invocation_id):
+    def unexpected_journal(*_args, **_kwargs):
+        pytest.fail("invalid invocation ID must not query the journal")
+
+    monkeypatch.setattr(logs.subprocess, "run", unexpected_journal)
+    assert main(["logs", "--shutdown", "--invocation-id", invocation_id]) == 2
+    assert "InvocationID" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(("flags", "message"), [
     (["--shutdown", "-f"], "используется"),
     (["--shutdown", "--out", "out"], "используется"),
     (["--json"], "используются"),
     (["--since", "today"], "используются"),
+    (["--invocation-id", "1" * 32], "используются"),
     (["--shutdown", "--since", ""], "непустое начало"),
 ])
 def test_logs_shutdown_rejects_incompatible_modes(capsys, flags, message):

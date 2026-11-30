@@ -15,6 +15,7 @@ import dataclasses
 import ipaddress
 import json
 import os
+import re
 import shutil
 import signal
 import sqlite3
@@ -270,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
     logs_mode.add_argument("--shutdown", action="store_true", help="показать замеры остановки демона")
     logs.add_argument("--json", action="store_true", help="вывести замеры в JSON (с --shutdown)")
     logs.add_argument("--since", help="начало периода в формате journalctl (с --shutdown)")
+    logs.add_argument("--invocation-id", metavar="ID",
+                      help="искать в конкретном запуске xgw.service (с --shutdown)")
     logs.add_argument("--out", default=None, help="куда записать архив (с --export)")
     panel = subparsers.add_parser(
         "panel", parents=[common], help="одноразовая ссылка входа в панель управления"
@@ -336,9 +339,15 @@ def main(argv: list[str] | None = None) -> int:
                 return _fail("--shutdown используется без --follow и --out", 2)
             if args.since is not None and not args.since.strip():
                 return _fail("--since требует непустое начало периода", 2)
-            return logs.show_shutdown(args.lines, as_json=args.json, since=args.since)
-        if args.json or args.since is not None:
-            return _fail("--json и --since используются с --shutdown", 2)
+            invocation_id = args.invocation_id
+            if invocation_id is not None:
+                if not re.fullmatch("[0-9a-fA-F]{32}", invocation_id) or invocation_id == "0" * 32:
+                    return _fail("--invocation-id требует ненулевой InvocationID из 32 шестнадцатеричных цифр", 2)
+                invocation_id = invocation_id.lower()
+            return logs.show_shutdown(args.lines, as_json=args.json, since=args.since,
+                                      invocation_id=invocation_id)
+        if args.json or args.since is not None or args.invocation_id is not None:
+            return _fail("--json, --since и --invocation-id используются с --shutdown", 2)
     paths = Paths.from_env()
     if args.command == "pool" and args.pool_action == "rollback-check":
         return _cmd_pool_rollback_check(Path(args.config or paths.config_file), args.json)

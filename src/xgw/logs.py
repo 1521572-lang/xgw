@@ -61,7 +61,9 @@ def show(lines: int, follow: bool, paths: Paths | None = None) -> int:
         return 0
 
 
-def shutdown_journal_args(lines: int, *, since: str | None = None) -> list[str]:
+def shutdown_journal_args(
+    lines: int, *, since: str | None = None, invocation_id: str | None = None,
+) -> list[str]:
     args = [
         "journalctl", "--no-pager", "--reverse", "--output=json",
         "--output-fields=MESSAGE,__REALTIME_TIMESTAMP", "--case-sensitive=yes",
@@ -69,6 +71,8 @@ def shutdown_journal_args(lines: int, *, since: str | None = None) -> list[str]:
     ]
     if since is not None:
         args.append(f"--since={since}")
+    if invocation_id is not None:
+        args.append(f"_SYSTEMD_INVOCATION_ID={invocation_id}")
     return [*args, "_SYSTEMD_UNIT=xgw.service"]
 
 
@@ -112,12 +116,14 @@ def _shutdown_record(line: str) -> dict:
             "result": outcome, "total_s": total, "phases_s": phases, "failed_phases": failed}
 
 
-def show_shutdown(lines: int, *, as_json: bool = False, since: str | None = None) -> int:
+def show_shutdown(
+    lines: int, *, as_json: bool = False, since: str | None = None, invocation_id: str | None = None,
+) -> int:
     """Show only structured shutdown entries from the XGW unit."""
     try:
         proc = subprocess.run(
-            shutdown_journal_args(lines, since=since), capture_output=True, text=True,
-            encoding="utf-8", check=False, timeout=SHUTDOWN_QUERY_TIMEOUT,
+            shutdown_journal_args(lines, since=since, invocation_id=invocation_id),
+            capture_output=True, text=True, encoding="utf-8", check=False, timeout=SHUTDOWN_QUERY_TIMEOUT,
             env={**os.environ, "LC_ALL": "C"},
         )
     except subprocess.TimeoutExpired:
