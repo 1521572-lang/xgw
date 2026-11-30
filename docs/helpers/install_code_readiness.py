@@ -80,19 +80,22 @@ def readiness(baseline: Path, candidate: Path, root: Path) -> dict:
             drift += 1
         matched_old += current == old.get(path)
         matched_new += current == new.get(path)
-    missing = len(paths - installed)
-    extra = len(installed - paths)
+    exact_old = installed == old.keys() and matched_old == len(old)
+    exact_new = installed == new.keys() and matched_new == len(new)
+    expected = old.keys() if exact_old else new.keys() if exact_new else paths
+    missing = len(expected - installed)
+    extra = len(installed - expected)
     if interrupted:
         state = "INTERRUPTED"
+    elif exact_old:
+        state = "BASELINE"
+    elif exact_new:
+        state = "CANDIDATE"
     elif missing or extra or drift:
         state = "DRIFT"
-    elif matched_old == len(old):
-        state = "BASELINE"
-    elif matched_new == len(new):
-        state = "CANDIDATE"
     else:
         state = "MIXED"
-    return {"state": state, "code_only": code_only, "expected": len(paths),
+    return {"state": state, "code_only": code_only, "expected": len(expected),
             "changed": len(changed), "missing": missing, "extra": extra, "drift": drift,
             "matched_baseline": matched_old, "matched_candidate": matched_new}
 

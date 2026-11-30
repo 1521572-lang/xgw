@@ -51,3 +51,45 @@ def test_readiness_distinguishes_complete_mixed_and_interrupted_prefixes(tmp_pat
 
     _write(new, "packaging/xgw.service", "changed")
     assert check.readiness(old, new, root)["code_only"] is False
+
+
+def test_readiness_accepts_exact_layouts_with_added_and_removed_files(tmp_path):
+    old, new, root = (tmp_path / name for name in ("old", "new", "installed"))
+    common = {
+        "src/xgw/daemon.py": "same",
+        "vpn_ui/qt.py": "same",
+        "packaging/xgw.service": "same",
+        "config.example.toml": "same",
+    }
+    for tree in (old, new):
+        for key, value in common.items():
+            _write(tree, key, value)
+    _write(old, "src/xgw/obsolete.py", "obsolete")
+    _write(new, "src/xgw/reader.py", "new")
+    _write(new, "packaging/xgw-core-recover@.service", "new")
+    for key, value in common.items():
+        installed = key
+        for source, dest in check.LAYOUT:
+            if Path(key).is_relative_to(source):
+                installed = dest / Path(key).relative_to(source)
+                break
+        if key == "config.example.toml":
+            installed = check.EXAMPLE
+        _write(root, installed, value)
+
+    obsolete = check.PACKAGE / "obsolete.py"
+    _write(root, obsolete, "obsolete")
+    exact_old = check.readiness(old, new, root)
+    assert (exact_old["state"], exact_old["expected"], exact_old["missing"]) == ("BASELINE", 5, 0)
+    assert exact_old["extra"] == 0 and not exact_old["code_only"]
+
+    (root / obsolete).unlink()
+    _write(root, check.PACKAGE / "reader.py", "new")
+    assert check.readiness(old, new, root)["state"] == "DRIFT"
+    _write(root, "opt/xgw/packaging/xgw-core-recover@.service", "new")
+    exact_new = check.readiness(old, new, root)
+    assert (exact_new["state"], exact_new["expected"], exact_new["missing"]) == ("CANDIDATE", 6, 0)
+    assert exact_new["extra"] == 0 and not exact_new["code_only"]
+
+    _write(root, obsolete, "obsolete")
+    assert check.readiness(old, new, root)["state"] == "MIXED"
