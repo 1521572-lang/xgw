@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "p1-queue-journal-ready-2026-11-30-b3921d74",
+  "target": "thinkcentre",
+  "mode": "isolated",
+  "recipe": "xgw-acceptance-v1",
+  "candidate": "b3921d74aeeb11a0e3b47e67d8ad5c721e20e729",
+  "card": {
+    "commit": "d866e5165fe15179b36ec0b6a5ee8cb011b2e39d",
+    "path": "docs/handoff/THINKCENTRE-QUEUE-JOURNAL-READY-2026-11-30.md",
+    "sha256": "febd4b7498a1e2378de4593d2159aab73e34e2a61af35dabd92ee9ef136502f1"
+  },
+  "bundle": {
+    "commit": "f5270cd067c09bb885ce616b52e2f7d594bd27a7",
+    "path": "docs/handoff/artifacts/xgw-queue-journal-ready.bundle",
+    "sha256": "cca95abf48371ac012f8055640300cfb36e77b9ff4a79f31ea8969b88a2aecd7"
+  },
+  "timeout_s": 600,
+  "plan": [
+    {
+      "type": "journal-invocation"
+    },
+    {
+      "type": "pytest",
+      "group": "journal"
+    },
+    {
+      "type": "journal-invocation"
+    }
+  ]
+}
