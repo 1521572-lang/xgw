@@ -1,0 +1,21 @@
+{
+  "candidate": "89a344f036dc122796f7b87510dd8e6d3b15188d",
+  "finished_at_utc": "2026-11-30T07:55:14Z",
+  "harness_version": "0.2.2-rc.5",
+  "job_id": "p1-queue-plan-watchdog-2026-11-30-89a344f0",
+  "model": "open-code/deepseek-v4.1-flash",
+  "phases": {
+    "01-pytest-watchdog": {
+      "rc": 0,
+      "seconds": 2.11
+    },
+    "HOST_FIELDS": {
+      "match": true,
+      "rc": 0
+    }
+  },
+  "recipe": "xgw-acceptance-v1",
+  "schema": 1,
+  "started_at_utc": "2026-11-30T07:55:10Z",
+  "status": "PASS"
+}
