@@ -24,7 +24,13 @@ if ! command -v cc >/dev/null || ! command -v make >/dev/null ||
 fi
 
 mkdir "$TMPDIR/unpacked"
-archive=$(/usr/bin/python3 -I -B packaging/build_release.py --output "$TMPDIR/dist")
+/usr/bin/python3 -I -B packaging/build_release.py --output "$TMPDIR/dist"
+archives=("$TMPDIR/dist/"*.tar.gz)
+if (( ${#archives[@]} != 1 )) || [[ ! -f ${archives[0]} ]]; then
+    echo 'ARCHIVE_GUI_ARTIFACT=EXPECTED_ONE_ARCHIVE' >&2
+    exit 2
+fi
+archive=${archives[0]}
 (
     cd "$TMPDIR/dist"
     digest_file=$(basename -- "$archive").sha256
