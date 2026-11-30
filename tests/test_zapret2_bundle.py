@@ -2,7 +2,9 @@ import hashlib
 import json
 import platform
 import shutil
+import stat
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_install import Box
@@ -141,6 +143,31 @@ def test_installer_checks_bundle_before_any_system_changes_even_force(tmp_path):
     assert installer.run(assume_yes=True, force=True) == 1
     assert not box.paths.journal_file.exists()
     assert "повреждён комплект" in box.text()
+
+
+@pytest.mark.parametrize("name", ["bundle.json", "nfqws2", "extra"])
+def test_install_rejects_nonregular_entries_before_system_changes(tmp_path, monkeypatch, name):
+    box = Box(tmp_path / "machine")
+    installer = box.installer()
+    installer.source_root = tmp_path / "release"
+    source = make_bundle(installer.source_root / bundle.RELATIVE)
+    entry = source / name
+    if name == "extra":
+        entry.write_text("fixture")
+
+    lstat = Path.lstat
+
+    def entry_lstat(path):
+        if path == entry:
+            return SimpleNamespace(st_mode=stat.S_IFSOCK)
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", entry_lstat)
+    monkeypatch.setattr(installer, "facts", lambda: pytest.fail("installer read system facts"))
+
+    assert installer.run(assume_yes=True, force=True) == 1
+    assert "повреждён комплект zapret2" in box.text()
+    assert not box.paths.journal_file.exists()
 
 
 @pytest.mark.parametrize("kind", ["legacy_link", "different_bundle", "parent_file"])

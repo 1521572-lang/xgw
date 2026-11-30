@@ -7,6 +7,7 @@ import json
 import os
 import platform
 import shutil
+import stat
 import tempfile
 from pathlib import Path, PurePosixPath
 
@@ -18,9 +19,18 @@ RUNTIME_PACKAGES = ("liblua5.4-0", "libnetfilter-queue1", "libnfnetlink0", "libm
 
 def validate(directory: Path) -> dict:
     """Манифест проверяет целостность комплекта; доверие к издателю — доверие дистрибутиву."""
-    if directory.is_symlink() or (directory / "bundle.json").is_symlink():
+    root_mode = directory.lstat().st_mode
+    if stat.S_ISLNK(root_mode):
         raise ValueError("zapret2: ссылка вместо комплекта")
-    data = json.loads((directory / "bundle.json").read_text(encoding="utf-8"))
+    if not stat.S_ISDIR(root_mode):
+        raise ValueError("zapret2: комплект должен быть каталогом")
+    manifest = directory / "bundle.json"
+    manifest_mode = manifest.lstat().st_mode
+    if stat.S_ISLNK(manifest_mode):
+        raise ValueError("zapret2: ссылка вместо манифеста")
+    if not stat.S_ISREG(manifest_mode):
+        raise ValueError("zapret2: манифест должен быть обычным файлом")
+    data = json.loads(manifest.read_text(encoding="utf-8"))
     if (not isinstance(data, dict) or data.get("version") != VERSION or data.get("commit") != COMMIT
             or data.get("machine") != platform.machine()
             or data.get("system") != "Linux"):
@@ -31,10 +41,15 @@ def validate(directory: Path) -> dict:
         raise ValueError("zapret2: неполный комплект")
     actual = set()
     for path in directory.rglob("*"):
-        if path.is_symlink():
+        if path == manifest:
+            continue
+        mode = path.lstat().st_mode
+        if stat.S_ISLNK(mode):
             raise ValueError("zapret2: ссылки в комплекте запрещены")
-        if path.is_file() and path != directory / "bundle.json":
+        if stat.S_ISREG(mode):
             actual.add(path.relative_to(directory).as_posix())
+        elif not stat.S_ISDIR(mode):
+            raise ValueError("zapret2: в комплекте допустимы только обычные файлы и каталоги")
     if actual != set(files):
         raise ValueError("zapret2: состав комплекта изменён")
     for name, digest in files.items():
