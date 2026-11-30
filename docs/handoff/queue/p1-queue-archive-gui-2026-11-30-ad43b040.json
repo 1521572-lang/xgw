@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "p1-queue-archive-gui-2026-11-30-ad43b040",
+  "target": "thinkcentre",
+  "mode": "isolated",
+  "recipe": "xgw-acceptance-v1",
+  "candidate": "ad43b040caf27f54b57a68ce8034c7f809a29c36",
+  "card": {
+    "commit": "530f3232254b28d34d863226ae11b4612dc86f55",
+    "path": "docs/handoff/P1-THINKCENTRE-QUEUE-ARCHIVE-GUI-ACCEPTANCE-2026-11-30.md",
+    "sha256": "3d589b3fd99b61c1cbe2703e9ce93ef2b1846fec34a6bc219438098ced4627a5"
+  },
+  "bundle": {
+    "commit": "2d6d6cbee18009f20cb4c87100446226038348f3",
+    "path": "docs/handoff/artifacts/xgw-queue-archive-gui-dispatch.bundle",
+    "sha256": "64435e00ceecf7712ea15411bb23bbd5dda88a3100c8c488f227044764a00a0c"
+  },
+  "timeout_s": 600,
+  "plan": [
+    {
+      "type": "archive-gui"
+    }
+  ]
+}
