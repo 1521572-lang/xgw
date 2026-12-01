@@ -7059,13 +7059,13 @@ class Daemon:
             if item.key != current.key and self.main_cooldown.get(item.key, 0.0) <= wall
             and not self._youtube_bad(item.key)
         ]
-        rival = speed.best(pool)
         by_delay = record.get("basis") != "speed"
         held = wall - float(record.get("since") or 0)
-        if (
-            rival is not None and speed.faster(rival, current, self.cfg.speed.gain_pct)
-            and (by_delay or held >= self.cfg.speed.hold_minutes * 60.0)
-        ):
+        rival = speed.faster_replacement(
+            pool, current, gain_pct=self.cfg.speed.gain_pct, held_s=held,
+            hold_s=self.cfg.speed.hold_minutes * 60.0, provisional=by_delay,
+        )
+        if rival is not None:
             if rival.spare:
                 self._promote(view, observatory, rival, current)
                 return

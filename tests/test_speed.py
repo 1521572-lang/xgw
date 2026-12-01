@@ -245,6 +245,34 @@ def test_faster_needs_the_gain():
     assert not speed.faster(_candidate("b", 50), main, 0)  # равная скорость — не повод
 
 
+@pytest.mark.parametrize(("provisional", "elapsed", "mbps", "replace"), [
+    (False, 59.5, 65, False),
+    (False, 60.0, 65, True),
+    (True, 0.0, 65, True),
+    (False, 60.0, 64, False),
+    (True, 60.0, None, False),
+])
+def test_faster_replacement_respects_gain_and_hold(provisional, elapsed, mbps, replace):
+    current = _candidate("current", 50)
+    rival = _candidate("rival", mbps, delay=1)
+    assert speed.faster_replacement(
+        [rival], current, gain_pct=30, held_s=elapsed, hold_s=60.0, provisional=provisional,
+    ) == (rival if replace else None)
+
+
+def test_faster_replacement_evaluates_only_the_highest_ranked_candidate():
+    current = speed.Candidate("current", "current", mbps=50, score=100)
+    first = speed.Candidate("first", "first", mbps=80, score=110)
+    faster_without_score = _candidate("faster", 100)
+    settings = {"gain_pct": 30, "held_s": 60.0, "hold_s": 60.0, "provisional": False}
+
+    assert speed.faster_replacement([faster_without_score], current, **settings) == (
+        faster_without_score
+    )
+    assert speed.faster_replacement([first, faster_without_score], current, **settings) is None
+    assert speed.faster_replacement([], current, **settings) is None
+
+
 def test_texts():
     assert speed.mbps_text(85.4) == "85 Мбит/с"
     assert speed.mbps_text(8.46) == "8,5 Мбит/с"

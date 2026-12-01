@@ -202,6 +202,25 @@ def faster(rival: Candidate, main: Candidate, gain_pct: int) -> bool:
     return rival.mbps >= main.mbps * (1.0 + gain_pct / 100.0) and rival.mbps > main.mbps
 
 
+def faster_replacement(
+    candidates: list[Candidate],
+    current: Candidate,
+    *,
+    gain_pct: int,
+    held_s: float,
+    hold_s: float,
+    provisional: bool,
+) -> Candidate | None:
+    """Выбрать замену основному по порогу выигрыша и времени удержания."""
+    rival = best(candidates)
+    if (
+        rival is not None and faster(rival, current, gain_pct)
+        and (provisional or held_s >= hold_s)
+    ):
+        return rival
+    return None
+
+
 def mbps_text(value: float) -> str:
     """85 Мбит/с; 8,5 Мбит/с — ниже 10 с одним знаком после запятой."""
     if 0 < value < 0.1:
