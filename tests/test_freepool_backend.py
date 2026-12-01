@@ -62,6 +62,7 @@ def test_manifest_is_checked_field_by_field(tmp_path):
     for change in ({"index": 64}, {"peer": "10.1.1.1"}, {"peer": "vpn.example"},
                    {"port": 70000}, {"host": "bad host"}, {"host": "-x.example"},
                    {"host": "x"}, {"user": 'vpn"'}, {"password": "a b"}, {"password": ""},
+                   {"password": None}, {"user": 123}, {"password": "a\nnoauth"},
                    {"socks_pass": "short"}, {"socks_pass": "s" * 20 + " ;rm"},
                    {"xray_bin": "xray"}, {"sstpc_bin": "/usr/../bin/sh"}, {"lan": ["nope"]},
                    {"gen": "fedcba9876"}):
@@ -80,7 +81,7 @@ def test_sstpc_and_pppd_get_only_what_the_tunnel_needs(tmp_path):
     HTTP (SNI не посылается: без --tls-ext), без --cert-warn и без маршрута к серверу (его
     ставит агент), права — xgw-vpn после подключения; ключи pppd — файлом (у sstpc под них
     массив на 20 мест): интерфейс fpt0, без маршрута по умолчанию, DNS сервера и IPv6."""
-    manifest = _manifest(tmp_path)
+    manifest = _manifest(tmp_path, user="Example.User-1", password="Example.Secret_2")
     options = tmp_path / "ppp.options"
     argv = agenting.sstpc_argv(manifest, options)
     assert argv[0] == "/usr/sbin/sstpc"
@@ -97,14 +98,15 @@ def test_sstpc_and_pppd_get_only_what_the_tunnel_needs(tmp_path):
              "--proxy", "--user", "--uuid", "--save-server-route", "--tls-ext", "--version",
              "--crl-file", "--crl-path", "--log-level", "--log-stderr"}
     assert {item for item in argv if item.startswith("--")} <= known
-    assert (value("--user"), value("--password")) == ("vpn", "vpn")
+    assert {"--user", "--password", manifest.user, manifest.password}.isdisjoint(argv)
     assert (value("--priv-user"), value("--priv-group")) == ("xgw-vpn", "xgw-vpn")
     for forbidden in ("--cert-warn", "--tls-ext", "--save-server-route", "--priv-dir",
                       "--nolaunchpppd"):
         assert forbidden not in argv
     server = argv.index(f"{PEER}:443")
     assert argv[server + 1:] == ["file", str(options)]
-    lines = agenting.ppp_options().splitlines()
+    lines = agenting.ppp_options(manifest).splitlines()
+    assert lines.count('user "Example.User-1"') == lines.count('password "Example.Secret_2"') == 1
     for line in ("ifname fpt0", "nodetach", "logfd 2", "noauth", "noipdefault",
                  "nodefaultroute", "noipv6", "require-mschap-v2", "refuse-pap", "refuse-eap"):
         assert line in lines, line
@@ -440,8 +442,9 @@ def test_agent_guards_first_and_routes_only_while_the_tunnel_is_up(tmp_path, mon
     assert set(agent.state["selftest"]["results"]) == {
         "socks_to_peer", "socks_to_internet", "vpn_to_peer", "vpn_to_host", "vpn_to_internet"}
     options = tmp_path / "tmp" / "xgw-vpn" / "ppp.options"
-    assert options.read_text(encoding="utf-8") == agenting.ppp_options()
-    assert oct(options.stat().st_mode & 0o777) == "0o640" and ("ppp.options", 0, 0) in chowned
+    assert options.read_text(encoding="utf-8") == agenting.ppp_options(agent.manifest)
+    assert options.stat().st_mode & 0o777 == 0o600
+    assert options.parent.stat().st_mode & 0o777 == 0o700
     assert not (tmp_path / "tmp" / "xgw-socks").exists()
 
     runner.address, runner.gateway = TUNNEL, GATEWAY
@@ -468,6 +471,7 @@ def test_agent_guards_first_and_routes_only_while_the_tunnel_is_up(tmp_path, mon
     agent.stop.set()
     agent.thread.join(5)
     assert result == [0] and agent.state["phase"] == "stopped"
+    assert not options.parent.exists()
     saved = json.loads(agenting.state_path(agent.paths, GEN).read_text(encoding="utf-8"))
     assert saved["phase"] == "stopped" and saved["tun"]["tx_packets"] == 9
     assert saved["refused_after_up"] == dict.fromkeys(agenting.COUNTERS, 0)
@@ -558,8 +562,38 @@ def test_client_refusal_ends_the_generation(tmp_path, monkeypatch, lines, code):
                              spawn=_Spawn(client_lines=lines, client_exits=True))
     assert agent.run() == 3
     assert (agent.state["phase"], agent.state["reason"]) == ("failed", code)
+    assert not (agent.tmp / "xgw-vpn").exists()
     journal = agent.out.getvalue()
     assert "охрана проверена: socks_to_peer ENETUNREACH" in journal and PEER not in journal
+
+
+def test_ppp_options_retry_after_write_error(tmp_path, monkeypatch):
+    agent, _ = _agent(tmp_path, monkeypatch)
+    manifest = _manifest(tmp_path, password="synthetic-retry-secret")
+
+    def fail_write(*args, **kwargs):
+        raise OSError("no space")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(agenting, "atomic_write_text", fail_write)
+        with pytest.raises(OSError, match="no space"), agent._ppp_file(manifest):
+            pytest.fail("options file was yielded after write failure")
+    with agent._ppp_file(manifest) as options:
+        assert options.stat().st_mode & 0o777 == 0o600
+        assert manifest.password in options.read_text()
+    assert not options.parent.exists()
+
+
+def test_existing_ppp_directory_is_left_alone(tmp_path, monkeypatch):
+    agent, _ = _agent(tmp_path, monkeypatch)
+    foreign = tmp_path / "other"
+    foreign.mkdir()
+    marker = foreign / "ppp.options"
+    marker.write_text("unchanged")
+    (agent.tmp / "xgw-vpn").symlink_to(foreign, target_is_directory=True)
+    with pytest.raises(FileExistsError), agent._ppp_file(_manifest(tmp_path)):
+        pytest.fail("used an existing directory")
+    assert marker.read_text() == "unchanged"
 
 
 def test_tunnel_that_never_comes_up_times_out_with_the_ppp_reason(tmp_path, monkeypatch):

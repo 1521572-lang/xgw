@@ -184,10 +184,11 @@ DeviceAllow /dev/ppp, /dev/ptmx, char-pts):
   1. охрана: к адресу и порту сервера — только root (TCP-сокет sstpc создан до сброса прав),
      xgw-vpn — никуда; SOCKS — только в fpt0; отбитое — refused_vpn, refused_socks, …
   2. veth, маршрут /32 к серверу; самопроверка (SOCKS и xgw-vpn — к серверу, хосту, наружу);
-  3. sstpc --log-stderr --log-level 2 --ca-path /etc/ssl/certs --host <имя> --user vpn
-     --password vpn --priv-user xgw-vpn --priv-group xgw-vpn --ipparam <gen> <адрес>:<порт>
+  3. sstpc --log-stderr --log-level 2 --ca-path /etc/ssl/certs --host <имя>
+     --priv-user xgw-vpn --priv-group xgw-vpn --ipparam <gen> <адрес>:<порт>
      file /tmp/xgw-vpn/ppp.options — SNI нет (без --tls-ext), цепочка сертификата — по
-     системным, pppd: ifname fpt0, nodetach, logfd 2, noauth, noipdefault, nodefaultroute,
+     системным. pppd читает user и password из этого файла (0600, каталог 0700),
+     ключи MPPE получает sstpc через sstp-pppd-plugin.so. Параметры pppd: ifname fpt0, nodetach, logfd 2, noauth, noipdefault, nodefaultroute,
      noipv6, require-mschap-v2 (прочая проверка подлинности — refuse-*), без сжатия, эхо LCP
      10 с × 3;
   4. адрес на fpt0 — туннель поднят: маршрут по умолчанию в fpt0, проверка изнутри (DNS —

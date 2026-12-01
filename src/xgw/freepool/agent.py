@@ -66,13 +66,14 @@ import sys
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 from .. import masking
 from ..net import cmd
-from ..paths import Paths, atomic_write_json
+from ..paths import Paths, atomic_write_json, atomic_write_text
 
 GEN_RE = re.compile(r"[0-9a-f]{10}")
 INDEX_MIN, INDEX_MAX = 1, 63
@@ -103,7 +104,7 @@ PUBLIC_DNS = ("1.1.1.1", "8.8.8.8")  # после DNS шлюза туннеля;
 # файлом, а не командной строкой — у sstpc под аргументы pppd массив на 20 мест без проверки
 # границ (исходник sstp-pppd.c 1.0.20), а 11 из них он занимает сам. noresolvconf нет в 2.4.9
 # — не нужен: resolv.conf pppd пишет только с usepeerdns. pppd — от root (CAP_NET_ADMIN для
-# интерфейса), sstpc сам передаёт ему user, файл пароля и свой модуль sstp-pppd-plugin.so.
+# интерфейса). Вход читает pppd из файла, ключи для привязки SSTP передаёт sstp-pppd-plugin.so.
 PPP_OPTIONS = (
     f"ifname {TUN}",
     "nodetach",
@@ -262,8 +263,8 @@ def load_manifest(path: Path, gen: str) -> Manifest:
     try:
         manifest = Manifest(
             gen=str(data["gen"]), index=int(data["index"]), peer=str(data["peer"]),
-            port=int(data["port"]), host=str(data["host"]), user=str(data["user"]),
-            password=str(data["password"]), socks_pass=str(data["socks_pass"]),
+            port=int(data["port"]), host=str(data["host"]), user=data["user"],
+            password=data["password"], socks_pass=str(data["socks_pass"]),
             lan=tuple(str(item) for item in data.get("lan") or ()),
             xray_bin=str(data["xray_bin"]), sstpc_bin=str(data["sstpc_bin"]),
         )
@@ -282,7 +283,8 @@ def load_manifest(path: Path, gen: str) -> Manifest:
         problems.append("порт сервера")
     if not _DNS_NAME.fullmatch(manifest.host):
         problems.append("имя сервера")
-    if not _ACCOUNT.fullmatch(manifest.user) or not _ACCOUNT.fullmatch(manifest.password):
+    if not all(isinstance(value, str) and _ACCOUNT.fullmatch(value)
+               for value in (manifest.user, manifest.password)):
         problems.append("вход SSTP")
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", manifest.socks_pass):
         problems.append("пароль SOCKS")
@@ -353,9 +355,10 @@ def guard_rules(manifest: Manifest, vpn_uid: int, socks_uid: int) -> str:
     )) + "\n"
 
 
-def ppp_options() -> str:
+def ppp_options(manifest: Manifest) -> str:
     """Файл ключей pppd (`file …` в командной строке sstpc)."""
-    return "\n".join(PPP_OPTIONS) + "\n"
+    account = (f'user "{manifest.user}"', f'password "{manifest.password}"')
+    return "\n".join((*PPP_OPTIONS, *account)) + "\n"
 
 
 def sstpc_argv(manifest: Manifest, options: Path) -> list[str]:
@@ -365,11 +368,10 @@ def sstpc_argv(manifest: Manifest, options: Path) -> list[str]:
     1.0.18 и 1.0.20 (Ubuntu 24.04 ставит 1.0.19 между ними): каталог сертификатов — --ca-path;
     --ca-dir там нет, и sstpc завершался при разборе строки, не подключаясь (отчёт М2в.1: 18
     отказов «Invalid command line option»). Ключи --log-* снимает со строки sstp-log.c раньше
-    getopt_long; --user sstpc передаёт pppd как `user`, пароль — временным файлом."""
+    getopt_long. Без пары --user/--password sstpc подключает модуль pppd для ключей MPPE."""
     return [
         manifest.sstpc_bin, "--log-stderr", "--log-level", "2",
         "--ca-path", CA_DIR, "--host", manifest.host,
-        "--user", manifest.user, "--password", manifest.password,
         "--priv-user", VPN_USER, "--priv-group", VPN_USER, "--ipparam", manifest.gen,
         f"{manifest.peer}:{manifest.port}", "file", str(options),
     ]
@@ -841,11 +843,18 @@ class Agent:
             os.chown(path, 0, gid)
             path.chmod(0o640)
 
-    def _files(self) -> Path:
-        """Файл ключей pppd: pppd — root, читать его больше некому (каталог root:root)."""
-        vpn_dir = self.tmp / Path(VPN_DIR).name
-        self._write_dir(vpn_dir, 0, {"ppp.options": ppp_options()})
-        return vpn_dir / "ppp.options"
+    @contextmanager
+    def _ppp_file(self, manifest: Manifest) -> Iterator[Path]:
+        """Файл входа в PrivateTmp поколения. Создатель каталога и файла — агент (root)."""
+        directory = self.tmp / Path(VPN_DIR).name
+        directory.mkdir(mode=0o700)
+        path = directory / "ppp.options"
+        try:
+            atomic_write_text(path, ppp_options(manifest), mode=0o600)
+            yield path
+        finally:
+            path.unlink(missing_ok=True)
+            directory.rmdir()
 
     def _inner_check(self, manifest: Manifest, gateways: list[str]
                      ) -> tuple[list[tuple[str, str]], dict]:
@@ -1073,13 +1082,13 @@ class Agent:
             self._write(phase="guarded")
             self._veth(manifest)
             self._selftest(manifest, ids)
-            options = self._files()
-            self.refused_base = self._counters()
-            proc = self._start("vpn", sstpc_argv(manifest, options), (0, 0))
-            self.reader = threading.Thread(target=self._read_client, args=(proc,), daemon=True)
-            self.reader.start()
-            self._write(phase="connecting")
-            self._watch(manifest)
+            with self._ppp_file(manifest) as options:
+                self.refused_base = self._counters()
+                proc = self._start("vpn", sstpc_argv(manifest, options), (0, 0))
+                self.reader = threading.Thread(target=self._read_client, args=(proc,), daemon=True)
+                self.reader.start()
+                self._write(phase="connecting")
+                self._watch(manifest)
             self._write(phase="stopped")
             return 0
         except AgentError as exc:

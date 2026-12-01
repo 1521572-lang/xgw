@@ -1,8 +1,10 @@
-# Следующий шаг · подтверждение интервала таймера очереди
+# Следующий шаг · P2 · учётные данные SSTP
 
-DeepSeek сверяет действующий интервал и источник запуска контрольной пробы по systemd. [ТЗ уточнения](P1-THINKCENTRE-QUEUE-TIMER-EVIDENCE-2026-11-30.md)
+Исполнитель приёмки на ThinkCentre проверяет целиком передачу входа FreePool от манифеста до установленных sstpc и pppd. Кандидат и команды закреплены в карточке. После прогона разработчик сверяет SHA и обновляет STATUS-INDEX по опубликованному отчёту. [ТЗ](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/P2-FREEPOOL-SSTP-CREDENTIALS-THINKCENTRE-2026-12-01.md)
 
-`p1-queue-timer-watchdog-2026-11-30-89a344f0` на `89a344f0` — `PASS`. Watchdog прошёл за 1,462 с, поля шлюза совпали, пара опубликована. Markdown указывает 5 минут, фактические 10 минут и два последовательных тика ещё предстоит подтвердить. [Отчёт очереди](https://github.com/1521572-lang/xgw/blob/64c7e2340ea80ed7fb4533f8438de25cf9a85099/docs/reports/p1-queue-timer-watchdog-2026-11-30-89a344f0.md)
+База кандидата — `9635ea1d`. ThinkCentre подтвердил 360 контрактов, две серии счётчиков и совпадение полей служб для применённых профилей Engine. [Отчёт Engine/FreePool](https://github.com/1521572-lang/xgw/blob/e1fdde7a5b418e03b0232242480a97411f270f0c/docs/reports/2026-12-01T143201Z_p0-nfq-engine-freepool-assignments.md)
+
+Предыдущее задание таймера завершено. Два запуска с разными InvocationID прошли с интервалом 600 секунд. [Отчёт таймера](https://github.com/1521572-lang/xgw/blob/6de2bb32c41500b7a5a88ce0b91171d9c6f872a6/docs/reports/2026-11-30T173156Z_p1-queue-timer-diagnostics.md)
 
 `2026-11-30T170947Z_p1-release-archive-gui-lifecycle` на `5619ad13` — `PASS`. Прошли два теста жизненного цикла и шесть Qt-прогонов по 37 тестов. Сегментация не повторилась, архив проверен, поля служб совпали. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d93af729be34ab5e78fd45b2ec306e875c794bb2/docs/reports/2026-11-30T170947Z_p1-release-archive-gui-lifecycle.md)
 
