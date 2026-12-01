@@ -538,10 +538,18 @@ unrelated-empty-field:
         self.assertIn("queue num 200 bypass", text)
         self.assertIn("meta mark & 0x40000000 == 0x40000000 return", text)
         self.assertIn("meta mark & 0x40000000 == 0x40000000 accept", text)
-        for selector in ("meta mark 0x2", "meta skuid 990"):
-            for proto, limit in (("tcp", 8), ("udp", 4)):
-                self.assertIn(f"{selector} meta l4proto {proto} ct packets 1-{limit} "
-                              "counter queue num 200 bypass", text)
+        queue = text.split("chain nfq_output {", 1)[1].split("\n    }", 1)[0]
+        excluded = queue.index("meta skuid 990 return")
+        for proto, limit in (("tcp", 8), ("udp", 4)):
+            queued = (f"meta mark 0x2 meta l4proto {proto} ct packets 1-{limit} "
+                      "counter queue num 200 bypass")
+            self.assertGreater(queue.index(queued), excluded)
+        self.assertEqual(queue.count("queue num"), 2)
+        output = text.split("chain output {", 1)[1].split("\n    }", 1)[0]
+        self.assertIn("meta skuid 990 accept", output)
+        self.assertIn("meta skuid 990 ct direction original ip daddr 127.0.0.0/8 counter drop",
+                      output)
+        self.assertIn("meta skuid 990 ct direction original ip6 daddr ::1 counter drop", output)
 
     def test_accounting_controls_engine_rules_and_warnings(self):
         cfg = Config()

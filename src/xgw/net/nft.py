@@ -1153,14 +1153,12 @@ def _nfq_blocks(rules: Rules) -> list[list[str]]:
         common.append("ip6 daddr { " + ", ".join(rules.reserved6) + " } return")
     output = [
         *common,
+        # Engine profiles are selected on Xray outbounds. The dedicated sing-box
+        # service has its own egress path even when a socket carries mark_bypass.
+        *_singbox_skip(rules, "return"),
         f"meta mark {rules.mark_bypass:#x} meta l4proto tcp ct packets 1-8 {queue}",
         f"meta mark {rules.mark_bypass:#x} meta l4proto udp ct packets 1-4 {queue}",
     ]
-    if rules.singbox_uid is not None:
-        output += [
-            f"meta skuid {rules.singbox_uid} meta l4proto tcp ct packets 1-8 {queue}",
-            f"meta skuid {rules.singbox_uid} meta l4proto udp ct packets 1-4 {queue}",
-        ]
     return [_chain(
         "nfq_output", "type filter hook output priority 90; policy accept;", output
     )]
