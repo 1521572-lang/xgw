@@ -131,52 +131,97 @@ class EngineTests(unittest.TestCase):
         cfg.network.wan_if = "test0"
         return cfg, nfqws2.Controller(runtime), host
 
+    def test_no_selected_profile_leaves_engine_idle_until_a_server_selects_it(self):
+        cfg, controller, host = self.worker()
+        cfg.zapret2.engine_profile = "disorder-badseq"
+        idle = {"state": "off", "reason": "no_selected_profile"}
+        with mock.patch.object(nfqws2, "find_installation") as find:
+            for applied in ([], [profiles.XRAY_DEFAULT, profiles.SB_DEFAULT],
+                            ["nfqws2:unknown", "disorder-badseq"]):
+                with self.subTest(applied=applied):
+                    controller.step(cfg, applied, active=True)
+                    self.assertEqual(controller.view, idle)
+                    self.assertIsNone(controller.runtime.slot.lease)
+            find.assert_not_called()
+        self.assertEqual((host.starts, host.stops, host.polls), (0, 0, 0))
+        self.assertEqual(host.offload_writes, [])
+
+        node = ServerNode("a", "test", "de", "vless", "203.0.113.1", 443,
+                          {"protocol": "vless", "settings": {}}, "test")
+        self.assertIn(profiles.NFQ_SEQOVL, profiles.available(node, cfg, ()))
+        controller.step(cfg, [profiles.XRAY_DEFAULT, profiles.NFQ_SEQOVL], active=True)
+        self.assertEqual(controller.view["profile"], "seqovl")
+        self.assertEqual(host.offload_writes, [])
+
+        controller.step(cfg, [profiles.NFQ_DISORDER, profiles.NFQ_SEQOVL], active=True)
+        self.assertEqual(controller.view["profile"], "disorder-badseq")
+        self.assertNotEqual(host.flags, host.initial_flags)
+        for applied in ([profiles.XRAY_DEFAULT], []):
+            controller.step(cfg, applied, active=True)
+            self.assertEqual(controller.view, idle)
+            self.assertIsNone(controller.runtime.slot.lease)
+            self.assertEqual(host.flags, host.initial_flags)
+        self.assertEqual((host.starts, host.stops), (2, 2))
+
+    def test_empty_selection_retries_failed_worker_stop_and_restores_offload(self):
+        cfg, controller, host = self.worker()
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
+        lease = controller.runtime.lease
+        with mock.patch.object(controller.runtime, "runner", side_effect=CommandError("timeout")):
+            controller.step(cfg, [], active=True)
+        self.assertEqual(controller.view, {"state": "fallback", "reason": "worker_stop_failed"})
+        self.assertIs(controller.runtime.slot.lease, lease)
+        self.assertTrue(host.active)
+        controller.step(cfg, [], active=True)
+        self.assertEqual(controller.view, {"state": "off", "reason": "no_selected_profile"})
+        self.assertIsNone(controller.runtime.slot.lease)
+        self.assertEqual(host.flags, host.initial_flags)
+        self.assertEqual((host.starts, host.stops), (1, 1))
+
     def test_delayed_queue_and_profile_switch_preserve_offload(self):
         cfg, controller, host = self.worker()
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
         self.assertEqual(controller.view["state"], "active")
         self.assertEqual((host.starts, host.stops), (1, 0))
         self.assertGreaterEqual(host.now, 2 * nfqws2.READY_POLL)
         cfg.notify.min_interval_min = 7
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
         self.assertEqual((host.starts, host.stops), (1, 0))
         for index, profile in enumerate(("hostfakesplit", "disorder-badseq",
                                          "hostfakesplit-md5", "fakedsplit-md5", "seqovl"), 2):
             cfg.zapret2.engine_profile = profile
             self.assertEqual(nfqws2.validate(cfg), [])
-            controller.step(cfg, [], active=True)
+            controller.step(cfg, [f"nfqws2:{profile}"], active=True)
             self.assertEqual(controller.view["profile"], profile)
             self.assertEqual((host.starts, host.stops), (index, index - 1))
             expected = dict.fromkeys(nfqws2.OFFLOADS, False) if profile == "disorder-badseq" \
                 else host.initial_flags
             self.assertEqual(host.flags, expected)
         cfg.zapret2.engine = "off"
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
         self.assertFalse(host.active)
         self.assertEqual(host.flags, host.initial_flags)
 
     def test_reloaded_worker_arguments_and_offload_trigger_restart(self):
         cfg, controller, host = self.worker()
-        cfg.zapret2.engine_profile = "disorder-badseq"
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         cfg.zapret2.engine_offload = False
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         self.assertEqual(host.starts, 2)
         self.assertEqual(host.flags, host.initial_flags)
         cfg.routing.cloudflare_tcp_ports.append("9443")
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         self.assertEqual(host.starts, 3)
         other = dataclasses.replace(self.installation, lua_dir=Path("/opt/new-lua"))
         with mock.patch("xgw.nfqws2.find_installation", return_value=other):
-            controller.step(cfg, [], active=True)
+            controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         self.assertEqual(host.starts, 4)
         controller.close()
 
     def test_queue_timeout_stops_worker_and_restores_offload(self):
         cfg, controller, host = self.worker()
-        cfg.zapret2.engine_profile = "disorder-badseq"
         host.never_ready = True
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         self.assertEqual(controller.view["reason"], "worker_start_timeout")
         self.assertEqual((host.starts, host.stops), (1, 1))
         self.assertAlmostEqual(host.now, nfqws2.READY_TIMEOUT)
@@ -187,15 +232,14 @@ class EngineTests(unittest.TestCase):
         host.never_ready = True
         stop = threading.Event()
         with mock.patch.object(stop, "wait", side_effect=lambda _seconds: stop.set()):
-            controller.step(cfg, [], active=True, cancel=stop)
+            controller.step(cfg, [profiles.NFQ_SEQOVL], active=True, cancel=stop)
         self.assertEqual(controller.view, {"state": "off", "reason": "stopping"})
-        controller.step(cfg, [], active=True, cancel=stop)
+        controller.step(cfg, [profiles.NFQ_SEQOVL], active=True, cancel=stop)
         self.assertEqual((host.starts, host.stops), (1, 1))
         self.assertEqual(host.now, 0)
 
     def test_partial_offload_failure_is_restored(self):
         cfg, controller, host = self.worker()
-        cfg.zapret2.engine_profile = "disorder-badseq"
 
         def run(args, **kwargs):
             result = host.run(args, **kwargs)
@@ -204,7 +248,7 @@ class EngineTests(unittest.TestCase):
             return result
 
         controller.runtime.offload.runner = run
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         self.assertEqual(controller.view["reason"], "offload_apply")
         self.assertEqual((host.starts, host.stops), (0, 0))
         self.assertEqual(host.flags, host.initial_flags)
@@ -299,9 +343,8 @@ unrelated-empty-field:
 
     def test_fixed_on_prevents_profile_without_changing_interface(self):
         cfg, controller, host = self.worker()
-        cfg.zapret2.engine_profile = "disorder-badseq"
         host.fixed.add("generic-receive-offload")
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         self.assertEqual(controller.view["reason"], "offload_fixed")
         self.assertEqual((host.starts, host.stops), (0, 0))
         self.assertEqual(host.offload_writes, [])
@@ -309,9 +352,8 @@ unrelated-empty-field:
 
     def test_successful_command_with_unchanged_flags_is_not_active(self):
         cfg, controller, host = self.worker()
-        cfg.zapret2.engine_profile = "disorder-badseq"
         host.ignore_offload_writes = True
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         self.assertEqual(controller.view["reason"], "offload_apply")
         self.assertEqual((host.starts, host.stops), (0, 0))
         self.assertEqual(host.flags, host.initial_flags)
@@ -319,24 +361,22 @@ unrelated-empty-field:
 
     def test_failed_restore_keeps_snapshot_blocks_start_and_retries_when_off(self):
         cfg, controller, host = self.worker()
-        cfg.zapret2.engine_profile = "disorder-badseq"
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         saved = dict(controller.runtime.offload.saved)
         self.assertEqual(saved, host.initial_flags)
         host.ignore_offload_writes = True
         cfg.zapret2.engine = "off"
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
         self.assertEqual(controller.view, {"state": "fallback", "reason": "offload_restore"})
         self.assertEqual(controller.runtime.offload.saved, saved)
         cfg.zapret2.engine = "auto"
-        cfg.zapret2.engine_profile = "seqovl"
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
         self.assertEqual(controller.view["reason"], "offload_restore")
         self.assertEqual((host.starts, host.stops), (1, 1))
         self.assertEqual(controller.runtime.offload.saved, saved)
         host.ignore_offload_writes = False
         cfg.zapret2.engine = "off"
-        controller.step(cfg, [], active=True)
+        controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
         self.assertEqual(controller.view, {"state": "off", "reason": "disabled"})
         self.assertEqual(host.flags, host.initial_flags)
         self.assertEqual(controller.runtime.offload.saved, {})
@@ -355,7 +395,7 @@ unrelated-empty-field:
                 return result
 
             controller.runtime.runner = run
-            controller.step(cfg, [], active=True)
+            controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
         self.assertEqual(controller.view["reason"], "worker_down")
         self.assertEqual(host.now, 0)
 
@@ -514,7 +554,7 @@ unrelated-empty-field:
               mock.patch.object(sysctl, "conntrack_accounting") as accounting):
             for value in (False, True, False, True):
                 accounting.return_value = value
-                controller.step(cfg, [], active=True)
+                controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
                 choices = profiles.available(node, cfg, ())
                 self.assertIn(profiles.XRAY_DEFAULT, choices)
                 self.assertEqual(profiles.NFQ_SEQOVL in choices, value)
@@ -593,7 +633,7 @@ unrelated-empty-field:
         cfg.zapret2.engine = "auto"
         with (mock.patch("xgw.nfqws2.find_installation", return_value=self.installation),
               mock.patch.object(sysctl, "conntrack_accounting", return_value=True)):
-            controller.step(cfg, [], active=True)
+            controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
         self.assertEqual(controller.view, {
             "state": "fallback", "reason": "unsafe_files", "profile": "seqovl",
         })
@@ -620,7 +660,7 @@ unrelated-empty-field:
               mock.patch.object(sysctl, "conntrack_accounting", return_value=True),
               mock.patch.object(runtime, "occupied", return_value=False),
               mock.patch("xgw.nfqws2.preflight.check", side_effect=ValueError("unsafe_files"))):
-            controller.step(cfg, [], active=True)
+            controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
             self.assertEqual(controller.view["reason"], "unsafe_files")
             controller.close()
         self.assertEqual(controller.view, {"state": "off", "reason": "off"})

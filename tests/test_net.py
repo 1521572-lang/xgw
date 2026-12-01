@@ -9,7 +9,9 @@ import fakexray
 import pytest
 from fakenet import FakeKernel
 
+from xgw import nfqws2, zapret2
 from xgw.config import Config
+from xgw.generator import profiles
 from xgw.net import cmd, dnsmasq, iprule, lan, nft, sysctl, tun
 from xgw.net.capture import Capture, CaptureError
 from xgw.paths import Paths
@@ -206,6 +208,47 @@ def test_enable_loads_rules_route_and_forwarding(gateway):
     # Сначала маршрут для помеченных пакетов, потом правила, которые их метят.
     assert kernel.index("ip", "rule", "add") < kernel.index("nft", "-f")
     assert json.loads(gateway.state_file.read_text())["enabled"] is True
+
+
+def test_capture_reconciles_engine_queue_with_applied_server_profiles(gateway, monkeypatch):
+    gateway.cfg.zapret2.engine = "auto"
+    accounting = gateway.proc / sysctl.CONNTRACK_ACCT
+    accounting.parent.mkdir(parents=True)
+    accounting.write_text("1\n")
+    keys = [("ip", nft.TABLE), ("inet", nft.GUARD)]
+    with monkeypatch.context() as patch:
+        patch.setattr(nfqws2, "find_installation", lambda _cfg: pytest.fail("unselected Engine"))
+        assert gateway.enable() == "on"
+        baseline = {key: gateway.kernel.tables[key] for key in keys}
+        assert all("nfq_output" not in table for table in baseline.values())
+
+    monkeypatch.setattr(nfqws2, "find_installation", lambda _cfg: object())
+    path = gateway.paths.xray_config_file
+    applied = json.loads(path.read_text())
+    applied["outbounds"] = [{
+        "tag": "spare-de-1afe",
+        "streamSettings": {"sockopt": {"dialerProxy": profiles.nfq_tag(profiles.NFQ_SEQOVL)}},
+    }]
+    path.write_text(json.dumps(applied))
+    assert gateway.loaded() is False
+    assert gateway.up() == "on" and gateway.loaded() is True
+    assert "queue num 200 bypass" in gateway.kernel.tables[("inet", nft.GUARD)]
+    assert "tproxy to 127.0.0.1:12345" in gateway.kernel.table
+
+    applied["routing"] = {"rules": [{"outboundTag": zapret2.OUT}]}
+    path.write_text(json.dumps(applied))
+    assert gateway.loaded() is False
+    assert gateway.up() == "on" and gateway.loaded() is True
+    assert {key: gateway.kernel.tables[key] for key in keys} == baseline
+
+    del applied["routing"]
+    path.write_text(json.dumps(applied))
+    assert gateway.up() == "on" and gateway.loaded() is True
+    applied["outbounds"] = 1
+    path.write_text(json.dumps(applied))
+    assert gateway.loaded() is False
+    assert gateway.up() == "on" and gateway.loaded() is True
+    assert {key: gateway.kernel.tables[key] for key in keys} == baseline
 
 
 def test_lan_subnet_throw_keeps_lan_alive_with_src_valid_mark(gateway):

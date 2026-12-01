@@ -316,6 +316,7 @@ def build_rules(
     ts_fallback: bool = False, geoip: Path | None = None, fp_peers: tuple[str, ...] = (),
     conncheck: tuple[tuple[str, ...], int] = ((), 80),
     proc_sys: Path = sysctl.PROC_SYS,
+    engine_selected: bool = True,
 ) -> tuple[Rules, list[str]]:
     """Параметры правил из конфига. capture=False — перехват снят (обычный роутер);
     blocked=True — перехвата нет, и то, что он вёл бы в Xray, закрыто (режим blocked).
@@ -394,7 +395,8 @@ def build_rules(
         warnings.append("zapret2: входящий диапазон требует nf_conntrack_acct=1")
         reply_packets = 0
     engine_queue = None
-    if capture and nfqws2.enabled(cfg) and nfqws2.find_installation(cfg) is not None:
+    if (capture and engine_selected and nfqws2.enabled(cfg)
+            and nfqws2.find_installation(cfg) is not None):
         if sysctl.conntrack_accounting(proc_sys):
             engine_queue = cfg.zapret2.engine_queue
         else:

@@ -50,9 +50,10 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from .. import log
+from .. import log, nfqws2, zapret2
 from .. import tailscale as ts
 from ..config import Config
+from ..generator import builder
 from ..paths import Paths, atomic_write_json, file_lock
 from . import cmd, iprule, lan, nft, sysctl, tun
 
@@ -219,6 +220,18 @@ class Capture:
     def ipv6_usable(self) -> bool:
         return sysctl.ipv6_usable(self.proc_sys)
 
+    def _engine_selected(self) -> bool:
+        applied = self._applied()
+        if applied is None:
+            return False
+        try:
+            return not zapret2.active(applied) and nfqws2.selected_profile(
+                [node.profile for node in builder.applied_nodes(applied)],
+            ) is not None
+        except (AttributeError, IndexError, KeyError, TypeError):
+            # A malformed applied config cannot request the optional queue.
+            return False
+
     def rules(self, mode: str | None = None) -> nft.Rules:
         """Параметры правил для режима (по умолчанию — текущего)."""
         mode = mode or self.mode()
@@ -232,6 +245,7 @@ class Capture:
             fp_peers=_fp_peers(self.paths),
             conncheck=_conncheck(self.paths),
             proc_sys=self.proc_sys,
+            engine_selected=mode == "on" and nfqws2.enabled(self.cfg) and self._engine_selected(),
         )
         if rules.capture6 and not self.ipv6_usable():
             # Нечего перехватывать: утечки через IPv6 быть не может, а команды ip -6

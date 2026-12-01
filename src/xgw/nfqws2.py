@@ -67,6 +67,14 @@ def enabled(cfg: Config) -> bool:
     return cfg.zapret2.engine == "auto" and not cfg.zapret2.selected_enabled
 
 
+def selected_profile(applied: Collection[str]) -> str | None:
+    """Профиль Engine среди применённых к серверам, в порядке приоритета контроллера."""
+    for profile in reversed(PROFILES):
+        if f"nfqws2:{profile}" in applied:
+            return profile
+    return None
+
+
 def _is_file(path: Path) -> bool:
     try:
         return path.is_file()
@@ -395,14 +403,6 @@ class Controller:
         self.installation: Installation | None = None
         self.view = {"state": "off", "reason": "off"}
 
-    @staticmethod
-    def selected_profile(cfg: Config, applied: Collection[str]) -> str:
-        found = {name.removeprefix("nfqws2:") for name in applied if name.startswith("nfqws2:")}
-        for profile in reversed(PROFILES):
-            if profile in found:
-                return profile
-        return cfg.zapret2.engine_profile
-
     def _stop(self) -> str:
         try:
             self.runtime.stop()
@@ -413,23 +413,33 @@ class Controller:
         self.profile, self.installation = "", None
         return ""
 
+    def _off(self, reason: str) -> None:
+        error = self._stop()
+        self.view = {"state": "fallback" if error else "off", "reason": error or reason}
+
     def step(self, cfg: Config, applied: Collection[str], *, active: bool,
              cancel: threading.Event | None = None) -> None:
         if cancel is not None and cancel.is_set():
-            error = self._stop()
-            self.view = {"state": "fallback" if error else "off", "reason": error or "stopping"}
+            self._off("stopping")
             return
-        installation = find_installation(cfg) if enabled(cfg) and active else None
+        if not enabled(cfg):
+            self._off("disabled")
+            return
+        if not active:
+            self._off("inactive")
+            return
+        profile = selected_profile(applied)
+        if profile is None:
+            self._off("no_selected_profile")
+            return
+        installation = find_installation(cfg)
         if installation is None:
-            error = self._stop()
-            reason = "disabled" if not enabled(cfg) else ("inactive" if not active else "not_found")
-            self.view = {"state": "fallback" if error else "off", "reason": error or reason}
+            self._off("not_found")
             return
         if not sysctl.conntrack_accounting():
             error = self._stop()
             self.view = {"state": "fallback", "reason": error or "conntrack_accounting_required"}
             return
-        profile = self.selected_profile(cfg, applied)
         try:
             key = launch_key(cfg, installation, profile)
             if (self.view["state"] == "active" and key == self.runtime.key
@@ -440,9 +450,7 @@ class Controller:
             self.runtime.start(cfg, installation, profile)
             if not self.runtime.wait_ready(cfg.zapret2.engine_queue, cancel):
                 if cancel is not None and cancel.is_set():
-                    error = self._stop()
-                    self.view = {"state": "fallback" if error else "off",
-                                 "reason": error or "stopping"}
+                    self._off("stopping")
                     return
                 raise ValueError("worker_down")
         except (OSError, ValueError, cmd.CommandError) as exc:
