@@ -3861,12 +3861,13 @@ class Daemon:
         started = self.clock()
         calm = self.machine.state is State.HEALTHY and not self._manual_scan
         self._scan_urgent &= set(self.scan_queue)  # отметки ушедших из очереди не копятся
-        interval = self.cfg.watchdog.interval_s
-        limited = (
-            calm and tick_started is not None and interval > 0
-            and started - tick_started + SCAN_NEXT_WINDOW > interval
-            and not self._scan_urgent
-            and not any(nodes[tag].role == "proxy" for tag in self.scan_queue if tag in nodes)
+        limited = calm and scan.watchdog_slot_limited(
+            self.scan_queue,
+            nodes,
+            urgent=self._scan_urgent,
+            elapsed=started - tick_started if tick_started is not None else None,
+            interval=self.cfg.watchdog.interval_s,
+            min_window=SCAN_NEXT_WINDOW,
         )
         previous: list | None = None  # прошлая проба этого шага
         while self.scan_queue and self.clock() - started < SCAN_BUDGET and not self.stopping:

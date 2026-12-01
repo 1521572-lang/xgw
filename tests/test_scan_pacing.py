@@ -13,7 +13,7 @@ from xgw.generator.builder import NodeInfo
 from xgw.paths import Paths
 from xgw.watch.checks import DownloadResult
 from xgw.watch.hosts import ProbeHosts
-from xgw.watch.scan import merge_queue, planned_spares
+from xgw.watch.scan import merge_queue, planned_spares, watchdog_slot_limited
 from xgw.watch.states import State
 
 
@@ -74,6 +74,22 @@ def test_merge_queue_preserves_pending_order_and_avoids_existing_duplicates(reor
     queue = deque(["member", "spare-a", "profile", "spare-c"])
     result = merge_queue(queue, ["spare-c", "spare-b", "spare-a"], reorder=reorder)
     assert list(result) == expected
+
+
+@pytest.mark.parametrize(("elapsed", "interval", "limited"), [
+    (None, 20.0, False),
+    (20.0, 0.0, False),
+    (15.0, 20.0, False),
+    (15.125, 20.0, True),
+])
+def test_watchdog_slot_requires_less_than_the_minimum_window(elapsed, interval, limited):
+    nodes = {
+        "spare": NodeInfo("spare", "spare", "spare", 1000, "spare"),
+    }
+    assert watchdog_slot_limited(
+        ["vanished", "spare"], nodes, urgent=set(),
+        elapsed=elapsed, interval=interval, min_window=5.0,
+    ) is limited
 
 
 def test_planned_spares_are_spaced_inside_the_budget(daemon):

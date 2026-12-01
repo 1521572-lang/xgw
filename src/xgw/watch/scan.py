@@ -17,7 +17,7 @@ import random
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -81,6 +81,25 @@ def merge_queue(queue: deque[str], wanted: list[str], *, reorder: bool = False) 
     queued = set(queue)
     queue.extend(tag for tag in wanted if tag not in queued)
     return queue
+
+
+def watchdog_slot_limited(
+    queue: Iterable[str],
+    nodes: Mapping[str, NodeInfo],
+    *,
+    urgent: Collection[str],
+    elapsed: float | None,
+    interval: float,
+    min_window: float,
+) -> bool:
+    """Откладывать плановые пробы при нехватке времени и без приоритетных тегов."""
+    return (
+        elapsed is not None
+        and interval > 0
+        and elapsed + min_window > interval
+        and not urgent
+        and not any(nodes[tag].role == "proxy" for tag in queue if tag in nodes)
+    )
 
 
 def cheap_url(cfg: Config) -> str:
