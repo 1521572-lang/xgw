@@ -4206,25 +4206,21 @@ class Daemon:
             alive.append(spared)
         live = {info.tag for info in alive}
         self._pool_silence(pool, live, now)
-        if not self._pool_pinned and self._pool_boot:
-            # Демон только запущен: закреплённый до запуска сервер (POOL_PINNED_META) — нынешний.
-            # Жив — закрепляется снова без смены и без события (отчёт freepool-recovery2, дефект 1:
-            # «весь дом идёт через» второй раз и выбор лучшего заново); молчит — смена с причиной.
-            self._pool_pinned = next((info.tag for info in pool
-                                      if self._pool_ids.get(info.tag) == self._pool_boot), "")
-            self._pool_boot = ""
-            if self._pool_pinned in live:
-                self._pool_since = now
-                self.log.info("бесплатный пул после запуска демона — через прежний %s",
-                              self._pool_pinned)
+        previous, since = self._pool_pinned, self._pool_since
+        restoring = not previous and bool(self._pool_boot)
+        if restoring:
+            # Сохранённый сервер участвует в выборе до подтверждения закрепления через API.
+            previous = next((info.tag for info in pool
+                             if self._pool_ids.get(info.tag) == self._pool_boot), "")
+            if previous in live:
+                since = now
         candidates = [self._pool_candidate(info, observatory) for info in alive]
         # YouTube (_youtube_step): сервер, через который YouTube не проходит или тормозит, не
         # выбирается, пока есть другие живые; плохи все — выбор как без проверки.
         fine = [item for item in candidates if not self._youtube_bad(item.key, pool_tag=item.tag)]
         why = ""
-        if fine and len(fine) < len(candidates) and self._pool_pinned in live:
-            why = self._youtube_bad(self._pool_ids.get(self._pool_pinned, ""),
-                                    pool_tag=self._pool_pinned)
+        if fine and len(fine) < len(candidates) and previous in live:
+            why = self._youtube_bad(self._pool_ids.get(previous, ""), pool_tag=previous)
         # Выбранный вручную на вкладке «Бесплатные серверы» — пока жив; молчит или ещё не в
         # составе — сервер выбирает шлюз, как у выбранного вручную сервера подписки.
         pin = self.cfg.managed.free_pool_pin
@@ -4233,27 +4229,36 @@ class Daemon:
         choice = poolselection.choose_exit(
             fine or candidates,
             wanted=wanted.tag if wanted is not None else "",
-            previous=self._pool_pinned,
-            previous_country=self._pool_names.get(self._pool_pinned, ("", ""))[1],
+            previous=previous,
+            previous_country=self._pool_names.get(previous, ("", ""))[1],
             basis=self._pool_basis,
-            held_s=now - self._pool_since,
+            held_s=now - since,
             hold_s=self.cfg.speed.hold_minutes * 60.0,
             gain_pct=self.cfg.speed.gain_pct,
         )
         current, slower = choice.tag, choice.slower
-        if current != self._pool_pinned or (current and key != self._pool_pin_key):
+        reconcile = current != previous or bool(
+            current and (restoring or key != self._pool_pin_key)
+        )
+        if reconcile:
             try:
                 if current:
                     self.api.pin(POOL_BALANCER, current)
-                elif self._pool_pinned and pool:  # без серверов нет и балансировщика «pool»
+                elif previous and pool:  # без серверов нет и балансировщика «pool»
                     self.api.unpin(POOL_BALANCER)
             except ApiError as exc:
                 self.log.warning("сервер бесплатного пула не закреплён: %s", exc)
                 return
-            if current != self._pool_pinned:
+        if restoring:
+            self._pool_boot = ""
+            if current and current == previous:
+                self._pool_since = since
+                self.log.info("бесплатный пул после запуска демона — через прежний %s", current)
+        if reconcile:
+            if current != previous:
                 self._pool_since = now
                 chosen = next((item for item in candidates if item.tag == current), None)
-                lost = self._pool_pinned if current and manual != "on" and slower is None else ""
+                lost = previous if current and manual != "on" and slower is None else ""
                 gone = "" if not lost else "youtube" if why else (
                     "dead" if any(info.tag == lost for info in pool) else "left")
                 self.notifier.event("freepool", self._pool_change_text(

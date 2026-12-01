@@ -864,6 +864,51 @@ def test_freepool_exit_retries_after_xray_api_failure(paths, monkeypatch, operat
     assert daemon.diary.days()[day][counter] == old_diary.get(counter, 0) + 1
 
 
+@pytest.mark.parametrize("config_present", [True, False])
+def test_pool_boot_pin_is_retried_without_publishing_a_switch(paths, monkeypatch, config_present):
+    from xgw.daemon import POOL_PINNED_META
+    from xgw.xraycore.api import ApiError
+
+    tag = "pool-de-aaaa"
+    saved = "a" * 32
+    applied = {"outbounds": [{"tag": tag}]}
+    observatory = {tag: {"alive": True}}
+    if config_present:
+        paths.xray_config_file.write_text("{}", encoding="utf-8")
+    daemon = _daemon(paths)
+    daemon.freepool.summary_snapshot = {}
+    daemon._pool_ids = {tag: saved}
+    daemon._pool_boot = daemon._pool_saved = saved
+    daemon.store.set_meta(POOL_PINNED_META, saved)
+
+    def unavailable(*_args):
+        raise ApiError("недоступен")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(daemon.api, "pin", unavailable)
+        daemon._pool_step(applied, observatory)
+    assert daemon._pool_pinned == ""
+    assert daemon._pool_boot == saved
+    assert daemon._pool_since == 0.0
+    assert daemon._pool_traffic is None
+    assert daemon.store.get_meta(POOL_PINNED_META) == saved
+    assert daemon.events == []
+
+    daemon.wall = lambda: NOW + 1
+    daemon._pool_step(applied, observatory)
+    assert daemon.api.calls == [("pin", "pool", tag)]
+    assert daemon._pool_pinned == tag
+    assert daemon._pool_boot == ""
+    assert daemon._pool_since == NOW + 1
+    assert daemon._pool_summary()["traffic"]["tag"] == tag
+    assert daemon.store.get_meta(POOL_PINNED_META) == saved
+    assert daemon.events == []
+    assert "switch_first" not in daemon.diary.days().get(poolstats.day_of(NOW), {})
+
+    daemon._pool_step(applied, observatory)
+    assert daemon.api.calls == [("pin", "pool", tag)]
+
+
 def test_daemon_keeps_the_whole_house_on_a_live_pool_server(paths):
     """Весь дом через пул (М2б.2) — тот же закреплённый сервер «pool», и без устройств."""
     applied = {"outbounds": [{"tag": "pool-de-aaaa"}]}
