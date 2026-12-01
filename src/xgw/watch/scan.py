@@ -16,6 +16,7 @@ from __future__ import annotations
 import random
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from urllib.parse import urlsplit
@@ -70,6 +71,16 @@ def planned_spares(
         info.probe_tag for info in spares
         if everything or (info.fingerprint in known and score(info) > 0)
     ]
+
+
+def merge_queue(queue: deque[str], wanted: list[str], *, reorder: bool = False) -> deque[str]:
+    """Добавить новые теги или поставить выбранные в конец в обновлённом порядке."""
+    if reorder:
+        selected = set(wanted)
+        return deque([tag for tag in queue if tag not in selected] + wanted)
+    queued = set(queue)
+    queue.extend(tag for tag in wanted if tag not in queued)
+    return queue
 
 
 def cheap_url(cfg: Config) -> str:

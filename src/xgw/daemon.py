@@ -3512,15 +3512,8 @@ class Daemon:
             view, prices, self._score, alternatives=other,
             everything=everything, tie_break=random.random,
         )
-        if emergency or everything:
-            # Аварийная или ручная проверка: плановые записи, уже стоящие в очереди, встают в её
-            # порядок (приоритет выше), без дубликатов; участники и пробы профилей — впереди.
-            order = set(wanted)
-            self.scan_queue = deque(
-                [tag for tag in self.scan_queue if tag not in order] + wanted)
-        else:
-            queued = set(self.scan_queue)
-            self.scan_queue.extend(tag for tag in wanted if tag not in queued)
+        # Ручная и аварийная проверки пересортируют выбранные теги, сохраняя остальные впереди.
+        self.scan_queue = scan.merge_queue(self.scan_queue, wanted, reorder=emergency or everything)
         self.next_rescan = now + RESCAN_PAUSE
 
     def _routes(self) -> dict[str, tuple[str, str]]:
@@ -6671,8 +6664,7 @@ class Daemon:
                 for tag in reversed(tags):
                     self._queue_first(tag, urgent=True)
             else:
-                queued = set(self.scan_queue)
-                self.scan_queue.extend(tag for tag in tags if tag not in queued)
+                self.scan_queue = scan.merge_queue(self.scan_queue, tags)
             return False
         started, tags = self.reserve_round
         waiting = set(tags) & set(self.scan_queue)

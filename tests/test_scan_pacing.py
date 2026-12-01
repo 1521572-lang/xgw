@@ -1,6 +1,8 @@
 """Волна 1 (ASSUMPTIONS п. 330): плановые сканы запасных — с паузой внутри бюджета шага,
 срочные и ручные — без паузы, очередь без дубликатов и потерь."""
 
+from collections import deque
+
 import pytest
 from test_daemon import Harness, _started
 
@@ -11,7 +13,7 @@ from xgw.generator.builder import NodeInfo
 from xgw.paths import Paths
 from xgw.watch.checks import DownloadResult
 from xgw.watch.hosts import ProbeHosts
-from xgw.watch.scan import planned_spares
+from xgw.watch.scan import merge_queue, planned_spares
 from xgw.watch.states import State
 
 
@@ -62,6 +64,16 @@ def test_planned_spares_ranks_and_filters_candidates(everything, expected):
         view, scores.keys() - {"unknown"}, lambda info: scores[info.fingerprint],
         alternatives={"alternative", "zero"}, everything=everything, tie_break=weights.__next__,
     ) == expected
+
+
+@pytest.mark.parametrize(("reorder", "expected"), [
+    (False, ["member", "spare-a", "profile", "spare-c", "spare-b"]),
+    (True, ["member", "profile", "spare-c", "spare-b", "spare-a"]),
+])
+def test_merge_queue_preserves_pending_order_and_avoids_existing_duplicates(reorder, expected):
+    queue = deque(["member", "spare-a", "profile", "spare-c"])
+    result = merge_queue(queue, ["spare-c", "spare-b", "spare-a"], reorder=reorder)
+    assert list(result) == expected
 
 
 def test_planned_spares_are_spaced_inside_the_budget(daemon):
