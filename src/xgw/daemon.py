@@ -3508,21 +3508,10 @@ class Daemon:
         # через Xray, может пропустить QUIC через sing-box, и наоборот.
         emergency = self.machine.state in (State.ALL_DEAD, State.RESERVE)
         other = self._alternatives(view) if emergency else set()
-        # Порядок перемешивается только внутри равного приоритета (тот же рейтинг и «другой
-        # путь»): одинаковых серий проб в одном и том же порядке каждый круг нет (PR-4).
-        shuffle = {info.probe_tag: random.random() for info in view}
-        spares = sorted(
-            (info for info in view if info.role == "spare"),
-            key=lambda info: (-self._score(info), info.fingerprint not in other,
-                              shuffle[info.probe_tag]),
+        wanted = scan.planned_spares(
+            view, prices, self._score, alternatives=other,
+            everything=everything, tie_break=random.random,
         )
-        wanted = [
-            info.probe_tag for info in spares
-            if everything or (
-                info.fingerprint in prices  # не сопоставлен с подпиской: цена неизвестна
-                and self._score(info) > 0
-            )
-        ]
         if emergency or everything:
             # Аварийная или ручная проверка: плановые записи, уже стоящие в очереди, встают в её
             # порядок (приоритет выше), без дубликатов; участники и пробы профилей — впереди.

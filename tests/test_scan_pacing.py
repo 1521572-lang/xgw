@@ -7,9 +7,11 @@ from test_daemon import Harness, _started
 from xgw import engine
 from xgw.config import Config
 from xgw.daemon import SCAN_BUDGET, SCAN_GAP, Daemon
+from xgw.generator.builder import NodeInfo
 from xgw.paths import Paths
 from xgw.watch.checks import DownloadResult
 from xgw.watch.hosts import ProbeHosts
+from xgw.watch.scan import planned_spares
 from xgw.watch.states import State
 
 
@@ -42,6 +44,24 @@ def _fresh_pace(daemon) -> None:
 
 def _step(daemon, tick_started=None) -> None:
     daemon._scan_step(daemon.view(), engine.read_json(daemon.paths.xray_config_file), tick_started)
+
+
+@pytest.mark.parametrize(("everything", "expected"), [
+    (False, ["top", "alternative", "tie-first", "tie-second"]),
+    (True, ["top", "unknown", "alternative", "tie-first", "tie-second", "zero"]),
+])
+def test_planned_spares_ranks_and_filters_candidates(everything, expected):
+    scores = {
+        "member": 10, "tie-second": 2, "alternative": 2, "tie-first": 2,
+        "unknown": 3, "zero": 0, "top": 4,
+    }
+    view = [NodeInfo(tag, tag, tag, 1000, "proxy" if tag == "member" else "spare")
+            for tag in scores]
+    weights = iter([0.0, 0.3, 0.8, 0.1, 0.0, 0.0, 0.9])
+    assert planned_spares(
+        view, scores.keys() - {"unknown"}, lambda info: scores[info.fingerprint],
+        alternatives={"alternative", "zero"}, everything=everything, tie_break=weights.__next__,
+    ) == expected
 
 
 def test_planned_spares_are_spaced_inside_the_budget(daemon):

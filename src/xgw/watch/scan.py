@@ -16,6 +16,7 @@ from __future__ import annotations
 import random
 import threading
 import time
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -47,6 +48,28 @@ RANDOM_MIN = 40_000
 # просьба к серверу, ответ 200 с целым файлом читается не дальше запрошенного или известного
 # размера, а незнакомый адрес — не дальше SCAN_CAP_BYTES.
 SCAN_CAP_BYTES = 2_000_000
+
+
+def planned_spares(
+    view: list[NodeInfo],
+    known: Collection[str],
+    score: Callable[[NodeInfo], float],
+    *,
+    alternatives: set[str],
+    everything: bool,
+    tie_break: Callable[[], float],
+) -> list[str]:
+    """Вернуть теги запасных в порядке рейтинга, другого пути и случайного выбора."""
+    shuffle = {info.probe_tag: tie_break() for info in view}
+    spares = sorted(
+        (info for info in view if info.role == "spare"),
+        key=lambda info: (-score(info), info.fingerprint not in alternatives,
+                          shuffle[info.probe_tag]),
+    )
+    return [
+        info.probe_tag for info in spares
+        if everything or (info.fingerprint in known and score(info) > 0)
+    ]
 
 
 def cheap_url(cfg: Config) -> str:
