@@ -45,7 +45,7 @@ from .apply.rotation import (
     plan_rotation,
     preferred_members,
 )
-from .config import Config, parse_seconds, probe_bytes
+from .config import Config, parse_seconds
 from .desync import worker
 from .freepool import stats as poolstats
 from .freepool import traffic, wan_epoch
@@ -5290,19 +5290,9 @@ class Daemon:
         запасных — в остатке; не помещается в probe.scan_spares_minutes — реже (не реже
         раза в сутки). Изменение — событие «трафик проверок»."""
         prices = self._prices()
-        members = [info for info in view if info.role == "proxy"]
-        spares = [info for info in view if info.role == "spare"]
-        full = sum(1 for info in spares if prices.get(info.fingerprint, 1.0) == 0)
-        cheap = sum(1 for info in spares if 0 < prices.get(info.fingerprint, 1.0) < 100)
-        servers = set(self.cfg.managed.routes.values())
-        devices = sum(1 for info in spares if info.fingerprint in servers)
-        known = (status.measured_probe_size(self.store, self.cfg.probe.url)
-                 or probe_bytes(self.cfg.probe.url))
-        minutes = status.scan_minutes(
-            self.cfg, len(members), full, cheap, known or status.DEFAULT_PROBE_BYTES,
-            status.checks_bytes(devices, len(members)), guessed=not known,
-        )
-        if known:
+        measured_size = status.measured_probe_size(self.store, self.cfg.probe.url)
+        minutes, room = status.spare_scan_schedule(self.cfg, view, prices, measured_size)
+        if room is not None:
             # Прогноз проверяется журналом (C06): сканы за 24 ч, включая срочные, против
             # остатка лимита после проб ядра и дешёвых проверок.
             try:
@@ -5311,8 +5301,6 @@ class Daemon:
             except Exception as exc:  # журнал — уточнение прогноза, не условие скана
                 self.log.debug("журнал проверок не прочитан: %s", exc)
             else:
-                room = status.scan_room(self.cfg, len(members), known,
-                                        status.checks_bytes(devices, len(members)))
                 minutes = status.ledger_minutes(minutes, self._scan_minutes, spent, room)
         base = max(1, self.cfg.probe.scan_spares_minutes)
         if minutes != self._scan_minutes:

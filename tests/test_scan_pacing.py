@@ -11,6 +11,7 @@ from xgw.config import Config
 from xgw.daemon import SCAN_BUDGET, SCAN_GAP, SCAN_PACE_KEEP, Daemon
 from xgw.generator.builder import NodeInfo
 from xgw.paths import Paths
+from xgw.watch import status
 from xgw.watch.checks import DownloadResult
 from xgw.watch.hosts import ProbeHosts
 from xgw.watch.scan import ScanPacing, merge_queue, planned_spares, watchdog_slot_limited
@@ -88,6 +89,45 @@ def test_watchdog_slot_requires_less_than_the_minimum_window(elapsed, interval, 
         ["vanished", "spare"], nodes, urgent=set(),
         elapsed=elapsed, interval=interval, min_window=5.0,
     ) is limited
+
+
+@pytest.mark.parametrize(("query", "measured", "minutes", "room"), [
+    ("", None, 15, None),
+    ("?bytes=50000", None, 15, pytest.approx(11_808_000, abs=1)),
+    ("?bytes=50000", 53_000, 32, pytest.approx(3_168_000, abs=1)),
+])
+def test_spare_scan_schedule_reserves_budget_for_members_and_devices(
+    query, measured, minutes, room,
+):
+    cfg = Config()
+    cfg.probe.url = "https://probe.example.net/sample" + query
+    cfg.probe.interval = "30s"
+    cfg.probe.scan_spares_minutes = 15
+    cfg.probe.max_daily_probe_mb = 180
+    cfg.managed.routes = {"fixture-device": "capped"}
+    view = [NodeInfo(tag, tag, tag, 1000, "proxy" if tag == "member" else "spare")
+            for tag in ("member", "full", "cheap", "unknown", "capped")]
+    prices = {"full": 0.0, "cheap": 4.0, "capped": 100.0}
+
+    assert status.spare_scan_schedule(cfg, view, prices, measured) == (minutes, room)
+
+
+@pytest.mark.parametrize(("spent", "expected"), [(200_000_000, 120), (None, 60)])
+def test_daemon_scan_period_uses_ledger_or_keeps_forecast(daemon, monkeypatch, spent, expected):
+    daemon.cfg.probe.url = "https://probe.example.net/sample?bytes=50000"
+    daemon.cfg.probe.scan_spares_minutes = 60
+    daemon.cfg.probe.max_daily_probe_mb = 100
+    node = NodeInfo("full", "full", "full", 1000, "spare")
+    monkeypatch.setattr(daemon, "_prices", lambda: {"full": 0.0})
+
+    def ledger(_now):
+        if spent is None:
+            raise OSError("fixture: ledger unavailable")
+        return {"by_purpose": {"scan": {"bytes": spent}}}
+
+    monkeypatch.setattr(daemon.store, "scan_bodies_24h", ledger)
+    assert daemon._scan_period([node]) == expected
+    assert daemon._scan_minutes == expected
 
 
 def test_scan_pacing_preserves_recent_and_lifetime_counts():

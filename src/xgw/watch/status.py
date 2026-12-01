@@ -11,6 +11,7 @@ import datetime
 import json
 import math
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,6 +121,28 @@ def scan_room(cfg: Config, members: int, size: int, checks: int = 0) -> float:
     interval = parse_seconds(cfg.probe.interval) or 30
     fixed = members * size * 86400 / max(1, interval) + checks
     return cfg.probe.max_daily_probe_mb * MB - fixed
+
+
+def spare_scan_schedule(
+    cfg: Config,
+    view: list[NodeInfo],
+    prices: Mapping[str, float],
+    measured_size: int | None,
+) -> tuple[int, float | None]:
+    """Плановый период в минутах и остаток суточного лимита, когда размер пробы известен."""
+    members = sum(info.role == "proxy" for info in view)
+    spares = [info for info in view if info.role == "spare"]
+    spare_prices = [prices.get(info.fingerprint, 1.0) for info in spares]
+    full = spare_prices.count(0)
+    cheap = sum(0 < price < 100 for price in spare_prices)
+    servers = set(cfg.managed.routes.values())
+    devices = sum(info.fingerprint in servers for info in spares)
+    checks = checks_bytes(devices, members)
+    known = measured_size or probe_bytes(cfg.probe.url)
+    minutes = scan_minutes(
+        cfg, members, full, cheap, known or DEFAULT_PROBE_BYTES, checks, guessed=not known,
+    )
+    return minutes, scan_room(cfg, members, known, checks) if known else None
 
 
 def ledger_minutes(planned: int, current: int, spent: float, room: float) -> int:
