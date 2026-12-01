@@ -49,6 +49,7 @@ from .apply.rotation import (
 )
 from .config import Config, parse_seconds
 from .desync import worker
+from .freepool import selection as poolselection
 from .freepool import stats as poolstats
 from .freepool import traffic, wan_epoch
 from .freepool.pool import FreePool
@@ -4148,9 +4149,8 @@ class Daemon:
         """Устройства через бесплатный пул (freepool/traffic.py). Закреплённый сервер
         балансировщика «pool» — самый быстрый живой по замеру (_pool_speed_step), пока замеров
         нет — с меньшей задержкой по пробам ядра; держится, пока жив, и сменяется более быстрым
-        без прыжков, как основной сервер подписки (_pool_choice); умер — лучший живой той же
-        страны; живых нет — закрепление снято, и балансировщик ведёт в block: у устройств
-        закрыто (R05)."""
+        без прыжков (poolselection.choose_exit). При отказе выбирается лучший живой той же
+        страны. Когда живых нет, демон снимает закрепление и балансировщик ведёт в block (R05)."""
         devices = traffic.pool_devices(self.cfg)
         whole = traffic.whole_house(self.cfg)  # весь дом через пул (М2б.2)
         self._pool_paths = self._pool_outbound_keys(applied)
@@ -4230,8 +4230,17 @@ class Daemon:
         pin = self.cfg.managed.free_pool_pin
         wanted = traffic.pinned(alive, pin)
         manual = "on" if wanted is not None else "down" if pin else ""
-        current, slower, basis = self._pool_choice(
-            fine or candidates, wanted.tag if wanted is not None else "", now)
+        choice = poolselection.choose_exit(
+            fine or candidates,
+            wanted=wanted.tag if wanted is not None else "",
+            previous=self._pool_pinned,
+            previous_country=self._pool_names.get(self._pool_pinned, ("", ""))[1],
+            basis=self._pool_basis,
+            held_s=now - self._pool_since,
+            hold_s=self.cfg.speed.hold_minutes * 60.0,
+            gain_pct=self.cfg.speed.gain_pct,
+        )
+        current, slower = choice.tag, choice.slower
         if current != self._pool_pinned or (current and key != self._pool_pin_key):
             try:
                 if current:
@@ -4269,7 +4278,7 @@ class Daemon:
             self._freepool_force = True
             self.diary.count("refreshed")
             self.log.info("бесплатный пул закрыт — списки серверов обновляются вне расписания")
-        self._pool_basis = basis
+        self._pool_basis = choice.basis
         name, country = self._pool_names.get(current, ("", ""))
         mbps = next((item.mbps for item in candidates if item.tag == current), None)
         self.diary.tick(closed=not alive, mbps=mbps)
@@ -4320,33 +4329,6 @@ class Daemon:
             mbps=self._pool_mbps(info), country=country,
             delay_ms=delay * 1000.0 if isinstance(delay, (int, float)) else None,
         )
-
-    def _pool_choice(self, candidates: list[speed.Candidate], wanted: str,
-                     now: float) -> tuple[str, speed.Candidate | None, str]:
-        """Закреплённый сервер «pool»: (тег, нынешний, если его сменил более быстрый, основание
-        выбора). Выбранный вручную (wanted) — пока жив. Нынешний держится, пока жив, и уступает
-        только замеренному, который быстрее на speed.gain_pct: сразу, если нынешний выбран
-        предварительно (основание "delay": замерены не все живые), иначе — продержавшись
-        speed.hold_minutes (без прыжков, как основной сервер подписки). Нынешнего нет —
-        лучший живой той же страны, иначе просто лучший (speed.best_like): замеренные — по
-        скорости, остальные — по задержке."""
-        if wanted:
-            return wanted, None, "manual"
-        pending = any(item.mbps is None for item in candidates)
-        held = next((item for item in candidates if item.tag == self._pool_pinned), None)
-        if held is None:
-            lost = self._pool_names.get(self._pool_pinned, ("", ""))[1]
-            pick = speed.best_like(candidates, lost, "")
-            if pick is None:
-                return "", None, ""
-            return pick.tag, None, "speed" if pick.mbps is not None and not pending else "delay"
-        by_delay = self._pool_basis == "delay"
-        rival = speed.best([item for item in candidates if item.tag != held.tag])
-        if rival is not None and speed.faster(rival, held, self.cfg.speed.gain_pct) and (
-                by_delay or now - self._pool_since >= self.cfg.speed.hold_minutes * 60.0):
-            return rival.tag, held, "delay" if pending else "speed"
-        # Замерены все живые — выбор окончательный, дальше нынешний держится hold_minutes.
-        return held.tag, None, "speed" if by_delay and not pending else self._pool_basis
 
     def _pool_speeds(self) -> dict[str, dict]:
         if self._pool_speed is None:

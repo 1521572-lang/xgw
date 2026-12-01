@@ -1,8 +1,12 @@
-# Следующий шаг · P2 · учётные данные SSTP
+# Следующий шаг · P2 · выбор активного выхода FreePool
 
-Исполнитель приёмки на ThinkCentre проверяет целиком передачу входа FreePool от манифеста до установленных sstpc и pppd. Кандидат и команды закреплены в карточке. После прогона разработчик сверяет SHA и обновляет STATUS-INDEX по опубликованному отчёту. [ТЗ](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/P2-FREEPOOL-SSTP-CREDENTIALS-THINKCENTRE-2026-12-01.md)
+Тестовая модель на ThinkCentre сверяет поведение с принятым кандидатом `e941b509`. Отдельная матрица проверяет выбор выхода, а контракты демона — повтор после отказа Xray, статус, метаданные и дневник. [ТЗ](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/P2-FREEPOOL-EXIT-SELECTION-THINKCENTRE-2026-12-01.md)
 
-База кандидата — `9635ea1d`. ThinkCentre подтвердил 360 контрактов, две серии счётчиков и совпадение полей служб для применённых профилей Engine. [Отчёт Engine/FreePool](https://github.com/1521572-lang/xgw/blob/e1fdde7a5b418e03b0232242480a97411f270f0c/docs/reports/2026-12-01T143201Z_p0-nfq-engine-freepool-assignments.md)
+Передача входа SSTP на `e941b509` принята. Основной прогон дал 3 655 прошедших тестов и 42 штатных пропуска. Нативную фазу выполнили от root в изолированных пространствах по разрешению владельца. Подтверждены запуск обоих процессов без синтетической пары в argv, чтение файла и загрузка модуля pppd. Для M2б.3 остаются живая аутентификация, ключи MPPE и трафик через туннель. [Отчёт основного прогона](https://github.com/1521572-lang/xgw/blob/caede03811cb9c1e399ece86b116d2a46b90e52e/docs/reports/2026-12-01T174725Z_p2-freepool-sstp-credentials.md) · [Отчёт нативного прогона](https://github.com/1521572-lang/xgw/blob/d50dde16254821bcb33caf77020b233cf43a4f46/docs/reports/2026-12-01T175008Z_p2-freepool-sstp-credentials-root.md)
+
+Отдельный стенд P0 для выходов Engine идёт по собственной карточке с закреплённым кандидатом. [ТЗ стенда Engine](https://github.com/1521572-lang/xgw/blob/f69144357a52ea4d1d84d5ae4b150c827b410032/docs/handoff/P0-NFQ-ENGINE-OUTBOUND-ISOLATION-LAB-THINKCENTRE-2026-12-01.md)
+
+Кандидат `9635ea1d`. ThinkCentre подтвердил 360 контрактов, две серии счётчиков и совпадение полей служб для применённых профилей Engine. [Отчёт Engine/FreePool](https://github.com/1521572-lang/xgw/blob/e1fdde7a5b418e03b0232242480a97411f270f0c/docs/reports/2026-12-01T143201Z_p0-nfq-engine-freepool-assignments.md)
 
 Предыдущее задание таймера завершено. Два запуска с разными InvocationID прошли с интервалом 600 секунд. [Отчёт таймера](https://github.com/1521572-lang/xgw/blob/6de2bb32c41500b7a5a88ce0b91171d9c6f872a6/docs/reports/2026-11-30T173156Z_p1-queue-timer-diagnostics.md)
 

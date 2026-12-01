@@ -816,6 +816,54 @@ def test_daemon_pins_a_live_pool_server_without_jumping(paths):
     assert len(daemon.events) == 3
 
 
+@pytest.mark.parametrize("operation", ["pin", "unpin"])
+def test_freepool_exit_retries_after_xray_api_failure(paths, monkeypatch, operation):
+    from xgw.daemon import POOL_PINNED_META
+    from xgw.xraycore.api import ApiError
+
+    first, second = "pool-de-aaaa", "pool-de-bbbb"
+    applied = {"outbounds": [{"tag": first}, {"tag": second}]}
+    paths.xray_config_file.write_text("{}", encoding="utf-8")
+    daemon = _daemon(paths)
+    daemon.freepool.summary_snapshot = {}
+    daemon._pool_ids = {first: "a" * 32, second: "b" * 32}
+    daemon._pool_step(applied, {first: {"alive": True}, second: {"alive": False}})
+    assert daemon.api.calls == [("pin", "pool", first)]
+    assert daemon.store.get_meta(POOL_PINNED_META) == daemon._pool_ids[first]
+    old_summary = daemon._pool_summary()["traffic"]
+    old_events = list(daemon.events)
+    day = poolstats.day_of(NOW)
+    old_diary = dict(daemon.diary.days()[day])
+
+    def unavailable(*_args):
+        raise ApiError("недоступен")
+
+    observatory = {first: {"alive": False}, second: {"alive": operation == "pin"}}
+    with monkeypatch.context() as patch:
+        patch.setattr(daemon.api, operation, unavailable)
+        daemon._pool_step(applied, observatory)
+    assert daemon._pool_pinned == first
+    assert daemon.store.get_meta(POOL_PINNED_META) == daemon._pool_ids[first]
+    assert daemon._pool_summary()["traffic"] == old_summary
+    assert daemon.events == old_events
+    assert daemon.diary.days()[day] == old_diary
+
+    daemon._pool_step(applied, observatory)
+    tag = second if operation == "pin" else ""
+    assert daemon._pool_pinned == tag
+    assert daemon.store.get_meta(POOL_PINNED_META) == daemon._pool_ids.get(tag, "")
+    assert daemon._pool_summary()["traffic"]["tag"] == tag
+    assert len(daemon.events) == len(old_events) + 1
+    assert daemon.api.calls[-1] == (("pin", "pool", second) if tag else ("unpin", "pool"))
+    counter = "switch_dead" if tag else "closures"
+    assert daemon.diary.days()[day][counter] == old_diary.get(counter, 0) + 1
+
+    daemon._pool_step(applied, observatory)
+    assert len(daemon.api.calls) == 2
+    assert len(daemon.events) == len(old_events) + 1
+    assert daemon.diary.days()[day][counter] == old_diary.get(counter, 0) + 1
+
+
 def test_daemon_keeps_the_whole_house_on_a_live_pool_server(paths):
     """Весь дом через пул (М2б.2) — тот же закреплённый сервер «pool», и без устройств."""
     applied = {"outbounds": [{"tag": "pool-de-aaaa"}]}
