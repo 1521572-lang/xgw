@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import json
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ..config import Config
@@ -170,6 +171,20 @@ def best_like(candidates: list[Candidate], country: str, source: str) -> Candida
             if group:
                 return best(group)
     return best(candidates)
+
+
+def choose_main(
+    candidates: list[Candidate],
+    cooldown: Mapping[str, float],
+    now: float,
+    *,
+    previous_exit: tuple[str, str] | None = None,
+) -> tuple[Candidate | None, bool]:
+    """Выбрать основной сервер и вернуть признак незавершённых замеров."""
+    ready = [item for item in candidates if cooldown.get(item.key, 0.0) <= now]
+    pool = ready or candidates
+    pick = best_like(pool, *previous_exit) if previous_exit is not None else best(pool)
+    return pick, any(item.mbps is None for item in candidates)
 
 
 def faster(rival: Candidate, main: Candidate, gain_pct: int) -> bool:

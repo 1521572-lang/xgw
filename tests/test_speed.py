@@ -208,6 +208,34 @@ def test_best_prefers_measured_speed_then_delay():
     assert speed.best([_candidate("a", None, None), _candidate("b", None, 80)]).tag == "b"
 
 
+def test_choose_main_prefers_ready_candidates_and_reports_pending_measurements():
+    ready = _candidate("ready", 30)
+    cooling = _candidate("cooling", 90)
+    unmeasured = _candidate("unmeasured", delay=10)
+    candidates = [ready, cooling, unmeasured]
+    cooldown = {"ready": 100.0, "cooling": 101.0, "unmeasured": 102.0}
+
+    assert speed.choose_main(candidates, cooldown, 100.0) == (ready, True)
+    assert speed.choose_main(candidates[:2], cooldown, 101.0) == (cooling, False)
+    assert speed.choose_main([], cooldown, 100.0) == (None, False)
+
+
+def test_choose_main_uses_previous_exit_even_when_all_candidates_are_cooling():
+    fastest = speed.Candidate("fastest", "fastest", mbps=90, country="SE", source="other")
+    same_source = speed.Candidate("same", "same", mbps=70, country="DE", source="old")
+    same_country = speed.Candidate("country", "country", mbps=40, country="DE", source="new")
+    candidates = [fastest, same_source, same_country]
+    cooldown = {item.key: 110.0 for item in candidates}
+
+    assert speed.choose_main(candidates, cooldown, 100.0, previous_exit=("DE", "old")) == (
+        same_country, False,
+    )
+    cooldown[fastest.key] = 100.0
+    assert speed.choose_main(candidates, cooldown, 100.0, previous_exit=("DE", "old")) == (
+        fastest, False,
+    )
+
+
 def test_faster_needs_the_gain():
     main = _candidate("a", 50)
     assert not speed.faster(_candidate("b", 60), main, 30)

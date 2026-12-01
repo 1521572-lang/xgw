@@ -7003,18 +7003,16 @@ class Daemon:
         wall = self.wall()
         # Через кого плох YouTube (_youtube_step) — основным, только если других нет.
         candidates = [item for item in candidates if not self._youtube_bad(item.key)] or candidates
-        rested = [item for item in candidates if self.main_cooldown.get(item.key, 0.0) <= wall]
         lost, self._lost_main = self._lost_main, None
-        pool = rested or candidates
-        pick = (
-            speed.best_like(pool, lost["country"], lost["source"]) if lost else speed.best(pool)
+        pick, pending = speed.choose_main(
+            candidates, self.main_cooldown, wall,
+            previous_exit=(lost["country"], lost["source"]) if lost else None,
         )
         if pick is None:
             self._release_main()  # живых нет: выбирает ядро (и резервный выход)
             return
         # Кто-то из живых ещё не замерен — выбор предварительный (basis «delay»): его замер
         # может сменить основной сразу, без hold_minutes.
-        pending = any(item.mbps is None for item in candidates)
         self._set_main(pick, final=not pending)
         basis = "по задержке, скорость ещё не замерена" if pick.mbps is None else (
             "по скорости, остальные ещё замеряются" if pending else "по скорости"
