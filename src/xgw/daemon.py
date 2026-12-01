@@ -1799,7 +1799,7 @@ class Daemon:
         waiting = self._capture_waits()
         if not waiting:
             self._guard_capture(signals.xray_ok, now)
-        self._nfq_step(view, selected_route=zapret2.active(applied))
+        self._nfq_step(applied, selected_route=zapret2.active(applied))
         if self.stopping:
             # Правила и Xray согласованы: правила, которым нужен новый inbound, загрузятся
             # после применения конфига, а его начнёт уже следующий запуск демона.
@@ -2800,7 +2800,7 @@ class Daemon:
         self._desync_reload_pending = False
         return True
 
-    def _nfq_step(self, view: list[NodeInfo], *, selected_route: bool = False) -> None:
+    def _nfq_step(self, applied: dict | None, *, selected_route: bool = False) -> None:
         if self._desync_retired:
             return
         # Повторяем незавершённый stop даже если Xray не готов к шагу прямого маршрута.
@@ -2809,8 +2809,10 @@ class Daemon:
                 self._zapret2.close()
         active = bool(self.capture_info and self.capture_info.get("mode") == "on"
                       and not selected_route)
+        assignments = (builder.engine_profile_assignments(applied)
+                       if active and nfqws2.enabled(self.cfg) else {})
         self._nfqws2.step(
-            self.cfg, [info.profile for info in view], active=active, cancel=self._stop,
+            self.cfg, assignments.values(), active=active, cancel=self._stop,
         )
         if self.capture_info is not None:
             self.capture_info["nfqws2"] = dict(self._nfqws2.view)

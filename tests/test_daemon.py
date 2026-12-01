@@ -15,7 +15,7 @@ from xgw.apply.applier import ApplyOutcome
 from xgw.apply.singbox import SingboxOutcome
 from xgw.config import Config, Subscription
 from xgw.daemon import MEDIA_RETRY, MEDIA_VERIFY, Daemon, ShutdownTiming
-from xgw.generator import builder
+from xgw.generator import builder, profiles
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths, atomic_write_json
@@ -1227,6 +1227,39 @@ def test_run_returns_when_the_config_file_changes(daemon):
     assert ticks == [1, 1, -1] and not stop.is_set()
 
 
+def test_nfqws2_uses_applied_engine_profiles_including_freepool(daemon, monkeypatch):
+    daemon.cfg.zapret2.engine = "auto"
+    daemon.capture_info = {"mode": "on"}
+    calls = []
+
+    def step(_cfg, applied, *, active, cancel):
+        calls.append((set(applied), active))
+
+    monkeypatch.setattr(daemon._nfqws2, "step", step)
+    tagged = {
+        "proxy-de-abcd": profiles.NFQ_SEQOVL,
+        "pool-de-1982": profiles.NFQ_DISORDER,
+        "probe-de-1afe": profiles.NFQ_HOSTFAKESPLIT,
+        "unused": profiles.NFQ_HOSTFAKESPLIT,
+    }
+    outbounds = [
+        {"tag": tag, "streamSettings": {"sockopt": {"dialerProxy": profiles.nfq_tag(profile)}}}
+        for tag, profile in tagged.items()
+    ]
+    outbounds.append({"tag": "spare-de-1afe", "protocol": "freedom"})
+    applied = {"outbounds": outbounds}
+    assert builder.engine_profile_assignments(applied) == {
+        "proxy-de-abcd": profiles.NFQ_SEQOVL,
+        "pool-de-1982": profiles.NFQ_DISORDER,
+    }
+    daemon._nfq_step(applied)
+    daemon._nfq_step(applied, selected_route=True)
+    assert calls == [
+        ({profiles.NFQ_SEQOVL, profiles.NFQ_DISORDER}, True),
+        (set(), False),
+    ]
+
+
 def test_nfqws2_survives_reload_and_closes_on_shutdown(daemon, monkeypatch):
     from unittest.mock import Mock
 
@@ -1241,11 +1274,11 @@ def test_nfqws2_survives_reload_and_closes_on_shutdown(daemon, monkeypatch):
         assert successor._nfqws2 is controller
         step = Mock()
         monkeypatch.setattr(controller, "step", step)
-        daemon._nfq_step([])
+        daemon._nfq_step(None)
         daemon.close_desync()
         step.assert_not_called()
         close.assert_not_called()
-        successor._nfq_step([])
+        successor._nfq_step(None)
         assert step.call_args.kwargs["cancel"] is successor._stop
         stop.set()
         successor.run(stop)

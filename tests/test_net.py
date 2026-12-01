@@ -227,7 +227,7 @@ def test_capture_reconciles_engine_queue_with_applied_server_profiles(gateway, m
     path = gateway.paths.xray_config_file
     applied = json.loads(path.read_text())
     applied["outbounds"] = [{
-        "tag": "spare-de-1afe",
+        "tag": "pool-de-1afe",
         "streamSettings": {"sockopt": {"dialerProxy": profiles.nfq_tag(profiles.NFQ_SEQOVL)}},
     }]
     path.write_text(json.dumps(applied))

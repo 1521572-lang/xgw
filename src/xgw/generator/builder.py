@@ -676,6 +676,27 @@ def outbound_profile(outbound: Mapping) -> str:
     return profiling.XRAY_FRAGMENT if fragmenting.used(outbound) else profiling.XRAY_DEFAULT
 
 
+def engine_profile_assignments(config: Mapping | None) -> dict[str, str]:
+    """Engine profiles by applied outbound tag, including FreePool."""
+    outbounds = config.get("outbounds") if isinstance(config, Mapping) else None
+    if not isinstance(outbounds, list):
+        return {}
+    assignments = {}
+    for outbound in outbounds:
+        if not isinstance(outbound, Mapping):
+            continue
+        tag = outbound.get("tag")
+        if not isinstance(tag, str):
+            continue
+        match = _TAG_RE.fullmatch(tag)
+        if not ((match and match.group(1) in ("proxy", "spare")) or _POOL_TAG_RE.fullmatch(tag)):
+            continue
+        profile = outbound_profile(outbound)
+        if profile in profiling.NFQ_PROFILES:
+            assignments[tag] = profile
+    return assignments
+
+
 def applied_profiles(config: Mapping | None, nodes: Sequence[ServerNode]) -> dict[str, str]:
     """Отпечаток → профиль сервера в применённом конфиге Xray."""
     known = {node.fingerprint for node in nodes}
