@@ -1,4 +1,4 @@
-"""Offline IPv4 routing and TCP close controls for the ThinkCentre audit."""
+"""Isolated routing, TCP close, and Engine queue controls for ThinkCentre."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 
 PEER = "198.51.100.2"
+PEER6 = "2001:db8:106::2"
 UID = 65534  # synthetic application UID, independent of the installed service account
 
 
@@ -27,7 +28,7 @@ def emit(value):
     print(json.dumps(value, sort_keys=True), flush=True)
 
 
-def peer_server():
+def peer_server(engine_uid=False):
     print("namespace ready", flush=True)
     if input() != "start":
         raise ValueError("missing start")
@@ -36,19 +37,29 @@ def peer_server():
     with selectors.DefaultSelector() as events:
         events.register(sys.stdin, selectors.EVENT_READ)
         listeners = []
-        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        udp.bind((PEER, 7444))
-        events.register(udp, selectors.EVENT_READ)
-        for port in (443, 7443):
-            listener = socket.create_server((PEER, port), backlog=16)
-            listeners.append(listener)
-            events.register(listener, selectors.EVENT_READ)
+        datagrams = set()
+        endpoints = [(socket.AF_INET, PEER)]
+        if engine_uid:
+            endpoints.append((socket.AF_INET6, PEER6))
+        for family, address in endpoints:
+            udp = socket.socket(family, socket.SOCK_DGRAM)
+            udp.bind((address, 7444))
+            datagrams.add(udp)
+            events.register(udp, selectors.EVENT_READ)
+            for port in (443,) if engine_uid else (443, 7443):
+                listener = socket.create_server((address, port), family=family, backlog=16)
+                listeners.append(listener)
+                events.register(listener, selectors.EVENT_READ)
         print("listening", flush=True)
         while True:
             for key, _ in events.select():
-                if key.fileobj is udp:
-                    if udp.recv(64) == b"x":
-                        print("datagram", flush=True)
+                if key.fileobj in datagrams:
+                    data, sender = key.fileobj.recvfrom(64)
+                    if data == b"x":
+                        if engine_uid:
+                            key.fileobj.sendto(data, sender)
+                        else:
+                            print("datagram", flush=True)
                     continue
                 if key.fileobj is sys.stdin:
                     if sys.stdin.readline().strip() != "counts":
@@ -99,7 +110,7 @@ def request(proc, command):
     return line(proc)
 
 
-def echo(port, mark=None, uid=None):
+def echo(port, mark=None, uid=None, *, address=PEER, transport="tcp"):
     pid = os.fork()
     if not pid:
         result = 2
@@ -108,12 +119,14 @@ def echo(port, mark=None, uid=None):
                 os.setgroups([])
                 os.setgid(uid)
                 os.setuid(uid)
-            with socket.socket() as client:
+            family = socket.AF_INET6 if ":" in address else socket.AF_INET
+            kind = socket.SOCK_DGRAM if transport == "udp" else socket.SOCK_STREAM
+            with socket.socket(family, kind) as client:
                 if mark is not None:
                     client.setsockopt(socket.SOL_SOCKET, socket.SO_MARK, mark)
                 client.settimeout(1.5)
                 try:
-                    client.connect((PEER, port))
+                    client.connect((address, port))
                 except OSError as exc:
                     # Kernel output drops may surface as EPERM. Setup/mark errors
                     # above must still be distinguishable from traffic not delivered.
@@ -132,9 +145,9 @@ def echo(port, mark=None, uid=None):
     return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 
 
-def audit_counters(*, path=False):
+def audit_counters(*, path=False, family="ip"):
     # Read witness counters from our own table, independently of XGW rule listing.
-    listing = json.loads(run("nft", "-j", "list", "table", "ip", "audit"))
+    listing = json.loads(run("nft", "-j", "list", "table", family, "audit"))
     return {
         item["rule"]["comment"]: next(e["counter"]["packets"] for e in item["rule"]["expr"]
                                       if "counter" in e)
@@ -224,32 +237,39 @@ def engine_uid_trials(rules, apply):
     from xgw.net import sysctl
 
     (sysctl.PROC_SYS / sysctl.CONNTRACK_ACCT).write_text("1", encoding="ascii")
-    apply(replace(rules, engine_queue=200, tun=False))
+    apply(replace(rules, engine_queue=200, tun=False, capture6=True))
     # Give the synthetic control accounts the same mark inside this namespace.
     # They do not need extra privileges on their sockets.
     selectors = (("unrelated_uid", UID - 1), ("singbox_uid", UID))
+    cases = [(family, address, transport, port)
+             for family, address in (("ip", PEER), ("ip6", PEER6))
+             for transport, port in (("tcp", 443), ("udp", 7444))]
     mark_rules = "\n".join(
-        f' ip daddr {PEER} tcp dport 443 meta skuid {uid} counter '
-        f'meta mark set {rules.mark_bypass} comment "{label}"'
+        f' {family} daddr {address} {transport} dport {port} meta skuid {uid} counter '
+        f'meta mark set {rules.mark_bypass} comment "{family}_{transport}_{label}"'
+        for family, address, transport, port in cases
         for label, uid in selectors
     )
-    run("nft", "-f", "-", script=f"""table ip audit {{
+    run("nft", "-f", "-", script=f"""table inet audit {{
 chain synthetic_mark {{
- type route hook output priority -151; policy accept;
+ type filter hook output priority -151; policy accept;
 {mark_rules}
 }}
 }}
 """)
     passed = True
-    for label, uid in (("xray_uid", None), *selectors):
-        before = engine_queue_matches()
-        delivered = echo(443, rules.mark_bypass if uid is None else None, uid) == 0
-        queued = engine_queue_matches() - before
-        marked = audit_counters().get(label)
-        valid = delivered and (queued > 0 if uid is None else queued == 0 and bool(marked))
-        emit({"phase": label, "delivered": delivered, "queue_matches": queued,
-              "synthetic_mark_matches": marked, "pass": valid})
-        passed &= valid
+    for family, address, transport, port in cases:
+        for label, uid in (("xray_uid", None), *selectors):
+            before = engine_queue_matches()
+            mark = rules.mark_bypass if uid is None else None
+            delivered = echo(port, mark, uid, address=address, transport=transport) == 0
+            queued = engine_queue_matches() - before
+            marked = audit_counters(family="inet").get(f"{family}_{transport}_{label}")
+            valid = delivered and (queued > 0 if uid is None else queued == 0 and bool(marked))
+            emit({"phase": label, "family": family, "transport": transport,
+                  "delivered": delivered, "queue_matches": queued,
+                  "synthetic_mark_matches": marked, "pass": valid})
+            passed &= valid
     return passed
 
 
@@ -322,7 +342,8 @@ def lab(host_net, *, candidate=False, close_ab=False, engine_uid=False):
                       tproxy_port=12345, mark_proxy=1, mark_bypass=2, reserved=(), bypass=(),
                       forward_icmp=False, dns_direct="", time_uids=(), tun=True,
                       tun_name="audit-tun", singbox_uid=UID, engine_xray_uid=os.geteuid())
-    with subprocess.Popen(["unshare", "--net", sys.executable, "-I", __file__, "peer"],
+    peer_args = ["peer-engine-uid"] if engine_uid else ["peer"]
+    with subprocess.Popen(["unshare", "--net", sys.executable, "-I", __file__, *peer_args],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as peer:
         try:
             if line(peer) != "namespace ready":
@@ -337,11 +358,16 @@ def lab(host_net, *, candidate=False, close_ab=False, engine_uid=False):
             ns = ("nsenter", "-t", str(peer.pid), "-n")
             run(*ns, "ip", "addr", "add", PEER + "/30", "dev", "audit1")
             run(*ns, "ip", "link", "set", "audit1", "up")
+            if engine_uid:
+                run("ip", "-6", "addr", "add", "2001:db8:106::1/64", "dev", "audit0", "nodad")
+                run(*ns, "ip", "-6", "addr", "add", PEER6 + "/64", "dev", "audit1", "nodad")
             if request(peer, "start") != "listening":
                 raise RuntimeError("peer not listening")
 
             def apply(candidate):
-                run("nft", "-f", "-", script=nft.render(candidate) + nft.render_guard(candidate))
+                v6 = nft.render6(candidate) if engine_uid else ""
+                text = nft.render(candidate) + v6 + nft.render_guard(candidate)
+                run("nft", "-f", "-", script=text)
 
             if engine_uid:
                 return engine_uid_trials(rules, apply)
@@ -497,11 +523,11 @@ def assess_close(path, *, baseline):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["peer"]:
+    if sys.argv[1:] in (["peer"], ["peer-engine-uid"]):
         # Never listen in the host namespace on a stray direct invocation.
         if os.stat("/proc/self/ns/net").st_ino == os.stat("/proc/1/ns/net").st_ino:
             raise SystemExit("peer isolation required")
-        peer_server()
+        peer_server(engine_uid=sys.argv[1] == "peer-engine-uid")
     elif len(sys.argv) == 3 and sys.argv[1] in ("lab", "candidate", "close-ab"):
         lab(sys.argv[2], candidate=sys.argv[1] != "lab", close_ab=sys.argv[1] == "close-ab")
     elif len(sys.argv) == 3 and sys.argv[1] == "engine-uid":
