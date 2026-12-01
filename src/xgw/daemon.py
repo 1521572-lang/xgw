@@ -41,6 +41,7 @@ from .apply.applier import ApplyOutcome, ApplySource, in_restart_window
 from .apply.rotation import (
     REPLACE_NOW_VERDICTS,
     REPLACEABLE_VERDICTS,
+    PendingPromotion,
     Rotation,
     plan_promotion,
     plan_rotation,
@@ -957,7 +958,7 @@ class Daemon:
         self._speed_scanned_since: float | None = None
         # Запасной, переведённый в работу, чтобы стать основным: {"key", "name", "since",
         # "was"}; _lost_main — страна и подписка отказавшего основного, для замены.
-        self._promoted: dict | None = None
+        self._promoted: PendingPromotion | None = None
         self._lost_main: dict | None = None
         self.main_cooldown: dict[str, float] = {}  # ключ сервера → до когда (time.time())
         self._main_failed_at = float("-inf")  # последняя смена из-за непрошедшей загрузки
@@ -7107,10 +7108,10 @@ class Daemon:
         def complete(changed):
             if not changed:
                 return
-            self._promoted = {
-                "key": node.fingerprint, "name": node.name, "since": self.wall(),
-                "was": current.name or current.tag,
-            }
+            self._promoted = PendingPromotion(
+                fingerprint=node.fingerprint, name=node.name, since=self.wall(),
+                previous_name=current.name or current.tag,
+            )
         self._rebuild(prefer, urgent=False, reason="перевод запасного в работу",
                       complete={"promotion": complete})
 
@@ -7119,29 +7120,28 @@ class Daemon:
         не встал в работу за PROMOTE_WAIT — основной прежний."""
         promoted = self._promoted
         assert promoted is not None
-        name = f"«{promoted['name']}»" if promoted.get("name") else promoted["key"]
-        member = next((info for info in members if info.fingerprint == promoted["key"]), None)
-        entry = observatory.get(member.tag) if member is not None else None
-        if entry is None:
-            if self.wall() - float(promoted["since"]) > PROMOTE_WAIT:
+        name = f"«{promoted.name}»" if promoted.name else promoted.fingerprint
+        observation = promoted.observe(members, observatory)
+        if observation is None:
+            if self.wall() - promoted.since > PROMOTE_WAIT:
                 self._promoted = None
                 self.notifier.event(
                     "main", f"{name} так и не встал в работу — основной сервер прежний"
                 )
             return  # ещё не в работе или ядро его не проверило
         self._promoted = None
-        if not entry.get("alive"):
-            self.main_cooldown[promoted["key"]] = self.wall() + MAIN_COOLDOWN
+        member, alive = observation
+        if not alive:
+            self.main_cooldown[promoted.fingerprint] = self.wall() + MAIN_COOLDOWN
             self.notifier.event(
                 "main", f"{name} не ответил ядру после перевода в работу — основной прежний"
             )
             return
-        assert member is not None
         pick = self._candidate(member, observatory)
         self._set_main(pick)
         self.notifier.event(
             "main", f"основной сервер сменён: {speed.describe(pick)} из запасных быстрее, "
-            f"чем «{promoted['was']}»",
+            f"чем «{promoted.previous_name}»",
         )
 
     # --- замеры скорости ---------------------------------------------------------------

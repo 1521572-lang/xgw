@@ -148,6 +148,25 @@ def plan_rotation(
     return Rotation(replacements=replacements, reasons=reasons) if replacements else None
 
 
+@dataclass(frozen=True)
+class PendingPromotion:
+    """Запасной переведён в работу и ждёт результата проверки ядром."""
+
+    fingerprint: str
+    name: str
+    since: float
+    previous_name: str
+
+    def observe(
+        self, members: Iterable[NodeInfo], observatory: dict,
+    ) -> tuple[NodeInfo, bool] | None:
+        member = next((info for info in members if info.fingerprint == self.fingerprint), None)
+        if member is None:
+            return None
+        entry = observatory.get(member.tag)
+        return (member, bool(entry.get("alive"))) if entry is not None else None
+
+
 def plan_promotion(
     members: list[NodeInfo],
     nodes: Iterable[ServerNode],

@@ -8,7 +8,9 @@ import pytest
 from test_daemon import FakeApi, Harness, _inventory
 
 from xgw import engine
+from xgw.apply.rotation import PendingPromotion
 from xgw.config import Config
+from xgw.daemon import MAIN_COOLDOWN, PROMOTE_WAIT
 from xgw.paths import Paths
 from xgw.store import Store
 from xgw.watch.speed import SpeedResult
@@ -144,8 +146,8 @@ def test_main_is_not_changed_for_a_small_gain_or_before_the_hold(daemon):
     daemon.request_speed()
     _step(daemon)
     assert daemon.main["tag"] == first
-    # Через час — уже можно (замер по расписанию, без кнопки).
-    daemon.t += 3600
+    # Ждём и окончания удержания, и верхней границы срока фонового замера (×1,2).
+    daemon.t += 3600 * 1.2
     _settle(daemon)
     assert daemon.main["tag"] == second and daemon.api.state.override == second
 
@@ -523,6 +525,54 @@ def test_faster_spare_is_promoted_and_becomes_the_main(daemon):
     assert daemon.main["tag"] == members[fingerprint]
     assert daemon.api.state.override == members[fingerprint]
     assert any("из запасных быстрее" in event for event in _main_events(daemon))
+
+
+@pytest.mark.parametrize(("has_member", "sample", "extra_seconds", "outcome"), [
+    (False, None, 0, "waiting"),
+    (True, None, 0, "waiting"),
+    (True, None, 1, "expired"),
+    (True, {}, 0, "rejected"),
+    (True, {"alive": True}, 1, "accepted"),
+])
+def test_pending_promotion_waits_for_kernel_observation(
+    daemon, has_member, sample, extra_seconds, outcome,
+):
+    first, second = _start(daemon)
+    nodes = {info.tag: info for info in daemon.view()}
+    daemon._set_main(daemon._candidate(nodes[first], {}))
+    pending = PendingPromotion(
+        nodes[second].fingerprint, "Запасной", daemon.wall() - PROMOTE_WAIT - extra_seconds, first,
+    )
+    daemon._promoted = pending
+    members = [nodes[first], nodes[second]] if has_member else [nodes[first]]
+    observatory = {second: sample} if sample is not None else {}
+
+    daemon._take_promoted(members, observatory)
+
+    assert daemon._promoted is (pending if outcome == "waiting" else None)
+    assert daemon.main["tag"] == (second if outcome == "accepted" else first)
+    assert daemon.main_cooldown.get(pending.fingerprint) == (
+        daemon.wall() + MAIN_COOLDOWN if outcome == "rejected" else None
+    )
+
+
+def test_pending_promotion_survives_reload(daemon):
+    first, second = _start(daemon)
+    nodes = {info.tag: info for info in daemon.view()}
+    daemon._set_main(daemon._candidate(nodes[first], {}))
+    pending = PendingPromotion(nodes[second].fingerprint, "Запасной", daemon.wall(), first)
+    daemon._promoted = pending
+
+    successor = _make(daemon.paths)
+    try:
+        successor.t = daemon.t
+        successor.adopt(daemon)
+        assert successor._promoted == pending
+        successor._take_promoted([nodes[first], nodes[second]], {second: {"alive": True}})
+        assert successor._promoted is None
+        assert successor.main["tag"] == second
+    finally:
+        successor.store.close()
 
 
 def test_main_is_replaced_by_the_same_country(daemon):
