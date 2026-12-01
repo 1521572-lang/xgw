@@ -1,6 +1,8 @@
 """Замена участников: мёртвый дольше rotate_after_min → лучший запасной."""
 
-from xgw.apply.rotation import plan_rotation
+import pytest
+
+from xgw.apply.rotation import plan_promotion, plan_rotation
 from xgw.config import Config
 from xgw.generator.builder import NodeInfo
 from xgw.model import ServerNode
@@ -13,6 +15,37 @@ def _node(fp: str, name: str) -> ServerNode:
 def _info(tag: str, fp: str, role: str = "proxy") -> NodeInfo:
     return NodeInfo(fingerprint=fp, tag=tag, probe_tag=f"probe-{tag.split('-',1)[1]}",
                     probe_port=20001, role=role)
+
+
+@pytest.mark.parametrize(("observatory", "scores", "expected"), [
+    ({"proxy-main": {"alive": True}, "proxy-b": {"alive": True}}, {"a": 90, "b": 10}, "proxy-a"),
+    ({"proxy-a": {"alive": True}, "proxy-b": {"alive": True}}, {"a": 90, "b": 10}, "proxy-b"),
+    ({}, {"a": 10, "b": 10}, "proxy-a"),
+])
+def test_plan_promotion_keeps_the_main_and_prefers_the_weakest(observatory, scores, expected):
+    main, a, b = [_info(f"proxy-{key}", key) for key in ("main", "a", "b")]
+    spare = _node("spare", "Spare")
+    nodes = [_node(key, key) for key in ("main", "a", "b")] + [spare]
+    plan = plan_promotion(
+        [main, b, a], nodes, spare.fingerprint, protected={main.tag},
+        observatory=observatory, score=lambda info: scores[info.fingerprint],
+    )
+    assert plan is not None
+    assert (plan[0].tag, plan[1]) == (expected, spare)
+
+
+@pytest.mark.parametrize("case", ["missing_member", "missing_spare", "only_main"])
+def test_plan_promotion_requires_a_known_spare_and_a_replaceable_member(case):
+    main, other = _info("proxy-main", "main"), _info("proxy-other", "other")
+    members = [main] if case == "only_main" else [main, other]
+    known = ["main", "other", "spare"]
+    omitted = {"missing_member": "other", "missing_spare": "spare"}.get(case)
+    nodes = [_node(key, key) for key in known if key != omitted]
+
+    assert plan_promotion(
+        members, nodes, "spare", protected={main.tag},
+        observatory={}, score=lambda _info: 0,
+    ) is None
 
 
 def test_no_rotation_when_alive():

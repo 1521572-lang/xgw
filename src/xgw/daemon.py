@@ -42,6 +42,7 @@ from .apply.rotation import (
     REPLACE_NOW_VERDICTS,
     REPLACEABLE_VERDICTS,
     Rotation,
+    plan_promotion,
     plan_rotation,
     preferred_members,
 )
@@ -7087,17 +7088,15 @@ class Daemon:
         основного) и становится основным, как только ядро его проверит (_take_promoted)."""
         if self.inventory is None:
             return
-        by_fingerprint = {node.fingerprint: node for node in self.inventory.nodes}
         members = [info for info in view if info.role == "proxy"]
-        node = by_fingerprint.get(rival.key)
-        if node is None or any(info.fingerprint not in by_fingerprint for info in members):
-            return  # состав ядра не сопоставлен с подпиской — менять вслепую нельзя
-        weakest = [
-            info for info in members if self._speed_key(info) != current.key
-        ]
-        if not weakest:
+        protected = {info.tag for info in members if self._speed_key(info) == current.key}
+        replacement = plan_promotion(
+            members, self.inventory.nodes, rival.key, protected=protected,
+            observatory=observatory, score=lambda info: self._score(info, observatory),
+        )
+        if replacement is None:
             return
-        drop = min(weakest, key=lambda info: self._weakness(info, observatory))
+        drop, node = replacement
         dropped = self._node_name(drop) or drop.tag
         self.notifier.event(
             "main",
@@ -7114,11 +7113,6 @@ class Daemon:
             }
         self._rebuild(prefer, urgent=False, reason="перевод запасного в работу",
                       complete={"promotion": complete})
-
-    def _weakness(self, info: NodeInfo, observatory: dict) -> tuple:
-        """Кого из участников выводить первым: мёртвого, потом с наименьшим рейтингом."""
-        alive = bool((observatory.get(info.tag) or {}).get("alive"))
-        return (alive, self._score(info, observatory), info.tag)
 
     def _take_promoted(self, members: list[NodeInfo], observatory: dict) -> None:
         """Переведённый в работу запасной проверен ядром — он основной; не ответил или так и

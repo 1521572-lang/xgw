@@ -18,7 +18,7 @@ build → Applier.apply. Состав участников хранится в �
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 
 from ..config import Config
@@ -146,6 +146,29 @@ def plan_rotation(
         if mine is not None:
             reasons[dead_tag] = diversity_text(mine, routes.get(chosen[1].fingerprint))
     return Rotation(replacements=replacements, reasons=reasons) if replacements else None
+
+
+def plan_promotion(
+    members: list[NodeInfo],
+    nodes: Iterable[ServerNode],
+    spare_key: str,
+    *,
+    protected: Collection[str],
+    observatory: dict,
+    score: Callable[[NodeInfo], float],
+) -> tuple[NodeInfo, ServerNode] | None:
+    """Выбрать слабейшего участника для замены запасным с известным отпечатком."""
+    by_fingerprint = {node.fingerprint: node for node in nodes}
+    spare = by_fingerprint.get(spare_key)
+    if spare is None or any(info.fingerprint not in by_fingerprint for info in members):
+        return None
+
+    def weakness(info: NodeInfo) -> tuple[bool, float, str]:
+        alive = bool((observatory.get(info.tag) or {}).get("alive"))
+        return alive, score(info), info.tag
+
+    drop = min((info for info in members if info.tag not in protected), key=weakness, default=None)
+    return (drop, spare) if drop is not None else None
 
 
 def preferred_members(members: list[NodeInfo], rotation: Rotation | None) -> list[str]:
