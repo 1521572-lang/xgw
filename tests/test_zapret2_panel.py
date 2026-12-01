@@ -364,6 +364,7 @@ def test_cdn_retry_diagnostic_is_bounded(first, visible):
     ("fallback", "worker_down", "error"), ("fallback", "queue_busy", "error"),
     ("fallback", "conntrack_accounting_required", "error"),
     ("off", "inactive", "off"), ("off", "no_selected_profile", "off"),
+    ("off", "conflicting_profiles", "off"),
     ("preparing", "", "preparing"),
 ])
 def test_engine_states(state, reason, expected):
@@ -377,6 +378,9 @@ def test_engine_states(state, reason, expected):
     if reason == "no_selected_profile":
         assert reason == result["reason"]
         assert "не выбран профиль Engine" in result["detail"]
+    if reason == "conflicting_profiles":
+        assert reason == result["reason"]
+        assert "выбраны разные профили" in result["detail"]
     assert "восстановлен" not in result["title"].lower()
     assert result["state"] != "fallback"
     assert result["without_vpn"] is False

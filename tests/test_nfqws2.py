@@ -153,7 +153,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(controller.view["profile"], "seqovl")
         self.assertEqual(host.offload_writes, [])
 
-        controller.step(cfg, [profiles.NFQ_DISORDER, profiles.NFQ_SEQOVL], active=True)
+        controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
         self.assertEqual(controller.view["profile"], "disorder-badseq")
         self.assertNotEqual(host.flags, host.initial_flags)
         for applied in ([profiles.XRAY_DEFAULT], []):
@@ -162,6 +162,26 @@ class EngineTests(unittest.TestCase):
             self.assertIsNone(controller.runtime.slot.lease)
             self.assertEqual(host.flags, host.initial_flags)
         self.assertEqual((host.starts, host.stops), (2, 2))
+
+    def test_conflicting_profiles_release_queue_and_resume_on_one_profile(self):
+        cfg, controller, host = self.worker()
+        shared = [profiles.NFQ_DISORDER, profiles.NFQ_DISORDER]
+        controller.step(cfg, shared, active=True)
+        self.assertEqual(controller.view["profile"], "disorder-badseq")
+        self.assertNotEqual(host.flags, host.initial_flags)
+
+        mixed = [profiles.NFQ_DISORDER, profiles.NFQ_SEQOVL]
+        controller.step(cfg, mixed, active=True)
+        self.assertEqual(controller.view, {"state": "off", "reason": "conflicting_profiles"})
+        self.assertIsNone(controller.runtime.slot.lease)
+        self.assertEqual(host.flags, host.initial_flags)
+        controller.step(cfg, list(reversed(mixed)), active=True)
+        self.assertEqual((host.starts, host.stops), (1, 1))
+
+        controller.step(cfg, [profiles.NFQ_SEQOVL], active=True)
+        self.assertEqual(controller.view["profile"], "seqovl")
+        self.assertEqual((host.starts, host.stops), (2, 1))
+        self.assertEqual(host.flags, host.initial_flags)
 
     def test_empty_selection_retries_failed_worker_stop_and_restores_offload(self):
         cfg, controller, host = self.worker()

@@ -28,6 +28,7 @@ REASONS = {
     "disabled": "Обработка выключена в настройках.",
     "inactive": "Перехват не включён.",
     "no_selected_profile": "В применённой конфигурации для серверов не выбран профиль Engine.",
+    "conflicting_profiles": "Общая очередь Engine приостановлена: выбраны разные профили.",
     "not_found": "Не найден бинарник nfqws2 или обязательные библиотеки Lua.",
     "worker_down": "Обработчик или очередь недоступны.",
     "conntrack_accounting_required": "Очередь Engine требует учёта пакетов (nf_conntrack_acct=1).",

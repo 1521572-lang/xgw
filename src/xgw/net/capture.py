@@ -225,9 +225,11 @@ class Capture:
         if applied is None:
             return False
         try:
-            return not zapret2.active(applied) and nfqws2.selected_profile(
-                [node.profile for node in builder.applied_nodes(applied)],
-            ) is not None
+            if zapret2.active(applied):
+                return False
+            profiles = nfqws2.selected_profiles(
+                [node.profile for node in builder.applied_nodes(applied)])
+            return len(profiles) == 1
         except (AttributeError, IndexError, KeyError, TypeError):
             # A malformed applied config cannot request the optional queue.
             return False

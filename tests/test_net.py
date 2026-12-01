@@ -235,6 +235,22 @@ def test_capture_reconciles_engine_queue_with_applied_server_profiles(gateway, m
     assert "queue num 200 bypass" in gateway.kernel.tables[("inet", nft.GUARD)]
     assert "tproxy to 127.0.0.1:12345" in gateway.kernel.table
 
+    second = {
+        "tag": "proxy-de-abcd",
+        "streamSettings": {"sockopt": {"dialerProxy": profiles.nfq_tag(profiles.NFQ_DISORDER)}},
+    }
+    applied["outbounds"].append(second)
+    path.write_text(json.dumps(applied))
+    assert gateway.loaded() is False
+    assert gateway.up() == "on" and gateway.loaded() is True
+    assert {key: gateway.kernel.tables[key] for key in keys} == baseline
+
+    second["streamSettings"] = applied["outbounds"][0]["streamSettings"]
+    path.write_text(json.dumps(applied))
+    assert gateway.loaded() is False
+    assert gateway.up() == "on" and gateway.loaded() is True
+    assert "queue num 200 bypass" in gateway.kernel.tables[("inet", nft.GUARD)]
+
     applied["routing"] = {"rules": [{"outboundTag": zapret2.OUT}]}
     path.write_text(json.dumps(applied))
     assert gateway.loaded() is False

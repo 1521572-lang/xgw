@@ -67,12 +67,9 @@ def enabled(cfg: Config) -> bool:
     return cfg.zapret2.engine == "auto" and not cfg.zapret2.selected_enabled
 
 
-def selected_profile(applied: Collection[str]) -> str | None:
-    """Профиль Engine среди применённых к серверам, в порядке приоритета контроллера."""
-    for profile in reversed(PROFILES):
-        if f"nfqws2:{profile}" in applied:
-            return profile
-    return None
+def selected_profiles(applied: Collection[str]) -> set[str]:
+    """Различные профили Engine в применённой конфигурации серверов."""
+    return {profile for profile in PROFILES if f"nfqws2:{profile}" in applied}
 
 
 def _is_file(path: Path) -> bool:
@@ -428,10 +425,14 @@ class Controller:
         if not active:
             self._off("inactive")
             return
-        profile = selected_profile(applied)
-        if profile is None:
+        profiles = selected_profiles(applied)
+        if not profiles:
             self._off("no_selected_profile")
             return
+        if len(profiles) > 1:
+            self._off("conflicting_profiles")
+            return
+        profile, = profiles
         installation = find_installation(cfg)
         if installation is None:
             self._off("not_found")
