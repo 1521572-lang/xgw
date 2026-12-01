@@ -211,23 +211,59 @@ def singbox_closes(peer, uid):
                 proc.wait(timeout=5)
 
 
+def engine_queue_matches():
+    from xgw.net import nft
+
+    data = json.loads(run("nft", "-j", "list", "table", "inet", nft.GUARD))
+    return sum(expr["counter"]["packets"] for row in data["nftables"]
+               if row.get("rule", {}).get("chain") == "nfq_output"
+               for expr in row.get("rule", {}).get("expr", []) if "counter" in expr)
+
+
+def engine_uid_trials(rules, apply):
+    from xgw.net import sysctl
+
+    (sysctl.PROC_SYS / sysctl.CONNTRACK_ACCT).write_text("1", encoding="ascii")
+    apply(replace(rules, engine_queue=200, tun=False))
+    # Give the synthetic control accounts the same mark inside this namespace.
+    # They do not need extra privileges on their sockets.
+    selectors = (("unrelated_uid", UID - 1), ("singbox_uid", UID))
+    mark_rules = "\n".join(
+        f' ip daddr {PEER} tcp dport 443 meta skuid {uid} counter '
+        f'meta mark set {rules.mark_bypass} comment "{label}"'
+        for label, uid in selectors
+    )
+    run("nft", "-f", "-", script=f"""table ip audit {{
+chain synthetic_mark {{
+ type route hook output priority -151; policy accept;
+{mark_rules}
+}}
+}}
+""")
+    passed = True
+    for label, uid in (("xray_uid", None), *selectors):
+        before = engine_queue_matches()
+        delivered = echo(443, rules.mark_bypass if uid is None else None, uid) == 0
+        queued = engine_queue_matches() - before
+        marked = audit_counters().get(label)
+        valid = delivered and (queued > 0 if uid is None else queued == 0 and bool(marked))
+        emit({"phase": label, "delivered": delivered, "queue_matches": queued,
+              "synthetic_mark_matches": marked, "pass": valid})
+        passed &= valid
+    return passed
+
+
 def accounting_trials(peer, rules, apply):
     from xgw.config import Config
     from xgw.net import nft, sysctl
 
-    def queued():
-        data = json.loads(run("nft", "-j", "list", "table", "inet", nft.GUARD))
-        return sum(expr["counter"]["packets"] for row in data["nftables"]
-                   if row.get("rule", {}).get("chain") == "nfq_output"
-                   for expr in row["rule"]["expr"] if "counter" in expr)
-
     def burst(client, label):
-        start = queued()
+        start = engine_queue_matches()
         for _ in range(8):
             client.sendto(b"x", (PEER, 7444))
             if line(peer) != "datagram":
                 raise RuntimeError("missing UDP receipt")
-        emit({"phase": label, "received": 8, "queue_matches": queued() - start})
+        emit({"phase": label, "received": 8, "queue_matches": engine_queue_matches() - start})
 
     cfg = Config()
     cfg.zapret2.engine = "auto"
@@ -268,7 +304,7 @@ def list_rules(*argv, as_json=False):
         return None, "invalid_output"
 
 
-def lab(host_net, *, candidate=False, close_ab=False):
+def lab(host_net, *, candidate=False, close_ab=False, engine_uid=False):
     # An anonymous network AND PID namespace are mandatory even when called by hand.
     if (os.getpid() != 1 or str(os.stat("/proc/self/ns/net").st_ino) == host_net
             or {i["ifname"] for i in json.loads(run("ip", "-j", "link"))} != {"lo"}):
@@ -303,6 +339,13 @@ def lab(host_net, *, candidate=False, close_ab=False):
             run(*ns, "ip", "link", "set", "audit1", "up")
             if request(peer, "start") != "listening":
                 raise RuntimeError("peer not listening")
+
+            def apply(candidate):
+                run("nft", "-f", "-", script=nft.render(candidate) + nft.render_guard(candidate))
+
+            if engine_uid:
+                return engine_uid_trials(rules, apply)
+
             run("ip", "link", "add", "audit-tun", "type", "dummy")
             run("ip", "link", "set", "audit-tun", "up")
             iprule.ensure_tun(1, 101, cmd.run, 4, "audit-tun")
@@ -332,9 +375,6 @@ chain delivered {{
 }}
 """)
             closes(peer, "close_control")
-
-            def apply(candidate):
-                run("nft", "-f", "-", script=nft.render(candidate) + nft.render_guard(candidate))
 
             def trial(name, mark, expected, uid=None):
                 before = audit_counters(path=True)
@@ -464,6 +504,8 @@ if __name__ == "__main__":
         peer_server()
     elif len(sys.argv) == 3 and sys.argv[1] in ("lab", "candidate", "close-ab"):
         lab(sys.argv[2], candidate=sys.argv[1] != "lab", close_ab=sys.argv[1] == "close-ab")
+    elif len(sys.argv) == 3 and sys.argv[1] == "engine-uid":
+        raise SystemExit(0 if lab(sys.argv[2], candidate=True, engine_uid=True) else 1)
     elif len(sys.argv) == 3 and sys.argv[1] in ("assess-old", "assess-new"):
         result = assess_close(sys.argv[2], baseline=sys.argv[1] == "assess-old")
         emit(result)
