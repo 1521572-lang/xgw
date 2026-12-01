@@ -106,6 +106,7 @@ class GeneratorTests(unittest.TestCase):
 
 class EngineTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(mock.patch.object(nfqws2, "xray_user_uid", return_value=991))
         self.installation = nfqws2.Installation(
             Path("/opt/xgw/zapret2/1.0.7/nfqws2"),
             Path("/opt/xgw/zapret2/1.0.7/lua"),
@@ -182,6 +183,18 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(controller.view["profile"], "seqovl")
         self.assertEqual((host.starts, host.stops), (2, 1))
         self.assertEqual(host.flags, host.initial_flags)
+
+    def test_missing_dedicated_xray_identity_keeps_worker_and_queue_off(self):
+        cfg, controller, host = self.worker()
+        with mock.patch.object(nfqws2, "xray_user_uid", return_value=None):
+            controller.step(cfg, [profiles.NFQ_DISORDER], active=True)
+            rules, warnings = nft.build_rules(cfg, capture=True, time_uids=())
+        self.assertEqual(controller.view, {"state": "off", "reason": "xray_identity_missing"})
+        self.assertIsNone(rules.engine_queue)
+        self.assertNotIn("chain nfq_output", nft.render_guard(rules))
+        self.assertTrue(any("учётная запись xray" in warning for warning in warnings))
+        self.assertEqual(host.starts, 0)
+        self.assertEqual(host.offload_writes, [])
 
     def test_empty_selection_retries_failed_worker_stop_and_restores_offload(self):
         cfg, controller, host = self.worker()
@@ -533,7 +546,7 @@ unrelated-empty-field:
         cfg = Config()
         cfg.zapret2.engine = "off"
         rules, _warnings = nft.build_rules(cfg, capture=True, time_uids=())
-        rules = dataclasses.replace(rules, engine_queue=200, singbox_uid=990)
+        rules = dataclasses.replace(rules, engine_queue=200, singbox_uid=990, engine_xray_uid=991)
         text = nft.render_guard(rules)
         self.assertIn("queue num 200 bypass", text)
         self.assertIn("meta mark & 0x40000000 == 0x40000000 return", text)
@@ -541,7 +554,7 @@ unrelated-empty-field:
         queue = text.split("chain nfq_output {", 1)[1].split("\n    }", 1)[0]
         excluded = queue.index("meta skuid 990 return")
         for proto, limit in (("tcp", 8), ("udp", 4)):
-            queued = (f"meta mark 0x2 meta l4proto {proto} ct packets 1-{limit} "
+            queued = (f"meta skuid 991 meta mark 0x2 meta l4proto {proto} ct packets 1-{limit} "
                       "counter queue num 200 bypass")
             self.assertGreater(queue.index(queued), excluded)
         self.assertEqual(queue.count("queue num"), 2)

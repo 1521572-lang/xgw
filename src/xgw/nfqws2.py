@@ -67,6 +67,16 @@ def enabled(cfg: Config) -> bool:
     return cfg.zapret2.engine == "auto" and not cfg.zapret2.selected_enabled
 
 
+def xray_user_uid() -> int | None:
+    """UID of the dedicated xgw-xray service account."""
+    try:
+        import pwd
+
+        return pwd.getpwnam("xray").pw_uid or None
+    except (ImportError, KeyError):
+        return None
+
+
 def selected_profiles(applied: Collection[str]) -> set[str]:
     """Различные профили Engine в применённой конфигурации серверов."""
     return {profile for profile in PROFILES if f"nfqws2:{profile}" in applied}
@@ -433,6 +443,9 @@ class Controller:
             self._off("conflicting_profiles")
             return
         profile, = profiles
+        if xray_user_uid() is None:
+            self._off("xray_identity_missing")
+            return
         installation = find_installation(cfg)
         if installation is None:
             self._off("not_found")

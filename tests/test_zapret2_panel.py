@@ -365,6 +365,7 @@ def test_cdn_retry_diagnostic_is_bounded(first, visible):
     ("fallback", "conntrack_accounting_required", "error"),
     ("off", "inactive", "off"), ("off", "no_selected_profile", "off"),
     ("off", "conflicting_profiles", "off"),
+    ("off", "xray_identity_missing", "off"),
     ("preparing", "", "preparing"),
 ])
 def test_engine_states(state, reason, expected):
@@ -381,6 +382,9 @@ def test_engine_states(state, reason, expected):
     if reason == "conflicting_profiles":
         assert reason == result["reason"]
         assert "выбраны разные профили" in result["detail"]
+    if reason == "xray_identity_missing":
+        assert reason == result["reason"]
+        assert "учётную запись xray" in result["detail"]
     assert "восстановлен" not in result["title"].lower()
     assert result["state"] != "fallback"
     assert result["without_vpn"] is False

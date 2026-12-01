@@ -237,7 +237,8 @@ def accounting_trials(peer, rules, apply):
             client.setsockopt(socket.SOL_SOCKET, socket.SO_MARK, rules.mark_bypass)
         for value in ("0", "1"):
             (sysctl.PROC_SYS / sysctl.CONNTRACK_ACCT).write_text(value, encoding="ascii")
-            wanted, _ = nft.build_rules(cfg, capture=True, time_uids=())
+            wanted, _ = nft.build_rules(cfg, capture=True, time_uids=(),
+                                        engine_xray_uid=rules.engine_xray_uid)
             apply(replace(rules, engine_queue=wanted.engine_queue))
             actual = sysctl.read(sysctl.CONNTRACK_ACCT)
             emit({"phase": "install_acct_" + value, "actual": actual, "queue": wanted.engine_queue})
@@ -284,7 +285,7 @@ def lab(host_net, *, candidate=False, close_ab=False):
     rules = nft.Rules(lan_if="", wan_if="audit0", capture_lan=False, capture_local=True,
                       tproxy_port=12345, mark_proxy=1, mark_bypass=2, reserved=(), bypass=(),
                       forward_icmp=False, dns_direct="", time_uids=(), tun=True,
-                      tun_name="audit-tun", singbox_uid=UID)
+                      tun_name="audit-tun", singbox_uid=UID, engine_xray_uid=os.geteuid())
     with subprocess.Popen(["unshare", "--net", sys.executable, "-I", __file__, "peer"],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as peer:
         try:

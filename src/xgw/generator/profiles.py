@@ -195,7 +195,8 @@ def available(node: ServerNode, cfg: Config, bridged: Collection[str]) -> list[s
         xr.append(XRAY_DEFAULT)
         if cfg.fragment.mode != "off" and fragmenting.eligible(node.outbound):
             xr += [XRAY_FRAGMENT, *([XRAY_SPLIT] if cfg.fragment.split else [])]
-        if (nfqws2.enabled(cfg) and sysctl.conntrack_accounting()
+        if (nfqws2.enabled(cfg) and nfqws2.xray_user_uid() is not None
+                and sysctl.conntrack_accounting()
                 and nfqws2.find_installation(cfg) is not None):
             xr.extend(NFQ_PROFILES)
     if pin == "sing-box" and sb:

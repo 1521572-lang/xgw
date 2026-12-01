@@ -212,6 +212,7 @@ def test_enable_loads_rules_route_and_forwarding(gateway):
 
 def test_capture_reconciles_engine_queue_with_applied_server_profiles(gateway, monkeypatch):
     gateway.cfg.zapret2.engine = "auto"
+    monkeypatch.setattr(nfqws2, "xray_user_uid", lambda: 27124)
     accounting = gateway.proc / sysctl.CONNTRACK_ACCT
     accounting.parent.mkdir(parents=True)
     accounting.write_text("1\n")

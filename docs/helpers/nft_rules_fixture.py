@@ -40,6 +40,7 @@ def render(case: str) -> str:
         rules, singbox_uid=None if case == "off" else SINGBOX_UID,
         zapret2_reply_packets=8 if case == "selected-replies" else 0,
         engine_queue=cfg.zapret2.engine_queue if case == "engine" else None,
+        engine_xray_uid=27124 if case == "engine" else None,
     )
     assert (rules.zapret2_queue is not None) == (case in SELECTED)
     assert bool(rules.containers) == cfg.capture.containers

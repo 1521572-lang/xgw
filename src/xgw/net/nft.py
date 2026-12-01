@@ -199,6 +199,7 @@ class Rules:
     zapret2_reply_packets: int = 0
     # Универсальный L3/L4-движок: очередь с bypass и anti-loop по FAKE_MARK.
     engine_queue: int | None = None
+    engine_xray_uid: int | None = None
 
     @property
     def ts4(self) -> bool:
@@ -317,6 +318,7 @@ def build_rules(
     conncheck: tuple[tuple[str, ...], int] = ((), 80),
     proc_sys: Path = sysctl.PROC_SYS,
     engine_selected: bool = True,
+    engine_xray_uid: int | None = None,
 ) -> tuple[Rules, list[str]]:
     """Параметры правил из конфига. capture=False — перехват снят (обычный роутер);
     blocked=True — перехвата нет, и то, что он вёл бы в Xray, закрыто (режим blocked).
@@ -397,7 +399,11 @@ def build_rules(
     engine_queue = None
     if (capture and engine_selected and nfqws2.enabled(cfg)
             and nfqws2.find_installation(cfg) is not None):
-        if sysctl.conntrack_accounting(proc_sys):
+        if engine_xray_uid is None:
+            engine_xray_uid = nfqws2.xray_user_uid()
+        if engine_xray_uid is None:
+            warnings.append("Engine: очередь отключена, требуется отдельная учётная запись xray")
+        elif sysctl.conntrack_accounting(proc_sys):
             engine_queue = cfg.zapret2.engine_queue
         else:
             warnings.append("Engine: очередь отключена, требуется nf_conntrack_acct=1")
@@ -447,6 +453,7 @@ def build_rules(
             zapret2_observe_synack=observe_synack,
             zapret2_reply_packets=reply_packets,
             engine_queue=engine_queue,
+            engine_xray_uid=engine_xray_uid,
         ),
         warnings,
     )
@@ -1136,7 +1143,7 @@ def render6(rules: Rules) -> str:
 
 
 def _nfq_blocks(rules: Rules) -> list[list[str]]:
-    if rules.engine_queue is None:
+    if rules.engine_queue is None or rules.engine_xray_uid is None:
         return []
     queue = f"counter queue num {rules.engine_queue} bypass"
     common = [
@@ -1151,13 +1158,14 @@ def _nfq_blocks(rules: Rules) -> list[list[str]]:
         common.append("ip daddr { " + ", ".join(rules.reserved) + " } return")
     if rules.reserved6:
         common.append("ip6 daddr { " + ", ".join(rules.reserved6) + " } return")
+    xray = f"meta skuid {rules.engine_xray_uid} meta mark {rules.mark_bypass:#x}"
     output = [
         *common,
         # Engine profiles are selected on Xray outbounds. The dedicated sing-box
         # service has its own egress path even when a socket carries mark_bypass.
         *_singbox_skip(rules, "return"),
-        f"meta mark {rules.mark_bypass:#x} meta l4proto tcp ct packets 1-8 {queue}",
-        f"meta mark {rules.mark_bypass:#x} meta l4proto udp ct packets 1-4 {queue}",
+        f"{xray} meta l4proto tcp ct packets 1-8 {queue}",
+        f"{xray} meta l4proto udp ct packets 1-4 {queue}",
     ]
     return [_chain(
         "nfq_output", "type filter hook output priority 90; policy accept;", output
