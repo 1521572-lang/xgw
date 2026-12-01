@@ -28,7 +28,7 @@ from xgw.apply.applier import Applier
 from xgw.config import Config
 from xgw.generator import singbox as sb
 from xgw.paths import Paths, atomic_write_json
-from xgw.xraycore.api import ApiClient, ApiError
+from xgw.xraycore.api import ApiClient, ApiError, BalancerInfo, parse_balancer_info
 from xgw.xraycore.service import ProcessXrayService
 
 XRAY_BIN = os.environ.get("XGW_XRAY_BIN", "")
@@ -87,7 +87,8 @@ def runtime(tmp_path_factory):
         "routing": {
             "rules": [{"type": "field", "network": "tcp,udp", "outboundTag": "direct"}],
             "balancers": [
-                {"tag": "auto", "selector": ["proxy-"], "strategy": {"type": "random"}}
+                {"tag": "auto", "selector": ["proxy-"], "strategy": {"type": "random"}},
+                {"tag": "empty", "selector": ["missing-"], "strategy": {"type": "random"}},
             ],
         },
     }
@@ -115,6 +116,20 @@ def runtime(tmp_path_factory):
 def test_balancer_info(runtime):
     info = runtime.balancer_info("auto")
     assert isinstance(info, str) and info.strip()
+    initial = parse_balancer_info(info)
+    assert set(initial.selects) == {"proxy-test-aaaa", "proxy-test-bbbb"}
+    assert runtime.balancer_state("auto") == initial
+    assert runtime.balancer_state("empty") == BalancerInfo(None, ())
+    assert runtime.balancer_state("empty") == parse_balancer_info(runtime.balancer_info("empty"))
+
+    runtime.pin("auto", "proxy-test-bbbb")
+    try:
+        pinned = BalancerInfo("proxy-test-bbbb", initial.selects)
+        assert runtime.balancer_state("auto") == pinned
+        assert parse_balancer_info(runtime.balancer_info("auto")) == pinned
+    finally:
+        runtime.unpin("auto")
+    assert runtime.balancer_state("auto") == initial
 
 
 def test_socks_bridge_matches_uses_real_handler_settings(runtime):

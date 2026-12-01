@@ -20,8 +20,9 @@ from xgw.paths import Paths
 from xgw.store import Store
 from xgw.watch import status
 from xgw.watch.notify import Notifier
+from xgw.xraycore import api as api_module
 from xgw.xraycore import service as service_module
-from xgw.xraycore.api import BalancerInfo, parse_balancer_info
+from xgw.xraycore.api import ApiClient, ApiError, BalancerInfo, parse_balancer_info
 from xgw.xraycore.service import (
     PidfileXrayService,
     ProcessXrayService,
@@ -53,6 +54,64 @@ def test_parse_balancer_info():
     )
     assert parse_balancer_info(BI_NOBODY) == BalancerInfo(None, ())  # живых узлов нет
     assert parse_balancer_info("") == BalancerInfo(None, ())
+
+
+@pytest.mark.parametrize(("balancer", "expected"), [
+    ({}, BalancerInfo(None, ())),
+    ({"override": {}, "principleTarget": {}}, BalancerInfo(None, ())),
+    ({"override": {"target": "proxy-nl-4657"},
+      "principleTarget": {"tag": ["proxy-de-7de7", "proxy-nl-4657"]}},
+     BalancerInfo("proxy-nl-4657", ("proxy-de-7de7", "proxy-nl-4657"))),
+    ({"override": {"target": "12345678-9abc-4def-8abc-123456789abc"}},
+     BalancerInfo("****9abc", ())),
+])
+def test_balancer_state_reads_structured_result(monkeypatch, balancer, expected):
+    def run(argv, timeout):
+        assert argv[1:4] == ["api", "bi", "-json"]
+        assert argv[-1] == "auto"
+        return 0, json.dumps({"balancer": balancer}), "diagnostic on stderr"
+
+    monkeypatch.setattr(api_module, "bounded_run", run)
+    assert ApiClient(Path("xray")).balancer_state("auto") == expected
+
+
+@pytest.mark.parametrize("output", [
+    "plain text", "{}", '{"balancer": null}', '{"balancer": {"override": {"target": 0}}}',
+    '{"balancer": {"principleTarget": {"tag": "proxy-de"}}}',
+    '{"balancer": {"principleTarget": {"tag": [false]}}}',
+])
+def test_balancer_state_refuses_invalid_structured_result(monkeypatch, output):
+    def run(argv, timeout):
+        assert argv[3] == "-json"
+        return 0, output, ""
+
+    monkeypatch.setattr(api_module, "bounded_run", run)
+    with pytest.raises(ApiError, match="не удалось прочитать состояние"):
+        ApiClient(Path("xray")).balancer_state("auto")
+
+
+def test_balancer_state_reads_text_when_older_cli_has_no_json_flag(monkeypatch):
+    calls = []
+
+    def run(argv, timeout):
+        calls.append(argv[3])
+        if argv[3] == "-json":
+            return 2, "", "flag provided but not defined: -json\nUsage: xray api bi"
+        return 0, BI_PINNED, ""
+
+    monkeypatch.setattr(api_module, "bounded_run", run)
+    assert ApiClient(Path("xray")).balancer_state("auto") == parse_balancer_info(BI_PINNED)
+    assert calls == ["-json", "-s"]
+
+
+def test_balancer_state_keeps_api_errors(monkeypatch):
+    def run(argv, timeout):
+        assert argv[3] == "-json"
+        return 1, "", "connection refused"
+
+    monkeypatch.setattr(api_module, "bounded_run", run)
+    with pytest.raises(ApiError, match="connection refused"):
+        ApiClient(Path("xray")).balancer_state("auto")
 
 
 # --- служба с pid-файлом -------------------------------------------------------

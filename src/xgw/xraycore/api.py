@@ -67,6 +67,21 @@ def parse_balancer_info(text: str) -> BalancerInfo:
     return BalancerInfo(override=override, selects=tuple(selects))
 
 
+def _parse_balancer_json(text: str) -> BalancerInfo:
+    try:
+        balancer = json.loads(text)["balancer"]
+        override = balancer.get("override", {}).get("target", "")
+        selects = balancer.get("principleTarget", {}).get("tag", [])
+        if not isinstance(override, str) or not isinstance(selects, list) or any(
+            not isinstance(tag, str) or not tag for tag in selects
+        ):
+            raise ValueError("invalid balancer fields")
+    except (AttributeError, KeyError, TypeError, ValueError):
+        raise ApiError("xray api bi: не удалось прочитать состояние балансировщика") from None
+    return BalancerInfo(masking.mask_text(override) or None,
+                        tuple(masking.mask_text(tag) for tag in selects))
+
+
 def server_address(listen: str) -> str:
     """api.listen конфига Xray → адрес для `xray api -s`: путь Unix-сокета — unix://путь."""
     return f"unix://{listen}" if listen.startswith("/") else listen
@@ -246,7 +261,13 @@ class ApiClient:
         return self._run("bi", *balancers)
 
     def balancer_state(self, balancer: str) -> BalancerInfo:
-        return parse_balancer_info(self.balancer_info(balancer))
+        try:
+            output = self._run("bi", balancer, flags=["-json"], raw_stdout=True)
+        except ApiError as exc:
+            if not str(exc).startswith("xray api bi: flag provided but not defined: -json"):
+                raise
+            return parse_balancer_info(self.balancer_info(balancer))
+        return _parse_balancer_json(output)
 
     def list_outbounds(self) -> str:
         return self._run("lso")
