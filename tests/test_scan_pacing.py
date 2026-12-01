@@ -8,12 +8,12 @@ from test_daemon import Harness, _started
 
 from xgw import engine
 from xgw.config import Config
-from xgw.daemon import SCAN_BUDGET, SCAN_GAP, Daemon
+from xgw.daemon import SCAN_BUDGET, SCAN_GAP, SCAN_PACE_KEEP, Daemon
 from xgw.generator.builder import NodeInfo
 from xgw.paths import Paths
 from xgw.watch.checks import DownloadResult
 from xgw.watch.hosts import ProbeHosts
-from xgw.watch.scan import merge_queue, planned_spares, watchdog_slot_limited
+from xgw.watch.scan import ScanPacing, merge_queue, planned_spares, watchdog_slot_limited
 from xgw.watch.states import State
 
 
@@ -39,9 +39,7 @@ def _spares(daemon) -> list[str]:
 
 def _fresh_pace(daemon) -> None:
     """Счётчики темпа — с нуля: первый шаг _started тоже сканировал."""
-    daemon._scan_pace.clear()
-    daemon._pace_stats.update(planned=0, planned_min=None, planned_max=None,
-                              planned_outside=0, idle_max=None, urgent=0, urgent_waited=0)
+    daemon._scan_pacing = ScanPacing(SCAN_GAP, SCAN_PACE_KEEP)
 
 
 def _step(daemon, tick_started=None) -> None:
@@ -90,6 +88,29 @@ def test_watchdog_slot_requires_less_than_the_minimum_window(elapsed, interval, 
         ["vanished", "spare"], nodes, urgent=set(),
         elapsed=elapsed, interval=interval, min_window=5.0,
     ) is limited
+
+
+def test_scan_pacing_preserves_recent_and_lifetime_counts():
+    pacing = ScanPacing(SCAN_GAP, SCAN_PACE_KEEP)
+    pacing.record(False, 0.0, idle=None)
+    pacing.record(False, 0.0, idle=0.28)
+    pacing.record(False, 0.0124, idle=0.3)
+    pacing.record(True, 0.1894, idle=0.31)
+    for _ in range(SCAN_PACE_KEEP - 2):
+        pacing.record(True, 0.2444, idle=0.31499)
+
+    expected = {
+        "gap_s": [0.2, 1.5], "planned_gaps_s": [0.24] * 20,
+        "planned": 39, "urgent": 1,
+        "totals": {
+            "planned": 39, "planned_min": 0.189, "planned_max": 0.244, "planned_outside": 1,
+            "idle_max": 0.315, "urgent": 2, "urgent_waited": 1,
+        },
+    }
+    snapshot = pacing.snapshot()
+    assert snapshot == expected
+    snapshot["totals"]["urgent"] = 0
+    assert pacing.snapshot() == expected
 
 
 def test_planned_spares_are_spaced_inside_the_budget(daemon):

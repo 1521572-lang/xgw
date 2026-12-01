@@ -102,6 +102,47 @@ def watchdog_slot_limited(
     )
 
 
+class ScanPacing:
+    """История проб для status.json и счётчики пауз с запуска демона."""
+
+    def __init__(self, gap: tuple[float, float], keep: int) -> None:
+        self._gap = gap
+        self._recent: deque[tuple[bool, float | None]] = deque(maxlen=keep)
+        self._totals = {
+            "planned": 0, "planned_min": None, "planned_max": None, "planned_outside": 0,
+            "idle_max": None, "urgent": 0, "urgent_waited": 0,
+        }
+
+    def record(self, planned: bool, waited: float, *, idle: float | None) -> None:
+        """Записать пробу. Для первой пробы шага промежуток и пауза не учитываются."""
+        self._recent.append((planned, round(waited, 3) if idle is not None else None))
+        if idle is None:
+            return
+
+        stats = self._totals
+        waited = round(max(0.0, waited), 3)
+        stats["idle_max"] = round(max(idle, stats["idle_max"] or 0.0), 3)
+        if not planned:
+            stats["urgent"] += 1
+            stats["urgent_waited"] += waited > 0
+            return
+        stats["planned"] += 1
+        stats["planned_max"] = max(waited, stats["planned_max"] or 0.0)
+        low = stats["planned_min"]
+        stats["planned_min"] = waited if low is None else min(low, waited)
+        # Допуск 0,1 с сверху: ожидание события просыпается чуть позже срока.
+        stats["planned_outside"] += not self._gap[0] - 0.01 <= waited <= self._gap[1] + 0.1
+
+    def snapshot(self) -> dict:
+        gaps = [round(gap, 2) for planned, gap in self._recent if planned and gap is not None]
+        return {
+            "gap_s": list(self._gap), "planned_gaps_s": gaps[-20:],
+            "planned": sum(1 for planned, _ in self._recent if planned),
+            "urgent": sum(1 for planned, _ in self._recent if not planned),
+            "totals": dict(self._totals),
+        }
+
+
 def cheap_url(cfg: Config) -> str:
     """Адрес дешёвой проверки: probe.trace_url, а без него — probe.url."""
     return cfg.probe.trace_url.strip() or cfg.probe.url

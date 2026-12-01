@@ -700,15 +700,7 @@ class Daemon:
         # Теги очереди, поставленные срочно (_queue_first(urgent=True): аварийный круг резерва,
         # белые списки) — без паузы SCAN_GAP; отметка снимается вместе с тегом из очереди.
         self._scan_urgent: set[str] = set()
-        # Последние пробы скана: [начало, конец, плановая ли, пауза перед ней или None — первая
-        # в шаге] по часам демона — для status.json (scan_pacing).
-        self._scan_pace: deque[list] = deque(maxlen=SCAN_PACE_KEEP)
-        # С запуска демона, для ТЗ на машине: фактические паузы перед плановыми пробами (число,
-        # наименьшая, наибольшая, вне SCAN_GAP), наибольший промежуток от конца прошлой пробы
-        # шага (пауза плюс обработка её итога) и срочные пробы (число, сколько ждали паузы — 0).
-        self._pace_stats: dict = {"planned": 0, "planned_min": None, "planned_max": None,
-                                  "planned_outside": 0, "idle_max": None, "urgent": 0,
-                                  "urgent_waited": 0}
+        self._scan_pacing = scan.ScanPacing(SCAN_GAP, SCAN_PACE_KEEP)
         # Неполная проверка адреса проб (_diagnose_target): тег → (итог пробы, когда снят).
         self._diag_partial: dict[str, tuple[scan.ScanResult, float]] = {}
         self._scan_cut: target.Cutoff | None = None  # общий дедлайн текущей проверки
@@ -3869,7 +3861,7 @@ class Daemon:
             interval=self.cfg.watchdog.interval_s,
             min_window=SCAN_NEXT_WINDOW,
         )
-        previous: list | None = None  # прошлая проба этого шага
+        previous_finished: float | None = None
         while self.scan_queue and self.clock() - started < SCAN_BUDGET and not self.stopping:
             probe_tag = self.scan_queue[0]
             info = nodes.get(probe_tag)
@@ -3883,7 +3875,7 @@ class Daemon:
                 self._scan_deferred_for_step = True
                 break
             waited = 0.0
-            if planned and previous is not None:
+            if planned and previous_finished is not None:
                 pause = random.uniform(*SCAN_GAP)
                 if SCAN_BUDGET - (self.clock() - started) < pause + SCAN_NEXT_WINDOW:
                     self._planned_scan_deferred = True
@@ -3899,15 +3891,13 @@ class Daemon:
             urgent = probe_tag in self._scan_urgent
             self._scan_urgent.discard(probe_tag)
             cut = None
-            if planned and previous is not None and info.fingerprint not in self._profile_trial:
+            if (planned and previous_finished is not None
+                    and info.fingerprint not in self._profile_trial):
                 cut = target.Cutoff(self._stop, started + SCAN_BUDGET, self.clock)
                 self._scan_budget_limited_probes += 1
-            pace = [self.clock(), None, planned, None]
-            if previous is not None:
-                pace[3] = round(waited, 3)
-                self._pace_note(planned, waited, pace[0] - previous[1])
-            previous = pace
-            self._scan_pace.append(pace)
+            probe_started = self.clock()
+            idle = probe_started - previous_finished if previous_finished is not None else None
+            self._scan_pacing.record(planned, waited, idle=idle)
             self._scanned = True
             self._queue_probe_count += 1
             self._scan_cut = cut
@@ -3915,7 +3905,7 @@ class Daemon:
                 result = self._probe_scan(info, password)
             finally:
                 self._scan_cut = None
-            pace[1] = self.clock()
+            previous_finished = self.clock()
             if result.kind == "cancelled":
                 self._scan_budget_cancelled = cut is not None and cut.is_set() and not self.stopping
                 self.scan_queue.appendleft(probe_tag)  # скан не состоялся
@@ -3956,33 +3946,10 @@ class Daemon:
         останавливается."""
         return self._stop.wait(seconds)
 
-    def _pace_note(self, planned: bool, waited: float, idle: float) -> None:
-        """Проба шага не первая: waited — сколько длилась пауза перед ней, idle — промежуток
-        от конца прошлой пробы (пауза плюс обработка итога прошлой)."""
-        stats, waited = self._pace_stats, round(max(0.0, waited), 3)
-        stats["idle_max"] = round(max(idle, stats["idle_max"] or 0.0), 3)
-        if not planned:
-            stats["urgent"] += 1
-            stats["urgent_waited"] += waited > 0
-            return
-        stats["planned"] += 1
-        stats["planned_max"] = max(waited, stats["planned_max"] or 0.0)
-        low = stats["planned_min"]
-        stats["planned_min"] = waited if low is None else min(low, waited)
-        # Допуск 0,1 с сверху: ожидание события просыпается чуть позже срока.
-        stats["planned_outside"] += not SCAN_GAP[0] - 0.01 <= waited <= SCAN_GAP[1] + 0.1
-
     def _pacing(self) -> dict:
-        """Для status.json: фактические паузы перед последними плановыми пробами скана
-        (секунды), сколько из последних SCAN_PACE_KEEP проб были плановыми и срочными, итоги с
-        запуска демона (totals) и через сколько секунд следующий плановый круг. Ни тегов, ни
-        адресов. Пробы скана идут по одной (одновременных нет)."""
-        gaps = [round(item[3], 2) for item in self._scan_pace if item[2] and item[3] is not None]
+        """Темп скана, время до следующего планового круга и состояние диагностики."""
         return {
-            "gap_s": list(SCAN_GAP), "planned_gaps_s": gaps[-20:],
-            "planned": sum(1 for item in self._scan_pace if item[2]),
-            "urgent": sum(1 for item in self._scan_pace if not item[2]),
-            "totals": dict(self._pace_stats),
+            **self._scan_pacing.snapshot(),
             "next_planned_in_s": round(max(0.0, self.next_scan - self.clock())),
             # Проверка адреса проб (п. 332): предел, срок, ждёт ли доделки, итог последней.
             "diagnosis": {"workers": DIAG_WORKERS, "budget_s": DIAG_BUDGET,
