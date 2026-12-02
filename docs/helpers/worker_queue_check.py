@@ -1,4 +1,4 @@
-"""Verify the two NFQUEUE drop counters in an isolated network namespace."""
+"""Verify NFQUEUE depth and drop counters in an isolated network namespace."""
 
 from __future__ import annotations
 
@@ -45,8 +45,7 @@ def stop(proc):
 
 
 @contextmanager
-def queue_samples(sample, *, limit_netlink):
-    """Fill either a one-slot queue or a small, undrained netlink receive buffer."""
+def queue_listener(maxlen):
     try:
         library = ctypes.CDLL("libnetfilter_queue.so.1")
     except OSError as exc:
@@ -60,49 +59,83 @@ def queue_samples(sample, *, limit_netlink):
         ("nfq_set_queue_maxlen", ctypes.c_int, [ptr, ctypes.c_uint32]),
         ("nfq_destroy_queue", ctypes.c_int, [ptr]),
         ("nfq_fd", ctypes.c_int, [ptr]),
+        # packet_id is the first 32-bit field in nfqnl_msg_packet_hdr.
+        ("nfq_get_msg_packet_hdr", ctypes.POINTER(ctypes.c_uint32), [ptr]),
+        ("nfq_set_verdict", ctypes.c_int, [ptr, ctypes.c_uint32, ctypes.c_uint32,
+                                          ctypes.c_uint32, ptr]),
+        ("nfq_handle_packet", ctypes.c_int, [ptr, ctypes.c_char_p, ctypes.c_int]),
     ):
         function = getattr(library, name)
         function.restype, function.argtypes = result, args
+
+    def accept(queue, _message, data, _context):
+        header = library.nfq_get_msg_packet_hdr(data)
+        if not header:
+            return -1
+        return library.nfq_set_verdict(queue, socket.ntohl(header[0]), 1, 0, None)
+
+    callback = callback_type(accept)
     handle = library.nfq_open()
     require(bool(handle), "test_nfq_open")
     queue = None
-    rule_added = False
-    callback = callback_type(lambda *_: 0)
-    nft = "/usr/sbin/nft"
     try:
         queue = library.nfq_create_queue(handle, QUEUE, callback, None)
         require(bool(queue), "test_queue_create")
         require(library.nfq_set_mode(queue, 1, 0) >= 0, "test_copy_meta")
-        packets = NETLINK_PACKETS if limit_netlink else OVERFLOW_PACKETS
-        maxlen = NETLINK_PACKETS * 2 if limit_netlink else 1
         require(library.nfq_set_queue_maxlen(queue, maxlen) >= 0, "test_queue_length")
+        with socket.fromfd(library.nfq_fd(handle), socket.AF_NETLINK, socket.SOCK_RAW) as receiver:
+            receiver.settimeout(1)
+            yield library, handle, receiver
+    finally:
+        if queue:
+            library.nfq_destroy_queue(queue)
+        library.nfq_close(handle)
+
+
+@contextmanager
+def loopback_rule():
+    subprocess.run(["/usr/sbin/ip", "link", "set", "lo", "up"], check=True, timeout=3)
+    nft = "/usr/sbin/nft"
+    rule = (
+        "table inet xgw_queue_trial {\n"
+        "  chain trial {\n"
+        "    type filter hook output priority filter; policy accept;\n"
+        f"    ip daddr 127.0.0.1 udp dport {PORT} queue num {QUEUE}\n"
+        "  }\n"
+        "}\n"
+    )
+    subprocess.run([nft, "-f", "-"], input=rule, text=True, check=True, timeout=3)
+    try:
+        yield
+    finally:
+        subprocess.run([nft, "delete", "table", "inet", "xgw_queue_trial"],
+                       check=True, timeout=3)
+
+
+def send_packets(count):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+        sender.settimeout(0.5)
+        for _ in range(count):
+            try:
+                sender.sendto(b"xgw-test", ("127.0.0.1", PORT))
+            except OSError as exc:
+                if exc.errno not in (errno.EPERM, errno.ENOBUFS):
+                    raise
+
+
+@contextmanager
+def queue_samples(sample, *, limit_netlink):
+    """Fill either a one-slot queue or a small, undrained netlink receive buffer."""
+    packets = NETLINK_PACKETS if limit_netlink else OVERFLOW_PACKETS
+    maxlen = NETLINK_PACKETS * 2 if limit_netlink else 1
+    with loopback_rule(), queue_listener(maxlen) as (_, _, receiver):
         receive_buffer = None
         if limit_netlink:
-            with socket.fromfd(library.nfq_fd(handle), socket.AF_NETLINK, socket.SOCK_RAW) as receiver:
-                receiver.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, NETLINK_RCVBUF)
-                receive_buffer = receiver.getsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF)
+            receiver.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, NETLINK_RCVBUF)
+            receive_buffer = receiver.getsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF)
         before = sample()
         require(before is not None and before.counters == (0, 0, 0), "test_queue_baseline")
-
-        subprocess.run(["/usr/sbin/ip", "link", "set", "lo", "up"], check=True, timeout=3)
-        rule = (
-            "table inet xgw_queue_trial {\n"
-            "  chain trial {\n"
-            "    type filter hook output priority filter; policy accept;\n"
-            f"    ip daddr 127.0.0.1 udp dport {PORT} queue num {QUEUE}\n"
-            "  }\n"
-            "}\n"
-        )
-        subprocess.run([nft, "-f", "-"], input=rule, text=True, check=True, timeout=3)
-        rule_added = True
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
-            sender.settimeout(0.5)
-            for _ in range(packets):
-                try:
-                    sender.sendto(b"xgw-test", ("127.0.0.1", PORT))
-                except OSError as exc:
-                    if exc.errno not in (errno.EPERM, errno.ENOBUFS):
-                        raise
+        send_packets(packets)
         after = sample()
         require(after is not None and after.counters is not None
                 and after.socket == before.socket, "test_queue_same_owner")
@@ -118,13 +151,93 @@ def queue_samples(sample, *, limit_netlink):
         else:
             require((overflow, netlink) == (packets - 1, 0), "overflow_expected_counters")
         yield before, after, packets, receive_buffer
-    finally:
-        if queue:
-            library.nfq_destroy_queue(queue)
-        library.nfq_close(handle)
-        if rule_added:
-            subprocess.run([nft, "delete", "table", "inet", "xgw_queue_trial"],
-                           check=True, timeout=3)
+
+
+def run_pending(folder):
+    sys.path.insert(0, str(folder / "src"))
+    from xgw.config import Config
+    from xgw.desync import client, monitor_queue, worker
+    from xgw.watch.zapret2_control import card
+
+    cfg = Config()
+    cfg.zapret2.engine = "auto"
+    key = worker.policy_revision(cfg.zapret2)
+    slot = worker.WorkerSlot()
+    lease = slot.reserve(worker.ENGINE_UNIT, QUEUE, policy_key=key)
+    rows = []
+
+    def observe(case, expected_depth, expected_loss):
+        owner = worker.owner_sample(lambda *_a, **_kw: str(os.getpid()), lease.unit, QUEUE)
+        if expected_depth is None:
+            require(owner is None and not worker.occupied(QUEUE), case + "_owner")
+        else:
+            require(owner is not None and owner.pending_packets == expected_depth, case + "_owner")
+        slot.observe_owner(lease, owner is not None, owner)
+        now = time.time()
+        snapshot = {
+            "daemon": True, "updated": now, "zapret2_policy_key": key,
+            "zapret2_reservation": asdict(lease), "zapret2_worker_events": slot.snapshot()[1],
+            "capture": {"loaded": True, "nfqws2": {"state": "active", "queue": QUEUE}},
+        }
+        panel = card(cfg, snapshot, {"mode": "on"}, True, now=now)
+        counters = panel["counters"]
+        require(counters["queue_pending_packets"] == expected_depth
+                and counters["queue_overflow"] == expected_loss
+                and counters["queue_netlink_dropped"] == (None if owner is None else 0),
+                case + "_projection")
+        row = client.observation({"zapret2": panel})
+        sample = row.get("queue_loss_sample")
+        if expected_depth is None:
+            require(sample is None, case + "_monitor")
+        else:
+            require(sample is not None and sample.get("pending_packets") == expected_depth,
+                    case + "_monitor")
+        rows.append(row)
+        print(json.dumps({"case": case, "pending": expected_depth, "overflow": expected_loss}),
+              flush=True)
+
+    def require_no_delivery(receiver, case):
+        receiver.settimeout(0.15)
+        try:
+            receiver.recv(64)
+        except TimeoutError:
+            return
+        raise ValueError(case)
+
+    with loopback_rule(), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+        receiver.bind(("127.0.0.1", PORT))
+        send_packets(1)
+        require_no_delivery(receiver, "unexpected_delivery_without_owner")
+        observe("absent", None, None)
+        with queue_listener(2) as (library, handle, netlink):
+            observe("empty", 0, 0)
+            send_packets(1)
+            require_no_delivery(receiver, "unexpected_delivery_before_verdict")
+            observe("held", 1, 0)
+            send_packets(2)
+            observe("overflow", 2, 1)
+            resumed = time.monotonic()
+            receiver.settimeout(1)
+            for _ in range(2):
+                packet = netlink.recv(65536)
+                require(library.nfq_handle_packet(handle, packet, len(packet)) >= 0,
+                        "test_verdict")
+                require(receiver.recv(64) == b"xgw-test", "test_verdict_delivery")
+            print(json.dumps({"case": "resumed", "delivered": 2,
+                              "recovery_ms": round((time.monotonic() - resumed) * 1000, 3)}),
+                  flush=True)
+            observe("drained", 0, 1)
+            require_no_delivery(receiver, "unexpected_delivery_after_overflow")
+        observe("closed", None, None)
+
+    stats = monitor_queue.queue_losses(rows)
+    require(stats.get("peak_pending_packets_by_policy") == {"off/auto": 2},
+            "test_monitor_queue_peak")
+    losses = stats["by_policy"].get("off/auto", {})
+    require(losses.get("intervals") == 3 and losses.get("overflow_delta") == 1
+            and losses.get("netlink_delta") == 0, "test_monitor_continuous_loss_series")
+    print(json.dumps({"case": "monitor", "peak": 2, "intervals": 3,
+                      "overflow_delta": 1, "netlink_delta": 0}), flush=True)
 
 
 def run(folder):
@@ -290,6 +403,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--host-netns", type=int, required=True)
+    parser.add_argument("--pending-only", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -303,17 +417,20 @@ def main():
                    Path("/proc/net/dev").read_text().splitlines()[2:]}
         require(Path("/proc/self/ns/net").stat().st_ino != args.host_netns
                 and devices == {"lo"}, "isolation_required")
-        require(VERSION.search(subprocess.check_output([str(BINARY), "--version"],
-                                                       stderr=subprocess.STDOUT, timeout=5))
-                is not None, "engine_mismatch")
-        run(folder)
+        if args.pending_only:
+            run_pending(folder)
+        else:
+            require(VERSION.search(subprocess.check_output([str(BINARY), "--version"],
+                                                           stderr=subprocess.STDOUT, timeout=5))
+                    is not None, "engine_mismatch")
+            run(folder)
     except (ImportError, OSError, ValueError, subprocess.SubprocessError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) and re.fullmatch(
             r"[a-z0-9_]+", str(exc)
         ) else type(exc).__name__
         print("WORKER_QUEUE_LAB_FAILED", reason)
         return 2
-    print("WORKER_QUEUE_LAB_OK")
+    print("NFQUEUE_PENDING_LAB_OK" if args.pending_only else "WORKER_QUEUE_LAB_OK")
     return 0
 
 
