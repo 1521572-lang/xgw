@@ -1694,6 +1694,9 @@ class Daemon:
             view, observatory, xray_ok = self._last_status or ([], None, False)
             self._write_status(view, observatory, xray_ok)
             return self.machine.state
+        if not self._desync_retired:
+            self._nfqws2.recover_offload()
+            self._publish_nfq_view()
         now = self.clock()
         self._scanned = self._speed_ran = self._pool_speed_ran = self._youtube_ran = False
         self._build_applied = False
@@ -2830,6 +2833,9 @@ class Daemon:
         self._nfqws2.step(
             self.cfg, assignments.values(), active=active, cancel=self._stop,
         )
+        self._publish_nfq_view()
+
+    def _publish_nfq_view(self) -> None:
         if self.capture_info is not None:
             self.capture_info["nfqws2"] = dict(self._nfqws2.view)
         if self._nfqws2.view != self._nfq_view:

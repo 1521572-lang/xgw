@@ -9,8 +9,9 @@ from pathlib import Path
 
 import links
 import pytest
+from test_nfqws2 import WorkerHost
 
-from xgw import engine, fetch
+from xgw import engine, fetch, nfqws2
 from xgw.apply.applier import ApplyOutcome
 from xgw.apply.singbox import SingboxOutcome
 from xgw.config import Config, Subscription
@@ -1258,6 +1259,36 @@ def test_nfqws2_uses_applied_engine_profiles_including_freepool(daemon, monkeypa
         ({profiles.NFQ_SEQOVL, profiles.NFQ_DISORDER}, True),
         (set(), False),
     ]
+
+
+def test_nfqws2_recovers_offload_before_xray_config_exists(daemon, monkeypatch):
+    host = WorkerHost()
+    journal = daemon.paths.run / nfqws2.OFFLOAD_JOURNAL
+
+    def runner(args, **kwargs):
+        if args == ["ip", "-j", "link", "show", "dev", "test0"]:
+            return '[{"ifname":"test0","ifindex":7,"address":"02:00:00:00:00:07"}]'
+        return host.run(args, **kwargs)
+
+    nfqws2.Offload(runner, journal=journal).disable("test0")
+    runtime = daemon._nfqws2.runtime
+    monkeypatch.setattr(runtime, "runner", runner)
+    monkeypatch.setattr(runtime.offload, "runner", runner)
+    monkeypatch.setattr(daemon, "_refresh", lambda *_args, **_kwargs: None)
+    assert daemon.cfg.zapret2.engine == "off"
+    assert not daemon.paths.xray_config_file.exists()
+
+    host.active = True
+    daemon.tick()
+    assert daemon._nfq_view == {"state": "fallback", "reason": "offload_restore"}
+    assert journal.exists() and host.flags != host.initial_flags
+
+    host.active = False
+    daemon.tick()
+    assert daemon._nfq_view == {"state": "off", "reason": "off"}
+    assert not journal.exists() and host.flags == host.initial_flags
+    assert not daemon.paths.xray_config_file.exists()
+    assert host.starts == host.stops == 0
 
 
 def test_nfqws2_survives_reload_and_closes_on_shutdown(daemon, monkeypatch):

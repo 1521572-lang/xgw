@@ -453,14 +453,19 @@ class Runtime:
                      *[arg for item in properties for arg in ("--property", item)], *args],
                     timeout=15)
 
+    def recover_offload(self) -> None:
+        """Восстанавливает снимок прерванного запуска, когда прежний воркер остановлен."""
+        if self.lease is not None or not self.offload.pending():
+            return
+        try:
+            worker.require_stopped(self.runner, UNIT)
+        except (OSError, cmd.CommandError, ValueError) as exc:
+            raise OffloadError("offload_restore") from exc
+        self.offload.restore()
+
     def stop(self) -> None:
         if self.lease is None:
-            if self.offload.pending():
-                try:
-                    worker.require_stopped(self.runner, UNIT)
-                except (OSError, cmd.CommandError, ValueError) as exc:
-                    raise OffloadError("offload_restore") from exc
-                self.offload.restore()
+            self.recover_offload()
             return
         if self.slot.lease is not self.lease:
             return
@@ -491,6 +496,15 @@ class Controller:
             return "worker_stop_failed"
         self.profile, self.installation = "", None
         return ""
+
+    def recover_offload(self) -> None:
+        try:
+            self.runtime.recover_offload()
+        except OffloadError:
+            self.view = {"state": "fallback", "reason": "offload_restore"}
+        else:
+            if self.runtime.lease is None and self.view["reason"] == "offload_restore":
+                self.view = {"state": "off", "reason": "off"}
 
     def _off(self, reason: str) -> None:
         error = self._stop()
