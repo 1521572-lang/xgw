@@ -651,7 +651,7 @@ def _daemon(paths):
     daemon.wall = lambda: NOW
     daemon.clock = lambda: 0.0
     daemon._urgent_rebuild = ""
-    for name, value in (("_pool_pinned", ""), ("_pool_pin_key", 0.0),
+    for name, value in (("_pool_pinned", ""), ("_pool_pin_key", 0), ("_pool_pin_generation", None),
                         ("_pool_checked_at", NOW), ("_pool_rebuilt_at", 0.0),
                         ("_pool_region_valid_until", None),
                         ("_pool_region_expired", False),
@@ -908,6 +908,81 @@ def test_pool_boot_pin_is_retried_without_publishing_a_switch(paths, monkeypatch
 
     daemon._pool_step(applied, observatory)
     assert daemon.api.calls == [("pin", "pool", tag)]
+
+
+@pytest.mark.parametrize("fail_first", [False, True], ids=["success", "retry"])
+def test_freepool_pin_generation_reconciles_after_xray_restart(paths, monkeypatch, fail_first):
+    from xgw.daemon import POOL_PINNED_META
+    from xgw.xraycore.api import ApiError
+
+    daemon = _daemon(paths)
+    tag = "pool-de-aaaa"
+    daemon._pool_ids = {tag: "a" * 32}
+    applied = {"outbounds": [{"tag": tag}]}
+    live = {tag: {"alive": True}}
+    paths.xray_config_file.write_text("{}", encoding="utf-8")
+    initial_mtime = paths.xray_config_file.stat().st_mtime_ns
+    daemon._pool_step(applied, live)
+    first = ("pin", "pool", tag)
+    assert daemon.api.calls == [first]
+    assert daemon._pool_pin_generation == "test-xray"
+    events = list(daemon.events)
+    day = poolstats.day_of(NOW)
+    diary = dict(daemon.diary.days()[day])
+
+    daemon.service.runtime_generation = lambda: "restarted-xray"
+    daemon._pool_step(applied, {})
+    assert daemon._pool_traffic is None and daemon.api.calls == [first]
+    assert daemon._pool_pin_generation == "test-xray"
+    if fail_first:
+        def unavailable(*_args):
+            raise ApiError("недоступен")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(daemon.api, "pin", unavailable)
+            daemon._pool_step(applied, live)
+        assert daemon._pool_pin_generation == "test-xray"
+        assert daemon._pool_traffic is None
+        assert daemon.events == events
+
+    daemon._pool_step(applied, live)
+    daemon._pool_step(applied, live)
+    assert paths.xray_config_file.stat().st_mtime_ns == initial_mtime
+    assert daemon.api.calls == [first, first]
+    assert daemon._pool_pin_generation == "restarted-xray"
+    assert daemon._pool_traffic["tag"] == tag
+    assert daemon.store.get_meta(POOL_PINNED_META) == daemon._pool_ids[tag]
+    assert daemon.events == events
+    assert daemon.diary.days()[day] == diary
+
+
+def test_freepool_pin_generation_handles_missing_identity(paths):
+    daemon = _daemon(paths)
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+    live = {tag: {"alive": True}}
+    generation = None
+    daemon.service.runtime_generation = lambda: generation
+
+    daemon._pool_step(applied, live)
+    daemon._pool_step(applied, live)
+    pin = ("pin", "pool", tag)
+    assert daemon.api.calls == [pin]
+    assert daemon._pool_pin_generation is None
+
+    generation = "observed-xray"
+    daemon._pool_step(applied, live)
+    assert daemon.api.calls == [pin, pin]
+    generation = None
+    daemon._pool_step(applied, live)
+    assert daemon._pool_pin_generation == "observed-xray"
+    generation = "observed-xray"
+    daemon._pool_step(applied, live)
+    assert daemon.api.calls == [pin, pin]
+
+    daemon._pool_step(applied, {tag: {"alive": False}})
+    assert daemon.api.calls[-1] == ("unpin", "pool")
+    assert daemon._pool_pin_generation is None
 
 
 def test_daemon_keeps_the_whole_house_on_a_live_pool_server(paths):
@@ -1289,7 +1364,7 @@ def test_freepool_speed_requires_the_current_xray_run(paths):
     daemon._pool_step(applied, live)
     assert daemon._pool_wan.current == epoch
     assert daemon._pool_summary()["traffic"]["mbps"] is None
-    assert daemon.api.calls == [("pin", "pool", tag)]
+    assert daemon.api.calls == [("pin", "pool", tag)] * 2
     assert record["xray"] == xray
 
 

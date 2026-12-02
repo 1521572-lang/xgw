@@ -789,7 +789,8 @@ class Daemon:
         # закрепление), когда проверены допущенные и пересобран конфиг ради них, имена
         # серверов пула по тегу, сводка для состояния и с какого времени пул «подключается».
         self._pool_pinned = ""
-        self._pool_pin_key = 0.0
+        self._pool_pin_key = 0
+        self._pool_pin_generation: str | None = None
         self._pool_checked_at = 0.0
         self._pool_region_valid_until: float | None = None
         self._pool_region_expired = False
@@ -1495,6 +1496,7 @@ class Daemon:
         self._device_dead = set(previous._device_dead)
         self._pool_pinned = previous._pool_pinned
         self._pool_pin_key = previous._pool_pin_key
+        self._pool_pin_generation = previous._pool_pin_generation
         self._pool_checked_at = previous._pool_checked_at
         self._pool_region_valid_until = previous._pool_region_valid_until
         self._pool_region_expired = previous._pool_region_expired
@@ -4178,6 +4180,7 @@ class Daemon:
         self._house_mark(whole)
         if not (devices or whole):
             self._pool_pinned, self._pool_traffic, self._pool_boot = "", None, ""
+            self._pool_pin_generation = None
             self._pool_wait_until = None
             self._pool_remember("")
             self._pool_silent.clear()
@@ -4191,9 +4194,9 @@ class Daemon:
             self.diary.count("dropped", len(self._pool_tags - tags))
         self._pool_tags = tags
         try:
-            key = self.paths.xray_config_file.stat().st_mtime
+            key = self.paths.xray_config_file.stat().st_mtime_ns
         except OSError:
-            key = 0.0
+            key = 0
         was_closed = self._pool_traffic.get("closed") if self._pool_traffic else None
         # Шаг идёт раньше срочной пересборки: при включении режима он видел старый конфиг без
         # серверов пула и писал «допущенных серверов нет — закрыто» (отчёт М2б.2, дефект 1).
@@ -4251,8 +4254,11 @@ class Daemon:
             gain_pct=self.cfg.speed.gain_pct,
         )
         current, slower = choice.tag, choice.slower
+        # Xray может перезапуститься с прежним конфигом и забыть закрепление.
+        generation = self.service.runtime_generation() if current else None
+        generation_changed = generation is not None and generation != self._pool_pin_generation
         reconcile = current != previous or bool(
-            current and (restoring or key != self._pool_pin_key)
+            current and (restoring or key != self._pool_pin_key or generation_changed)
         )
         if reconcile:
             try:
@@ -4286,6 +4292,9 @@ class Daemon:
                     self._youtube_switched()
                 self._pool_remember(self._pool_ids.get(current, ""))
             self._pool_pinned, self._pool_pin_key = current, key
+            if generation is not None or current != previous or restoring:
+                # Сохраняем последнее известное поколение при временном сбое чтения.
+                self._pool_pin_generation = generation
         elif not alive and was_closed is not True:
             self.notifier.event("freepool", self._pool_change_text("", pool, who))
         if not alive and was_closed is not True:

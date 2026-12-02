@@ -1769,6 +1769,24 @@ def _second(daemon: Harness, change) -> Harness:
     return second
 
 
+def test_freepool_pin_generation_survives_reload(daemon):
+    daemon.cfg.free_pool.mode = "on"
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+    alive = {tag: {"alive": True}}
+    daemon._pool_step(applied, alive)
+    assert daemon._pool_pin_generation == "test-xray"
+
+    second = _second(daemon, lambda cfg: setattr(cfg.speed, "hold_minutes", 10))
+    try:
+        assert second._pool_pin_generation == "test-xray"
+        second._pool_step(applied, alive)
+        assert second.api.calls == []
+        assert second._pool_traffic["tag"] == tag
+    finally:
+        second.store.close()
+
+
 @pytest.mark.parametrize("active", [False, True])
 def test_pool_region_reload_only_prioritizes_rebuild_when_pool_carries_traffic(daemon, active):
     _started(daemon)

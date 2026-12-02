@@ -132,6 +132,78 @@ def test_balancer_info(runtime):
     assert runtime.balancer_state("auto") == initial
 
 
+def test_freepool_pin_generation_with_real_xray_restart(tmp_path):
+    from test_freepool_traffic import _daemon
+
+    tag = "pool-de-aaaa"
+    api_port, socks_port = free_port(), free_port()
+    config = {
+        "log": {"loglevel": "warning"},
+        "api": {
+            "tag": "api",
+            "listen": f"127.0.0.1:{api_port}",
+            "services": ["RoutingService"],
+        },
+        "inbounds": [{
+            "tag": "socks-in", "protocol": "socks", "listen": "127.0.0.1",
+            "port": socks_port,
+        }],
+        "outbounds": [{"tag": tag, "protocol": "blackhole"}],
+        "routing": {
+            "rules": [{"type": "field", "network": "tcp,udp", "balancerTag": "pool"}],
+            "balancers": [{"tag": "pool", "selector": ["pool-"],
+                           "strategy": {"type": "random"}}],
+        },
+    }
+    paths = Paths(tmp_path)
+    paths.ensure()
+    atomic_write_json(paths.xray_config_file, config)
+    config_before = paths.xray_config_file.read_bytes()
+    mtime = paths.xray_config_file.stat().st_mtime_ns
+
+    binary = Path(XRAY_BIN)
+    service = ProcessXrayService(binary, paths.xray_config_file)
+    api = ApiClient(binary, server=f"127.0.0.1:{api_port}", timeout=3)
+    daemon = _daemon(paths)
+    daemon.api, daemon.service = api, service
+
+    def wait_for_override() -> str | None:
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                return api.balancer_state("pool").override
+            except ApiError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.1)
+
+    try:
+        service.start()
+        assert wait_for_override() is None
+        live = {tag: {"alive": True}}
+        daemon._pool_step(config, live)
+        assert api.balancer_state("pool").override == tag
+        first_run = daemon._pool_pin_generation
+        assert first_run is not None
+        first_events = list(daemon.events)
+
+        service.restart()
+        assert wait_for_override() is None
+        assert daemon._pool_pin_generation == first_run
+        daemon._pool_step(config, {})
+        assert api.balancer_state("pool").override is None
+        daemon._pool_step(config, live)
+
+        assert api.balancer_state("pool").override == tag
+        assert daemon._pool_pin_generation not in (first_run, None)
+        assert daemon._pool_traffic["tag"] == tag
+        assert daemon.events == first_events
+        assert paths.xray_config_file.read_bytes() == config_before
+        assert paths.xray_config_file.stat().st_mtime_ns == mtime
+    finally:
+        service.stop()
+
+
 def test_socks_bridge_matches_uses_real_handler_settings(runtime):
     tag = "bridge-contract"
     password = "test-account"
