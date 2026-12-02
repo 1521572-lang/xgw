@@ -1,6 +1,8 @@
-# Следующий шаг · замеры активных профилей NFQUEUE
+# Следующий шаг · готовность API к замерам NFQUEUE
 
-Задание `P1-NFQUEUE-PROFILE-WINDOW-THINKCENTRE-2026-12-02` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` сравнивает два активных профиля по наблюдениям рабочего API. Для измерений нужно согласованное окно и подтверждённая поддержка полей в рабочей версии API. DeepSeek Harness запускает прогон вручную на ThinkCentre с Ubuntu 24.04 LTS. Для автозапуска требуется регистрация рецептуры и явный допуск окна. [ТЗ](P1-NFQUEUE-PROFILE-WINDOW-THINKCENTRE-2026-12-02.md)
+Задание `P1-NFQUEUE-PROFILE-PREFLIGHT-THINKCENTRE-2026-12-02` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` проверяет поля рабочего API одним авторизованным чтением и уточняет готовность к сравнению профилей. Для автоматической очереди требуется регистрация рецептуры. Для замеров и смены профиля нужно согласованное окно. [ТЗ](P1-NFQUEUE-PROFILE-PREFLIGHT-THINKCENTRE-2026-12-02.md)
+
+Задание `P1-NFQUEUE-PROFILE-WINDOW-THINKCENTRE-2026-12-02`. `2026-12-02T191410Z_p1-nfqueue-profile-window` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` — контракты `PASS`, сравнение `BLOCKED_WINDOW`, задержка `NOT_RUN`. `PIN=PASS`, 165 тестов без пропусков, `HOST_FIELDS=MATCH`. Сборы A и B не начинались. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/dc446fff412f85717ced3c42dae1f24cdec1f407/docs/reports/2026-12-02T191410Z_p1-nfqueue-profile-window.md)
 
 Задание `P1-NFQUEUE-PROFILE-DELIVERY-THINKCENTRE-2026-12-02`. `2026-12-02T183936Z_p1-nfqueue-profile-delivery` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` — изолированная часть `PASS`, живое наблюдение `NOT_OBSERVED`. `PIN=PASS`, 165 тестов без пропусков, `KERNEL=PASS`, `HOST_FIELDS=MATCH`. Стенд подтвердил два выделенных ID, ноль отказов netlink и один отдельный сброс при переполнении. Пять запросов к рабочему API прошли без ошибок при выключенном Engine. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7a32203e5db7bceac995843ef16adc1222633df9/docs/reports/2026-12-02T183936Z_p1-nfqueue-profile-delivery.md)
 
