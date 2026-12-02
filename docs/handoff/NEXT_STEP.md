@@ -1,6 +1,10 @@
-# Следующий шаг · активные поля API и сравнение профилей NFQUEUE
+# Следующий шаг · замеры профилей NFQUEUE после согласования окна
 
-DeepSeek Harness использует установленный кандидат `29b3a5f223474be995aad90dc5e554e20623b728` и тот же закреплённый бандл. Активные выборки и A/B требуют отдельного согласованного окна, двух профилей одного режима, сопоставимой нагрузки и возврата исходного профиля. Автоматический запуск зависит от регистрации рецептуры. [ТЗ активного сравнения](./P1-NFQUEUE-ACTIVE-PROFILES-THINKCENTRE-2026-12-02.md)
+Предпроверка кандидата `29b3a5f223474be995aad90dc5e554e20623b728` завершена. Для двух активных выборок DeepSeek Harness использует тот же закреплённый бандл. Владелец согласует окно, два профиля одного режима, сопоставимую нагрузку и возврат исходного профиля. Автоматический запуск зависит от регистрации рецептуры. [ТЗ активных замеров](./P1-NFQUEUE-PROFILE-MEASUREMENT-THINKCENTRE-2026-12-03.md)
+
+Задание `P1-NFQUEUE-ACTIVE-PROFILES-THINKCENTRE-2026-12-02`. `2026-12-02T212100Z_p1-nfqueue-active-profiles` для `29b3a5f223474be995aad90dc5e554e20623b728` — `PIN=PASS`, `CONTRACTS=PASS` (165 из 165), `LIVE_FILES=PASS` (4 из 4), `HOST_FIELDS=MATCH`. API перед окном — `SCHEMA_PRESENT_OFF`. `COMPARE=BLOCKED_WINDOW` из-за отсутствия отдельного согласия. Активные выборки, задержка и возврат профиля — `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/835bb35544f6a95d9f3eaaa47251b0cf448f0a32/docs/reports/2026-12-02T212100Z_p1-nfqueue-active-profiles.md)
+
+Локально сверены коммит отчёта, SHA-256 и Git-бандл кандидата, проверен синтаксис Bash блока закрепления. Команды измерения и критерии взяты из закреплённого ТЗ предпроверки.
 
 Задание `P1-NFQUEUE-LIVE-WINDOW-THINKCENTRE-2026-12-02`. `2026-12-02T204900Z_p1-nfqueue-live-window` для `29b3a5f223474be995aad90dc5e554e20623b728` — `PIN=PASS`, `CONTRACTS=PASS` (26 из 26), `PREP=PASS`, `WINDOW=PASS`, `APPLY=PASS`, `ROLLBACK=NOT_RUN`, `RUNTIME_API=SCHEMA_PRESENT_OFF`, `COMPARE=NOT_RUN`. Рабочий шлюз обновлён в согласованном окне, 628 файлов совпали. HTTPS до и после — 200 и 57 620 байт. Ядра, настройки и слот `green` сохранились. Схема API содержит поле глубины, очередь при чтении была выключена. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/4cee837678d7c49df21ceed5df2bffe6748ea732/docs/reports/2026-12-02T204900Z_p1-nfqueue-live-window.md)
 
