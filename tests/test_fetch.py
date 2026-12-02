@@ -9,6 +9,7 @@ import threading
 import time
 
 import pytest
+from test_checks import ConnectProxy
 
 from xgw import fetch
 from xgw.fetch import (
@@ -565,6 +566,39 @@ def trust(tls_files, monkeypatch):
     create = ssl.create_default_context
     monkeypatch.setattr(fetch.ssl, "create_default_context", lambda: create(cafile=str(cert)))
     return tls_files
+
+
+@pytest.mark.parametrize("via_connect", [False, True], ids=["direct", "connect"])
+@pytest.mark.parametrize("downgrade", [False, True], ids=["https", "http-redirect"])
+def test_https_subscription_over_loopback(trust, via_connect, downgrade):
+    body = b"subscription fixture"
+    plaintext = HttpServer(_response(200, body))
+    response = (
+        _response(302, extra=f"Location: {plaintext.url('/private-path?token=SECRET')}\r\n")
+        if downgrade else _response(200, body)
+    )
+    origin = TlsServer(*trust, [response])
+    relay = ConnectProxy(origin.port) if via_connect else None
+    proxy = ("127.0.0.1", relay.port) if relay else None
+    url = f"https://localhost:{origin.port}/sub"
+    try:
+        # Частный адрес разрешён только для HTTPS-сервера этой фикстуры.
+        args = dict(allow_private=True, proxy=proxy, retries=0, timeout=3.0)
+        if downgrade:
+            with pytest.raises(FetchError, match="с https на http") as error:
+                fetch_subscription(url, allow_http=True, **args)
+            assert "private-path" not in str(error.value) and "SECRET" not in str(error.value)
+        else:
+            assert fetch_subscription(url, **args).body == body
+        assert plaintext.requests == []
+        if relay:
+            expected = f"CONNECT localhost:{origin.port} HTTP/1.1\r\n".encode()
+            assert len(relay.requests) == 1 and relay.requests[0].startswith(expected)
+    finally:
+        origin.sock.close()
+        plaintext.sock.close()
+        if relay:
+            relay.sock.close()
 
 
 @pytest.mark.parametrize("cancel", [None, threading.Event()], ids=["without", "with"])
