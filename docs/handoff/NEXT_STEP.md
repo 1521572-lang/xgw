@@ -1,6 +1,8 @@
-# Следующий шаг · репетиция обновления и отката NFQUEUE
+# Следующий шаг · восстановление режима lib при откате
 
-Для кандидата `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` DeepSeek Harness проверяет установку и откат из принятого архива в двух временных корнях на Ubuntu 24.04 LTS. Автоматический запуск зависит от регистрации рецептуры на ThinkCentre. Для обновления рабочего API и замеров A/B нужно согласованное окно. [ТЗ репетиции](./P1-NFQUEUE-UPDATE-REHEARSAL-THINKCENTRE-2026-12-02.md)
+DeepSeek Harness проверяет кандидат `86db5be091af462393e9b3496347e7fc0cdebc02` на Ubuntu 24.04 LTS. Установщик сохраняет режим `lib` в журнале транзакции и восстанавливает его при откате. Штатный режим после успешного обновления — `0755`. Автозапуск зависит от регистрации рецептуры нативной сборки и файловой репетиции. Для проверки рабочего API и замеров A/B нужно согласованное окно. [ТЗ повторной приёмки](./P1-NFQUEUE-ROLLBACK-MODE-THINKCENTRE-2026-12-02.md)
+
+Задание `P1-NFQUEUE-UPDATE-REHEARSAL-THINKCENTRE-2026-12-02`. `2026-12-02T200600Z_p1-nfqueue-update-rehearsal` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` — `PIN=PASS`, `ARCHIVE=PASS`, `UPDATE=PASS`, `ROLLBACK=FAIL`. Файлы вернулись побайтно. Каталог `lib` сохранил режим `0755` при исходном `0700` или `0775`. Рабочий API и A/B — `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/222aea17a99e1dba68c5f2cc3fd56573970d489f/docs/reports/2026-12-02T200600Z_p1-nfqueue-update-rehearsal.md)
 
 Задание `P1-NFQUEUE-FULL-RELEASE-THINKCENTRE-2026-12-02`. `2026-12-02T194800Z_p1-nfqueue-full-release` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` — `PIN=PASS`, `BUILD=PASS`, `VERIFY=PASS`, `INSTALLED_BUNDLE=MATCH`. Нативный Linux-архив и шесть файлов кандидата проверены. Установленный комплект nfqws2 совпал по манифесту. Рабочий API и A/B — `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/de373bd629d06479fc4a17a96e1fb4cbb0636483/docs/reports/2026-12-02T194800Z_p1-nfqueue-full-release.md)
 
