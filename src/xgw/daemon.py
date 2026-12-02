@@ -527,6 +527,15 @@ class _ProviderDnsRefresh:
 
 
 @dataclasses.dataclass
+class _NetmonRun:
+    """Transfer the worker and its pending result together on reload."""
+
+    thread: threading.Thread
+    result: dict
+    discard: set[str] = dataclasses.field(default_factory=set)
+
+
+@dataclasses.dataclass
 class _BuildRequest:
     prefer: list[str] | None
     urgent: bool
@@ -761,11 +770,10 @@ class Daemon:
         self._cores_thread: threading.Thread | None = None
         # Фоновые проверки сети (ТЗ R4): поток, когда проверять резолверы и DERP, итоги потока
         # (их забирает шаг watchdog: база и события — из его потока) и счётчики DERP.
-        self._netmon_thread: threading.Thread | None = None
+        self._netmon: _NetmonRun | None = None
         self._resolvers_next = clock() + NETMON_FIRST
         self._derp_next = clock() + NETMON_FIRST
         self._pool_public_next = 0.0
-        self._netmon_result: dict = {}
         self._derp_fails = 0
         self._derp_oks = 0
         self._derp_note = ""
@@ -1143,7 +1151,7 @@ class Daemon:
         threads = {
             "freepool": self._freepool_thread,
             "cores": self._cores_thread,
-            "netmon": self._netmon_thread,
+            "netmon": self._netmon.thread if self._netmon is not None else None,
         }
         jobs = {
             "provider-dns": self._provider_dns_refresh,
@@ -1607,13 +1615,7 @@ class Daemon:
         self._singbox_resume_at = previous._singbox_resume_at
         self._singbox_resume_phase = previous._singbox_resume_phase
         self._cores_thread = previous._cores_thread
-        self._netmon_thread = previous._netmon_thread
-        self._resolvers_next = previous._resolvers_next
-        self._derp_next = previous._derp_next
-        self._pool_public_next = previous._pool_public_next
-        self._netmon_result = previous._netmon_result
-        self._derp_fails, self._derp_oks = previous._derp_fails, previous._derp_oks
-        self._derp_note = previous._derp_note
+        self._resume_netmon(previous)
         self._cores_next = previous._cores_next
         self._cores_asked = previous._cores_asked
         self._core_back_asked = set(previous._core_back_asked)
@@ -6347,17 +6349,46 @@ class Daemon:
 
     # --- фоновые проверки сети (ТЗ R4) ---------------------------------------------
 
+    def _netmon_inputs(self) -> dict[str, tuple]:
+        cfg = self.cfg
+        dns = self.mark, tuple(cfg.dns.resolvers)
+        return {
+            "resolvers": (dns, cfg.probe.url, tuple(source.url for source in cfg.subscriptions)),
+            "derp": (dns, self.capture is not None, cfg.capture.local, cfg.tailscale.route,
+                     cfg.tailscale.derp_fallback, cfg.tailscale.derp_fails),
+            "pool_wan": (dns, cfg.probe.trace_url, cfg.probe.user_agent,
+                         cfg.network.wan_if, cfg.network.lan_if,
+                         cfg.free_pool.wan_public_identity,
+                         cfg.free_pool.mode != "off" and traffic.pool_active(cfg)),
+        }
+
+    def _resume_netmon(self, previous: Daemon) -> None:
+        before = previous._netmon_inputs()
+        changed = {kind for kind, inputs in self._netmon_inputs().items() if inputs != before[kind]}
+        self._netmon, previous._netmon = previous._netmon, None
+        if self._netmon is not None:
+            self._netmon.discard.update(changed)
+        self._resolvers_next = 0.0 if "resolvers" in changed else previous._resolvers_next
+        self._derp_next = 0.0 if "derp" in changed else previous._derp_next
+        self._pool_public_next = 0.0 if "pool_wan" in changed else previous._pool_public_next
+        if "derp" not in changed:
+            self._derp_fails, self._derp_oks = previous._derp_fails, previous._derp_oks
+            self._derp_note = previous._derp_note
+
     def _netmon_step(self, xray_ok: bool) -> None:
         """Итоги фоновых проверок — в базу и события; пора — новая проверка в своём потоке:
         мёртвый резолвер или сервер DERP отвечает таймаутом, и шаг watchdog его ждать не
         должен."""
-        thread = self._netmon_thread
-        if thread is not None and thread.is_alive():
+        run = self._netmon
+        if run is not None and run.thread.is_alive():
             return
-        result, self._netmon_result = self._netmon_result, {}
+        self._netmon = None
+        result = {} if run is None else {
+            kind: value for kind, value in run.result.items() if kind not in run.discard
+        }
         if "resolvers" in result:
             self._resolvers_done(*result["resolvers"])
-        if "derp" in result:
+        if "derp" in result and self._derp_wanted():
             self._derp_done(result["derp"], xray_ok)
         public_wanted = (
             self.cfg.free_pool.mode != "off" and self.cfg.free_pool.wan_public_identity
@@ -6382,14 +6413,17 @@ class Daemon:
             public = (self._pool_wan.current, self.cfg, self.mark)
         if not jobs and public is None:
             return
-        self._netmon_thread = threading.Thread(
-            target=self._netmon_run, args=(jobs, public), name="xgw-netmon", daemon=True,
+        result = {}
+        thread = threading.Thread(
+            target=self._netmon_run, args=(jobs, public, result), name="xgw-netmon", daemon=True,
         )
-        self._netmon_thread.start()
+        self._netmon = _NetmonRun(thread, result)
+        thread.start()
 
-    def _netmon_run(self, jobs: list[str], public: tuple[str, Config, int] | None) -> None:
-        """Поток проверок: только сеть, без базы (её соединение принадлежит шагу watchdog)."""
-        result: dict = {}
+    def _netmon_run(
+        self, jobs: list[str], public: tuple[str, Config, int] | None, result: dict,
+    ) -> None:
+        """The worker writes only its result. The watchdog owns SQLite and events."""
         try:
             if public is not None:
                 epoch, cfg, mark = public
@@ -6404,7 +6438,6 @@ class Daemon:
                 result["derp"] = self._check_derp()
         except Exception as exc:  # проверка сети не должна ронять демон
             self.log.error("фоновая проверка сети не выполнена: %s", exc)
-        self._netmon_result = result
 
     def _check_resolvers(self) -> list[dict]:
         return resolving.check_all(self.cfg, mark=self.mark, cancel=self._stop)

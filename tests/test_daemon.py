@@ -1589,7 +1589,7 @@ def test_daemon_stop_uses_one_deadline_for_pending_workers(daemon, monkeypatch, 
     monkeypatch.setattr(module, "BACKGROUND_STOP_GRACE", 3.0)
     worker = SimpleNamespace(is_alive=lambda: True, join=wait)
     daemon._freepool_thread = worker
-    daemon._netmon_thread = worker
+    daemon._netmon = SimpleNamespace(thread=worker)
     daemon._fetch = SimpleNamespace(done=SimpleNamespace(wait=wait, is_set=lambda: False))
     daemon._drain_background_on_stop()
     assert waits == [3.0, 0.0, 0.0]
@@ -1767,6 +1767,158 @@ def _second(daemon: Harness, change) -> Harness:
     second.t = daemon.t
     second.adopt(daemon)
     return second
+
+
+_NETMON_DNS = [{"entry": "tls://192.0.2.1", "ok": True, "ms": 5, "error": ""}]
+
+
+@pytest.mark.parametrize("finish_before_reload", [True, False], ids=["before", "after"])
+def test_netmon_reload_delivers_resolver_result_once(daemon, monkeypatch, finish_before_reload):
+    from xgw.watch import resolvers
+
+    entered, release = threading.Event(), threading.Event()
+
+    def check():
+        entered.set()
+        if release.wait(5):
+            return _NETMON_DNS
+        return []
+
+    monkeypatch.setattr(daemon, "_check_resolvers", check)
+    daemon._resolvers_next = daemon.clock()
+    daemon._derp_next = float("inf")
+    daemon._netmon_step(True)
+    worker = daemon._netmon.thread
+    successor = None
+    try:
+        assert entered.wait(5)
+        if finish_before_reload:
+            release.set()
+            worker.join(5)
+            assert not worker.is_alive()
+        successor = _second(daemon, lambda cfg: setattr(cfg.speed, "hold_minutes", 10))
+        assert daemon._netmon is None and successor._netmon.thread is worker
+        assert successor.store.get_meta(resolvers.META) is None
+        if not finish_before_reload:
+            successor._netmon_step(True)
+            assert successor._netmon.thread is worker
+            assert successor.store.get_meta(resolvers.META) is None
+            release.set()
+            worker.join(5)
+            assert not worker.is_alive()
+        writes = []
+        save = successor.store.set_meta
+
+        def record(key, value):
+            writes.append((key, threading.get_ident()))
+            save(key, value)
+
+        monkeypatch.setattr(successor.store, "set_meta", record)
+        successor._netmon_step(True)
+        successor._netmon_step(True)
+        assert writes == [(resolvers.META, threading.get_ident())]
+        saved = resolvers.loads(successor.store.get_meta(resolvers.META))
+        assert saved["results"] == _NETMON_DNS
+    finally:
+        release.set()
+        worker.join(5)
+        if successor is not None:
+            successor.store.close()
+
+
+def test_netmon_reload_discards_changed_resolver_and_rechecks(daemon, monkeypatch):
+    from xgw.watch import resolvers
+
+    monkeypatch.setattr(daemon, "_check_resolvers", lambda: _NETMON_DNS)
+    daemon._resolvers_next = daemon.clock()
+    daemon._derp_next = float("inf")
+    daemon._netmon_step(True)
+    worker = daemon._netmon.thread
+    worker.join(5)
+    assert not worker.is_alive()
+
+    successor = _second(daemon, lambda cfg: setattr(cfg.dns, "bootstrap", ["tls://192.0.2.2"]))
+    fresh = [{**_NETMON_DNS[0], "entry": "tls://192.0.2.2"}]
+    monkeypatch.setattr(successor, "_check_resolvers", lambda: fresh)
+    try:
+        successor._netmon_step(True)
+        assert successor.store.get_meta(resolvers.META) is None
+        successor._netmon.thread.join(5)
+        assert not successor._netmon.thread.is_alive()
+        successor._netmon_step(True)
+        saved = resolvers.loads(successor.store.get_meta(resolvers.META))
+        assert saved["results"] == fresh
+    finally:
+        successor.store.close()
+
+
+def test_netmon_reload_discards_derp_even_if_policy_returns(daemon, monkeypatch):
+    from xgw.watch import resolvers
+
+    monkeypatch.setattr(Daemon, "_derp_wanted", lambda self: self.cfg.tailscale.derp_fallback)
+    monkeypatch.setattr(Daemon, "_check_derp", lambda self: "stale")
+    monkeypatch.setattr(daemon, "_check_resolvers", lambda: _NETMON_DNS)
+    daemon.cfg.tailscale.derp_fallback = True
+    daemon._resolvers_next = daemon._derp_next = daemon.clock()
+    daemon._netmon_step(True)
+    daemon._netmon.thread.join(5)
+    assert not daemon._netmon.thread.is_alive()
+
+    disabled = _second(daemon, lambda cfg: setattr(cfg.tailscale, "derp_fallback", False))
+    successor = _second(disabled, lambda cfg: setattr(cfg.tailscale, "derp_fallback", True))
+    seen = []
+    monkeypatch.setattr(successor, "_derp_done", lambda error, _ok: seen.append(error))
+    monkeypatch.setattr(successor, "_check_derp", lambda: "fresh")
+    try:
+        successor._netmon_step(True)
+        assert not seen
+        assert resolvers.loads(successor.store.get_meta(resolvers.META))["results"] == _NETMON_DNS
+        successor._netmon.thread.join(5)
+        assert not successor._netmon.thread.is_alive()
+        successor._netmon_step(True)
+        assert seen == ["fresh"]
+    finally:
+        disabled.store.close()
+        successor.store.close()
+
+
+@pytest.mark.parametrize("change_trace", [False, True], ids=["compatible", "changed"])
+def test_netmon_reload_preserves_wan_result_only_for_its_trace(daemon, monkeypatch, change_trace):
+    from xgw.freepool import wan_epoch
+
+    monkeypatch.setattr(engine, "bypass_mark", lambda *_args: 2)
+    monkeypatch.setattr(wan_epoch, "route_identity", lambda *_args: "test-wan")
+    monkeypatch.setattr(wan_epoch, "public_identity", lambda cfg, *_args: cfg.probe.trace_url)
+    daemon.mark = 2
+    daemon.cfg.free_pool.mode = "on"
+    daemon.cfg.free_pool.wan_public_identity = True
+    daemon.cfg.probe.trace_url = "https://old.example.test"
+    daemon._resolvers_next = daemon._derp_next = float("inf")
+    daemon._pool_wan.observe("test-wan")
+    initial_epoch = daemon._pool_wan.current
+    daemon._netmon_step(True)
+    daemon._netmon.thread.join(5)
+    assert not daemon._netmon.thread.is_alive()
+    assert daemon._pool_wan.current == initial_epoch
+
+    def change(cfg):
+        if change_trace:
+            cfg.probe.trace_url = "https://new.example.test"
+
+    successor = _second(daemon, change)
+    try:
+        successor._pool_wan.observe("test-wan")
+        successor._netmon_step(True)
+        if change_trace:
+            assert successor._pool_wan.current == initial_epoch
+            successor._netmon.thread.join(5)
+            assert not successor._netmon.thread.is_alive()
+            successor._netmon_step(True)
+        assert successor._pool_wan.current != initial_epoch
+        saved = json.loads(successor.store.get_meta(wan_epoch.META_KEY))
+        assert saved["public"] == successor.cfg.probe.trace_url
+    finally:
+        successor.store.close()
 
 
 def test_freepool_pin_generation_survives_reload(daemon):

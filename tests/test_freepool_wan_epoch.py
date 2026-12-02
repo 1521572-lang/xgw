@@ -139,7 +139,7 @@ def test_daemon_samples_opted_in_pool_then_rejects_a_changed_route(tmp_path, mon
     daemon.cfg, daemon.mark = Config(), 2
     daemon.cfg.free_pool.mode = "observe"
     daemon._stop = threading.Event()
-    daemon._netmon_thread, daemon._netmon_result = None, {}
+    daemon._netmon = None
     daemon._pool_public_next = 0
     daemon._resolvers_next = daemon._derp_next = float("inf")
     now = [10.0]
@@ -157,14 +157,14 @@ def test_daemon_samples_opted_in_pool_then_rejects_a_changed_route(tmp_path, mon
         daemon._pool_wan.observe("wan-1")
         local = daemon._pool_wan.current
         daemon._netmon_step(True)
-        assert daemon._netmon_thread is None
+        assert daemon._netmon is None
         daemon.cfg.free_pool.wan_public_identity = True
         daemon._netmon_step(True)  # пул только наблюдает
-        assert daemon._netmon_thread is None
+        assert daemon._netmon is None
         daemon.cfg.managed.routes = {"192.0.2.10": "pool"}
         daemon._netmon_step(True)
-        daemon._netmon_thread.join(timeout=2)
-        assert not daemon._netmon_thread.is_alive()
+        daemon._netmon.thread.join(timeout=2)
+        assert not daemon._netmon.thread.is_alive()
         assert daemon._pool_wan.current == local
         daemon._netmon_step(True)  # только основной поток пишет эпоху
         first = daemon._pool_wan.current
@@ -173,7 +173,7 @@ def test_daemon_samples_opted_in_pool_then_rejects_a_changed_route(tmp_path, mon
         routes = iter(("wan-1", "wan-2"))
         monkeypatch.setattr(wan_epoch, "route_identity", lambda *_args: next(routes))
         daemon._netmon_step(True)
-        daemon._netmon_thread.join(timeout=2)
-        assert not daemon._netmon_thread.is_alive()
+        daemon._netmon.thread.join(timeout=2)
+        assert not daemon._netmon.thread.is_alive()
         daemon._netmon_step(True)
         assert daemon._pool_wan.current == first and len(queries) == 2
