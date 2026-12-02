@@ -1,10 +1,12 @@
-# Следующий шаг · P2 · выбор активного выхода FreePool
+# Следующий шаг · P2 · ожидание первых проб FreePool
 
-Тестовая модель на ThinkCentre сверяет поведение с принятым кандидатом `e941b509`. Отдельная матрица проверяет выбор выхода, а контракты демона — повтор после отказа Xray, статус, метаданные и дневник. [ТЗ](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/P2-FREEPOOL-EXIT-SELECTION-THINKCENTRE-2026-12-01.md)
+Тестовая модель на ThinkCentre сверяет резерв ожидания первых проб Xray с принятым кандидатом `85acfb15`. Проверить монотонный срок, отключение и повторное включение пула, перечитывание настроек и отказ API на границе срока. [ТЗ](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/P2-FREEPOOL-TRAFFIC-WAIT-THINKCENTRE-2026-12-02.md)
+
+Выбор активного выхода на `6f924fa5` принят. Совпали 308 прежних сценариев, прошли 12 целевых проверок и 3 667 тестов полного набора. Восстановление выхода на `85acfb15` принято отдельно. Совпали 308 сценариев, прошли 15 целевых проверок и 17 контрактов поставки. [Отчёт о выборе выхода](https://github.com/1521572-lang/xgw/blob/8bd701fc9d1ef2e994a09ebf0be896066008de97/docs/reports/2026-12-01T184341Z_p2-freepool-exit-selection.md) · [Отчёт о восстановлении](https://github.com/1521572-lang/xgw/blob/cd4527b1facc9c4250e27e656db697b20e9a6f3e/docs/reports/2026-12-02T044905Z_p2-freepool-exit-restore.md)
 
 Передача входа SSTP на `e941b509` принята. Основной прогон дал 3 655 прошедших тестов и 42 штатных пропуска. Нативную фазу выполнили от root в изолированных пространствах по разрешению владельца. Подтверждены запуск обоих процессов без синтетической пары в argv, чтение файла и загрузка модуля pppd. Для M2б.3 остаются живая аутентификация, ключи MPPE и трафик через туннель. [Отчёт основного прогона](https://github.com/1521572-lang/xgw/blob/caede03811cb9c1e399ece86b116d2a46b90e52e/docs/reports/2026-12-01T174725Z_p2-freepool-sstp-credentials.md) · [Отчёт нативного прогона](https://github.com/1521572-lang/xgw/blob/d50dde16254821bcb33caf77020b233cf43a4f46/docs/reports/2026-12-01T175008Z_p2-freepool-sstp-credentials-root.md)
 
-Отдельный стенд P0 для выходов Engine идёт по собственной карточке с закреплённым кандидатом. [ТЗ стенда Engine](https://github.com/1521572-lang/xgw/blob/f69144357a52ea4d1d84d5ae4b150c827b410032/docs/handoff/P0-NFQ-ENGINE-OUTBOUND-ISOLATION-LAB-THINKCENTRE-2026-12-01.md)
+Стенд P0 для выходов Engine прошёл две серии на синтетических сокетах, по 28 доставленных проб. Подключение механизма к генератору Xray и рабочему Engine остаётся отдельной фазой. [Отчёт стенда Engine](https://github.com/1521572-lang/xgw/blob/6ac4b6c753955a5dfc1a481eb2c2b74cc831604c/docs/reports/2026-12-02T043122Z_p0-nfq-engine-outbound-lab.md)
 
 Кандидат `9635ea1d`. ThinkCentre подтвердил 360 контрактов, две серии счётчиков и совпадение полей служб для применённых профилей Engine. [Отчёт Engine/FreePool](https://github.com/1521572-lang/xgw/blob/e1fdde7a5b418e03b0232242480a97411f270f0c/docs/reports/2026-12-01T143201Z_p0-nfq-engine-freepool-assignments.md)
 

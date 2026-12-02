@@ -1782,6 +1782,29 @@ def test_pool_region_reload_only_prioritizes_rebuild_when_pool_carries_traffic(d
         second.store.close()
 
 
+@pytest.mark.parametrize("pool_active", [True, False], ids=["active", "disabled"])
+def test_freepool_wait_survives_reload_only_while_active(daemon, pool_active):
+    from xgw.daemon import POOL_WAIT
+
+    daemon.cfg.free_pool.mode = "on"
+    daemon._pool_wait_until = daemon.clock() + POOL_WAIT
+
+    def change(cfg):
+        cfg.free_pool.mode = "on" if pool_active else "observe"
+
+    second = _second(daemon, change)
+    try:
+        assert second._pool_wait_until == (daemon._pool_wait_until if pool_active else None)
+        if not pool_active:
+            third = _second(second, lambda cfg: setattr(cfg.free_pool, "mode", "on"))
+            try:
+                assert third._pool_wait_until is None
+            finally:
+                third.store.close()
+    finally:
+        second.store.close()
+
+
 @pytest.mark.parametrize("change", ["unrelated", "region", "geolocation", "off"])
 def test_freepool_worker_publishes_only_for_compatible_reload(daemon, monkeypatch, change):
     daemon.cfg.free_pool.mode = "observe"

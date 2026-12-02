@@ -796,7 +796,7 @@ class Daemon:
         self._pool_rebuilt_at = 0.0
         self._pool_names: dict[str, tuple[str, str]] = {}
         self._pool_traffic: dict | None = None
-        self._pool_wait_since = 0.0
+        self._pool_wait_until: float | None = None
         # Скорость серверов «pool» (_pool_speed_step): полный id варианта по тегу, замеры (meta
         # POOL_SPEED_META), когда и по чему выбран закреплённый ("speed" — по замеру, когда
         # замерены все живые; "delay" — предварительно), с какого шага повторный замер ждёт
@@ -1498,7 +1498,10 @@ class Daemon:
         self._pool_traffic = previous._pool_traffic
         self._pool_traffic_context = previous._pool_traffic_context
         self._pool_traffic_paths = previous._pool_traffic_paths
-        self._pool_wait_since = previous._pool_wait_since
+        self._pool_wait_until = (
+            previous._pool_wait_until
+            if traffic.pool_active(previous.cfg) and traffic.pool_active(self.cfg) else None
+        )
         self._pool_ids = dict(previous._pool_ids)
         self._pool_speed = previous._pool_speed
         self._pool_since, self._pool_basis = previous._pool_since, previous._pool_basis
@@ -4170,6 +4173,7 @@ class Daemon:
         self._house_mark(whole)
         if not (devices or whole):
             self._pool_pinned, self._pool_traffic, self._pool_boot = "", None, ""
+            self._pool_wait_until = None
             self._pool_remember("")
             self._pool_silence([], set(), now)
             self._pool_tags = set()
@@ -4190,16 +4194,19 @@ class Daemon:
         # Пока пересборка впереди, а после перезапуска Xray (сборкой, установкой, самим ядром) —
         # до первых проб ядра (не опробован ещё не мёртв), это «подключаются»: сводка без
         # «traffic», без события и без снятия закрепления — не дольше POOL_WAIT от начала
-        # ожидания (отчёт m2b2fix, дефект 3). Уже закрытое так и остаётся закрытым.
+        # ожидания (отчёт m2b2fix, дефект 3). Срок монотонный. Уже закрытый пул не ждёт снова.
         waiting = (not pool and bool(self._urgent_rebuild)) or (
             bool(pool) and not any(info.tag in observatory for info in pool))
         if not waiting or was_closed is True:
-            self._pool_wait_since = 0.0
-        elif now - (self._pool_wait_since or now) < POOL_WAIT:
-            self._pool_wait_since = self._pool_wait_since or now
-            self._pool_traffic = None
-            self.diary.tick(closed=False, mbps=None)
-            return
+            self._pool_wait_until = None
+        else:
+            wait_now = self.clock()
+            if self._pool_wait_until is None:
+                self._pool_wait_until = wait_now + POOL_WAIT
+            if wait_now < self._pool_wait_until:
+                self._pool_traffic = None
+                self.diary.tick(closed=False, mbps=None)
+                return
         alive = [info for info in pool if (observatory.get(info.tag) or {}).get("alive")]
         spared = self._pool_spared(pool, observatory, now)
         if spared is not None:
@@ -4462,7 +4469,7 @@ class Daemon:
         замер серверов подписки. Живой сервер без замера — сразу: сначала закреплённый (по нему
         решается, менять ли), затем по задержке; повторный — раз в speed.unlimited_hours, при
         занятом канале пула ждёт, но не дольше SPEED_FORCE_AFTER. С новым замером закреплённый
-        сверяется на следующем шаге (_pool_choice). Пока через закреплённый пора проверить
+        сверяется на следующем шаге (_pool_step). Пока через закреплённый пора проверить
         YouTube, другие ждут (_youtube_waits)."""
         busy = self._pool_busy(now)
         if self.freepool.store.background_paused():

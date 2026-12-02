@@ -649,13 +649,14 @@ def _daemon(paths):
     daemon.events = []
     daemon.notifier = SimpleNamespace(event=lambda kind, text, **_k: daemon.events.append(text))
     daemon.wall = lambda: NOW
+    daemon.clock = lambda: 0.0
     daemon._urgent_rebuild = ""
     for name, value in (("_pool_pinned", ""), ("_pool_pin_key", 0.0),
                         ("_pool_checked_at", NOW), ("_pool_rebuilt_at", 0.0),
                         ("_pool_region_valid_until", None),
                         ("_pool_region_expired", False),
                         ("_pool_names", {}), ("_pool_traffic", None),
-                        ("_pool_wait_since", 0.0), ("_house_synced_at", None),
+                        ("_pool_wait_until", None), ("_house_synced_at", None),
                         ("_pool_ids", {}), ("_pool_speed", {}), ("_pool_since", 0.0),
                         ("_pool_basis", ""), ("_pool_deferred_since", None),
                         ("_pool_bytes", None), ("_pool_own", 0), ("_speed_ran", False),
@@ -1602,7 +1603,8 @@ def test_switching_the_whole_house_on_is_connecting_not_closed(paths):
     assert paths.house_file.exists()
     daemon._urgent_rebuild = ""
     applied = {"outbounds": [{"tag": "pool-de-aaaa"}]}
-    daemon.wall = lambda: NOW + 20  # сборка перезапустила Xray: проб ещё не было
+    daemon.wall = lambda: NOW + 20
+    daemon.clock = lambda: 20.0  # сборка перезапустила Xray: проб ещё не было
     daemon._pool_step(applied, {})
     assert daemon._pool_traffic is None and daemon.events == [] and daemon.api.calls == []
     daemon._pool_step(applied, {"pool-de-aaaa": {"alive": True, "delay": 0.2}})
@@ -1611,13 +1613,89 @@ def test_switching_the_whole_house_on_is_connecting_not_closed(paths):
     # Xray перезапустила установка (конфиг прежний): снова ждём проб — не дольше POOL_WAIT.
     daemon._pool_step(applied, {})
     assert daemon._pool_traffic is None and len(daemon.events) == 1
-    daemon.wall = lambda: NOW + 21 + POOL_WAIT
+    daemon.wall = lambda: NOW + 20 + POOL_WAIT
+    daemon.clock = lambda: 20 + POOL_WAIT
     daemon._pool_step(applied, {})
     assert daemon._pool_traffic["closed"] and "все серверы пула молчат" in daemon.events[-1]
     daemon.cfg = _cfg("observe")
     daemon.cfg.managed.routes = {}
     daemon._pool_step(applied, {})
     assert not paths.house_file.exists()
+
+
+@pytest.mark.parametrize("wall_jump", [-3600, 3600], ids=["backward", "forward"])
+def test_freepool_wait_uses_monotonic_deadline(paths, wall_jump):
+    from xgw.daemon import POOL_WAIT
+
+    daemon = _daemon(paths)
+    daemon.freepool.summary_snapshot = {}
+    applied = {"outbounds": [{"tag": "pool-de-aaaa"}]}
+    daemon._pool_step(applied, {})
+    assert "traffic" not in daemon._pool_summary()
+    assert daemon._pool_wait_until == POOL_WAIT
+
+    daemon.wall = lambda: NOW + wall_jump
+    daemon.clock = lambda: POOL_WAIT - 1
+    daemon._pool_step(applied, {})
+    assert "traffic" not in daemon._pool_summary()
+    assert daemon.events == []
+
+    daemon.clock = lambda: POOL_WAIT
+    daemon._pool_step(applied, {})
+    assert daemon._pool_summary()["traffic"]["closed"] is True
+    assert len(daemon.events) == 1
+    assert "все серверы пула молчат" in daemon.events[0]
+
+    daemon._pool_step(applied, {})
+    assert daemon._pool_summary()["traffic"]["closed"] is True
+    assert len(daemon.events) == 1
+
+
+def test_freepool_wait_starts_over_after_traffic_is_disabled(paths):
+    from xgw.daemon import POOL_WAIT
+
+    daemon = _daemon(paths)
+    applied = {"outbounds": [{"tag": "pool-de-aaaa"}]}
+    daemon._pool_step(applied, {})
+    assert daemon._pool_wait_until == POOL_WAIT
+    daemon.clock = lambda: POOL_WAIT + 1
+    daemon.cfg.managed.routes = {}
+    daemon._pool_step(applied, {})
+    assert daemon._pool_wait_until is None
+
+    daemon.cfg.managed.routes = {DEVICE: managed.POOL_ROUTE}
+    daemon._pool_step(applied, {})
+    assert daemon._pool_wait_until == 2 * POOL_WAIT + 1
+    assert daemon._pool_traffic is None and not daemon.events
+
+
+def test_freepool_wait_does_not_restart_when_unpin_fails(paths, monkeypatch):
+    from xgw.daemon import POOL_WAIT
+    from xgw.xraycore.api import ApiError
+
+    daemon = _daemon(paths)
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+    daemon._pool_step(applied, {tag: {"alive": True}})
+    initial_events = list(daemon.events)
+    daemon._pool_step(applied, {})
+    daemon.clock = lambda: POOL_WAIT
+
+    def unavailable(*_args):
+        raise ApiError("недоступен")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(daemon.api, "unpin", unavailable)
+        daemon._pool_step(applied, {})
+    assert daemon._pool_pinned == tag and daemon._pool_traffic is None
+    assert daemon._pool_wait_until == POOL_WAIT
+    assert daemon.events == initial_events
+
+    daemon.clock = lambda: POOL_WAIT + 1
+    daemon._pool_step(applied, {})
+    assert daemon.api.calls == [("pin", "pool", tag), ("unpin", "pool")]
+    assert daemon._pool_traffic["closed"] is True
+    assert len(daemon.events) == len(initial_events) + 1
 
 
 def _youtube(daemon, key: str, *, state: str = "blocked", fails: int = 2,
