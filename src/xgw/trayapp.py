@@ -12,9 +12,11 @@ import importlib
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from . import tray
+from .gui.model import ActionGuard, PollGate
 
 COLORS = {
     "ok": "#2e9d57", "warn": "#d99a14", "down": "#d23f31", "job": "#2f74c0", "off": "#8a8f98",
@@ -80,12 +82,27 @@ def icon(QtGui, QtCore, kind: str):
     return result
 
 
+def _rpc_signals(QtCore):
+    class Replies(QtCore.QObject):
+        finished = QtCore.pyqtSignal(object, object, str)
+
+    return Replies()
+
+
 class TrayApp:
     def __init__(self, client: tray.Client, qt) -> None:
         self.QtCore, self.QtGui, self.QtWidgets = qt
         self.client = client
         self.state: dict | None = None
         self.error = ""
+        self._closed = False
+        self._poll_gate = PollGate()
+        self._polls: set[int] = set()
+        self._poll_after_reply = False
+        self._commands = ActionGuard()
+        self._replies = _rpc_signals(self.QtCore)
+        queued = _enum(self.QtCore.Qt, "ConnectionType", "QueuedConnection")
+        self._replies.finished.connect(self._rpc_done, type=queued)
         self.app = self.QtWidgets.QApplication.instance() or self.QtWidgets.QApplication(sys.argv)
         self.app.setQuitOnLastWindowClosed(False)
         self.icons = {name: icon(self.QtGui, self.QtCore, name) for name in COLORS}
@@ -100,6 +117,7 @@ class TrayApp:
                 self.menu.addSeparator()
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self.clicked)
+        self._update_menu()
         # Открытие панели идёт в своём потоке; пока оно не кончилось (KWin не ответил и т. п.),
         # повторный щелчок новый поток не заводит (ДОП-2). Щелчок вскоре после запуска браузера
         # вторую вкладку не открывает — это tray.LAUNCH_HOLD (отчёт 0.2.0).
@@ -110,19 +128,63 @@ class TrayApp:
 
     # --- данные ---------------------------------------------------------------
 
+    def _rpc(
+        self, request: Callable[[], dict], done: Callable[[dict | None, str], None],
+    ) -> None:
+        replies = self._replies
+
+        def run() -> None:
+            try:
+                result, error = request(), ""
+            except Exception as exc:
+                result, error = None, str(exc) or type(exc).__name__
+            replies.finished.emit(done, result, error)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _rpc_done(self, done, result: dict | None, error: str) -> None:
+        if not self._closed:
+            done(result, error)
+
+    def close(self) -> None:
+        self._closed = True
+        self.timer.stop()
+        self.icon.hide()
+
     def refresh(self) -> None:
-        try:
-            self.state, self.error = self.client.state(), ""
-        except tray.TrayError as exc:
-            self.state, self.error = None, str(exc)
+        if self._closed:
+            return
+        if len(self._polls) >= 2:
+            self._poll_after_reply = True
+            return
+        number = self._poll_gate.begin()
+        if number is None:
+            return
+        self._poll_after_reply = False
+        self._polls.add(number)
+        self._rpc(self.client.state, lambda state, error: self._state_done(number, state, error))
+
+    def _state_done(self, number: int, state: dict | None, error: str) -> None:
+        self._polls.discard(number)
+        if self._poll_gate.finish(number):
+            self._show_state(state, error)
+        if self._poll_after_reply:
+            self.refresh()
+
+    def _show_state(self, state: dict | None, error: str) -> None:
+        self.state, self.error = state, error
         if self.state is not None and self.state.get("enabled") is False:
+            self.close()
             self.app.exit(0)  # tray.enabled = false: значок не нужен
             return
         kind = tray.kind(self.state)
         self.icon.setIcon(self.icons[kind])
         self.icon.setToolTip(tray.tooltip(self.state, self.error))
+        self._update_menu()
+
+    def _update_menu(self) -> None:
         for action, _label, enabled in tray.menu(self.state):
-            self.actions[action].setEnabled(enabled)
+            self.actions[action].setEnabled(enabled and not self._commands.busy(action))
 
     # --- действия ---------------------------------------------------------------
 
@@ -131,7 +193,10 @@ class TrayApp:
             self.do("open")
 
     def do(self, action: str) -> None:
+        if self._closed:
+            return
         if action == "quit":
+            self.close()
             self.app.exit(0)  # закрывается только значок; шлюз работает
         elif action in ("open", "browser"):
             url = (self.state or {}).get("panel") or f"http://127.0.0.1:{self.client.port}/"
@@ -157,23 +222,32 @@ class TrayApp:
             self._opening.release()
 
     def _act(self, action: str) -> None:
-        """Запрос к панели: она только ставит отметку демону и отвечает сразу (таймаут 5 с),
-        поэтому — прямо в потоке Qt (из другого потока Qt окно трогать нельзя)."""
-        try:
-            result = self.client.act(action)
-            text, failed = str(result.get("text") or "Готово"), not result.get("ok")
-        except tray.TrayError as exc:
-            text, failed = str(exc), True
+        if self._closed or not self.actions[action].isEnabled() or not self._commands.begin(action):
+            return
+        self._update_menu()
+        self._rpc(lambda: self.client.act(action),
+                  lambda result, error: self._act_done(action, result, error))
+
+    def _act_done(self, action: str, result: dict | None, error: str) -> None:
+        self._commands.end(action)
+        self._update_menu()
+        failed = result is None or not result.get("ok")
+        text = error or str((result or {}).get("text") or "Готово")
         icon_kind = _enum(
             self.QtWidgets.QSystemTrayIcon, "MessageIcon", "Warning" if failed else "Information",
         )
         self.icon.showMessage("XGW", text, icon_kind, 5000)
+        # A poll sent before the command can no longer update the state.
+        self._poll_gate.drop()
         self.refresh()
 
     def run(self) -> int:
         self.refresh()
         self.icon.show()
-        return int(self.app.exec())
+        try:
+            return int(self.app.exec())
+        finally:
+            self.close()
 
 
 def run() -> int:

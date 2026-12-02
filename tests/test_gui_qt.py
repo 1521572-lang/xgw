@@ -72,6 +72,143 @@ def wait(qapp, condition, seconds: float = 10.0) -> None:
         time.sleep(0.02)
 
 
+def test_tray_qt_keeps_events_and_disregards_an_older_poll(qapp, monkeypatch):
+    from xgw import trayapp
+
+    old_started, old_release = threading.Event(), threading.Event()
+    action_started, action_release = threading.Event(), threading.Event()
+    polls, commands, messages, ticks = [], [], [], []
+    main_thread = threading.get_ident()
+
+    def state():
+        polls.append(threading.get_ident())
+        if len(polls) == 1:
+            return {"state": "HEALTHY"}
+        if len(polls) == 2:
+            old_started.set()
+            assert old_release.wait(5)
+            return {"state": "ALL_DEAD", "enabled": False}
+        return {"state": "DEGRADED", "busy": {"speed": True}}
+
+    def act(name):
+        commands.append((name, threading.get_ident()))
+        action_started.set()
+        assert action_release.wait(5)
+        return {"ok": True, "text": "scheduled"}
+
+    ui = trayapp.TrayApp(SimpleNamespace(port=8781, state=state, act=act), trayapp._qt())
+    monkeypatch.setattr(ui.icon, "showMessage",
+                        lambda _, text, *_args: messages.append((text, threading.get_ident())))
+    try:
+        ui.refresh()
+        wait(qapp, lambda: ui.state == {"state": "HEALTHY"})
+        ui.refresh()
+        assert old_started.wait(2)
+        ui.refresh()
+        ui.actions["speed"].trigger()
+        assert action_started.wait(2)
+        assert not ui.actions["speed"].isEnabled()
+        ui.do("speed")
+        ui.QtCore.QTimer.singleShot(0, lambda: ticks.append(True))
+        wait(qapp, lambda: ticks)
+        assert len(polls) == 2 and len(commands) == 1
+        assert ui.actions["open"].isEnabled()
+        action_release.set()
+        wait(qapp, lambda: ui.state.get("state") == "DEGRADED")
+        assert messages == [("scheduled", main_thread)]
+        old_release.set()
+        wait(qapp, lambda: not ui._polls)
+        assert ui.state["state"] == "DEGRADED" and not ui._closed
+        assert not ui.actions["speed"].isEnabled()
+        assert len(polls) == 3 and all(worker != main_thread for worker in polls)
+        assert commands[0][1] != main_thread
+    finally:
+        old_release.set()
+        action_release.set()
+        ui.close()
+
+
+def test_tray_qt_reports_timeout_on_loopback_and_refreshes(qapp, monkeypatch):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from xgw import tray, trayapp
+
+    post_entered, release = threading.Event(), threading.Event()
+    requests, messages, ticks = [], [], []
+
+    class Panel(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests.append((self.path, self.headers.get(tray.HEADER)))
+            body = b'{"state":"HEALTHY"}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            requests.append((self.path, self.headers.get(tray.HEADER)))
+            post_entered.set()
+            release.wait(5)
+
+        def log_message(self, *_args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Panel) as server:
+        serving = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02})
+        serving.start()
+        ui = trayapp.TrayApp(tray.Client(server.server_port, "test-tray", timeout=0.3),
+                             trayapp._qt())
+        monkeypatch.setattr(ui.icon, "showMessage",
+                            lambda _, text, kind, _ms: messages.append((text, kind)))
+        try:
+            ui.refresh()
+            wait(qapp, lambda: ui.actions["speed"].isEnabled())
+            ui.do("speed")
+            assert post_entered.wait(2)
+            ui.QtCore.QTimer.singleShot(0, lambda: ticks.append(True))
+            wait(qapp, lambda: ticks)
+            ui.do("speed")
+            wait(qapp, lambda: messages)
+            warning = trayapp._enum(QtWidgets.QSystemTrayIcon, "MessageIcon", "Warning")
+            assert messages[0][1] == warning and "timed out" in messages[0][0]
+            wait(qapp, lambda: len(requests) == 3 and not ui._polls)
+            assert requests == [("/api/tray", "test-tray"), ("/api/tray/speed", "test-tray"),
+                                ("/api/tray", "test-tray")]
+            assert ui.actions["speed"].isEnabled()
+        finally:
+            ui.close()
+            release.set()
+            server.shutdown()
+            serving.join(5)
+
+
+def test_tray_qt_ignores_reply_after_close(qapp, monkeypatch):
+    from xgw import trayapp
+
+    entered, release, completed = threading.Event(), threading.Event(), threading.Event()
+
+    def state():
+        entered.set()
+        release.wait(5)
+        return {"state": "HEALTHY"}
+
+    ui = trayapp.TrayApp(SimpleNamespace(port=8781, state=state), trayapp._qt())
+    signal = ui._replies.finished
+    signal.connect(lambda *_args: completed.set())
+    monkeypatch.setattr(ui.icon, "setToolTip", lambda *_args: pytest.fail("closed tray updated"))
+    try:
+        ui.refresh()
+        assert entered.wait(2)
+        ui.close()
+        assert not ui.timer.isActive()
+        release.set()
+        wait(qapp, completed.is_set)
+        assert ui.state is None
+    finally:
+        release.set()
+        ui.close()
+
+
 @pytest.fixture()
 def demo(tmp_path):
     panel = panel_demo.build(tmp_path, _free_port(), "work")
