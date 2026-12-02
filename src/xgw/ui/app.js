@@ -1138,12 +1138,15 @@
     } catch (error) {
       headers.value = "";
     }
+    const allowHttp = el("input", { type: "checkbox" });
+    allowHttp.checked = sub.allow_http === true;
     const body = el("div", { class: "edit-sub" },
       el("label", { for: uaId, text: "User-Agent" }),
       ua,
       el("label", { for: headersId, text: "Заголовки" }),
       headers
     );
+    if (sub.http) body.append(el("label", {}, allowHttp, " Разрешить HTTP для этой подписки"));
     $("edit-sub-title").textContent = `Изменить подписку «${sub.name}»`;
     $("edit-sub-body").replaceChildren(body);
     editSubCallback = async () => {
@@ -1160,6 +1163,7 @@
         name: sub.name,
         user_agent: ua.value.trim(),
         headers: headerObj,
+        ...(sub.http ? { allow_http: allowHttp.checked } : {}),
       });
     };
     $("edit-sub-dialog").showModal();
@@ -2224,7 +2228,15 @@
       $("add-text").focus();
       return;
     }
-    if (await act("add", { text }, $("add-submit"))) $("add-text").value = "";
+    const add = async (allow_http = false) => {
+      if (await act("add", { text, allow_http }, $("add-submit"))) $("add-text").value = "";
+    };
+    if (/^http:\/\//i.test(text) && text.split(/\r?\n/).filter((line) => line.trim()).length === 1) {
+      confirmRemove("Разрешить HTTP для этой подписки?",
+        "HTTP передаёт адрес и данные подписки без шифрования.", () => add(true), "Разрешить HTTP");
+      return;
+    }
+    await add();
   });
 
   if (navigator.clipboard && navigator.clipboard.readText) {

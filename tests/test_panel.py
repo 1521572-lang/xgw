@@ -511,6 +511,7 @@ def test_state_shows_servers_by_subscription_and_no_secrets(rig, user):
     assert "S3CR3T" not in text and "fake-trojan" not in text.lower() and TOKEN not in text
     assert state["subscriptions"] == [{
         "name": "main", "host": "sub.example.net", "secure": True, "managed": False,
+        "http": False, "allow_http": False,
         "servers": 4, "fetched": None, "error": "",  # с отключённым, без служебной записи
         "quota": {"upload": 1, "download": 2, "total": 10}, "limited": True,
         "user_agent": "", "headers": {},
@@ -756,7 +757,7 @@ def test_subscription_is_added_shown_at_once_and_removed(rig, user):
                       "text": "Подписка «new.example.org» добавлена — получаю серверы…"}
     assert rig.saved()["subscriptions"] == [
         {"name": "new.example.org", "url": url, "user_agent": "", "headers": {},
-         "refresh_minutes": 60}]
+         "refresh_minutes": 60, "allow_http": False}]
     assert rig.store_path.stat().st_mode & 0o777 == 0o600
     assert rig.daemon.poke.is_set()  # демон перечитает настройки сразу
     added = user.state()["subscriptions"][1]
@@ -771,6 +772,37 @@ def test_subscription_is_added_shown_at_once_and_removed(rig, user):
     assert rig.saved()["subscriptions"] == []
     assert SubscriptionCache(rig.paths.cache_dir).load("new.example.org") is None
     assert not user.act("subscription/remove", {"name": "нет такой"})["ok"]
+
+
+def test_http_subscription_consent_is_explicit_and_keeps_saved_set(rig, user):
+    url = "http://new.example.org/path?token=PRIVATE_TOKEN"
+    refused = user.act("add", {"text": url})
+    assert not refused["ok"] and "требуется HTTPS" in refused["text"]
+    assert "PRIVATE_TOKEN" not in refused["text"]
+    assert not user.act("add", {"text": url, "allow_http": "false"})["ok"]
+    assert not rig.store_path.exists()
+
+    # Старые записи не получают разрешение автоматически, включая строковое "true".
+    rig.store_path.write_text(json.dumps({"subscriptions": [
+        {"name": "legacy", "url": url, "allow_http": "true"},
+    ]}), encoding="utf-8")
+    cache = SubscriptionCache(rig.paths.cache_dir)
+    cache.save("legacy", b"existing set")
+    rig.panel._wake()
+    old = next(sub for sub in user.state()["subscriptions"] if sub["name"] == "legacy")
+    assert old["http"] and old["allow_http"] is False
+    assert "PRIVATE_TOKEN" not in json.dumps(old)
+    assert not user.act("subscription/edit", {"name": "legacy", "allow_http": 1})["ok"]
+    for consent in (True, False):
+        assert user.act("subscription/edit", {"name": "legacy", "allow_http": consent})["ok"]
+        saved = rig.saved()["subscriptions"][0]
+        assert saved["allow_http"] is consent and saved["url"] == url
+        assert cache.load("legacy").body == b"existing set"
+
+    assert user.act("add", {
+        "text": "http://another.example.org/source", "allow_http": True,
+    })["ok"]
+    assert rig.saved()["subscriptions"][1]["allow_http"] is True
 
 
 def test_config_subscription_is_removed_without_rewriting_and_restored(rig, user):

@@ -85,7 +85,7 @@ def test_junk_inside_the_file_is_ignored(conf):
     data, error = managed.load(managed.path_for(conf))
     assert error == "" and data == {
         "subscriptions": [{"name": "good", "url": "https://g.example.org/s", "user_agent": "",
-                           "headers": {}, "refresh_minutes": 60}],
+                           "headers": {}, "allow_http": False, "refresh_minutes": 60}],
         "links": [links.VMESS],
         "disabled": ["aaaa1111"],  # убранный сервер отключённым уже не считается
         "removed": ["bbbb2222"],
@@ -134,7 +134,8 @@ def test_subscription_names_and_limits(conf):
         "sub.example.org")
     assert managed.add_subscription(path, "https://sub.example.org/b", taken={"main"}) == (
         "sub.example.org-2")
-    assert managed.add_subscription(path, "http://h.example.org/c", "Мой\tVPN", taken=set()) == (
+    assert managed.add_subscription(path, "http://h.example.org/c", "Мой\tVPN",
+                                    taken=set(), allow_http=True) == (
         "Мой VPN")
     assert path.stat().st_mode & 0o777 == 0o600
     for url, name in (("https://sub.example.org/a", ""), ("https://z.example.org/", "main"),
@@ -165,6 +166,7 @@ def test_subscription_user_agent_and_headers(conf):
         "user_agent": "Happ/1.0",
         "headers": {"X-Custom": "value"},
         "refresh_minutes": 60,
+        "allow_http": False,
     }
     assert managed.update_subscription(path, name, user_agent="New/2.0") is True
     assert managed.update_subscription(path, "missing", user_agent="x") is False
@@ -516,5 +518,5 @@ def test_lock_held_too_long_is_a_message_not_a_crash(conf, monkeypatch):
 def test_check_url_refuses_a_service_address(url):
     """п. 347, A-01: сразу, а не молчаливым сбоем при обновлении."""
     with pytest.raises(ManagedError, match="служебная сеть"):
-        managed.check_url(url)
+        managed.check_url(url, allow_http=True)
     assert managed.check_url("https://sub.example.com/s") == "https://sub.example.com/s"

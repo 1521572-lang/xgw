@@ -152,6 +152,7 @@ def load(path: Path) -> tuple[dict, str]:
             "url": url,
             "user_agent": agent if isinstance(agent, str) else "",
             "headers": headers,
+            "allow_http": item.get("allow_http") is True,
             "refresh_minutes": refresh
             if isinstance(refresh, int) and not isinstance(refresh, bool) and refresh > 0
             else DEFAULT_REFRESH,
@@ -743,7 +744,7 @@ def link_id(link: str) -> str:
     return hashlib.sha256(link.encode("utf-8")).hexdigest()[:12]
 
 
-def check_url(url: str) -> str:
+def check_url(url: str, *, allow_http: bool = False) -> str:
     """Адрес подписки, пригодный для запроса; иначе ManagedError."""
     url = url.strip()
     if not url or len(url) > MAX_URL or re.search(r"[\s\x00-\x1f]", url):
@@ -758,6 +759,7 @@ def check_url(url: str) -> str:
         raise ManagedError("адрес подписки должен начинаться с https:// или http://")
     # Сразу, а не молчаливым сбоем при обновлении. Исключение (allow_private) — только config.toml.
     try:
+        fetch.require_subscription_transport(url, allow_http=allow_http)
         fetch.check_target(url)
     except (fetch.FetchError, ValueError) as exc:
         raise ManagedError(f"адрес подписки не подходит: {exc}") from exc
@@ -850,9 +852,10 @@ def add_subscription(
     taken: set[str],
     user_agent: str = "",
     headers: dict[str, str] | None = None,
+    allow_http: bool = False,
 ) -> str:
     """Добавляет подписку и возвращает её имя. taken — имена, занятые в config.toml."""
-    url = check_url(url)
+    url = check_url(url, allow_http=allow_http)
     wanted = _clean_name(name)
 
     def change(data: dict) -> str:
@@ -870,6 +873,7 @@ def add_subscription(
                 "url": url,
                 "user_agent": _clean_header_value(user_agent),
                 "headers": _clean_headers(headers or {}),
+                "allow_http": allow_http is True and urlsplit(url).scheme == "http",
                 "refresh_minutes": DEFAULT_REFRESH,
             }
         )
@@ -884,8 +888,9 @@ def update_subscription(
     *,
     user_agent: str | None = None,
     headers: dict[str, str] | None = None,
+    allow_http: bool | None = None,
 ) -> bool:
-    """Обновляет User-Agent и заголовки управляемой подписки. False — нет такой подписки."""
+    """Обновляет параметры управляемой подписки. False — нет такой подписки."""
 
     def change(data: dict) -> bool:
         for item in data["subscriptions"]:
@@ -894,6 +899,8 @@ def update_subscription(
                     item["user_agent"] = _clean_header_value(user_agent)
                 if headers is not None:
                     item["headers"] = _clean_headers(headers)
+                if allow_http is not None:
+                    item["allow_http"] = allow_http is True and item["url"].lower().startswith("http://")
                 return True
         return False
 

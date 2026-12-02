@@ -220,6 +220,7 @@ class Subscription:
     allow_private: bool = False
     headers: dict[str, str] = field(default_factory=dict)
     refresh_minutes: int = 60
+    allow_http: bool = False
 
 
 @dataclass
@@ -758,7 +759,7 @@ def _merge_managed(cfg: Config, path: Path, *, legacy_zapret: dict | None = None
         cfg.subscriptions.append(Subscription(
             name=item["name"], url=item["url"], user_agent=item["user_agent"],
             headers=item.get("headers") or {},
-            refresh_minutes=item["refresh_minutes"],
+            refresh_minutes=item["refresh_minutes"], allow_http=item["allow_http"],
         ))
         cfg.managed.subscriptions.append(item["name"])
     for link in data["links"]:
@@ -1179,6 +1180,10 @@ def _validate(cfg: Config) -> list[str]:
     for sub in cfg.subscriptions:
         if not sub.url:
             warnings.append(f"подписка «{sub.name}»: не задан url")
+        elif sub.url.lstrip().lower().startswith("http:") and not sub.allow_http:
+            warnings.append(
+                f"подписка «{sub.name}»: укажите HTTPS или разрешите HTTP для этого адреса"
+            )
     if cfg.network.router_mode not in ("ap", "router"):
         warnings.append(f"network.router_mode={cfg.network.router_mode}: допустимо ap или router")
     if cfg.network.ipv6.strip().lower() not in ("off", "proxy"):

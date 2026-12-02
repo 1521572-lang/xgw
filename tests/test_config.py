@@ -119,6 +119,21 @@ def test_only_xray_26_10_21_is_used(tmp_path):
             assert "только с Xray 26.10.21" in found[0]
 
 
+@pytest.mark.parametrize(("setting", "allowed"), [
+    ("", False), ("allow_http = true", True), ('allow_http = "true"', False),
+])
+def test_config_subscription_http_consent(tmp_path, setting, allowed):
+    path = tmp_path / "config.toml"
+    path.write_text(
+        f'[[subscriptions]]\nurl = "http://example.org/PRIVATE_TOKEN"\n{setting}\n',
+        encoding="utf-8",
+    )
+    cfg, warnings = load(path)
+    assert cfg.subscriptions[0].allow_http is allowed
+    assert any("укажите HTTPS" in warning for warning in warnings) is not allowed
+    assert not any("PRIVATE_TOKEN" in warning for warning in warnings)
+
+
 def test_ipv6_values(tmp_path):
     path = tmp_path / "config.toml"
     for value, proxied, warns in (("off", False, False), ("proxy", True, False),

@@ -230,6 +230,7 @@ def fetch_url(
     fallback: dict[str, list[str]] | None = None,
     allow_private: bool = False,
     max_body: int | None = None,
+    same_origin_http: bool = False,
 ) -> FetchResult:
     """GET (или POST, если задано тело `data`): первая попытка и до `retries`
     повторов с паузами 2, 4 и 8 с.
@@ -252,6 +253,7 @@ def fetch_url(
     перенаправление, ни через CONNECT запрос не уходит на служебный адрес. `allow_private` —
     исключение для самого `url` (тот же источник); перенаправление на другой его не наследует.
     `max_body` при необходимости снижает предел ответа до указанного числа байт.
+    С `same_origin_http` переход по HTTP разрешён только в пределах исходного origin.
     """
     if max_body is not None and max_body < 0:
         raise ValueError("отрицательный предел размера ответа")
@@ -268,7 +270,8 @@ def fetch_url(
             raise Cancelled
         try:
             result = _request_with_redirects(
-                url, headers or {}, timeout, mark, dns, proxy, data, cancel, limit
+                url, headers or {}, timeout, mark, dns, proxy, data, cancel, limit,
+                same_origin_http=same_origin_http,
             )
         except ssl.SSLCertVerificationError as exc:
             if not dns.untried():
@@ -306,6 +309,16 @@ def _pause(seconds: float, cancel: threading.Event | None) -> None:
         raise Cancelled
 
 
+def require_subscription_transport(url: str, *, allow_http: bool = False) -> None:
+    """Отклоняет HTTP до разрешения имени и подключения, включая прокси."""
+    try:
+        scheme = urlsplit(url).scheme
+    except ValueError as exc:
+        raise FetchError("адрес подписки не разобрать") from exc
+    if scheme == "http" and allow_http is not True:
+        raise FetchError("для подписки требуется HTTPS либо явное разрешение HTTP")
+
+
 def fetch_subscription(
     url: str,
     *,
@@ -319,17 +332,19 @@ def fetch_subscription(
     cancel: threading.Event | None = None,
     fallback: dict[str, list[str]] | None = None,
     allow_private: bool = False,
+    allow_http: bool = False,
 ) -> FetchResult:
     """Подписка: таймаут 15 с, до 3 повторов. Ответ не 200 — ошибка, а не «пустая подписка».
     Имя хоста — только через шифрованные резолверы (strict_dns в fetch_url); fallback и
-    cancel — см. fetch_url."""
+    cancel — см. fetch_url. HTTP требует разрешения для исходного адреса."""
+    require_subscription_transport(url, allow_http=allow_http)
     merged = dict(headers or {})
     if user_agent:
         merged["User-Agent"] = user_agent
     result = fetch_url(
         url, headers=merged, mark=mark, timeout=timeout, bootstrap=bootstrap, proxy=proxy,
         retries=retries, cancel=cancel, strict_dns=True, fallback=fallback,
-        allow_private=allow_private,
+        allow_private=allow_private, same_origin_http=True,
     )
     if result.status != 200:
         raise FetchError(f"{masking.mask_url(url)}: HTTP {result.status}")
@@ -401,6 +416,8 @@ def _request_with_redirects(
     data: bytes | None = None,
     cancel: threading.Event | None = None,
     max_body: int = MAX_BODY,
+    *,
+    same_origin_http: bool = False,
 ) -> FetchResult:
     if not isinstance(dns, _Dns):
         dns = _Dns(dns)
@@ -420,6 +437,9 @@ def _request_with_redirects(
                 return result
             target = urljoin(current, location)
             sent = redirect_headers(current, target, sent)
+            if (same_origin_http and urlsplit(target).scheme == "http"
+                    and _origin(target) != _origin(url)):
+                raise FetchError("перенаправление HTTP на другой источник подписки запрещено")
             current = target
             continue
         return result

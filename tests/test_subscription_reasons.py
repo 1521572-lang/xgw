@@ -73,6 +73,33 @@ def test_bad_answers_keep_the_set_and_say_why(tmp_path, monkeypatch):
     assert (cache.load("main").body, cache.saved_at("main")) == saved  # кэш не тронут
 
 
+def test_blocked_http_keeps_cached_subscription(tmp_path, monkeypatch, caplog):
+    cache = SubscriptionCache(tmp_path / "cache")
+    cache.save("legacy", ALIVE.encode())
+    saved = cache.saved_at("legacy")
+    sub = Subscription(name="legacy", url="http://subs.example.org/PRIVATE_TOKEN")
+    calls = []
+
+    def reply(url, **kwargs):
+        calls.append(kwargs["proxy"])
+        return fetch.FetchResult(status=200, headers={}, body=OTHER.encode(), url=url)
+
+    monkeypatch.setattr(fetch, "fetch_url", reply)
+    proxy = ("127.0.0.1", 1)
+    raws, _, reason = engine._load_subscription(sub, Config(), cache, None, proxy, LOG)
+    assert raws and "требуется HTTPS" in reason and calls == []
+    assert cache.load("legacy").body == ALIVE.encode() and cache.saved_at("legacy") == saved
+    assert "PRIVATE_TOKEN" not in reason and "PRIVATE_TOKEN" not in caplog.text
+
+    config = Config(subscriptions=[sub])
+    previous_key = engine.sources_key(config)
+    sub.allow_http = True
+    assert engine.sources_key(config) != previous_key
+    raws, _, reason = engine._load_subscription(sub, Config(), cache, None, proxy, LOG)
+    assert raws and reason == "" and calls == [proxy]
+    assert cache.load("legacy").body == OTHER.encode()
+
+
 def test_first_bad_answer_without_a_set_gives_nothing(tmp_path, monkeypatch):
     _cache, load = _loader(tmp_path, monkeypatch, [b"<html></html>"])
     raws, _info, error = load()

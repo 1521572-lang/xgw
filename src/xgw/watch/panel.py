@@ -662,7 +662,9 @@ class Panel:
             subscriptions.append({
                 "name": sub.name,
                 "host": masking.mask_url(sub.url),
-                "secure": sub.url.startswith("https://"),
+                "secure": sub.url.lower().startswith("https://"),
+                "http": sub.url.lower().startswith("http://"),
+                "allow_http": sub.allow_http,
                 "managed": sub.name in cfg.managed.subscriptions,
                 "servers": per_source.get(sub.name, 0),
                 "fetched": cache.saved_at(sub.name) or None,
@@ -1933,18 +1935,23 @@ class Panel:
                 )
             user_agent = body.get("user_agent")
             headers = body.get("headers")
+            allow_http = body.get("allow_http")
+            if "allow_http" in body and not isinstance(allow_http, bool):
+                return actions.Outcome(2, "allow_http должен быть логическим значением")
             if user_agent is not None and not isinstance(user_agent, str):
                 return actions.Outcome(2, "user_agent должен быть строкой")
             if headers is not None and not isinstance(headers, dict):
                 return actions.Outcome(2, "headers должен быть объектом")
             if body.get("preset") == "happ":
                 user_agent, headers = managed.happ_preset(self.paths.root, headers)
-            managed.update_subscription(
-                store_path, sub,
-                user_agent=user_agent if user_agent is not None else None,
-                headers=headers if headers is not None else None,
-            )
-            SubscriptionCache(paths.cache_dir).forget(sub)
+            current = next(item for item in cfg.subscriptions if item.name == sub)
+            if not managed.update_subscription(
+                store_path, sub, user_agent=user_agent, headers=headers, allow_http=allow_http,
+            ):
+                return actions.Outcome(2, "такой подписки нет")
+            if ((user_agent is not None and user_agent != current.user_agent) or
+                    (headers is not None and headers != current.headers)):
+                SubscriptionCache(paths.cache_dir).forget(sub)
             self._event(f"подписка «{sub}» изменена в панели")
             self._wake()
             return actions.Outcome(0, f"Подписка «{sub}» изменена — получаю серверы…")
@@ -2090,13 +2097,16 @@ class Panel:
             return actions.Outcome(2, "вставьте адрес подписки или ссылку сервера")
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         if len(lines) == 1 and lines[0].lower().startswith(("http://", "https://")):
+            allow_http = body.get("allow_http", False)
+            if not isinstance(allow_http, bool):
+                return actions.Outcome(2, "allow_http должен быть логическим значением")
             user_agent = body.get("user_agent") if isinstance(body.get("user_agent"), str) else ""
             headers = body.get("headers") if isinstance(body.get("headers"), dict) else {}
             if body.get("preset") == "happ":
                 user_agent, headers = managed.happ_preset(self.paths.root, headers)
             added = managed.add_subscription(
                 store_path, lines[0], name, taken=self._config_names(),
-                user_agent=user_agent, headers=headers,
+                user_agent=user_agent, headers=headers, allow_http=allow_http,
             )
             self._event(f"подписка «{added}» добавлена из панели")
             self._wake()

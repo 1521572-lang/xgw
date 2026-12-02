@@ -155,13 +155,13 @@ def test_subscription_requires_http_200(no_sleep):
     """Страница ошибки панели — это сбой, а не «подписка без серверов»."""
     server = HttpServer(_response(403, b"<html>blocked</html>"))
     with pytest.raises(FetchError, match="HTTP 403"):
-        fetch_subscription(server.url(), allow_private=True)
+        fetch_subscription(server.url(), allow_http=True, allow_private=True)
 
 
 def test_subscription_headers_and_user_agent(no_sleep):
     server = HttpServer(_response(200, b"body", "Subscription-Userinfo: upload=1; total=10\r\n"))
     result = fetch_subscription(
-        server.url("/sub?x=1"), user_agent="v2rayN/6.0", headers={"x-hwid": "abc"},
+        server.url("/sub?x=1"), allow_http=True, user_agent="v2rayN/6.0", headers={"x-hwid": "abc"},
         allow_private=True,
     )
     assert parse_userinfo(result.headers["subscription-userinfo"]) == {"upload": 1, "total": 10}
@@ -473,7 +473,9 @@ def test_cancel_interrupts_the_pause_before_a_retry():
     server = HttpServer(_response(503))
     started = time.monotonic()
     with pytest.raises(fetch.Cancelled):
-        fetch_subscription(server.url(), cancel=_cancel_after(0.3), allow_private=True)
+        fetch_subscription(
+            server.url(), allow_http=True, cancel=_cancel_after(0.3), allow_private=True,
+        )
     assert time.monotonic() - started < 1.5  # первая пауза — 2 с
     assert len(server.requests) == 1
 
@@ -670,9 +672,9 @@ def test_subscription_falls_back_to_the_known_address(monkeypatch, no_sleep):
     monkeypatch.setattr(fetch, "disallowed_address", lambda _address: False)  # сервер — loopback
     url = f"http://sub.example.com:{server.port}/s"
     with pytest.raises(FetchError):
-        fetch_subscription(url, bootstrap=["udp://203.0.113.53"], retries=0)
+        fetch_subscription(url, allow_http=True, bootstrap=["udp://203.0.113.53"], retries=0)
     result = fetch_subscription(
-        url, bootstrap=["udp://203.0.113.53", "tls://77.88.8.8"], retries=0,
+        url, allow_http=True, bootstrap=["udp://203.0.113.53", "tls://77.88.8.8"], retries=0,
         fallback={"sub.example.com": ["127.0.0.1"]},
     )
     assert result.body == b"vless://x"
@@ -720,7 +722,7 @@ def test_wrong_certificate_on_one_address_tries_another(monkeypatch, no_sleep):
     Проверка сертификата не отключается."""
     calls: list[set] = []
 
-    def once(url, headers, timeout, mark, dns, proxy, data, cancel, max_body):
+    def once(url, headers, timeout, mark, dns, proxy, data, cancel, max_body, **_kwargs):
         calls.append(set(dns.failed))
         if len(calls) == 1:
             dns.seen.update({"192.0.2.1", "192.0.2.2"})
@@ -734,7 +736,7 @@ def test_wrong_certificate_on_one_address_tries_another(monkeypatch, no_sleep):
 
     tries: list[int] = []
 
-    def always(url, headers, timeout, mark, dns, proxy, data, cancel, max_body):
+    def always(url, headers, timeout, mark, dns, proxy, data, cancel, max_body, **_kwargs):
         tries.append(1)
         dns.seen.add("192.0.2.1")
         dns.failed.add("192.0.2.1")
@@ -781,7 +783,7 @@ def wire(monkeypatch):
 @pytest.mark.parametrize("host", REFUSED_HOSTS)
 def test_subscription_never_reaches_a_service_address(wire, no_sleep, host, proxy):
     with pytest.raises(FetchError, match="служебная сеть"):
-        fetch_subscription(f"http://{host}/s", proxy=proxy, retries=0)
+        fetch_subscription(f"http://{host}/s", allow_http=True, proxy=proxy, retries=0)
     assert wire == []
 
 
@@ -792,12 +794,50 @@ def test_redirect_to_a_service_address_is_refused(monkeypatch, no_sleep, host, p
 
     def once(url, headers, timeout, mark, dns, proxy, data, cancel, max_body):
         calls.append(url)
-        return FetchResult(302, {"location": f"http://{host}/inner"}, b"", url)
+        return FetchResult(302, {"location": f"https://{host}/inner"}, b"", url)
 
     monkeypatch.setattr(fetch, "_request_once", once)
     with pytest.raises(FetchError, match="служебная сеть"):
-        fetch_subscription("http://sub.example.com/s", proxy=proxy, retries=0)
-    assert calls == ["http://sub.example.com/s"]
+        fetch_subscription("https://sub.example.com/s", proxy=proxy, retries=0)
+    assert calls == ["https://sub.example.com/s"]
+
+
+@pytest.mark.parametrize("proxy", ROUTES, ids=["direct", "proxy"])
+@pytest.mark.parametrize("scheme", ["HTTP", "h\tttp"])
+def test_http_subscription_requires_consent_before_connecting(wire, no_sleep, proxy, scheme):
+    url = f"{scheme}://sub.example.com/private-path?token=SECRET"
+    with pytest.raises(FetchError, match="требуется HTTPS") as error:
+        fetch_subscription(url, proxy=proxy, retries=0)
+    assert wire == [] and no_sleep == []
+    assert "private-path" not in str(error.value) and "SECRET" not in str(error.value)
+
+
+@pytest.mark.parametrize("proxy", ROUTES, ids=["direct", "proxy"])
+@pytest.mark.parametrize(("scheme", "reason"), [
+    ("http", "другой источник"),
+    ("https", "с https на http"),
+])
+def test_http_subscription_consent_does_not_follow_cleartext_redirects(
+    monkeypatch, proxy, scheme, reason,
+):
+    calls: list[str] = []
+    home = f"{scheme}://sub.example.org/redacted-path"
+
+    def once(url, *_args):
+        calls.append(url)
+        return FetchResult(302, {"location": "http://other.example.net/secret-path"}, b"", url)
+
+    monkeypatch.setattr(fetch, "_request_once", once)
+    with pytest.raises(FetchError, match=reason) as error:
+        fetch_subscription(home, allow_http=True, proxy=proxy, retries=0)
+    assert calls == [home]
+    assert "redacted-path" not in str(error.value) and "secret-path" not in str(error.value)
+
+
+def test_local_file_subscription_needs_no_http_consent(tmp_path):
+    path = tmp_path / "sub.txt"
+    path.write_bytes(b"local contents")
+    assert fetch_subscription(path.as_uri()).body == b"local contents"
 
 
 def test_redirect_between_public_addresses_still_works(monkeypatch, no_sleep):
@@ -819,7 +859,10 @@ def test_mixed_dns_answer_uses_only_public_addresses(monkeypatch, wire, no_sleep
 
     monkeypatch.setattr(fetch, "resolve_domain", resolve)
     with pytest.raises(FetchError):
-        fetch_subscription("http://sub.example.com/s", proxy=proxy, bootstrap=RESOLVERS, retries=0)
+        fetch_subscription(
+            "http://sub.example.com/s", allow_http=True, proxy=proxy,
+            bootstrap=RESOLVERS, retries=0,
+        )
     assert wire == ["203.0.113.8"] and asked == ["sub.example.com"]
 
 
@@ -827,7 +870,10 @@ def test_mixed_dns_answer_uses_only_public_addresses(monkeypatch, wire, no_sleep
 def test_dns_answer_of_service_addresses_only_is_refused(monkeypatch, wire, no_sleep, proxy):
     monkeypatch.setattr(fetch, "resolve_domain", lambda *args, **kwargs: ["10.0.0.5"])
     with pytest.raises(FetchError, match="служебная сеть"):
-        fetch_subscription("http://sub.example.com/s", proxy=proxy, bootstrap=RESOLVERS, retries=0)
+        fetch_subscription(
+            "http://sub.example.com/s", allow_http=True, proxy=proxy,
+            bootstrap=RESOLVERS, retries=0,
+        )
     assert wire == []
 
 
@@ -838,8 +884,10 @@ def test_service_address_from_the_cache_is_refused(monkeypatch, wire, no_sleep, 
 
     monkeypatch.setattr(fetch, "resolve_domain", no_dns)
     with pytest.raises(FetchError, match="служебная сеть"):
-        fetch_subscription("http://sub.example.com/s", proxy=proxy, bootstrap=RESOLVERS, retries=0,
-                           fallback={"sub.example.com": ["127.0.0.1"]})
+        fetch_subscription(
+            "http://sub.example.com/s", allow_http=True, proxy=proxy,
+            bootstrap=RESOLVERS, retries=0, fallback={"sub.example.com": ["127.0.0.1"]},
+        )
     assert wire == []
 
 
@@ -848,11 +896,11 @@ def test_system_resolver_answer_is_checked_too(monkeypatch, wire, no_sleep):
     monkeypatch.setattr(fetch.socket, "getaddrinfo", lambda *args, **kwargs: [
         (2, 1, 6, "", (address, 80)) for address in answer])
     with pytest.raises(FetchError):
-        fetch_subscription("http://sub.example.com/s", retries=0)
+        fetch_subscription("http://sub.example.com/s", allow_http=True, retries=0)
     assert wire == ["203.0.113.8"]
     answer[0] = "192.168.1.1"
     with pytest.raises(FetchError, match="служебная сеть"):
-        fetch_subscription("http://sub.example.com/s", retries=0)
+        fetch_subscription("http://sub.example.com/s", allow_http=True, retries=0)
     assert wire == ["203.0.113.8"]
 
 
@@ -883,7 +931,7 @@ def test_connect_names_the_address_and_keeps_the_host_name(monkeypatch, no_sleep
 
     monkeypatch.setattr(fetch, "open_tunnel", tunnel)
     monkeypatch.setattr(fetch, "resolve_domain", resolve)
-    result = fetch_subscription("http://sub.example.com/s", proxy=("127.0.0.1", 1),
+    result = fetch_subscription("http://sub.example.com/s", allow_http=True, proxy=("127.0.0.1", 1),
                                 bootstrap=RESOLVERS, retries=0)
     assert result.body == b"vless://x" and targets == ["203.0.113.8"]
     assert asked[0]["proxy"] == ("127.0.0.1", 1) and asked[0]["public_only"] is True
@@ -907,23 +955,23 @@ def test_tunnel_resolver_failure_does_not_mark_it_down(monkeypatch):
 
 def test_tunnel_without_encrypted_resolvers_is_refused(wire, no_sleep):
     with pytest.raises(FetchError, match="шифрованных резолверов"):
-        fetch_subscription("http://sub.example.com/s", proxy=("127.0.0.1", 1),
+        fetch_subscription("http://sub.example.com/s", allow_http=True, proxy=("127.0.0.1", 1),
                            bootstrap=["udp://77.88.8.8"], retries=0)
     assert wire == []
 
 
 def test_allow_private_covers_only_the_configured_origin(monkeypatch, no_sleep):
     server = HttpServer(_response(200, b"vless://x"))
-    assert fetch_subscription(server.url(), allow_private=True, retries=0).body == b"vless://x"
+    assert fetch_subscription(server.url(), allow_http=True, allow_private=True, retries=0).body == b"vless://x"
     home = "http://10.0.0.5:8080/a"
     same = iter([FetchResult(302, {"location": "/b"}, b"", home),
                  FetchResult(200, {}, b"ok", home)])
     monkeypatch.setattr(fetch, "_request_once", lambda *args: next(same))
-    assert fetch_subscription(home, allow_private=True, retries=0).body == b"ok"
-    other = iter([FetchResult(302, {"location": "http://10.0.0.6:8080/a"}, b"", home)])
+    assert fetch_subscription(home, allow_http=True, allow_private=True, retries=0).body == b"ok"
+    other = iter([FetchResult(302, {"location": "https://10.0.0.6:8080/a"}, b"", home)])
     monkeypatch.setattr(fetch, "_request_once", lambda *args: next(other))
     with pytest.raises(FetchError, match="служебная сеть"):
-        fetch_subscription(home, allow_private=True, retries=0)
+        fetch_subscription(home, allow_http=True, allow_private=True, retries=0)
 
 
 def test_public_addresses_are_allowed():

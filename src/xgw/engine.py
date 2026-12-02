@@ -117,7 +117,7 @@ def has_sources(cfg: config.Config) -> bool:
 def sources_key(cfg: config.Config) -> tuple:
     """Откуда берутся серверы: пока это не меняется, подписки заново не запрашиваются."""
     subs = tuple(
-        (sub.name, sub.url, sub.user_agent, tuple(sorted(sub.headers.items())))
+        (sub.name, sub.url, sub.user_agent, tuple(sorted(sub.headers.items())), sub.allow_http)
         for sub in cfg.subscriptions
     )
     return subs, tuple(cfg.manual.links)
@@ -506,7 +506,7 @@ def _load_subscription(
                 retries=1 if via else 3,
                 cancel=cancel,
                 fallback=hosts.addresses() if hosts is not None else None,
-                allow_private=sub.allow_private,
+                allow_private=sub.allow_private, allow_http=sub.allow_http,
             )
             problem = body_problem(result.body)
             if problem:

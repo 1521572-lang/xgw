@@ -379,7 +379,7 @@ chmod 755 /usr/local/bin/xdg-open
 
 def test_subscription_added_in_the_panel_starts_xray_and_the_button_turns_vpn_on(gw):
     box, stand = gw.box, gw.stand
-    added = _press(gw, "add", text=stand.subscription_url())
+    added = _press(gw, "add", text=stand.subscription_url(), allow_http=True)
     assert added["ok"] and "получаю серверы" in added["text"], added
 
     def ready() -> bool:

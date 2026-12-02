@@ -712,6 +712,10 @@ class EditDialog(QDialog):
         self.headers = QPlainTextEdit("\n".join(f"{k}: {v}" for k, v in sub.headers.items()))
         self.headers.setFixedHeight(90)
         box.addWidget(self.headers)
+        self.allow_http = QCheckBox("Разрешить HTTP для этой подписки")
+        self.allow_http.setChecked(sub.allow_http)
+        self.allow_http.setVisible(sub.http)
+        box.addWidget(self.allow_http)
         self.preset = False  # нажата «Запрашивать как Happ»: значения подставит шлюз
         happ = QPushButton("Запрашивать как Happ")
         happ.setToolTip(HAPP_TIP)
@@ -932,6 +936,13 @@ class SubscriptionsPage(QWidget):
             self.main.statusBar().showMessage("Вставьте адрес подписки или ссылку сервера", 8000)
             return
         body = {"text": text, "name": self.name.text().strip()}
+        lines = [line for line in text.splitlines() if line.strip()]
+        if len(lines) == 1 and text.lower().startswith("http://"):
+            if not self.confirm("Разрешить HTTP для этой подписки?",
+                                "HTTP передаёт адрес и данные подписки без шифрования.",
+                                "Разрешить HTTP"):
+                return
+            body["allow_http"] = True
         if self.happ.isChecked():
             body["preset"] = "happ"
         elif self.agent.text().strip():
@@ -956,6 +967,8 @@ class SubscriptionsPage(QWidget):
             }
             if dialog.preset:
                 body["preset"] = "happ"
+            if sub.http:
+                body["allow_http"] = dialog.allow_http.isChecked()
             self.main.client.act("subscription/edit", body, key="subscription/edit")
 
     def _remove(self, sub: listing.SubItem) -> None:

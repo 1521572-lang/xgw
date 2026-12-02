@@ -565,6 +565,8 @@ class SubItem:
     expired: bool
     user_agent: str
     headers: dict
+    http: bool = False
+    allow_http: bool = False
 
 
 def subscriptions(state: dict | None) -> list[SubItem]:
@@ -601,6 +603,7 @@ def subscriptions(state: dict | None) -> list[SubItem]:
             error=f"Не обновилась: {sub['error']}" if sub.get("error") else "",
             quota=text, share=share, expired=expired,
             user_agent=str(sub.get("user_agent") or ""), headers=_dict(sub.get("headers")),
+            http=sub.get("http") is True, allow_http=sub.get("allow_http") is True,
         ))
     return result
 

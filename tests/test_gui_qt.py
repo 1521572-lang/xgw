@@ -758,6 +758,13 @@ def test_subscription_form_sends_user_agent_or_the_happ_preset(qapp, demo, tmp_p
     page._add()
     assert sent[0][1]["user_agent"] == "Clash" and "preset" not in sent[0][1]
     assert sent[1][1]["preset"] == "happ" and "user_agent" not in sent[1][1]
+    page.text.setPlainText("http://example.org/s")
+    page.confirm = lambda *_args: False
+    page._add()
+    assert len(sent) == 2
+    page.confirm = lambda *_args: True
+    page._add()
+    assert sent[-1][1]["allow_http"] is True
     page.action_done("add", True)
     assert page.agent.text() == "" and not page.happ.isChecked() and page.agent.isEnabled()
     win.close()
