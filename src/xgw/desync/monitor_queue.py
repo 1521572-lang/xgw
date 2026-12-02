@@ -23,9 +23,15 @@ def queue_strategy(row: dict) -> str | None:
     return strategy if strategy in allowed else None
 
 
+def _delivery_summary(counts: Counter) -> dict:
+    assigned = counts["assigned_ids"]
+    return {**counts, "loss_fraction": counts["failed_delivery"] / assigned if assigned else None}
+
+
 def queue_losses(rows: list[dict]) -> dict:
     by_policy = defaultdict(Counter)
     delivery_by_policy = defaultdict(Counter)
+    delivery_by_strategy = defaultdict(lambda: defaultdict(Counter))
     by_strategy = defaultdict(dict)
     peak_pending_by_policy: dict[str, int] = {}
     latest_at = -1
@@ -80,8 +86,11 @@ def queue_losses(rows: list[dict]) -> dict:
                     assigned = sample["packet_ids"] - previous_sample["packet_ids"]
                     # A delivery failure already has an ID. Queue overflow can occur earlier.
                     if assigned >= netlink:
-                        delivery_by_policy[label].update(intervals=1, seconds=seconds,
-                                                        assigned_ids=assigned, failed_delivery=netlink)
+                        delivery = {"intervals": 1, "seconds": seconds,
+                                    "assigned_ids": assigned, "failed_delivery": netlink}
+                        delivery_by_policy[label].update(delivery)
+                        if strategy_stats is not None and strategy == previous_strategy:
+                            delivery_by_strategy[label][strategy].update(delivery)
         previous_row, previous_sample, previous_strategy = row, sample, strategy
     result = {"samples_with_counters": samples,
               "by_policy": {label: dict(counts) for label, counts in by_policy.items()}}
@@ -94,8 +103,11 @@ def queue_losses(rows: list[dict]) -> dict:
         result["peak_pending_packets_by_policy"] = peak_pending_by_policy
     if delivery_by_policy:
         result["netlink_delivery_by_policy"] = {
-            label: {**counts, "loss_fraction": (counts["failed_delivery"] / counts["assigned_ids"]
-                                               if counts["assigned_ids"] else None)}
-            for label, counts in delivery_by_policy.items()
+            label: _delivery_summary(counts) for label, counts in delivery_by_policy.items()
+        }
+    if delivery_by_strategy:
+        result["netlink_delivery_by_strategy"] = {
+            label: {strategy: _delivery_summary(counts) for strategy, counts in strategies.items()}
+            for label, strategies in delivery_by_strategy.items()
         }
     return result

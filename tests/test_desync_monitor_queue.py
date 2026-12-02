@@ -199,6 +199,33 @@ def test_monitor_excludes_inconsistent_delivery_denominators(tmp_path, packet_id
     assert "netlink_delivery_by_policy" not in stats
 
 
+def test_monitor_profiles_only_use_matching_delivery_intervals(tmp_path):
+    stats = summarize(
+        tmp_path, row(100, sample(95, 0, 0, packet_ids=0), strategy="multisplit"),
+        row(120, sample(115, 2, 1, packet_ids=4), strategy="multisplit"),
+        row(140, sample(135, 2, 2, packet_ids=7), strategy="multidisorder"),
+        row(160, sample(155, 2, 2, packet_ids=7), strategy="multidisorder"),
+        row(180, sample(175, 2, 2, packet_ids=8), strategy="multidisorder", config_key="another"),
+        row(200, sample(195, 2, 3, packet_ids=8), strategy="multidisorder", config_key="another"),
+    )
+    assert stats["netlink_delivery_by_policy"] == {
+        "selective/off": {
+            "intervals": 3, "seconds": 60, "assigned_ids": 7, "failed_delivery": 2,
+            "loss_fraction": 2 / 7,
+        },
+    }
+    assert stats["netlink_delivery_by_strategy"] == {"selective/off": {
+        "multisplit": {
+            "intervals": 1, "seconds": 20, "assigned_ids": 4, "failed_delivery": 1,
+            "loss_fraction": 0.25,
+        },
+        "multidisorder": {
+            "intervals": 1, "seconds": 20, "assigned_ids": 0, "failed_delivery": 0,
+            "loss_fraction": None,
+        },
+    }}
+
+
 def test_monitor_no_assigned_ids_means_no_loss_fraction(tmp_path):
     stats = summarize(tmp_path, row(100, sample(95, 0, 0, packet_ids=0)),
                       row(120, sample(115, 1, 0, packet_ids=0)))

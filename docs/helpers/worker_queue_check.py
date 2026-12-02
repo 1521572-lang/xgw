@@ -331,12 +331,18 @@ def run_pending(folder):
             and losses.get("netlink_delta") == 0, "test_monitor_continuous_loss_series")
     strategies = stats.get("by_strategy", {}).get("off/auto", {})
     profile = strategies.get(cfg.zapret2.engine_profile, {})
+    delivery_by_mode = stats.get("netlink_delivery_by_strategy", {}).get("off/auto", {})
+    delivery = delivery_by_mode.get(cfg.zapret2.engine_profile, {})
+    require(delivery.get("assigned_ids") == 2 and delivery.get("failed_delivery") == 0
+            and delivery.get("loss_fraction") == 0, "test_monitor_profile_delivery")
     drain_gap = profile.get("max_drain_sample_gap_s", 0)
     require(profile.get("observed_drains") == 1 and 0 < drain_gap <= profile["seconds"],
             "test_monitor_drain_observed")
     print(json.dumps({"case": "monitor", "peak": 2, "intervals": 3,
                       "overflow_delta": 1, "netlink_delta": 0, "observed_drains": 1,
-                      "max_drain_sample_gap_s": drain_gap}), flush=True)
+                      "max_drain_sample_gap_s": drain_gap,
+                      "assigned_ids": delivery["assigned_ids"],
+                      "failed_delivery": delivery["failed_delivery"]}), flush=True)
 
 
 def run(folder):
