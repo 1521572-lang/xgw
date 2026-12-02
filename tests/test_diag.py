@@ -260,7 +260,9 @@ def test_kernel_check_without_unshare_checks_syntax_only(box):
     assert box.system.kernel.commands("nft", "-c", "-f", "-")
 
 
-def test_ufw_needs_rules_for_lan(box):
+def test_ufw_needs_rules_for_lan(box, monkeypatch):
+    monkeypatch.setenv("LC_ALL", "ru_RU.UTF-8")
+    monkeypatch.setenv("LANGUAGE", "ru")
     box.system.ufw_active = True
     before = ufw.before_rules(box.paths.root)
     before.parent.mkdir(parents=True)

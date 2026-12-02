@@ -27,16 +27,22 @@ from . import cmd
 
 MARKER = "# XGW: перехваченный трафик устройств (TPROXY); строку убирает xgw uninstall"
 ANCHOR = "-A ufw-before-input -j ufw-not-local"
+# UFW использует Python gettext, где LANGUAGE имеет приоритет над LC_ALL.
+_UFW_C = ("env", "LC_ALL=C", "LANGUAGE=C", "ufw")
 
 
 def before_rules(root: Path) -> Path:
     return root / "etc" / "ufw" / "before.rules"
 
 
+def status(runner: cmd.Runner = cmd.run, *, check: bool = True) -> str:
+    return runner([*_UFW_C, "status"], timeout=20.0, check=check)
+
+
 def active(runner: cmd.Runner = cmd.run) -> bool:
     """Включён ли ufw. Нет программы или прав — считаем, что выключен."""
     try:
-        text = runner(["ufw", "status"], timeout=20.0)
+        text = status(runner)
     except cmd.CommandError:
         return False
     return text.strip().lower().startswith("status: active")
@@ -58,7 +64,7 @@ def add(rules: list[list[str]], runner: cmd.Runner = cmd.run) -> list[list[str]]
     """Добавляет правила; возвращает те, которых до нас не было."""
     added: list[list[str]] = []
     for rule in rules:
-        text = runner(["ufw", *rule], timeout=30.0)
+        text = runner([*_UFW_C, *rule], timeout=30.0)
         if "skipping" not in text.lower():
             added.append(rule)
     return added

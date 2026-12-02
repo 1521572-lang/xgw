@@ -515,6 +515,29 @@ def test_ufw_rules_are_added_only_after_confirmation(box):
     assert box.system.ufw_rules == [] and before.read_text(encoding="utf-8") == BEFORE_RULES
 
 
+@pytest.mark.parametrize(("locale", "language"), [("C", "C"), ("ru_RU.UTF-8", "ru")])
+def test_ufw_preserves_owner_rules_across_reinstall(box, monkeypatch, locale, language):
+    monkeypatch.setenv("LC_ALL", locale)
+    monkeypatch.setenv("LANGUAGE", language)
+    box.system.ufw_active = True
+    wanted = ufw.wanted("lan0", "wan0")
+    owner_rules = [tuple(wanted[0]), ("allow", "in", "on", "other0")]
+    box.system.ufw_rules[:] = owner_rules
+    before = ufw.before_rules(box.paths.root)
+    before.parent.mkdir(parents=True)
+    before.write_text(BEFORE_RULES, encoding="utf-8")
+
+    assert box.install() == 0
+    assert box.install() == 0
+    assert box.system.ufw_rules == owner_rules + [tuple(rule) for rule in wanted[1:]]
+    assert box.installer().journal.get("ufw") == wanted[1:]
+    assert before.read_text(encoding="utf-8").count(ufw.MARKER) == 1
+
+    assert box.uninstall() == 0
+    assert box.system.ufw_rules == owner_rules
+    assert before.read_text(encoding="utf-8") == BEFORE_RULES
+
+
 def test_network_failure_rolls_everything_back(box):
     box.system.refuse["systemctl daemon-reload"] = "Failed to reload daemon"
     assert box.install() == 1

@@ -741,7 +741,7 @@ class Diag:
 
     def _ufw(self, wan_if: str) -> Check:
         """ufw включён, есть LAN: хватает ли правил, чтобы устройства вышли в сеть."""
-        listed = self.runner(["ufw", "status"], timeout=20.0, check=False)
+        listed = ufw.status(self.runner, check=False)
         before = ufw.before_rules(self.paths.root)
         mark = self.cfg.capture.mark_proxy
         missing: list[str] = []
@@ -1459,7 +1459,7 @@ class Diag:
                                   "пользователи xgw-vpn и xgw-fps, служба xgw-fp@, набор "
                                   "fp_peers)")]
         if self.which("ufw") is not None and ufw.active(self.runner):
-            listed = self.runner(["ufw", "status"], timeout=20.0, check=False)
+            listed = ufw.status(self.runner, check=False)
             if "fpv+" not in listed:
                 wan = lan.effective_wan(self.cfg, self.runner)
                 rule = ufw.wanted(self.lan_if or "lan", wan)[-1]  # правило пула — последнее

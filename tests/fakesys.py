@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 
 from fakenet import FakeKernel
 
@@ -284,10 +285,12 @@ class FakeSystem:
         return ""
 
     def _ufw(self, args, command, check) -> str:
+        language = "C" if " LANGUAGE=C ufw " in command else os.environ.get("LANGUAGE", "C")
         if args == ["status"]:
             if not self.ufw_active:
-                return "Status: inactive\n"
-            return "Status: active\n\n" + "".join(
+                return "Состояние: неактивен\n" if language == "ru" else "Status: inactive\n"
+            heading = "Состояние: активен" if language == "ru" else "Status: active"
+            return f"{heading}\n\n" + "".join(
                 f"Anywhere on {rule[rule.index('on') + 1]}  ALLOW  Anywhere\n"
                 for rule in self.ufw_rules
             )
@@ -301,6 +304,8 @@ class FakeSystem:
             self.ufw_rules.remove(rule)
             return "Rule deleted\n"
         if tuple(args) in self.ufw_rules:
+            if language == "ru":
+                return "Пропуск добавления уже существующего правила\n"
             return "Skipping adding existing rule\n"
         self.ufw_rules.append(tuple(args))
         return "Rule added\n"
