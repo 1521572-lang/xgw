@@ -69,6 +69,13 @@ def queue_losses(rows: list[dict]) -> dict:
                 by_policy[label].update(loss)
                 if strategy_stats is not None and strategy == previous_strategy:
                     strategy_stats.update(loss)
+                    if (previous_sample.get("pending_packets", 0) > 0
+                            and sample.get("pending_packets") == 0):
+                        # Bounds between observed depths, not packet delivery time.
+                        strategy_stats["observed_drains"] += 1
+                        strategy_stats["max_drain_sample_gap_s"] = max(
+                            strategy_stats["max_drain_sample_gap_s"], seconds,
+                        )
                 if "packet_ids" in previous_sample and "packet_ids" in sample:
                     assigned = sample["packet_ids"] - previous_sample["packet_ids"]
                     # A delivery failure already has an ID. Queue overflow can occur earlier.

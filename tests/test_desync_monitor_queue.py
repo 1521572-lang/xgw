@@ -141,6 +141,39 @@ def test_monitor_requires_the_same_revision_and_owner_series_for_profile_losses(
     }
 
 
+def test_monitor_reports_observed_drains_and_largest_sample_gap(tmp_path):
+    stats = summarize(
+        tmp_path, row(100, sample(95, 1, 0, pending_packets=5), strategy="multisplit"),
+        row(110, sample(101, 1, 0, pending_packets=0), strategy="multisplit"),
+        row(120, sample(117, 1, 0, pending_packets=4), strategy="multisplit"),
+        row(145, sample(140, 2, 0, pending_packets=0), strategy="multisplit"),
+        row(155, sample(151, 2, 0, pending_packets=0), strategy="multisplit"),
+    )
+    profile = stats["by_strategy"]["selective/off"]["multisplit"]
+    assert profile["observed_drains"] == 2
+    assert profile["max_drain_sample_gap_s"] == 23
+    assert stats["by_policy"]["selective/off"]["seconds"] == 56
+
+
+@pytest.mark.parametrize("after", [
+    row(120, sample(106, 1, 0, pending_packets=0), strategy="multidisorder"),
+    row(120, sample(106, 1, 0, pending_packets=0), strategy="multisplit", config_key="another"),
+    row(120, sample(106, 1, 0, pending_packets=0, series=2), strategy="multisplit"),
+    row(120, sample(106, 1, 0), strategy="multisplit"),
+    row(120, sample(95, 1, 0, pending_packets=0), strategy="multisplit"),
+    row(120, sample(30, 1, 0, pending_packets=0), strategy="multisplit"),
+    row(120, sample(29, 1, 0, pending_packets=0), strategy="multisplit"),
+    row(120, sample(106, 1, 0, pending_packets=0), strategy="multisplit", state="fallback"),
+    row(710, sample(705, 1, 0, pending_packets=0), strategy="multisplit"),
+])
+def test_monitor_does_not_infer_a_drain_without_continuous_depth_samples(tmp_path, after):
+    first = row(100, sample(95, 1, 0, pending_packets=8), strategy="multisplit")
+    stats = summarize(tmp_path, first, after)
+    for profile in stats["by_strategy"]["selective/off"].values():
+        assert "observed_drains" not in profile
+        assert "max_drain_sample_gap_s" not in profile
+
+
 def test_monitor_uses_matching_denominators_for_netlink_delivery(tmp_path):
     stats = summarize(
         tmp_path, row(100, sample(95, 8, 6, packet_ids=20)),

@@ -270,7 +270,9 @@ def run_pending(folder):
         snapshot = {
             "daemon": True, "updated": now, "zapret2_policy_key": key,
             "zapret2_reservation": asdict(lease), "zapret2_worker_events": slot.snapshot()[1],
-            "capture": {"loaded": True, "nfqws2": {"state": "active", "queue": QUEUE}},
+            "capture": {"loaded": True, "nfqws2": {
+                "state": "active", "queue": QUEUE, "profile": cfg.zapret2.engine_profile,
+            }},
         }
         panel = card(cfg, snapshot, {"mode": "on"}, True, now=now)
         counters = panel["counters"]
@@ -327,8 +329,14 @@ def run_pending(folder):
     losses = stats["by_policy"].get("off/auto", {})
     require(losses.get("intervals") == 3 and losses.get("overflow_delta") == 1
             and losses.get("netlink_delta") == 0, "test_monitor_continuous_loss_series")
+    strategies = stats.get("by_strategy", {}).get("off/auto", {})
+    profile = strategies.get(cfg.zapret2.engine_profile, {})
+    drain_gap = profile.get("max_drain_sample_gap_s", 0)
+    require(profile.get("observed_drains") == 1 and 0 < drain_gap <= profile["seconds"],
+            "test_monitor_drain_observed")
     print(json.dumps({"case": "monitor", "peak": 2, "intervals": 3,
-                      "overflow_delta": 1, "netlink_delta": 0}), flush=True)
+                      "overflow_delta": 1, "netlink_delta": 0, "observed_drains": 1,
+                      "max_drain_sample_gap_s": drain_gap}), flush=True)
 
 
 def run(folder):
