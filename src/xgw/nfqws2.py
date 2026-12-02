@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from .desync import h05, preflight, worker
 from .net import cmd, sysctl
+from .paths import atomic_write_json, sync_directory
 
 if TYPE_CHECKING:
     from .config import Config
@@ -32,6 +33,7 @@ BLOBS = (
 OFFLOADS = ("generic-receive-offload", "generic-segmentation-offload",
             "tcp-segmentation-offload", "tx-checksum-ip-generic")
 TSO_MANGLEID = "tx-tcp-mangleid-segmentation"
+OFFLOAD_JOURNAL = "nfqws2-offload.json"
 READY_TIMEOUT = 3.0
 READY_POLL = 0.1
 LaunchKey = tuple[tuple[str, ...], bool, str]
@@ -208,10 +210,53 @@ class OffloadFlag:
 
 
 class Offload:
-    def __init__(self, runner=cmd.run):
+    def __init__(self, runner=cmd.run, *, journal: Path | None = None):
         self.runner = runner
+        self.journal = journal
         self.interface = ""
         self.saved: dict[str, bool] = {}
+        self.identity: tuple[int, str] | None = None
+
+    def _link_identity(self, interface: str) -> tuple[int, str]:
+        output = self.runner(["ip", "-j", "link", "show", "dev", interface], timeout=5)
+        link, = json.loads(output)
+        index, address = link["ifindex"], link["address"]
+        if link["ifname"] != interface or type(index) is not int or index <= 0:
+            raise ValueError("offload_interface")
+        if not isinstance(address, str) or not address:
+            raise ValueError("offload_interface")
+        return index, address
+
+    def pending(self) -> bool:
+        """Поднимает снимок предыдущего процесса и сохраняет его до сверки флагов."""
+        if self.interface:
+            return True
+        if self.journal is None:
+            return False
+        try:
+            data = json.loads(self.journal.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or data.get("schema") != 1:
+                raise ValueError("schema")
+            interface, flags = data["interface"], data["flags"]
+            index, address = data["ifindex"], data["address"]
+            if not isinstance(interface, str) or not interface or len(interface) > 15:
+                raise ValueError("interface")
+            if type(index) is not int or index <= 0 or not isinstance(address, str) or not address:
+                raise ValueError("identity")
+            if (not isinstance(flags, dict) or not flags.keys() & set(OFFLOADS)
+                    or any(name not in (*OFFLOADS, TSO_MANGLEID) or type(value) is not bool
+                           for name, value in flags.items())):
+                raise ValueError("flags")
+        except FileNotFoundError:
+            return False
+        except (OSError, KeyError, ValueError) as exc:
+            raise OffloadError("offload_restore") from exc
+        self.interface, self.saved, self.identity = interface, flags, (index, address)
+        return True
+
+    def _check_identity(self) -> None:
+        if self.identity is not None and self._link_identity(self.interface) != self.identity:
+            raise OffloadError("offload_restore")
 
     def wan_interface(self) -> str:
         result = self.runner(["ip", "-j", "route", "show", "default"], timeout=5)
@@ -245,35 +290,48 @@ class Offload:
 
     def _set(self, values: dict[str, bool]) -> None:
         if values:
+            self._check_identity()
             args = ["ethtool", "-K", self.interface]
             for name, enabled in values.items():
                 args += [name, "on" if enabled else "off"]
             self.runner(args, timeout=10)
 
     def disable(self, interface: str) -> None:
-        if self.interface:
-            self.restore()  # Не затирать снимок, чей откат пока не подтверждён.
+        self.restore()  # Не затирать снимок, чей откат пока не подтверждён.
         interface = interface or self.wan_interface()
+        try:
+            identity = self._link_identity(interface) if self.journal is not None else None
+        except (OSError, cmd.CommandError, TypeError, KeyError, ValueError) as exc:
+            raise OffloadError("offload_interface") from exc
         current = self._read(interface)
         managed = {name: current[name] for name in OFFLOADS if name in current}
         if any(flag.enabled and flag.fixed for flag in managed.values()):
             raise OffloadError("offload_fixed")
         changes = {name: False for name, flag in managed.items() if flag.enabled}
         # ethtool может изменить часть флагов и завершиться ошибкой: откат всё равно нужен.
-        self.interface = interface
-        self.saved = {name: flag.enabled for name, flag in current.items()}
+        saved = {name: flag.enabled for name, flag in current.items()}
+        if self.journal is not None and identity is not None:
+            try:
+                atomic_write_json(self.journal, {
+                    "schema": 1, "interface": interface, "ifindex": identity[0],
+                    "address": identity[1], "flags": saved,
+                }, mode=0o600, strict_sync=True)
+            except OSError as exc:
+                raise OffloadError("offload_snapshot") from exc
+        self.interface, self.saved, self.identity = interface, saved, identity
         try:
             self._set(changes)
             actual = self._read(interface) if changes else current
             if any(name not in actual or actual[name].enabled for name in managed):
                 raise OffloadError("offload_apply")
-        except (OSError, cmd.CommandError) as exc:
+        except (OSError, cmd.CommandError, TypeError, KeyError, ValueError) as exc:
             raise OffloadError("offload_apply") from exc
 
     def restore(self) -> None:
-        if not self.interface:
+        if not self.pending():
             return
         try:
+            self._check_identity()
             current = self._read(self.interface)
             changes = {}
             for name, enabled_before in self.saved.items():
@@ -301,18 +359,23 @@ class Offload:
             if any(name not in actual or actual[name].enabled != value
                    for name, value in self.saved.items()):
                 raise OffloadError("offload_restore")
-        except (OSError, cmd.CommandError) as exc:
+            self._check_identity()
+            if self.journal is not None:
+                self.journal.unlink(missing_ok=True)
+                sync_directory(self.journal.parent)
+        except (OSError, cmd.CommandError, TypeError, KeyError, ValueError) as exc:
             # Снимок остаётся до успешного чтения и подтверждения исходных значений.
             raise OffloadError("offload_restore") from exc
-        self.interface, self.saved = "", {}
+        self.interface, self.saved, self.identity = "", {}, None
 
 
 class Runtime:
     QUEUE_STATE = worker.QUEUE_STATE
 
-    def __init__(self, runner=cmd.run, *, slot: worker.WorkerSlot | None = None):
+    def __init__(self, runner=cmd.run, *, slot: worker.WorkerSlot | None = None,
+                 offload_journal: Path | None = None):
         self.runner = runner
-        self.offload = Offload(runner)
+        self.offload = Offload(runner, journal=offload_journal)
         self.key: LaunchKey | None = None
         self.slot = slot if slot is not None else worker.WorkerSlot()
         self.lease: worker.Lease | None = None
@@ -366,6 +429,7 @@ class Runtime:
         if self.lease is not None:
             self.stop()
         worker.require_stopped(self.runner, UNIT)
+        self.offload.restore()
         if self.occupied(cfg.zapret2.engine_queue):
             raise ValueError("queue_busy")
         args = preflight.check(list(key[0]), self.runner)
@@ -390,7 +454,15 @@ class Runtime:
                     timeout=15)
 
     def stop(self) -> None:
-        if self.lease is None or self.slot.lease is not self.lease:
+        if self.lease is None:
+            if self.offload.pending():
+                try:
+                    worker.require_stopped(self.runner, UNIT)
+                except (OSError, cmd.CommandError, ValueError) as exc:
+                    raise OffloadError("offload_restore") from exc
+                self.offload.restore()
+            return
+        if self.slot.lease is not self.lease:
             return
         if self.key is not None:
             self.runner(["systemctl", "stop", UNIT], check=False, timeout=10)
@@ -473,7 +545,7 @@ class Controller:
                 "bundle_mismatch", "bad_worker_options", "lua_init_failed",
                 "offload_interface", "unknown_profile", "worker_start_timeout",
                 "offload_state", "offload_read", "offload_fixed", "offload_apply",
-                "offload_restore",
+                "offload_restore", "offload_snapshot",
                 "worker_unit_busy", "worker_handoff_pending",
             } else "runtime_failed"
             error = self._stop()

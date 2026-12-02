@@ -1,4 +1,5 @@
 import dataclasses
+import json
 import tempfile
 import threading
 import unittest
@@ -752,3 +753,89 @@ unrelated-empty-field:
 
 if __name__ == "__main__":
     unittest.main()
+
+class OffloadJournalTests(unittest.TestCase):
+    def setUp(self):
+        self.journal = Path(self.enterContext(tempfile.TemporaryDirectory())) / "offload.json"
+        self.host = WorkerHost()
+        self.index = 7
+        self.address = "02:00:00:00:00:07"
+
+    def run_command(self, args, **kwargs):
+        if args[:5] == ["ip", "-j", "link", "show", "dev"]:
+            return json.dumps([{
+                "ifname": args[5], "ifindex": self.index, "address": self.address,
+            }])
+        if args[:2] == ["ethtool", "-K"]:
+            self.assertTrue(self.journal.exists())
+            self.assertEqual(args[2], "test0")
+        return self.host.run(args, **kwargs)
+
+    def test_partial_change_can_be_recovered_by_the_next_runtime(self):
+        def partial(args, **kwargs):
+            if args[:2] == ["ethtool", "-K"]:
+                self.run_command(args[:5], **kwargs)
+                raise CommandError("interrupted after one flag")
+            return self.run_command(args, **kwargs)
+
+        with self.assertRaisesRegex(nfqws2.OffloadError, "offload_apply"):
+            nfqws2.Offload(partial, journal=self.journal).disable("test0")
+        self.assertNotEqual(self.host.flags, self.host.initial_flags)
+
+        runtime = nfqws2.Runtime(self.run_command, offload_journal=self.journal)
+        self.host.active = True
+        writes = len(self.host.offload_writes)
+        with self.assertRaisesRegex(nfqws2.OffloadError, "offload_restore"):
+            runtime.stop()
+        self.assertEqual(len(self.host.offload_writes), writes)
+        self.assertTrue(self.journal.exists())
+
+        self.host.active = False
+        runtime.stop()
+        self.assertEqual(self.host.flags, self.host.initial_flags)
+        self.assertFalse(self.journal.exists())
+        runtime.stop()
+        self.assertEqual(len(self.host.offload_writes), writes + 1)
+
+    def test_recovery_refuses_a_replacement_with_the_same_name(self):
+        nfqws2.Offload(self.run_command, journal=self.journal).disable("test0")
+        snapshot = self.journal.read_bytes()
+        writes = list(self.host.offload_writes)
+        for index, address in [(8, self.address), (7, "02:00:00:00:00:08")]:
+            with self.subTest(index=index, address=address):
+                self.index, self.address = index, address
+                fresh = nfqws2.Offload(self.run_command, journal=self.journal)
+                with self.assertRaisesRegex(nfqws2.OffloadError, "offload_restore"):
+                    fresh.restore()
+                self.assertEqual(self.host.offload_writes, writes)
+                self.assertEqual(self.journal.read_bytes(), snapshot)
+        self.index, self.address = 7, "02:00:00:00:00:07"
+        nfqws2.Offload(self.run_command, journal=self.journal).restore()
+        self.assertFalse(self.journal.exists())
+
+    def test_unwritable_or_corrupt_snapshot_blocks_the_first_change(self):
+        offload = nfqws2.Offload(self.run_command, journal=self.journal)
+        with (mock.patch.object(nfqws2, "atomic_write_json", side_effect=OSError("no space")),
+              self.assertRaisesRegex(nfqws2.OffloadError, "offload_snapshot")):
+            offload.disable("test0")
+        self.assertEqual(self.host.flags, self.host.initial_flags)
+
+        self.journal.write_text('{"schema": 1}', encoding="utf-8")
+        with self.assertRaisesRegex(nfqws2.OffloadError, "offload_restore"):
+            offload.disable("test0")
+        self.assertEqual(self.host.offload_writes, [])
+        self.assertTrue(self.journal.exists())
+
+    def test_failed_restore_retains_the_original_snapshot_for_retry(self):
+        nfqws2.Offload(self.run_command, journal=self.journal).disable("test0")
+        snapshot = self.journal.read_bytes()
+        self.host.ignore_offload_writes = True
+        fresh = nfqws2.Offload(self.run_command, journal=self.journal)
+        with self.assertRaisesRegex(nfqws2.OffloadError, "offload_restore"):
+            fresh.restore()
+        self.assertEqual(self.journal.read_bytes(), snapshot)
+
+        self.host.ignore_offload_writes = False
+        nfqws2.Offload(self.run_command, journal=self.journal).restore()
+        self.assertEqual(self.host.flags, self.host.initial_flags)
+        self.assertFalse(self.journal.exists())

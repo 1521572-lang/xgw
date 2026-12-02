@@ -875,7 +875,9 @@ class Daemon:
         self._standalone_retry_at = 0.0
         self._standalone_exiting = False
         self._zapret2 = zapret2.Controller(self.store, zapret2.Runtime(slot=self._desync_slot))
-        self._nfqws2 = nfqws2.Controller(nfqws2.Runtime(slot=self._desync_slot))
+        self._nfqws2 = nfqws2.Controller(nfqws2.Runtime(
+            slot=self._desync_slot, offload_journal=paths.run / nfqws2.OFFLOAD_JOURNAL,
+        ))
         self._nfq_view: dict = {}
         self._media_spent: dict[str, int] | None = None  # суточный расход (_media_budget)
         self._house_synced_at: float | None = None  # срочная сборка по расхождению (_house_sync)
