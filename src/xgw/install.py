@@ -19,6 +19,7 @@ import os
 import pwd
 import re
 import shutil
+import stat
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -865,7 +866,15 @@ class Installer:
         except ValueError as exc:
             raise InstallError("повреждена запись прерванного обновления XGW") from exc
         targets = self._code_targets()
-        if (not isinstance(saved, dict) or not {"package", "launcher"} <= saved.keys()
+        if not isinstance(saved, dict):
+            raise InstallError("повреждена запись прерванного обновления XGW")
+        # Старые записи содержат только отметки о наличии файлов.
+        lib_mode = None
+        if "lib_mode" in saved:
+            lib_mode = saved.pop("lib_mode")
+            if type(lib_mode) is not int or not 0 <= lib_mode <= 0o7777:
+                raise InstallError("повреждена запись прерванного обновления XGW")
+        if (not {"package", "launcher"} <= saved.keys()
                 or not saved.keys() <= targets.keys()
                 or any(type(existed) is not bool for existed in saved.values())):
             raise InstallError("повреждена запись прерванного обновления XGW")
@@ -892,6 +901,9 @@ class Installer:
                 raise InstallError(f"не найден прежний файл при восстановлении XGW: {dest.name}")
             if key != "launcher":
                 _remove_staged_path(stage)
+        lib = self.paths.lib_dir
+        if lib_mode is not None and stat.S_IMODE(lib.stat().st_mode) != lib_mode:
+            lib.chmod(lib_mode)
         pending.unlink()
 
     def _replacing_code(self) -> bool:
@@ -954,7 +966,10 @@ class Installer:
             _remove_staged_path(old_launcher)
             if before_switch is not None:
                 before_switch()
-            saved = {key: os.path.lexists(targets[key]) for key in (*sources, "launcher")}
+            saved: dict[str, bool | int] = {
+                key: os.path.lexists(targets[key]) for key in (*sources, "launcher")
+            }
+            saved["lib_mode"] = stat.S_IMODE(target.parent.stat().st_mode)
             atomic_write_json(pending, saved, mode=0o600)
             try:
                 if saved["launcher"]:

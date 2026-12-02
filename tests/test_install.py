@@ -2,8 +2,10 @@
 журнале и возвращается ли всё на место. На настоящих systemd и NetworkManager то
 же самое проверяет tests/stand/test_machine.py."""
 
+import json
 import os
 import shutil
+import stat
 from pathlib import Path
 
 import fakexray
@@ -11,6 +13,7 @@ import pytest
 from fakesys import FakeSystem
 
 from xgw import config, managed
+from xgw import install as install_module
 from xgw.generator import builder
 from xgw.gui import bundle as gui_bundle
 from xgw.install import (
@@ -756,13 +759,46 @@ def test_reinstall_preserves_complete_previous_package_on_code_file_failure(
     assert not leftovers()
 
 
-@pytest.mark.parametrize("cut", ["packaging_saved", "launcher_published"])
+@pytest.mark.parametrize("mode", [0o700, 0o755, 0o775])
+def test_code_rollback_restores_lib_mode_after_launcher_replacement(box, monkeypatch, mode):
+    installer = box.installer()
+    installer._code()
+    paths = box.paths
+    paths.lib_dir.chmod(mode)
+    paths.launcher.write_bytes(b"#!/bin/false\n")
+    previous = paths.launcher.read_bytes()
+    write = install_module.atomic_write_text
+
+    def fail_after_write(path, text, **kwargs):
+        assert path == paths.launcher
+        assert stat.S_IMODE(paths.lib_dir.stat().st_mode) == 0o755
+        write(path, text, **kwargs)
+        raise OSError("launcher publication failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(install_module, "atomic_write_text", fail_after_write)
+        with pytest.raises(OSError, match="launcher publication failed"):
+            installer._code()
+
+    assert paths.launcher.read_bytes() == previous
+    assert stat.S_IMODE(paths.lib_dir.stat().st_mode) == mode
+    assert not installer._code_pending().exists()
+    installer._code()
+    assert stat.S_IMODE(paths.lib_dir.stat().st_mode) == 0o755
+
+
+@pytest.mark.parametrize(("cut", "mode", "legacy"), [
+    ("packaging_saved", 0o700, False),
+    ("launcher_published", 0o775, False),
+    ("launcher_published", 0o755, True),
+])
 def test_retry_recovers_interrupted_code_install_before_new_preparation(
-    box, tmp_path, monkeypatch, cut,
+    box, tmp_path, monkeypatch, cut, mode, legacy,
 ):
     install = box.installer()
     install._code()
     paths = box.paths
+    paths.lib_dir.chmod(mode)
     assets = [paths.lib_dir / "xgw/daemon.py", paths.opt / "packaging/xgw.service",
               paths.opt / "config.example.toml", paths.launcher]
     for path in assets:
@@ -780,7 +816,12 @@ def test_retry_recovers_interrupted_code_install_before_new_preparation(
         patch.setattr(os, "replace", replace)
         with pytest.raises(SystemExit, match="23"):
             install._code()
-    assert install._code_pending().is_file()
+    pending = install._code_pending()
+    saved = json.loads(pending.read_text(encoding="utf-8"))
+    assert saved["lib_mode"] == mode
+    if legacy:
+        del saved["lib_mode"]
+        pending.write_text(json.dumps(saved), encoding="utf-8")
     assert assets[0].read_bytes() != previous[assets[0]]
 
     retry = box.installer()
@@ -788,6 +829,7 @@ def test_retry_recovers_interrupted_code_install_before_new_preparation(
     with pytest.raises(OSError, match="Proton UI"):
         retry._code()
     assert {path: path.read_bytes() for path in previous} == previous
+    assert stat.S_IMODE(paths.lib_dir.stat().st_mode) == mode
     assert not install._code_pending().exists()
     assert not (paths.lib_dir / "xgw.old").exists()
     assert not (paths.launcher.parent / ".xgw.install.old").exists()
