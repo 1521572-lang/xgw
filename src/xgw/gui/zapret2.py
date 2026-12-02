@@ -243,9 +243,12 @@ class Zapret2Page(Page):
         counters = view.get("counters") or {}
         overflow, netlink = counters.get("queue_overflow"), counters.get("queue_netlink_dropped")
         if (not self.main.stale and view.get("state") == "active"
-                and view.get("fresh") is True and view.get("policy_matched") is True
-                and all(type(value) is int and value >= 0 for value in (overflow, netlink))):
-            detail += f"\nПотери очереди · переполнение {overflow} · доставка netlink {netlink}"
+                and view.get("fresh") is True and view.get("policy_matched") is True):
+            pending = counters.get("queue_pending_packets")
+            depth = str(pending) if type(pending) is int and pending >= 0 else "нет данных"
+            detail += f"\nПакеты в очереди · {depth}"
+            if all(type(value) is int and value >= 0 for value in (overflow, netlink)):
+                detail += f"\nПотери очереди · переполнение {overflow} · доставка netlink {netlink}"
         mode_label = MODES.get(view["mode"], "—")
         if view.get("source") == "engine":
             mode_label = ("Движок zapret2" if view.get("engine_mode") == "auto"

@@ -321,7 +321,7 @@ def test_zapret2_queue_losses_are_visible_and_clear_on_stale_data(qapp):
 
     view = card(Config(), {}, {"mode": "off"}, True)
     view.update(state="active", fresh=True, policy_matched=True)
-    view["counters"].update(queue_overflow=7, queue_netlink_dropped=0)
+    view["counters"].update(queue_overflow=7, queue_netlink_dropped=0, queue_pending_packets=0)
     state = {"zapret2": view}
     main = SimpleNamespace(state=state, stale=False)
     page = Zapret2Page(main)
@@ -331,13 +331,23 @@ def test_zapret2_queue_losses_are_visible_and_clear_on_stale_data(qapp):
 
         page.show_state(state)
         assert "переполнение 7" in text() and "доставка netlink 0" in text()
+        assert "Пакеты в очереди · 0" in text()
+        view["counters"]["queue_pending_packets"] = 4
+        page.show_state(state)
+        assert "Пакеты в очереди · 4" in text()
+        view["policy_matched"] = False
+        page.show_state(state)
+        assert "Пакеты в очереди" not in text()
+        view["policy_matched"] = True
         main.stale = True
         page.show_state(state)
         assert "Потери очереди" not in text()
+        assert "Пакеты в очереди" not in text()
         main.stale = False
         view["counters"] = {"queue_dropped": 0}  # старый API
         page.show_state(state)
         assert "Потери очереди" not in text()
+        assert "Пакеты в очереди · нет данных" in text()
     finally:
         page.close()
         page.deleteLater()

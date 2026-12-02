@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/xgw/ui/zapret2.js"), "utf8");
 
-function page() {
+function page({stubRender = true} = {}) {
   const listeners = new Map();
   const button = {
     addEventListener: (event, callback) => listeners.set(event, callback),
@@ -58,7 +58,7 @@ function page() {
     clearTimeout: id => timers.delete(id),
   });
   vm.runInContext(source, context);
-  vm.runInContext("render = () => { online = true; controls(); };", context);
+  if (stubRender) vm.runInContext("render = () => { online = true; controls(); };", context);
   return {
     requests,
     button,
@@ -142,6 +142,31 @@ test("queue loss fields preserve zero and clear absent or stale observations", (
   browser.evaluate("renderCounters({queue_dropped: 0})"); // legacy backend
   assert.equal(browser.element("queue-dropped").textContent, "0");
   assert.equal(browser.element("queue-overflow").textContent, "Нет данных");
+});
+
+test("overview displays verified queue depth and clears it when evidence is unavailable", () => {
+  const markup = fs.readFileSync(path.join(__dirname, "../src/xgw/ui/zapret2.html"), "utf8");
+  assert.match(markup, /id="queue-pending-packets"/);
+  const browser = page({stubRender: false});
+  const card = {state: "active", fresh: true, policy_matched: true};
+  const depth = browser.element("queue-pending-packets");
+  const show = patch => browser.evaluate("render(" + JSON.stringify({
+    zapret2: {...card, counters: {queue_pending_packets: 0}, ...patch},
+  }) + ")");
+  show({});
+  assert.equal(depth.textContent, "0");
+  show({counters: {queue_pending_packets: 4}});
+  assert.equal(depth.textContent, "4");
+  for (const patch of [
+    {state: "off"}, {fresh: false}, {policy_matched: false},
+    {counters: {queue_dropped: 0}}, {counters: {queue_pending_packets: true}},
+  ]) {
+    show(patch);
+    assert.equal(depth.textContent, "Нет данных");
+  }
+  show({});
+  browser.evaluate("unavailable('offline')");
+  assert.equal(depth.textContent, "Нет данных");
 });
 
 test("queue drop journal spells out the two deltas and their generation", () => {

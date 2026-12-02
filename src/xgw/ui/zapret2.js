@@ -382,7 +382,8 @@ function render(payload) {
   }
   put("playback", evidence.playback === "not_tested" ? "Не проверялось" : "Нет данных");
   put("vpn", vpnChecks[evidence.vpn_control] || "Нет данных");
-  renderCounters(confirmed ? card.counters : null);
+  const counters = confirmed ? card.counters : null;
+  renderCounters(counters, card.state === "active" ? counters?.queue_pending_packets : null);
 
   const domains = Array.isArray(card.domains) ? card.domains : [];
   el("domain-list").replaceChildren(...domains.map(domain => {
@@ -395,7 +396,8 @@ function render(payload) {
   renderJournal(payload.journal);
 }
 
-function renderCounters(counters) {
+function renderCounters(counters, pendingPackets) {
+  if (el("queue-pending-packets")) put("queue-pending-packets", count(pendingPackets));
   for (const [id, field] of [
     ["queued-original", "queued_original"], ["queued-reply", "queued_reply"],
     ["queue-dropped", "queue_dropped"], ["queue-overflow", "queue_overflow"],
