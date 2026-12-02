@@ -14,7 +14,7 @@ from xgw.net.cmd import CommandError
 def test_systemd_main_pid_and_netlink_port_id_are_distinct(tmp_path, monkeypatch):
     queue = tmp_path / "queues"
     netlink = tmp_path / "netlink"
-    queue.write_text(" 200 45123 0 2 65535 3 6 42 1\n")
+    queue.write_text(" 200 45123 7 2 65535 3 6 42 1\n")
     netlink.write_text(
         "sk Eth Pid Groups Rmem Wmem Dump Locks Drops Inode\n"
         "0 12 45123 00000000 0 0 0 2 0 901\n"
@@ -41,6 +41,9 @@ def test_systemd_main_pid_and_netlink_port_id_are_distinct(tmp_path, monkeypatch
     assert not worker.verify_owner(run, nfqws2.UNIT, 200)
     fd.readlink.return_value = Path("socket:[901]")
     assert worker.verify_owner(run, nfqws2.UNIT, 200)
+    owner = worker.owner_sample(run, nfqws2.UNIT, 200)
+    assert owner == worker.QueueOwner("socket:[901]", (3, 6, 42), 7)
+    queue.write_text("200 45123 4294967296 2 65535 3 6 42 1\n")
     assert worker.owner_sample(run, nfqws2.UNIT, 200) == worker.QueueOwner("socket:[901]", (3, 6, 42))
     queue.write_text("200 45123 0 2 65535 4294967296 6 42 1\n")
     assert worker.owner_sample(run, nfqws2.UNIT, 200) == worker.QueueOwner("socket:[901]", None)
@@ -175,11 +178,14 @@ def test_queue_counters_record_only_deltas_with_continuous_owner():
     slot = worker.WorkerSlot()
     lease = slot.reserve(worker.ENGINE_UNIT, 201)
 
-    def sample(inode, overflow, netlink, sequence):
-        return slot.observe_owner(lease, True, worker.QueueOwner(inode, (overflow, netlink, sequence)))
+    def sample(inode, overflow, netlink, sequence, pending=None):
+        owner = worker.QueueOwner(inode, (overflow, netlink, sequence), pending)
+        return slot.observe_owner(lease, True, owner)
 
-    assert sample("first", 8, 12, 50)  # first observation is a baseline
-    assert sample("first", 8, 12, 54)  # incoming packets, no drops
+    assert sample("first", 8, 12, 50, 5)  # first observation is a baseline
+    assert slot.snapshot()[1]["queue_counters"]["pending_packets"] == 5
+    assert sample("first", 8, 12, 54, 0)  # queue drained without a counter reset
+    assert slot.snapshot()[1]["queue_counters"]["pending_packets"] == 0
     assert sample("first", 10, 15, 60)
     assert slot.snapshot()[1]["queue_series"] == 1
     assert sample("next", 35, 45, 100)  # socket changed

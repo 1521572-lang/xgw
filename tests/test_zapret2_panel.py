@@ -403,15 +403,15 @@ def test_losses_are_fresh_and_bound_to_the_active_policy_and_generation(mode, mo
     queue = 200 if mode == "off" else cfg.zapret2.queue_num
     lease = slot.reserve(unit, queue, policy_key=snap["zapret2_policy_key"])
     snap["zapret2_reservation"] = {"unit": unit, "queue": queue, "generation": lease.generation}
-    slot.observe_owner(lease, True, worker.QueueOwner("socket:[1111]", (0, 4, 24)))
+    slot.observe_owner(lease, True, worker.QueueOwner("socket:[1111]", (0, 4, 24), 0))
     history = slot.snapshot()[1]
     snap["zapret2_worker_events"] = history
     result = view(cfg, snap)
-    keys = ("queue_overflow", "queue_netlink_dropped", "queue_dropped")
-    assert [result["counters"][name] for name in keys] == [0, 4, 4]
+    keys = ("queue_overflow", "queue_netlink_dropped", "queue_dropped", "queue_pending_packets")
+    assert [result["counters"][name] for name in keys] == [0, 4, 4, 0]
     assert result["evidence"]["queue_loss_sample"] == {
         "epoch": history["epoch"], "series": 1, "at": NOW, "overflow": 0, "netlink": 4,
-        "packet_ids": 24,
+        "packet_ids": 24, "pending_packets": 0,
     }
     assert "socket:[" not in json.dumps(result)
 
@@ -422,10 +422,18 @@ def test_losses_are_fresh_and_bound_to_the_active_policy_and_generation(mode, mo
     history["queue_series"] = series
 
     sample = history["queue_counters"]
+    for invalid_pending in (None, False, -1, 1 << 32):
+        sample["pending_packets"] = invalid_pending
+        previous = view(cfg, snap)
+        assert previous["counters"]["queue_pending_packets"] is None
+        assert previous["counters"]["queue_dropped"] == 4
+        assert "pending_packets" not in previous["evidence"]["queue_loss_sample"]
+    pending = sample.pop("pending_packets")
     packet_ids = sample.pop("packet_ids")
     old_sample = view(cfg, snap)["evidence"]["queue_loss_sample"]
     assert old_sample["netlink"] == 4 and "packet_ids" not in old_sample
-    sample["packet_ids"] = packet_ids
+    assert "pending_packets" not in old_sample
+    sample.update(packet_ids=packet_ids, pending_packets=pending)
     item = history["events"][-1]
     for target, field, value in (
         (sample, "at", NOW - 91), (sample, "netlink", False),
@@ -437,7 +445,7 @@ def test_losses_are_fresh_and_bound_to_the_active_policy_and_generation(mode, mo
         original = target[field]
         target[field] = value
         invalid = view(cfg, snap)
-        assert [invalid["counters"][name] for name in keys] == [None] * 3
+        assert [invalid["counters"][name] for name in keys] == [None] * len(keys)
         assert invalid["evidence"]["queue_loss_sample"] is None
         target[field] = original
 

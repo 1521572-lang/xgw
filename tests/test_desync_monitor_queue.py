@@ -64,6 +64,23 @@ def test_monitor_distinguishes_measured_zero_from_unavailable_counters(tmp_path)
     }
 
 
+def test_monitor_reports_observed_peak_pending_separately_from_loss(tmp_path, monkeypatch):
+    monkeypatch.setattr(client.time, "time", lambda: 100)
+    counter = sample(95, 8, 6, pending_packets=7, socket="private")
+    state = {"zapret2": {"evidence": {"queue_loss_sample": counter}}}
+    assert client.observation(state)["queue_loss_sample"] == sample(95, 8, 6, pending_packets=7)
+    stats = summarize(
+        tmp_path, row(100, counter),
+        row(120, sample(115, 8, 6, pending_packets=0)),
+        row(140, sample(135, 9, 6, pending_packets=True)),
+        row(160, sample(155, 9, 6, pending_packets=99), policy_matched=False),
+        row(180, sample(80, 9, 6, pending_packets=99)),
+        row(200, sample(195, 9, 6, pending_packets=0), mode="off", engine_mode="auto"),
+    )
+    assert stats["peak_pending_packets_by_policy"] == {"selective/off": 7, "off/auto": 0}
+    assert stats["by_policy"]["selective/off"]["overflow_delta"] == 1
+
+
 def test_monitor_uses_matching_denominators_for_netlink_delivery(tmp_path):
     stats = summarize(
         tmp_path, row(100, sample(95, 8, 6, packet_ids=20)),

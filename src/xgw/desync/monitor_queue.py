@@ -1,4 +1,4 @@
-"""Summarize changes in kernel queue counters across contiguous observations."""
+"""Summarize kernel queue depths and loss counters from monitor observations."""
 
 from collections import Counter, defaultdict
 
@@ -10,6 +10,7 @@ from .worker import monitor_queue_sample
 def queue_losses(rows: list[dict]) -> dict:
     by_policy = defaultdict(Counter)
     delivery_by_policy = defaultdict(Counter)
+    peak_pending_by_policy: dict[str, int] = {}
     latest_at = -1
     previous_row = previous_sample = None
     samples = 0
@@ -24,6 +25,10 @@ def queue_losses(rows: list[dict]) -> dict:
                   if label and row.get("state") == "active" and matched_policy(row, row) else None)
         if sample is not None:
             samples += 1
+            if "pending_packets" in sample:
+                peak_pending_by_policy[label] = max(
+                    peak_pending_by_policy.get(label, 0), sample["pending_packets"],
+                )
         if (sample is not None and previous_sample is not None
                 and at - previous_row["at"] <= MAX_SAMPLE_GAP_SECONDS
                 and label == policy_label(previous_row) and matched_policy(previous_row, row)
@@ -44,6 +49,8 @@ def queue_losses(rows: list[dict]) -> dict:
         previous_row, previous_sample = row, sample
     result = {"samples_with_counters": samples,
               "by_policy": {label: dict(counts) for label, counts in by_policy.items()}}
+    if peak_pending_by_policy:
+        result["peak_pending_packets_by_policy"] = peak_pending_by_policy
     if delivery_by_policy:
         result["netlink_delivery_by_policy"] = {
             label: {**counts, "loss_fraction": (counts["failed_delivery"] / counts["assigned_ids"]

@@ -316,14 +316,16 @@ Commands use the same validation as this card; observations remain revision-boun
     cdn_path = (urlsplit(urls[1]).path if settings.get("youtube_transport_probe")
                 and len(urls) == 2 else None)
     counters = {"queued_original": None, "queued_reply": None, "queue_dropped": None,
-                "queue_overflow": None, "queue_netlink_dropped": None, "strategy_switches": None}
+                "queue_overflow": None, "queue_netlink_dropped": None,
+                "queue_pending_packets": None, "strategy_switches": None}
     worker_start_ms = None
     queue_loss_sample = None
     if trusted and phase == "active":
         unit = worker.SELECTED_UNIT if source == "selected" else worker.ENGINE_UNIT
         if sample := _queue_sample(snapshot, unit, queue, key, now):
             counters.update(queue_overflow=sample["overflow"], queue_netlink_dropped=sample["netlink"],
-                            queue_dropped=sample["overflow"] + sample["netlink"])
+                            queue_dropped=sample["overflow"] + sample["netlink"],
+                            queue_pending_packets=sample.get("pending_packets"))
             queue_loss_sample = worker.monitor_queue_sample(sample, now)
         worker_start_ms = worker.startup_duration(
             snapshot.get("zapret2_worker_events"), snapshot.get("zapret2_reservation"),

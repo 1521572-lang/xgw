@@ -46,6 +46,7 @@ class Lease:
 class QueueOwner:
     socket: str
     counters: tuple[int, int, int] | None  # queue drops, netlink drops, packet sequence
+    pending_packets: int | None = None
 
 
 class WorkerSlot:
@@ -148,6 +149,9 @@ class WorkerSlot:
                     **asdict(self.lease), "source": QUEUE_SOURCE, "at": self._queue_at,
                     "overflow": overflow, "netlink": netlink, "packet_ids": packet_ids,
                 }
+                pending = self._queue_sample.pending_packets
+                if pending is not None:
+                    counters["pending_packets"] = pending
             return self.lease, {
                 "version": 1, "epoch": self._epoch, "last_seq": self._seq,
                 "discarded": self._seq - len(self._events),
@@ -211,7 +215,11 @@ def current_queue_counters(journal: object, now: float) -> dict | None:
             or not all(type(value[key]) is int and 0 <= value[key] <= COUNTER_MAX
                        for key in ("overflow", "netlink"))):
         return None
-    return {key: value[key] for key in COUNTER_FIELDS}
+    result = {key: value[key] for key in COUNTER_FIELDS}
+    pending = value.get("pending_packets")
+    if type(pending) is int and 0 <= pending <= COUNTER_MAX:
+        result["pending_packets"] = pending
+    return result
 
 
 def monitor_queue_sample(value: object, now: float) -> dict | None:
@@ -226,9 +234,10 @@ def monitor_queue_sample(value: object, now: float) -> dict | None:
                        for key in ("overflow", "netlink"))):
         return None
     result = {key: value[key] for key in ("epoch", "series", "at", "overflow", "netlink")}
-    packet_ids = value.get("packet_ids")
-    if type(packet_ids) is int and 0 <= packet_ids <= COUNTER_MAX:
-        result["packet_ids"] = packet_ids
+    for key in ("packet_ids", "pending_packets"):
+        field = value.get(key)
+        if type(field) is int and 0 <= field <= COUNTER_MAX:
+            result[key] = field
     return result
 
 
@@ -269,15 +278,23 @@ def require_stopped(runner: cmd.Runner, unit: str) -> None:
         raise ValueError("worker_unit_busy")
 
 
-def _queue_counters(row: list[str]) -> tuple[int, int, int] | None:
-    # Linux nfqnl_seq_show: queue_dropped, queue_user_dropped, id_sequence.
-    # Leave unfamiliar or truncated rows usable for owner verification only.
-    if len(row) == 9 and row[-1] == "1":
-        overflow, netlink, sequence = row[5:8]
-        if all(len(v) <= 10 and v.isascii() and v.isdecimal() and int(v) <= COUNTER_MAX
-               for v in (overflow, netlink, sequence)):
-            return int(overflow), int(netlink), int(sequence)
+def _proc_uint32(value: str) -> int | None:
+    if len(value) <= 10 and value.isascii() and value.isdecimal():
+        number = int(value)
+        if number <= COUNTER_MAX:
+            return number
     return None
+
+
+def _queue_owner(socket: str, row: list[str]) -> QueueOwner:
+    # Linux nfqnl_seq_show exports queue_total in column 3.
+    # Leave unfamiliar or truncated rows usable for owner verification only.
+    if len(row) != 9 or row[-1] != "1":
+        return QueueOwner(socket, None)
+    overflow, netlink, sequence = map(_proc_uint32, row[5:8])
+    if overflow is None or netlink is None or sequence is None:
+        return QueueOwner(socket, None)
+    return QueueOwner(socket, (overflow, netlink, sequence), _proc_uint32(row[2]))
 
 
 def owner_sample(runner: cmd.Runner, unit: str, queue: int) -> QueueOwner | None:
@@ -306,7 +323,7 @@ def owner_sample(runner: cmd.Runner, unit: str, queue: int) -> QueueOwner | None
             try:
                 link = str(fd.readlink())
                 if link in sockets:
-                    return QueueOwner(link, _queue_counters(queue_row))
+                    return _queue_owner(link, queue_row)
             except FileNotFoundError:
                 continue  # The worker closed an unrelated fd while listing.
     except OSError:
