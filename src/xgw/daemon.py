@@ -823,7 +823,7 @@ class Daemon:
         # Восстановление (_pool_silence): с какого времени молчит у проб ядра каждый сервер
         # «pool» и когда списки обновлялись вне расписания из-за закрытого пула.
         self._pool_silent: dict[str, float] = {}
-        self._pool_refreshed_at = 0.0
+        self._pool_refreshed_at: float | None = None
         self._pool_tags: set[str] = set()  # состав «pool» прошлого шага — для «выбыло» дневника
         self.diary = poolstats.Diary(self.store, clock=self.wall)  # дневник пула (М3)
         # Сервер «pool», закреплённый до запуска демона (POOL_PINNED_META): с ним сверяется только
@@ -1352,13 +1352,18 @@ class Daemon:
         рабочего конфига пул получает до запуска потока: его серверы проверяются раньше прочих
         (FreePool.next_checks) и после запуска демона — с первой же пачки (отчёт
         freepool-recovery: в первую пачку после запуска вклинился посторонний сервер)."""
-        if self.cfg.free_pool.mode == "off":
+        enabled = self.cfg.free_pool.mode != "off"
+        members = builder.applied_pool(applied) if enabled and traffic.pool_active(self.cfg) else []
+        member_ids = frozenset(info.fingerprint for info in members)
+        tags = {info.tag for info in members}
+        # Сначала убрать выбывших: фоновый поток планирует проверки до _pool_step.
+        self.freepool.urgent &= member_ids
+        self.freepool.members = member_ids
+        self._pool_silent = {tag: since for tag, since in self._pool_silent.items() if tag in tags}
+        if not enabled:
             return
         if self.freepool.store.background_paused():
             self._freepool_force = False
-        self.freepool.members = frozenset(
-            info.fingerprint for info in builder.applied_pool(applied)
-        ) if traffic.pool_active(self.cfg) else frozenset()
         busy = self._freepool_thread is not None and self._freepool_thread.is_alive()
         if busy or now < self._freepool_next:
             return
@@ -1498,10 +1503,8 @@ class Daemon:
         self._pool_traffic = previous._pool_traffic
         self._pool_traffic_context = previous._pool_traffic_context
         self._pool_traffic_paths = previous._pool_traffic_paths
-        self._pool_wait_until = (
-            previous._pool_wait_until
-            if traffic.pool_active(previous.cfg) and traffic.pool_active(self.cfg) else None
-        )
+        pool_continues = traffic.pool_active(previous.cfg) and traffic.pool_active(self.cfg)
+        self._pool_wait_until = previous._pool_wait_until if pool_continues else None
         self._pool_ids = dict(previous._pool_ids)
         self._pool_speed = previous._pool_speed
         self._pool_since, self._pool_basis = previous._pool_since, previous._pool_basis
@@ -1510,7 +1513,7 @@ class Daemon:
         self._pool_downlinks = dict(previous._pool_downlinks)
         self._pool_measured = previous._pool_measured
         self._pool_spared_tag = previous._pool_spared_tag
-        self._pool_silent = dict(previous._pool_silent)
+        self._pool_silent = dict(previous._pool_silent) if pool_continues else {}
         self._pool_refreshed_at = previous._pool_refreshed_at
         self._pool_tags = set(previous._pool_tags)
         self._pool_boot, self._pool_saved = previous._pool_boot, previous._pool_saved
@@ -1583,6 +1586,8 @@ class Daemon:
         self._worked = dict(previous._worked)
         self._failed_steps = dict(previous._failed_steps)
         self.freepool = previous.freepool
+        if not pool_continues:
+            self.freepool.urgent = self.freepool.members = frozenset()
         policy_changed = self.freepool.reconfigure(self.cfg)
         self._freepool_next = 0.0 if policy_changed else previous._freepool_next
         self._freepool_thread = previous._freepool_thread
@@ -4175,7 +4180,8 @@ class Daemon:
             self._pool_pinned, self._pool_traffic, self._pool_boot = "", None, ""
             self._pool_wait_until = None
             self._pool_remember("")
-            self._pool_silence([], set(), now)
+            self._pool_silent.clear()
+            self.freepool.urgent = frozenset()
             self._pool_tags = set()
             self.diary.idle()
             return
@@ -4212,7 +4218,8 @@ class Daemon:
         if spared is not None:
             alive.append(spared)
         live = {info.tag for info in alive}
-        self._pool_silence(pool, live, now)
+        recovery_now = self.clock()
+        self._pool_silence(pool, live, recovery_now)
         previous, since = self._pool_pinned, self._pool_since
         restoring = not previous and bool(self._pool_boot)
         if restoring:
@@ -4283,10 +4290,11 @@ class Daemon:
             self.notifier.event("freepool", self._pool_change_text("", pool, who))
         if not alive and was_closed is not True:
             self.diary.count("closures")
-        if (not alive and now - self._pool_refreshed_at >= POOL_REFRESH
+        last_refresh = self._pool_refreshed_at
+        if (not alive and (last_refresh is None or recovery_now - last_refresh >= POOL_REFRESH)
                 and not self.freepool.store.background_paused()):
             # Закрыто: списки — вне расписания (у источников могли смениться ключи и серверы).
-            self._pool_refreshed_at = now
+            self._pool_refreshed_at = recovery_now
             self._freepool_force = True
             self.diary.count("refreshed")
             self.log.info("бесплатный пул закрыт — списки серверов обновляются вне расписания")
@@ -4318,9 +4326,9 @@ class Daemon:
         self._pool_traffic_paths = self._pool_paths
 
     def _pool_silence(self, pool: list[NodeInfo], live: set[str], now: float) -> None:
-        """Серверы «pool», что молчат у проб ядра дольше POOL_SILENT, — пулу (FreePool.urgent):
-        их проверка — вне очереди, и с неудачей сервер выбывает из допущенных (_pool_due), а не
-        держит место до traffic.FRESH (восстановление, М3: истёкшие ключи, ушедшие серверы)."""
+        """После POOL_SILENT монотонных секунд без ответа — на срочную перепроверку.
+        Неудачная перепроверка исключает сервер из допуска при следующем _pool_due.
+        """
         silent = {info.tag: self._pool_silent.get(info.tag, now) for info in pool
                   if info.tag not in live}
         self._pool_silent = silent

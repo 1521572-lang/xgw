@@ -662,7 +662,7 @@ def _daemon(paths):
                         ("_pool_bytes", None), ("_pool_own", 0), ("_speed_ran", False),
                         ("_metrics", {}), ("_pool_downlinks", {}), ("_pool_measured", ("", 0)),
                         ("_pool_spared_tag", ""), ("_pool_silent", {}),
-                        ("_pool_refreshed_at", 0.0), ("_freepool_force", False),
+                        ("_pool_refreshed_at", None), ("_freepool_force", False),
                         ("_pool_tags", set()), ("_pool_boot", ""), ("_pool_saved", ""),
                         ("_pool_speed_ran", False), ("_youtube", {}), ("_youtube_down", None),
                         ("_youtube_rates", {}), ("_youtube_own", ("", 0)),
@@ -1342,6 +1342,7 @@ def test_silent_pool_server_is_rechecked_out_of_turn(paths):
     clock = [NOW]
     daemon = _daemon(paths)
     daemon.wall = lambda: clock[0]
+    daemon.clock = lambda: clock[0] - NOW
     silent = {a: {"alive": True, "delay": 0.1}, b: {"alive": False}}
     daemon._pool_step(applied, silent)
     assert daemon.freepool.urgent == set()
@@ -1372,6 +1373,75 @@ def test_silent_pool_server_is_rechecked_out_of_turn(paths):
     daemon._pool_step(applied, closed)  # через пул никто: выключение режима — не «выбыло»
     assert daemon.freepool.urgent == set() and daemon._pool_tags == set()
     assert daemon.diary.days()[poolstats.day_of(clock[0])]["dropped"] == 1
+
+
+@pytest.mark.parametrize("wall_jump", [-7200, 7200], ids=["backward", "forward"])
+def test_freepool_recovery_timing_uses_monotonic_clock(paths, wall_jump):
+    from xgw.daemon import POOL_REFRESH, POOL_SILENT
+
+    daemon = _daemon(paths)
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+    dead = {tag: {"alive": False}}
+    daemon._pool_step(applied, dead)
+    assert daemon._freepool_force and daemon._pool_refreshed_at == 0.0
+    assert daemon.freepool.urgent == frozenset()
+    daemon._freepool_force = False
+
+    daemon.wall = lambda: NOW + wall_jump
+    daemon.clock = lambda: POOL_SILENT - 1
+    daemon._pool_step(applied, dead)
+    assert daemon.freepool.urgent == frozenset()
+    assert not daemon._freepool_force
+
+    daemon.clock = lambda: POOL_SILENT
+    daemon._pool_step(applied, dead)
+    assert daemon.freepool.urgent == {"aaaa"}
+    assert not daemon._freepool_force
+
+    daemon.clock = lambda: POOL_REFRESH - 1
+    daemon._pool_step(applied, dead)
+    assert not daemon._freepool_force
+    daemon.clock = lambda: POOL_REFRESH
+    daemon._pool_step(applied, dead)
+    assert daemon._freepool_force and daemon._pool_refreshed_at == POOL_REFRESH
+
+
+def test_freepool_recovery_timing_paused_refresh_keeps_first_request_available(paths):
+    daemon = _daemon(paths)
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+    dead = {tag: {"alive": False}}
+    daemon.freepool.store.set_background_paused(True)
+    daemon._pool_step(applied, dead)
+    assert not daemon._freepool_force and daemon._pool_refreshed_at is None
+
+    daemon.freepool.store.set_background_paused(False)
+    daemon.clock = lambda: 1.0
+    daemon._pool_step(applied, dead)
+    assert daemon._freepool_force and daemon._pool_refreshed_at == 1.0
+
+
+def test_freepool_recovery_timing_prunes_removed_outlets_before_background_work(paths):
+    from xgw.daemon import POOL_SILENT
+
+    daemon = _daemon(paths)
+    daemon._freepool_thread, daemon._freepool_next = None, POOL_SILENT * 10
+    first, removed = "pool-de-aaaa", "pool-de-bbbb"
+    applied = {"outbounds": [{"tag": first}, {"tag": removed}]}
+    daemon._pool_silent = {first: 0.0, removed: 0.0}
+    daemon.freepool.urgent = daemon.freepool.members = frozenset({"aaaa", "bbbb"})
+
+    daemon._freepool_step(POOL_SILENT, {"outbounds": [{"tag": first}]})
+    assert daemon.freepool.urgent == daemon.freepool.members == {"aaaa"}
+    assert daemon._pool_silent == {first: 0.0}
+
+    daemon.clock = lambda: POOL_SILENT
+    daemon._freepool_step(POOL_SILENT, applied)
+    daemon._pool_step(applied, {first: {"alive": False}, removed: {"alive": False}})
+    assert daemon.freepool.members == {"aaaa", "bbbb"}
+    assert daemon.freepool.urgent == {"aaaa"}
+    assert daemon._pool_silent[removed] == POOL_SILENT
 
 
 def test_pool_gets_its_members_before_the_check_thread_starts(paths):

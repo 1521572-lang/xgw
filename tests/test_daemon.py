@@ -1805,6 +1805,26 @@ def test_freepool_wait_survives_reload_only_while_active(daemon, pool_active):
         second.store.close()
 
 
+@pytest.mark.parametrize("pool_active", [True, False], ids=["active", "disabled"])
+def test_freepool_recovery_timing_keeps_urgency_only_for_active_reload(daemon, pool_active):
+    daemon.cfg.free_pool.mode = "on"
+    daemon._pool_silent = {"pool-de-aaaa": 0.0}
+    daemon._pool_refreshed_at = 0.0
+    daemon.freepool.urgent = daemon.freepool.members = frozenset({"aaaa"})
+
+    second = _second(
+        daemon, lambda cfg: setattr(cfg.free_pool, "mode", "on" if pool_active else "observe"),
+    )
+    try:
+        assert second._pool_refreshed_at == 0.0
+        assert second._pool_silent == ({"pool-de-aaaa": 0.0} if pool_active else {})
+        assert second.freepool.urgent == second.freepool.members == (
+            {"aaaa"} if pool_active else set()
+        )
+    finally:
+        second.store.close()
+
+
 @pytest.mark.parametrize("change", ["unrelated", "region", "geolocation", "off"])
 def test_freepool_worker_publishes_only_for_compatible_reload(daemon, monkeypatch, change):
     daemon.cfg.free_pool.mode = "observe"
