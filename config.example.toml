@@ -351,8 +351,8 @@ bootstrap_extra = [
   "tls://9.9.9.11",
 ]
 bootstrap_check_minutes = 30
-# auto — UseIPv4 без IPv6-перехвата и PreferIPv4 с ним; можно явно задать
-# UseIPv4, PreferIPv4 или AsIs.
+# auto — UseIPv4 без IPv6-перехвата и UseIP с ним. Можно явно задать UseIPv4
+# или UseIP. Старые PreferIPv4 и AsIs читаются как UseIP.
 query_strategy = "auto"
 
 [xray]

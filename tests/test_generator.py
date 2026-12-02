@@ -321,7 +321,7 @@ def test_ipv6_proxy_adds_a_second_tproxy_inbound_and_answers_aaaa():
     dns_rule = next(r for r in config["routing"]["rules"] if r.get("port") == "53")
     assert dns_rule["inboundTag"] == ["tproxy-in", "tproxy-in6"]
     # Приложения получают AAAA, а прямые подключения умеют ходить по IPv6.
-    assert config["dns"]["queryStrategy"] == "PreferIPv4"
+    assert config["dns"]["queryStrategy"] == "UseIP"
     direct = next(o for o in config["outbounds"] if o["tag"] == "direct")
     assert direct["settings"]["domainStrategy"] == "UseIP"
     # Серверы подписки по имени по-прежнему ищутся по IPv4: у них своя стратегия.
@@ -383,7 +383,19 @@ def test_ipv6_over_tun_needs_no_second_inbound():
     cfg.network.ipv6 = "proxy"
     config = _v6_build(cfg, ipv6=True)
     assert _tags(config) == ["tun-in", "tproxy-in"]  # tproxy-in6 не нужен: TUN несёт оба семейства
-    assert config["dns"]["queryStrategy"] == "PreferIPv4"
+    assert config["dns"]["queryStrategy"] == "UseIP"
+
+
+def test_explicit_dns_strategy_is_independent_of_dns_routing_and_ipv6_capture():
+    cfg = Config()
+    for setting, rendered in (
+        ("UseIPv4", "UseIPv4"), ("UseIP", "UseIP"), ("PreferIPv4", "UseIP"), ("AsIs", "UseIP"),
+    ):
+        cfg.dns.query_strategy = setting
+        for ipv6 in (False, True):
+            config = _v6_build(cfg, ipv6=ipv6)
+            assert config["dns"]["queryStrategy"] == rendered
+            assert config["routing"]["domainStrategy"] == "IPIfNonMatch"
 
 
 def test_no_ipv6_inbound_by_default_or_without_local_capture(monkeypatch):

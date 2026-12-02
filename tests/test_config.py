@@ -346,6 +346,20 @@ def test_old_speed_every_hours(tmp_path):
     assert any("замеры скорости выключены" in warning for warning in warnings)
 
 
+@pytest.mark.parametrize(("setting", "expected"), [
+    ("UseIP", "UseIP"), ("UseIPv4", "UseIPv4"), ("PreferIPv4", "UseIP"), ("AsIs", "UseIP"),
+])
+def test_dns_query_strategy_keeps_legacy_settings(tmp_path, setting, expected):
+    path = tmp_path / "config.toml"
+    original = f'[dns]\nquery_strategy = "{setting}"\n'
+    path.write_text(original, encoding="utf-8")
+    cfg, warnings = load(path)
+    assert cfg.dns.query_strategy == setting
+    assert cfg.dns.xray_query_strategy == expected
+    assert not any("dns.query_strategy" in warning for warning in warnings)
+    assert path.read_text(encoding="utf-8") == original
+
+
 def test_old_default_dns_lists_become_encrypted(tmp_path):
     """Списки DNS из прежнего примера конфига (с udp://77.88.8.8 и обычным 77.88.8.8 для
     direct_domains) заменяются нынешними умолчаниями; свои списки остаются как есть."""

@@ -113,6 +113,95 @@ def runtime(tmp_path_factory):
     service.stop()
 
 
+@pytest.mark.parametrize(("setting", "ipv6", "aaaa"), [
+    ("auto", False, False), ("auto", True, True), ("UseIPv4", True, False),
+    ("UseIP", False, True), ("PreferIPv4", False, True), ("AsIs", False, True),
+], ids=["auto-v4", "auto-dual", "explicit-v4", "explicit-dual", "legacy-prefer", "legacy-asis"])
+def test_xray_dns_query_strategy_on_loopback(tmp_path, setting, ipv6, aaaa):
+    import ipaddress
+    import socket
+    import socketserver
+    import struct
+
+    from links import VLESS_REALITY
+
+    from docs.helpers.freepool_lifecycle import xray_running
+    from xgw.fetch import _dns_query, _skip_name
+    from xgw.generator import builder
+    from xgw.model import raw_to_node
+    from xgw.parsers.common import parse_links_text
+
+    loopback = "127.0.0.1"
+    records = {1: ipaddress.ip_address("192.0.2.17"), 28: ipaddress.ip_address("2001:db8::17")}
+    requested = []
+
+    class DnsServer(socketserver.BaseRequestHandler):
+        def handle(self):
+            query, sock = self.request
+            question = _skip_name(query, 12)
+            qtype = struct.unpack_from(">H", query, question)[0]
+            requested.append(qtype)
+            data = records[qtype].packed
+            header = query[:2] + struct.pack(">HHHHH", 0x8180, 1, 1, 0, 0)
+            answer = b"\xc0\x0c" + struct.pack(">HHIH", qtype, 1, 30, len(data)) + data
+            sock.sendto(header + query[12:question + 4] + answer, self.client_address)
+
+    with serving(socketserver.UDPServer((loopback, 0), DnsServer)) as upstream:
+        cfg = Config()
+        cfg.dns.query_strategy = setting
+        cfg.dns.proxy_servers = [f"{loopback}:{upstream}"]
+        cfg.routing.direct_domains = []
+        raw, _, _ = parse_links_text(VLESS_REALITY, "fixture")
+        selection = builder.select_nodes([raw_to_node(raw[0], "fixture")], cfg)
+        generated = builder.build(cfg, selection, hosts={}, ipv6=ipv6).config
+        port = free_port()
+        config = {
+            "dns": generated["dns"],
+            "inbounds": [{
+                "tag": "dns-in", "protocol": "dokodemo-door", "listen": loopback, "port": port,
+                "settings": {"address": loopback, "port": upstream, "network": "tcp,udp"},
+            }],
+            "outbounds": [{"tag": "direct", "protocol": "freedom"},
+                          {"tag": "dns-out", "protocol": "dns"}],
+            "routing": {
+                "domainStrategy": generated["routing"]["domainStrategy"],
+                "rules": [{"type": "field", "inboundTag": ["dns-in"], "outboundTag": "dns-out"}],
+            },
+        }
+        with xray_running(Path(XRAY_BIN).resolve(), tmp_path, "dns-strategy", config, port):
+            # The TCP readiness check can finish before Xray binds UDP.
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ready:
+                ready.connect((loopback, port))
+                ready.settimeout(0.25)
+                query = _dns_query("ready.example.test")
+                deadline = time.monotonic() + 4
+                while True:
+                    try:
+                        ready.send(query)
+                        assert ready.recv(4096)[:2] == query[:2]
+                        break
+                    except (ConnectionRefusedError, TimeoutError):
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(0.02)
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+                client.settimeout(4)
+                client.connect((loopback, port))
+                for qtype in records:
+                    query = _dns_query(f"type-{qtype}.example.test", qtype)
+                    client.send(query)
+                    reply = client.recv(4096)
+                    assert reply[:2] == query[:2]
+                    expected = qtype == 1 or aaaa
+                    assert struct.unpack_from(">H", reply, 6)[0] == int(expected)
+                    if expected:
+                        offset = _skip_name(reply, _skip_name(reply, 12) + 4)
+                        kind, cls, _, size = struct.unpack_from(">HHIH", reply, offset)
+                        assert (kind, cls) == (qtype, 1)
+                        assert reply[offset + 10:offset + 10 + size] == records[qtype].packed
+        assert set(requested) == ({1, 28} if aaaa else {1})
+
+
 def test_balancer_info(runtime):
     info = runtime.balancer_info("auto")
     assert isinstance(info, str) and info.strip()

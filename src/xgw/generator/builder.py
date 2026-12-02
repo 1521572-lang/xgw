@@ -1238,9 +1238,9 @@ def build(
             address = f"tcp://{address}"
         dns_servers.append(address if port is None else {"address": address, "port": port})
 
-    query_strategy = cfg.dns.query_strategy
+    query_strategy = cfg.dns.xray_query_strategy
     if query_strategy == "auto":
-        query_strategy = "PreferIPv4" if ipv6 else "UseIPv4"
+        query_strategy = "UseIP" if ipv6 else "UseIPv4"
     config = {
         "log": {"loglevel": "warning"},
         "api": {
@@ -1257,8 +1257,8 @@ def build(
         "dns": {
             "hosts": {host: list(ips) for host, ips in sorted(hosts.items())},
             "servers": dns_servers,
-            # auto: AAAA предпочитается только при проксировании IPv6; явная стратегия
-            # позволяет выбрать UseIPv4, PreferIPv4 или AsIs независимо от перехвата.
+            # auto допускает оба семейства при включённом IPv6-проксировании.
+            # Явная стратегия определяет типы DNS-ответов независимо от перехвата.
             "queryStrategy": query_strategy,
         },
         "inbounds": inbounds,

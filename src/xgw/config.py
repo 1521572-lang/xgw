@@ -494,6 +494,11 @@ class Dns:
     query_strategy: str = "auto"
 
     @property
+    def xray_query_strategy(self) -> str:
+        # Legacy values used Xray's default dual-stack strategy.
+        return "UseIP" if self.query_strategy in ("PreferIPv4", "AsIs") else self.query_strategy
+
+    @property
     def resolvers(self) -> list[str]:
         """bootstrap и bootstrap_extra без повторов — все резолверы, по порядку."""
         return list(dict.fromkeys([*self.bootstrap, *self.bootstrap_extra]))
@@ -1064,8 +1069,8 @@ def _validate_desync(cfg: Config) -> list[str]:
         if len(values) != len(getattr(cfg.routing, name)):
             warnings.append(f"routing.{name}: недопустимые порты пропущены")
         setattr(cfg.routing, name, values)
-    if cfg.dns.query_strategy not in ("auto", "UseIPv4", "PreferIPv4", "AsIs"):
-        warnings.append("dns.query_strategy: ожидается auto, UseIPv4, PreferIPv4 или AsIs — auto")
+    if cfg.dns.xray_query_strategy not in ("auto", "UseIPv4", "UseIP"):
+        warnings.append("dns.query_strategy: ожидается auto, UseIPv4 или UseIP — auto")
         cfg.dns.query_strategy = "auto"
     return warnings
 
