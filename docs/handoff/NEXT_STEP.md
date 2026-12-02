@@ -1,6 +1,8 @@
-# Следующий шаг · готовность API к замерам NFQUEUE
+# Следующий шаг · поля NFQUEUE из архива поставки
 
-Задание `P1-NFQUEUE-PROFILE-PREFLIGHT-THINKCENTRE-2026-12-02` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` проверяет поля рабочего API одним авторизованным чтением и уточняет готовность к сравнению профилей. Для автоматической очереди требуется регистрация рецептуры. Для замеров и смены профиля нужно согласованное окно. [ТЗ](P1-NFQUEUE-PROFILE-PREFLIGHT-THINKCENTRE-2026-12-02.md)
+Задание `P1-NFQUEUE-ARCHIVE-API-THINKCENTRE-2026-12-02` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` проверяет поля NFQUEUE через HTTP-обработчик из архива поставки в изолированном тестовом префиксе. Для автозапуска требуется регистрация рецептуры. Для обновления рабочего API и замеров профилей нужно согласованное окно. [ТЗ](P1-NFQUEUE-ARCHIVE-API-THINKCENTRE-2026-12-02.md)
+
+Задание `P1-NFQUEUE-PROFILE-PREFLIGHT-THINKCENTRE-2026-12-02`. `2026-12-02T192500Z_p1-nfqueue-profile-preflight` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` — `PIN=PASS`, `API_PREFLIGHT=FIELDS_MISSING`, `COMPARE=BLOCKED_WINDOW`, `LATENCY=NOT_RUN`. Рабочий XGW 0.2.0 ответил на запрос, но в ответе отсутствует `counters.queue_pending_packets`. Поля `strategy` и `evidence.queue_loss_sample` присутствуют. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6a8a75d508f8541c66dd373ee5426967cdc7bef0/docs/reports/2026-12-02T192500Z_p1-nfqueue-profile-preflight.md)
 
 Задание `P1-NFQUEUE-PROFILE-WINDOW-THINKCENTRE-2026-12-02`. `2026-12-02T191410Z_p1-nfqueue-profile-window` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` — контракты `PASS`, сравнение `BLOCKED_WINDOW`, задержка `NOT_RUN`. `PIN=PASS`, 165 тестов без пропусков, `HOST_FIELDS=MATCH`. Сборы A и B не начинались. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/dc446fff412f85717ced3c42dae1f24cdec1f407/docs/reports/2026-12-02T191410Z_p1-nfqueue-profile-window.md)
 
