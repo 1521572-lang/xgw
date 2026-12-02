@@ -28,6 +28,7 @@ from .. import fetch
 
 RELEASES_API = "https://api.github.com/repos/XTLS/Xray-core/releases"
 MIN_VERSION = (25, 7, 23)
+_MAX_EXTRACTED_BYTES = 128 * 1024 * 1024
 PINNED_VERSION = "26.10.21"  # config.XRAY_VERSION
 PINNED_SHA256 = {
     ("linux", "x86_64"): "0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978",
@@ -304,15 +305,18 @@ def _extract_release(payload: bytes, staging: Path) -> list[str]:
             for entry in archive.infolist():
                 name = entry.orig_filename
                 if name not in order:
-                    continue
+                    raise BinaryError(f"неожиданная запись в архиве Xray: {name!r}")
                 if name in members:
                     raise BinaryError(f"повтор файла {name} в архиве Xray")
-                if stat.S_IFMT(entry.external_attr >> 16) not in (0, stat.S_IFREG):
+                mode = stat.S_IFMT(entry.external_attr >> 16)
+                if mode not in (0, stat.S_IFREG) or entry.external_attr & 0x10:
                     raise BinaryError(f"недопустимый тип файла {name} в архиве Xray")
                 members[name] = entry
             missing = [name for name in required if name not in members]
             if missing:
                 raise BinaryError(f"в архиве Xray отсутствуют: {', '.join(missing)}")
+            if sum(entry.file_size for entry in members.values()) > _MAX_EXTRACTED_BYTES:
+                raise BinaryError("превышен допустимый размер распакованного архива Xray")
             files = [name for name in order if name in members]
             for name in files:
                 with archive.open(members[name]) as source, (staging / name).open("wb") as target:

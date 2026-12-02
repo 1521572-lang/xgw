@@ -94,9 +94,6 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
         bundle.writestr("geoip.dat", b"geo")
         bundle.writestr("geosite.dat", b"sites")
         bundle.writestr("LICENSE", b"license")
-        bundle.writestr("custom.dat", b"foreign")
-        bundle.writestr("nested/xray", b"nested")
-        bundle.writestr("../outside", b"path")
     payload = archive.getvalue()
     release = {
         "tag_name": "v26.10.21",
@@ -130,7 +127,6 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
     assert sorted(item.name for item in dest.iterdir()) == [
         "LICENSE", "geoip.dat", "geosite.dat", "xray",
     ]
-    assert not (tmp_path / "outside").exists()
 
     digest["value"] = "0" * 64  # .dgst не сходится — рабочий бинарник остаётся на месте
     path.write_bytes(b"current")
@@ -148,6 +144,11 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
     ("duplicate", "повтор файла xray"),
     ("symlink", "недопустимый тип файла xray"),
     ("malformed", "не удалось распаковать"),
+    ("foreign", "неожиданная запись"),
+    ("nested", "неожиданная запись"),
+    ("ambiguous", "неожиданная запись"),
+    ("directory", "недопустимый тип файла xray"),
+    ("size", "превышен допустимый размер"),
 ])
 def test_archive_refusal_preserves_installed_files(tmp_path, monkeypatch, problem, match):
     asset = "Xray-linux-64.zip"
@@ -157,13 +158,25 @@ def test_archive_refusal_preserves_installed_files(tmp_path, monkeypatch, proble
         if problem == "symlink":
             info.create_system = 3
             info.external_attr = (stat.S_IFLNK | 0o777) << 16
+        if problem == "directory":
+            info.create_system = 0
+            info.external_attr = 0x10
         bundle.writestr(info, b"new binary")
         bundle.writestr("geoip.dat", b"new geo")
         if problem != "missing":
             bundle.writestr("geosite.dat", b"new sites")
+        if problem == "foreign":
+            bundle.writestr("custom.dat", b"foreign")
+        if problem == "nested":
+            bundle.writestr("nested/xray", b"nested")
+        if problem == "ambiguous":
+            bundle.writestr("Xray", b"case variant")
         if problem == "duplicate":
             with pytest.warns(UserWarning, match="Duplicate name"):
                 bundle.writestr("xray", b"duplicate")
+    if problem == "size":
+        # Каждый файл помещается, сумма трёх уже превышает лимит.
+        monkeypatch.setattr(binary, "_MAX_EXTRACTED_BYTES", 20)
     payload = b"invalid zip" if problem == "malformed" else archive.getvalue()
     digest = hashlib.sha256(payload).hexdigest()
 
