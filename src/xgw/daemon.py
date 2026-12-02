@@ -27,6 +27,7 @@ import ipaddress
 import json
 import os
 import random
+import sqlite3
 import threading
 import time
 from collections import deque
@@ -4290,13 +4291,13 @@ class Daemon:
                         else gone or "first"))
                 if gone == "youtube":
                     self._youtube_switched()
-                self._pool_remember(self._pool_ids.get(current, ""))
             self._pool_pinned, self._pool_pin_key = current, key
             if generation is not None or current != previous or restoring:
                 # Сохраняем последнее известное поколение при временном сбое чтения.
                 self._pool_pin_generation = generation
         elif not alive and was_closed is not True:
             self.notifier.event("freepool", self._pool_change_text("", pool, who))
+        self._pool_remember(self._pool_ids.get(current, ""))
         if not alive and was_closed is not True:
             self.diary.count("closures")
         last_refresh = self._pool_refreshed_at
@@ -4568,10 +4569,15 @@ class Daemon:
                           speed.mbps_text(result.mbps), result.bytes_read, result.seconds)
 
     def _pool_remember(self, variant: str) -> None:
-        """Закреплённый сервер «pool» — в базу (POOL_PINNED_META), когда он сменился."""
-        if variant != self._pool_saved:
-            self._pool_saved = variant
+        """Сохранить последнее подтверждённое закрепление для следующего запуска."""
+        if variant == self._pool_saved:
+            return
+        try:
             self.store.set_meta(POOL_PINNED_META, variant)
+        except sqlite3.Error as exc:
+            self.log.warning("бесплатный пул: закрепление не сохранено: %s", exc)
+        else:
+            self._pool_saved = variant
 
     # --- YouTube через сервер (М3, watch/youtube.py) -----------------------------------
 

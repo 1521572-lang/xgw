@@ -11,6 +11,28 @@ import pytest
 from xgw.store import SCHEMA_VERSION, Store, SubscriptionCache
 
 
+def test_set_meta_rolls_back_after_blocked_commit(tmp_path):
+    path = tmp_path / "state.db"
+    with closing(Store(path)) as writer, closing(sqlite3.connect(path)) as reader:
+        assert writer.conn.execute("PRAGMA journal_mode=delete").fetchone()[0] == "delete"
+        writer.conn.execute("PRAGMA busy_timeout=0")
+        writer.set_meta("pin", "before")
+        reader.execute("BEGIN")
+        assert reader.execute("SELECT value FROM meta WHERE key='pin'").fetchone() == ("before",)
+
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            writer.set_meta("pin", "after")
+        assert not writer.conn.in_transaction
+        assert writer.get_meta("pin") == "before"
+
+        reader.rollback()
+        writer.set_meta("another", "saved")
+        assert reader.execute("SELECT value FROM meta WHERE key='pin'").fetchone() == ("before",)
+
+        writer.set_meta("pin", "after")
+        assert reader.execute("SELECT value FROM meta WHERE key='pin'").fetchone() == ("after",)
+
+
 def test_store_roundtrip(tmp_path):
     store = Store(tmp_path / "state.db")
     store.set_meta("xray_tag", "v25.7.23")
