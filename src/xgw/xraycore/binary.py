@@ -8,6 +8,7 @@ SHA-256 сверяется с .dgst, хешем из GitHub API при нали�
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import platform
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -278,22 +280,43 @@ def download_release(
         raise BinaryError("SHA-256 архива не совпал с ожидаемым из XGW или GitHub API")
 
     dest_dir.mkdir(parents=True, exist_ok=True)
-    binary_name = "xray"
     with tempfile.TemporaryDirectory(prefix=".xgw-xray-", dir=dest_dir) as tmp_dir:
-        tmp_zip = Path(tmp_dir) / asset
-        tmp_zip.write_bytes(zip_result.body)
-        with zipfile.ZipFile(tmp_zip) as archive:
-            archive.extractall(tmp_dir)
-        tmp_zip.unlink()
-        files = [item for item in Path(tmp_dir).iterdir() if item.is_file()]
-        if not any(item.name == binary_name for item in files):
-            raise BinaryError("в архиве релиза нет бинарника xray")
+        staging = Path(tmp_dir)
+        files = _extract_release(zip_result.body, staging)
         # Бинарник переносится последним: geo-файлы к этому моменту уже на месте.
-        for item in sorted(files, key=lambda item: item.name == binary_name):
-            if item.name == binary_name:
-                item.chmod(item.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-            try:
-                os.replace(item, dest_dir / item.name)
-            except OSError:
-                shutil.move(str(item), dest_dir / item.name)
-    return release.tag, dest_dir / binary_name
+        try:
+            executable = staging / "xray"
+            executable.chmod(executable.stat().st_mode | 0o111)
+            for name in files:
+                os.replace(staging / name, dest_dir / name)
+        except OSError as exc:
+            raise BinaryError(f"не удалось разместить файлы Xray: {exc}") from exc
+    return release.tag, dest_dir / "xray"
+
+
+def _extract_release(payload: bytes, staging: Path) -> list[str]:
+    """Распаковывает известные файлы верхнего уровня в отдельный каталог."""
+    required = ("geoip.dat", "geosite.dat", "xray")
+    order = ("LICENSE", "README.md", *required)
+    members: dict[str, zipfile.ZipInfo] = {}
+    try:
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            for entry in archive.infolist():
+                name = entry.orig_filename
+                if name not in order:
+                    continue
+                if name in members:
+                    raise BinaryError(f"повтор файла {name} в архиве Xray")
+                if stat.S_IFMT(entry.external_attr >> 16) not in (0, stat.S_IFREG):
+                    raise BinaryError(f"недопустимый тип файла {name} в архиве Xray")
+                members[name] = entry
+            missing = [name for name in required if name not in members]
+            if missing:
+                raise BinaryError(f"в архиве Xray отсутствуют: {', '.join(missing)}")
+            files = [name for name in order if name in members]
+            for name in files:
+                with archive.open(members[name]) as source, (staging / name).open("wb") as target:
+                    shutil.copyfileobj(source, target)
+    except (OSError, RuntimeError, EOFError, zipfile.BadZipFile, zlib.error) as exc:
+        raise BinaryError(f"не удалось распаковать архив Xray: {exc}") from exc
+    return files

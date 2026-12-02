@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import stat
 import subprocess
 import zipfile
 
@@ -91,6 +92,11 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
     with zipfile.ZipFile(archive, "w") as bundle:
         bundle.writestr("xray", b"#!new-binary")
         bundle.writestr("geoip.dat", b"geo")
+        bundle.writestr("geosite.dat", b"sites")
+        bundle.writestr("LICENSE", b"license")
+        bundle.writestr("custom.dat", b"foreign")
+        bundle.writestr("nested/xray", b"nested")
+        bundle.writestr("../outside", b"path")
     payload = archive.getvalue()
     release = {
         "tag_name": "v26.10.21",
@@ -121,7 +127,10 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
     assert tag == "v26.10.21" and path == dest / "xray"
     assert path.read_bytes() == b"#!new-binary"
     # временных каталогов и архива после установки не остаётся
-    assert sorted(item.name for item in dest.iterdir()) == ["geoip.dat", "xray"]
+    assert sorted(item.name for item in dest.iterdir()) == [
+        "LICENSE", "geoip.dat", "geosite.dat", "xray",
+    ]
+    assert not (tmp_path / "outside").exists()
 
     digest["value"] = "0" * 64  # .dgst не сходится — рабочий бинарник остаётся на месте
     path.write_bytes(b"current")
@@ -132,6 +141,46 @@ def test_download_release_verifies_and_installs(tmp_path, monkeypatch):
     release["tag_name"] = "v25.6.8"  # в этой версии ещё нет httpMethod
     with pytest.raises(binary.BinaryError, match="ниже требуемой"):
         binary.download_release(dest, "26.10.21")
+
+
+@pytest.mark.parametrize(("problem", "match"), [
+    ("missing", "отсутствуют: geosite.dat"),
+    ("duplicate", "повтор файла xray"),
+    ("symlink", "недопустимый тип файла xray"),
+    ("malformed", "не удалось распаковать"),
+])
+def test_archive_refusal_preserves_installed_files(tmp_path, monkeypatch, problem, match):
+    asset = "Xray-linux-64.zip"
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as bundle:
+        info = zipfile.ZipInfo("xray")
+        if problem == "symlink":
+            info.create_system = 3
+            info.external_attr = (stat.S_IFLNK | 0o777) << 16
+        bundle.writestr(info, b"new binary")
+        bundle.writestr("geoip.dat", b"new geo")
+        if problem != "missing":
+            bundle.writestr("geosite.dat", b"new sites")
+        if problem == "duplicate":
+            with pytest.warns(UserWarning, match="Duplicate name"):
+                bundle.writestr("xray", b"duplicate")
+    payload = b"invalid zip" if problem == "malformed" else archive.getvalue()
+    digest = hashlib.sha256(payload).hexdigest()
+
+    def fake_fetch(url, **_kwargs):
+        body = f"SHA2-256= {digest}\n".encode() if url.endswith(".dgst") else payload
+        return fetch.FetchResult(status=200, headers={}, body=body, url=url)
+
+    monkeypatch.setattr(binary.fetch, "fetch_url", fake_fetch)
+    monkeypatch.setattr(binary, "platform_pair", lambda: ("linux", "x86_64"))
+    monkeypatch.setitem(binary.PINNED_SHA256, ("linux", "x86_64"), digest)
+    release = Release(f"v{binary.PINNED_VERSION}", {asset: "https://example.invalid/asset"})
+    installed = {"xray": b"old binary", "geoip.dat": b"old geo", "geosite.dat": b"old sites"}
+    for name, content in installed.items():
+        (tmp_path / name).write_bytes(content)
+    with pytest.raises(binary.BinaryError, match=match):
+        binary.download_release(tmp_path, binary.PINNED_VERSION, release=release)
+    assert {file.name: file.read_bytes() for file in tmp_path.iterdir()} == installed
 
 
 @pytest.mark.parametrize(("machine", "asset"), [
