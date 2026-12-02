@@ -413,6 +413,9 @@ def test_losses_are_fresh_and_bound_to_the_active_policy_and_generation(mode, mo
         "epoch": history["epoch"], "series": 1, "at": NOW, "overflow": 0, "netlink": 4,
         "packet_ids": 24, "pending_packets": 0,
     }
+    observed = client.observation({"zapret2": result})
+    assert observed["strategy"] == ("hostfakesplit-md5" if mode == "off" else "multisplit")
+    assert "socket:[" not in json.dumps(observed)
     assert "socket:[" not in json.dumps(result)
 
     series = history.pop("queue_series")
@@ -447,6 +450,7 @@ def test_losses_are_fresh_and_bound_to_the_active_policy_and_generation(mode, mo
         invalid = view(cfg, snap)
         assert [invalid["counters"][name] for name in keys] == [None] * len(keys)
         assert invalid["evidence"]["queue_loss_sample"] is None
+        assert "strategy" not in client.observation({"zapret2": invalid})
         target[field] = original
 
     del snap["zapret2_worker_events"]

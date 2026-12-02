@@ -2,17 +2,34 @@
 
 from collections import Counter, defaultdict
 
+from . import schema
 from .monitor_policy import policy_label
 from .monitor_probes import MAX_SAMPLE_GAP_SECONDS, matched_policy
 from .worker import monitor_queue_sample
 
 
+def queue_strategy(row: dict) -> str | None:
+    """Return the effective queue profile from a confirmed active policy."""
+    strategy = row.get("strategy")
+    if (not isinstance(strategy, str) or row.get("state") != "active"
+            or not matched_policy(row, row)):
+        return None
+    if row.get("mode") in ("selective", "standalone"):
+        allowed = schema.SELECTED_PROFILES
+    elif row.get("mode") == "off" and row.get("engine_mode") == "auto":
+        allowed = schema.ENGINE_PROFILES
+    else:
+        return None
+    return strategy if strategy in allowed else None
+
+
 def queue_losses(rows: list[dict]) -> dict:
     by_policy = defaultdict(Counter)
     delivery_by_policy = defaultdict(Counter)
+    by_strategy = defaultdict(dict)
     peak_pending_by_policy: dict[str, int] = {}
     latest_at = -1
-    previous_row = previous_sample = None
+    previous_row = previous_sample = previous_strategy = None
     samples = 0
     for row in rows:
         at = row["at"]
@@ -23,12 +40,21 @@ def queue_losses(rows: list[dict]) -> dict:
         label = policy_label(row)
         sample = (monitor_queue_sample(row.get("queue_loss_sample"), at)
                   if label and row.get("state") == "active" and matched_policy(row, row) else None)
+        strategy = queue_strategy(row) if sample is not None else None
+        strategy_stats = None
+        if strategy is not None:
+            strategy_stats = by_strategy[label].setdefault(strategy, Counter())
+            strategy_stats["samples_with_counters"] += 1
         if sample is not None:
             samples += 1
             if "pending_packets" in sample:
                 peak_pending_by_policy[label] = max(
                     peak_pending_by_policy.get(label, 0), sample["pending_packets"],
                 )
+                if strategy_stats is not None:
+                    strategy_stats["peak_pending_packets"] = max(
+                        strategy_stats["peak_pending_packets"], sample["pending_packets"],
+                    )
         if (sample is not None and previous_sample is not None
                 and at - previous_row["at"] <= MAX_SAMPLE_GAP_SECONDS
                 and label == policy_label(previous_row) and matched_policy(previous_row, row)
@@ -38,17 +64,25 @@ def queue_losses(rows: list[dict]) -> dict:
             overflow = sample["overflow"] - previous_sample["overflow"]
             netlink = sample["netlink"] - previous_sample["netlink"]
             if 0 < seconds <= MAX_SAMPLE_GAP_SECONDS and overflow >= 0 and netlink >= 0:
-                by_policy[label].update(intervals=1, seconds=seconds,
-                                        overflow_delta=overflow, netlink_delta=netlink)
+                loss = {"intervals": 1, "seconds": seconds,
+                        "overflow_delta": overflow, "netlink_delta": netlink}
+                by_policy[label].update(loss)
+                if strategy_stats is not None and strategy == previous_strategy:
+                    strategy_stats.update(loss)
                 if "packet_ids" in previous_sample and "packet_ids" in sample:
                     assigned = sample["packet_ids"] - previous_sample["packet_ids"]
                     # A delivery failure already has an ID. Queue overflow can occur earlier.
                     if assigned >= netlink:
                         delivery_by_policy[label].update(intervals=1, seconds=seconds,
                                                         assigned_ids=assigned, failed_delivery=netlink)
-        previous_row, previous_sample = row, sample
+        previous_row, previous_sample, previous_strategy = row, sample, strategy
     result = {"samples_with_counters": samples,
               "by_policy": {label: dict(counts) for label, counts in by_policy.items()}}
+    if by_strategy:
+        result["by_strategy"] = {
+            label: {strategy: dict(counts) for strategy, counts in strategies.items()}
+            for label, strategies in by_strategy.items()
+        }
     if peak_pending_by_policy:
         result["peak_pending_packets_by_policy"] = peak_pending_by_policy
     if delivery_by_policy:

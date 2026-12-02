@@ -19,7 +19,7 @@ from .monitor_policy import policy_changes, policy_label
 from .monitor_probes import (
     MAX_SAMPLE_GAP_SECONDS, exact_range_verified, matched_policy, probe_summary, vpn_probe_attempts,
 )
-from .monitor_queue import queue_losses
+from .monitor_queue import queue_losses, queue_strategy
 from .monitor_recovery import recovery_summary, valid_status_time
 from .worker import monitor_queue_sample
 
@@ -95,6 +95,7 @@ def observation(state):
     now = time.time()
     observed = card.get("observed_at")
     queue_sample = monitor_queue_sample(evidence.get("queue_loss_sample"), now)
+    strategy = queue_strategy(card) if queue_sample is not None else None
     return {
         "at": now, "utc_day": time.strftime("%Y-%m-%d", time.gmtime(now)),
         "health": state.get("state"), "updated": state.get("updated"),
@@ -112,6 +113,7 @@ def observation(state):
         **({"observed_at": observed} if valid_status_time(observed, now) else {}),
         **_observed_cdn_deadline(card),
         **({"queue_loss_sample": queue_sample} if queue_sample is not None else {}),
+        **({"strategy": strategy} if strategy is not None else {}),
         "probes": {name: {k: row[k] for k in ("ok", "phase", "kind", "elapsed_ms",
                                              "http", "bytes", "started_at", "first_tls_timeout_ms",
                                              "range_verified")

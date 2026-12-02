@@ -81,6 +81,66 @@ def test_monitor_reports_observed_peak_pending_separately_from_loss(tmp_path, mo
     assert stats["by_policy"]["selective/off"]["overflow_delta"] == 1
 
 
+@pytest.mark.parametrize(("mode", "engine", "strategy", "expected"), [
+    ("off", "auto", "hostfakesplit", "hostfakesplit"),
+    ("selective", "off", "multisplit", "multisplit"),
+    ("standalone", "auto", "multisplit", "multisplit"),
+    ("selective", "off", "hostfakesplit", None),
+    ("off", "auto", "multisplit", None),
+    ("off", "off", "seqovl", None),
+    ("standalone", "off", "private-label", None),
+])
+def test_monitor_whitelists_the_effective_strategy(mode, engine, strategy, expected, monkeypatch):
+    monkeypatch.setattr(client.time, "time", lambda: 100)
+    counter = sample(95, 1, 0, pending_packets=2)
+    card = row(100, counter, mode=mode, engine_mode=engine, strategy=strategy)
+    card["configured_strategy"] = "unused-strategy"
+    card["evidence"] = {"queue_loss_sample": counter}
+    assert client.observation({"zapret2": card}).get("strategy") == expected
+    assert "strategy" not in client.observation({"zapret2": {**card, "policy_matched": False}})
+    assert "strategy" not in client.observation({"zapret2": {**card, "evidence": {}}})
+
+
+def test_monitor_separates_strategy_intervals_without_changing_policy_totals(tmp_path):
+    stats = summarize(
+        tmp_path, row(100, sample(95, 0, 0, pending_packets=0), strategy="multisplit"),
+        row(120, sample(115, 2, 1, pending_packets=7), strategy="multisplit"),
+        row(140, sample(135, 9, 4, pending_packets=1), strategy="multidisorder"),
+        row(160, sample(155, 9, 5, pending_packets=2), strategy="multidisorder"),
+        row(180, sample(80, 10, 5, pending_packets=99), strategy="multisplit"),
+        row(200, sample(195, 10, 5, pending_packets=99), strategy="private-label"),
+        row(220, sample(215, 10, 5, pending_packets=99),
+            strategy="multisplit", policy_matched=False),
+        row(240, sample(235, 10, 5, pending_packets=99), strategy="multisplit", state="fallback"),
+    )
+    assert stats["by_policy"]["selective/off"] == {
+        "intervals": 3, "seconds": 60, "overflow_delta": 9, "netlink_delta": 5,
+    }
+    assert stats["by_strategy"] == {"selective/off": {
+        "multisplit": {
+            "samples_with_counters": 2, "peak_pending_packets": 7,
+            "intervals": 1, "seconds": 20, "overflow_delta": 2, "netlink_delta": 1,
+        },
+        "multidisorder": {
+            "samples_with_counters": 2, "peak_pending_packets": 2,
+            "intervals": 1, "seconds": 20, "overflow_delta": 0, "netlink_delta": 1,
+        },
+    }}
+
+
+def test_monitor_requires_the_same_revision_and_owner_series_for_profile_losses(tmp_path):
+    stats = summarize(
+        tmp_path, row(100, sample(95, 0, 0, series=1), strategy="seqovl"),
+        row(120, sample(115, 2, 1, series=2), strategy="seqovl"),
+        row(140, sample(135, 3, 1, series=2), strategy="seqovl", config_key="another"),
+        row(160, sample(155, 5, 1, series=2), strategy="seqovl", config_key="another"),
+    )
+    assert stats["by_strategy"]["selective/off"]["seqovl"] == {
+        "samples_with_counters": 4,
+        "intervals": 1, "seconds": 20, "overflow_delta": 2, "netlink_delta": 0,
+    }
+
+
 def test_monitor_uses_matching_denominators_for_netlink_delivery(tmp_path):
     stats = summarize(
         tmp_path, row(100, sample(95, 8, 6, packet_ids=20)),
