@@ -14,9 +14,10 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import asdict
 from pathlib import Path
+from statistics import median
 
 QUEUE = 201
 PORT = 31085
@@ -153,6 +154,98 @@ def queue_samples(sample, *, limit_netlink):
         yield before, after, packets, receive_buffer
 
 
+def accept_next(listener):
+    library, handle, netlink = listener
+    packet = netlink.recv(65536)
+    require(library.nfq_handle_packet(handle, packet, len(packet)) >= 0, "test_verdict")
+
+
+def run_latency(folder):
+    sys.path.insert(0, str(folder / "src"))
+    from xgw.desync import worker
+
+    def sample():
+        return worker.owner_sample(lambda *_a, **_kw: str(os.getpid()), worker.ENGINE_UNIT, QUEUE)
+
+    def send_batch(sender, start, size):
+        sent = []
+        for sequence in range(start, start + size):
+            payload = sequence.to_bytes(4, "big")
+            started = time.monotonic_ns()
+            sender.sendall(payload)
+            sent.append((payload, started))
+        return sent
+
+    def receive_batch(receiver, listener, sent):
+        times = []
+        for payload, started in sent:
+            if listener is not None:
+                accept_next(listener)
+            require(receiver.recv(64) == payload, "latency_delivery")
+            times.append((time.monotonic_ns() - started) / 1_000_000)
+        return times
+
+    subprocess.run(["/usr/sbin/ip", "link", "set", "lo", "up"], check=True, timeout=3)
+    require(not worker.occupied(QUEUE), "queue_already_present")
+    for mode in ("direct", "queue"):
+        with (loopback_rule() if mode == "queue" else nullcontext(),
+              queue_listener(16) if mode == "queue" else nullcontext() as listener,
+              socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender,
+              socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver):
+            receiver.bind(("127.0.0.1", PORT))
+            receiver.settimeout(1)
+            sender.connect(("127.0.0.1", PORT))
+            sequence = 0
+
+            for batch_size in (1, 8):
+                before = sample()
+                if listener is not None:
+                    require(before is not None and before.pending_packets == 0
+                            and before.counters is not None, "latency_queue_baseline")
+                else:
+                    require(before is None, "latency_direct_queue")
+                timings = []
+                for _ in range(64 // batch_size):
+                    sent = send_batch(sender, sequence, batch_size)
+                    sequence += batch_size
+                    timings.extend(receive_batch(receiver, listener, sent))
+                after = sample()
+                overflow = netlink = None
+                if before is not None:
+                    require(after is not None and after.socket == before.socket
+                            and after.pending_packets == 0 and after.counters is not None,
+                            "latency_queue_sample")
+                    overflow = after.counters[0] - before.counters[0]
+                    netlink = after.counters[1] - before.counters[1]
+                    assigned = after.counters[2] - before.counters[2]
+                    require(overflow == netlink == 0 and assigned == 64,
+                            "latency_queue_losses")
+                timings.sort()
+                rank_95 = (95 * len(timings) + 99) // 100
+                print(json.dumps({"case": "latency", "mode": mode, "batch": batch_size,
+                                  "delivered": len(timings), "p50_ms": round(median(timings), 3),
+                                  "p95_ms": round(timings[rank_95 - 1], 3),
+                                  "overflow": overflow, "netlink": netlink}), flush=True)
+
+            if listener is not None:
+                held = send_batch(sender, sequence, 8)
+                time.sleep(0.05)
+                delayed = sample()
+                require(delayed is not None and delayed.pending_packets == len(held)
+                        and delayed.counters is not None, "latency_held_batch")
+                resumed = time.monotonic_ns()
+                delivered = len(receive_batch(receiver, listener, held))
+                recovery_ms = (time.monotonic_ns() - resumed) / 1_000_000
+                recovered = sample()
+                require(recovered is not None and recovered.socket == delayed.socket
+                        and recovered.pending_packets == 0
+                        and recovered.counters == delayed.counters,
+                        "latency_recovery")
+                print(json.dumps({"case": "recovery", "held": len(held), "delivered": delivered,
+                                  "recovery_ms": round(recovery_ms, 3)}), flush=True)
+    require(not worker.occupied(QUEUE), "queue_left_bound")
+
+
 def run_pending(folder):
     sys.path.insert(0, str(folder / "src"))
     from xgw.config import Config
@@ -209,7 +302,7 @@ def run_pending(folder):
         send_packets(1)
         require_no_delivery(receiver, "unexpected_delivery_without_owner")
         observe("absent", None, None)
-        with queue_listener(2) as (library, handle, netlink):
+        with queue_listener(2) as listener:
             observe("empty", 0, 0)
             send_packets(1)
             require_no_delivery(receiver, "unexpected_delivery_before_verdict")
@@ -219,9 +312,7 @@ def run_pending(folder):
             resumed = time.monotonic()
             receiver.settimeout(1)
             for _ in range(2):
-                packet = netlink.recv(65536)
-                require(library.nfq_handle_packet(handle, packet, len(packet)) >= 0,
-                        "test_verdict")
+                accept_next(listener)
                 require(receiver.recv(64) == b"xgw-test", "test_verdict_delivery")
             print(json.dumps({"case": "resumed", "delivered": 2,
                               "recovery_ms": round((time.monotonic() - resumed) * 1000, 3)}),
@@ -403,7 +494,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--host-netns", type=int, required=True)
-    parser.add_argument("--pending-only", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--pending-only", action="store_true")
+    modes.add_argument("--latency-only", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -417,7 +510,9 @@ def main():
                    Path("/proc/net/dev").read_text().splitlines()[2:]}
         require(Path("/proc/self/ns/net").stat().st_ino != args.host_netns
                 and devices == {"lo"}, "isolation_required")
-        if args.pending_only:
+        if args.latency_only:
+            run_latency(folder)
+        elif args.pending_only:
             run_pending(folder)
         else:
             require(VERSION.search(subprocess.check_output([str(BINARY), "--version"],
@@ -430,7 +525,10 @@ def main():
         ) else type(exc).__name__
         print("WORKER_QUEUE_LAB_FAILED", reason)
         return 2
-    print("NFQUEUE_PENDING_LAB_OK" if args.pending_only else "WORKER_QUEUE_LAB_OK")
+    if args.latency_only:
+        print("NFQUEUE_LATENCY_LAB_OK")
+    else:
+        print("NFQUEUE_PENDING_LAB_OK" if args.pending_only else "WORKER_QUEUE_LAB_OK")
     return 0
 
 
