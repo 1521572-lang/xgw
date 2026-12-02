@@ -1,6 +1,8 @@
-# Следующий шаг · поля NFQUEUE из архива поставки
+# Следующий шаг · сборка поставки с полями NFQUEUE
 
-Задание `P1-NFQUEUE-ARCHIVE-API-THINKCENTRE-2026-12-02` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` проверяет поля NFQUEUE через HTTP-обработчик из архива поставки в изолированном тестовом префиксе. Для автозапуска требуется регистрация рецептуры. Для обновления рабочего API и замеров профилей нужно согласованное окно. [ТЗ](P1-NFQUEUE-ARCHIVE-API-THINKCENTRE-2026-12-02.md)
+Задание `P1-NFQUEUE-FULL-RELEASE-THINKCENTRE-2026-12-02` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` собирает полный Linux-архив и проверяет его совместимость с установленным комплектом nfqws2 чтением. Для автозапуска нужна регистрация рецептуры. Для обновления рабочего API и замеров профилей остаётся согласовать окно. [ТЗ](P1-NFQUEUE-FULL-RELEASE-THINKCENTRE-2026-12-02.md)
+
+Задание `P1-NFQUEUE-ARCHIVE-API-THINKCENTRE-2026-12-02`. `2026-12-02T193500Z_p1-nfqueue-archive-api` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` — `PIN=PASS`, `ARCHIVE=PASS`, `HTTP=PASS`, рабочий API `NOT_RUN`. Шесть файлов совпали побайтно. Один HTTP-тест из распакованного архива подтвердил пустые поля при выключенной очереди, глубину 0 и 12 ID при подтверждённом владельце и исчезновение показаний при смене поколения. Использован pytest 8.4.2 после отказа pytest 7.4.4 на опции запуска. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/97a65f2424e4414badf5113cb135da75217fc5f3/docs/reports/2026-12-02T193500Z_p1-nfqueue-archive-api.md)
 
 Задание `P1-NFQUEUE-PROFILE-PREFLIGHT-THINKCENTRE-2026-12-02`. `2026-12-02T192500Z_p1-nfqueue-profile-preflight` для `f761785cdce0cdc9d3fbfa7efc36d9b4c66546d8` — `PIN=PASS`, `API_PREFLIGHT=FIELDS_MISSING`, `COMPARE=BLOCKED_WINDOW`, `LATENCY=NOT_RUN`. Рабочий XGW 0.2.0 ответил на запрос, но в ответе отсутствует `counters.queue_pending_packets`. Поля `strategy` и `evidence.queue_loss_sample` присутствуют. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6a8a75d508f8541c66dd373ee5426967cdc7bef0/docs/reports/2026-12-02T192500Z_p1-nfqueue-profile-preflight.md)
 
