@@ -1834,6 +1834,82 @@ def test_pool_server_after_restart_is_not_announced_again(paths):
     assert "«pool-de-aaaa» не отвечает" in again.events[0]
 
 
+@pytest.mark.parametrize("change", ["switch", "unpin", "disable"])
+def test_freepool_pin_persistence_retries_without_reapplying(paths, monkeypatch, change):
+    from sqlite3 import OperationalError
+
+    from xgw.daemon import POOL_PINNED_META
+
+    daemon = _daemon(paths)
+    first, second = "pool-de-aaaa", "pool-de-bbbb"
+    first_id, second_id = "a" * 32, "b" * 32
+    daemon._pool_ids = {first: first_id, second: second_id}
+    applied = {"outbounds": [{"tag": first}, {"tag": second}]}
+    daemon._pool_step(applied, {first: {"alive": True}, second: {"alive": False}})
+    assert daemon.store.get_meta(POOL_PINNED_META) == daemon._pool_saved == first_id
+
+    # Only the durable pin write fails. The simulated Xray and the diary can confirm the change.
+    save = daemon.store.set_meta
+
+    def blocked(key, value):
+        if key == POOL_PINNED_META:
+            raise OperationalError("database is locked")
+        save(key, value)
+
+    if change == "disable":
+        daemon.cfg.managed.routes = {}
+    next_state = {first: {"alive": False}, second: {"alive": change == "switch"}}
+    expected_tag = second if change == "switch" else ""
+    expected_value = second_id if change == "switch" else ""
+    with monkeypatch.context() as patch:
+        patch.setattr(daemon.store, "set_meta", blocked)
+        daemon._pool_step(applied, next_state)
+    assert daemon._pool_pinned == expected_tag
+    assert daemon.store.get_meta(POOL_PINNED_META) == daemon._pool_saved == first_id
+    if change == "disable":
+        assert daemon._pool_traffic is None
+    else:
+        assert daemon._pool_traffic["tag"] == expected_tag
+
+    calls = list(daemon.api.calls)
+    expected_calls = {
+        "switch": [("pin", "pool", second)],
+        "unpin": [("unpin", "pool")],
+        "disable": [],
+    }
+    assert calls == [("pin", "pool", first)] + expected_calls[change]
+    events = list(daemon.events)
+    day = poolstats.day_of(NOW)
+    diary = dict(daemon.diary.days()[day])
+
+    daemon._pool_step(applied, next_state)
+    daemon._pool_step(applied, next_state)
+    assert daemon.store.get_meta(POOL_PINNED_META) == daemon._pool_saved == expected_value
+    assert daemon.api.calls == calls
+    assert daemon.events == events
+    assert daemon.diary.days()[day] == diary
+
+
+def test_freepool_pin_persistence_clears_a_missing_saved_exit_after_probes(paths):
+    from xgw.daemon import POOL_PINNED_META
+
+    daemon = _daemon(paths)
+    missing_id = "b" * 32
+    daemon._pool_boot = daemon._pool_saved = missing_id
+    daemon.store.set_meta(POOL_PINNED_META, missing_id)
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag}]}
+
+    daemon._pool_step(applied, {})
+    assert daemon._pool_boot == daemon.store.get_meta(POOL_PINNED_META) == missing_id
+    assert daemon._pool_traffic is None
+
+    daemon._pool_step(applied, {tag: {"alive": False}})
+    assert daemon._pool_boot == daemon._pool_saved == daemon.store.get_meta(POOL_PINNED_META) == ""
+    assert daemon._pool_traffic["closed"] is True
+    assert daemon.api.calls == []
+
+
 def test_youtube_is_checked_through_the_pool_server_that_carries_traffic(paths):
     """Сервер «pool», через который идёт трафик, проверяется первым — вместе с трафиком клиентов
     через него (без своей проверки); первая неудача подтверждается через YOUTUBE_RETRY; фоном —
