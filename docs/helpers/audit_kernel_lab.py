@@ -17,6 +17,8 @@ from pathlib import Path
 PEER = "198.51.100.2"
 PEER6 = "2001:db8:106::2"
 UID = 65534  # synthetic application UID, independent of the installed service account
+WINDOW_TCP_REPLY = {b"s": 1, b"l": 32768}
+WINDOW_UDP_REPLIES = {b"s": 1, b"l": 8}
 
 
 def run(*argv, script=None):
@@ -28,7 +30,7 @@ def emit(value):
     print(json.dumps(value, sort_keys=True), flush=True)
 
 
-def peer_server(engine_uid=False):
+def peer_server(engine_uid=False, window=False):
     print("namespace ready", flush=True)
     if input() != "start":
         raise ValueError("missing start")
@@ -55,7 +57,10 @@ def peer_server(engine_uid=False):
             for key, _ in events.select():
                 if key.fileobj in datagrams:
                     data, sender = key.fileobj.recvfrom(64)
-                    if data == b"x":
+                    if window and data in WINDOW_UDP_REPLIES:
+                        for _ in range(WINDOW_UDP_REPLIES[data]):
+                            key.fileobj.sendto(b"x", sender)
+                    elif data == b"x":
                         if engine_uid:
                             key.fileobj.sendto(data, sender)
                         else:
@@ -70,6 +75,11 @@ def peer_server(engine_uid=False):
                 with conn:
                     conn.settimeout(1)
                     try:
+                        if window:
+                            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                            while (token := conn.recv(1)) in WINDOW_TCP_REPLY:
+                                conn.sendall(b"x" * WINDOW_TCP_REPLY[token])
+                            continue
                         if conn.recv(1) != b"x":
                             continue
                         conn.sendall(b"x")
@@ -273,6 +283,109 @@ chain synthetic_mark {{
     return passed
 
 
+def engine_window_trials(rules, apply):
+    from xgw.net import nft, sysctl
+
+    (sysctl.PROC_SYS / sysctl.CONNTRACK_ACCT).write_text("1", encoding="ascii")
+    if sysctl.read(sysctl.CONNTRACK_ACCT) != "1":
+        raise RuntimeError("conntrack accounting required")
+    candidate = replace(rules, engine_queue=200, tun=False)
+    apply(candidate)
+    run("nft", "-f", "-", script=f"""table inet audit_window {{
+ chain witness_output {{
+  type filter hook postrouting priority 91; policy accept;
+  ip daddr {PEER} meta l4proto {{ tcp, udp }} ct direction original counter comment "original"
+ }}
+ chain witness_input {{
+  type filter hook input priority 91; policy accept;
+  ip saddr {PEER} meta l4proto {{ tcp, udp }} ct direction reply counter comment "reply"
+ }}
+}}
+""")
+
+    def counts():
+        listing = json.loads(run("nft", "-j", "list", "table", "inet", "audit_window"))
+        return {row["rule"]["comment"]: next(e["counter"]["packets"]
+                                            for e in row["rule"]["expr"] if "counter" in e)
+                for row in listing["nftables"] if "rule" in row}
+
+    passed = True
+    for proto, kind, port, attempts, limit in (
+        ("tcp", socket.SOCK_STREAM, 443, 12, 8),
+        ("udp", socket.SOCK_DGRAM, 7444, 8, 4),
+    ):
+        reply_packets = {}
+        for label, token in (("short", b"s"), ("long", b"l")):
+            before, queue_before = counts(), engine_queue_matches()
+            with socket.socket(socket.AF_INET, kind) as client:
+                client.setsockopt(socket.SOL_SOCKET, socket.SO_MARK, rules.mark_bypass)
+                if kind == socket.SOCK_STREAM:
+                    client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                client.settimeout(2)
+                client.connect((PEER, port))
+                for _ in range(attempts):
+                    client.sendall(token)
+                    if kind == socket.SOCK_DGRAM:
+                        for _ in range(WINDOW_UDP_REPLIES[token]):
+                            if client.recv(64) != b"x":
+                                raise RuntimeError("invalid UDP reply")
+                    else:
+                        remaining = WINDOW_TCP_REPLY[token]
+                        while remaining:
+                            received = client.recv(remaining)
+                            if not received or received.count(b"x") != len(received):
+                                raise RuntimeError("invalid TCP reply")
+                            remaining -= len(received)
+                # Take counters before the socket close adds FIN or reset packets.
+                after, queue_after = counts(), engine_queue_matches()
+            original = after["original"] - before["original"]
+            reply = after["reply"] - before["reply"]
+            queued = queue_after - queue_before
+            valid = original > limit and queued == limit and reply > 0
+            reply_packets[label] = reply
+            emit({"phase": "queue_window", "transport": proto, "response": label,
+                  "requests": attempts, "queued": queued, "limit": limit,
+                  "original": original, "reply": reply, "pass": valid})
+            passed &= valid
+        more_replies = reply_packets["long"] > reply_packets["short"]
+        emit({"phase": "queue_window_response_control", "transport": proto, "pass": more_replies})
+        passed &= more_replies
+
+    def protected(stage):
+        before = counts()
+        blocked = False
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+            client.settimeout(0.25)
+            try:
+                client.connect((PEER, 7444))
+                client.sendall(b"s")
+                client.recv(64)
+            except TimeoutError:
+                blocked = True
+            except OSError as exc:
+                if exc.errno not in (errno.EPERM, errno.EACCES, errno.EHOSTUNREACH):
+                    raise
+                blocked = True
+        outgoing = counts()["original"] - before["original"]
+        valid = blocked and outgoing == 0
+        emit({"phase": "queue_window_egress", "stage": stage, "original": outgoing, "pass": valid})
+        return valid
+
+    passed &= protected("installed")
+    run("nft", "delete", "table", "ip", nft.TABLE)
+    passed &= protected("capture_absent")
+    apply(candidate)
+    passed &= protected("capture_restored")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+        client.setsockopt(socket.SOL_SOCKET, socket.SO_MARK, rules.mark_bypass)
+        client.settimeout(2)
+        client.connect((PEER, 7444))
+        client.sendall(b"s")
+        restored = client.recv(64) == b"x"
+    emit({"phase": "queue_window_marked_restored", "pass": restored})
+    return passed and restored
+
+
 def accounting_trials(peer, rules, apply):
     from xgw.config import Config
     from xgw.net import nft, sysctl
@@ -324,7 +437,8 @@ def list_rules(*argv, as_json=False):
         return None, "invalid_output"
 
 
-def lab(host_net, *, candidate=False, close_ab=False, engine_uid=False):
+def lab(host_net, *, candidate=False, close_ab=False, engine_uid=False,
+        engine_window=False):
     # An anonymous network AND PID namespace are mandatory even when called by hand.
     if (os.getpid() != 1 or str(os.stat("/proc/self/ns/net").st_ino) == host_net
             or {i["ifname"] for i in json.loads(run("ip", "-j", "link"))} != {"lo"}):
@@ -342,8 +456,10 @@ def lab(host_net, *, candidate=False, close_ab=False, engine_uid=False):
                       tproxy_port=12345, mark_proxy=1, mark_bypass=2, reserved=(), bypass=(),
                       forward_icmp=False, dns_direct="", time_uids=(), tun=True,
                       tun_name="audit-tun", singbox_uid=UID, engine_xray_uid=os.geteuid())
-    peer_args = ["peer-engine-uid"] if engine_uid else ["peer"]
-    with subprocess.Popen(["unshare", "--net", sys.executable, "-I", __file__, *peer_args],
+    peer_mode = "peer-engine-uid" if engine_uid else "peer"
+    if engine_window:
+        peer_mode = "peer-window"
+    with subprocess.Popen(["unshare", "--net", sys.executable, "-I", __file__, peer_mode],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as peer:
         try:
             if line(peer) != "namespace ready":
@@ -361,6 +477,9 @@ def lab(host_net, *, candidate=False, close_ab=False, engine_uid=False):
             if engine_uid:
                 run("ip", "-6", "addr", "add", "2001:db8:106::1/64", "dev", "audit0", "nodad")
                 run(*ns, "ip", "-6", "addr", "add", PEER6 + "/64", "dev", "audit1", "nodad")
+            if engine_window:
+                run("ethtool", "-K", "audit0", "tso", "off", "gso", "off", "gro", "off")
+                run(*ns, "ethtool", "-K", "audit1", "tso", "off", "gso", "off", "gro", "off")
             if request(peer, "start") != "listening":
                 raise RuntimeError("peer not listening")
 
@@ -371,6 +490,8 @@ def lab(host_net, *, candidate=False, close_ab=False, engine_uid=False):
 
             if engine_uid:
                 return engine_uid_trials(rules, apply)
+            if engine_window:
+                return engine_window_trials(rules, apply)
 
             run("ip", "link", "add", "audit-tun", "type", "dummy")
             run("ip", "link", "set", "audit-tun", "up")
@@ -523,15 +644,18 @@ def assess_close(path, *, baseline):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["peer"], ["peer-engine-uid"]):
+    if sys.argv[1:] in (["peer"], ["peer-engine-uid"], ["peer-window"]):
         # Never listen in the host namespace on a stray direct invocation.
         if os.stat("/proc/self/ns/net").st_ino == os.stat("/proc/1/ns/net").st_ino:
             raise SystemExit("peer isolation required")
-        peer_server(engine_uid=sys.argv[1] == "peer-engine-uid")
+        peer_server(engine_uid=sys.argv[1] == "peer-engine-uid",
+                    window=sys.argv[1] == "peer-window")
     elif len(sys.argv) == 3 and sys.argv[1] in ("lab", "candidate", "close-ab"):
         lab(sys.argv[2], candidate=sys.argv[1] != "lab", close_ab=sys.argv[1] == "close-ab")
     elif len(sys.argv) == 3 and sys.argv[1] == "engine-uid":
         raise SystemExit(0 if lab(sys.argv[2], candidate=True, engine_uid=True) else 1)
+    elif len(sys.argv) == 3 and sys.argv[1] == "engine-window":
+        raise SystemExit(0 if lab(sys.argv[2], candidate=True, engine_window=True) else 1)
     elif len(sys.argv) == 3 and sys.argv[1] in ("assess-old", "assess-new"):
         result = assess_close(sys.argv[2], baseline=sys.argv[1] == "assess-old")
         emit(result)

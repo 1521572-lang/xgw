@@ -1164,8 +1164,8 @@ def _nfq_blocks(rules: Rules) -> list[list[str]]:
         # Engine profiles are selected on Xray outbounds. The dedicated sing-box
         # service has its own egress path even when a socket carries mark_bypass.
         *_singbox_skip(rules, "return"),
-        f"{xray} meta l4proto tcp ct packets 1-8 {queue}",
-        f"{xray} meta l4proto udp ct packets 1-4 {queue}",
+        f"{xray} meta l4proto tcp ct original packets 1-8 {queue}",
+        f"{xray} meta l4proto udp ct original packets 1-4 {queue}",
     ]
     return [_chain(
         "nfq_output", "type filter hook output priority 90; policy accept;", output

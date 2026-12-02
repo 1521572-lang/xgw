@@ -555,7 +555,8 @@ unrelated-empty-field:
         queue = text.split("chain nfq_output {", 1)[1].split("\n    }", 1)[0]
         excluded = queue.index("meta skuid 990 return")
         for proto, limit in (("tcp", 8), ("udp", 4)):
-            queued = (f"meta skuid 991 meta mark 0x2 meta l4proto {proto} ct packets 1-{limit} "
+            queued = (f"meta skuid 991 meta mark 0x2 meta l4proto {proto} "
+                      f"ct original packets 1-{limit} "
                       "counter queue num 200 bypass")
             self.assertGreater(queue.index(queued), excluded)
         self.assertEqual(queue.count("queue num"), 2)
