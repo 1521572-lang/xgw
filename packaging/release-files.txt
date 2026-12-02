@@ -68,6 +68,7 @@ src/xgw/freepool/pool.py
 src/xgw/freepool/probe.py
 src/xgw/freepool/providers.py
 src/xgw/freepool/regions.py
+src/xgw/freepool/selection.py
 src/xgw/freepool/stats.py
 src/xgw/freepool/store.py
 src/xgw/freepool/traffic.py

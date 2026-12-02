@@ -103,7 +103,7 @@ def stage_sources(root: Path, tree: Path) -> None:
     upstream = read_upstream(root)
     required = {SOURCE_MANIFEST, GUI_MANIFEST, UPSTREAM_MANIFEST, "packaging/build_release.py",
                 "packaging/install.sh", "config.example.toml", "pyproject.toml",
-                "src/xgw/apply/singbox_probe.py"}
+                "src/xgw/apply/singbox_probe.py", "src/xgw/freepool/selection.py"}
     required.update(f"packaging/{unit}" for unit in UNIT_FILES)
     missing = required.difference(names)
     if missing:
