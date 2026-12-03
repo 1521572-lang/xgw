@@ -11,6 +11,7 @@ from docs.helpers.selective_tls_queue import (
     summarize_presence,
     summarize_profile_path,
     summarize_release,
+    summarize_route_observations,
 )
 
 
@@ -210,6 +211,24 @@ def test_release_bounds_are_relative_to_marker_and_require_repeated_read():
         "release": "OBSERVED", "last_listener_ms": -19,
         "first_empty_ms": 31, "confirmation_ms": 81,
     }
+
+
+def test_route_observations_separate_in_series_withdrawal_from_post_series_change():
+    rows = [
+        {"event": "active_with_rule", "observed_unix": 99, "client_rule": True},
+        {"event": "route_reconcile", "observed_unix": 110, "client_rule": False},
+        {"event": "active_with_rule", "observed_unix": 112, "client_rule": True},
+        {"event": "end", "observed_unix": 120, "counts": {}},
+    ]
+    assert summarize_route_observations(rows, 100, 115) == {
+        "result": "ROUTE_RULE_ABSENT_AT_SAMPLE", "samples": 3, "observed_ms": 10000,
+    }
+    assert summarize_route_observations(rows, 100, 109) == {
+        "result": "ROUTE_PRESENT_AT_SAMPLES", "samples": 1,
+    }
+    assert summarize_route_observations(rows[1:], 100, 115)["result"] == "ROUTE_READ_INCOMPLETE"
+    rows[-1]["counts"]["unreadable"] = 1
+    assert summarize_route_observations(rows, 100, 115)["result"] == "ROUTE_READ_INCOMPLETE"
 
 
 @pytest.mark.parametrize("middle", [

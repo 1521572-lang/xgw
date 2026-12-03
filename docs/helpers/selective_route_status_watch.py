@@ -57,11 +57,12 @@ def observe(paths, seconds):
                         kind = "active_with_rule"
                     rows[kind] += 1
                     print(json.dumps(dict(event=kind, elapsed_s=round(time.monotonic()-started, 3),
-                                          **row)), flush=True)
+                                          observed_unix=time.time(), **row)), flush=True)
         except (OSError, ValueError, AttributeError, TypeError):
             rows["unreadable"] += 1
         time.sleep(0.1)
-    print(json.dumps({"event": "end", "counts": dict(rows)}), flush=True)
+    print(json.dumps({"event": "end", "observed_unix": time.time(),
+                      "counts": dict(rows)}), flush=True)
     return 0 if last_stamps is not None and not rows["active_without_rule"] else 2
 
 

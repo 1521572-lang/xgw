@@ -329,6 +329,35 @@ def summarize_profile_path(rows, start, end, *, queue_rows=None):
     return result
 
 
+def summarize_route_observations(rows, start, end):
+    """Report observed client-rule withdrawal separately from listener continuity."""
+    if not (number(start) and number(end) and 0 < end - start <= 290):
+        raise ValueError("invalid_series_interval")
+    if not rows or rows[-1].get("event") != "end":
+        return {"result": "ROUTE_READ_INCOMPLETE"}
+    stamps = [row.get("observed_unix") for row in rows]
+    if not all(number(stamp) for stamp in stamps) or any(
+        later < earlier for earlier, later in pairwise(stamps)
+    ):
+        return {"result": "ROUTE_READ_INCOMPLETE"}
+    records = rows[:-1]
+    initial = next((row for row in reversed(records) if row["observed_unix"] <= start), None)
+    if initial is None or stamps[-1] < end or rows[-1].get("counts", {}).get("unreadable", 0):
+        return {"result": "ROUTE_READ_INCOMPLETE"}
+    observed = [initial, *(row for row in records if start < row["observed_unix"] <= end)]
+    if not all(type(row.get("client_rule")) is bool for row in observed):
+        return {"result": "ROUTE_READ_INCOMPLETE"}
+    result = {"result": "ROUTE_PRESENT_AT_SAMPLES", "samples": len(observed)}
+    for row in observed:
+        if not row["client_rule"]:
+            return {
+                **result,
+                "result": "ROUTE_RULE_ABSENT_AT_SAMPLE",
+                "observed_ms": round((row["observed_unix"] - start) * 1000),
+            }
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("journal", type=Path)
@@ -344,12 +373,14 @@ def main() -> int:
     modes.add_argument("--drain", action="store_true")
     modes.add_argument("--continuity", action="store_true")
     modes.add_argument("--profile-path", action="store_true")
+    modes.add_argument("--route-observations", action="store_true")
     args = parser.parse_args()
     if args.queue_journal is not None and not args.profile_path:
         parser.error("--queue-journal requires --profile-path")
     if args.series is not None:
-        if not (args.continuity or args.profile_path) or (args.start, args.end) != (None, None):
-            parser.error("--series requires --continuity or --profile-path and replaces times")
+        series_mode = args.continuity or args.profile_path or args.route_observations
+        if not series_mode or (args.start, args.end) != (None, None):
+            parser.error("--series requires a series analysis mode and replaces --start and --end")
     elif args.start is None or args.end is None:
         parser.error("--start and --end are required without --series")
     try:
@@ -358,7 +389,7 @@ def main() -> int:
             result = summarize_release(rows, args.start, args.end, args.anchor)
         elif args.drain:
             result = summarize_drain(rows, args.start, args.end)
-        elif args.continuity or args.profile_path:
+        elif args.continuity or args.profile_path or args.route_observations:
             start, end = args.start, args.end
             if args.series is not None:
                 collection = json.loads(args.series.read_text(encoding="utf-8"))
@@ -366,8 +397,10 @@ def main() -> int:
             if args.profile_path:
                 queue_rows = read_log(args.queue_journal) if args.queue_journal else None
                 result = summarize_profile_path(rows, start, end, queue_rows=queue_rows)
-            else:
+            elif args.continuity:
                 result = summarize_continuity(rows, start, end)
+            else:
+                result = summarize_route_observations(rows, start, end)
         else:
             analyze = summarize_presence if args.presence else summarize
             result = analyze(rows, args.start, args.end)
