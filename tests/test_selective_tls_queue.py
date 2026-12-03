@@ -1,8 +1,10 @@
 import json
+import sys
 
 import pytest
 
 from docs.helpers.selective_tls_queue import (
+    main,
     summarize,
     summarize_continuity,
     summarize_drain,
@@ -103,6 +105,22 @@ def test_long_series_requires_bracketing_without_gaps_or_listener_changes():
     assert summarize_continuity(rows[:100] + rows[102:], 10, 283)["result"] == "READ_GAP"
     rows[100]["queue"]["peer"] = 9
     assert summarize_continuity(rows, 10, 283)["result"] == "LISTENER_CHANGED"
+
+
+def test_continuity_command_can_use_collection_epoch(tmp_path, monkeypatch, capsys):
+    journal, series = tmp_path / "queue.jsonl", tmp_path / "series.json"
+    rows = [rapid(9, "listener", sequence=80), rapid(10, "listener", sequence=91),
+            rapid(11, "no_listener")]
+    journal.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    series.write_text('{"started_unix": 10, "ended_unix": 12}', encoding="utf-8")
+    monkeypatch.setattr(
+        sys, "argv", ["selective_tls_queue", str(journal), "--continuity", "--series", str(series)]
+    )
+    assert main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["result"] == "LISTENER_LOST"
+    assert result["interruption_ms"] == 1001
+    assert result["packet_ids"] == 11
 
 
 def test_release_bounds_are_relative_to_marker_and_require_repeated_read():

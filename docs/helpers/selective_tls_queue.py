@@ -268,15 +268,21 @@ def summarize_continuity(rows, start, end):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("journal", type=Path)
-    parser.add_argument("--start", required=True, type=float)
-    parser.add_argument("--end", required=True, type=float)
+    parser.add_argument("--start", type=float)
+    parser.add_argument("--end", type=float)
     parser.add_argument("--anchor", type=float)
+    parser.add_argument("--series", type=Path, help="use the client collection's time bounds")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--presence", action="store_true")
     modes.add_argument("--release", action="store_true")
     modes.add_argument("--drain", action="store_true")
     modes.add_argument("--continuity", action="store_true")
     args = parser.parse_args()
+    if args.series is not None:
+        if not args.continuity or args.start is not None or args.end is not None:
+            parser.error("--series requires --continuity and replaces --start and --end")
+    elif args.start is None or args.end is None:
+        parser.error("--start and --end are required without --series")
     try:
         rows = read_log(args.journal)
         if args.release:
@@ -284,11 +290,15 @@ def main() -> int:
         elif args.drain:
             result = summarize_drain(rows, args.start, args.end)
         elif args.continuity:
-            result = summarize_continuity(rows, args.start, args.end)
+            start, end = args.start, args.end
+            if args.series is not None:
+                collection = json.loads(args.series.read_text(encoding="utf-8"))
+                start, end = collection["started_unix"], collection["ended_unix"]
+            result = summarize_continuity(rows, start, end)
         else:
             analyze = summarize_presence if args.presence else summarize
             result = analyze(rows, args.start, args.end)
-    except (OSError, ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError, KeyError, TypeError):
         print('{"result": "INVALID_INPUT"}')
         return 2
     print(json.dumps(result, sort_keys=True))

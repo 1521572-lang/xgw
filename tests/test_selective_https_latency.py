@@ -58,6 +58,32 @@ def test_schedule_stops_instead_of_catching_up_after_long_request():
     assert result["max_start_lag_ms"] == 550
 
 
+def test_collect_records_only_relative_timeout_windows_with_a_common_epoch():
+    now = 15.0
+
+    def sleep(seconds):
+        nonlocal now
+        now += seconds
+
+    def request(target, peer):
+        if target == "page":
+            sleep(5)
+            return "curl_exit_28_tls"
+        sleep(0.125)
+        return 125, 0
+
+    result = latency.collect(
+        PEERS, count=1, request=request, clock=lambda: now, wall_clock=lambda: 2500.0, sleep=sleep
+    )
+    assert result["started_unix"] == 2500
+    assert result["ended_unix"] == 2507.125
+    assert result["timeout_windows"] == [
+        {"target": "page", "attempt": 1, "reason": "curl_exit_28_tls",
+         "start_ms": 0, "end_ms": 5000}
+    ]
+    assert "192.0.2" not in json.dumps(result["timeout_windows"])
+
+
 def test_fetch_verifies_actual_peer_status_and_body(monkeypatch):
     observations = iter(("200\t57427\t0.159\t192.0.2.1\t.01\t.02\t.03",
                          "200\t57427\t0.159\t192.0.2.9\t.01\t.02\t.03",

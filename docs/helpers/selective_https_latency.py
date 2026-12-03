@@ -80,24 +80,42 @@ def fetch(target, peer):
 
 
 def collect(
-    peers, *, count=REQUESTS_PER_TARGET, request=fetch, clock=time.monotonic, sleep=time.sleep
+    peers, *, count=REQUESTS_PER_TARGET, request=fetch, clock=time.monotonic,
+    wall_clock=time.time, sleep=time.sleep
 ):
     samples = {target: [] for target in TARGETS}
+    timeout_windows = []
     started = clock()
+    started_unix = wall_clock()
     max_lag_s = 0.0
     for index, target in enumerate(tuple(TARGETS) * count):
         due = started + index * INTERVAL_S
         remaining = due - clock()
         if remaining > 0:
             sleep(remaining)
-        lag = clock() - due
+        request_start = clock()
+        lag = request_start - due
         max_lag_s = max(max_lag_s, lag)
         if lag > MAX_START_LAG_S:
             break
-        samples[target].append(request(target, peers[target]))
+        outcome = request(target, peers[target])
+        samples[target].append(outcome)
+        if isinstance(outcome, str) and (
+            outcome.startswith("curl_exit_28_") or outcome == "process_timeout"
+        ):
+            timeout_windows.append({
+                "target": target,
+                "attempt": len(samples[target]),
+                "reason": outcome,
+                "start_ms": round((request_start - started) * 1000),
+                "end_ms": round((clock() - started) * 1000),
+            })
     return {
         "peers": peers,
         "samples": samples,
+        "started_unix": started_unix,
+        "ended_unix": started_unix + (clock() - started),
+        "timeout_windows": timeout_windows,
         "interval_s": INTERVAL_S,
         "max_start_lag_ms": round(max_lag_s * 1000),
     }
