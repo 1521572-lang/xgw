@@ -1,0 +1,189 @@
+# ThinkCentre · проверка журнала записи Xray в окне Selective
+
+Задание `P1-NFQUEUE-SELECTIVE-ROUTE-JOURNAL-THINKCENTRE-2026-12-04`. В предыдущем окне путь `hostfakesplit_md5` подтверждён, на 38 чтениях клиентское правило присутствовало, а журнал не содержал записей применения Xray. Пустая выборка `journalctl --grep` сначала попала в ветку отказа чтения. Кандидат проверяет наличие доверенных записей службы за тот же интервал и отдельно считает записи применения. Сопоставление естественного исчезновения и восстановления правила остаётся открытым. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/db50f73bcd84b4eca5fec00057c095287227054a/docs/reports/2026-12-03T221800Z_p1-nfqueue-selective-route-writes.md)
+
+Один ручной прогон DeepSeek Harness на Ubuntu 24.04 LTS. Автозапуск требует регистрации рецептуры с наблюдением правила и чтением журнала XGW на ThinkCentre. Допуск владельца к конкретному рабочему окну включает один источник, две HTTPS-пробы, профиль hostfakesplit_md5, до 80 запросов в трёх сериях 20 + 40 + 20, чтение счётчиков, применённой конфигурации и журнала `xgw.service`, а также штатный возврат настроек. При отсутствии окна выполните фазу A и опубликуйте `WINDOW=BLOCKED_WINDOW`.
+
+## A. Закрепление и допуск
+
+Выполните из полного клона с `origin`. [Бандл](./artifacts/xgw-p1-nfqueue-selective-route-journal.bundle)
+
+~~~bash
+set -euo pipefail
+umask 077
+D=$(mktemp -d /tmp/xgw-selective-live-latency.XXXXXXXX)
+TREE=$D/candidate
+mkdir "$TREE"
+REPO=$(git rev-parse --show-toplevel)
+git -C "$REPO" fetch origin refs/heads/docs/thinkcentre-updates
+HEAD_SHA=$(git -C "$REPO" rev-parse FETCH_HEAD)
+card=docs/handoff/P1-NFQUEUE-SELECTIVE-ROUTE-JOURNAL-THINKCENTRE-2026-12-04.md
+TASK=$(git -C "$REPO" log -1 --format=%H "$HEAD_SHA" -- "$card")
+test -n "$TASK"
+git -C "$REPO" show "$TASK:docs/handoff/artifacts/xgw-p1-nfqueue-selective-route-journal.bundle" >"$D/candidate.bundle"
+printf '%s  %s\n' 5932e45c30390342094c919738e07e0fbdc1cf785069c664782306a638b5d9c9 "$D/candidate.bundle" | sha256sum -c -
+git clone -q --bare --no-hardlinks --no-local "$REPO" "$D/git"
+git -C "$D/git" cat-file -e 'ef0ef9da5ce458479697fcce419c212f8d4854b0^{commit}' ||
+    git -C "$D/git" fetch -q https://github.com/1521572-lang/xgw.git refs/heads/test/xgw-hosted-ci-node24-20261130
+git -C "$D/git" bundle verify "$D/candidate.bundle"
+git -C "$D/git" fetch -q "$D/candidate.bundle" refs/heads/test/nfqueue-selective-route-journal-20261204
+SHA=$(git -C "$D/git" rev-parse FETCH_HEAD)
+test "$SHA" = fa44952f95bfc4e809891876f6d1526e7ea84fd4
+test "$(git -C "$D/git" rev-parse "$SHA^")" = 91c93e418e9506eeefe5c324ee5aafa2829184af
+git -C "$D/git" diff --exit-code eff172623763099b25565eb1affedb802134ffea "$SHA" \
+    -- src packaging third_party vpn_ui config.example.toml
+git -C "$D/git" archive "$SHA" | tar -xf - -C "$TREE"
+printf 'TASK=%s\nPIN=PASS\n' "$TASK"
+
+live_base=PASS
+for file in zapret2.py watch/zapret2_control.py desync/client.py watch/checks.py net/nft.py apply/applier.py; do
+    if ! cmp -s -- "$TREE/src/xgw/$file" "/opt/xgw/lib/xgw/$file"; then
+        printf 'LIVE_BASE_MISMATCH=%s\n' "$file"
+        live_base=UNVERIFIED
+    fi
+done
+printf 'LIVE_BASE=%s\n' "$live_base"
+(
+    cd "$TREE"
+    env PYTHONPATH=src:tests:. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+        timeout -k 5s 90 "${XGW_TEST_PYTHON:-/usr/bin/python3}" -B -P -m pytest \
+        -q -o addopts= -p no:cacheprovider tests/test_selective_https_latency.py tests/test_selective_tls_queue.py \
+        tests/test_selective_probe_watch.py tests/test_desync_monitor_queue.py tests/test_desync_route_evidence.py \
+        tests/test_daemon.py::test_zapret2_tick_uses_api_and_restores_vpn_after_worker_death
+)
+~~~
+
+Локальные контракты фазы A включают журнал без записей применения при подтверждённом чтении службы, отсутствие подтверждённого чтения и варианты `attributed`, `unattributed` и `ambiguous` на синтетических данных. Укажите результаты контрактов в отчёте.
+
+При расхождении рабочей базы, непрошедших контрактах или недоступной сессии выполните доступную часть A и запишите блокер.
+
+## B. Клиентские серии и проверка завершения реконсиляции
+
+1. Сохраните исходные настройки. Возьмите из [ТЗ рабочей пробы](https://github.com/1521572-lang/xgw/blob/187e9549e9a53c243e7cb89749f80279dcb9d7b5/docs/handoff/P1-NFQUEUE-SELECTIVE-LIVE-TLS-THINKCENTRE-2026-12-03.md) процедуру включения и возврата профиля через панель. Назначения — [YouTube Terms](https://www.youtube.com/t/terms) и [Google Video HTTPS](https://redirector.googlevideo.com/generate_204). С утверждённого источника один раз выберите по одному текущему разрешённому IPv4 для каждого имени. Храните адреса приватно и используйте одну пару во всех сериях. Во всех сериях сохраните тот же источник, клиент `curl`, разрешение имён, параметры TLS, настройки профиля и контроля. При отсутствии Linux-клиента с `curl` на согласованном источнике укажите `LATENCY=BLOCKED_SOURCE`.
+2. Снимите фоновое чтение и показания правила и ID ядра до и после каждой серии по [ТЗ сверки времени счётчиков](https://github.com/1521572-lang/xgw/blob/8c72ada839bf1982e8aff8b4566128a1395f2720/docs/handoff/P1-NFQUEUE-SELECTIVE-COUNTER-TIMING-THINKCENTRE-2026-12-03.md). A1 и A2 выполняются в свежем `off` с совпадением политики и подтверждённым отсутствием цепочки `zapret2_queue` и слушателя. В A2 дождитесь полного завершения штатного возврата настроек, затем проверьте панель, таблицу `nft -j list table inet xgw_guard` и `no_listener` по чтению ядра. При незавершённом возврате в пределах окна зафиксируйте пропуск A2 и закончите восстановление.
+3. Включите `hostfakesplit_md5` через штатную панель. Перед серией подтвердите свежий `active`, совпадение политики, очередь и успех штатной пробы. При недопуске укажите причину. Для подтверждённого активного пути нужны положительные дельты правила и ID ядра при сопоставимом фоне, неизменном владельце и непрерывности очереди. Если сразу после серии читается `pending route_reconcile`, сохраните этот снимок четвёртым и дождитесь штатного возврата в `active` во время чтения очереди. Помощник проверяет дополнительный снимок, отсутствие роста счётчиков после конца серии, совпадение идентичности и непрерывность до восстановления. Сверьте также журнал панели на отсутствие `fallback`. При недоступном подтверждении опубликуйте исход `END_STATE_UNCONFIRMED` и доступные дельты. При изменившихся счётчиках после серии сохраните `COUNTERS_CHANGED_AFTER_SERIES` и исходные границы дельт. В обоих случаях укажите `PATH_HOSTFAKESPLIT_MD5=UNCONFIRMED`.
+4. В A1 и A2 по 10 запросов страницы и 10 CDN, в активной серии 20 запросов на цель. Чередуйте цели каждые 7 с. Пределы `curl` 5 с, процесса 6 с. Сохраняйте журналы приватно. При таймауте укажите код и относительный интервал запроса. Для чтения ядра используйте режим 300 с с шагом 1 с. `CLIENT_TREE`, `OUT`, `PAGE_PEER` и `CDN_PEER` указывают на приватное дерево, каталог и утверждённые IPv4, как в фазе B.1.
+
+### Файлы снимков и клиентских серий
+
+Точное чтение сначала проверьте без sudo. Если таблицу ядра или счётчик nft можно прочитать только с повышением прав, подготовьте закрытую копию текущего кандидата и используйте способ запуска и очистки из [ТЗ чтения NFQUEUE](https://github.com/1521572-lang/xgw/blob/2db68578096b4f0ffbb0c00f25c6a0dac97f448f/docs/handoff/P1-NFQUEUE-SELECTIVE-QUEUE-READER-THINKCENTRE-2026-12-03.md). В таком случае вместо первой функции используйте вторую. `TOOLS` относится к закрытой root-копии текущего кандидата. Для каждого профиля укажите `XGW_SELECTED_QUEUE` из его свежего статуса. Для проверки отсутствия слушателя в A2 используйте номер очереди последнего активного профиля.
+
+~~~bash
+watch_profile() {
+    env PYTHONPATH="$TREE:$TREE/src" timeout -k 3s 305 /usr/bin/python3 -B -P \
+        -m docs.helpers.selective_probe_watch --queue "$XGW_SELECTED_QUEUE" "$@"
+}
+~~~
+
+~~~bash
+watch_profile() {
+    timeout -k 3s 305 sudo -n /usr/bin/python3 -I -B -c \
+        'import sys; sys.path[:0] = [sys.argv[1], sys.argv[1] + "/src"]; del sys.argv[1]; from docs.helpers.selective_probe_watch import main; main()' \
+        "$TOOLS" --queue "$XGW_SELECTED_QUEUE" "$@"
+}
+~~~
+
+В A2 чтение `watch_profile --queue-only --seconds 1` должно показать `no_listener` по успешным снимкам. Перед запуском подтвердите также исчезновение правила и свежий `off`. Для активного профиля четыре независимых снимка добавляются в `path.jsonl` нового приватного каталога. Отчёт по снимкам использует начало и конец из HTTPS-серии. Чтения очереди и данные клиента пишутся отдельно.
+
+~~~bash
+umask 077
+export PYTHONPATH="$CLIENT_TREE"
+collect_control() (
+    set -o noclobber
+    timeout -k 3s 145 /usr/bin/python3 -B -P -m docs.helpers.selective_https_latency \
+        collect --control-half --page-peer "$PAGE_PEER" --cdn-peer "$CDN_PEER" >"$OUT/$1.json"
+)
+
+collect_active() (
+    set -o noclobber
+    local label=$1 detail reader route_reader snapshots series journal_start journal_end
+    test "$label" = hostfakesplit_md5 || return 2
+    detail=$(mktemp -d -- "$D/profile-$label.XXXXXXXX") || return
+    snapshots="$detail/path.jsonl"
+    series="$OUT/$label.json"
+    if [[ -e "$series" ]]; then
+        printf '%s SERIES_ALREADY_EXISTS\n' "$label"
+        return 2
+    fi
+
+    watch_profile --once >>"$snapshots" || printf '%s BACKGROUND_BEFORE_MISSING\n' "$label"
+    sleep 3
+    watch_profile --once >>"$snapshots" || printf '%s BACKGROUND_AFTER_MISSING\n' "$label"
+    journal_start=$(date +%s)
+    watch_profile --queue-only --queue-interval-ms 1000 --seconds 300 \
+        >"$detail/queue.jsonl" 2>"$detail/queue.log" &
+    reader=$!
+    env PYTHONPATH="$TREE:$TREE/src" timeout -k 3s 305 /usr/bin/python3 -B -P \
+        -m docs.helpers.selective_route_status_watch --seconds 300 --write-fingerprints \
+        >"$detail/route.jsonl" 2>"$detail/route.log" &
+    route_reader=$!
+    sleep 2
+    watch_profile --once >>"$snapshots" || printf '%s SERIES_BEFORE_MISSING\n' "$label"
+    timeout -k 3s 290 /usr/bin/python3 -B -P -m docs.helpers.selective_https_latency \
+        collect --page-peer "$PAGE_PEER" --cdn-peer "$CDN_PEER" >"$series" ||
+        printf '%s SERIES_COLLECTION=INCOMPLETE\n' "$label"
+    if watch_profile --once >"$detail/after.json"; then
+        cat -- "$detail/after.json" >>"$snapshots"
+        if /usr/bin/python3 -c 'import json,sys; row=json.load(sys.stdin); sys.exit(not (row.get("state") == "pending" and row.get("reason") == "route_reconcile"))' <"$detail/after.json"; then
+            while kill -0 "$reader" 2>/dev/null; do
+                sleep 1
+                followup=$(watch_profile --once) || break
+                if printf '%s\n' "$followup" |
+                    /usr/bin/python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get("state") != "active")'; then
+                    printf '%s\n' "$followup" >>"$snapshots"
+                    break
+                fi
+            done
+        fi
+    else
+        printf '%s SERIES_AFTER_MISSING\n' "$label"
+    fi
+    wait "$reader" || printf '%s QUEUE_COLLECTION=INCOMPLETE\n' "$label"
+    wait "$route_reader" || printf '%s ROUTE_COLLECTION=INCOMPLETE\n' "$label"
+    env PYTHONPATH="$TREE:$TREE/src" /usr/bin/python3 -B -P -m docs.helpers.selective_tls_queue \
+        "$detail/route.jsonl" --route-observations --series "$series" ||
+        printf '%s ROUTE_READ_INCOMPLETE\n' "$label"
+    journal_end=$(($(date +%s) + 1))
+    if (ulimit -f 2048; timeout -k 2s 15 sudo -n /usr/bin/journalctl --quiet --no-pager \
+        --boot --since="@$journal_start" --until="@$journal_end" --lines=5000 --output=json \
+        --output-fields=MESSAGE,_BOOT_ID,_SYSTEMD_UNIT,_UID \
+        _SYSTEMD_UNIT=xgw.service _UID=0) \
+        >"$detail/writes.jsonl" 2>"$detail/writes.log"; then
+        env PYTHONPATH="$TREE:$TREE/src" /usr/bin/python3 -B -P \
+            -m docs.helpers.xray_config_writes --rule-observations "$detail/route.jsonl" --service-journal \
+            --boot-id "$(cat /proc/sys/kernel/random/boot_id)" <"$detail/writes.jsonl" ||
+            printf 'WRITE_ATTRIBUTION=INCONCLUSIVE\n'
+    else
+        printf 'WRITE_ATTRIBUTION=BLOCKED_READ\n'
+    fi
+    env PYTHONPATH="$TREE:$TREE/src" /usr/bin/python3 -B -P -m docs.helpers.selective_tls_queue \
+        "$snapshots" --profile-path --series "$series" --queue-journal "$detail/queue.jsonl" ||
+        printf '%s PROFILE_PATH=UNCONFIRMED\n' "$label"
+    env PYTHONPATH="$TREE:$TREE/src" /usr/bin/python3 -B -P -m docs.helpers.selective_tls_queue \
+        "$detail/queue.jsonl" --continuity --series "$series" ||
+        printf '%s QUEUE_CONTINUITY=UNCONFIRMED\n' "$label"
+)
+# В подтверждённом off
+collect_control off-before
+# Только после допуска профиля
+collect_active hostfakesplit_md5
+# После штатного возврата и проверки снятия защиты
+collect_control off-after
+# Контроль среды при наличии всех трёх файлов
+/usr/bin/python3 -B -P -m docs.helpers.selective_https_latency \
+    compare-window "$OUT"
+~~~
+
+В отчёте приведите результат проверки снимков и раздельные дельты фона и серии. `COUNTERS_OBSERVED` подтверждает сопоставимость снимков. Для `PATH_*=PASS` нужны положительные дельты правила и ID ядра в серии при сопоставимом фоне, сохранённый слушатель и активное состояние. При пропуске или смене идентичности используйте статус помощника и отмечайте путь как неподтверждённый. При отказе допуска укажите `BLOCKED_ADMISSION`.
+
+5. Для каждой серии опубликуйте попытки, успехи, ошибки, объёмы, p50/p95 и разбивку по фазам. В активной серии публикуйте исход наблюдателя клиентского правила и число снимков. Если получено `ROUTE_RULE_ABSENT_AT_SAMPLE`, укажите относительное время и оставьте `PATH_HOSTFAKESPLIT_MD5=UNCONFIRMED` для всей серии. `ROUTE_PRESENT_AT_SAMPLES` подтверждает только сделанные чтения; его учитывайте вместе с непрерывностью очереди и счётчиками. `ROUTE_READ_INCOMPLETE` укажите отдельно с причиной. При естественной реконсиляции сопоставьте момент отсутствия правила с границей серии. Режимы меняются только для контрольных серий и штатного возврата настроек. Опубликуйте временную границу четвёртого снимка, состояние, итог анализа и, если получен пятый снимок, задержку подтверждения и покрытие очередью. При `active` в четвёртом снимке отметьте `RECONCILE=NOT_OBSERVED`. При естественном возврате покажите отдельно сохранённые дельты серии и результат пятого снимка. Сравнение профилей в этом прогоне `NOT_RUN`. Если окно даёт полные данные и сопоставимые контроли, сравните `hostfakesplit_md5` с `off` по прежнему критерию.
+
+   Сбор читает ограниченную по времени выборку журнала службы. Укажите число `service_rows` и число `writes` между первым и последним чтениями конфигурации. `writes=0` при наличии `service_rows` означает отсутствие записей применения в этом интервале. Без доверенных записей службы в этом же интервале укажите `inconclusive/journal_coverage_unverified`. При лимите строк используйте `inconclusive/journal_limit`. Зафиксируйте ошибки чтения отдельно.
+
+   По каждому исчезновению и восстановлению правила опубликуйте границы наблюдения, а для `attributed` также относительное время записи, `source` и `method`. Метки помощника даны в миллисекундах от первого чтения наблюдателя. Метки `ROUTE_OBSERVATION` отсчитываются от начала HTTPS-серии. Совпадение требует, чтобы последняя запись между двумя чтениями однозначно совпала с отпечатком текущей конфигурации. Отдельно укажите `unattributed`, `ambiguous`, `no_rule_changes`, `inconclusive` с причиной или `BLOCKED_READ`. При недоступном чтении журнала сохраните остальные результаты. Привязка устанавливает источник совпавшей записи. Сбои TLS и их время оцениваются по клиентскому измерению. Наблюдайте штатные изменения конфигурации. Исходные журналы, отпечатки и идентификатор загрузки храните приватно.
+
+6. Верните режим, профиль, домены и прежние пробы при любом исходе. Проверьте свежую панель, штатный контрольный HTTPS и поля служб. Замеры относятся ко времени ответа клиента. Время обработки пакетов в ядре отдельно не измеряется.
+
+## Отчёт
+
+При любом исходе опубликуйте один Markdown `docs/reports/<UTC>_p1-nfqueue-selective-route-journal.md` в `docs/thinkcentre-updates`. Запишите ID, SHA ТЗ, кандидата `fa44952f95bfc4e809891876f6d1526e7ea84fd4`, родителя `91c93e418e9506eeefe5c324ee5aafa2829184af`, установленной базы `eff172623763099b25565eb1affedb802134ffea`, SHA-256 бандла и ОС. Приведите исходы `PIN`, `LIVE_BASE`, `CONTRACTS`, `WINDOW`, `PATH_OFF`, `PATH_HOSTFAKESPLIT_MD5`, `QUEUE_READER`, `QUEUE_CONTINUITY`, `ROUTE_OBSERVATION`, `WRITE_ATTRIBUTION`, `RECONCILE`, `LATENCY`, `COMPARE_PROFILES`, `PROFILE_RESTORE` и `HOST_FIELDS`. Публикуйте обезличенные метрики. Перед публикацией исключите адреса и префиксы интерфейсов, имена локальных интерфейсов, идентификаторы владельцев, ключи политик, сырые JSONL и параметры сессии.
