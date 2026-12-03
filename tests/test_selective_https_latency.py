@@ -1,6 +1,8 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from docs.helpers import selective_https_latency as latency
 
 PEERS = {"page": "192.0.2.1", "cdn": "192.0.2.2"}
@@ -57,8 +59,9 @@ def test_schedule_stops_instead_of_catching_up_after_long_request():
 
 
 def test_fetch_verifies_actual_peer_status_and_body(monkeypatch):
-    observations = iter(("200 57427 0.159 192.0.2.1", "200 57427 0.159 192.0.2.9",
-                         "204 12 0.040 192.0.2.1"))
+    observations = iter(("200\t57427\t0.159\t192.0.2.1\t.01\t.02\t.03",
+                         "200\t57427\t0.159\t192.0.2.9\t.01\t.02\t.03",
+                         "204\t12\t0.040\t192.0.2.1\t.01\t.02\t.03"))
 
     def run(argv, **kwargs):
         assert "--resolve" in argv and "--noproxy" in argv and kwargs["timeout"] == 6
@@ -73,13 +76,26 @@ def test_fetch_verifies_actual_peer_status_and_body(monkeypatch):
 def test_fetch_preserves_failure_codes_without_curl_output(monkeypatch):
     results = iter((
         SimpleNamespace(returncode=28, stdout="", stderr="private"),
-        SimpleNamespace(returncode=0, stdout="503 42 0.159 192.0.2.1"),
+        SimpleNamespace(returncode=0, stdout="503\t42\t0.159\t192.0.2.1\t.01\t.02\t.03"),
         SimpleNamespace(returncode=0, stdout="unexpected"),
     ))
     monkeypatch.setattr(latency.subprocess, "run", lambda *args, **kwargs: next(results))
-    assert latency.fetch("page", PEERS["page"]) == "curl_exit_28"
+    assert latency.fetch("page", PEERS["page"]) == "curl_exit_28_unknown"
     assert latency.fetch("page", PEERS["page"]) == "http_status_503"
     assert latency.fetch("page", PEERS["page"]) == "invalid_writeout"
+
+
+@pytest.mark.parametrize(("peer", "timing", "stage"), [
+    ("", "0\t0\t0", "connect"),
+    ("192.0.2.1", "0.1\t0\t0", "tls"),
+    ("192.0.2.1", "0.1\t0.2\t0", "first_byte"),
+    ("192.0.2.1", "0.1\t0.2\t0.3", "body"),
+    ("192.0.2.1", "0.3\t0.2\t0.1", "unknown"),
+])
+def test_fetch_preserves_stage_of_timeout(monkeypatch, peer, timing, stage):
+    row = SimpleNamespace(returncode=28, stdout=f"000\t0\t5\t{peer}\t{timing}")
+    monkeypatch.setattr(latency.subprocess, "run", lambda *args, **kwargs: row)
+    assert latency.fetch("page", PEERS["page"]) == f"curl_exit_28_{stage}"
 
 
 def run(times, size=57427, count=20):

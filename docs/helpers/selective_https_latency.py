@@ -24,6 +24,24 @@ MAX_BODY = 131_072
 CONTROL_REQUESTS_PER_TARGET = REQUESTS_PER_TARGET // 2
 
 
+def _timeout_stage(fields):
+    try:
+        connected, tls, first_byte = map(float, fields)
+    except ValueError:
+        return "unknown"
+    if not all(math.isfinite(value) for value in (connected, tls, first_byte)):
+        return "unknown"
+    if min(connected, tls, first_byte) < 0:
+        return "unknown"
+    if connected == 0:
+        return "connect" if tls == first_byte == 0 else "unknown"
+    if tls == 0:
+        return "tls" if first_byte == 0 else "unknown"
+    if first_byte == 0:
+        return "first_byte" if connected <= tls else "unknown"
+    return "body" if connected <= tls <= first_byte else "unknown"
+
+
 def fetch(target, peer):
     host, path, status = TARGETS[target]
     try:
@@ -31,7 +49,8 @@ def fetch(target, peer):
             ["curl", "-q", "--noproxy", "*", "--proto", "=https", "--silent", "--show-error",
              "--connect-timeout", "3", "--max-time", "5", "--max-filesize", str(MAX_BODY),
              "--resolve", f"{host}:443:{peer}", "--output", "/dev/null",
-             "--write-out", "%{http_code} %{size_download} %{time_total} %{remote_ip}",
+             "--write-out", "%{http_code}\t%{size_download}\t%{time_total}\t%{remote_ip}\t"
+             "%{time_connect}\t%{time_appconnect}\t%{time_starttransfer}",
              f"https://{host}{path}"],
             capture_output=True, text=True, timeout=REQUEST_TIMEOUT_S, check=False,
         )
@@ -39,10 +58,13 @@ def fetch(target, peer):
         return "process_timeout"
     except OSError:
         return "process_unavailable"
+    fields = result.stdout.rstrip("\r\n").split("\t")
+    if result.returncode == 28:
+        return f"curl_exit_28_{_timeout_stage(fields[-3:] if len(fields) == 7 else [])}"
     if result.returncode != 0:
         return f"curl_exit_{result.returncode}"
     try:
-        code, size, seconds, address = result.stdout.split()
+        code, size, seconds, address, _, _, _ = fields
         code, size, elapsed_ms = int(code), int(size), float(seconds) * 1000
     except ValueError:
         return "invalid_writeout"
