@@ -8,6 +8,7 @@ import math
 import subprocess
 import time
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 from docs.helpers.nfq_http_fixture import summarize
@@ -64,7 +65,7 @@ def fetch(target, peer):
     if result.returncode != 0:
         return f"curl_exit_{result.returncode}"
     try:
-        code, size, seconds, address, _, _, _ = fields
+        code, size, seconds, address, connected, tls, first_byte = fields
         code, size, elapsed_ms = int(code), int(size), float(seconds) * 1000
     except ValueError:
         return "invalid_writeout"
@@ -76,7 +77,18 @@ def fetch(target, peer):
         return f"http_status_{code}"
     if (target == "cdn" and size != 0) or (target == "page" and not 0 < size <= MAX_BODY):
         return "unexpected_body_size"
-    return elapsed_ms, size
+    try:
+        milestones = (0, float(connected), float(tls), float(first_byte), float(seconds))
+    except ValueError:
+        return elapsed_ms, size
+    if not 0 < milestones[1] <= milestones[2] <= milestones[3] <= milestones[4]:
+        return elapsed_ms, size
+    phases = dict(zip(
+        ("connect", "tls", "after_tls_to_first_byte", "body"),
+        (round((end - begin) * 1000, 3) for begin, end in pairwise(milestones)),
+        strict=True,
+    ))
+    return elapsed_ms, size, phases
 
 
 def collect(
@@ -125,8 +137,14 @@ def _metrics(samples):
     successful = [item for item in samples if isinstance(item, (list, tuple))]
     durations = [item[0] if isinstance(item, (list, tuple)) else None for item in samples]
     sizes = Counter(item[1] for item in successful)
+    phases = {}
+    for item in successful:
+        if len(item) == 3:
+            for name, duration in item[2].items():
+                phases.setdefault(name, []).append(duration)
     return {
         **summarize(durations, 0),
+        "phase_ms": {name: summarize(values, 0) for name, values in phases.items()},
         "error_counts": Counter(
             item if isinstance(item, str) else "unclassified"
             for item in samples if not isinstance(item, (list, tuple))

@@ -94,7 +94,9 @@ def test_fetch_verifies_actual_peer_status_and_body(monkeypatch):
         return SimpleNamespace(returncode=0, stdout=next(observations))
 
     monkeypatch.setattr(latency.subprocess, "run", run)
-    assert latency.fetch("page", PEERS["page"]) == (159, 57427)
+    assert latency.fetch("page", PEERS["page"]) == (159, 57427, {
+        "connect": 10, "tls": 10, "after_tls_to_first_byte": 10, "body": 129,
+    })
     assert latency.fetch("page", PEERS["page"]) == "peer_mismatch"
     assert latency.fetch("cdn", PEERS["page"]) == "unexpected_body_size"
 
@@ -161,3 +163,19 @@ def test_comparison_keeps_both_halves_of_off_control_and_counts_errors():
     assert result["groups"]["selective"]["page"]["error_counts"] == {"curl_exit_28": 1}
     assert "delta_ms" not in result
     assert latency.compare(run(10), run(14), off_after=after)["result"] == "PARTIAL"
+
+
+def test_comparison_summarizes_successful_phase_timings_without_using_failed_requests():
+    before = run(40, count=10)
+    after = run(80, count=10)
+    active = run(40)
+    before["samples"]["page"][0] = (40, 57427, {"tls": 15})
+    after["samples"]["page"][0] = (80, 57427, {"tls": 42})
+    active["samples"]["page"][0] = "curl_exit_28_tls"
+    result = latency.compare(before, active, off_after=after)
+    groups = result["groups"]
+    assert groups["off_before"]["page"]["phase_ms"]["tls"]["p50_ms"] == 15
+    assert groups["off_after"]["page"]["phase_ms"]["tls"]["p50_ms"] == 42
+    assert groups["off"]["page"]["phase_ms"]["tls"]["succeeded"] == 2
+    assert groups["selective"]["page"]["phase_ms"] == {}
+    assert "delta_ms" not in result
