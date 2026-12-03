@@ -1,6 +1,10 @@
-# Следующий шаг · сверка времени счётчиков NFQUEUE и API
+# Следующий шаг · измерение ожидания TLS в Selective
 
-DeepSeek Harness сопоставляет время образца API, прямую дельту ID ядра и счётчик правила для `hostfakesplit_md5` в отдельном согласованном окне. Для автозапуска нужна регистрация рецептуры контролируемого наблюдения на ThinkCentre. [ТЗ сверки счётчиков](./P1-NFQUEUE-SELECTIVE-COUNTER-TIMING-THINKCENTRE-2026-12-03.md)
+DeepSeek Harness принимает экспорт измерений TLS в изолированных проверках ThinkCentre. Диагностика рабочей пробы `seqovl` зависит от приёмки поставки и согласованного окна. Для автозапуска нужна регистрация группы тестов в рецептуре. [ТЗ измерений TLS](./P1-NFQUEUE-SELECTIVE-TLS-WAIT-THINKCENTRE-2026-12-03.md)
+
+Задание `P1-NFQUEUE-SELECTIVE-COUNTER-TIMING-THINKCENTRE-2026-12-03`. `2026-12-03T095500Z_p1-nfqueue-selective-counter-timing` для `5e11c733a13b788520c475d18fb8224d51c496ff` — `PIN`, `LIVE_BASE` (4 из 4) и `WINDOW` — `PASS`. `COUNTERS=COMPARABLE`, `API_SAMPLE=AFTER_WINDOW`, `PATH_B=PASS`: дельты правила, ядра и свежего API 147, 148 и 148, фон нулевой, владелец и поколение сохранены. Сразу после серии API ещё показывал старый образец. `PATH_A`, `COMPARE`, `DRAIN`, `LATENCY` — `NOT_RUN`. `PROFILE_RESTORE=PASS`, `HOST_FIELDS=MATCH`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/8c72ada839bf1982e8aff8b4566128a1395f2720/docs/reports/2026-12-03T095500Z_p1-nfqueue-selective-counter-timing.md)
+
+Локально сверены карточка, бандл, кандидат и родитель. На WSL прошли 245 тестов протокольных проб, контроллера, панели и клиента. Проверен синтаксис Bash. Коммит телеметрии `164e9a6d`.
 
 Задание `P1-NFQUEUE-SELECTIVE-PROBE-EVIDENCE-THINKCENTRE-2026-12-03`. `2026-12-03T093300Z_p1-nfqueue-selective-probe-evidence` для `5e11c733a13b788520c475d18fb8224d51c496ff` — `PIN`, `LIVE_BASE` (4 из 4), `CONTRACT` (1 из 1), `WINDOW`, `SELECTIVE_READY` и `EVIDENCE` — `PASS`. У `seqovl` таймаут TLS через 10,087 с после принятия CONNECT, CDN-проба пропущена, `PATH_A=SKIPPED`. У `hostfakesplit_md5` HTTPS подтверждён, дельты правила и `packet_ids` 160 и 0. Критерий пути открыт, исход отчёта `PATH_B=NO_HITS`. `COMPARE`, `DRAIN`, `LATENCY` — `NOT_RUN`. `PROFILE_RESTORE=PASS`, `HOST_FIELDS=MATCH`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0fe8a58bd7614d13a092d5f3834c5d661ecb2dce/docs/reports/2026-12-03T093300Z_p1-nfqueue-selective-probe-evidence.md)
 
