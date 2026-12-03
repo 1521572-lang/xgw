@@ -23,6 +23,7 @@ MEDIA_INTERVAL = 3
 MAX_PAIR_SECONDS = 10
 SOCKET_INTERVAL = 0.4
 QUEUE_INTERVAL = 0.05
+MAX_QUEUE_SECONDS = 120
 
 
 def nft_rows(kind, name):
@@ -291,7 +292,7 @@ def main():
     parser.add_argument("--marked-sockets", action="store_true",
                         help="sample marked sockets and owner PIDs independently of counters")
     parser.add_argument("--queue-only", action="store_true",
-                        help="read the kernel queue table at 50 ms intervals for up to 60 seconds")
+                        help="read the kernel queue table at 50 ms intervals for up to 120 seconds")
     args = parser.parse_args()
     if not 1 <= args.seconds <= 180:
         parser.error("seconds must be 1–180")
@@ -311,8 +312,8 @@ def main():
     if args.queue is None or not 1 <= args.queue <= 65535:
         parser.error("queue must be 1–65535 and seconds 1–180")
     if args.queue_only:
-        if args.socket_stats or args.media_pairs or args.seconds > 60:
-            parser.error("--queue-only requires 1–60 seconds and runs independently")
+        if args.socket_stats or args.media_pairs or args.seconds > MAX_QUEUE_SECONDS:
+            parser.error("--queue-only requires 1–120 seconds and runs independently")
         deadline = time.monotonic() + args.seconds
         while time.monotonic() < deadline:
             tick = time.monotonic()

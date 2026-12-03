@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from docs.helpers.selective_tls_queue import summarize, summarize_presence
+from docs.helpers.selective_tls_queue import summarize, summarize_presence, summarize_release
 
 
 def snapshot(at, count, **overrides):
@@ -76,3 +76,26 @@ def test_denial_and_successful_empty_reads_are_distinct():
     assert empty["result"] == "NO_LISTENER_SAMPLED"
     assert denied["counter_intervals"] == empty["counter_intervals"] == 0
     assert "packet_ids" not in denied and "packet_ids" not in empty
+
+
+def test_release_bounds_are_relative_to_marker_and_require_repeated_read():
+    rows = [rapid(9.95, "listener"), rapid(10, "listener"),
+            rapid(10.05, "no_listener"), rapid(10.10, "no_listener")]
+    assert summarize_release(rows, 9.75, 12, 10.02) == {
+        "release": "OBSERVED", "last_listener_ms": -19,
+        "first_empty_ms": 31, "confirmation_ms": 81,
+    }
+
+
+@pytest.mark.parametrize("middle", [
+    rapid(10.05, "denied"), rapid(10.05, "listener"), rapid(10.25, "no_listener"),
+])
+def test_release_does_not_infer_disappearance_across_error_or_gap(middle):
+    rows = [rapid(10, "listener"), middle, rapid(10.30, "no_listener")]
+    assert summarize_release(rows, 9.75, 12, 10.02) == {"release": "NOT_OBSERVED"}
+
+
+def test_release_ignores_absence_before_marker():
+    rows = [rapid(10, "listener"), rapid(10.05, "no_listener"),
+            rapid(10.10, "no_listener"), rapid(10.15, "no_listener")]
+    assert summarize_release(rows, 9.75, 12, 10.12) == {"release": "NOT_OBSERVED"}

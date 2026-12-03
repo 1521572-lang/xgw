@@ -125,16 +125,63 @@ def summarize_presence(rows, start, end):
     return result
 
 
+def summarize_release(rows, start, end, anchor):
+    """Bound the first repeatably observed listener removal after the probe."""
+    _validate_bounds(start, end)
+    if not number(anchor) or not start <= anchor < end:
+        raise ValueError("invalid_release_anchor")
+    last_listener = None
+    first_empty = None
+    latest = start
+    for row in rows:
+        left, right = row.get("queue_start_unix"), row.get("queue_end_unix")
+        if not (number(left) and number(right) and start <= left <= right <= end):
+            continue
+        if left < latest:
+            return {"release": "UNCOMPARABLE"}
+        latest = right
+        state = row.get("queue_read_state")
+        queue = row.get("queue")
+        peer = queue.get("peer") if isinstance(queue, dict) else None
+        if state == "listener" and type(peer) is int and peer > 0:
+            last_listener = right
+            first_empty = None
+        elif state == "no_listener" and last_listener is not None and left >= anchor:
+            if first_empty is not None and 0 < right - first_empty <= MAX_QUEUE_GAP_SECONDS:
+                return {
+                    "release": "OBSERVED", "last_listener_ms": round(
+                        (last_listener - anchor) * 1000),
+                    "first_empty_ms": round((first_empty - anchor) * 1000),
+                    "confirmation_ms": round((right - anchor) * 1000),
+                }
+            if not 0 <= right - last_listener <= MAX_QUEUE_GAP_SECONDS:
+                last_listener = None
+                first_empty = None
+                continue
+            first_empty = right
+        else:
+            last_listener = None
+            first_empty = None
+    return {"release": "NOT_OBSERVED"}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("journal", type=Path)
     parser.add_argument("--start", required=True, type=float)
     parser.add_argument("--end", required=True, type=float)
-    parser.add_argument("--presence", action="store_true")
+    parser.add_argument("--anchor", type=float)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--presence", action="store_true")
+    modes.add_argument("--release", action="store_true")
     args = parser.parse_args()
     try:
-        analyze = summarize_presence if args.presence else summarize
-        result = analyze(read_log(args.journal), args.start, args.end)
+        rows = read_log(args.journal)
+        if args.release:
+            result = summarize_release(rows, args.start, args.end, args.anchor)
+        else:
+            analyze = summarize_presence if args.presence else summarize
+            result = analyze(rows, args.start, args.end)
     except (OSError, ValueError, RecursionError):
         print('{"result": "INVALID_INPUT"}')
         return 2
