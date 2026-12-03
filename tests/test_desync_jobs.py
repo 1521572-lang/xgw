@@ -378,7 +378,13 @@ def test_persistent_probe_drops_credentials_and_import_checks_assets(job_store, 
 def test_monitor_whitelist_excludes_private_payload():
     row = client.observation({"servers": ["private-token"], "zapret2": {
         "probe_urls": ["private-token"], "job": {"original": "private-token"},
-        "evidence": {"transport_probes": {"cdn": {"ok": True, "url": "private-token"}}}}})
+        "evidence": {"transport_probes": {
+            "page": {"ok": False, "phase": "connect", "http": 0, "connect_http": 503},
+            "cdn": {"ok": True, "url": "private-token", "connect_http": "private-token"},
+        }}}})
+    assert row["probes"]["page"] == {
+        "ok": False, "phase": "connect", "http": 0, "connect_http": 503,
+    }
     assert row["probes"]["cdn"] == {"ok": True}
     assert "private-token" not in json.dumps(row)
 

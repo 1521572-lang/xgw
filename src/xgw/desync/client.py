@@ -115,10 +115,11 @@ def observation(state):
         **({"queue_loss_sample": queue_sample} if queue_sample is not None else {}),
         **({"strategy": strategy} if strategy is not None else {}),
         "probes": {name: {k: row[k] for k in ("ok", "phase", "kind", "elapsed_ms",
-                                             "http", "bytes", "started_at", "first_tls_timeout_ms",
-                                             "range_verified")
-                         if k in row and (k != "range_verified"
-                                          or (name == "cdn" and type(row[k]) is bool))}
+                                             "http", "connect_http", "bytes", "started_at",
+                                             "first_tls_timeout_ms", "range_verified")
+                         if k in row
+                         and (k != "connect_http" or (type(row[k]) is int and 0 <= row[k] <= 599))
+                         and (k != "range_verified" or (name == "cdn" and type(row[k]) is bool))}
                    for name, row in (evidence.get("transport_probes") or {}).items()
                    if name in ("page", "cdn") and isinstance(row, dict)},
         "vpn_probe_attempts": vpn_probe_attempts(evidence, now),
