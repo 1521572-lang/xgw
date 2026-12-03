@@ -172,6 +172,37 @@ def test_profile_path_keeps_series_counters_when_post_series_route_is_reconcilin
     assert summarize_profile_path(rows, 10, 283)["result"] == "COUNTERS_CHANGED_AFTER_SERIES"
 
 
+@pytest.mark.parametrize(("final_read", "expected"), [
+    ("listener", "COUNTERS_OBSERVED"),
+    ("no_listener", "END_STATE_UNCONFIRMED"),
+])
+def test_profile_path_cli_reads_followup_and_queue_files(
+    tmp_path, monkeypatch, capsys, final_read, expected
+):
+    profile, queue, series = (
+        tmp_path / name for name in ("path.jsonl", "queue.jsonl", "series.json")
+    )
+    rows = [
+        snapshot(t, n, state="active", outgoing={"handle": 3, "packets": n, "bytes": n * 100})
+        for t, n in [(5, 6), (8, 6), (9, 6), (284, 31), (289, 31)]
+    ]
+    rows[3].update(state="pending", reason="route_reconcile")
+    readings = [rapid(t, "listener", sequence=42) for t in range(9, 290)]
+    readings.append(rapid(290, final_read, sequence=42))
+    profile.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    queue.write_text("\n".join(map(json.dumps, readings)), encoding="utf-8")
+    series.write_text('{"started_unix": 10, "ended_unix": 283}', encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", [
+        "selective_tls_queue", str(profile), "--profile-path",
+        "--series", str(series), "--queue-journal", str(queue),
+    ])
+    assert main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["result"] == expected
+    assert result["series"]["packet_ids"] == 25
+    assert ("route_reconciled_ms" in result) == (expected == "COUNTERS_OBSERVED")
+
+
 def test_release_bounds_are_relative_to_marker_and_require_repeated_read():
     rows = [rapid(9.95, "listener"), rapid(10, "listener"),
             rapid(10.05, "no_listener"), rapid(10.10, "no_listener")]

@@ -1,4 +1,5 @@
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -189,3 +190,26 @@ def test_profile_comparison_names_both_modes_and_rejects_partial_or_mismatched_r
     assert latency.compare(seqovl, run(30, size=1), profiles=True)["result"] == "PARTIAL"
     hostfakesplit["samples"]["page"][0] = "curl_exit_28_tls"
     assert "delta_ms" not in latency.compare(seqovl, hostfakesplit, profiles=True)
+
+
+def test_compare_window_uses_standard_files_and_reports_incomplete_input(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(sys, "argv", ["selective_https_latency", "compare-window", str(tmp_path)])
+    for filename, values in (
+        ("off-before.json", run(40, count=10)),
+        ("hostfakesplit_md5.json", run(35)),
+        ("off-after.json", run(50, count=10)),
+    ):
+        (tmp_path / filename).write_text(json.dumps(values), encoding="utf-8")
+    assert latency.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["result"] == "COMPARABLE_CLIENT_TIMES"
+    assert result["delta_ms"]["page"]["p50_ms"] == -10
+
+    (tmp_path / "off-after.json").write_text("", encoding="utf-8")
+    assert latency.main() == 2
+    assert json.loads(capsys.readouterr().out) == {"result": "INVALID_SERIES"}
+    (tmp_path / "off-after.json").unlink()
+    assert latency.main() == 2
+    assert json.loads(capsys.readouterr().out) == {"result": "MISSING_SERIES"}

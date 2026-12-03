@@ -216,6 +216,8 @@ def main():
     comparison.add_argument("--off-after", type=Path)
     comparison.add_argument("--profiles", action="store_true",
                             help="compare seqovl (reference) and hostfakesplit_md5 (selected)")
+    window = commands.add_parser("compare-window", help="compare the three series in a window")
+    window.add_argument("directory", type=Path)
     args = parser.parse_args()
     if args.action == "collect":
         if not all(addr.is_global and not addr.is_multicast for addr in (
@@ -225,13 +227,33 @@ def main():
         count = CONTROL_REQUESTS_PER_TARGET if args.control_half else REQUESTS_PER_TARGET
         peers = {"page": str(args.page_peer), "cdn": str(args.cdn_peer)}
         print(json.dumps(collect(peers, count=count)))
+        return 0
+    if args.action == "compare-window":
+        paths = tuple(args.directory / name for name in (
+            "off-before.json", "hostfakesplit_md5.json", "off-after.json",
+        ))
+        profiles = False
     else:
-        reference, selected = (json.loads(path.read_text(encoding="utf-8"))
-                               for path in (args.reference, args.selected))
-        after = json.loads(args.off_after.read_text(encoding="utf-8")) if args.off_after else None
-        print(json.dumps(compare(reference, selected, off_after=after, profiles=args.profiles),
-                         sort_keys=True))
+        paths = (args.reference, args.selected, args.off_after)
+        profiles = args.profiles
+    try:
+        series = []
+        for path in paths:
+            data = json.loads(path.read_text(encoding="utf-8")) if path is not None else None
+            if path is not None and not isinstance(data, dict):
+                raise ValueError("invalid series")
+            series.append(data)
+        reference, selected, after = series
+        result = compare(reference, selected, off_after=after, profiles=profiles)
+    except FileNotFoundError:
+        print(json.dumps({"result": "MISSING_SERIES"}))
+        return 2
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, IndexError, AttributeError):
+        print(json.dumps({"result": "INVALID_SERIES"}))
+        return 2
+    print(json.dumps(result, sort_keys=True))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
