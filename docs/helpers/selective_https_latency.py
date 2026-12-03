@@ -17,7 +17,8 @@ TARGETS = {
     "cdn": ("redirector.googlevideo.com", "/generate_204", 204),
 }
 REQUESTS_PER_TARGET = 20
-INTERVAL_S = 0.75
+REQUEST_TIMEOUT_S = 6
+INTERVAL_S = REQUEST_TIMEOUT_S + 1
 MAX_START_LAG_S = 0.5
 MAX_BODY = 131_072
 
@@ -31,7 +32,7 @@ def fetch(target, peer):
              "--resolve", f"{host}:443:{peer}", "--output", "/dev/null",
              "--write-out", "%{http_code} %{size_download} %{time_total} %{remote_ip}",
              f"https://{host}{path}"],
-            capture_output=True, text=True, timeout=6, check=False,
+            capture_output=True, text=True, timeout=REQUEST_TIMEOUT_S, check=False,
         )
         code, size, seconds, address = result.stdout.split()
         size, elapsed_ms = int(size), float(seconds) * 1000
@@ -59,7 +60,12 @@ def collect(peers, *, request=fetch, clock=time.monotonic, sleep=time.sleep):
         if lag > MAX_START_LAG_S:
             break
         samples[target].append(request(target, peers[target]))
-    return {"peers": peers, "samples": samples, "max_start_lag_ms": round(max_lag_s * 1000)}
+    return {
+        "peers": peers,
+        "samples": samples,
+        "interval_s": INTERVAL_S,
+        "max_start_lag_ms": round(max_lag_s * 1000),
+    }
 
 
 def _metrics(samples):
@@ -81,7 +87,9 @@ def compare(reference, selected):
     }
     complete = all(group["succeeded"] == group["attempted"] == REQUESTS_PER_TARGET
                    for phase in groups.values() for group in phase.values())
-    matched = (reference["peers"] == selected["peers"]
+    intervals = {phase: run.get("interval_s", 0.75) for phase, run in phases.items()}
+    matched = (intervals["off"] == intervals["selective"]
+               and reference["peers"] == selected["peers"]
                and all(groups["off"][target]["size_counts"]
                        == groups["selective"][target]["size_counts"] for target in TARGETS))
     for phase in groups.values():
@@ -90,6 +98,7 @@ def compare(reference, selected):
     result = {
         "result": "COMPARABLE_CLIENT_TIMES" if complete and matched else "PARTIAL",
         "groups": groups,
+        "interval_s": intervals,
         "max_start_lag_ms": {phase: run["max_start_lag_ms"] for phase, run in phases.items()},
     }
     if complete and matched:

@@ -18,13 +18,22 @@ def test_schedule_uses_same_bounded_alternation_for_each_target():
         now += seconds
 
     def request(target, peer):
+        nonlocal now
         calls.append((now, target, peer))
-        return (70, 57427) if target == "page" else (35, 0)
+        if len(calls) == 3:
+            now += 6
+            return None
+        duration = 870.4 if target == "page" else 1757.1
+        now += duration / 1000
+        return duration, 57427 if target == "page" else 0
 
     result = latency.collect(PEERS, request=request, clock=clock, sleep=sleep)
     assert len(calls) == 40
-    assert calls[:2] == [(0.0, "page", PEERS["page"]), (0.75, "cdn", PEERS["cdn"])]
-    assert calls[-1] == (29.25, "cdn", PEERS["cdn"])
+    assert calls[:2] == [(0.0, "page", PEERS["page"]), (7.0, "cdn", PEERS["cdn"])]
+    assert calls[-1] == (273.0, "cdn", PEERS["cdn"])
+    assert len(result["samples"]["page"]) == len(result["samples"]["cdn"]) == 20
+    assert result["samples"]["page"][1] is None
+    assert result["interval_s"] == 7
     assert result["max_start_lag_ms"] == 0
 
 
@@ -33,7 +42,7 @@ def test_schedule_stops_instead_of_catching_up_after_long_request():
 
     def request(target, peer):
         nonlocal now
-        now += 1.3
+        now += 7.55
         return None
 
     result = latency.collect(PEERS, request=request, clock=lambda: now)
@@ -69,6 +78,7 @@ def test_comparison_requires_matching_body_counts_and_complete_series():
                                   "cdn": {"p50_ms": 0, "p95_ms": 0}}
     assert "192.0.2" not in json.dumps(result)
     assert latency.compare(run(10), run(14, 57428))["result"] == "PARTIAL"
+    assert latency.compare(run(10), {**run(14), "interval_s": 7})["result"] == "PARTIAL"
     active = run(14)
     active["samples"]["page"][0] = None
     assert "delta_ms" not in latency.compare(run(10), active)
