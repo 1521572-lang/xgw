@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from docs.helpers.selective_tls_queue import summarize
+from docs.helpers.selective_tls_queue import summarize, summarize_presence
 
 
 def snapshot(at, count, **overrides):
@@ -46,3 +46,33 @@ def test_timeout_release_or_slow_samples_leave_no_comparable_interval():
     assert summarize([snapshot(10, 4), snapshot(13, 7)], 10, 14) == {
         "result": "NOT_OBSERVED",
     }
+
+
+def rapid(at, state, *, peer=7, sequence=0):
+    return {
+        "queue_start_unix": at, "queue_end_unix": at + 0.001,
+        "queue_read_state": state,
+        "queue": {"peer": peer, "sequence": sequence, "kernel_drops": 0, "socket_drops": 0},
+    }
+
+
+def test_fast_kernel_reads_retain_short_listener_and_do_not_bridge_release():
+    rows = [rapid(9.99, "listener", sequence=80), rapid(10.01, "no_listener"),
+            rapid(10.06, "listener", sequence=1), rapid(10.11, "listener", sequence=4),
+            rapid(10.16, "no_listener"), rapid(10.21, "listener", peer=8, sequence=11)]
+    result = summarize_presence(rows, 10, 10.326)
+    assert result == {
+        "result": "LISTENER_OBSERVED", "samples": 5,
+        "states": {"no_listener": 2, "listener": 3}, "first_sample_ms": 10,
+        "last_sample_ms": 211, "counter_intervals": 1, "packet_ids": 3,
+        "kernel_drops": 0, "socket_drops": 0,
+    }
+
+
+def test_denial_and_successful_empty_reads_are_distinct():
+    denied = summarize_presence([rapid(10.05, "denied")], 10, 10.1)
+    empty = summarize_presence([rapid(10.05, "no_listener")], 10, 10.1)
+    assert denied["result"] == "READ_INCOMPLETE"
+    assert empty["result"] == "NO_LISTENER_SAMPLED"
+    assert denied["counter_intervals"] == empty["counter_intervals"] == 0
+    assert "packet_ids" not in denied and "packet_ids" not in empty

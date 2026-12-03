@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
 from docs.helpers.selective_media_evidence import number, read_log
 
 MAX_GAP_SECONDS = 2.5
+MAX_QUEUE_GAP_SECONDS = 0.2
+READ_STATES = ("listener", "no_listener", "denied", "missing_file", "unavailable", "invalid_row")
 
 
 def _snapshot(row, start, end):
@@ -35,9 +38,13 @@ def _snapshot(row, start, end):
     return left, right, identity, counters
 
 
-def summarize(rows, start, end):
+def _validate_bounds(start, end):
     if not (number(start) and number(end) and 0 < end - start <= 60):
         raise ValueError("invalid_probe_interval")
+
+
+def summarize(rows, start, end):
+    _validate_bounds(start, end)
     snapshots = [_snapshot(row, start, end) for row in rows]
     observed = [row for row in snapshots if row is not None]
     for before, after in pairwise(observed):
@@ -67,14 +74,67 @@ def summarize(rows, start, end):
     }
 
 
+def summarize_presence(rows, start, end):
+    _validate_bounds(start, end)
+    samples = []
+    for row in rows:
+        left, right = row.get("queue_start_unix"), row.get("queue_end_unix")
+        if not (number(left) and number(right) and start <= left <= right <= end):
+            continue
+        state = row.get("queue_read_state")
+        state = state if state in READ_STATES else "invalid_row"
+        queue = row.get("queue") if state == "listener" else None
+        fields = ("peer", "sequence", "kernel_drops", "socket_drops")
+        values = tuple(queue.get(key) for key in fields) if isinstance(queue, dict) else ()
+        if state == "listener" and (
+            not values or not all(type(value) is int and value >= 0 for value in values)
+            or values[0] == 0
+        ):
+            state, values = "invalid_row", ()
+        samples.append((left, right, state, values))
+
+    states = Counter(row[2] for row in samples)
+    outcome = "NOT_OBSERVED"
+    if states["listener"]:
+        outcome = "LISTENER_OBSERVED"
+    elif states["no_listener"] and states["no_listener"] == len(samples):
+        outcome = "NO_LISTENER_SAMPLED"
+    elif states:
+        outcome = "READ_INCOMPLETE"
+    result = {"result": outcome, "samples": len(samples), "states": dict(states)}
+    if not samples:
+        return result
+    result["first_sample_ms"] = round((samples[0][0] - start) * 1000)
+    result["last_sample_ms"] = round((samples[-1][1] - start) * 1000)
+    if any(before[1] > after[0] or before[1] >= after[1] for before, after in pairwise(samples)):
+        return {"result": "UNCOMPARABLE", "samples": len(samples), "states": dict(states)}
+
+    deltas = []
+    for before, after in pairwise(samples):
+        old, new = before[3], after[3]
+        if (not old or not new or old[0] != new[0]
+                or after[1] - before[1] > MAX_QUEUE_GAP_SECONDS):
+            continue
+        change = tuple(last - first for first, last in zip(old[1:], new[1:], strict=True))
+        if min(change) >= 0:
+            deltas.append(change)
+    result["counter_intervals"] = len(deltas)
+    if deltas:
+        totals = map(sum, zip(*deltas, strict=True))
+        result.update(zip(("packet_ids", "kernel_drops", "socket_drops"), totals, strict=True))
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("journal", type=Path)
     parser.add_argument("--start", required=True, type=float)
     parser.add_argument("--end", required=True, type=float)
+    parser.add_argument("--presence", action="store_true")
     args = parser.parse_args()
     try:
-        result = summarize(read_log(args.journal), args.start, args.end)
+        analyze = summarize_presence if args.presence else summarize
+        result = analyze(read_log(args.journal), args.start, args.end)
     except (OSError, ValueError, RecursionError):
         print('{"result": "INVALID_INPUT"}')
         return 2

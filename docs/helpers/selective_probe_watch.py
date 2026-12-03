@@ -22,6 +22,7 @@ MAX_SOCKETS = 32
 MEDIA_INTERVAL = 3
 MAX_PAIR_SECONDS = 10
 SOCKET_INTERVAL = 0.4
+QUEUE_INTERVAL = 0.05
 
 
 def nft_rows(kind, name):
@@ -71,23 +72,35 @@ def outgoing_counter(queue):
     return None
 
 
-def queue_state(queue):
+def queue_reading(queue):
     try:
         rows = worker.QUEUE_STATE.read_text().splitlines()
+    except PermissionError:
+        return "denied", None
+    except FileNotFoundError:
+        return "missing_file", None
     except OSError:
-        return None
-    for row in rows:
-        fields = row.split()
-        if len(fields) < 8 or fields[0] != str(queue):
-            continue
-        try:
-            return dict(zip(
-                ("peer", "backlog", "kernel_drops", "socket_drops", "sequence"),
-                (int(fields[index]) for index in (1, 2, 5, 6, 7)), strict=True,
-            ))
-        except ValueError:
-            return None
-    return None
+        return "unavailable", None
+    matches = [
+        fields for fields in map(str.split, rows) if fields and fields[0] == str(queue)
+    ]
+    if not matches:
+        return "no_listener", None
+    if len(matches) != 1 or len(matches[0]) < 8:
+        return "invalid_row", None
+    fields = matches[0]
+    try:
+        values = tuple(int(fields[index]) for index in (1, 2, 5, 6, 7))
+    except ValueError:
+        return "invalid_row", None
+    if values[0] <= 0 or any(not 0 <= value <= worker.COUNTER_MAX for value in values[1:]):
+        return "invalid_row", None
+    keys = ("peer", "backlog", "kernel_drops", "socket_drops", "sequence")
+    return "listener", dict(zip(keys, values, strict=True))
+
+
+def queue_state(queue):
+    return queue_reading(queue)[1]
 
 
 def worker_invocation():
@@ -174,7 +187,8 @@ def sample(paths, queue, *, sockets=False):
     revision = view.get("zapret2_policy_key")
     invocation = worker_invocation()
     queue_start = time.time()
-    live, outgoing, queued = gate(), outgoing_counter(queue), queue_state(queue)
+    live, outgoing = gate(), outgoing_counter(queue)
+    queue_read_state, queued = queue_reading(queue)
     result = {
         "sample_at": started,
         "status_at": view.get("updated"),
@@ -187,6 +201,7 @@ def sample(paths, queue, *, sockets=False):
         "gate": live,
         "outgoing": outgoing,
         "queue": queued,
+        "queue_read_state": queue_read_state,
         "queue_start_unix": queue_start,
         "queue_end_unix": time.time(),
     }
@@ -275,11 +290,13 @@ def main():
                         help="sample Xray counters with the queue and compare adjacent readings")
     parser.add_argument("--marked-sockets", action="store_true",
                         help="sample marked sockets and owner PIDs independently of counters")
+    parser.add_argument("--queue-only", action="store_true",
+                        help="read the kernel queue table at 50 ms intervals for up to 60 seconds")
     args = parser.parse_args()
     if not 1 <= args.seconds <= 180:
         parser.error("seconds must be 1–180")
     if args.marked_sockets:
-        if args.queue is not None or args.socket_stats or args.media_pairs:
+        if args.queue is not None or args.socket_stats or args.media_pairs or args.queue_only:
             parser.error("--marked-sockets is a standalone collection mode")
         deadline = time.monotonic() + args.seconds
         while time.monotonic() < deadline:
@@ -293,6 +310,18 @@ def main():
         return
     if args.queue is None or not 1 <= args.queue <= 65535:
         parser.error("queue must be 1–65535 and seconds 1–180")
+    if args.queue_only:
+        if args.socket_stats or args.media_pairs or args.seconds > 60:
+            parser.error("--queue-only requires 1–60 seconds and runs independently")
+        deadline = time.monotonic() + args.seconds
+        while time.monotonic() < deadline:
+            tick = time.monotonic()
+            started = time.time()
+            state, queue = queue_reading(args.queue)
+            print(json.dumps({"queue_start_unix": started, "queue_end_unix": time.time(),
+                              "queue_read_state": state, "queue": queue}), flush=True)
+            time.sleep(max(0, min(deadline, tick + QUEUE_INTERVAL) - time.monotonic()))
+        return
     paths = Paths.from_env()
     deadline = time.monotonic() + args.seconds
     previous = None

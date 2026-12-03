@@ -9,6 +9,29 @@ from docs.helpers import selective_wan_control as wan_control
 from xgw.net import cmd
 
 
+def test_queue_reading_reports_absence_and_bad_rows_separately(tmp_path, monkeypatch):
+    path = tmp_path / "nfnetlink_queue"
+    monkeypatch.setattr(watch.worker, "QUEUE_STATE", path)
+    assert watch.queue_reading(200) == ("missing_file", None)
+    path.write_text("201 55 0 2 65535 0 0 3 1\n")
+    assert watch.queue_reading(200) == ("no_listener", None)
+    path.write_text("200 55 1 2 65535 0 2 3 1\n")
+    state, queue = watch.queue_reading(200)
+    assert state == "listener"
+    assert queue == {"peer": 55, "backlog": 1, "kernel_drops": 0, "socket_drops": 2, "sequence": 3}
+    assert watch.queue_state(200) == queue
+    path.write_text("200 55 0 2 65535 0 0 bad 1\n")
+    assert watch.queue_reading(200) == ("invalid_row", None)
+
+
+def test_queue_read_denial_is_not_no_listener(monkeypatch):
+    def denied(*_args):
+        raise PermissionError("private path")
+
+    monkeypatch.setattr(type(watch.worker.QUEUE_STATE), "read_text", denied)
+    assert watch.queue_reading(200) == ("denied", None)
+
+
 def test_socket_stats_distinguishes_received_data_from_missing_tcp_info(monkeypatch):
     text = (
         "ESTAB 0 517 192.0.2.1:43120 198.51.100.2:443 uid:150 ino:99 sk:abc "
