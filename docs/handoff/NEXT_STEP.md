@@ -1,6 +1,10 @@
-# Следующий шаг · поставка телеметрии TLS для Selective
+# Следующий шаг · рабочая проба TLS в Selective
 
-DeepSeek Harness готовит и проверяет поставку измерений TLS на ThinkCentre. Установка трёх файлов телеметрии требует согласованного окна. Рабочая диагностика `seqovl` остаётся отдельной фазой после приёмки поставки. Для автозапуска нужна регистрация отдельной рецептуры на ThinkCentre. [ТЗ поставки телеметрии](./P1-NFQUEUE-SELECTIVE-TLS-ROLLOUT-THINKCENTRE-2026-12-03.md)
+DeepSeek Harness проверяет рабочие измерения TLS для `seqovl` и контрольного `hostfakesplit_md5` на ThinkCentre. В ТЗ указаны обе HTTPS-пробы. Для смены профиля и проб нужно отдельное согласованное окно с владельцем. Для автозапуска нужна регистрация рецептуры контролируемого наблюдения на ThinkCentre. [ТЗ рабочей пробы](./P1-NFQUEUE-SELECTIVE-LIVE-TLS-THINKCENTRE-2026-12-03.md)
+
+Задание `P1-NFQUEUE-SELECTIVE-TLS-ROLLOUT-THINKCENTRE-2026-12-03`. `2026-12-03T103200Z_p1-nfqueue-selective-tls-rollout` для `eff172623763099b25565eb1affedb802134ffea` — `PIN`, `BUILD`, `PAYLOAD`, `CONTRACTS` (46 из 46), `PRIVATE_SWITCH`, `PREP`, `WINDOW` и `APPLY` прошли. На рабочем шлюзе совпали все 628 путей, ядра, настройки и слот `green`. Переход изменил три файла телеметрии. Контрольный HTTPS до и после вернул 200 и 57 620 байт. `HOST_FIELDS=DIFFER`: плановый перезапуск `xgw.service` и различие полей снимка. `ROLLBACK=NOT_RUN`, `LIVE_SEQOVL=NOT_RUN`, парные замеры не выполнялись. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d7a4ea4aa51723edf93d4c6571419372f8bbe4b9/docs/reports/2026-12-03T103200Z_p1-nfqueue-selective-tls-rollout.md)
+
+Локально сверены закреплённые версии отчёта, ТЗ, бандла, кандидата и родителя. Отбор одной свежей пробы по версии политики и времени проверен на WSL, прошли пять целевых тестов. Ruff и синтаксис Bash прошли. Коммит помощника `f2d8ac45`.
 
 Задание `P1-NFQUEUE-SELECTIVE-TLS-WAIT-THINKCENTRE-2026-12-03`. `2026-12-03T100500Z_p1-nfqueue-selective-tls-wait` для `8b3a39a669537737d0625a9c0d2171070e2890d6` — `PIN=PASS`, `TLS_SOCKET=PASS` (8 из 8), `TLS_EXPORT=PASS` (4 из 4), `HOST_FIELDS=MATCH`. Изолированные проверки подтвердили таймаут TLS после CONNECT и обезличенный экспорт измерений. `LIVE_SEQOVL=NOT_RUN`, рабочая пара профилей не проверялась. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/79f01bd2586c08ca70076ca87b0e099ac1746ad4/docs/reports/2026-12-03T100500Z_p1-nfqueue-selective-tls-wait.md)
 
