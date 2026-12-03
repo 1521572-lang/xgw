@@ -1,4 +1,4 @@
-"""Collect and compare two bounded HTTPS schedules from the same probe client."""
+"""Collect and compare bounded HTTPS schedules from the same probe client."""
 from __future__ import annotations
 
 import argparse
@@ -21,6 +21,7 @@ REQUEST_TIMEOUT_S = 6
 INTERVAL_S = REQUEST_TIMEOUT_S + 1
 MAX_START_LAG_S = 0.5
 MAX_BODY = 131_072
+CONTROL_REQUESTS_PER_TARGET = REQUESTS_PER_TARGET // 2
 
 
 def fetch(target, peer):
@@ -34,23 +35,35 @@ def fetch(target, peer):
              f"https://{host}{path}"],
             capture_output=True, text=True, timeout=REQUEST_TIMEOUT_S, check=False,
         )
+    except subprocess.TimeoutExpired:
+        return "process_timeout"
+    except OSError:
+        return "process_unavailable"
+    if result.returncode != 0:
+        return f"curl_exit_{result.returncode}"
+    try:
         code, size, seconds, address = result.stdout.split()
-        size, elapsed_ms = int(size), float(seconds) * 1000
-        if (result.returncode != 0 or int(code) != status or address != peer
-                or not math.isfinite(elapsed_ms) or not 0 <= elapsed_ms <= 6000):
-            return None
-        if (target == "cdn" and size != 0) or (target == "page" and not 0 < size <= MAX_BODY):
-            return None
-        return elapsed_ms, size
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
+        code, size, elapsed_ms = int(code), int(size), float(seconds) * 1000
+    except ValueError:
+        return "invalid_writeout"
+    if address != peer:
+        return "peer_mismatch"
+    if not 100 <= code <= 599 or not math.isfinite(elapsed_ms) or not 0 <= elapsed_ms <= 6000:
+        return "invalid_writeout"
+    if code != status:
+        return f"http_status_{code}"
+    if (target == "cdn" and size != 0) or (target == "page" and not 0 < size <= MAX_BODY):
+        return "unexpected_body_size"
+    return elapsed_ms, size
 
 
-def collect(peers, *, request=fetch, clock=time.monotonic, sleep=time.sleep):
+def collect(
+    peers, *, count=REQUESTS_PER_TARGET, request=fetch, clock=time.monotonic, sleep=time.sleep
+):
     samples = {target: [] for target in TARGETS}
     started = clock()
     max_lag_s = 0.0
-    for index, target in enumerate(tuple(TARGETS) * REQUESTS_PER_TARGET):
+    for index, target in enumerate(tuple(TARGETS) * count):
         due = started + index * INTERVAL_S
         remaining = due - clock()
         if remaining > 0:
@@ -69,27 +82,43 @@ def collect(peers, *, request=fetch, clock=time.monotonic, sleep=time.sleep):
 
 
 def _metrics(samples):
-    durations = [item[0] if item is not None else None for item in samples]
-    sizes = Counter(item[1] for item in samples if item is not None)
+    successful = [item for item in samples if isinstance(item, (list, tuple))]
+    durations = [item[0] if isinstance(item, (list, tuple)) else None for item in samples]
+    sizes = Counter(item[1] for item in successful)
     return {
         **summarize(durations, 0),
+        "error_counts": Counter(
+            item if isinstance(item, str) else "unclassified"
+            for item in samples if not isinstance(item, (list, tuple))
+        ),
         "received_bytes": sum(size * count for size, count in sizes.items()),
         "response_sizes": sorted(sizes),
         "size_counts": sizes,
     }
 
 
-def compare(reference, selected):
+def compare(reference, selected, *, off_after=None):
     phases = {"off": reference, "selective": selected}
+    expected = {"off": REQUESTS_PER_TARGET, "selective": REQUESTS_PER_TARGET}
+    if off_after is not None:
+        phases = {"off_before": reference, "selective": selected, "off_after": off_after}
+        expected["off_before"] = expected["off_after"] = CONTROL_REQUESTS_PER_TARGET
     groups = {
         phase: {target: _metrics(run["samples"][target]) for target in TARGETS}
         for phase, run in phases.items()
     }
-    complete = all(group["succeeded"] == group["attempted"] == REQUESTS_PER_TARGET
-                   for phase in groups.values() for group in phase.values())
+    complete = all(
+        group["succeeded"] == group["attempted"] == expected[phase]
+        for phase, targets in groups.items() for group in targets.values()
+    )
+    if off_after is not None:
+        groups["off"] = {
+            target: _metrics(reference["samples"][target] + off_after["samples"][target])
+            for target in TARGETS
+        }
     intervals = {phase: run.get("interval_s", 0.75) for phase, run in phases.items()}
-    matched = (intervals["off"] == intervals["selective"]
-               and reference["peers"] == selected["peers"]
+    matched = (len(set(intervals.values())) == 1
+               and all(reference["peers"] == run["peers"] for run in phases.values())
                and all(groups["off"][target]["size_counts"]
                        == groups["selective"][target]["size_counts"] for target in TARGETS))
     for phase in groups.values():
@@ -118,20 +147,25 @@ def main():
     sample = commands.add_parser("collect")
     sample.add_argument("--page-peer", type=ipaddress.IPv4Address, required=True)
     sample.add_argument("--cdn-peer", type=ipaddress.IPv4Address, required=True)
+    sample.add_argument("--control-half", action="store_true")
     summary = commands.add_parser("compare")
     summary.add_argument("reference", type=Path)
     summary.add_argument("selected", type=Path)
+    summary.add_argument("--off-after", type=Path)
     args = parser.parse_args()
     if args.action == "collect":
         if not all(addr.is_global and not addr.is_multicast for addr in (
             args.page_peer, args.cdn_peer,
         )):
             parser.error("public IPv4 peers are required")
-        print(json.dumps(collect({"page": str(args.page_peer), "cdn": str(args.cdn_peer)})))
+        count = CONTROL_REQUESTS_PER_TARGET if args.control_half else REQUESTS_PER_TARGET
+        peers = {"page": str(args.page_peer), "cdn": str(args.cdn_peer)}
+        print(json.dumps(collect(peers, count=count)))
     else:
         off, active = (json.loads(path.read_text(encoding="utf-8"))
                        for path in (args.reference, args.selected))
-        print(json.dumps(compare(off, active), sort_keys=True))
+        after = json.loads(args.off_after.read_text(encoding="utf-8")) if args.off_after else None
+        print(json.dumps(compare(off, active, off_after=after), sort_keys=True))
 
 
 if __name__ == "__main__":

@@ -36,6 +36,12 @@ def test_schedule_uses_same_bounded_alternation_for_each_target():
     assert result["interval_s"] == 7
     assert result["max_start_lag_ms"] == 0
 
+    now = 0.0
+    calls.clear()
+    result = latency.collect(PEERS, count=10, request=request, clock=clock, sleep=sleep)
+    assert len(result["samples"]["page"]) == len(result["samples"]["cdn"]) == 10
+    assert calls[-1] == (133.0, "cdn", PEERS["cdn"])
+
 
 def test_schedule_stops_instead_of_catching_up_after_long_request():
     now = 0.0
@@ -60,13 +66,26 @@ def test_fetch_verifies_actual_peer_status_and_body(monkeypatch):
 
     monkeypatch.setattr(latency.subprocess, "run", run)
     assert latency.fetch("page", PEERS["page"]) == (159, 57427)
-    assert latency.fetch("page", PEERS["page"]) is None
-    assert latency.fetch("cdn", PEERS["page"]) is None
+    assert latency.fetch("page", PEERS["page"]) == "peer_mismatch"
+    assert latency.fetch("cdn", PEERS["page"]) == "unexpected_body_size"
 
 
-def run(times, size=57427):
+def test_fetch_preserves_failure_codes_without_curl_output(monkeypatch):
+    results = iter((
+        SimpleNamespace(returncode=28, stdout="", stderr="private"),
+        SimpleNamespace(returncode=0, stdout="503 42 0.159 192.0.2.1"),
+        SimpleNamespace(returncode=0, stdout="unexpected"),
+    ))
+    monkeypatch.setattr(latency.subprocess, "run", lambda *args, **kwargs: next(results))
+    assert latency.fetch("page", PEERS["page"]) == "curl_exit_28"
+    assert latency.fetch("page", PEERS["page"]) == "http_status_503"
+    assert latency.fetch("page", PEERS["page"]) == "invalid_writeout"
+
+
+def run(times, size=57427, count=20):
     return {
-        "peers": PEERS, "samples": {"page": [(times, size)] * 20, "cdn": [(7, 0)] * 20},
+        "peers": PEERS,
+        "samples": {"page": [(times, size)] * count, "cdn": [(7, 0)] * count},
         "max_start_lag_ms": 10,
     }
 
@@ -82,3 +101,21 @@ def test_comparison_requires_matching_body_counts_and_complete_series():
     active = run(14)
     active["samples"]["page"][0] = None
     assert "delta_ms" not in latency.compare(run(10), active)
+
+
+def test_comparison_keeps_both_halves_of_off_control_and_counts_errors():
+    before, after = run(10, count=10), run(30, count=10)
+    active = run(14)
+    result = latency.compare(before, active, off_after=after)
+    assert result["result"] == "COMPARABLE_CLIENT_TIMES"
+    assert result["groups"]["off_before"]["page"]["p50_ms"] == 10
+    assert result["groups"]["off_after"]["page"]["p50_ms"] == 30
+    assert result["groups"]["off"]["page"]["attempted"] == 20
+    assert result["delta_ms"]["page"]["p50_ms"] == -6
+
+    active["samples"]["page"][0] = "curl_exit_28"
+    result = latency.compare(before, active, off_after=after)
+    assert result["result"] == "PARTIAL"
+    assert result["groups"]["selective"]["page"]["error_counts"] == {"curl_exit_28": 1}
+    assert "delta_ms" not in result
+    assert latency.compare(run(10), run(14), off_after=after)["result"] == "PARTIAL"
