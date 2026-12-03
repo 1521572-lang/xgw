@@ -179,3 +179,13 @@ def test_comparison_summarizes_successful_phase_timings_without_using_failed_req
     assert groups["off"]["page"]["phase_ms"]["tls"]["succeeded"] == 2
     assert groups["selective"]["page"]["phase_ms"] == {}
     assert "delta_ms" not in result
+
+
+def test_profile_comparison_names_both_modes_and_rejects_partial_or_mismatched_results():
+    seqovl, hostfakesplit = run(40), run(30)
+    result = latency.compare(seqovl, hostfakesplit, profiles=True)
+    assert set(result["groups"]) == {"seqovl", "hostfakesplit_md5"}
+    assert result["delta_ms"]["page"] == {"p50_ms": -10, "p95_ms": -10}
+    assert latency.compare(seqovl, run(30, size=1), profiles=True)["result"] == "PARTIAL"
+    hostfakesplit["samples"]["page"][0] = "curl_exit_28_tls"
+    assert "delta_ms" not in latency.compare(seqovl, hostfakesplit, profiles=True)

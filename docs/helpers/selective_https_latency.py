@@ -155,9 +155,12 @@ def _metrics(samples):
     }
 
 
-def compare(reference, selected, *, off_after=None):
-    phases = {"off": reference, "selective": selected}
-    expected = {"off": REQUESTS_PER_TARGET, "selective": REQUESTS_PER_TARGET}
+def compare(reference, selected, *, off_after=None, profiles=False):
+    if profiles and off_after is not None:
+        raise ValueError("profile comparison cannot combine off control series")
+    baseline, candidate = ("seqovl", "hostfakesplit_md5") if profiles else ("off", "selective")
+    phases = {baseline: reference, candidate: selected}
+    expected = dict.fromkeys(phases, REQUESTS_PER_TARGET)
     if off_after is not None:
         phases = {"off_before": reference, "selective": selected, "off_after": off_after}
         expected["off_before"] = expected["off_after"] = CONTROL_REQUESTS_PER_TARGET
@@ -177,8 +180,8 @@ def compare(reference, selected, *, off_after=None):
     intervals = {phase: run.get("interval_s", 0.75) for phase, run in phases.items()}
     matched = (len(set(intervals.values())) == 1
                and all(reference["peers"] == run["peers"] for run in phases.values())
-               and all(groups["off"][target]["size_counts"]
-                       == groups["selective"][target]["size_counts"] for target in TARGETS))
+               and all(groups[baseline][target]["size_counts"]
+                       == groups[candidate][target]["size_counts"] for target in TARGETS))
     for phase in groups.values():
         for group in phase.values():
             del group["size_counts"]
@@ -191,7 +194,7 @@ def compare(reference, selected, *, off_after=None):
     if complete and matched:
         result["delta_ms"] = {
             target: {
-                key: round(groups["selective"][target][key] - groups["off"][target][key], 3)
+                key: round(groups[candidate][target][key] - groups[baseline][target][key], 3)
                 for key in ("p50_ms", "p95_ms")
             }
             for target in TARGETS
@@ -209,7 +212,10 @@ def main():
     summary = commands.add_parser("compare")
     summary.add_argument("reference", type=Path)
     summary.add_argument("selected", type=Path)
-    summary.add_argument("--off-after", type=Path)
+    comparison = summary.add_mutually_exclusive_group()
+    comparison.add_argument("--off-after", type=Path)
+    comparison.add_argument("--profiles", action="store_true",
+                            help="compare seqovl (reference) and hostfakesplit_md5 (selected)")
     args = parser.parse_args()
     if args.action == "collect":
         if not all(addr.is_global and not addr.is_multicast for addr in (
@@ -220,10 +226,11 @@ def main():
         peers = {"page": str(args.page_peer), "cdn": str(args.cdn_peer)}
         print(json.dumps(collect(peers, count=count)))
     else:
-        off, active = (json.loads(path.read_text(encoding="utf-8"))
-                       for path in (args.reference, args.selected))
+        reference, selected = (json.loads(path.read_text(encoding="utf-8"))
+                               for path in (args.reference, args.selected))
         after = json.loads(args.off_after.read_text(encoding="utf-8")) if args.off_after else None
-        print(json.dumps(compare(off, active, off_after=after), sort_keys=True))
+        print(json.dumps(compare(reference, selected, off_after=after, profiles=args.profiles),
+                         sort_keys=True))
 
 
 if __name__ == "__main__":
