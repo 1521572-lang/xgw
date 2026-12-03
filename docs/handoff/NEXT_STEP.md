@@ -1,6 +1,10 @@
-# Следующий шаг · парные рабочие замеры NFQUEUE
+# Следующий шаг · HTTP через NFQUEUE в изоляции
 
-DeepSeek Harness выполняет парные рабочие замеры NFQUEUE для `29b3a5f223474be995aad90dc5e554e20623b728` после согласования окна, источника запросов и исходного состояния. Для автозапуска нужна регистрация рецептуры контролируемого наблюдения на ThinkCentre. [ТЗ парных замеров](./P1-NFQUEUE-MATCHED-WINDOW-THINKCENTRE-2026-12-03.md)
+DeepSeek Harness проверяет HTTP через реальные счётчики NFQUEUE в отдельном сетевом пространстве ThinkCentre. Для автозапуска нужна регистрация фазы в рецептуре. Рабочие замеры ждут согласования окна, источника и маршрута нагрузки. [ТЗ рабочего окна](https://github.com/1521572-lang/xgw/blob/001fa0ac45e7868ca63539b4bf7b35b6b00e66c6/docs/handoff/P1-NFQUEUE-MATCHED-WINDOW-THINKCENTRE-2026-12-03.md) [ТЗ изолированного прогона](./P1-NFQUEUE-HTTP-KERNEL-THINKCENTRE-2026-12-03.md)
+
+Задание `P1-NFQUEUE-MATCHED-WINDOW-THINKCENTRE-2026-12-03`. `2026-12-03T075400Z_p1-nfqueue-matched-window` для `29b3a5f223474be995aad90dc5e554e20623b728` — `PIN=PASS`, `LIVE_FILES=PASS` (4 из 4), API `SCHEMA_PRESENT_OFF`, шлюз `HEALTHY`, `HOST_FIELDS=MATCH`. `WINDOW=BLOCKED_WINDOW`, `LOAD=BLOCKED_FIXTURE`: окно, источник и маршрут нагрузки не согласованы. Сборы A/B, `COMPARE`, `DRAIN`, `LATENCY` и `PROFILE_RESTORE` — `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ccd7ae096ef60da14e9723f8c1f79abbb8f11f97/docs/reports/2026-12-03T075400Z_p1-nfqueue-matched-window.md)
+
+Локально сверены закреплённое задание, SHA кандидата, родителя и бандла. На WSL Ubuntu 26.04 прошли прямой HTTP-контроль и обе серии через NFQUEUE (120 доставок из 120). Для A/B — 223 и 220 ID, нулевые дельты сбросов и отказов netlink. Прежние режимы проверки задержки и глубины прошли в отдельных сетевых пространствах. Проверен синтаксис Bash. Коммит стенда `bb51b94a`.
 
 Задание `P1-NFQUEUE-HTTP-FIXTURE-THINKCENTRE-2026-12-03`. `2026-12-03T071200Z_p1-nfqueue-http-fixture` для `83c561992893a8e7ca844954e3d5f08b312cf87c` — `PIN=PASS`, `FIXTURE=PASS`. На ThinkCentre обе серии по 40 запросов дали 737 280 байт каждая, без ошибок. Интервал запуска 25 мс, p50 и p95 подтверждены для локального HTTP. Рабочие `COMPARE`, `DRAIN` и `LATENCY` — `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1a8d79b01d7e230ae304139ec1829e8fd9adbe0c/docs/reports/2026-12-03T071200Z_p1-nfqueue-http-fixture.md)
 
