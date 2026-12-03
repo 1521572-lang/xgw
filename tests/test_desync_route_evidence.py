@@ -297,3 +297,31 @@ def test_selective_service_journal_distinguishes_no_writes_from_missing_coverage
     assert xray_config_writes.analyze_rule_changes(
         observations, [*records, service_record], boot, service_journal=True,
     ) == {"state": "no_rule_changes", "changes": [], "service_rows": 1, "writes": 0}
+
+
+def test_selective_attributed_absence_counts_only_paired_writes_inside_series():
+    first = {"observed_unix": 100, "observed_mono_ns": 10**9, "client_rule": True}
+    last = first | {"observed_unix": 120, "observed_mono_ns": 21 * 10**9}
+    observations = [first, last, {"event": "end", "observed_unix": 121}]
+    series = {"started_unix": 103, "ended_unix": 115}
+    changes = [
+        {"rule": rule, "state": state, "written_ms": stamp}
+        for rule, state, stamp in [
+            ("removed", "attributed", 1000), ("restored", "attributed", 5000),
+            ("removed", "ambiguous", 6000), ("restored", "attributed", 7000),
+            ("removed", "attributed", 11000), ("restored", "attributed", 16000),
+        ]
+    ]
+    assert xray_config_writes.series_exposure(changes, observations, series) == {
+        "state": "observed",
+        "series_ms": 12000,
+        "attributed_absence_ms": 6000,
+        "attributed_intervals": [{"start_ms": 0, "end_ms": 2000},
+                                 {"start_ms": 8000, "end_ms": 12000}],
+        "unpaired_removals": 1,
+        "absent_at_first_read": False,
+    }
+    last["observed_unix"] += 1
+    assert xray_config_writes.series_exposure(changes, observations, series) == {
+        "state": "inconclusive", "reason": "series_alignment",
+    }

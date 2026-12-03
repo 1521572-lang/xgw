@@ -6,10 +6,11 @@ import json
 import re
 import sys
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 from uuid import UUID
 
-from docs.helpers.selective_media_evidence import MAX_LOG_ROWS, read_log, read_rows
+from docs.helpers.selective_media_evidence import MAX_LOG_ROWS, number, read_log, read_rows
 from xgw.apply.applier import WRITE_FINGERPRINT_LENGTH, ApplySource
 from xgw.desync import route_evidence
 
@@ -123,6 +124,45 @@ def analyze_rule_changes(observations, journal, boot, *, service_journal=False):
     return result
 
 
+def series_exposure(changes, observations, series):
+    """Measure paired, attributed withdrawals within the client series."""
+    start, end = series["started_unix"], series["ended_unix"]
+    first, last = observations[0], observations[-2]
+    origin, last_sample, observed_end = (
+        first.get("observed_unix"), last.get("observed_unix"),
+        observations[-1].get("observed_unix"),
+    )
+    if not all(number(value) for value in (start, end, origin, last_sample, observed_end)):
+        return {"state": "inconclusive", "reason": "series_alignment"}
+    sample_span = (last["observed_mono_ns"] - first["observed_mono_ns"]) / 1e9
+    if (not origin <= start < end <= observed_end or end - start > 290
+            or abs(last_sample - origin - sample_span) > 0.1):
+        return {"state": "inconclusive", "reason": "series_alignment"}
+
+    left = round((start - origin) * 1000)
+    right = round((end - origin) * 1000)
+    intervals = []
+    paired = 0
+    for removal, restoration in pairwise(changes):
+        if (removal["rule"], restoration["rule"], removal["state"], restoration["state"]) != (
+            "removed", "restored", "attributed", "attributed",
+        ):
+            continue
+        paired += 1
+        beginning = max(left, removal["written_ms"])
+        ending = min(right, restoration["written_ms"])
+        if beginning < ending:
+            intervals.append({"start_ms": beginning - left, "end_ms": ending - left})
+    return {
+        "state": "observed",
+        "series_ms": right - left,
+        "attributed_absence_ms": sum(row["end_ms"] - row["start_ms"] for row in intervals),
+        "attributed_intervals": intervals,
+        "unpaired_removals": sum(row["rule"] == "removed" for row in changes) - paired,
+        "absent_at_first_read": not first["client_rule"],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--before", type=Path)
@@ -131,7 +171,11 @@ def main():
     parser.add_argument("--boot-id")
     parser.add_argument("--service-journal", action="store_true",
                         help="require an in-window service record in the unfiltered journal")
+    parser.add_argument("--series", type=Path,
+                        help="clip attributed write pairs to the client series time bounds")
     args = parser.parse_args()
+    if args.series is not None and not (args.rule_observations and args.service_journal):
+        parser.error("--series requires --rule-observations and --service-journal")
     if args.rule_observations is not None:
         if args.boot_id is None or args.before is not None or args.after is not None:
             parser.error("--rule-observations requires --boot-id and replaces --before/--after")
@@ -141,8 +185,12 @@ def main():
     try:
         journal = read_rows(sys.stdin.buffer)
         if args.rule_observations is not None:
-            result = analyze_rule_changes(read_log(args.rule_observations), journal, args.boot_id,
+            observations = read_log(args.rule_observations)
+            result = analyze_rule_changes(observations, journal, args.boot_id,
                                           service_journal=args.service_journal)
+            if args.series is not None and result["state"] != "inconclusive":
+                series = json.loads(args.series.read_text(encoding="utf-8"))
+                result["series_exposure"] = series_exposure(result["changes"], observations, series)
         else:
             result = analyze(route_evidence._read_snapshot(args.before),
                              route_evidence._read_snapshot(args.after), journal)
