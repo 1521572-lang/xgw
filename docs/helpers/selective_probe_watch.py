@@ -24,6 +24,7 @@ MAX_PAIR_SECONDS = 10
 SOCKET_INTERVAL = 0.4
 QUEUE_INTERVAL = 0.05
 MAX_QUEUE_SECONDS = 120
+MAX_SLOW_QUEUE_SECONDS = 300
 
 
 def nft_rows(kind, name):
@@ -318,12 +319,17 @@ def main():
                         help="minimum period between marked socket reads, 50–400 ms")
     parser.add_argument("--queue-only", action="store_true",
                         help="read the kernel queue table at 50 ms intervals for up to 120 seconds")
+    parser.add_argument("--queue-interval-ms", type=int, choices=(50, 1000),
+                        help="use 1000 ms for a queue-only read lasting up to 300 seconds")
     args = parser.parse_args()
-    if not 1 <= args.seconds <= 180:
-        parser.error("seconds must be 1–180")
+    duration_limit = MAX_SLOW_QUEUE_SECONDS if args.queue_only else 180
+    if not 1 <= args.seconds <= duration_limit:
+        parser.error(f"seconds must be 1–{duration_limit}")
     if not args.marked_sockets and (args.owner_pid is not None
                                     or args.socket_interval_ms is not None):
         parser.error("--owner-pid and --socket-interval-ms require --marked-sockets")
+    if args.queue_interval_ms is not None and not args.queue_only:
+        parser.error("--queue-interval-ms requires --queue-only")
     if args.marked_sockets:
         if args.queue is not None or args.socket_stats or args.media_pairs or args.queue_only:
             parser.error("--marked-sockets is a standalone collection mode")
@@ -345,10 +351,12 @@ def main():
             time.sleep(max(0, min(deadline, tick + interval) - time.monotonic()))
         return
     if args.queue is None or not 1 <= args.queue <= 65535:
-        parser.error("queue must be 1–65535 and seconds 1–180")
+        parser.error("queue must be 1–65535")
     if args.queue_only:
-        if args.socket_stats or args.media_pairs or args.seconds > MAX_QUEUE_SECONDS:
-            parser.error("--queue-only requires 1–120 seconds and runs independently")
+        interval = (args.queue_interval_ms or round(QUEUE_INTERVAL * 1000)) / 1000
+        limit = MAX_SLOW_QUEUE_SECONDS if args.queue_interval_ms == 1000 else MAX_QUEUE_SECONDS
+        if args.socket_stats or args.media_pairs or args.seconds > limit:
+            parser.error(f"--queue-only requires 1–{limit} seconds and runs independently")
         deadline = time.monotonic() + args.seconds
         while time.monotonic() < deadline:
             tick = time.monotonic()
@@ -356,7 +364,7 @@ def main():
             state, queue = queue_reading(args.queue)
             print(json.dumps({"queue_start_unix": started, "queue_end_unix": time.time(),
                               "queue_read_state": state, "queue": queue}), flush=True)
-            time.sleep(max(0, min(deadline, tick + QUEUE_INTERVAL) - time.monotonic()))
+            time.sleep(max(0, min(deadline, tick + interval) - time.monotonic()))
         return
     paths = Paths.from_env()
     deadline = time.monotonic() + args.seconds

@@ -4,6 +4,7 @@ import pytest
 
 from docs.helpers.selective_tls_queue import (
     summarize,
+    summarize_continuity,
     summarize_drain,
     summarize_presence,
     summarize_release,
@@ -82,6 +83,26 @@ def test_denial_and_successful_empty_reads_are_distinct():
     assert empty["result"] == "NO_LISTENER_SAMPLED"
     assert denied["counter_intervals"] == empty["counter_intervals"] == 0
     assert "packet_ids" not in denied and "packet_ids" not in empty
+
+
+def test_long_series_keeps_initial_listener_counters_after_fallback():
+    rows = [rapid(t, "listener", sequence=3 * t) for t in range(9, 200)]
+    rows.extend([rapid(200, "no_listener"), rapid(201, "listener", peer=99, sequence=1000)])
+    result = summarize_continuity(rows, 10, 283)
+    assert result == {
+        "result": "LISTENER_LOST", "samples": 191, "last_listener_ms": 189001,
+        "interruption_ms": 190001, "packet_ids": 570, "kernel_drops": 0, "socket_drops": 0,
+    }
+
+
+def test_long_series_requires_bracketing_without_gaps_or_listener_changes():
+    rows = [rapid(t, "listener", sequence=t) for t in range(9, 284)]
+    assert summarize_continuity(rows, 10, 283)["result"] == "CONTINUOUS"
+    assert summarize_continuity(rows[1:], 10, 283)["result"] == "START_UNOBSERVED"
+    assert summarize_continuity(rows[:-1], 10, 283)["result"] == "END_UNOBSERVED"
+    assert summarize_continuity(rows[:100] + rows[102:], 10, 283)["result"] == "READ_GAP"
+    rows[100]["queue"]["peer"] = 9
+    assert summarize_continuity(rows, 10, 283)["result"] == "LISTENER_CHANGED"
 
 
 def test_release_bounds_are_relative_to_marker_and_require_repeated_read():

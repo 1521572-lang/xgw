@@ -209,6 +209,62 @@ def summarize_drain(rows, start, end):
     return result
 
 
+def summarize_continuity(rows, start, end):
+    """Keep the original listener's counter prefix and detect loss during a series."""
+    if not (number(start) and number(end) and 0 < end - start <= 290):
+        raise ValueError("invalid_series_interval")
+    window_start, window_end = start - MAX_GAP_SECONDS, end + MAX_GAP_SECONDS
+    before = previous = None
+    samples = 0
+    result = "START_UNOBSERVED"
+    interruption_ms = None
+
+    for row in rows:
+        left, right = row.get("queue_start_unix"), row.get("queue_end_unix")
+        if not (number(left) and number(right) and window_start <= left <= right <= window_end):
+            continue
+        current = _depth_sample(row, window_start, window_end)
+        if right <= start and (previous is None or previous[1] <= right):
+            before = previous = current
+            samples = int(current is not None)
+            continue
+        if previous is None:
+            break
+        if left < previous[1] or not 0 < right - previous[1] <= MAX_GAP_SECONDS:
+            result = "READ_GAP"
+        elif current is None:
+            result = "LISTENER_LOST" if row.get("queue_read_state") == "no_listener" else "READ_GAP"
+        elif current[2] != before[2]:
+            result = "LISTENER_CHANGED"
+        elif any(new < old for old, new in zip(previous[4:], current[4:], strict=True)):
+            result = "COUNTER_RESET"
+        else:
+            previous = current
+            samples += 1
+            result = "CONTINUOUS" if right >= end else "END_UNOBSERVED"
+            if result == "CONTINUOUS":
+                break
+            continue
+        interruption_ms = round((right - start) * 1000)
+        break
+
+    if before is None:
+        return {"result": "START_UNOBSERVED", "samples": 0}
+    if result == "START_UNOBSERVED":
+        result = "END_UNOBSERVED"
+    summary = {
+        "result": result,
+        "samples": samples,
+        "last_listener_ms": round((previous[1] - start) * 1000),
+        "packet_ids": previous[4] - before[4],
+        "kernel_drops": previous[5] - before[5],
+        "socket_drops": previous[6] - before[6],
+    }
+    if interruption_ms is not None:
+        summary["interruption_ms"] = interruption_ms
+    return summary
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("journal", type=Path)
@@ -219,6 +275,7 @@ def main() -> int:
     modes.add_argument("--presence", action="store_true")
     modes.add_argument("--release", action="store_true")
     modes.add_argument("--drain", action="store_true")
+    modes.add_argument("--continuity", action="store_true")
     args = parser.parse_args()
     try:
         rows = read_log(args.journal)
@@ -226,6 +283,8 @@ def main() -> int:
             result = summarize_release(rows, args.start, args.end, args.anchor)
         elif args.drain:
             result = summarize_drain(rows, args.start, args.end)
+        elif args.continuity:
+            result = summarize_continuity(rows, args.start, args.end)
         else:
             analyze = summarize_presence if args.presence else summarize
             result = analyze(rows, args.start, args.end)
