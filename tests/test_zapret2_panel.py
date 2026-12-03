@@ -325,10 +325,13 @@ def test_transport_probe_details_are_private_and_revision_bound():
     cfg.zapret2.probe_urls = ["https://www.youtube.com/t/terms?secret-token"]
     cfg.desync = schema.migrate(vars(cfg.zapret2))
     snap["zapret2_policy_key"] = schema.fingerprint(cfg.desync)
+    timing = {"limit": "handshake", "pre_tls_ms": 52, "budget_ms": 4800, "wait_ms": 4810,
+              "tcp_sent_bytes": 517, "tcp_received_bytes": 0}
     snap["zapret2"]["transport_probes"] = {
         "page": {"ok": False, "phase": "tls", "kind": "timeout", "connect_http": 0,
                  "page_kind": "terms", "started_at": NOW - 5,
-                 "http": 0, "bytes": 0, "elapsed_ms": 4974, "url": "secret-token"},
+                 "http": 0, "bytes": 0, "elapsed_ms": 4974, "url": "secret-token",
+                 "tls_wait": {**timing, "socket": "secret-token"}},
         "cdn": {"ok": True, "phase": "body"},
     }
     evidence = view(cfg, snap)["evidence"]
@@ -337,12 +340,14 @@ def test_transport_probe_details_are_private_and_revision_bound():
     assert evidence["transport_probes"]["page"]["elapsed_ms"] == 4974
     assert evidence["transport_probes"]["page"]["page_kind"] == "terms"
     assert evidence["transport_probes"]["page"]["started_at"] == NOW - 5
+    assert evidence["transport_probes"]["page"]["tls_wait"] == timing
     assert evidence["transport"] == "unknown" and evidence["playback"] == "not_tested"
     assert "secret" not in json.dumps(evidence)
     snap["zapret2"]["transport_probes"]["page"].update(
         phase="unexpected-private-value", page_kind="secret-token", started_at=NOW + 1)
     filtered = view(cfg, snap)["evidence"]["transport_probes"]["page"]
     assert all(filtered[field] is None for field in ("phase", "page_kind", "started_at"))
+    assert "tls_wait" not in filtered
     snap["zapret2_policy_key"] = "previous"
     assert view(cfg, snap)["evidence"]["transport_probes"] == {}
 

@@ -370,7 +370,11 @@ def test_youtube_transport_gate_retains_page_and_cdn_checks(
         )
 
 
-def test_youtube_page_failure_records_phase_and_preserves_closed_route():
+@pytest.mark.parametrize(("phase", "kind", "timing"), [
+    ("headers", "stall", None),
+    ("tls", "timeout", checks.TLSWait("handshake", 51, 10_000, 10_003, 517, 0)),
+])
+def test_youtube_page_failure_records_phase_and_preserves_closed_route(phase, kind, timing):
     h = Harness()
     h.cfg.zapret2.youtube_transport_probe = True
     h.cfg.zapret2.probe_urls[1] = "https://r1.googlevideo.com/videoplayback"
@@ -378,7 +382,7 @@ def test_youtube_page_failure_records_phase_and_preserves_closed_route():
 
     def request(url, *_args, **options):
         assert "googlevideo.com" not in url
-        return checks.DownloadResult(ok=False, kind="stall", phase="headers", error="private")
+        return checks.DownloadResult(ok=False, kind=kind, phase=phase, error="private", tls_wait=timing)
 
     h.controller._request = request
     for now in (0, 1, 2, 3):
@@ -388,7 +392,12 @@ def test_youtube_page_failure_records_phase_and_preserves_closed_route():
     assert (view["state"], view["reason"]) == ("fallback", "youtube_page_probe_failed")
     assert set(view["transport_probes"]) == {"page"}
     row = view["transport_probes"]["page"]
-    assert (row["phase"], row["kind"], row["ok"]) == ("headers", "stall", False)
+    assert (row["phase"], row["kind"], row["ok"]) == (phase, kind, False)
+    if timing:
+        assert row["tls_wait"]["tcp_received_bytes"] == 0
+        assert row["tls_wait"]["limit"] == "handshake"
+    else:
+        assert "tls_wait" not in row
     assert "private" not in repr(row)
 
 

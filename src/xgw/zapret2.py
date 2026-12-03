@@ -13,7 +13,7 @@ import json
 import re
 import sqlite3
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlsplit
 
@@ -681,7 +681,7 @@ class Controller:
             if media_transport:
                 ok = ok and (verdict.range_verified if media_file else verdict.status in (200, 204))
             if z.youtube_transport_probe:
-                self.transport_probes["cdn" if media_transport else "page"] = {
+                row = {
                     "ok": ok, "phase": verdict.phase,
                     "kind": verdict.kind or ("ok" if ok else "range" if media_file else "http"),
                     "http": 0 if verdict.phase == "connect" else verdict.status,
@@ -691,10 +691,13 @@ class Controller:
                     "started_at": started_at,
                     **({} if media_transport else {"page_kind": youtube_probe_page_kind(url)}),
                 }
+                if verdict.tls_wait is not None:
+                    row["tls_wait"] = asdict(verdict.tls_wait)
                 if media_file:
-                    self.transport_probes["cdn"]["range_verified"] = ok
+                    row["range_verified"] = ok
                 if first_tls_timeout_ms is not None:
-                    self.transport_probes["cdn"]["first_tls_timeout_ms"] = first_tls_timeout_ms
+                    row["first_tls_timeout_ms"] = first_tls_timeout_ms
+                self.transport_probes["cdn" if media_transport else "page"] = row
             if not ok:
                 if z.youtube_transport_probe:
                     self.probe_failure = ("youtube_cdn_probe_failed" if media_transport

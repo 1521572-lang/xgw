@@ -110,6 +110,25 @@ def _probe_metrics(row: dict) -> dict:
     return fields
 
 
+def probe_tls_wait(row: dict) -> dict:
+    if row.get("ok") is not False or (row.get("phase"), row.get("kind")) != ("tls", "timeout"):
+        return {}
+    timing = _record(row.get("tls_wait"))
+    limit = timing.get("limit")
+    times = ("pre_tls_ms", "budget_ms", "wait_ms")
+    if limit not in ("handshake", "total", "before_handshake") or not all(
+        type(timing.get(key)) is int and 0 <= timing[key] < 2**63 for key in times
+    ):
+        return {}
+    result = {"limit": limit, **{key: timing[key] for key in times}}
+    byte_counts = ("tcp_sent_bytes", "tcp_received_bytes")
+    if limit != "before_handshake" and all(
+        type(timing.get(key)) is int and 0 <= timing[key] < 2**64 for key in byte_counts
+    ):
+        result.update((key, timing[key]) for key in byte_counts)
+    return result
+
+
 def _range_verified(row: dict, metrics: dict, successful: bool) -> bool | None:
     evidence = row.get("range_verified")
     if type(evidence) is not bool:
@@ -155,6 +174,8 @@ def transport_probes(value: object, *, now: float) -> dict:
         if type(row.get("ok")) is not bool:
             continue
         fields = {"ok": row["ok"], **_probe_metrics(row)}
+        if timing := probe_tls_wait(row):
+            fields["tls_wait"] = timing
         started = row.get("started_at")
         fields["started_at"] = started if _number(started) and 0 < started <= now else None
         if target == "page":

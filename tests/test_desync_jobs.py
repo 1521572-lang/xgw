@@ -388,6 +388,17 @@ def test_monitor_whitelist_excludes_private_payload():
     assert row["probes"]["cdn"] == {"ok": True}
     assert "private-token" not in json.dumps(row)
 
+def test_monitor_keeps_only_sanitized_tls_wait():
+    timing = {"limit": "total", "pre_tls_ms": 52, "budget_ms": 9948, "wait_ms": 9950,
+              "tcp_sent_bytes": 517, "tcp_received_bytes": 0}
+    page = {"ok": False, "phase": "tls", "kind": "timeout",
+            "tls_wait": {**timing, "socket": "private-token"}}
+    state = {"zapret2": {"evidence": {"transport_probes": {"page": page}}}}
+    assert client.observation(state)["probes"]["page"]["tls_wait"] == timing
+    page["tls_wait"]["wait_ms"] = "private-token"
+    assert "tls_wait" not in client.observation(state)["probes"]["page"]
+
+
 def test_all_nine_profiles_receive_two_rounds(job_store):
     instance, _path, policy = job_store
     assert start(instance, candidates=list(jobs.CANDIDATES), budget_seconds=3600)["ok"]
