@@ -209,9 +209,9 @@ def summarize_drain(rows, start, end):
     return result
 
 
-def summarize_continuity(rows, start, end):
+def summarize_continuity(rows, start, end, *, peer=None):
     """Keep the original listener's counter prefix and detect loss during a series."""
-    if not (number(start) and number(end) and 0 < end - start <= 290):
+    if not (number(start) and number(end) and 0 < end - start <= 300):
         raise ValueError("invalid_series_interval")
     window_start, window_end = start - MAX_GAP_SECONDS, end + MAX_GAP_SECONDS
     before = previous = None
@@ -250,6 +250,8 @@ def summarize_continuity(rows, start, end):
 
     if before is None:
         return {"result": "START_UNOBSERVED", "samples": 0}
+    if peer is not None and before[2] != peer:
+        return {"result": "LISTENER_CHANGED", "samples": 0}
     if result == "START_UNOBSERVED":
         result = "END_UNOBSERVED"
     summary = {
@@ -265,15 +267,15 @@ def summarize_continuity(rows, start, end):
     return summary
 
 
-def summarize_profile_path(rows, start, end):
-    """Compare four ordered snapshots from the same active profile."""
+def summarize_profile_path(rows, start, end, *, queue_rows=None):
+    """Compare four ordered snapshots and optionally verify a return to active."""
     if not (number(start) and number(end) and 0 < end - start <= 290):
         raise ValueError("invalid_series_interval")
-    if len(rows) != 4:
+    if len(rows) not in (4, 5):
         return {"result": "SNAPSHOT_INCOMPLETE", "snapshots": len(rows)}
-    snapshots = [_snapshot(row, -float("inf"), float("inf")) for row in rows]
+    snapshots = [_snapshot(row, -float("inf"), float("inf")) for row in rows[:4]]
     if any(snapshot is None for snapshot in snapshots) or any(
-        row.get("state") != "active" for row in rows
+        row.get("state") != "active" for row in rows[:3]
     ):
         return {"result": "SNAPSHOT_UNCONFIRMED"}
     if not snapshots[2][1] <= start < end <= snapshots[3][0] or any(
@@ -283,7 +285,7 @@ def summarize_profile_path(rows, start, end):
         return {"result": "TIMING_UNCONFIRMED"}
     if len({item[2] for item in snapshots}) != 1:
         return {"result": "IDENTITY_CHANGED"}
-    byte_counts = [row["outgoing"].get("bytes") for row in rows]
+    byte_counts = [row["outgoing"].get("bytes") for row in rows[:4]]
     if not all(type(count) is int and count >= 0 for count in byte_counts):
         return {"result": "SNAPSHOT_UNCONFIRMED"}
     counters = [(*item[3], size) for item, size in zip(snapshots, byte_counts, strict=True)]
@@ -298,6 +300,32 @@ def summarize_profile_path(rows, start, end):
         result[label] = dict(zip(fields, (
             new - old for old, new in zip(counters[earlier], counters[later], strict=True)
         ), strict=True))
+    after = rows[3]
+    if after.get("state") == "active":
+        return result
+    result["result"] = "END_STATE_UNCONFIRMED"
+    if not (after.get("state") == "pending" and after.get("reason") == "route_reconcile"
+            and len(rows) == 5 and rows[4].get("state") == "active"):
+        return result
+    recovered = _snapshot(rows[4], -float("inf"), float("inf"))
+    if (recovered is None or recovered[2] != snapshots[3][2]
+            or not snapshots[3][1] <= recovered[0] < recovered[1]):
+        return result
+    recovered_bytes = rows[4]["outgoing"].get("bytes")
+    if type(recovered_bytes) is not int or recovered_bytes < 0:
+        return result
+    if (*recovered[3], recovered_bytes) != counters[3]:
+        result["result"] = "COUNTERS_CHANGED_AFTER_SERIES"
+        return result
+    confirmed_at = recovered[1]
+    if queue_rows is None or confirmed_at - start > 300:
+        return result
+    continuity = summarize_continuity(queue_rows, start, confirmed_at, peer=snapshots[3][2][-1])
+    if continuity["result"] == "CONTINUOUS":
+        result.update(
+            result="COUNTERS_OBSERVED",
+            route_reconciled_ms=round((confirmed_at - snapshots[3][1]) * 1000),
+        )
     return result
 
 
@@ -308,6 +336,8 @@ def main() -> int:
     parser.add_argument("--end", type=float)
     parser.add_argument("--anchor", type=float)
     parser.add_argument("--series", type=Path, help="use the client collection's time bounds")
+    parser.add_argument("--queue-journal", type=Path,
+                        help="include listener readings through a profile-path follow-up snapshot")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--presence", action="store_true")
     modes.add_argument("--release", action="store_true")
@@ -315,6 +345,8 @@ def main() -> int:
     modes.add_argument("--continuity", action="store_true")
     modes.add_argument("--profile-path", action="store_true")
     args = parser.parse_args()
+    if args.queue_journal is not None and not args.profile_path:
+        parser.error("--queue-journal requires --profile-path")
     if args.series is not None:
         if not (args.continuity or args.profile_path) or (args.start, args.end) != (None, None):
             parser.error("--series requires --continuity or --profile-path and replaces times")
@@ -331,8 +363,11 @@ def main() -> int:
             if args.series is not None:
                 collection = json.loads(args.series.read_text(encoding="utf-8"))
                 start, end = collection["started_unix"], collection["ended_unix"]
-            analyze = summarize_profile_path if args.profile_path else summarize_continuity
-            result = analyze(rows, start, end)
+            if args.profile_path:
+                queue_rows = read_log(args.queue_journal) if args.queue_journal else None
+                result = summarize_profile_path(rows, start, end, queue_rows=queue_rows)
+            else:
+                result = summarize_continuity(rows, start, end)
         else:
             analyze = summarize_presence if args.presence else summarize
             result = analyze(rows, args.start, args.end)

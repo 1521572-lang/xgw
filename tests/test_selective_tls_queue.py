@@ -148,6 +148,30 @@ def test_profile_path_uses_private_bracketing_snapshots_without_exporting_identi
     assert summarize_profile_path(rows, 10, 283)["result"] == "IDENTITY_CHANGED"
 
 
+def test_profile_path_keeps_series_counters_when_post_series_route_is_reconciling():
+    rows = [
+        snapshot(t, n, state="active", outgoing={"handle": 3, "packets": n, "bytes": n * 100})
+        for t, n in [(5, 6), (8, 6), (9, 6), (284, 31), (289, 31)]
+    ]
+    rows[3].update(state="pending", reason="route_reconcile")
+    queue = [rapid(t, "listener", sequence=42) for t in range(9, 291)]
+    result = summarize_profile_path(rows[:4], 10, 283, queue_rows=queue)
+    assert result["result"] == "END_STATE_UNCONFIRMED"
+    assert result["series"]["packet_ids"] == 25
+    recovered = summarize_profile_path(rows, 10, 283, queue_rows=queue)
+    assert recovered["result"] == "COUNTERS_OBSERVED"
+    assert recovered["route_reconciled_ms"] == 5000
+    assert recovered["series"] == result["series"]
+
+    queue[-2] = rapid(289, "no_listener")
+    assert summarize_profile_path(rows, 10, 283, queue_rows=queue) == result
+    rows[4]["worker_invocation"] = "new"
+    assert summarize_profile_path(rows, 10, 283, queue_rows=queue) == result
+    rows[4]["worker_invocation"] = rows[3]["worker_invocation"]
+    rows[4]["outgoing"]["packets"] += 1
+    assert summarize_profile_path(rows, 10, 283)["result"] == "COUNTERS_CHANGED_AFTER_SERIES"
+
+
 def test_release_bounds_are_relative_to_marker_and_require_repeated_read():
     rows = [rapid(9.95, "listener"), rapid(10, "listener"),
             rapid(10.05, "no_listener"), rapid(10.10, "no_listener")]
