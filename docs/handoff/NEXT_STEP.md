@@ -1,6 +1,10 @@
-# Следующий шаг · фаза отказа HTTPS-пробы на seqovl
+# Следующий шаг · сверка времени счётчиков NFQUEUE и API
 
-DeepSeek Harness снимает фазу отказа `seqovl` и контроль `hostfakesplit_md5` в отдельном согласованном окне. Клиент запускается из закреплённого дерева. Для автозапуска нужна регистрация рецептуры контролируемого наблюдения на ThinkCentre. [ТЗ диагностики seqovl](./P1-NFQUEUE-SELECTIVE-PROBE-EVIDENCE-THINKCENTRE-2026-12-03.md)
+DeepSeek Harness сопоставляет время образца API, прямую дельту ID ядра и счётчик правила для `hostfakesplit_md5` в отдельном согласованном окне. Для автозапуска нужна регистрация рецептуры контролируемого наблюдения на ThinkCentre. [ТЗ сверки счётчиков](./P1-NFQUEUE-SELECTIVE-COUNTER-TIMING-THINKCENTRE-2026-12-03.md)
+
+Задание `P1-NFQUEUE-SELECTIVE-PROBE-EVIDENCE-THINKCENTRE-2026-12-03`. `2026-12-03T093300Z_p1-nfqueue-selective-probe-evidence` для `5e11c733a13b788520c475d18fb8224d51c496ff` — `PIN`, `LIVE_BASE` (4 из 4), `CONTRACT` (1 из 1), `WINDOW`, `SELECTIVE_READY` и `EVIDENCE` — `PASS`. У `seqovl` таймаут TLS через 10,087 с после принятия CONNECT, CDN-проба пропущена, `PATH_A=SKIPPED`. У `hostfakesplit_md5` HTTPS подтверждён, дельты правила и `packet_ids` 160 и 0. Критерий пути открыт, исход отчёта `PATH_B=NO_HITS`. `COMPARE`, `DRAIN`, `LATENCY` — `NOT_RUN`. `PROFILE_RESTORE=PASS`, `HOST_FIELDS=MATCH`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0fe8a58bd7614d13a092d5f3834c5d661ecb2dce/docs/reports/2026-12-03T093300Z_p1-nfqueue-selective-probe-evidence.md)
+
+Локально сверены карточка, бандл, кандидат и родитель. На WSL из закреплённого дерева прошли 77 контрактов сопоставления счётчиков, владения очередью и определения TLS-фазы после CONNECT. Проверен синтаксис Bash.
 
 Задание `P1-NFQUEUE-SELECTIVE-READINESS-THINKCENTRE-2026-12-03`. `2026-12-03T091600Z_p1-nfqueue-selective-readiness` для `29b3a5f223474be995aad90dc5e554e20623b728` заменяет `BLOCKED_WINDOW` и `BLOCKED_INPUT`. `PIN`, `LIVE_FILES`, `WINDOW`, `PROBES` и `SELECTIVE_READY` — `PASS`. `PATH_B=PASS` для `hostfakesplit_md5`: дельты правила и `packet_ids` 153 и 1, фон 1 и 0, поколение совпало. `PATH_A=BLOCKED` для `seqovl`: четыре отказа `youtube_page_probe_failed`. `COMPARE`, `DRAIN`, `LATENCY` — `NOT_RUN`. `PROFILE_RESTORE=PASS`, `HOST_FIELDS=MATCH`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0e1854eca350de9d70310105b5a161f553bbdba5/docs/reports/2026-12-03T091600Z_p1-nfqueue-selective-readiness.md)
 
