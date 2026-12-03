@@ -319,6 +319,8 @@ def main():
                         help="minimum period between marked socket reads, 50–400 ms")
     parser.add_argument("--queue-only", action="store_true",
                         help="read the kernel queue table at 50 ms intervals for up to 120 seconds")
+    parser.add_argument("--once", action="store_true",
+                        help="read one status, outgoing rule and queue snapshot")
     parser.add_argument("--queue-interval-ms", type=int, choices=(50, 1000),
                         help="use 1000 ms for a queue-only read lasting up to 300 seconds")
     args = parser.parse_args()
@@ -330,6 +332,8 @@ def main():
         parser.error("--owner-pid and --socket-interval-ms require --marked-sockets")
     if args.queue_interval_ms is not None and not args.queue_only:
         parser.error("--queue-interval-ms requires --queue-only")
+    if args.once and (args.queue_only or args.marked_sockets or args.media_pairs):
+        parser.error("--once requires the combined snapshot mode")
     if args.marked_sockets:
         if args.queue is not None or args.socket_stats or args.media_pairs or args.queue_only:
             parser.error("--marked-sockets is a standalone collection mode")
@@ -367,6 +371,9 @@ def main():
             time.sleep(max(0, min(deadline, tick + interval) - time.monotonic()))
         return
     paths = Paths.from_env()
+    if args.once:
+        print(json.dumps(sample(paths, args.queue, sockets=args.socket_stats), allow_nan=False))
+        return
     deadline = time.monotonic() + args.seconds
     previous = None
     while time.monotonic() < deadline:

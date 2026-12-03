@@ -265,6 +265,42 @@ def summarize_continuity(rows, start, end):
     return summary
 
 
+def summarize_profile_path(rows, start, end):
+    """Compare four ordered snapshots from the same active profile."""
+    if not (number(start) and number(end) and 0 < end - start <= 290):
+        raise ValueError("invalid_series_interval")
+    if len(rows) != 4:
+        return {"result": "SNAPSHOT_INCOMPLETE", "snapshots": len(rows)}
+    snapshots = [_snapshot(row, -float("inf"), float("inf")) for row in rows]
+    if any(snapshot is None for snapshot in snapshots) or any(
+        row.get("state") != "active" for row in rows
+    ):
+        return {"result": "SNAPSHOT_UNCONFIRMED"}
+    if not snapshots[2][1] <= start < end <= snapshots[3][0] or any(
+        before[1] > after[0] or before[1] >= after[1]
+        for before, after in pairwise(snapshots)
+    ):
+        return {"result": "TIMING_UNCONFIRMED"}
+    if len({item[2] for item in snapshots}) != 1:
+        return {"result": "IDENTITY_CHANGED"}
+    byte_counts = [row["outgoing"].get("bytes") for row in rows]
+    if not all(type(count) is int and count >= 0 for count in byte_counts):
+        return {"result": "SNAPSHOT_UNCONFIRMED"}
+    counters = [(*item[3], size) for item, size in zip(snapshots, byte_counts, strict=True)]
+    if any(
+        any(old > new for old, new in zip(before, after, strict=True))
+        for before, after in pairwise(counters)
+    ):
+        return {"result": "COUNTER_RESET"}
+    fields = ("rule_packets", "packet_ids", "kernel_drops", "socket_drops", "rule_bytes")
+    result = {"result": "COUNTERS_OBSERVED"}
+    for label, earlier, later in (("background", 0, 1), ("series", 2, 3)):
+        result[label] = dict(zip(fields, (
+            new - old for old, new in zip(counters[earlier], counters[later], strict=True)
+        ), strict=True))
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("journal", type=Path)
@@ -277,10 +313,11 @@ def main() -> int:
     modes.add_argument("--release", action="store_true")
     modes.add_argument("--drain", action="store_true")
     modes.add_argument("--continuity", action="store_true")
+    modes.add_argument("--profile-path", action="store_true")
     args = parser.parse_args()
     if args.series is not None:
-        if not args.continuity or args.start is not None or args.end is not None:
-            parser.error("--series requires --continuity and replaces --start and --end")
+        if not (args.continuity or args.profile_path) or (args.start, args.end) != (None, None):
+            parser.error("--series requires --continuity or --profile-path and replaces times")
     elif args.start is None or args.end is None:
         parser.error("--start and --end are required without --series")
     try:
@@ -289,12 +326,13 @@ def main() -> int:
             result = summarize_release(rows, args.start, args.end, args.anchor)
         elif args.drain:
             result = summarize_drain(rows, args.start, args.end)
-        elif args.continuity:
+        elif args.continuity or args.profile_path:
             start, end = args.start, args.end
             if args.series is not None:
                 collection = json.loads(args.series.read_text(encoding="utf-8"))
                 start, end = collection["started_unix"], collection["ended_unix"]
-            result = summarize_continuity(rows, start, end)
+            analyze = summarize_profile_path if args.profile_path else summarize_continuity
+            result = analyze(rows, start, end)
         else:
             analyze = summarize_presence if args.presence else summarize
             result = analyze(rows, args.start, args.end)

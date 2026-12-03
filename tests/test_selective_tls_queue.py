@@ -9,6 +9,7 @@ from docs.helpers.selective_tls_queue import (
     summarize_continuity,
     summarize_drain,
     summarize_presence,
+    summarize_profile_path,
     summarize_release,
 )
 
@@ -121,6 +122,30 @@ def test_continuity_command_can_use_collection_epoch(tmp_path, monkeypatch, caps
     assert result["result"] == "LISTENER_LOST"
     assert result["interruption_ms"] == 1001
     assert result["packet_ids"] == 11
+
+
+def test_profile_path_uses_private_bracketing_snapshots_without_exporting_identity():
+    rows = [
+        snapshot(t, n, state="active", outgoing={"handle": 3, "packets": n, "bytes": n * 100})
+        for t, n in [(5, 6), (8, 6), (9, 6), (284, 31)]
+    ]
+    result = summarize_profile_path(rows, 10, 283)
+    assert result == {
+        "result": "COUNTERS_OBSERVED",
+        "background": {
+            "rule_packets": 0, "packet_ids": 0, "kernel_drops": 0,
+            "socket_drops": 0, "rule_bytes": 0,
+        },
+        "series": {
+            "rule_packets": 25, "packet_ids": 25, "kernel_drops": 0,
+            "socket_drops": 0, "rule_bytes": 2500,
+        },
+    }
+    assert "private" not in json.dumps(result)
+    assert summarize_profile_path(rows[:3], 10, 283)["result"] == "SNAPSHOT_INCOMPLETE"
+    assert summarize_profile_path(rows, 10, 285)["result"] == "TIMING_UNCONFIRMED"
+    rows[-1]["worker_invocation"] = "changed"
+    assert summarize_profile_path(rows, 10, 283)["result"] == "IDENTITY_CHANGED"
 
 
 def test_release_bounds_are_relative_to_marker_and_require_repeated_read():
