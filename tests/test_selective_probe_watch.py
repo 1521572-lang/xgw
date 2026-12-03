@@ -103,6 +103,37 @@ def test_marked_socket_sampler_retains_owner_pids(monkeypatch):
     assert watch.socket_stats(owners=True)["sockets"][0]["owner_pids"] == [42]
 
 
+def test_targeted_owner_requires_open_socket_on_both_sides_of_read(monkeypatch):
+    seen = iter(({"51", "52"}, {"51", "53"}))
+
+    def inodes(pid):
+        assert pid == 42
+        return next(seen)
+
+    def run(args, *, timeout):
+        assert "-HtaOein" in args
+        assert timeout == 1
+        return (
+            "ESTAB 0 0 192.0.2.1:42 198.51.100.2:443 ino:51 sk:abc rto:100\n"
+            "ESTAB 0 0 192.0.2.1:43 198.51.100.2:443 ino:52 sk:def rto:100\n"
+            "ESTAB 0 0 192.0.2.1:44 198.51.100.2:443 ino:53 sk:afe rto:100\n"
+        )
+
+    monkeypatch.setattr(watch, "_process_socket_inodes", inodes)
+    monkeypatch.setattr(watch.cmd, "run", run)
+    rows = watch.socket_stats(owners=True, owner_pid=42)["sockets"]
+    assert [row.get("owner_pids") for row in rows] == [[42], None, None]
+    assert all("inode" not in row for row in rows)
+
+
+def test_targeted_owner_denial_stays_unavailable(monkeypatch):
+    def denied(_pid):
+        raise PermissionError("private path")
+
+    monkeypatch.setattr(watch, "_process_socket_inodes", denied)
+    assert watch.socket_stats(owner_pid=42) == {"state": "unavailable", "sockets": []}
+
+
 def media_sample(seconds, packets, *, configured=True, semantic="policy", epoch="xray"):
     return {
         "revision": "abc", "worker_invocation": "worker",

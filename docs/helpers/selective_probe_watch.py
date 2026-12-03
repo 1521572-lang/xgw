@@ -115,7 +115,7 @@ def worker_invocation():
     return value if re.fullmatch(r"[0-9a-f]{32}", value) and int(value, 16) else None
 
 
-def parse_socket_stats(text, *, include_local_endpoint=False, peer_port=443):
+def parse_socket_stats(text, *, include_local_endpoint=False, include_inode=False, peer_port=443):
     sockets = []
     for line in text.splitlines():
         if not line.strip():
@@ -139,6 +139,8 @@ def parse_socket_stats(text, *, include_local_endpoint=False, peer_port=443):
         row = {"socket": match[1], "peer_ip": str(peer), "state": state, **metrics}
         if include_local_endpoint:
             row["local_endpoint"] = local
+        if include_inode and (inode := re.search(r"(?:^|\s)ino:([1-9][0-9]*)(?=\s|$)", details)):
+            row["inode"] = inode[1]
         owners = re.findall(r"\bpid=([1-9][0-9]*),", details)
         if owners:
             row["owner_pids"] = sorted({int(pid) for pid in owners})
@@ -162,13 +164,32 @@ def _tcp_metrics(details):
     return {name: present.get(name, absent) for name in (*TCP_FIELDS, "retrans_total")}
 
 
-def socket_stats(*, owners=False):
+def _process_socket_inodes(pid):
+    sockets = set()
+    for fd in (worker.PROC / str(pid) / "fd").iterdir():
+        try:
+            target = str(fd.readlink())
+        except FileNotFoundError:
+            continue
+        if match := re.fullmatch(r"socket:\[([1-9][0-9]*)\]", target):
+            sockets.add(match[1])
+    return sockets
+
+
+def socket_stats(*, owners=False, owner_pid=None):
     try:
-        flags = "-HtaOeinp" if owners else "-HtaOein"
+        flags = "-HtaOeinp" if owners and owner_pid is None else "-HtaOein"
+        before = _process_socket_inodes(owner_pid) if owner_pid is not None else set()
         text = cmd.run(["ss", flags, "state", "big", "fwmark", "=", hex(zapret2.MARK),
                         "and", "dport", "=", ":443"], timeout=1)
-        return parse_socket_stats(text)
-    except cmd.CommandError:
+        result = parse_socket_stats(text, include_inode=owner_pid is not None)
+        if owner_pid is not None and result["state"] == "read":
+            bound = before & _process_socket_inodes(owner_pid)
+            for row in result["sockets"]:
+                if row.pop("inode", None) in bound:
+                    row["owner_pids"] = [owner_pid]
+        return result
+    except (OSError, cmd.CommandError):
         return {"state": "unavailable", "sockets": []}
     except ValueError:
         return {"state": "unexpected_format", "sockets": []}
@@ -291,23 +312,37 @@ def main():
                         help="sample Xray counters with the queue and compare adjacent readings")
     parser.add_argument("--marked-sockets", action="store_true",
                         help="sample marked sockets and owner PIDs independently of counters")
+    parser.add_argument("--owner-pid", type=int,
+                        help="verify socket ownership against only this process")
+    parser.add_argument("--socket-interval-ms", type=int,
+                        help="minimum period between marked socket reads, 50–400 ms")
     parser.add_argument("--queue-only", action="store_true",
                         help="read the kernel queue table at 50 ms intervals for up to 120 seconds")
     args = parser.parse_args()
     if not 1 <= args.seconds <= 180:
         parser.error("seconds must be 1–180")
+    if not args.marked_sockets and (args.owner_pid is not None
+                                    or args.socket_interval_ms is not None):
+        parser.error("--owner-pid and --socket-interval-ms require --marked-sockets")
     if args.marked_sockets:
         if args.queue is not None or args.socket_stats or args.media_pairs or args.queue_only:
             parser.error("--marked-sockets is a standalone collection mode")
+        if args.owner_pid is not None and args.owner_pid <= 0:
+            parser.error("--owner-pid must be positive")
+        interval = SOCKET_INTERVAL
+        if args.socket_interval_ms is not None:
+            if not 50 <= args.socket_interval_ms <= 400:
+                parser.error("--socket-interval-ms must be 50–400")
+            interval = args.socket_interval_ms / 1000
         deadline = time.monotonic() + args.seconds
         while time.monotonic() < deadline:
             tick = time.monotonic()
             start = time.time()
-            details = socket_stats(owners=True)
+            details = socket_stats(owners=True, owner_pid=args.owner_pid)
             print(json.dumps({"socket_start_unix": start, "socket_unix": time.time(),
                               "sockets": details["sockets"], "state": details["state"]}),
                   flush=True)
-            time.sleep(max(0, min(deadline, tick + SOCKET_INTERVAL) - time.monotonic()))
+            time.sleep(max(0, min(deadline, tick + interval) - time.monotonic()))
         return
     if args.queue is None or not 1 <= args.queue <= 65535:
         parser.error("queue must be 1–65535 and seconds 1–180")
