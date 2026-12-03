@@ -165,6 +165,50 @@ def summarize_release(rows, start, end, anchor):
     return {"release": "NOT_OBSERVED"}
 
 
+def _depth_sample(row, start, end):
+    left, right = row.get("queue_start_unix"), row.get("queue_end_unix")
+    queue = row.get("queue")
+    if (row.get("queue_read_state") != "listener" or not isinstance(queue, dict)
+            or not (number(left) and number(right) and start <= left <= right <= end)):
+        return None
+    peer, depth, sequence, overflow, netlink = (queue.get(key) for key in (
+        "peer", "backlog", "sequence", "kernel_drops", "socket_drops",
+    ))
+    if (not all(type(value) is int and value >= 0
+                for value in (peer, depth, sequence, overflow, netlink)) or peer == 0):
+        return None
+    return left, right, peer, depth, sequence, overflow, netlink
+
+
+def summarize_drain(rows, start, end):
+    """Observe positive depth reaching zero while the same listener stays bound."""
+    _validate_bounds(start, end)
+    samples = [_depth_sample(row, start, end) for row in rows]
+    valid = [sample for sample in samples if sample is not None]
+    if any(first[1] > last[0] or first[1] >= last[1] for first, last in pairwise(valid)):
+        return {"drain": "UNCOMPARABLE"}
+    result = {"drain": "NOT_OBSERVED", "samples": len(valid), "comparable_pairs": 0}
+    if not valid:
+        return result
+    result["peak_sampled_depth"] = max(sample[3] for sample in valid)
+    gaps = []
+    for before, after in pairwise(samples):
+        if before is None or after is None:
+            continue
+        if (before[2] != after[2] or after[1] - before[1] > MAX_QUEUE_GAP_SECONDS
+                or before[4] > after[4] or before[5:] != after[5:]):
+            continue
+        result["comparable_pairs"] += 1
+        if before[3] > 0 and after[3] == 0:
+            gaps.append(round((after[1] - before[1]) * 1000))
+    if gaps:
+        result.update(drain="OBSERVED", observed_drains=len(gaps),
+                      max_drain_sample_gap_ms=max(gaps))
+    elif result["comparable_pairs"] and result["peak_sampled_depth"] == 0:
+        result["drain"] = "NO_POSITIVE_DEPTH"
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("journal", type=Path)
@@ -174,11 +218,14 @@ def main() -> int:
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--presence", action="store_true")
     modes.add_argument("--release", action="store_true")
+    modes.add_argument("--drain", action="store_true")
     args = parser.parse_args()
     try:
         rows = read_log(args.journal)
         if args.release:
             result = summarize_release(rows, args.start, args.end, args.anchor)
+        elif args.drain:
+            result = summarize_drain(rows, args.start, args.end)
         else:
             analyze = summarize_presence if args.presence else summarize
             result = analyze(rows, args.start, args.end)

@@ -2,7 +2,12 @@ import json
 
 import pytest
 
-from docs.helpers.selective_tls_queue import summarize, summarize_presence, summarize_release
+from docs.helpers.selective_tls_queue import (
+    summarize,
+    summarize_drain,
+    summarize_presence,
+    summarize_release,
+)
 
 
 def snapshot(at, count, **overrides):
@@ -48,11 +53,12 @@ def test_timeout_release_or_slow_samples_leave_no_comparable_interval():
     }
 
 
-def rapid(at, state, *, peer=7, sequence=0):
+def rapid(at, state, *, peer=7, sequence=0, depth=0, drops=0):
     return {
         "queue_start_unix": at, "queue_end_unix": at + 0.001,
         "queue_read_state": state,
-        "queue": {"peer": peer, "sequence": sequence, "kernel_drops": 0, "socket_drops": 0},
+        "queue": {"peer": peer, "backlog": depth, "sequence": sequence,
+                  "kernel_drops": drops, "socket_drops": 0},
     }
 
 
@@ -99,3 +105,29 @@ def test_release_ignores_absence_before_marker():
     rows = [rapid(10, "listener"), rapid(10.05, "no_listener"),
             rapid(10.10, "no_listener"), rapid(10.15, "no_listener")]
     assert summarize_release(rows, 9.75, 12, 10.12) == {"release": "NOT_OBSERVED"}
+
+
+def test_drain_reports_only_observed_positive_to_zero_transition():
+    rows = [rapid(9.98, "listener", depth=9), rapid(10, "listener"),
+            rapid(10.05, "listener", depth=4), rapid(10.11, "listener")]
+    assert summarize_drain(rows, 10, 10.3) == {
+        "drain": "OBSERVED", "samples": 3, "comparable_pairs": 2, "peak_sampled_depth": 4,
+        "observed_drains": 1, "max_drain_sample_gap_ms": 60,
+    }
+
+
+@pytest.mark.parametrize("after", [
+    rapid(10.05, "no_listener"), rapid(10.05, "denied"),
+    rapid(10.05, "listener", peer=8), rapid(10.05, "listener", drops=1),
+    rapid(10.25, "listener"),
+])
+def test_drain_does_not_cross_missing_read_owner_loss_or_gap(after):
+    rows = [rapid(10, "listener", depth=4), after]
+    assert summarize_drain(rows, 10, 10.4)["drain"] == "NOT_OBSERVED"
+
+
+def test_idle_queue_is_not_an_observed_drain():
+    rows = [rapid(10, "listener"), rapid(10.05, "listener")]
+    assert summarize_drain(rows, 10, 10.1) == {
+        "drain": "NO_POSITIVE_DEPTH", "samples": 2, "comparable_pairs": 1, "peak_sampled_depth": 0,
+    }
