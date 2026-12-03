@@ -1,4 +1,4 @@
-"""Run the agreed code-only XGW upgrade, with verification and rollback."""
+"""Run the agreed XGW file upgrade, with verification and rollback."""
 
 from __future__ import annotations
 
@@ -12,16 +12,23 @@ import sys
 import tarfile
 import tempfile
 import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from . import install_code_readiness as attestation
 from . import install_code_runtime as health
+
+DiskCheck = Callable[[Path, Path, str], None]
 
 ROOT = Path("/")
 BACKUPS = Path("/var/backups")
 LAUNCHER = Path("/usr/local/bin/xgw")
 DAEMON = "xgw.service"
 CORES = ("xgw-xray.service", *health.SERVICE.values())
+SELECTIVE_TLS_FILES = frozenset(attestation.PACKAGE / name for name in (
+    "desync/client.py", "watch/zapret2_control.py", "zapret2.py",
+))
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
 URL = "https://cdn.jsdelivr.net/npm/material-design-icons@3.0.1/iconfont/MaterialIcons-Regular.woff"
 CODE_STEP = """
@@ -97,10 +104,22 @@ def backup(baseline: Path, candidate: Path) -> Path:
     return dst
 
 
-def disk(baseline: Path, candidate: Path, expected: str) -> None:
+def disk(baseline: Path, candidate: Path, expected: str, *, nfqueue_layout: bool = False,
+         selective_tls_layout: bool = False) -> None:
     view = attestation.readiness(baseline, candidate, ROOT)
-    if (view["state"] != expected or not view["code_only"] or view["changed"] != 9
-            or view["expected"] != 624 or any(view[key] for key in ("missing", "extra", "drift"))):
+    if selective_tls_layout:
+        paths, changed, code_only = 628, len(SELECTIVE_TLS_FILES), True
+        old, new = attestation.manifest(baseline), attestation.manifest(candidate)
+        changed_paths = {path for path in old.keys() | new.keys() if old.get(path) != new.get(path)}
+        if old.keys() != new.keys() or changed_paths != SELECTIVE_TLS_FILES:
+            raise WindowError("INSTALLED_PAYLOAD_MISMATCH")
+    elif nfqueue_layout:
+        paths, changed, code_only = {"BASELINE": 627, "CANDIDATE": 628}[expected], 36, False
+    else:
+        paths, changed, code_only = 624, 9, True
+    if (view["state"] != expected or view["code_only"] != code_only
+            or view["changed"] != changed or view["expected"] != paths
+            or any(view[key] for key in ("missing", "extra", "drift"))):
         raise WindowError("INSTALLED_PAYLOAD_MISMATCH")
 
 
@@ -147,7 +166,9 @@ def start_and_verify(
     print(f"DAEMON_RESTART=PASS CORES=MATCH SETTINGS=MATCH SLOT={live_slot}", flush=True)
 
 
-def rollback(dst: Path, before: dict[str, str], settings: dict[str, str], slot: str) -> None:
+def rollback(dst: Path, before: dict[str, str], settings: dict[str, str], slot: str, *,
+             verify_disk: DiskCheck | None = None) -> None:
+    verify_disk = disk if verify_disk is None else verify_disk
     baseline, candidate = dst / "baseline", dst / "candidate"
     if (ROOT / attestation.PENDING[0]).exists():
         # The current installer can complete recovery of its transaction.
@@ -165,6 +186,7 @@ with file_lock(paths.opt / ".install-code.lock", mode=0o600):
                        timeout=100, check=True)
     state = attestation.readiness(baseline, candidate, ROOT)["state"]
     if units() == before and state == "BASELINE":
+        verify_disk(baseline, candidate, "BASELINE")
         live_slot, port = health.runtime(ROOT, time.time())
         if live_slot != slot or health.settings(ROOT) != settings:
             raise WindowError("ROLLBACK_RUNTIME_MISMATCH")
@@ -173,12 +195,13 @@ with file_lock(paths.opt / ".install-code.lock", mode=0o600):
     run(["/usr/bin/systemctl", "stop", DAEMON], timeout=120)
     # The archived baseline predates the installer callback.
     install(baseline, pause=False)
-    disk(baseline, candidate, "BASELINE")
+    verify_disk(baseline, candidate, "BASELINE")
     start_and_verify(before, settings, slot)
 
 
-def apply(baseline: Path, candidate: Path) -> None:
-    disk(baseline, candidate, "BASELINE")
+def apply(baseline: Path, candidate: Path, *, verify_disk: DiskCheck | None = None) -> None:
+    verify_disk = disk if verify_disk is None else verify_disk
+    verify_disk(baseline, candidate, "BASELINE")
     launcher = entrypoint()
     before = units()
     settings = health.settings(ROOT)
@@ -187,12 +210,12 @@ def apply(baseline: Path, candidate: Path) -> None:
     https(port)
     dst = backup(baseline, candidate)
     baseline, candidate = dst / "baseline", dst / "candidate"
-    disk(baseline, candidate, "BASELINE")
+    verify_disk(baseline, candidate, "BASELINE")
     if units() != before or health.settings(ROOT) != settings:
         raise WindowError("PRE_UPDATE_DRIFT")
     try:
         install(candidate)
-        disk(baseline, candidate, "CANDIDATE")
+        verify_disk(baseline, candidate, "CANDIDATE")
         start_and_verify(before, settings, slot)
         leases = json.loads(run(
             [str(LAUNCHER), "pool", "sources", "--leases", "--json"], timeout=15,
@@ -208,7 +231,7 @@ def apply(baseline: Path, candidate: Path) -> None:
             reason = str(exc)
         print(f"APPLY=FAILED REASON={reason}", flush=True)
         try:
-            rollback(dst, before, settings, slot)
+            rollback(dst, before, settings, slot, verify_disk=verify_disk)
             if entrypoint() != launcher:
                 raise WindowError("ROLLBACK_LAUNCHER_MISMATCH") from exc
         except (OSError, KeyError, ValueError, subprocess.SubprocessError, WindowError):
@@ -223,13 +246,24 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
+    layouts = parser.add_mutually_exclusive_group()
+    layouts.add_argument("--nfqueue-layout", action="store_true",
+                         help="use the accepted NFQUEUE window layout (627 → 628 paths)")
+    layouts.add_argument("--selective-tls-layout", action="store_true",
+                         help="validate the three-file Selective TLS update (628 paths)")
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error("local maintenance window requires root")
     try:
         with Path("/run/xgw-live-code.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            apply(args.baseline.resolve(strict=True), args.candidate.resolve(strict=True))
+            verify_disk = disk
+            if args.nfqueue_layout:
+                verify_disk = partial(disk, nfqueue_layout=True)
+            elif args.selective_tls_layout:
+                verify_disk = partial(disk, selective_tls_layout=True)
+            apply(args.baseline.resolve(strict=True), args.candidate.resolve(strict=True),
+                  verify_disk=verify_disk)
     except WindowError as exc:
         print(str(exc), file=sys.stderr)
         return 1
