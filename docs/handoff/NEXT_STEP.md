@@ -1,6 +1,10 @@
-# Следующий шаг · подтверждение маршрута NFQUEUE
+# Следующий шаг · готовность Selective и маршрут NFQUEUE
 
-DeepSeek Harness подтверждает прирост счётчика правила и `packet_ids` на согласованном маршруте в начале каждого рабочего окна. Парный замер зависит от подтверждения обоих путей. Для автозапуска нужна регистрация рецептуры контролируемого наблюдения на ThinkCentre. [ТЗ проверки маршрута](./P1-NFQUEUE-MATCHED-PATH-THINKCENTRE-2026-12-03.md)
+DeepSeek Harness проверяет допуск Selective и короткие пробы маршрута, когда владелец предоставит разрешённые HTTPS-пробы и согласует окно. Для автозапуска нужна регистрация рецептуры контролируемого наблюдения на ThinkCentre. [ТЗ готовности Selective](./P1-NFQUEUE-SELECTIVE-READINESS-THINKCENTRE-2026-12-03.md)
+
+Задание `P1-NFQUEUE-MATCHED-PATH-THINKCENTRE-2026-12-03`. `2026-12-03T083000Z_p1-nfqueue-matched-path` для `29b3a5f223474be995aad90dc5e554e20623b728` заменяет итог `BLOCKED_WINDOW` из предыдущего отчёта. `PIN=PASS`, `WINDOW=PASS`, `LIVE_FILES=PASS` (4 из 4), оба профиля в `standalone` дали `PATH=NO_HITS` при 6 успешных запросах на профиль и нулевых дельтах правила и `packet_ids`. Панель требует HTTPS-пробы для допуска Selective. `LOAD=BLOCKED_FIXTURE`, сборы и `COMPARE`/`DRAIN`/`LATENCY` — `NOT_RUN`. `PROFILE_RESTORE=PASS`, `HOST_FIELDS=DIFFER`: перезапуск Xray и ротация sing-box. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6223058b311b65718825fc10a019683643e27078/docs/reports/2026-12-03T083000Z_p1-nfqueue-matched-path.md)
+
+Локально сверены закреплённые версии отчётов, ТЗ и бандла, SHA-256, кандидат и родитель. Из закреплённого дерева на WSL прошли 115 контрактов допуска, панели и обработки отсутствующей видеопробы. Проверен синтаксис Bash.
 
 Задание `P1-NFQUEUE-MATCHED-WINDOW-THINKCENTRE-2026-12-03`. `2026-12-03T081200Z_p1-nfqueue-matched-window` для `29b3a5f223474be995aad90dc5e554e20623b728` заменяет результат `BLOCKED_WINDOW` из предыдущего отчёта. `PIN=PASS`, `WINDOW=PASS`, `LIVE_FILES=PASS` (4 из 4), оба API подтвердили активные поля, клиент получил 40 ответов из 40 в каждом окне. Дельты правила и `packet_ids` нулевые. `LOAD=BLOCKED_FIXTURE`, `COMPARE=PARTIAL`, `DRAIN=NOT_OBSERVED`. В A опубликовано 3 интервала счётчиков при 5 замерах, в B — 4. p50/p95 относятся к прямому клиентскому пути. `PROFILE_RESTORE=PASS`, `HOST_FIELDS=DIFFER`: перезапуск Xray и ротация sing-box. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/8dd2817b799074d4e965c66e9daa8d5a106d428b/docs/reports/2026-12-03T081200Z_p1-nfqueue-matched-window.md)
 
