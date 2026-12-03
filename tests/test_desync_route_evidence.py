@@ -273,3 +273,27 @@ def test_selective_rule_changes_match_only_the_latest_trusted_write_in_the_sampl
     assert xray_config_writes.analyze_rule_changes(records, journal, boot)["changes"][0] == {
         "rule": "removed", "state": "unattributed", "previous_ms": 0, "observed_ms": 1000,
     }
+    journal.append(write(1_900_000_000, "b"))
+    assert xray_config_writes.analyze_rule_changes(records, journal, boot)["changes"][0] == {
+        "rule": "removed", "state": "ambiguous", "previous_ms": 0, "observed_ms": 1000,
+    }
+
+
+def test_selective_service_journal_distinguishes_no_writes_from_missing_coverage():
+    boot = "e6debe0684504f4680656625a1f166b6"
+    first = {"observed_mono_ns": 1_000_000_000, "client_rule": True, "fingerprint": "a" * 20}
+    second = first | {"observed_mono_ns": 2_000_000_000}
+    observations = [first, second, {"event": "end", "counts": {}}]
+    service_record = {
+        "_BOOT_ID": boot, "_SYSTEMD_UNIT": "xgw.service", "_UID": "0",
+        "__MONOTONIC_TIMESTAMP": "1500000", "MESSAGE": "private watchdog message",
+    }
+    old_record = service_record | {"__MONOTONIC_TIMESTAMP": "900000"}
+    foreign_record = service_record | {"_BOOT_ID": "f" * 32}
+    records = [old_record, foreign_record]
+    assert xray_config_writes.analyze_rule_changes(
+        observations, records, boot, service_journal=True,
+    ) == {"state": "inconclusive", "reason": "journal_coverage_unverified"}
+    assert xray_config_writes.analyze_rule_changes(
+        observations, [*records, service_record], boot, service_journal=True,
+    ) == {"state": "no_rule_changes", "changes": [], "service_rows": 1, "writes": 0}

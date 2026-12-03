@@ -20,12 +20,16 @@ RECORD = re.compile(
 SOURCES = frozenset(source.value for source in ApplySource)
 
 
+def is_service_record(entry, boot):
+    return (entry.get("_BOOT_ID"), entry.get("_SYSTEMD_UNIT"), entry.get("_UID")) == (
+        boot, "xgw.service", "0",
+    )
+
+
 def write_records(journal, boot):
     records = set()
     for entry in journal:
-        if (entry.get("_BOOT_ID"), entry.get("_SYSTEMD_UNIT"), entry.get("_UID")) != (
-            boot, "xgw.service", "0",
-        ):
+        if not is_service_record(entry, boot):
             continue
         message = entry.get("MESSAGE")
         match = RECORD.search(message) if isinstance(message, str) else None
@@ -63,14 +67,24 @@ def analyze(before, after, journal):
     return result
 
 
-def analyze_rule_changes(observations, journal, boot):
+def service_record_times(journal, boot):
+    for entry in journal:
+        stamp = entry.get("__MONOTONIC_TIMESTAMP")
+        # Journal JSON reports microseconds, while the samples use nanoseconds.
+        if (is_service_record(entry, boot) and isinstance(stamp, str)
+                and re.fullmatch(r"[0-9]{1,20}", stamp)):
+            yield int(stamp) * 1000
+
+
+def analyze_rule_changes(observations, journal, boot, *, service_journal=False):
     if len(journal) >= MAX_LOG_ROWS:
         return {"state": "inconclusive", "reason": "journal_limit"}
     if (len(observations) < 2 or observations[-1].get("event") != "end"
             or observations[-1].get("counts", {}).get("unreadable", 0)):
         return {"state": "inconclusive", "reason": "observation_incomplete"}
     rows = observations[:-1]
-    records = write_records(journal, UUID(boot).hex)
+    boot = UUID(boot).hex
+    records = write_records(journal, boot)
     changes = []
     previous_ns = 0
     previous = None
@@ -99,7 +113,14 @@ def analyze_rule_changes(observations, journal, boot):
                              written_ms=round((written - start) / 1e6))
             changes.append(event)
         previous, previous_ns = present, at
-    return {"state": "observed" if changes else "no_rule_changes", "changes": changes}
+    result = {"state": "observed" if changes else "no_rule_changes", "changes": changes}
+    if service_journal:
+        service_rows = sum(start <= at <= previous_ns for at in service_record_times(journal, boot))
+        if not service_rows:
+            return {"state": "inconclusive", "reason": "journal_coverage_unverified"}
+        result["service_rows"] = service_rows
+        result["writes"] = sum(start < at <= previous_ns for at, *_ in records)
+    return result
 
 
 def main():
@@ -108,16 +129,20 @@ def main():
     parser.add_argument("--after", type=Path)
     parser.add_argument("--rule-observations", type=Path)
     parser.add_argument("--boot-id")
+    parser.add_argument("--service-journal", action="store_true",
+                        help="require an in-window service record in the unfiltered journal")
     args = parser.parse_args()
     if args.rule_observations is not None:
         if args.boot_id is None or args.before is not None or args.after is not None:
             parser.error("--rule-observations requires --boot-id and replaces --before/--after")
-    elif args.before is None or args.after is None or args.boot_id is not None:
+    elif (args.before is None or args.after is None or args.boot_id is not None
+          or args.service_journal):
         parser.error("--before and --after are required for boundary snapshots")
     try:
         journal = read_rows(sys.stdin.buffer)
         if args.rule_observations is not None:
-            result = analyze_rule_changes(read_log(args.rule_observations), journal, args.boot_id)
+            result = analyze_rule_changes(read_log(args.rule_observations), journal, args.boot_id,
+                                          service_journal=args.service_journal)
         else:
             result = analyze(route_evidence._read_snapshot(args.before),
                              route_evidence._read_snapshot(args.after), journal)
