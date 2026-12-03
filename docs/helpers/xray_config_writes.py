@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 from uuid import UUID
 
-from docs.helpers.selective_media_evidence import MAX_LOG_ROWS, read_rows
+from docs.helpers.selective_media_evidence import MAX_LOG_ROWS, read_log, read_rows
 from xgw.apply.applier import WRITE_FINGERPRINT_LENGTH, ApplySource
 from xgw.desync import route_evidence
 
@@ -20,14 +20,7 @@ RECORD = re.compile(
 SOURCES = frozenset(source.value for source in ApplySource)
 
 
-def analyze(before, after, journal):
-    if len(journal) >= MAX_LOG_ROWS:
-        return {"state": "inconclusive", "reason": "journal_limit"}
-    start, end = before["monotonic_ns"], after["monotonic_ns"]
-    boot = UUID(before["xray_epoch"].split(":", 1)[0]).hex
-    if not 0 < start < end or boot != UUID(after["xray_epoch"].split(":", 1)[0]).hex:
-        return {"state": "inconclusive", "reason": "snapshot_window"}
-
+def write_records(journal, boot):
     records = set()
     for entry in journal:
         if (entry.get("_BOOT_ID"), entry.get("_SYSTEMD_UNIT"), entry.get("_UID")) != (
@@ -37,10 +30,19 @@ def analyze(before, after, journal):
         message = entry.get("MESSAGE")
         match = RECORD.search(message) if isinstance(message, str) else None
         if match and match[1] in SOURCES:
-            at = int(match[4])
-            if start < at <= end:
-                records.add((at, match[1], match[2], match[3]))
+            records.add((int(match[4]), match[1], match[2], match[3]))
+    return records
 
+
+def analyze(before, after, journal):
+    if len(journal) >= MAX_LOG_ROWS:
+        return {"state": "inconclusive", "reason": "journal_limit"}
+    start, end = before["monotonic_ns"], after["monotonic_ns"]
+    boot = UUID(before["xray_epoch"].split(":", 1)[0]).hex
+    if not 0 < start < end or boot != UUID(after["xray_epoch"].split(":", 1)[0]).hex:
+        return {"state": "inconclusive", "reason": "snapshot_window"}
+
+    records = {row for row in write_records(journal, boot) if start < row[0] <= end}
     same_bytes = before["config_sha256"] == after["config_sha256"]
     result = {
         "state": "none_observed" if same_bytes and not records else "unattributed",
@@ -61,14 +63,64 @@ def analyze(before, after, journal):
     return result
 
 
+def analyze_rule_changes(observations, journal, boot):
+    if len(journal) >= MAX_LOG_ROWS:
+        return {"state": "inconclusive", "reason": "journal_limit"}
+    if (len(observations) < 2 or observations[-1].get("event") != "end"
+            or observations[-1].get("counts", {}).get("unreadable", 0)):
+        return {"state": "inconclusive", "reason": "observation_incomplete"}
+    rows = observations[:-1]
+    records = write_records(journal, UUID(boot).hex)
+    changes = []
+    previous_ns = 0
+    previous = None
+    start = rows[0].get("observed_mono_ns")
+    for row in rows:
+        at, present = row["observed_mono_ns"], row["client_rule"]
+        fingerprint = row["fingerprint"]
+        if (type(at) is not int or at <= previous_ns or type(present) is not bool
+                or not re.fullmatch(rf"[0-9a-f]{{{WRITE_FINGERPRINT_LENGTH}}}", fingerprint)):
+            return {"state": "inconclusive", "reason": "invalid_observation"}
+        if previous is not None and present != previous:
+            event = {
+                "rule": "restored" if present else "removed",
+                "previous_ms": round((previous_ns - start) / 1e6),
+                "observed_ms": round((at - start) / 1e6),
+                "state": "unattributed",
+            }
+            eligible = [record for record in records if previous_ns < record[0] <= at]
+            most_recent = max((record[0] for record in eligible), default=None)
+            matches = [record for record in eligible if record[0] == most_recent]
+            if len(matches) > 1:
+                event["state"] = "ambiguous"
+            elif matches and matches[0][3] == fingerprint:
+                written, source, method, _ = matches[0]
+                event.update(state="attributed", source=source, method=method,
+                             written_ms=round((written - start) / 1e6))
+            changes.append(event)
+        previous, previous_ns = present, at
+    return {"state": "observed" if changes else "no_rule_changes", "changes": changes}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--before", type=Path, required=True)
-    parser.add_argument("--after", type=Path, required=True)
+    parser.add_argument("--before", type=Path)
+    parser.add_argument("--after", type=Path)
+    parser.add_argument("--rule-observations", type=Path)
+    parser.add_argument("--boot-id")
     args = parser.parse_args()
+    if args.rule_observations is not None:
+        if args.boot_id is None or args.before is not None or args.after is not None:
+            parser.error("--rule-observations requires --boot-id and replaces --before/--after")
+    elif args.before is None or args.after is None or args.boot_id is not None:
+        parser.error("--before and --after are required for boundary snapshots")
     try:
-        result = analyze(route_evidence._read_snapshot(args.before),
-                         route_evidence._read_snapshot(args.after), read_rows(sys.stdin.buffer))
+        journal = read_rows(sys.stdin.buffer)
+        if args.rule_observations is not None:
+            result = analyze_rule_changes(read_log(args.rule_observations), journal, args.boot_id)
+        else:
+            result = analyze(route_evidence._read_snapshot(args.before),
+                             route_evidence._read_snapshot(args.after), journal)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         print(json.dumps({"state": "inconclusive", "reason": "invalid_evidence"}))
         return 2

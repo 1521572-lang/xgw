@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from collections import Counter
 
 from xgw import zapret2
+from xgw.apply.applier import WRITE_FINGERPRINT_LENGTH
 from xgw.desync.route_evidence import _read_config
 from xgw.paths import Paths
 
@@ -33,7 +35,7 @@ def status_row(applied, status, status_is_newer):
     }
 
 
-def observe(paths, seconds):
+def observe(paths, seconds, *, write_fingerprints=False):
     config_path, status_path = paths.xray_config_file, paths.status_file
     started = time.monotonic()
     last_stamps = None
@@ -42,11 +44,18 @@ def observe(paths, seconds):
         try:
             stamps = identity(config_path), identity(status_path)
             if stamps != last_stamps:
-                config = json.loads(_read_config(config_path))
+                config_bytes = _read_config(config_path)
+                config = json.loads(config_bytes)
                 status = json.loads(_read_config(status_path))
                 if stamps == (identity(config_path), identity(status_path)):
+                    observed_mono_ns = time.monotonic_ns() if write_fingerprints else None
                     last_stamps = stamps
                     row = status_row(config, status, stamps[1][1] > stamps[0][1])
+                    if write_fingerprints:
+                        row["fingerprint"] = hashlib.sha256(
+                            config_bytes
+                        ).hexdigest()[:WRITE_FINGERPRINT_LENGTH]
+                        row["observed_mono_ns"] = observed_mono_ns
                     kind = "sample"
                     if row["status_is_newer"] and not row["client_rule"]:
                         if row["state"] == "active":
@@ -70,4 +79,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, choices=range(1, 301), metavar="1..300",
                         default=240)
-    raise SystemExit(observe(Paths.from_env(), parser.parse_args().seconds))
+    parser.add_argument("--write-fingerprints", action="store_true",
+                        help="include private fingerprints for comparing with configuration logs")
+    args = parser.parse_args()
+    raise SystemExit(observe(Paths.from_env(), args.seconds,
+                             write_fingerprints=args.write_fingerprints))

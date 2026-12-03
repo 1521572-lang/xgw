@@ -77,7 +77,9 @@ def test_cdn_access_match_uses_socket_window_and_xray_epoch(prefix):
     assert route_match(sample, [entry, wrong_process, later], before, after) == {
         "state": "observed", "group": "zapret2",
     }
-    assert route_match(sample, [wrong_process, later], before, after) == {"state": "no_access_record"}
+    assert route_match(sample, [wrong_process, later], before, after) == {
+        "state": "no_access_record",
+    }
     other_prefix = "//" if prefix == "tcp:" else "tcp:"
     duplicate = {**entry, "MESSAGE": entry["MESSAGE"].replace(
         f"accepted {prefix}", f"accepted {other_prefix}",
@@ -236,3 +238,38 @@ def test_config_write_matches_masked_journal_to_exact_disk_bytes(tmp_path):
     assert xray_config_writes.analyze(before, after, [])["state"] == "unattributed"
     foreign = after | {"config_sha256": "2" * 64}
     assert xray_config_writes.analyze(before, foreign, [row])["state"] == "unattributed"
+
+
+def test_selective_rule_changes_match_only_the_latest_trusted_write_in_the_sample_window():
+    boot = "e6debe06-8450-4f46-8065-6625a1f166b6"
+    records = [
+        {"observed_mono_ns": 1_000_000_000, "client_rule": True, "fingerprint": "a" * 20},
+        {"observed_mono_ns": 2_000_000_000, "client_rule": False, "fingerprint": "b" * 20},
+        {"observed_mono_ns": 3_000_000_000, "client_rule": True, "fingerprint": "c" * 20},
+        {"event": "end", "counts": {}},
+    ]
+
+    def write(at, fingerprint):
+        return {
+            "_BOOT_ID": boot.replace("-", ""), "_SYSTEMD_UNIT": "xgw.service", "_UID": "0",
+            "MESSAGE": ("xgw.apply: xray_config_write source=singbox_generation method=api "
+                        f"fingerprint={fingerprint * 20} mono_ns={at}"),
+        }
+
+    journal = [
+        write(500_000_000, "b"),
+        write(1_500_000_000, "b"),
+        write(1_900_000_000, "d") | {"_UID": "1000"},
+        write(3_100_000_000, "c"),
+    ]
+    result = xray_config_writes.analyze_rule_changes(records, journal, boot)
+    assert result == {"state": "observed", "changes": [
+        {"rule": "removed", "state": "attributed", "previous_ms": 0, "observed_ms": 1000,
+         "written_ms": 500, "source": "singbox_generation", "method": "api"},
+        {"rule": "restored", "state": "unattributed", "previous_ms": 1000, "observed_ms": 2000},
+    ]}
+    assert "fingerprint" not in str(result)
+    journal.append(write(1_900_000_000, "d"))
+    assert xray_config_writes.analyze_rule_changes(records, journal, boot)["changes"][0] == {
+        "rule": "removed", "state": "unattributed", "previous_ms": 0, "observed_ms": 1000,
+    }
