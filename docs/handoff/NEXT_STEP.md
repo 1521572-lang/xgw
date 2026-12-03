@@ -1,6 +1,10 @@
-# Следующий шаг · репетиция одинаковой HTTP-нагрузки
+# Следующий шаг · парные рабочие замеры NFQUEUE
 
-DeepSeek Harness проверяет воспроизводимость HTTP-сценария на loopback ThinkCentre. Автозапуск зависит от регистрации фазы HTTP-репетиции в рецептуре. Парные рабочие замеры ждут согласования окна и источника запросов. [ТЗ репетиции](./P1-NFQUEUE-HTTP-FIXTURE-THINKCENTRE-2026-12-03.md)
+DeepSeek Harness выполняет парные рабочие замеры NFQUEUE для `29b3a5f223474be995aad90dc5e554e20623b728` после согласования окна, источника запросов и исходного состояния. Для автозапуска нужна регистрация рецептуры контролируемого наблюдения на ThinkCentre. [ТЗ парных замеров](./P1-NFQUEUE-MATCHED-WINDOW-THINKCENTRE-2026-12-03.md)
+
+Задание `P1-NFQUEUE-HTTP-FIXTURE-THINKCENTRE-2026-12-03`. `2026-12-03T071200Z_p1-nfqueue-http-fixture` для `83c561992893a8e7ca844954e3d5f08b312cf87c` — `PIN=PASS`, `FIXTURE=PASS`. На ThinkCentre обе серии по 40 запросов дали 737 280 байт каждая, без ошибок. Интервал запуска 25 мс, p50 и p95 подтверждены для локального HTTP. Рабочие `COMPARE`, `DRAIN` и `LATENCY` — `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1a8d79b01d7e230ae304139ec1829e8fd9adbe0c/docs/reports/2026-12-03T071200Z_p1-nfqueue-http-fixture.md)
+
+Локально сверены SHA задания, кандидата, родителя и обоих бандлов, четыре группы агрегатов отчёта, результаты фаз и синтаксис Bash дополнения к ТЗ.
 
 Задание `P1-NFQUEUE-MATCHED-LOAD-THINKCENTRE-2026-12-03`. `2026-12-03T065400Z_p1-nfqueue-matched-load` для `29b3a5f223474be995aad90dc5e554e20623b728` — `PIN=PASS`, `LIVE_FILES=PASS` (4 из 4), API `SCHEMA_PRESENT_OFF`, `HOST_FIELDS=MATCH`. `WINDOW=BLOCKED_WINDOW`, `LOAD=BLOCKED_FIXTURE`. Парные выборки, сравнение, опустошение, задержка и возврат профиля — `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/4a70c30bade8cb7a04cf02fd4f79ed348c64d541/docs/reports/2026-12-03T065400Z_p1-nfqueue-matched-load.md)
 
