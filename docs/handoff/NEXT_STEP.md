@@ -1,6 +1,10 @@
-# Следующий шаг · измерение ожидания TLS в Selective
+# Следующий шаг · поставка телеметрии TLS для Selective
 
-DeepSeek Harness принимает экспорт измерений TLS в изолированных проверках ThinkCentre. Диагностика рабочей пробы `seqovl` зависит от приёмки поставки и согласованного окна. Для автозапуска нужна регистрация группы тестов в рецептуре. [ТЗ измерений TLS](./P1-NFQUEUE-SELECTIVE-TLS-WAIT-THINKCENTRE-2026-12-03.md)
+DeepSeek Harness готовит и проверяет поставку измерений TLS на ThinkCentre. Установка трёх файлов телеметрии требует согласованного окна. Рабочая диагностика `seqovl` остаётся отдельной фазой после приёмки поставки. Для автозапуска нужна регистрация отдельной рецептуры на ThinkCentre. [ТЗ поставки телеметрии](./P1-NFQUEUE-SELECTIVE-TLS-ROLLOUT-THINKCENTRE-2026-12-03.md)
+
+Задание `P1-NFQUEUE-SELECTIVE-TLS-WAIT-THINKCENTRE-2026-12-03`. `2026-12-03T100500Z_p1-nfqueue-selective-tls-wait` для `8b3a39a669537737d0625a9c0d2171070e2890d6` — `PIN=PASS`, `TLS_SOCKET=PASS` (8 из 8), `TLS_EXPORT=PASS` (4 из 4), `HOST_FIELDS=MATCH`. Изолированные проверки подтвердили таймаут TLS после CONNECT и обезличенный экспорт измерений. `LIVE_SEQOVL=NOT_RUN`, рабочая пара профилей не проверялась. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/79f01bd2586c08ca70076ca87b0e099ac1746ad4/docs/reports/2026-12-03T100500Z_p1-nfqueue-selective-tls-wait.md)
+
+Локально сверены закреплённые версии отчёта, ТЗ и бандла. На WSL Ubuntu 26.04 собран нативный архив, проверены импорт демона, совпадение 628 путей поставки с изменениями ровно в трёх файлах и переход на новую поставку и обратно в приватном префиксе. Прошли 46 целевых тестов кода установки и сборки. Коммит помощника `565a528f`.
 
 Задание `P1-NFQUEUE-SELECTIVE-COUNTER-TIMING-THINKCENTRE-2026-12-03`. `2026-12-03T095500Z_p1-nfqueue-selective-counter-timing` для `5e11c733a13b788520c475d18fb8224d51c496ff` — `PIN`, `LIVE_BASE` (4 из 4) и `WINDOW` — `PASS`. `COUNTERS=COMPARABLE`, `API_SAMPLE=AFTER_WINDOW`, `PATH_B=PASS`: дельты правила, ядра и свежего API 147, 148 и 148, фон нулевой, владелец и поколение сохранены. Сразу после серии API ещё показывал старый образец. `PATH_A`, `COMPARE`, `DRAIN`, `LATENCY` — `NOT_RUN`. `PROFILE_RESTORE=PASS`, `HOST_FIELDS=MATCH`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/8c72ada839bf1982e8aff8b4566128a1395f2720/docs/reports/2026-12-03T095500Z_p1-nfqueue-selective-counter-timing.md)
 
