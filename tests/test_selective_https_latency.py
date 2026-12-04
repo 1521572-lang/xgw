@@ -381,13 +381,16 @@ def test_compare_outcome_windows_reports_observed_delta_ranges():
 def test_compare_outcome_windows_keeps_unconfirmed_path_separate(tmp_path, monkeypatch, capsys):
     directories = []
     filenames = ("off-before.json", "hostfakesplit_md5.json", "off-after.json")
-    for index in range(3):
+    for index in range(4):
         directory = tmp_path / str(index)
         directory.mkdir()
         directories.append(str(directory))
         before, active, after = run(10, count=10), run(14), run(10, count=10)
         if index == 2:
             active["samples"]["page"][0] = "curl_exit_28_tls"
+            active["samples"]["cdn"][0] = "curl_exit_28_tls"
+        elif index == 3:
+            active["samples"]["page"][:8] = ["curl_exit_28_tls"] * 8
         for leg, (name, data) in enumerate(zip(filenames, (before, active, after), strict=True)):
             started = 100 * index + 10 * leg
             data.update(started_unix=started, ended_unix=started + 5)
@@ -402,7 +405,23 @@ def test_compare_outcome_windows_keeps_unconfirmed_path_separate(tmp_path, monke
     assert page["delta_pp"] == {"failure": 0, "tls_timeout": 0}
     assert len(result["windows"]) == 2
     assert result["unconfirmed_windows"][0]["page"]["delta_pp"] == {"failure": 5, "tls_timeout": 5}
+    assert "unconfirmed_summary" not in result
     assert "192.0.2" not in json.dumps(result)
+
+    monkeypatch.setattr(sys, "argv", [
+        *argv, "--unconfirmed-window", directories[2], "--unconfirmed-window", directories[3],
+    ])
+    assert latency.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["outcome_comparisons"]["page"] == page
+    page_summary = result["unconfirmed_summary"]["page"]
+    cdn_summary = result["unconfirmed_summary"]["cdn"]
+    assert page_summary["groups"]["selective"]["attempted"] == 40
+    assert page_summary["delta_pp"] == {"failure": 22.5, "tls_timeout": 22.5}
+    assert page_summary["delta_pp_range"]["tls_timeout"] == {"min": 5, "max": 40}
+    assert cdn_summary["delta_pp"] == {"failure": 2.5, "tls_timeout": 2.5}
+    assert cdn_summary["delta_pp_range"]["tls_timeout"] == {"min": 0, "max": 5}
+    assert len(result["unconfirmed_windows"]) == 2
 
     monkeypatch.setattr(sys, "argv", [*argv, "--unconfirmed-window", directories[0]])
     assert latency.main() == 2

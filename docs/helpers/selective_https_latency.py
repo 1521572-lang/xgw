@@ -270,21 +270,7 @@ def compare(reference, selected, *, off_after=None, profiles=False):
     return result
 
 
-def compare_outcome_windows(windows, *, unconfirmed_windows=()):
-    """Pool outcomes and show their observed range across independently confirmed windows."""
-    if len(windows) < 2:
-        raise ValueError("at least two windows required")
-    bounds = []
-    for window in (*windows, *unconfirmed_windows):
-        stamps = [run[key] for run in window for key in ("started_unix", "ended_unix")]
-        before_start, before_end, active_start, active_end, after_start, after_end = stamps
-        in_order = before_start < before_end <= active_start < active_end <= after_start < after_end
-        if not in_order or not all(-math.inf < stamp < math.inf for stamp in stamps):
-            raise ValueError("invalid window chronology")
-        bounds.append((before_start, after_end))
-    if any(first[1] > second[0] for first, second in pairwise(sorted(bounds))):
-        raise ValueError("overlapping windows")
-
+def _summarize_outcome_windows(windows):
     comparisons = [compare(before, active, off_after=after) for before, active, after in windows]
     window_outcomes = [row["outcome_comparisons"] for row in comparisons]
     combined = {}
@@ -323,17 +309,35 @@ def compare_outcome_windows(windows, *, unconfirmed_windows=()):
             "delta_pp": pooled_delta,
             "delta_pp_range": observed_range,
         }
-    result = {
+    return {
         "result": ("PARTIAL" if any(row["result"] == "PARTIAL" for row in combined.values())
                    else "COMPARABLE_CLIENT_OUTCOMES"),
         "windows": window_outcomes,
         "outcome_comparisons": combined,
     }
+
+
+def compare_outcome_windows(windows, *, unconfirmed_windows=()):
+    """Pool outcomes within each group of nonoverlapping windows."""
+    if len(windows) < 2:
+        raise ValueError("at least two windows required")
+    bounds = []
+    for window in (*windows, *unconfirmed_windows):
+        stamps = [run[key] for run in window for key in ("started_unix", "ended_unix")]
+        before_start, before_end, active_start, active_end, after_start, after_end = stamps
+        in_order = before_start < before_end <= active_start < active_end <= after_start < after_end
+        if not in_order or not all(-math.inf < stamp < math.inf for stamp in stamps):
+            raise ValueError("invalid window chronology")
+        bounds.append((before_start, after_end))
+    if any(first[1] > second[0] for first, second in pairwise(sorted(bounds))):
+        raise ValueError("overlapping windows")
+
+    result = _summarize_outcome_windows(windows)
     if unconfirmed_windows:
-        result["unconfirmed_windows"] = [
-            compare(before, active, off_after=after)["outcome_comparisons"]
-            for before, active, after in unconfirmed_windows
-        ]
+        unconfirmed = _summarize_outcome_windows(unconfirmed_windows)
+        result["unconfirmed_windows"] = unconfirmed["windows"]
+        if len(unconfirmed_windows) > 1:
+            result["unconfirmed_summary"] = unconfirmed["outcome_comparisons"]
     return result
 
 
