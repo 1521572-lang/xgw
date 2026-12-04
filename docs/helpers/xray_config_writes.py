@@ -214,7 +214,21 @@ def request_overlap(series, exposure):
         counters["tls_timeouts"] += outcome == "curl_exit_28_tls"
     if not windows or any(next_attempt[target] != len(samples[target]) + 1 for target in TARGETS):
         return invalid
-    return {"state": "observed", "groups": groups}
+    intersections = sum(
+        counters["attempted"] for group in ("inside", "overlap")
+        for counters in groups[group].values()
+    )
+    result = {
+        "state": "observed",
+        "overlap_state": "observed" if intersections else "not_observed",
+        "intersecting_requests": intersections,
+        "groups": groups,
+    }
+    if not intersections:
+        result["overlap_reason"] = "no_intersecting_requests" if intervals else (
+            "no_attributed_intervals"
+        )
+    return result
 
 
 def main():

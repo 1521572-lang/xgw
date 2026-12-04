@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import logging
+import sys
 import time
 from contextlib import contextmanager
 
@@ -344,12 +345,17 @@ def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window
     }
     result = xray_config_writes.request_overlap(series, exposure)
     assert result["state"] == "observed"
+    assert result["overlap_state"] == "observed" and result["intersecting_requests"] == 2
     assert result["groups"]["inside"]["page"] == {
         "attempted": 1, "succeeded": 0, "tls_timeouts": 1,
     }
     assert result["groups"]["overlap"]["cdn"]["succeeded"] == 1
     assert result["groups"]["outside"]["page"]["succeeded"] == 1
     assert result["groups"]["unmeasured"]["cdn"]["attempted"] == 1
+    no_overlap = exposure | {"attributed_intervals": [{"start_ms": 9000, "end_ms": 9500}]}
+    disjoint = xray_config_writes.request_overlap(series, no_overlap)
+    assert disjoint["overlap_state"] == "not_observed"
+    assert disjoint["overlap_reason"] == "no_intersecting_requests"
     series["request_windows"].pop()
     assert xray_config_writes.request_overlap(series, exposure) == {
         "state": "inconclusive", "reason": "invalid_request_windows",
@@ -358,3 +364,64 @@ def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window
     assert xray_config_writes.request_overlap(series, exposure) == {
         "state": "not_available", "reason": "request_windows_missing",
     }
+
+
+@pytest.mark.parametrize("with_changes", [False, True])
+def test_request_overlap_cli_replays_stable_and_changed_routes(
+    tmp_path, monkeypatch, capsys, with_changes,
+):
+    boot = "e6debe0684504f4680656625a1f166b6"
+    route_path = tmp_path / "route.jsonl"
+    series_path = tmp_path / "series.json"
+
+    def observation(wall_time, present, fingerprint):
+        return {
+            "observed_unix": wall_time, "observed_mono_ns": round((wall_time - 89) * 1e9),
+            "client_rule": present, "fingerprint": fingerprint * 20,
+        }
+
+    trusted = {"_BOOT_ID": boot, "_SYSTEMD_UNIT": "xgw.service", "_UID": "0"}
+    observations = [observation(99, True, "a")]
+    journal = [trusted | {"__MONOTONIC_TIMESTAMP": "12000000", "MESSAGE": "health check"}]
+    if with_changes:
+        for time_ns, wall_time, present, key, source in (
+            (13_000_000_000, 102.2, False, "b", "daemon_rebuild"),
+            (18_000_000_000, 107.2, True, "a", "zapret2_route"),
+        ):
+            observations.append(observation(wall_time, present, key))
+            journal.append(trusted | {
+                "__MONOTONIC_TIMESTAMP": str(time_ns // 1000),
+                "MESSAGE": (f"xgw.apply: xray_config_write source={source} method=api "
+                            f"fingerprint={key * 20} mono_ns={time_ns}"),
+            })
+    observations.extend([observation(109.2, True, "a"), {"event": "end", "observed_unix": 110}])
+    route_path.write_text("\n".join(map(json.dumps, observations)), encoding="utf-8")
+    series_path.write_text(json.dumps({
+        "started_unix": 100, "ended_unix": 109,
+        "samples": {"page": [[100, 100]], "cdn": ["curl_exit_28_tls"]},
+        "request_windows": [
+            {"target": "page", "attempt": 1, "start_ms": 2100, "end_ms": 2500},
+            {"target": "cdn", "attempt": 1, "start_ms": 6500, "end_ms": 7500},
+        ],
+    }), encoding="utf-8")
+    stdin = io.TextIOWrapper(io.BytesIO("\n".join(map(json.dumps, journal)).encode("utf-8")))
+    monkeypatch.setattr(sys, "stdin", stdin)
+    monkeypatch.setattr(sys, "argv", [
+        "xray_config_writes", "--rule-observations", str(route_path), "--boot-id", boot,
+        "--service-journal", "--series", str(series_path),
+    ])
+    assert xray_config_writes.main() == 0
+    output = capsys.readouterr().out
+    assert "fingerprint" not in output and boot not in output
+    result = json.loads(output)
+    overlap = result["request_overlap"]
+    if with_changes:
+        assert result["series_exposure"]["attributed_absence_ms"] == 5000
+        assert overlap["overlap_state"] == "observed" and overlap["intersecting_requests"] == 2
+        assert overlap["groups"]["inside"]["page"]["succeeded"] == 1
+        assert overlap["groups"]["overlap"]["cdn"]["tls_timeouts"] == 1
+    else:
+        assert result["state"] == "no_rule_changes" and result["writes"] == 0
+        assert overlap["overlap_state"] == "not_observed"
+        assert overlap["overlap_reason"] == "no_attributed_intervals"
+        assert overlap["groups"]["outside"]["cdn"]["tls_timeouts"] == 1
