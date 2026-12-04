@@ -158,6 +158,10 @@ def _metrics(samples):
     }
 
 
+def _time_delta(selected, reference):
+    return {key: round(selected[key] - reference[key], 3) for key in ("p50_ms", "p95_ms")}
+
+
 def compare(reference, selected, *, off_after=None, profiles=False):
     if profiles and off_after is not None:
         raise ValueError("profile comparison cannot combine off control series")
@@ -171,36 +175,63 @@ def compare(reference, selected, *, off_after=None, profiles=False):
         phase: {target: _metrics(run["samples"][target]) for target in TARGETS}
         for phase, run in phases.items()
     }
-    complete = all(
-        group["succeeded"] == group["attempted"] == expected[phase]
-        for phase, targets in groups.items() for group in targets.values()
-    )
     if off_after is not None:
         groups["off"] = {
             target: _metrics(reference["samples"][target] + off_after["samples"][target])
             for target in TARGETS
         }
     intervals = {phase: run.get("interval_s", 0.75) for phase, run in phases.items()}
-    matched = (len(set(intervals.values())) == 1
-               and all(reference["peers"] == run["peers"] for run in phases.values())
-               and all(groups[baseline][target]["size_counts"]
-                       == groups[candidate][target]["size_counts"] for target in TARGETS))
+    same_interval = len(set(intervals.values())) == 1
+    target_comparisons = {}
+    for target in TARGETS:
+        control, active = groups[baseline][target], groups[candidate][target]
+        incomplete = [
+            phase for phase in phases
+            if (groups[phase][target]["attempted"] != expected[phase]
+                or groups[phase][target]["succeeded"] != expected[phase])
+        ]
+        peer = reference["peers"].get(target)
+        reasons = []
+        if incomplete:
+            reasons.append("incomplete_series")
+        if not same_interval:
+            reasons.append("schedule_mismatch")
+        if not peer or any(run["peers"].get(target) != peer for run in phases.values()):
+            reasons.append("peer_mismatch")
+        if not incomplete and control["size_counts"] != active["size_counts"]:
+            reasons.append("response_sizes_mismatch")
+        if reasons:
+            target_comparisons[target] = {"result": "PARTIAL", "reasons": reasons}
+            if incomplete:
+                target_comparisons[target]["incomplete_series"] = incomplete
+            continue
+        comparison = {"result": "COMPARABLE_CLIENT_TIMES", "delta_ms": _time_delta(active, control)}
+        if off_after is not None:
+            before, after = groups["off_before"][target], groups["off_after"][target]
+            if before["size_counts"] == after["size_counts"]:
+                comparison["control_drift_ms"] = _time_delta(after, before)
+                comparison["delta_by_control_ms"] = {
+                    "off_before": _time_delta(active, before),
+                    "off_after": _time_delta(active, after),
+                }
+        target_comparisons[target] = comparison
+    comparable = (
+        all(row["result"] == "COMPARABLE_CLIENT_TIMES" for row in target_comparisons.values())
+        and all(reference["peers"] == run["peers"] for run in phases.values())
+    )
     for phase in groups.values():
         for group in phase.values():
             del group["size_counts"]
     result = {
-        "result": "COMPARABLE_CLIENT_TIMES" if complete and matched else "PARTIAL",
+        "result": "COMPARABLE_CLIENT_TIMES" if comparable else "PARTIAL",
         "groups": groups,
+        "target_comparisons": target_comparisons,
         "interval_s": intervals,
         "max_start_lag_ms": {phase: run["max_start_lag_ms"] for phase, run in phases.items()},
     }
-    if complete and matched:
+    if comparable:
         result["delta_ms"] = {
-            target: {
-                key: round(groups[candidate][target][key] - groups[baseline][target][key], 3)
-                for key in ("p50_ms", "p95_ms")
-            }
-            for target in TARGETS
+            target: comparison["delta_ms"] for target, comparison in target_comparisons.items()
         }
     return result
 

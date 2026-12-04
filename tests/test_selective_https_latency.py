@@ -170,6 +170,45 @@ def test_comparison_keeps_both_halves_of_off_control_and_counts_errors():
     assert latency.compare(run(10), run(14), off_after=after)["result"] == "PARTIAL"
 
 
+@pytest.mark.parametrize("issue", ["timeout", "different_peer", "different_sizes", "schedule"])
+def test_split_control_compares_complete_targets_independently(issue):
+    before, after = run(10, count=10), run(30, count=10)
+    active = run(40)
+    expected_reason = {
+        "timeout": "incomplete_series",
+        "different_peer": "peer_mismatch",
+        "different_sizes": "response_sizes_mismatch",
+        "schedule": "schedule_mismatch",
+    }[issue]
+    if issue == "timeout":
+        active["samples"]["cdn"][0] = "curl_exit_28_tls"
+    elif issue == "different_peer":
+        after["peers"] = {**after["peers"], "cdn": "192.0.2.3"}
+    elif issue == "different_sizes":
+        active["samples"]["cdn"][0] = (7, 1)
+    else:
+        after["interval_s"] = 7
+    comparison = latency.compare(before, active, off_after=after)
+    assert comparison["result"] == "PARTIAL" and "delta_ms" not in comparison
+    page, cdn = (comparison["target_comparisons"][target] for target in ("page", "cdn"))
+    assert cdn["result"] == "PARTIAL" and "delta_ms" not in cdn
+    assert expected_reason in cdn["reasons"]
+    if issue == "schedule":
+        assert page == {"result": "PARTIAL", "reasons": ["schedule_mismatch"]}
+    else:
+        assert page == {
+            "result": "COMPARABLE_CLIENT_TIMES", "delta_ms": {"p50_ms": 20, "p95_ms": 10},
+            "control_drift_ms": {"p50_ms": 20, "p95_ms": 20},
+            "delta_by_control_ms": {
+                "off_before": {"p50_ms": 30, "p95_ms": 30},
+                "off_after": {"p50_ms": 10, "p95_ms": 10},
+            },
+        }
+    if issue == "timeout":
+        assert cdn["reasons"] == ["incomplete_series"]
+        assert cdn["incomplete_series"] == ["selective"]
+
+
 def test_comparison_summarizes_successful_phase_timings_without_using_failed_requests():
     before = run(40, count=10)
     after = run(80, count=10)
@@ -210,6 +249,15 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     result = json.loads(capsys.readouterr().out)
     assert result["result"] == "COMPARABLE_CLIENT_TIMES"
     assert result["delta_ms"]["page"]["p50_ms"] == -10
+
+    selected = run(35)
+    selected["samples"]["cdn"][0] = "curl_exit_28_tls"
+    (tmp_path / "hostfakesplit_md5.json").write_text(json.dumps(selected), encoding="utf-8")
+    assert latency.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["result"] == "PARTIAL" and "delta_ms" not in result
+    assert result["target_comparisons"]["page"]["delta_ms"]["p50_ms"] == -10
+    assert result["target_comparisons"]["cdn"]["incomplete_series"] == ["selective"]
 
     (tmp_path / "off-after.json").write_text("", encoding="utf-8")
     assert latency.main() == 2
