@@ -3,6 +3,7 @@ import sys
 
 import pytest
 
+from docs.helpers.selective_route_status_watch import status_row
 from docs.helpers.selective_tls_queue import (
     main,
     summarize,
@@ -229,6 +230,33 @@ def test_route_observations_separate_in_series_withdrawal_from_post_series_chang
     assert summarize_route_observations(rows[1:], 100, 115)["result"] == "ROUTE_READ_INCOMPLETE"
     rows[-1]["counts"]["unreadable"] = 1
     assert summarize_route_observations(rows, 100, 115)["result"] == "ROUTE_READ_INCOMPLETE"
+
+
+def test_route_observations_link_fresh_fallback_to_its_failed_service_probe():
+    status = {
+        "zapret2": {
+            "state": "fallback", "reason": "youtube_cdn_probe_failed",
+            "transport_probes": {"cdn": {
+                "ok": False, "started_at": 105, "elapsed_ms": 4000, "phase": "tls",
+                "kind": "timeout", "error": "private transport details",
+            }},
+        },
+    }
+    rows = [
+        {"observed_unix": 99, "client_rule": True},
+        {"observed_unix": 109, **status_row({}, status, False)},
+        {"observed_unix": 111, **status_row({}, status, True)},
+        {"event": "end", "observed_unix": 120, "counts": {}},
+    ]
+    assert "fallback" not in summarize_route_observations(rows, 100, 110)
+    assert summarize_route_observations(rows, 100, 115) == {
+        "result": "ROUTE_RULE_ABSENT_AT_SAMPLE", "samples": 3, "observed_ms": 9000,
+        "fallback": {
+            "observed_ms": 11000, "reason": "youtube_cdn_probe_failed",
+            "probe_phase": "tls", "probe_kind": "timeout",
+            "probe_start_ms": 5000, "probe_end_ms": 9000,
+        },
+    }
 
 
 @pytest.mark.parametrize("middle", [

@@ -349,6 +349,31 @@ def summarize_route_observations(rows, start, end):
         return {"result": "ROUTE_READ_INCOMPLETE"}
     result = {"result": "ROUTE_PRESENT_AT_SAMPLES", "samples": len(observed)}
     for row in observed:
+        reason = row.get("reason")
+        if (row["observed_unix"] < start or row.get("state") != "fallback"
+                or row.get("status_is_newer") is not True or row["client_rule"]
+                or reason not in ("youtube_page_probe_failed", "youtube_cdn_probe_failed")):
+            continue
+        fallback = {
+            "observed_ms": round((row["observed_unix"] - start) * 1000),
+            "reason": reason,
+        }
+        probe = row.get("failed_probe")
+        if isinstance(probe, dict):
+            phase, kind = probe.get("phase"), probe.get("kind")
+            if phase in ("connect", "tls", "request", "headers", "body"):
+                fallback["probe_phase"] = phase
+            if kind in ("timeout", "stall", "reset", "range", "http", "connect",
+                        "proxy", "tls", "truncated", "io", "cancelled"):
+                fallback["probe_kind"] = kind
+            began, spent = probe.get("started_at"), probe.get("elapsed_ms")
+            if (number(began) and number(spent) and spent >= 0
+                    and began + spent / 1000 <= row["observed_unix"]):
+                fallback["probe_start_ms"] = round((began - start) * 1000)
+                fallback["probe_end_ms"] = round((began - start) * 1000 + spent)
+        result["fallback"] = fallback
+        break
+    for row in observed:
         if not row["client_rule"]:
             return {
                 **result,

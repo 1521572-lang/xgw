@@ -13,7 +13,11 @@ from xgw.desync.route_evidence import _read_config
 from xgw.paths import Paths
 
 STATES = {"active", "pending", "preparing", "fallback", "off", "blocked", "unknown"}
-REASONS = {"route_reconcile", "route_unconfirmed"}
+PROBE_FAILURES = {
+    "youtube_page_probe_failed": "page",
+    "youtube_cdn_probe_failed": "cdn",
+}
+REASONS = {"route_reconcile", "route_unconfirmed", *PROBE_FAILURES}
 HEALTH_PHASES = {"checks", "complete"}
 
 
@@ -26,13 +30,22 @@ def status_row(applied, status, status_is_newer):
     view = status.get("zapret2") or {}
     state, reason = view.get("state"), view.get("reason")
     phase = (status.get("watchdog") or {}).get("phase")
-    return {
+    row = {
         "client_rule": zapret2.active(applied) and not zapret2.standalone(applied),
         "state": state if state in STATES else "unknown",
         "reason": reason if reason in REASONS else None,
         "phase": phase if phase in HEALTH_PHASES else None,
         "status_is_newer": status_is_newer,
     }
+    if state == "fallback" and (target := PROBE_FAILURES.get(reason)):
+        probes = view.get("transport_probes")
+        probe = probes.get(target) if isinstance(probes, dict) else None
+        if isinstance(probe, dict) and probe.get("ok") is False:
+            row["failed_probe"] = {
+                field: probe[field] for field in ("started_at", "elapsed_ms", "phase", "kind")
+                if field in probe
+            }
+    return row
 
 
 def observe(paths, seconds, *, write_fingerprints=False):
