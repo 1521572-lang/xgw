@@ -349,3 +349,30 @@ def test_compare_outcome_windows_combines_attempts_and_keeps_target_checks(
     monkeypatch.setattr(sys, "argv", [*argv, str(windows[0])])
     assert latency.main() == 2
     assert json.loads(capsys.readouterr().out) == {"result": "INVALID_SERIES"}
+
+
+def test_compare_outcome_windows_reports_observed_delta_ranges():
+    windows = []
+    for index, (page_timeouts, cdn_timeouts) in enumerate(((2, 1), (1, 0), (6, 0))):
+        before, active, after = run(10, count=10), run(14), run(10, count=10)
+        active["samples"]["page"][:page_timeouts] = ["curl_exit_28_tls"] * page_timeouts
+        active["samples"]["cdn"][:cdn_timeouts] = ["curl_exit_28_tls"] * cdn_timeouts
+        for leg, series in enumerate((before, active, after)):
+            started = 100 * index + 10 * leg
+            series.update(started_unix=started, ended_unix=started + 5)
+        windows.append((before, active, after))
+
+    result = latency.compare_outcome_windows(windows)
+
+    assert result["result"] == "COMPARABLE_CLIENT_OUTCOMES"
+    page, cdn = (result["outcome_comparisons"][target] for target in ("page", "cdn"))
+    assert page["groups"]["selective"]["failed"] == 9
+    assert page["groups"]["off"]["attempted"] == 60
+    assert page["delta_pp"] == {"failure": 15, "tls_timeout": 15}
+    assert page["delta_pp_range"] == {
+        "failure": {"min": 5, "max": 30}, "tls_timeout": {"min": 5, "max": 30},
+    }
+    assert cdn["delta_pp"] == {"failure": 1.667, "tls_timeout": 1.667}
+    assert cdn["delta_pp_range"] == {
+        "failure": {"min": 0, "max": 5}, "tls_timeout": {"min": 0, "max": 5},
+    }

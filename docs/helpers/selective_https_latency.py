@@ -271,7 +271,7 @@ def compare(reference, selected, *, off_after=None, profiles=False):
 
 
 def compare_outcome_windows(windows):
-    """Pool failure counts from distinct windows whose paths the caller confirmed."""
+    """Pool outcomes and show their observed range across independently confirmed windows."""
     if len(windows) < 2:
         raise ValueError("at least two windows required")
     bounds = []
@@ -286,10 +286,12 @@ def compare_outcome_windows(windows):
         raise ValueError("overlapping windows")
 
     comparisons = [compare(before, active, off_after=after) for before, active, after in windows]
+    window_outcomes = [row["outcome_comparisons"] for row in comparisons]
     combined = {}
     for target in TARGETS:
+        target_outcomes = [outcomes[target] for outcomes in window_outcomes]
         reasons = []
-        if any(row["outcome_comparisons"][target]["result"] == "PARTIAL" for row in comparisons):
+        if any(row["result"] == "PARTIAL" for row in target_outcomes):
             reasons.append("partial_window")
         if len({window[0]["peers"].get(target) for window in windows}) != 1:
             reasons.append("peer_mismatch")
@@ -310,15 +312,21 @@ def compare_outcome_windows(windows):
                     ),
                 },
             }
+        pooled_delta = _outcome_delta(totals["selective"], totals["off"])
+        observed_range = {}
+        for metric in pooled_delta:
+            deltas = [row["delta_pp"][metric] for row in target_outcomes]
+            observed_range[metric] = {"min": min(deltas), "max": max(deltas)}
         combined[target] = {
             "result": "COMPARABLE_CLIENT_OUTCOMES",
             "groups": totals,
-            "delta_pp": _outcome_delta(totals["selective"], totals["off"]),
+            "delta_pp": pooled_delta,
+            "delta_pp_range": observed_range,
         }
     return {
         "result": ("PARTIAL" if any(row["result"] == "PARTIAL" for row in combined.values())
                    else "COMPARABLE_CLIENT_OUTCOMES"),
-        "windows": [row["outcome_comparisons"] for row in comparisons],
+        "windows": window_outcomes,
         "outcome_comparisons": combined,
     }
 
