@@ -59,7 +59,7 @@ def test_schedule_stops_instead_of_catching_up_after_long_request():
     assert result["max_start_lag_ms"] == 550
 
 
-def test_collect_records_only_relative_timeout_windows_with_a_common_epoch():
+def test_collect_records_request_and_timeout_windows_with_a_common_epoch():
     now = 15.0
 
     def sleep(seconds):
@@ -82,7 +82,11 @@ def test_collect_records_only_relative_timeout_windows_with_a_common_epoch():
         {"target": "page", "attempt": 1, "reason": "curl_exit_28_tls",
          "start_ms": 0, "end_ms": 5000}
     ]
-    assert "192.0.2" not in json.dumps(result["timeout_windows"])
+    assert result["request_windows"] == [
+        {"target": "page", "attempt": 1, "start_ms": 0, "end_ms": 5000},
+        {"target": "cdn", "attempt": 1, "start_ms": 7000, "end_ms": 7125},
+    ]
+    assert "192.0.2" not in json.dumps(result["request_windows"])
 
 
 def test_fetch_verifies_actual_peer_status_and_body(monkeypatch):

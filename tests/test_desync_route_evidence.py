@@ -325,3 +325,36 @@ def test_selective_attributed_absence_counts_only_paired_writes_inside_series():
     assert xray_config_writes.series_exposure(changes, observations, series) == {
         "state": "inconclusive", "reason": "series_alignment",
     }
+
+
+def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window():
+    exposure = {
+        "state": "observed", "attributed_intervals": [{"start_ms": 2000, "end_ms": 6000}],
+    }
+    series = {
+        "started_unix": 100,
+        "ended_unix": 110,
+        "samples": {"page": ["curl_exit_28_tls", [100, 100]], "cdn": [[100, 0], "curl_exit_6"]},
+        "request_windows": [
+            {"target": "page", "attempt": 1, "start_ms": 2000, "end_ms": 3000},
+            {"target": "cdn", "attempt": 1, "start_ms": 5000, "end_ms": 7000},
+            {"target": "page", "attempt": 2, "start_ms": 8000, "end_ms": 9000},
+            {"target": "cdn", "attempt": 2, "start_ms": 10000, "end_ms": 10000},
+        ],
+    }
+    result = xray_config_writes.request_overlap(series, exposure)
+    assert result["state"] == "observed"
+    assert result["groups"]["inside"]["page"] == {
+        "attempted": 1, "succeeded": 0, "tls_timeouts": 1,
+    }
+    assert result["groups"]["overlap"]["cdn"]["succeeded"] == 1
+    assert result["groups"]["outside"]["page"]["succeeded"] == 1
+    assert result["groups"]["unmeasured"]["cdn"]["attempted"] == 1
+    series["request_windows"].pop()
+    assert xray_config_writes.request_overlap(series, exposure) == {
+        "state": "inconclusive", "reason": "invalid_request_windows",
+    }
+    del series["request_windows"]
+    assert xray_config_writes.request_overlap(series, exposure) == {
+        "state": "not_available", "reason": "request_windows_missing",
+    }

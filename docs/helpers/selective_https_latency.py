@@ -97,6 +97,7 @@ def collect(
 ):
     samples = {target: [] for target in TARGETS}
     timeout_windows = []
+    request_windows = []
     started = clock()
     started_unix = wall_clock()
     max_lag_s = 0.0
@@ -112,22 +113,24 @@ def collect(
             break
         outcome = request(target, peers[target])
         samples[target].append(outcome)
+        window = {
+            "target": target,
+            "attempt": len(samples[target]),
+            "start_ms": round((request_start - started) * 1000),
+            "end_ms": round((clock() - started) * 1000),
+        }
+        request_windows.append(window)
         if isinstance(outcome, str) and (
             outcome.startswith("curl_exit_28_") or outcome == "process_timeout"
         ):
-            timeout_windows.append({
-                "target": target,
-                "attempt": len(samples[target]),
-                "reason": outcome,
-                "start_ms": round((request_start - started) * 1000),
-                "end_ms": round((clock() - started) * 1000),
-            })
+            timeout_windows.append({**window, "reason": outcome})
     return {
         "peers": peers,
         "samples": samples,
         "started_unix": started_unix,
         "ended_unix": started_unix + (clock() - started),
         "timeout_windows": timeout_windows,
+        "request_windows": request_windows,
         "interval_s": INTERVAL_S,
         "max_start_lag_ms": round(max_lag_s * 1000),
     }

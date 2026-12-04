@@ -10,6 +10,7 @@ from itertools import pairwise
 from pathlib import Path
 from uuid import UUID
 
+from docs.helpers.selective_https_latency import TARGETS
 from docs.helpers.selective_media_evidence import MAX_LOG_ROWS, number, read_log, read_rows
 from xgw.apply.applier import WRITE_FINGERPRINT_LENGTH, ApplySource
 from xgw.desync import route_evidence
@@ -163,6 +164,59 @@ def series_exposure(changes, observations, series):
     }
 
 
+def request_overlap(series, exposure):
+    """Count client outcomes by overlap with measured rule withdrawals."""
+    if "request_windows" not in series:
+        return {"state": "not_available", "reason": "request_windows_missing"}
+    if exposure["state"] != "observed":
+        return {"state": "inconclusive", "reason": "series_alignment"}
+    invalid = {"state": "inconclusive", "reason": "invalid_request_windows"}
+    windows = series["request_windows"]
+    samples = series.get("samples")
+    if (not isinstance(windows, list) or not isinstance(samples, dict)
+            or any(not isinstance(samples.get(target), list) for target in TARGETS)):
+        return invalid
+
+    intervals = [(row["start_ms"], row["end_ms"]) for row in exposure["attributed_intervals"]]
+    duration = round((series["ended_unix"] - series["started_unix"]) * 1000)
+    groups = {
+        group: {
+            target: {"attempted": 0, "succeeded": 0, "tls_timeouts": 0}
+            for target in TARGETS
+        } for group in ("inside", "overlap", "outside", "unmeasured")
+    }
+    next_attempt = dict.fromkeys(TARGETS, 1)
+    previous_end = 0
+    for window in windows:
+        if not isinstance(window, dict):
+            return invalid
+        target, attempt = window.get("target"), window.get("attempt")
+        start, end = window.get("start_ms"), window.get("end_ms")
+        if (not isinstance(target, str) or target not in TARGETS
+                or type(attempt) is not int or attempt != next_attempt[target]
+                or attempt > len(samples[target])
+                or type(start) is not int or type(end) is not int
+                or not previous_end <= start <= end <= duration):
+            return invalid
+        next_attempt[target] += 1
+        previous_end = end
+        group = "outside"
+        if start == end:
+            group = "unmeasured"
+        elif any(left <= start < end <= right for left, right in intervals):
+            group = "inside"
+        elif any(start < right and left < end for left, right in intervals):
+            group = "overlap"
+        outcome = samples[target][attempt - 1]
+        counters = groups[group][target]
+        counters["attempted"] += 1
+        counters["succeeded"] += isinstance(outcome, (list, tuple))
+        counters["tls_timeouts"] += outcome == "curl_exit_28_tls"
+    if not windows or any(next_attempt[target] != len(samples[target]) + 1 for target in TARGETS):
+        return invalid
+    return {"state": "observed", "groups": groups}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--before", type=Path)
@@ -190,7 +244,9 @@ def main():
                                           service_journal=args.service_journal)
             if args.series is not None and result["state"] != "inconclusive":
                 series = json.loads(args.series.read_text(encoding="utf-8"))
-                result["series_exposure"] = series_exposure(result["changes"], observations, series)
+                exposure = series_exposure(result["changes"], observations, series)
+                result["series_exposure"] = exposure
+                result["request_overlap"] = request_overlap(series, exposure)
         else:
             result = analyze(route_evidence._read_snapshot(args.before),
                              route_evidence._read_snapshot(args.after), journal)
