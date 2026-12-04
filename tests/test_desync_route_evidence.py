@@ -341,7 +341,8 @@ def test_selective_attributed_absence_counts_only_paired_writes_inside_series():
     observations = [first, last, {"event": "end", "observed_unix": 121}]
     series = {"started_unix": 103, "ended_unix": 115}
     changes = [
-        {"rule": rule, "state": state, "written_ms": stamp}
+        {"rule": rule, "state": state, "written_ms": stamp,
+         "previous_ms": stamp - 100, "observed_ms": stamp + 100}
         for rule, state, stamp in [
             ("removed", "attributed", 1000), ("restored", "attributed", 5000),
             ("removed", "ambiguous", 6000), ("restored", "attributed", 7000),
@@ -362,6 +363,41 @@ def test_selective_attributed_absence_counts_only_paired_writes_inside_series():
     assert xray_config_writes.series_exposure(changes, observations, series) == {
         "state": "inconclusive", "reason": "series_alignment",
     }
+
+
+def test_selective_unpaired_withdrawals_outside_series_keep_measured_exposure():
+    first = {"observed_unix": 100, "observed_mono_ns": 10**9, "client_rule": True}
+    last = first | {"observed_unix": 120, "observed_mono_ns": 21 * 10**9}
+    observations = [first, last, {"event": "end", "observed_unix": 121}]
+    series = {"started_unix": 103, "ended_unix": 115}
+    changes = [
+        {"rule": "removed", "state": "ambiguous", "previous_ms": 1000, "observed_ms": 1600},
+        {"rule": "restored", "state": "attributed", "written_ms": 3000},
+        {"rule": "removed", "state": "attributed", "written_ms": 4000},
+        {"rule": "restored", "state": "attributed", "written_ms": 6000},
+        {"rule": "removed", "state": "attributed", "written_ms": 15000},
+    ]
+
+    result = xray_config_writes.series_exposure(changes, observations, series)
+
+    assert result["unpaired_removals"] == 0
+    assert result["unpaired_removals_outside_series"] == 2
+    assert result["attributed_absence_ms"] == 2000
+    assert result["attributed_intervals"] == [{"start_ms": 1000, "end_ms": 3000}]
+    assert "untimed_intervals" not in result
+
+
+def test_selective_unpaired_withdrawal_before_start_extends_into_series():
+    first = {"observed_unix": 100, "observed_mono_ns": 10**9, "client_rule": True}
+    last = first | {"observed_unix": 120, "observed_mono_ns": 21 * 10**9}
+    observations = [first, last, {"event": "end", "observed_unix": 121}]
+    series = {"started_unix": 103, "ended_unix": 115}
+    changes = [{"rule": "removed", "state": "attributed", "written_ms": 2000}]
+
+    result = xray_config_writes.series_exposure(changes, observations, series)
+
+    assert result["unpaired_removals"] == 1
+    assert result["untimed_intervals"] == [{"start_ms": 0, "end_ms": 12000}]
 
 
 def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window():

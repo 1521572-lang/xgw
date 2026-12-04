@@ -153,7 +153,7 @@ def analyze_rule_changes(observations, journal, boot, *, service_journal=False):
 
 
 def series_exposure(changes, observations, series):
-    """Measure paired withdrawals and retain individually attributed boundaries."""
+    """Measure paired withdrawals and count unresolved events by possible series overlap."""
     start, end = series["started_unix"], series["ended_unix"]
     first, last = observations[0], observations[-2]
     origin, last_sample, observed_end = (
@@ -176,13 +176,26 @@ def series_exposure(changes, observations, series):
             boundaries[name].append(change["written_ms"] - left)
     intervals = []
     untimed_intervals = []
-    paired = 0
-    for removal, restoration in pairwise(changes):
-        if (removal["rule"] != "removed" or restoration["rule"] != "restored"
-                or removal["state"] not in ATTRIBUTED_CHANGES
-                or restoration["state"] not in ATTRIBUTED_CHANGES):
+    unpaired = 0
+    unpaired_outside = 0
+    for removal, following in pairwise([*changes, None]):
+        if removal["rule"] != "removed":
             continue
-        paired += 1
+        restoration = following if following and following["rule"] == "restored" else None
+        if (restoration is None or removal["state"] not in ATTRIBUTED_CHANGES
+                or restoration["state"] not in ATTRIBUTED_CHANGES):
+            earliest_removal, _ = route_change_bounds(removal)
+            latest_restoration = route_change_bounds(restoration)[1] if restoration else None
+            if (earliest_removal >= right
+                    or (latest_restoration is not None and latest_restoration <= left)):
+                unpaired_outside += 1
+            else:
+                unpaired += 1
+                if following is None:
+                    untimed_intervals.append({
+                        "start_ms": max(left, earliest_removal) - left, "end_ms": right - left,
+                    })
+            continue
         if removal["state"] == restoration["state"] == "attributed":
             beginning = max(left, removal["written_ms"])
             ending = min(right, restoration["written_ms"])
@@ -193,12 +206,6 @@ def series_exposure(changes, observations, series):
             ending = min(right, restoration["observed_ms"])
             if beginning < ending:
                 untimed_intervals.append({"start_ms": beginning - left, "end_ms": ending - left})
-    if changes and changes[-1]["rule"] == "removed":
-        removal = changes[-1]
-        boundary = "written_ms" if removal["state"] == "attributed" else "previous_ms"
-        beginning = max(left, removal[boundary])
-        if beginning < right:
-            untimed_intervals.append({"start_ms": beginning - left, "end_ms": right - left})
     return {
         "state": "observed",
         "series_ms": right - left,
@@ -206,7 +213,8 @@ def series_exposure(changes, observations, series):
         "attributed_intervals": intervals,
         **({"untimed_intervals": untimed_intervals} if untimed_intervals else {}),
         "attributed_boundaries": boundaries,
-        "unpaired_removals": sum(row["rule"] == "removed" for row in changes) - paired,
+        "unpaired_removals": unpaired,
+        **({"unpaired_removals_outside_series": unpaired_outside} if unpaired_outside else {}),
         "absent_at_first_read": not first["client_rule"],
     }
 
