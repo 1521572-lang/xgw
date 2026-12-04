@@ -319,6 +319,7 @@ def test_selective_attributed_absence_counts_only_paired_writes_inside_series():
         "attributed_absence_ms": 6000,
         "attributed_intervals": [{"start_ms": 0, "end_ms": 2000},
                                  {"start_ms": 8000, "end_ms": 12000}],
+        "attributed_boundaries": {"withdrawal": [8000], "restoration": [2000, 4000]},
         "unpaired_removals": 1,
         "absent_at_first_read": False,
     }
@@ -383,6 +384,7 @@ def test_request_overlap_counts_both_boundary_types_but_only_one_attempt():
     }
     result = xray_config_writes.request_overlap(series, exposure)
     assert result["intersecting_requests"] == 1
+    assert result["crossing_requests"] == 1
     assert result["groups"]["overlap"]["cdn"]["attempted"] == 1
     for boundary in ("withdrawal", "restoration"):
         assert result["boundary_crossings"][boundary]["cdn"] == {
@@ -390,9 +392,9 @@ def test_request_overlap_counts_both_boundary_types_but_only_one_attempt():
         }
 
 
-@pytest.mark.parametrize("with_changes", [False, True])
+@pytest.mark.parametrize("scenario", ["stable", "paired", "open_start"])
 def test_request_overlap_cli_replays_stable_and_changed_routes(
-    tmp_path, monkeypatch, capsys, with_changes,
+    tmp_path, monkeypatch, capsys, scenario,
 ):
     boot = "e6debe0684504f4680656625a1f166b6"
     route_path = tmp_path / "route.jsonl"
@@ -405,19 +407,21 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
         }
 
     trusted = {"_BOOT_ID": boot, "_SYSTEMD_UNIT": "xgw.service", "_UID": "0"}
-    observations = [observation(99, True, "a")]
+    present_at_first_read = scenario != "open_start"
+    observations = [observation(99, present_at_first_read, "a" if present_at_first_read else "b")]
     journal = [trusted | {"__MONOTONIC_TIMESTAMP": "12000000", "MESSAGE": "health check"}]
-    if with_changes:
-        for time_ns, wall_time, present, key, source in (
-            (13_000_000_000, 102.2, False, "b", "daemon_rebuild"),
-            (18_000_000_000, 107.2, True, "a", "zapret2_route"),
-        ):
-            observations.append(observation(wall_time, present, key))
-            journal.append(trusted | {
-                "__MONOTONIC_TIMESTAMP": str(time_ns // 1000),
-                "MESSAGE": (f"xgw.apply: xray_config_write source={source} method=api "
-                            f"fingerprint={key * 20} mono_ns={time_ns}"),
-            })
+    writes = []
+    if scenario == "paired":
+        writes.append((13_000_000_000, 102.2, False, "b", "daemon_rebuild"))
+    if scenario != "stable":
+        writes.append((18_000_000_000, 107.2, True, "a", "zapret2_route"))
+    for time_ns, wall_time, present, key, source in writes:
+        observations.append(observation(wall_time, present, key))
+        journal.append(trusted | {
+            "__MONOTONIC_TIMESTAMP": str(time_ns // 1000),
+            "MESSAGE": (f"xgw.apply: xray_config_write source={source} method=api "
+                        f"fingerprint={key * 20} mono_ns={time_ns}"),
+        })
     observations.extend([observation(109.2, True, "a"), {"event": "end", "observed_unix": 110}])
     route_path.write_text("\n".join(map(json.dumps, observations)), encoding="utf-8")
     series_path.write_text(json.dumps({
@@ -439,11 +443,18 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
     assert "fingerprint" not in output and boot not in output
     result = json.loads(output)
     overlap = result["request_overlap"]
-    if with_changes:
+    if scenario == "paired":
         assert result["series_exposure"]["attributed_absence_ms"] == 5000
         assert overlap["overlap_state"] == "observed" and overlap["intersecting_requests"] == 2
         assert overlap["groups"]["inside"]["page"]["succeeded"] == 1
         assert overlap["groups"]["overlap"]["cdn"]["tls_timeouts"] == 1
+        assert overlap["boundary_crossings"]["restoration"]["cdn"]["tls_timeouts"] == 1
+    elif scenario == "open_start":
+        exposure = result["series_exposure"]
+        assert exposure["absent_at_first_read"]
+        assert exposure["attributed_absence_ms"] == 0
+        assert exposure["attributed_boundaries"] == {"withdrawal": [], "restoration": [7000]}
+        assert overlap["intersecting_requests"] == 0 and overlap["crossing_requests"] == 1
         assert overlap["boundary_crossings"]["restoration"]["cdn"]["tls_timeouts"] == 1
     else:
         assert result["state"] == "no_rule_changes" and result["writes"] == 0

@@ -126,7 +126,7 @@ def analyze_rule_changes(observations, journal, boot, *, service_journal=False):
 
 
 def series_exposure(changes, observations, series):
-    """Measure paired, attributed withdrawals within the client series."""
+    """Measure paired withdrawals and retain individually attributed boundaries."""
     start, end = series["started_unix"], series["ended_unix"]
     first, last = observations[0], observations[-2]
     origin, last_sample, observed_end = (
@@ -142,6 +142,11 @@ def series_exposure(changes, observations, series):
 
     left = round((start - origin) * 1000)
     right = round((end - origin) * 1000)
+    boundaries = {"withdrawal": [], "restoration": []}
+    for change in changes:
+        if change["state"] == "attributed" and left < change["written_ms"] < right:
+            name = "withdrawal" if change["rule"] == "removed" else "restoration"
+            boundaries[name].append(change["written_ms"] - left)
     intervals = []
     paired = 0
     for removal, restoration in pairwise(changes):
@@ -159,6 +164,7 @@ def series_exposure(changes, observations, series):
         "series_ms": right - left,
         "attributed_absence_ms": sum(row["end_ms"] - row["start_ms"] for row in intervals),
         "attributed_intervals": intervals,
+        "attributed_boundaries": boundaries,
         "unpaired_removals": sum(row["rule"] == "removed" for row in changes) - paired,
         "absent_at_first_read": not first["client_rule"],
     }
@@ -178,10 +184,12 @@ def request_overlap(series, exposure):
         return invalid
 
     intervals = [(row["start_ms"], row["end_ms"]) for row in exposure["attributed_intervals"]]
-    boundaries = {
-        "withdrawal": [left for left, _ in intervals],
-        "restoration": [right for _, right in intervals],
-    }
+    boundaries = exposure.get("attributed_boundaries")
+    if boundaries is None:
+        boundaries = {
+            "withdrawal": [left for left, _ in intervals],
+            "restoration": [right for _, right in intervals],
+        }
     duration = round((series["ended_unix"] - series["started_unix"]) * 1000)
     groups = {
         group: {
@@ -191,6 +199,7 @@ def request_overlap(series, exposure):
     }
     next_attempt = dict.fromkeys(TARGETS, 1)
     previous_end = 0
+    crossing_requests = 0
     for window in windows:
         if not isinstance(window, dict):
             return invalid
@@ -212,13 +221,12 @@ def request_overlap(series, exposure):
         elif any(start < right and left < end for left, right in intervals):
             group = "overlap"
         outcome = samples[target][attempt - 1]
-        counted = [group]
-        if group == "overlap":
-            counted.extend(
-                name for name, edges in boundaries.items()
-                if any(start < edge < end for edge in edges)
-            )
-        for label in counted:
+        crossed = [
+            name for name, edges in boundaries.items()
+            if any(start < edge < end for edge in edges)
+        ]
+        crossing_requests += bool(crossed)
+        for label in (group, *crossed):
             counters = groups[label][target]
             counters["attempted"] += 1
             counters["succeeded"] += isinstance(outcome, (list, tuple))
@@ -234,6 +242,7 @@ def request_overlap(series, exposure):
         "state": "observed",
         "overlap_state": "observed" if intersections else "not_observed",
         "intersecting_requests": intersections,
+        "crossing_requests": crossing_requests,
         "boundary_crossings": boundary_crossings,
         "groups": groups,
     }
