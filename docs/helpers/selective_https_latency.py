@@ -162,6 +162,19 @@ def _time_delta(selected, reference):
     return {key: round(selected[key] - reference[key], 3) for key in ("p50_ms", "p95_ms")}
 
 
+def _outcome_delta(selected, reference):
+    return {
+        "failure": round(100 * (
+            selected["failed"] / selected["attempted"]
+            - reference["failed"] / reference["attempted"]
+        ), 3),
+        "tls_timeout": round(100 * (
+            selected["error_counts"]["curl_exit_28_tls"] / selected["attempted"]
+            - reference["error_counts"]["curl_exit_28_tls"] / reference["attempted"]
+        ), 3),
+    }
+
+
 def compare(reference, selected, *, off_after=None, profiles=False):
     if profiles and off_after is not None:
         raise ValueError("profile comparison cannot combine off control series")
@@ -183,21 +196,41 @@ def compare(reference, selected, *, off_after=None, profiles=False):
     intervals = {phase: run.get("interval_s", 0.75) for phase, run in phases.items()}
     same_interval = len(set(intervals.values())) == 1
     target_comparisons = {}
+    outcome_comparisons = {}
     for target in TARGETS:
         control, active = groups[baseline][target], groups[candidate][target]
+        missing_attempts = [
+            phase for phase in phases if groups[phase][target]["attempted"] != expected[phase]
+        ]
         incomplete = [
             phase for phase in phases
-            if (groups[phase][target]["attempted"] != expected[phase]
-                or groups[phase][target]["succeeded"] != expected[phase])
+            if phase in missing_attempts or groups[phase][target]["succeeded"] != expected[phase]
         ]
         peer = reference["peers"].get(target)
-        reasons = []
-        if incomplete:
-            reasons.append("incomplete_series")
+        mismatches = []
         if not same_interval:
-            reasons.append("schedule_mismatch")
+            mismatches.append("schedule_mismatch")
         if not peer or any(run["peers"].get(target) != peer for run in phases.values()):
-            reasons.append("peer_mismatch")
+            mismatches.append("peer_mismatch")
+
+        if missing_attempts or mismatches:
+            reasons = (["incomplete_attempts"] if missing_attempts else []) + mismatches
+            outcomes = {"result": "PARTIAL", "reasons": reasons}
+            if missing_attempts:
+                outcomes["incomplete_series"] = missing_attempts
+        else:
+            outcomes = {
+                "result": "COMPARABLE_CLIENT_OUTCOMES",
+                "delta_pp": _outcome_delta(active, control),
+            }
+            if off_after is not None:
+                outcomes["delta_by_control_pp"] = {
+                    phase: _outcome_delta(active, groups[phase][target])
+                    for phase in ("off_before", "off_after")
+                }
+        outcome_comparisons[target] = outcomes
+
+        reasons = (["incomplete_series"] if incomplete else []) + mismatches
         if not incomplete and control["size_counts"] != active["size_counts"]:
             reasons.append("response_sizes_mismatch")
         if reasons:
@@ -226,6 +259,7 @@ def compare(reference, selected, *, off_after=None, profiles=False):
         "result": "COMPARABLE_CLIENT_TIMES" if comparable else "PARTIAL",
         "groups": groups,
         "target_comparisons": target_comparisons,
+        "outcome_comparisons": outcome_comparisons,
         "interval_s": intervals,
         "max_start_lag_ms": {phase: run["max_start_lag_ms"] for phase, run in phases.items()},
     }

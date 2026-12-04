@@ -207,6 +207,41 @@ def test_split_control_compares_complete_targets_independently(issue):
     if issue == "timeout":
         assert cdn["reasons"] == ["incomplete_series"]
         assert cdn["incomplete_series"] == ["selective"]
+    if issue in ("different_peer", "schedule"):
+        assert comparison["outcome_comparisons"]["cdn"] == {
+            "result": "PARTIAL", "reasons": [expected_reason],
+        }
+    if issue == "schedule":
+        assert comparison["outcome_comparisons"]["page"] == {
+            "result": "PARTIAL", "reasons": ["schedule_mismatch"],
+        }
+
+
+def test_outcome_comparison_counts_all_attempts_including_timeout_and_process_error():
+    before, after = run(10, count=10), run(30, count=10)
+    active = run(40)
+    before["samples"]["page"][0] = "curl_exit_28_tls"
+    active["samples"]["page"][:2] = ["curl_exit_28_tls", "curl_exit_28_tls"]
+    active["samples"]["cdn"][0] = "process_timeout"
+
+    result = latency.compare(before, active, off_after=after)
+    assert result["result"] == "PARTIAL" and "delta_ms" not in result
+    assert result["outcome_comparisons"]["page"] == {
+        "result": "COMPARABLE_CLIENT_OUTCOMES",
+        "delta_pp": {"failure": 5, "tls_timeout": 5},
+        "delta_by_control_pp": {
+            "off_before": {"failure": 0, "tls_timeout": 0},
+            "off_after": {"failure": 10, "tls_timeout": 10},
+        },
+    }
+    assert result["outcome_comparisons"]["cdn"]["delta_pp"] == {"failure": 5, "tls_timeout": 0}
+
+    after["samples"]["page"].pop()
+    result = latency.compare(before, active, off_after=after)
+    assert result["outcome_comparisons"]["page"] == {
+        "result": "PARTIAL", "reasons": ["incomplete_attempts"], "incomplete_series": ["off_after"],
+    }
+    assert result["outcome_comparisons"]["cdn"]["result"] == "COMPARABLE_CLIENT_OUTCOMES"
 
 
 def test_comparison_summarizes_successful_phase_timings_without_using_failed_requests():
@@ -258,6 +293,7 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     assert result["result"] == "PARTIAL" and "delta_ms" not in result
     assert result["target_comparisons"]["page"]["delta_ms"]["p50_ms"] == -10
     assert result["target_comparisons"]["cdn"]["incomplete_series"] == ["selective"]
+    assert result["outcome_comparisons"]["cdn"]["delta_pp"] == {"failure": 5, "tls_timeout": 5}
 
     (tmp_path / "off-after.json").write_text("", encoding="utf-8")
     assert latency.main() == 2
