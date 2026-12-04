@@ -576,6 +576,47 @@ def test_recovery_phases_identify_a_probe_result_retained_across_withdrawal(befo
         assert "retained_probes" not in pair
 
 
+@pytest.mark.parametrize(("start", "late", "placement"), [
+    (100, False, "before_series"),
+    (100, True, "straddles_series_start"),
+    (106, False, None),
+])
+def test_recovery_phases_keep_pairs_crossing_client_series_start(start, late, placement):
+    series = {"started_unix": start, "ended_unix": 110}
+    observations = [
+        {"observed_unix": 97, "observed_mono_ns": 10_000_000_000,
+         "status_is_newer": True, "state": "active", "client_rule": True},
+        {"observed_unix": 101, "observed_mono_ns": 14_000_000_000,
+         "status_is_newer": True, "state": "pending", "reason": "route_reconcile",
+         "client_rule": False},
+        {"observed_unix": 106, "observed_mono_ns": 19_000_000_000,
+         "status_is_newer": True, "state": "active", "client_rule": True},
+        {"event": "end", "observed_unix": 111},
+    ]
+    removal = {"rule": "removed", "state": "attributed", "written_ms": 1000,
+               "previous_ms": 0, "observed_ms": 4000}
+    if late:
+        removal.update(state="attributed_late_log", logged_ms=4022)
+        del removal["written_ms"]
+    changes = [removal, {"rule": "restored", "state": "attributed", "written_ms": 8633,
+                         "previous_ms": 4000, "observed_ms": 9000}]
+    exposure = xray_config_writes.series_exposure(changes, observations, series)
+    result = xray_config_writes.recovery_phases(changes, observations, series, exposure)
+
+    if placement is None:
+        assert result == {"state": "not_observed", "pairs": []}
+        assert exposure["attributed_absence_ms"] == 0
+        return
+    assert result == {"state": "observed", "pairs": [], "pairs_with_bounds": [{
+        "withdrawal_bounds_ms": [-3000, 1000] if late else [-2000, -2000],
+        "withdrawal_window": placement, "restoration_bounds_ms": [5633, 5633],
+        "restoration_window": "within_series",
+        "phases": {"route_reconcile_ms": 1000, "active_ms": 6000}, "service_probes": {},
+    }]}
+    assert exposure["attributed_absence_ms"] == (0 if late else 5633)
+    assert exposure["attributed_boundaries"] == {"withdrawal": [], "restoration": [5633]}
+
+
 def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration():
     series = {"started_unix": 100, "ended_unix": 110}
     observations = [

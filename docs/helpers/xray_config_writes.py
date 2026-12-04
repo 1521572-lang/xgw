@@ -246,8 +246,8 @@ def recovery_phases(changes, observations, series, exposure):
             continue
         withdrawal_min, withdrawal_max = route_change_bounds(removal)
         restoration_min, restoration_max = route_change_bounds(restoration)
-        if (not left <= withdrawal_min <= withdrawal_max <= restoration_min <= restoration_max
-                <= last_read or withdrawal_max >= right):
+        if (not withdrawal_min <= withdrawal_max <= restoration_min <= restoration_max <= last_read
+                or withdrawal_min >= right or restoration_max <= left):
             continue
         upper = changes[index + 2]["previous_ms"] if index + 2 < len(changes) else last_read
         phases = {}
@@ -282,7 +282,7 @@ def recovery_phases(changes, observations, series, exposure):
         if retained_probes:
             detail["retained_probes"] = retained_probes
         if (removal["state"] == restoration["state"] == "attributed"
-                and withdrawal_max < restoration_min <= right):
+                and left <= withdrawal_max < restoration_min <= right):
             pairs.append({"withdrawal_ms": withdrawal_max - left,
                           "restoration_ms": restoration_min - left, **detail})
             continue
@@ -292,11 +292,18 @@ def recovery_phases(changes, observations, series, exposure):
             placement = "within_series"
         else:
             placement = "straddles_series_end"
-        pairs_with_bounds.append({
+        bounded_pair = {
             "withdrawal_bounds_ms": [withdrawal_min - left, withdrawal_max - left],
             "restoration_bounds_ms": [restoration_min - left, restoration_max - left],
             "restoration_window": placement, **detail,
-        })
+        }
+        if withdrawal_min < left:
+            bounded_pair["withdrawal_window"] = (
+                "before_series" if withdrawal_max < left else "straddles_series_start"
+            )
+        elif withdrawal_max > right:
+            bounded_pair["withdrawal_window"] = "straddles_series_end"
+        pairs_with_bounds.append(bounded_pair)
     result = {"state": "observed" if pairs or pairs_with_bounds else "not_observed", "pairs": pairs}
     if pairs_with_bounds:
         result["pairs_with_bounds"] = pairs_with_bounds
