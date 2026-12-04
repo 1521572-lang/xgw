@@ -280,6 +280,40 @@ def test_selective_rule_changes_match_only_the_latest_trusted_write_in_the_sampl
     }
 
 
+@pytest.mark.parametrize("case", ["outside_delay", "competing_write", "changed_again", "last_read"])
+def test_selective_rule_changes_leave_unconfirmed_late_logs_unattributed(case):
+    boot = "e6debe06-8450-4f46-8065-6625a1f166b6"
+    first = {"observed_mono_ns": 1_000_000_000, "client_rule": False, "fingerprint": "a" * 20}
+    changed = {"observed_mono_ns": 2_000_000_000, "client_rule": True, "fingerprint": "b" * 20}
+    following = changed | {"observed_mono_ns": 3_000_000_000}
+    trusted = {"_BOOT_ID": boot.replace("-", ""), "_SYSTEMD_UNIT": "xgw.service", "_UID": "0"}
+    delay = 101_000_000 if case == "outside_delay" else 36_000_000
+    journal = [
+        trusted | {"__MONOTONIC_TIMESTAMP": "1500000", "MESSAGE": "health check"},
+        trusted | {
+            "MESSAGE": ("xgw.apply: xray_config_write source=zapret2_route method=api "
+                        f"fingerprint={'b' * 20} mono_ns={2_000_000_000 + delay}"),
+        },
+    ]
+    if case == "competing_write":
+        journal.append(trusted | {
+            "MESSAGE": ("xgw.apply: xray_config_write source=daemon_rebuild method=api "
+                        f"fingerprint={'c' * 20} mono_ns=2040000000"),
+        })
+    if case == "changed_again":
+        following["fingerprint"] = "c" * 20
+    observations = [first, changed]
+    if case != "last_read":
+        observations.append(following)
+    observations.append({"event": "end"})
+    result = xray_config_writes.analyze_rule_changes(
+        observations, journal, boot, service_journal=True,
+    )
+    assert result["changes"] == [
+        {"rule": "restored", "state": "unattributed", "previous_ms": 0, "observed_ms": 1000},
+    ]
+
+
 def test_selective_service_journal_distinguishes_no_writes_from_missing_coverage():
     boot = "e6debe0684504f4680656625a1f166b6"
     first = {"observed_mono_ns": 1_000_000_000, "client_rule": True, "fingerprint": "a" * 20}
@@ -392,7 +426,7 @@ def test_request_overlap_counts_both_boundary_types_but_only_one_attempt():
         }
 
 
-@pytest.mark.parametrize("scenario", ["stable", "paired", "open_start"])
+@pytest.mark.parametrize("scenario", ["stable", "paired", "open_start", "late_log"])
 def test_request_overlap_cli_replays_stable_and_changed_routes(
     tmp_path, monkeypatch, capsys, scenario,
 ):
@@ -406,15 +440,16 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
             "client_rule": present, "fingerprint": fingerprint * 20,
         }
 
-    trusted = {"_BOOT_ID": boot, "_SYSTEMD_UNIT": "xgw.service", "_UID": "0"}
+    trusted = {"_BOOT_ID": boot.replace("-", ""), "_SYSTEMD_UNIT": "xgw.service", "_UID": "0"}
     present_at_first_read = scenario != "open_start"
     observations = [observation(99, present_at_first_read, "a" if present_at_first_read else "b")]
     journal = [trusted | {"__MONOTONIC_TIMESTAMP": "12000000", "MESSAGE": "health check"}]
     writes = []
-    if scenario == "paired":
+    if scenario in ("paired", "late_log"):
         writes.append((13_000_000_000, 102.2, False, "b", "daemon_rebuild"))
     if scenario != "stable":
-        writes.append((18_000_000_000, 107.2, True, "a", "zapret2_route"))
+        restore_ns = 18_236_000_000 if scenario == "late_log" else 18_000_000_000
+        writes.append((restore_ns, 107.2, True, "a", "zapret2_route"))
     for time_ns, wall_time, present, key, source in writes:
         observations.append(observation(wall_time, present, key))
         journal.append(trusted | {
@@ -449,6 +484,20 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
         assert overlap["groups"]["inside"]["page"]["succeeded"] == 1
         assert overlap["groups"]["overlap"]["cdn"]["tls_timeouts"] == 1
         assert overlap["boundary_crossings"]["restoration"]["cdn"]["tls_timeouts"] == 1
+    elif scenario == "late_log":
+        assert result["changes"][-1] == {
+            "rule": "restored", "state": "attributed_late_log", "source": "zapret2_route",
+            "method": "api", "previous_ms": 3200, "observed_ms": 8200,
+            "logged_ms": 8236, "log_delay_ms": 36,
+        }
+        exposure = result["series_exposure"]
+        assert exposure["unpaired_removals"] == 0
+        assert exposure["attributed_absence_ms"] == 0
+        assert exposure["untimed_intervals"] == [{"start_ms": 0, "end_ms": 7200}]
+        assert exposure["attributed_boundaries"] == {"withdrawal": [2000], "restoration": []}
+        assert overlap["groups"]["unmeasured"]["cdn"]["tls_timeouts"] == 1
+        assert overlap["groups"]["outside"]["cdn"]["attempted"] == 0
+        assert overlap["boundary_crossings"]["restoration"]["cdn"]["attempted"] == 0
     elif scenario == "open_start":
         exposure = result["series_exposure"]
         assert exposure["absent_at_first_read"]

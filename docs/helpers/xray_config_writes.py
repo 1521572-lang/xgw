@@ -20,6 +20,7 @@ RECORD = re.compile(
     rf" fingerprint=([0-9a-f]{{{WRITE_FINGERPRINT_LENGTH}}}) mono_ns=([0-9]{{1,20}})$"
 )
 SOURCES = frozenset(source.value for source in ApplySource)
+MAX_LOG_DELAY_NS = 100_000_000
 
 
 def is_service_record(entry, boot):
@@ -78,6 +79,23 @@ def service_record_times(journal, boot):
             yield int(stamp) * 1000
 
 
+def match_late_log(records, current, following):
+    """Match the post-write log when two reads saw the same applied config."""
+    observed_ns, fingerprint = current["observed_mono_ns"], current["fingerprint"]
+    following_ns = following.get("observed_mono_ns")
+    if (type(following_ns) is not int or following.get("fingerprint") != fingerprint
+            or following.get("client_rule") is not current["client_rule"]):
+        return None
+    # Another write before the next read breaks the link to the observed file.
+    candidates = [record for record in records if observed_ns < record[0] <= following_ns]
+    if len(candidates) != 1:
+        return None
+    written, _, _, key = candidates[0]
+    if written < following_ns and written - observed_ns <= MAX_LOG_DELAY_NS and key == fingerprint:
+        return candidates[0]
+    return None
+
+
 def analyze_rule_changes(observations, journal, boot, *, service_journal=False):
     if len(journal) >= MAX_LOG_ROWS:
         return {"state": "inconclusive", "reason": "journal_limit"}
@@ -91,7 +109,7 @@ def analyze_rule_changes(observations, journal, boot, *, service_journal=False):
     previous_ns = 0
     previous = None
     start = rows[0].get("observed_mono_ns")
-    for row in rows:
+    for index, row in enumerate(rows):
         at, present = row["observed_mono_ns"], row["client_rule"]
         fingerprint = row["fingerprint"]
         if (type(at) is not int or at <= previous_ns or type(present) is not bool
@@ -113,6 +131,13 @@ def analyze_rule_changes(observations, journal, boot, *, service_journal=False):
                 written, source, method, _ = matches[0]
                 event.update(state="attributed", source=source, method=method,
                              written_ms=round((written - start) / 1e6))
+            elif service_journal and not eligible and index + 1 < len(rows):
+                late = match_late_log(records, row, rows[index + 1])
+                if late is not None:
+                    logged, source, method, _ = late
+                    event.update(state="attributed_late_log", source=source, method=method,
+                                 logged_ms=round((logged - start) / 1e6),
+                                 log_delay_ms=round((logged - at) / 1e6))
             changes.append(event)
         previous, previous_ns = present, at
     result = {"state": "observed" if changes else "no_rule_changes", "changes": changes}
@@ -148,22 +173,30 @@ def series_exposure(changes, observations, series):
             name = "withdrawal" if change["rule"] == "removed" else "restoration"
             boundaries[name].append(change["written_ms"] - left)
     intervals = []
+    untimed_intervals = []
     paired = 0
+    attributed = {"attributed", "attributed_late_log"}
     for removal, restoration in pairwise(changes):
-        if (removal["rule"], restoration["rule"], removal["state"], restoration["state"]) != (
-            "removed", "restored", "attributed", "attributed",
-        ):
+        if (removal["rule"] != "removed" or restoration["rule"] != "restored"
+                or removal["state"] not in attributed or restoration["state"] not in attributed):
             continue
         paired += 1
-        beginning = max(left, removal["written_ms"])
-        ending = min(right, restoration["written_ms"])
-        if beginning < ending:
-            intervals.append({"start_ms": beginning - left, "end_ms": ending - left})
+        if removal["state"] == restoration["state"] == "attributed":
+            beginning = max(left, removal["written_ms"])
+            ending = min(right, restoration["written_ms"])
+            if beginning < ending:
+                intervals.append({"start_ms": beginning - left, "end_ms": ending - left})
+        else:
+            beginning = max(left, removal["previous_ms"])
+            ending = min(right, restoration["observed_ms"])
+            if beginning < ending:
+                untimed_intervals.append({"start_ms": beginning - left, "end_ms": ending - left})
     return {
         "state": "observed",
         "series_ms": right - left,
         "attributed_absence_ms": sum(row["end_ms"] - row["start_ms"] for row in intervals),
         "attributed_intervals": intervals,
+        **({"untimed_intervals": untimed_intervals} if untimed_intervals else {}),
         "attributed_boundaries": boundaries,
         "unpaired_removals": sum(row["rule"] == "removed" for row in changes) - paired,
         "absent_at_first_read": not first["client_rule"],
@@ -184,6 +217,7 @@ def request_overlap(series, exposure):
         return invalid
 
     intervals = [(row["start_ms"], row["end_ms"]) for row in exposure["attributed_intervals"]]
+    untimed = [(row["start_ms"], row["end_ms"]) for row in exposure.get("untimed_intervals", [])]
     boundaries = exposure.get("attributed_boundaries")
     if boundaries is None:
         boundaries = {
@@ -220,6 +254,8 @@ def request_overlap(series, exposure):
             group = "inside"
         elif any(start < right and left < end for left, right in intervals):
             group = "overlap"
+        elif any(start < right and left < end for left, right in untimed):
+            group = "unmeasured"
         outcome = samples[target][attempt - 1]
         crossed = [
             name for name, edges in boundaries.items()
