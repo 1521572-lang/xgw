@@ -12,6 +12,7 @@ from uuid import UUID
 
 from docs.helpers.selective_https_latency import TARGETS
 from docs.helpers.selective_media_evidence import MAX_LOG_ROWS, number, read_log, read_rows
+from docs.helpers.selective_tls_queue import summarize_continuity, summarize_route_observations
 from xgw.apply.applier import WRITE_FINGERPRINT_LENGTH, ApplySource
 from xgw.desync import route_evidence
 
@@ -191,6 +192,12 @@ def series_exposure(changes, observations, series):
             ending = min(right, restoration["observed_ms"])
             if beginning < ending:
                 untimed_intervals.append({"start_ms": beginning - left, "end_ms": ending - left})
+    if changes and changes[-1]["rule"] == "removed":
+        removal = changes[-1]
+        boundary = "written_ms" if removal["state"] == "attributed" else "previous_ms"
+        beginning = max(left, removal[boundary])
+        if beginning < right:
+            untimed_intervals.append({"start_ms": beginning - left, "end_ms": right - left})
     return {
         "state": "observed",
         "series_ms": right - left,
@@ -274,6 +281,35 @@ def recovery_probe_times(row, observed, series_start, withdrawn, restored):
     return result
 
 
+def validated_requests(series):
+    windows = series["request_windows"]
+    samples = series.get("samples")
+    if (not isinstance(windows, list) or not isinstance(samples, dict)
+            or any(not isinstance(samples.get(target), list) for target in TARGETS)):
+        return None
+    duration = round((series["ended_unix"] - series["started_unix"]) * 1000)
+    attempts = []
+    next_attempt = dict.fromkeys(TARGETS, 1)
+    previous_end = 0
+    for window in windows:
+        if not isinstance(window, dict):
+            return None
+        target, attempt = window.get("target"), window.get("attempt")
+        start, end = window.get("start_ms"), window.get("end_ms")
+        if (not isinstance(target, str) or target not in TARGETS
+                or type(attempt) is not int or attempt != next_attempt[target]
+                or attempt > len(samples[target])
+                or type(start) is not int or type(end) is not int
+                or not previous_end <= start <= end <= duration):
+            return None
+        next_attempt[target] += 1
+        previous_end = end
+        attempts.append((target, attempt, start, end, samples[target][attempt - 1]))
+    if not windows or any(next_attempt[target] != len(samples[target]) + 1 for target in TARGETS):
+        return None
+    return attempts
+
+
 def request_overlap(series, exposure):
     """Count client outcomes by overlap with measured rule withdrawals."""
     if "request_windows" not in series:
@@ -281,10 +317,8 @@ def request_overlap(series, exposure):
     if exposure["state"] != "observed":
         return {"state": "inconclusive", "reason": "series_alignment"}
     invalid = {"state": "inconclusive", "reason": "invalid_request_windows"}
-    windows = series["request_windows"]
-    samples = series.get("samples")
-    if (not isinstance(windows, list) or not isinstance(samples, dict)
-            or any(not isinstance(samples.get(target), list) for target in TARGETS)):
+    attempts = validated_requests(series)
+    if attempts is None:
         return invalid
 
     intervals = [(row["start_ms"], row["end_ms"]) for row in exposure["attributed_intervals"]]
@@ -295,29 +329,14 @@ def request_overlap(series, exposure):
             "withdrawal": [left for left, _ in intervals],
             "restoration": [right for _, right in intervals],
         }
-    duration = round((series["ended_unix"] - series["started_unix"]) * 1000)
     groups = {
         group: {
             target: {"attempted": 0, "succeeded": 0, "tls_timeouts": 0}
             for target in TARGETS
         } for group in ("inside", "overlap", "outside", "unmeasured", *boundaries)
     }
-    next_attempt = dict.fromkeys(TARGETS, 1)
-    previous_end = 0
     crossing_requests = 0
-    for window in windows:
-        if not isinstance(window, dict):
-            return invalid
-        target, attempt = window.get("target"), window.get("attempt")
-        start, end = window.get("start_ms"), window.get("end_ms")
-        if (not isinstance(target, str) or target not in TARGETS
-                or type(attempt) is not int or attempt != next_attempt[target]
-                or attempt > len(samples[target])
-                or type(start) is not int or type(end) is not int
-                or not previous_end <= start <= end <= duration):
-            return invalid
-        next_attempt[target] += 1
-        previous_end = end
+    for target, _, start, end, outcome in attempts:
         group = "outside"
         if start == end:
             group = "unmeasured"
@@ -327,7 +346,6 @@ def request_overlap(series, exposure):
             group = "overlap"
         elif any(start < right and left < end for left, right in untimed):
             group = "unmeasured"
-        outcome = samples[target][attempt - 1]
         crossed = [
             name for name, edges in boundaries.items()
             if any(start < edge < end for edge in edges)
@@ -338,8 +356,6 @@ def request_overlap(series, exposure):
             counters["attempted"] += 1
             counters["succeeded"] += isinstance(outcome, (list, tuple))
             counters["tls_timeouts"] += outcome == "curl_exit_28_tls"
-    if not windows or any(next_attempt[target] != len(samples[target]) + 1 for target in TARGETS):
-        return invalid
     intersections = sum(
         counters["attempted"] for group in ("inside", "overlap")
         for counters in groups[group].values()
@@ -360,6 +376,74 @@ def request_overlap(series, exposure):
     return result
 
 
+def fallback_request_timeline(series, observations, changes, queue_rows, exposure):
+    """Compare request windows to a service probe and bracketed listener loss."""
+    if exposure["state"] != "observed":
+        return {"state": "inconclusive", "reason": "series_alignment"}
+    start, end = series["started_unix"], series["ended_unix"]
+    route = summarize_route_observations(observations, start, end)
+    if route["result"] == "ROUTE_READ_INCOMPLETE":
+        return {"state": "inconclusive", "reason": "route_read_incomplete"}
+    fallback = route.get("fallback")
+    if fallback is None:
+        return {"state": "not_observed"}
+    probe_start, probe_end = fallback.get("probe_start_ms"), fallback.get("probe_end_ms")
+    if probe_start is None or probe_end is None:
+        return {"state": "inconclusive", "reason": "probe_times_missing"}
+    fallback_observed = fallback["observed_ms"]
+    offset = round((start - observations[0]["observed_unix"]) * 1000)
+    candidates = [
+        change for change in changes
+        if probe_end <= change["observed_ms"] - offset <= fallback_observed
+    ]
+    if len(candidates) != 1:
+        return {"state": "inconclusive", "reason": "withdrawal_unconfirmed"}
+    change = candidates[0]
+    if (change["rule"], change["state"], change.get("source"), change.get("method")) != (
+        "removed", "attributed", "zapret2_route", "api",
+    ):
+        return {"state": "inconclusive", "reason": "withdrawal_unconfirmed"}
+    removal = change["written_ms"] - offset
+    if not probe_end <= removal <= fallback_observed:
+        return {"state": "inconclusive", "reason": "withdrawal_unconfirmed"}
+    queue = summarize_continuity(queue_rows, start, end)
+    if queue["result"] != "LISTENER_LOST":
+        return {"state": "inconclusive", "reason": "listener_loss_unconfirmed"}
+    last_listener, first_absent = queue["last_listener_ms"], queue["interruption_ms"]
+    if (not 0 <= last_listener < first_absent <= exposure["series_ms"]
+            or first_absent < probe_end or last_listener > fallback_observed):
+        return {"state": "inconclusive", "reason": "listener_loss_window"}
+
+    attempts = validated_requests(series) if "request_windows" in series else None
+    if attempts is None:
+        return {"state": "inconclusive", "reason": "invalid_request_windows"}
+    groups = {name: [] for name in (
+        "probe_overlap", "withdrawal_crossings", "listener_loss_overlap", "after_first_absent_read",
+    )}
+    for target, attempt, began, ended, outcome in attempts:
+        if began == ended:
+            continue
+        row = {
+            "target": target, "attempt": attempt, "start_ms": began, "end_ms": ended,
+            "succeeded": isinstance(outcome, (list, tuple)),
+            "tls_timeout": outcome == "curl_exit_28_tls",
+        }
+        if began < probe_end and probe_start < ended:
+            groups["probe_overlap"].append(row)
+        if began < removal < ended:
+            groups["withdrawal_crossings"].append(row)
+        if began < first_absent and last_listener < ended:
+            groups["listener_loss_overlap"].append(row)
+        if began >= first_absent:
+            groups["after_first_absent_read"].append(row)
+    return {
+        "state": "observed", "probe_start_ms": probe_start, "probe_end_ms": probe_end,
+        "withdrawal_ms": removal, "last_listener_ms": last_listener,
+        "first_absent_read_ms": first_absent, "fallback_observed_ms": fallback_observed,
+        "attempts": groups,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--before", type=Path)
@@ -370,7 +454,11 @@ def main():
                         help="require an in-window service record in the unfiltered journal")
     parser.add_argument("--series", type=Path,
                         help="clip attributed write pairs to the client series time bounds")
+    parser.add_argument("--queue-journal", type=Path,
+                        help="include listener loss when matching fallback against client requests")
     args = parser.parse_args()
+    if args.queue_journal is not None and args.series is None:
+        parser.error("--queue-journal requires --series")
     if args.series is not None and not (args.rule_observations and args.service_journal):
         parser.error("--series requires --rule-observations and --service-journal")
     if args.rule_observations is not None:
@@ -393,6 +481,17 @@ def main():
                     result["changes"], observations, series, exposure,
                 )
                 result["request_overlap"] = request_overlap(series, exposure)
+                if args.queue_journal is not None:
+                    try:
+                        queue_rows = read_log(args.queue_journal)
+                    except (OSError, ValueError, RecursionError):
+                        result["fallback_requests"] = {
+                            "state": "inconclusive", "reason": "queue_input",
+                        }
+                    else:
+                        result["fallback_requests"] = fallback_request_timeline(
+                            series, observations, result["changes"], queue_rows, exposure,
+                        )
         else:
             result = analyze(route_evidence._read_snapshot(args.before),
                              route_evidence._read_snapshot(args.after), journal)

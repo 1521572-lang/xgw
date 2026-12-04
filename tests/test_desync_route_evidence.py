@@ -535,3 +535,79 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
         assert overlap["overlap_state"] == "not_observed"
         assert overlap["overlap_reason"] == "no_attributed_intervals"
         assert overlap["groups"]["outside"]["cdn"]["tls_timeouts"] == 1
+
+
+@pytest.mark.parametrize("absent_state", ["no_listener", "denied"])
+def test_fallback_cli_links_attempts_to_listener_loss_and_keeps_open_tail_unmeasured(
+    tmp_path, monkeypatch, capsys, absent_state,
+):
+    boot = "e6debe06-8450-4f46-8065-6625a1f166b6"
+    observed = tmp_path / "route.jsonl"
+    series = tmp_path / "series.json"
+    queue = tmp_path / "queue.jsonl"
+    observations = []
+    for wall, present in [(99, True), (104.1, False), (105.2, False), (109.1, False)]:
+        row = {
+            "observed_unix": wall, "observed_mono_ns": round((wall - 89) * 1e9),
+            "client_rule": present, "fingerprint": ("a" if present else "b") * 20,
+        }
+        if wall == 105.2:
+            row.update(
+                state="fallback", status_is_newer=True, reason="youtube_page_probe_failed",
+                failed_probe={
+                    "started_at": 101, "elapsed_ms": 2000, "phase": "tls", "kind": "timeout",
+                },
+            )
+        observations.append(row)
+    observations.append({"event": "end", "observed_unix": 110})
+    observed.write_text("\n".join(map(json.dumps, observations)), encoding="utf-8")
+    series.write_text(json.dumps({
+        "started_unix": 100, "ended_unix": 109,
+        "samples": {"page": ["curl_exit_28_tls", [100, 100]], "cdn": [[100, 0]]},
+        "request_windows": [
+            {"target": "cdn", "attempt": 1, "start_ms": 1500, "end_ms": 1800},
+            {"target": "page", "attempt": 1, "start_ms": 3800, "end_ms": 4900},
+            {"target": "page", "attempt": 2, "start_ms": 6500, "end_ms": 7500},
+        ],
+    }), encoding="utf-8")
+    readings = [
+        {"queue_start_unix": stamp, "queue_end_unix": stamp,
+         "queue_read_state": state, "queue": {
+            "peer": 7, "backlog": 0, "sequence": 1, "kernel_drops": 0, "socket_drops": 0,
+        }}
+        for stamp, state in [(99.5, "listener"), (101, "listener"), (102.5, "listener"),
+                             (103.8, "listener"),
+                             (104.6, absent_state)]
+    ]
+    queue.write_text("\n".join(map(json.dumps, readings)), encoding="utf-8")
+    journal = {
+        "_BOOT_ID": boot.replace("-", ""), "_SYSTEMD_UNIT": "xgw.service", "_UID": "0",
+        "__MONOTONIC_TIMESTAMP": "15000000",
+        "MESSAGE": ("xgw.apply: xray_config_write source=zapret2_route method=api "
+                    f"fingerprint={'b' * 20} mono_ns=15000000000"),
+    }
+    stdin = io.TextIOWrapper(io.BytesIO(json.dumps(journal).encode("utf-8")))
+    monkeypatch.setattr(sys, "stdin", stdin)
+    monkeypatch.setattr(sys, "argv", [
+        "xray_config_writes", "--rule-observations", str(observed), "--boot-id", boot,
+        "--service-journal", "--series", str(series), "--queue-journal", str(queue),
+    ])
+    assert xray_config_writes.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    exposure = result["series_exposure"]
+    assert exposure["attributed_absence_ms"] == 0 and exposure["unpaired_removals"] == 1
+    assert exposure["untimed_intervals"] == [{"start_ms": 4000, "end_ms": 9000}]
+    assert result["request_overlap"]["groups"]["unmeasured"]["page"]["attempted"] == 2
+
+    timeline = result["fallback_requests"]
+    if absent_state == "denied":
+        assert timeline == {"state": "inconclusive", "reason": "listener_loss_unconfirmed"}
+        return
+    assert timeline["state"] == "observed"
+    assert (timeline["last_listener_ms"], timeline["first_absent_read_ms"]) == (3800, 4600)
+    assert timeline["withdrawal_ms"] == 4000 and timeline["fallback_observed_ms"] == 5200
+    attempts = timeline["attempts"]
+    assert [row["target"] for row in attempts["probe_overlap"]] == ["cdn"]
+    assert [row["attempt"] for row in attempts["after_first_absent_read"]] == [2]
+    assert attempts["withdrawal_crossings"] == attempts["listener_loss_overlap"]
+    assert attempts["withdrawal_crossings"][0]["tls_timeout"] is True
