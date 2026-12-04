@@ -224,7 +224,8 @@ def recovery_phases(changes, observations, series, exposure):
         return {"state": "inconclusive", "reason": "series_alignment"}
     first = observations[0]
     origin = first["observed_mono_ns"]
-    left = round((series["started_unix"] - first["observed_unix"]) * 1000)
+    wall_origin = first["observed_unix"]
+    left = round((series["started_unix"] - wall_origin) * 1000)
     right = left + exposure["series_ms"]
     last_read = round((observations[-2]["observed_mono_ns"] - origin) / 1e6)
     fresh = [
@@ -251,8 +252,17 @@ def recovery_phases(changes, observations, series, exposure):
         upper = changes[index + 2]["previous_ms"] if index + 2 < len(changes) else last_read
         phases = {}
         probe_times = {}
+        retained_probes = {}
+        before = {}
         for observed, row in fresh:
-            if not withdrawal_max <= observed <= upper:
+            if observed < withdrawal_min:
+                wall = row.get("observed_unix")
+                aligned = number(wall) and abs(wall - wall_origin - observed / 1000) <= 0.1
+                before = row if aligned else {}
+                continue
+            if observed > upper:
+                break
+            if observed < withdrawal_max:
                 continue
             state = (row.get("state"), row.get("reason"))
             if observed <= restoration_max and not row["client_rule"] and state in transitional:
@@ -260,12 +270,17 @@ def recovery_phases(changes, observations, series, exposure):
             if observed >= restoration_max and row["client_rule"] and state[0] == "active":
                 phases["active_ms"] = observed - left
                 wall = row.get("observed_unix")
-                if number(wall) and abs(wall - first["observed_unix"] - observed / 1000) <= 0.1:
+                if number(wall) and abs(wall - wall_origin - observed / 1000) <= 0.1:
                     probe_times = recovery_probe_times(
                         row, observed, left, withdrawal_max, restoration_min,
                     )
+                    retained_probes = retained_probe_times(
+                        before, row, observed, left, withdrawal_min,
+                    )
                 break
         detail = {"phases": phases, "service_probes": probe_times}
+        if retained_probes:
+            detail["retained_probes"] = retained_probes
         if (removal["state"] == restoration["state"] == "attributed"
                 and withdrawal_max < restoration_min <= right):
             pairs.append({"withdrawal_ms": withdrawal_max - left,
@@ -288,25 +303,47 @@ def recovery_phases(changes, observations, series, exposure):
     return result
 
 
-def recovery_probe_times(row, observed, series_start, withdrawn, restored):
+def observed_probe_times(row):
     probes = row.get("successful_probes")
-    wall = row.get("observed_unix")
     if not isinstance(probes, dict):
-        return {}
-    result = {}
+        return
     for target in TARGETS:
         probe = probes.get(target)
         if not isinstance(probe, dict):
             continue
         started, duration = probe.get("started_at"), probe.get("elapsed_ms")
-        if not number(started) or not number(duration) or duration < 0:
-            continue
-        began = observed - (wall - started) * 1000
+        if number(started) and number(duration) and duration >= 0:
+            yield target, (started, duration)
+
+
+def recovery_probe_times(row, observed, series_start, withdrawn, restored):
+    result = {}
+    for target, (started, duration) in observed_probe_times(row):
+        began = observed - (row["observed_unix"] - started) * 1000
         ended = began + duration
         if withdrawn <= began <= ended <= restored:
             result[target] = {"start_ms": round(began - series_start),
                               "end_ms": round(ended - series_start)}
     return result
+
+
+def retained_probe_times(before, after, observed, series_start, withdrawal_min):
+    """Report a successful probe record present on both sides of the withdrawal."""
+    wall_before = before.get("observed_unix")
+    if (before.get("state") != "active" or before.get("client_rule") is not True
+            or not number(wall_before)):
+        return {}
+    previous = dict(observed_probe_times(before))
+    retained = {}
+    for target, (started, duration) in observed_probe_times(after):
+        if previous.get(target) != (started, duration) or started + duration / 1000 > wall_before:
+            continue
+        began = observed - (after["observed_unix"] - started) * 1000
+        ended = began + duration
+        if ended <= withdrawal_min:
+            retained[target] = {"start_ms": round(began - series_start),
+                                "end_ms": round(ended - series_start)}
+    return retained
 
 
 def validated_requests(series):

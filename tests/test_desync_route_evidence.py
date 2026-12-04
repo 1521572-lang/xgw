@@ -542,6 +542,40 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
         assert overlap["groups"]["outside"]["cdn"]["tls_timeouts"] == 1
 
 
+@pytest.mark.parametrize("before_fresh", [True, False])
+def test_recovery_phases_identify_a_probe_result_retained_across_withdrawal(before_fresh):
+    series = {"started_unix": 100, "ended_unix": 109}
+    old_cdn = {"started_at": 99.1, "elapsed_ms": 200}
+    samples = [
+        {"observed_unix": 99.5, "observed_mono_ns": 10_000_000_000,
+         "state": "active", "client_rule": True, "status_is_newer": before_fresh,
+         "successful_probes": {"cdn": old_cdn,
+                               "page": {"started_at": 99, "elapsed_ms": 100}}},
+        {"observed_unix": 103.5, "observed_mono_ns": 14_000_000_000,
+         "state": "pending", "reason": "route_reconcile", "client_rule": False,
+         "status_is_newer": True},
+        {"observed_unix": 106.5, "observed_mono_ns": 17_000_000_000,
+         "state": "active", "client_rule": True, "status_is_newer": True,
+         "successful_probes": {"cdn": dict(old_cdn),
+                               "page": {"started_at": 104, "elapsed_ms": 300}}},
+        {"event": "end", "observed_unix": 110},
+    ]
+    changes = [
+        {"rule": "removed", "state": "attributed", "written_ms": 3000,
+         "source": "singbox_generation", "previous_ms": 0},
+        {"rule": "restored", "state": "attributed", "written_ms": 6500,
+         "source": "zapret2_route", "previous_ms": 4000},
+    ]
+    exposure = xray_config_writes.series_exposure(changes, samples, series)
+    result = xray_config_writes.recovery_phases(changes, samples, series, exposure)
+    pair, = result["pairs"]
+    assert pair["service_probes"] == {"page": {"start_ms": 4000, "end_ms": 4300}}
+    if before_fresh:
+        assert pair["retained_probes"] == {"cdn": {"start_ms": -900, "end_ms": -700}}
+    else:
+        assert "retained_probes" not in pair
+
+
 def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration():
     series = {"started_unix": 100, "ended_unix": 110}
     observations = [
