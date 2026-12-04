@@ -270,6 +270,75 @@ def compare(reference, selected, *, off_after=None, profiles=False):
     return result
 
 
+def compare_outcome_windows(windows):
+    """Pool failure counts from distinct windows whose paths the caller confirmed."""
+    if len(windows) < 2:
+        raise ValueError("at least two windows required")
+    bounds = []
+    for window in windows:
+        stamps = [run[key] for run in window for key in ("started_unix", "ended_unix")]
+        before_start, before_end, active_start, active_end, after_start, after_end = stamps
+        in_order = before_start < before_end <= active_start < active_end <= after_start < after_end
+        if not in_order or not all(-math.inf < stamp < math.inf for stamp in stamps):
+            raise ValueError("invalid window chronology")
+        bounds.append((before_start, after_end))
+    if any(first[1] > second[0] for first, second in pairwise(sorted(bounds))):
+        raise ValueError("overlapping windows")
+
+    comparisons = [compare(before, active, off_after=after) for before, active, after in windows]
+    combined = {}
+    for target in TARGETS:
+        reasons = []
+        if any(row["outcome_comparisons"][target]["result"] == "PARTIAL" for row in comparisons):
+            reasons.append("partial_window")
+        if len({window[0]["peers"].get(target) for window in windows}) != 1:
+            reasons.append("peer_mismatch")
+        if len({window[0].get("interval_s", 0.75) for window in windows}) != 1:
+            reasons.append("schedule_mismatch")
+        if reasons:
+            combined[target] = {"result": "PARTIAL", "reasons": reasons}
+            continue
+        totals = {}
+        for phase in ("off", "selective"):
+            groups = [row["groups"][phase][target] for row in comparisons]
+            totals[phase] = {
+                "attempted": sum(group["attempted"] for group in groups),
+                "failed": sum(group["failed"] for group in groups),
+                "error_counts": {
+                    "curl_exit_28_tls": sum(
+                        group["error_counts"]["curl_exit_28_tls"] for group in groups
+                    ),
+                },
+            }
+        combined[target] = {
+            "result": "COMPARABLE_CLIENT_OUTCOMES",
+            "groups": totals,
+            "delta_pp": _outcome_delta(totals["selective"], totals["off"]),
+        }
+    return {
+        "result": ("PARTIAL" if any(row["result"] == "PARTIAL" for row in combined.values())
+                   else "COMPARABLE_CLIENT_OUTCOMES"),
+        "windows": [row["outcome_comparisons"] for row in comparisons],
+        "outcome_comparisons": combined,
+    }
+
+
+def _window_paths(directory):
+    return tuple(directory / name for name in (
+        "off-before.json", "hostfakesplit_md5.json", "off-after.json",
+    ))
+
+
+def _read_series(paths):
+    series = []
+    for path in paths:
+        data = json.loads(path.read_text(encoding="utf-8")) if path is not None else None
+        if path is not None and not isinstance(data, dict):
+            raise ValueError("invalid series")
+        series.append(data)
+    return series
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -286,6 +355,10 @@ def main():
                             help="compare seqovl (reference) and hostfakesplit_md5 (selected)")
     window = commands.add_parser("compare-window", help="compare the three series in a window")
     window.add_argument("directory", type=Path)
+    windows = commands.add_parser(
+        "compare-outcome-windows", help="combine separate windows with confirmed paths",
+    )
+    windows.add_argument("directories", type=Path, nargs="+")
     args = parser.parse_args()
     if args.action == "collect":
         if not all(addr.is_global and not addr.is_multicast for addr in (
@@ -296,23 +369,20 @@ def main():
         peers = {"page": str(args.page_peer), "cdn": str(args.cdn_peer)}
         print(json.dumps(collect(peers, count=count)))
         return 0
-    if args.action == "compare-window":
-        paths = tuple(args.directory / name for name in (
-            "off-before.json", "hostfakesplit_md5.json", "off-after.json",
-        ))
-        profiles = False
-    else:
-        paths = (args.reference, args.selected, args.off_after)
-        profiles = args.profiles
+    if args.action == "compare-outcome-windows" and len(args.directories) < 2:
+        parser.error("compare-outcome-windows requires at least two directories")
     try:
-        series = []
-        for path in paths:
-            data = json.loads(path.read_text(encoding="utf-8")) if path is not None else None
-            if path is not None and not isinstance(data, dict):
-                raise ValueError("invalid series")
-            series.append(data)
-        reference, selected, after = series
-        result = compare(reference, selected, off_after=after, profiles=profiles)
+        if args.action == "compare-outcome-windows":
+            result = compare_outcome_windows([
+                _read_series(_window_paths(directory)) for directory in args.directories
+            ])
+        elif args.action == "compare-window":
+            reference, selected, after = _read_series(_window_paths(args.directory))
+            result = compare(reference, selected, off_after=after)
+        else:
+            paths = (args.reference, args.selected, args.off_after)
+            reference, selected, after = _read_series(paths)
+            result = compare(reference, selected, off_after=after, profiles=args.profiles)
     except FileNotFoundError:
         print(json.dumps({"result": "MISSING_SERIES"}))
         return 2

@@ -301,3 +301,51 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     (tmp_path / "off-after.json").unlink()
     assert latency.main() == 2
     assert json.loads(capsys.readouterr().out) == {"result": "MISSING_SERIES"}
+
+
+def test_compare_outcome_windows_combines_attempts_and_keeps_target_checks(
+    tmp_path, monkeypatch, capsys,
+):
+    windows = []
+    for index, (page_timeouts, cdn_timeouts) in enumerate(((2, 1), (1, 0))):
+        directory = tmp_path / str(index)
+        directory.mkdir()
+        windows.append(directory)
+        before, active, after = run(10, count=10), run(14), run(10, count=10)
+        for target, count in (("page", page_timeouts), ("cdn", cdn_timeouts)):
+            active["samples"][target][:count] = ["curl_exit_28_tls"] * count
+        filenames = ("off-before.json", "hostfakesplit_md5.json", "off-after.json")
+        for leg, (name, data) in enumerate(zip(filenames, (before, active, after), strict=True)):
+            started = 100 * index + 10 * leg
+            data.update(started_unix=started, ended_unix=started + 5)
+            (directory / name).write_text(json.dumps(data), encoding="utf-8")
+    argv = ["selective_https_latency", "compare-outcome-windows", *map(str, windows)]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    assert latency.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["result"] == "COMPARABLE_CLIENT_OUTCOMES"
+    assert result["outcome_comparisons"]["page"]["groups"]["selective"] == {
+        "attempted": 40, "failed": 3, "error_counts": {"curl_exit_28_tls": 3},
+    }
+    assert result["outcome_comparisons"]["page"]["delta_pp"] == {"failure": 7.5, "tls_timeout": 7.5}
+    cdn = result["outcome_comparisons"]["cdn"]
+    assert cdn["delta_pp"] == {"failure": 2.5, "tls_timeout": 2.5}
+    assert [row["page"]["delta_pp"]["failure"] for row in result["windows"]] == [10, 5]
+    assert "192.0.2" not in json.dumps(result)
+
+    for file in windows[1].glob("*.json"):
+        data = json.loads(file.read_text(encoding="utf-8"))
+        data["peers"]["page"] = "192.0.2.3"
+        file.write_text(json.dumps(data), encoding="utf-8")
+    assert latency.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["result"] == "PARTIAL"
+    assert result["outcome_comparisons"]["page"] == {
+        "result": "PARTIAL", "reasons": ["peer_mismatch"],
+    }
+    assert result["outcome_comparisons"]["cdn"] == cdn
+
+    monkeypatch.setattr(sys, "argv", [*argv, str(windows[0])])
+    assert latency.main() == 2
+    assert json.loads(capsys.readouterr().out) == {"result": "INVALID_SERIES"}
