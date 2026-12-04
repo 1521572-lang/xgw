@@ -17,7 +17,9 @@ PROBE_FAILURES = {
     "youtube_page_probe_failed": "page",
     "youtube_cdn_probe_failed": "cdn",
 }
-REASONS = {"route_reconcile", "route_unconfirmed", *PROBE_FAILURES}
+REASONS = {
+    "route_reconcile", "route_unconfirmed", "probe_inbound", "nfqueue", *PROBE_FAILURES,
+}
 HEALTH_PHASES = {"checks", "complete"}
 
 
@@ -37,14 +39,26 @@ def status_row(applied, status, status_is_newer):
         "phase": phase if phase in HEALTH_PHASES else None,
         "status_is_newer": status_is_newer,
     }
+    probes = view.get("transport_probes")
+    if not isinstance(probes, dict):
+        return row
     if state == "fallback" and (target := PROBE_FAILURES.get(reason)):
-        probes = view.get("transport_probes")
-        probe = probes.get(target) if isinstance(probes, dict) else None
+        probe = probes.get(target)
         if isinstance(probe, dict) and probe.get("ok") is False:
             row["failed_probe"] = {
                 field: probe[field] for field in ("started_at", "elapsed_ms", "phase", "kind")
                 if field in probe
             }
+    if status_is_newer and state == "active" and row["client_rule"]:
+        timings = {}
+        for target in ("page", "cdn"):
+            probe = probes.get(target)
+            if isinstance(probe, dict) and probe.get("ok") is True:
+                timings[target] = {
+                    "started_at": probe.get("started_at"), "elapsed_ms": probe.get("elapsed_ms"),
+                }
+        if timings:
+            row["successful_probes"] = timings
     return row
 
 

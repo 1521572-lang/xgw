@@ -9,6 +9,7 @@ from contextlib import contextmanager
 import pytest
 
 from docs.helpers import xray_config_writes
+from docs.helpers.selective_route_status_watch import status_row
 from xgw.apply.applier import Applier, ApplySource
 from xgw.desync import route_evidence
 from xgw.generator import singbox
@@ -457,6 +458,24 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
             "MESSAGE": (f"xgw.apply: xray_config_write source={source} method=api "
                         f"fingerprint={key * 20} mono_ns={time_ns}"),
         })
+    if scenario == "paired":
+        def status(wall_time, state, reason, *, present=False, fresh=True, probes=None):
+            applied = {"routing": {"rules": [{"outboundTag": "xgw-zapret2"}]}} if present else {}
+            view = {"state": state, "reason": reason, "transport_probes": probes}
+            return observation(wall_time, present, "a" if present else "b") | status_row(
+                applied, {"zapret2": view}, fresh,
+            )
+
+        observations.extend([
+            status(102.25, "preparing", "probe_inbound", fresh=False),
+            status(102.30, "pending", "route_reconcile"),
+            status(104.0, "preparing", "probe_inbound"),
+            status(107.3, "active", "youtube_transport_ok", present=True, probes={
+                "page": {"ok": True, "started_at": 105, "elapsed_ms": 400, "url": "private-probe"},
+                "cdn": {"ok": True, "started_at": 101, "elapsed_ms": 300},
+            }),
+        ])
+        observations.sort(key=lambda row: row["observed_mono_ns"])
     observations.extend([observation(109.2, True, "a"), {"event": "end", "observed_unix": 110}])
     route_path.write_text("\n".join(map(json.dumps, observations)), encoding="utf-8")
     series_path.write_text(json.dumps({
@@ -475,11 +494,16 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
     ])
     assert xray_config_writes.main() == 0
     output = capsys.readouterr().out
-    assert "fingerprint" not in output and boot not in output
+    assert "fingerprint" not in output and boot not in output and "private-probe" not in output
     result = json.loads(output)
     overlap = result["request_overlap"]
     if scenario == "paired":
         assert result["series_exposure"]["attributed_absence_ms"] == 5000
+        assert result["recovery_phases"] == {"state": "observed", "pairs": [{
+            "withdrawal_ms": 2000, "restoration_ms": 7000,
+            "phases": {"route_reconcile_ms": 2300, "probe_inbound_ms": 4000, "active_ms": 7300},
+            "service_probes": {"page": {"start_ms": 5000, "end_ms": 5400}},
+        }]}
         assert overlap["overlap_state"] == "observed" and overlap["intersecting_requests"] == 2
         assert overlap["groups"]["inside"]["page"]["succeeded"] == 1
         assert overlap["groups"]["overlap"]["cdn"]["tls_timeouts"] == 1
@@ -494,6 +518,7 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
         assert exposure["unpaired_removals"] == 0
         assert exposure["attributed_absence_ms"] == 0
         assert exposure["untimed_intervals"] == [{"start_ms": 0, "end_ms": 7200}]
+        assert result["recovery_phases"] == {"state": "not_observed", "pairs": []}
         assert exposure["attributed_boundaries"] == {"withdrawal": [2000], "restoration": []}
         assert overlap["groups"]["unmeasured"]["cdn"]["tls_timeouts"] == 1
         assert overlap["groups"]["outside"]["cdn"]["attempted"] == 0

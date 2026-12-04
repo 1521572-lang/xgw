@@ -203,6 +203,77 @@ def series_exposure(changes, observations, series):
     }
 
 
+def recovery_phases(changes, observations, series, exposure):
+    """Match fresh controller states to fully measured route restorations."""
+    if exposure["state"] != "observed":
+        return {"state": "inconclusive", "reason": "series_alignment"}
+    first = observations[0]
+    origin = first["observed_mono_ns"]
+    left = round((series["started_unix"] - first["observed_unix"]) * 1000)
+    right = left + exposure["series_ms"]
+    fresh = [
+        (round((row["observed_mono_ns"] - origin) / 1e6), row)
+        for row in observations[:-1] if row.get("status_is_newer") is True
+    ]
+    transitional = {
+        ("pending", "route_reconcile"): "route_reconcile_ms",
+        ("preparing", "probe_inbound"): "probe_inbound_ms",
+        ("preparing", "nfqueue"): "nfqueue_ms",
+    }
+    pairs = []
+    for index, (removal, restoration) in enumerate(pairwise(changes)):
+        if (removal["rule"], removal["state"], restoration["rule"], restoration["state"]) != (
+            "removed", "attributed", "restored", "attributed",
+        ):
+            continue
+        withdrawn, restored = removal["written_ms"], restoration["written_ms"]
+        if not left <= withdrawn < restored <= right:
+            continue
+        upper = min(right, changes[index + 2]["previous_ms"]) if index + 2 < len(changes) else right
+        phases = {}
+        probe_times = {}
+        for observed, row in fresh:
+            if not withdrawn <= observed <= upper:
+                continue
+            state = (row.get("state"), row.get("reason"))
+            if observed <= restored and not row["client_rule"] and state in transitional:
+                phases.setdefault(transitional[state], observed - left)
+            if observed >= restored and row["client_rule"] and state[0] == "active":
+                phases["active_ms"] = observed - left
+                wall = row.get("observed_unix")
+                if number(wall) and abs(wall - first["observed_unix"] - observed / 1000) <= 0.1:
+                    probe_times = recovery_probe_times(row, observed, left, withdrawn, restored)
+                break
+        pairs.append({
+            "withdrawal_ms": withdrawn - left,
+            "restoration_ms": restored - left,
+            "phases": phases,
+            "service_probes": probe_times,
+        })
+    return {"state": "observed" if pairs else "not_observed", "pairs": pairs}
+
+
+def recovery_probe_times(row, observed, series_start, withdrawn, restored):
+    probes = row.get("successful_probes")
+    wall = row.get("observed_unix")
+    if not isinstance(probes, dict):
+        return {}
+    result = {}
+    for target in TARGETS:
+        probe = probes.get(target)
+        if not isinstance(probe, dict):
+            continue
+        started, duration = probe.get("started_at"), probe.get("elapsed_ms")
+        if not number(started) or not number(duration) or duration < 0:
+            continue
+        began = observed - (wall - started) * 1000
+        ended = began + duration
+        if withdrawn <= began <= ended <= restored:
+            result[target] = {"start_ms": round(began - series_start),
+                              "end_ms": round(ended - series_start)}
+    return result
+
+
 def request_overlap(series, exposure):
     """Count client outcomes by overlap with measured rule withdrawals."""
     if "request_windows" not in series:
@@ -318,6 +389,9 @@ def main():
                 series = json.loads(args.series.read_text(encoding="utf-8"))
                 exposure = series_exposure(result["changes"], observations, series)
                 result["series_exposure"] = exposure
+                result["recovery_phases"] = recovery_phases(
+                    result["changes"], observations, series, exposure,
+                )
                 result["request_overlap"] = request_overlap(series, exposure)
         else:
             result = analyze(route_evidence._read_snapshot(args.before),
