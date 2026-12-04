@@ -518,7 +518,12 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
         assert exposure["unpaired_removals"] == 0
         assert exposure["attributed_absence_ms"] == 0
         assert exposure["untimed_intervals"] == [{"start_ms": 0, "end_ms": 7200}]
-        assert result["recovery_phases"] == {"state": "not_observed", "pairs": []}
+        assert result["recovery_phases"] == {
+            "state": "observed", "pairs": [], "pairs_with_bounds": [{
+                "withdrawal_bounds_ms": [2000, 2000], "restoration_bounds_ms": [2200, 7200],
+                "restoration_window": "within_series", "phases": {}, "service_probes": {},
+            }],
+        }
         assert exposure["attributed_boundaries"] == {"withdrawal": [2000], "restoration": []}
         assert overlap["groups"]["unmeasured"]["cdn"]["tls_timeouts"] == 1
         assert overlap["groups"]["outside"]["cdn"]["attempted"] == 0
@@ -535,6 +540,39 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
         assert overlap["overlap_state"] == "not_observed"
         assert overlap["overlap_reason"] == "no_attributed_intervals"
         assert overlap["groups"]["outside"]["cdn"]["tls_timeouts"] == 1
+
+
+def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration():
+    series = {"started_unix": 100, "ended_unix": 110}
+    observations = [
+        {"observed_unix": 99, "observed_mono_ns": 10_000_000_000, "client_rule": True},
+        {"observed_unix": 104, "observed_mono_ns": 15_000_000_000, "client_rule": False,
+         "status_is_newer": True, "state": "pending", "reason": "route_reconcile"},
+        {"observed_unix": 111, "observed_mono_ns": 22_000_000_000, "client_rule": False,
+         "status_is_newer": True, "state": "preparing", "reason": "probe_inbound"},
+        {"observed_unix": 113, "observed_mono_ns": 24_000_000_000, "client_rule": True,
+         "status_is_newer": True, "state": "active", "successful_probes": {
+             "page": {"started_at": 111.5, "elapsed_ms": 400},
+             "cdn": {"started_at": 103, "elapsed_ms": 100},
+         }},
+        {"event": "end", "observed_unix": 114},
+    ]
+    changes = [
+        {"rule": "removed", "state": "attributed_late_log", "previous_ms": 1000,
+         "observed_ms": 5000, "logged_ms": 5022},
+        {"rule": "restored", "state": "attributed", "previous_ms": 12000,
+         "observed_ms": 14000, "written_ms": 13300},
+    ]
+    exposure = xray_config_writes.series_exposure(changes, observations, series)
+    assert exposure["attributed_absence_ms"] == 0
+    assert exposure["attributed_boundaries"]["restoration"] == []
+    result = xray_config_writes.recovery_phases(changes, observations, series, exposure)
+    assert result == {"state": "observed", "pairs": [], "pairs_with_bounds": [{
+        "withdrawal_bounds_ms": [0, 4000], "restoration_bounds_ms": [12300, 12300],
+        "restoration_window": "after_series",
+        "phases": {"route_reconcile_ms": 4000, "probe_inbound_ms": 11000, "active_ms": 13000},
+        "service_probes": {"page": {"start_ms": 11500, "end_ms": 11900}},
+    }]}
 
 
 @pytest.mark.parametrize("absent_state", ["no_listener", "denied"])

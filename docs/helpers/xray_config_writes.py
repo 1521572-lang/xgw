@@ -22,6 +22,7 @@ RECORD = re.compile(
 )
 SOURCES = frozenset(source.value for source in ApplySource)
 MAX_LOG_DELAY_NS = 100_000_000
+ATTRIBUTED_CHANGES = {"attributed", "attributed_late_log"}
 
 
 def is_service_record(entry, boot):
@@ -176,10 +177,10 @@ def series_exposure(changes, observations, series):
     intervals = []
     untimed_intervals = []
     paired = 0
-    attributed = {"attributed", "attributed_late_log"}
     for removal, restoration in pairwise(changes):
         if (removal["rule"] != "removed" or restoration["rule"] != "restored"
-                or removal["state"] not in attributed or restoration["state"] not in attributed):
+                or removal["state"] not in ATTRIBUTED_CHANGES
+                or restoration["state"] not in ATTRIBUTED_CHANGES):
             continue
         paired += 1
         if removal["state"] == restoration["state"] == "attributed":
@@ -210,14 +211,22 @@ def series_exposure(changes, observations, series):
     }
 
 
+def route_change_bounds(change):
+    if change["state"] == "attributed":
+        time_ms = change["written_ms"]
+        return time_ms, time_ms
+    return change["previous_ms"], change["observed_ms"]
+
+
 def recovery_phases(changes, observations, series, exposure):
-    """Match fresh controller states to fully measured route restorations."""
+    """Match fresh controller states to measured or bracketed route restorations."""
     if exposure["state"] != "observed":
         return {"state": "inconclusive", "reason": "series_alignment"}
     first = observations[0]
     origin = first["observed_mono_ns"]
     left = round((series["started_unix"] - first["observed_unix"]) * 1000)
     right = left + exposure["series_ms"]
+    last_read = round((observations[-2]["observed_mono_ns"] - origin) / 1e6)
     fresh = [
         (round((row["observed_mono_ns"] - origin) / 1e6), row)
         for row in observations[:-1] if row.get("status_is_newer") is True
@@ -228,36 +237,55 @@ def recovery_phases(changes, observations, series, exposure):
         ("preparing", "nfqueue"): "nfqueue_ms",
     }
     pairs = []
+    pairs_with_bounds = []
     for index, (removal, restoration) in enumerate(pairwise(changes)):
-        if (removal["rule"], removal["state"], restoration["rule"], restoration["state"]) != (
-            "removed", "attributed", "restored", "attributed",
-        ):
+        if (removal["rule"] != "removed" or restoration["rule"] != "restored"
+                or removal["state"] not in ATTRIBUTED_CHANGES
+                or restoration["state"] not in ATTRIBUTED_CHANGES):
             continue
-        withdrawn, restored = removal["written_ms"], restoration["written_ms"]
-        if not left <= withdrawn < restored <= right:
+        withdrawal_min, withdrawal_max = route_change_bounds(removal)
+        restoration_min, restoration_max = route_change_bounds(restoration)
+        if (not left <= withdrawal_min <= withdrawal_max <= restoration_min <= restoration_max
+                <= last_read or withdrawal_max >= right):
             continue
-        upper = min(right, changes[index + 2]["previous_ms"]) if index + 2 < len(changes) else right
+        upper = changes[index + 2]["previous_ms"] if index + 2 < len(changes) else last_read
         phases = {}
         probe_times = {}
         for observed, row in fresh:
-            if not withdrawn <= observed <= upper:
+            if not withdrawal_max <= observed <= upper:
                 continue
             state = (row.get("state"), row.get("reason"))
-            if observed <= restored and not row["client_rule"] and state in transitional:
+            if observed <= restoration_max and not row["client_rule"] and state in transitional:
                 phases.setdefault(transitional[state], observed - left)
-            if observed >= restored and row["client_rule"] and state[0] == "active":
+            if observed >= restoration_max and row["client_rule"] and state[0] == "active":
                 phases["active_ms"] = observed - left
                 wall = row.get("observed_unix")
                 if number(wall) and abs(wall - first["observed_unix"] - observed / 1000) <= 0.1:
-                    probe_times = recovery_probe_times(row, observed, left, withdrawn, restored)
+                    probe_times = recovery_probe_times(
+                        row, observed, left, withdrawal_max, restoration_min,
+                    )
                 break
-        pairs.append({
-            "withdrawal_ms": withdrawn - left,
-            "restoration_ms": restored - left,
-            "phases": phases,
-            "service_probes": probe_times,
+        detail = {"phases": phases, "service_probes": probe_times}
+        if (removal["state"] == restoration["state"] == "attributed"
+                and withdrawal_max < restoration_min <= right):
+            pairs.append({"withdrawal_ms": withdrawal_max - left,
+                          "restoration_ms": restoration_min - left, **detail})
+            continue
+        if restoration_min > right:
+            placement = "after_series"
+        elif restoration_max <= right:
+            placement = "within_series"
+        else:
+            placement = "straddles_series_end"
+        pairs_with_bounds.append({
+            "withdrawal_bounds_ms": [withdrawal_min - left, withdrawal_max - left],
+            "restoration_bounds_ms": [restoration_min - left, restoration_max - left],
+            "restoration_window": placement, **detail,
         })
-    return {"state": "observed" if pairs else "not_observed", "pairs": pairs}
+    result = {"state": "observed" if pairs or pairs_with_bounds else "not_observed", "pairs": pairs}
+    if pairs_with_bounds:
+        result["pairs_with_bounds"] = pairs_with_bounds
+    return result
 
 
 def recovery_probe_times(row, observed, series_start, withdrawn, restored):
