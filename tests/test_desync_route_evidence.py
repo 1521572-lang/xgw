@@ -350,6 +350,8 @@ def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window
         "attempted": 1, "succeeded": 0, "tls_timeouts": 1,
     }
     assert result["groups"]["overlap"]["cdn"]["succeeded"] == 1
+    assert result["boundary_crossings"]["restoration"]["cdn"]["succeeded"] == 1
+    assert result["boundary_crossings"]["withdrawal"]["page"]["attempted"] == 0
     assert result["groups"]["outside"]["page"]["succeeded"] == 1
     assert result["groups"]["unmeasured"]["cdn"]["attempted"] == 1
     no_overlap = exposure | {"attributed_intervals": [{"start_ms": 9000, "end_ms": 9500}]}
@@ -364,6 +366,28 @@ def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window
     assert xray_config_writes.request_overlap(series, exposure) == {
         "state": "not_available", "reason": "request_windows_missing",
     }
+
+
+def test_request_overlap_counts_both_boundary_types_but_only_one_attempt():
+    exposure = {
+        "state": "observed", "attributed_intervals": [{"start_ms": 2000, "end_ms": 3000}],
+    }
+    series = {
+        "started_unix": 100,
+        "ended_unix": 110,
+        "samples": {"page": [[100, 100]], "cdn": ["curl_exit_28_tls"]},
+        "request_windows": [
+            {"target": "page", "attempt": 1, "start_ms": 0, "end_ms": 1000},
+            {"target": "cdn", "attempt": 1, "start_ms": 1000, "end_ms": 4000},
+        ],
+    }
+    result = xray_config_writes.request_overlap(series, exposure)
+    assert result["intersecting_requests"] == 1
+    assert result["groups"]["overlap"]["cdn"]["attempted"] == 1
+    for boundary in ("withdrawal", "restoration"):
+        assert result["boundary_crossings"][boundary]["cdn"] == {
+            "attempted": 1, "succeeded": 0, "tls_timeouts": 1,
+        }
 
 
 @pytest.mark.parametrize("with_changes", [False, True])
@@ -420,6 +444,7 @@ def test_request_overlap_cli_replays_stable_and_changed_routes(
         assert overlap["overlap_state"] == "observed" and overlap["intersecting_requests"] == 2
         assert overlap["groups"]["inside"]["page"]["succeeded"] == 1
         assert overlap["groups"]["overlap"]["cdn"]["tls_timeouts"] == 1
+        assert overlap["boundary_crossings"]["restoration"]["cdn"]["tls_timeouts"] == 1
     else:
         assert result["state"] == "no_rule_changes" and result["writes"] == 0
         assert overlap["overlap_state"] == "not_observed"

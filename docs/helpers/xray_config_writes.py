@@ -178,12 +178,16 @@ def request_overlap(series, exposure):
         return invalid
 
     intervals = [(row["start_ms"], row["end_ms"]) for row in exposure["attributed_intervals"]]
+    boundaries = {
+        "withdrawal": [left for left, _ in intervals],
+        "restoration": [right for _, right in intervals],
+    }
     duration = round((series["ended_unix"] - series["started_unix"]) * 1000)
     groups = {
         group: {
             target: {"attempted": 0, "succeeded": 0, "tls_timeouts": 0}
             for target in TARGETS
-        } for group in ("inside", "overlap", "outside", "unmeasured")
+        } for group in ("inside", "overlap", "outside", "unmeasured", *boundaries)
     }
     next_attempt = dict.fromkeys(TARGETS, 1)
     previous_end = 0
@@ -208,20 +212,29 @@ def request_overlap(series, exposure):
         elif any(start < right and left < end for left, right in intervals):
             group = "overlap"
         outcome = samples[target][attempt - 1]
-        counters = groups[group][target]
-        counters["attempted"] += 1
-        counters["succeeded"] += isinstance(outcome, (list, tuple))
-        counters["tls_timeouts"] += outcome == "curl_exit_28_tls"
+        counted = [group]
+        if group == "overlap":
+            counted.extend(
+                name for name, edges in boundaries.items()
+                if any(start < edge < end for edge in edges)
+            )
+        for label in counted:
+            counters = groups[label][target]
+            counters["attempted"] += 1
+            counters["succeeded"] += isinstance(outcome, (list, tuple))
+            counters["tls_timeouts"] += outcome == "curl_exit_28_tls"
     if not windows or any(next_attempt[target] != len(samples[target]) + 1 for target in TARGETS):
         return invalid
     intersections = sum(
         counters["attempted"] for group in ("inside", "overlap")
         for counters in groups[group].values()
     )
+    boundary_crossings = {name: groups.pop(name) for name in boundaries}
     result = {
         "state": "observed",
         "overlap_state": "observed" if intersections else "not_observed",
         "intersecting_requests": intersections,
+        "boundary_crossings": boundary_crossings,
         "groups": groups,
     }
     if not intersections:
