@@ -1,4 +1,6 @@
+import sys
 from itertools import pairwise
+from types import SimpleNamespace
 
 import pytest
 
@@ -7,6 +9,39 @@ from docs.helpers import selective_media_evidence as evidence
 from docs.helpers import selective_probe_watch as watch
 from docs.helpers import selective_wan_control as wan_control
 from xgw.net import cmd
+
+
+@pytest.mark.parametrize(("interval_ms", "seconds", "allowed"), [
+    (1000, 330, True),
+    (1000, 331, False),
+    (50, 121, False),
+])
+def test_queue_only_duration_limit_applies_to_the_read_interval(
+    monkeypatch, capsys, interval_ms, seconds, allowed,
+):
+    now = 0
+
+    def sleep_for(seconds):
+        nonlocal now
+        now += seconds
+
+    monkeypatch.setattr(watch, "time", SimpleNamespace(
+        monotonic=lambda: now, time=lambda: 1_000 + now, sleep=sleep_for,
+    ))
+    monkeypatch.setattr(watch, "queue_reading", lambda queue: ("no_listener", None))
+    monkeypatch.setattr(sys, "argv", [
+        "selective_probe_watch", "--queue", "200", "--queue-only",
+        "--queue-interval-ms", str(interval_ms), "--seconds", str(seconds),
+    ])
+    if not allowed:
+        with pytest.raises(SystemExit) as exc:
+            watch.main()
+        assert exc.value.code == 2
+        assert capsys.readouterr().out == ""
+        return
+    watch.main()
+    assert now == seconds
+    assert len(capsys.readouterr().out.splitlines()) == seconds
 
 
 def test_queue_reading_reports_absence_and_bad_rows_separately(tmp_path, monkeypatch):

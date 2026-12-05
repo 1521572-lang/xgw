@@ -24,7 +24,7 @@ MAX_PAIR_SECONDS = 10
 SOCKET_INTERVAL = 0.4
 QUEUE_INTERVAL = 0.05
 MAX_QUEUE_SECONDS = 120
-MAX_SLOW_QUEUE_SECONDS = 300
+MAX_SLOW_QUEUE_SECONDS = 330
 
 
 def nft_rows(kind, name):
@@ -322,7 +322,7 @@ def main():
     parser.add_argument("--once", action="store_true",
                         help="read one status, outgoing rule and queue snapshot")
     parser.add_argument("--queue-interval-ms", type=int, choices=(50, 1000),
-                        help="use 1000 ms for a queue-only read lasting up to 300 seconds")
+                        help=f"1 s interval supports up to {MAX_SLOW_QUEUE_SECONDS} seconds")
     args = parser.parse_args()
     duration_limit = MAX_SLOW_QUEUE_SECONDS if args.queue_only else 180
     if not 1 <= args.seconds <= duration_limit:
