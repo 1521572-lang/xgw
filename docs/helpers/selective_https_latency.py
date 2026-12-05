@@ -323,6 +323,23 @@ def compare(reference, selected, *, off_after=None, profiles=False):
     return result
 
 
+def _latency_readiness(comparisons):
+    return {
+        "windows": [
+            {
+                "client_latency_ready": row["client_latency_ready"],
+                "client_latency_ready_by_target": row["client_latency_ready_by_target"],
+            }
+            for row in comparisons
+        ],
+        "ready_windows": sum(row["client_latency_ready"] for row in comparisons),
+        "ready_windows_by_target": {
+            target: sum(row["client_latency_ready_by_target"][target] for row in comparisons)
+            for target in TARGETS
+        },
+    }
+
+
 def _summarize_outcome_windows(windows):
     comparisons = [compare(before, active, off_after=after) for before, active, after in windows]
     window_outcomes = [row["outcome_comparisons"] for row in comparisons]
@@ -369,19 +386,7 @@ def _summarize_outcome_windows(windows):
                    else "COMPARABLE_CLIENT_OUTCOMES"),
         "windows": window_outcomes,
         "outcome_comparisons": combined,
-        "latency_readiness": {
-            "windows": [
-                {field: row[field] for field in (
-                    "client_latency_ready", "client_latency_ready_by_target",
-                )}
-                for row in comparisons
-            ],
-            "ready_windows": sum(row["client_latency_ready"] for row in comparisons),
-            "ready_windows_by_target": {
-                target: sum(row["client_latency_ready_by_target"][target] for row in comparisons)
-                for target in TARGETS
-            },
-        },
+        "latency_readiness": _latency_readiness(comparisons),
     }
 
 
@@ -508,6 +513,8 @@ def main():
             paths = (args.reference, args.selected, args.off_after)
             reference, selected, after = _read_series(paths)
             result = compare(reference, selected, off_after=after, profiles=args.profiles)
+        if "client_latency_ready_by_target" in result:
+            result["latency_readiness"] = _latency_readiness([result])
         if with_path_verdicts:
             result["latency_acceptance"] = _latency_acceptance(
                 result, args.path_off, args.path_selective,

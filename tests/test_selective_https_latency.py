@@ -321,6 +321,14 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     assert result["result"] == "COMPARABLE_CLIENT_TIMES"
     assert result["delta_ms"]["page"]["p50_ms"] == -10
     assert "latency_acceptance" not in result
+    assert result["latency_readiness"] == {
+        "windows": [{
+            "client_latency_ready": True,
+            "client_latency_ready_by_target": {"page": True, "cdn": True},
+        }],
+        "ready_windows": 1,
+        "ready_windows_by_target": {"page": 1, "cdn": 1},
+    }
 
     selected = run(35)
     selected["samples"]["cdn"][0] = "curl_exit_28_tls"
@@ -331,6 +339,14 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     assert result["target_comparisons"]["page"]["delta_ms"]["p50_ms"] == -10
     assert result["target_comparisons"]["cdn"]["incomplete_series"] == ["selective"]
     assert result["outcome_comparisons"]["cdn"]["delta_pp"] == {"failure": 5, "tls_timeout": 5}
+    assert result["latency_readiness"] == {
+        "windows": [{
+            "client_latency_ready": False,
+            "client_latency_ready_by_target": {"page": True, "cdn": False},
+        }],
+        "ready_windows": 0,
+        "ready_windows_by_target": {"page": 1, "cdn": 0},
+    }
 
     (tmp_path / "off-after.json").write_text("", encoding="utf-8")
     assert latency.main() == 2
@@ -374,6 +390,10 @@ def test_compare_window_reports_client_and_profile_latency_acceptance(
     monkeypatch.setattr(sys, "argv", argv)
     assert latency.main() == 0
     result = json.loads(capsys.readouterr().out)
+    assert result["latency_readiness"]["ready_windows"] == int(not timeout)
+    assert result["latency_readiness"]["ready_windows_by_target"] == {
+        "page": int(not timeout), "cdn": 1,
+    }
     assert result["latency_acceptance"] == {
         "client": {
             "result": "UNCOMPARABLE" if client_blockers else "OBSERVED",
