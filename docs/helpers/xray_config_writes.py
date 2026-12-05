@@ -258,6 +258,7 @@ def recovery_phases(changes, observations, series, exposure):
     wall_origin = first["observed_unix"]
     left = round((series["started_unix"] - wall_origin) * 1000)
     right = left + exposure["series_ms"]
+    # Align the series start once. Use monotonic offsets for rule reads and the observer end.
     last_read_ns = observations[-2]["observed_mono_ns"]
     last_read = round((last_read_ns - origin) / 1e6)
     observer_end_ns = observations[-1].get("observed_mono_ns")

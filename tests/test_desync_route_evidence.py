@@ -714,8 +714,11 @@ def test_recovery_phases_keep_pairs_crossing_client_series_start(start, late, pl
     assert exposure["attributed_boundaries"] == {"withdrawal": [], "restoration": [5633]}
 
 
+@pytest.mark.parametrize("wall_offset", [0.0, 0.000626], ids=["aligned", "wall-rounds-up"])
 @pytest.mark.parametrize("final_status", ["fresh", "stale", "legacy", "bad_end"])
-def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration(final_status):
+def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration(
+    final_status, wall_offset,
+):
     series = {"started_unix": 100, "ended_unix": 110}
     observations = [
         {"observed_unix": 99, "observed_mono_ns": 10_000_000_000, "client_rule": True},
@@ -728,7 +731,9 @@ def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration(fi
              "page": {"started_at": 111.5, "elapsed_ms": 400},
              "cdn": {"started_at": 103, "elapsed_ms": 100},
          }},
-        {"event": "end", "observed_unix": 114},
+        {"observed_unix": 113.6 + wall_offset, "observed_mono_ns": 24_600_000_000,
+         "client_rule": True, "status_is_newer": False},
+        {"event": "end", "observed_unix": 114 + wall_offset},
     ]
     changes = [
         {"rule": "removed", "state": "attributed_late_log", "previous_ms": 1000,
@@ -736,7 +741,7 @@ def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration(fi
         {"rule": "restored", "state": "attributed", "previous_ms": 12000,
          "observed_ms": 14000, "written_ms": 13300},
     ]
-    observations[-2]["status_is_newer"] = final_status == "fresh"
+    observations[-3]["status_is_newer"] = final_status == "fresh"
     if final_status != "legacy":
         observations[-1]["observed_mono_ns"] = (
             23_000_000_000 if final_status == "bad_end" else 25_000_000_000
@@ -750,7 +755,7 @@ def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration(fi
         "restoration_window": "after_series",
         "phases": {"route_reconcile_ms": 4000, "probe_inbound_ms": 11000},
         "service_probes": {},
-        "last_rule_sample_ms": 13000,
+        "last_rule_sample_ms": 13600,
     }
     if final_status in ("fresh", "stale"):
         expected["observer_end_ms"] = 14000
