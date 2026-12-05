@@ -217,6 +217,31 @@ def test_split_control_compares_complete_targets_independently(issue):
         }
 
 
+def test_split_control_reports_drift_independently_of_latency_and_client_outcomes():
+    before, after = run(65, count=10), run(100, count=10)
+    before["samples"]["cdn"] = [(100, 0)] * 10
+    after["samples"]["cdn"] = [(59, 0)] * 10
+    active = run(77)
+    result = latency.compare(before, active, off_after=after)
+    assert result["result"] == "COMPARABLE_CLIENT_TIMES"
+    assert result["control_drift_limit_pct"] == 35
+    assert result["control_comparable"] is False
+    assert result["control_stability"] == {
+        "page": {"result": "STABLE", "p50_drift_pct": 35.0},
+        "cdn": {"result": "DRIFT", "p50_drift_pct": 41.0},
+    }
+
+    active["samples"]["page"][0] = "curl_exit_28_tls"
+    after["samples"]["cdn"][0] = "curl_exit_28_tls"
+    result = latency.compare(before, active, off_after=after)
+    assert result["result"] == "PARTIAL"
+    assert result["control_stability"]["page"] == {"result": "STABLE", "p50_drift_pct": 35.0}
+    assert result["control_stability"]["cdn"] == {
+        "result": "UNCOMPARABLE", "reason": "incomplete_series",
+    }
+    assert result["outcome_comparisons"]["cdn"]["result"] == "COMPARABLE_CLIENT_OUTCOMES"
+
+
 def test_outcome_comparison_counts_all_attempts_including_timeout_and_process_error():
     before, after = run(10, count=10), run(30, count=10)
     active = run(40)

@@ -23,6 +23,7 @@ INTERVAL_S = REQUEST_TIMEOUT_S + 1
 MAX_START_LAG_S = 0.5
 MAX_BODY = 131_072
 CONTROL_REQUESTS_PER_TARGET = REQUESTS_PER_TARGET // 2
+CONTROL_DRIFT_LIMIT_PCT = 35
 
 
 def _timeout_stage(fields):
@@ -182,6 +183,27 @@ def _outcome_delta(selected, reference):
     return delta
 
 
+def _control_stability(before, after, *, same_peer, same_interval):
+    if any(row["attempted"] != CONTROL_REQUESTS_PER_TARGET
+           or row["succeeded"] != CONTROL_REQUESTS_PER_TARGET for row in (before, after)):
+        return {"result": "UNCOMPARABLE", "reason": "incomplete_series"}
+    if not same_interval:
+        return {"result": "UNCOMPARABLE", "reason": "schedule_mismatch"}
+    if not same_peer:
+        return {"result": "UNCOMPARABLE", "reason": "peer_mismatch"}
+    if before["size_counts"] != after["size_counts"]:
+        return {"result": "UNCOMPARABLE", "reason": "response_sizes_mismatch"}
+    medians = before["p50_ms"], after["p50_ms"]
+    if not all(math.isfinite(value) and value >= 0 for value in medians):
+        return {"result": "UNCOMPARABLE", "reason": "invalid_p50"}
+    faster, slower = sorted(medians)
+    drift = (slower - faster) * 100 / slower if slower else 0
+    return {
+        "result": "STABLE" if drift <= CONTROL_DRIFT_LIMIT_PCT else "DRIFT",
+        "p50_drift_pct": round(drift, 3),
+    }
+
+
 def compare(reference, selected, *, off_after=None, profiles=False):
     if profiles and off_after is not None:
         raise ValueError("profile comparison cannot combine off control series")
@@ -259,9 +281,6 @@ def compare(reference, selected, *, off_after=None, profiles=False):
         all(row["result"] == "COMPARABLE_CLIENT_TIMES" for row in target_comparisons.values())
         and all(reference["peers"] == run["peers"] for run in phases.values())
     )
-    for phase in groups.values():
-        for group in phase.values():
-            del group["size_counts"]
     result = {
         "result": "COMPARABLE_CLIENT_TIMES" if comparable else "PARTIAL",
         "groups": groups,
@@ -274,6 +293,25 @@ def compare(reference, selected, *, off_after=None, profiles=False):
         result["delta_ms"] = {
             target: comparison["delta_ms"] for target, comparison in target_comparisons.items()
         }
+    if off_after is not None:
+        same_control_schedule = intervals["off_before"] == intervals["off_after"]
+        stability = {
+            target: _control_stability(
+                groups["off_before"][target], groups["off_after"][target],
+                same_peer=bool(reference["peers"].get(target))
+                and reference["peers"].get(target) == off_after["peers"].get(target),
+                same_interval=same_control_schedule,
+            )
+            for target in TARGETS
+        }
+        result.update(
+            control_stability=stability,
+            control_drift_limit_pct=CONTROL_DRIFT_LIMIT_PCT,
+            control_comparable=all(row["result"] == "STABLE" for row in stability.values()),
+        )
+    for phase in groups.values():
+        for group in phase.values():
+            del group["size_counts"]
     return result
 
 
