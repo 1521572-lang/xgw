@@ -105,6 +105,8 @@ def stage_sources(root: Path, tree: Path) -> None:
                 "packaging/install.sh", "config.example.toml", "pyproject.toml",
                 "src/xgw/apply/singbox_probe.py", "src/xgw/freepool/selection.py"}
     required.update(f"packaging/{unit}" for unit in UNIT_FILES)
+    required.update(path.relative_to(root).as_posix()
+                    for path in (root / "src/xgw").rglob("*.py") if path.is_file())
     missing = required.difference(names)
     if missing:
         raise ValueError("В манифесте отсутствуют обязательные файлы поставки: "
@@ -201,7 +203,20 @@ def write_archive(tree: Path, archive: Path) -> None:
         tar.add(tree, arcname="xgw", filter=archive_metadata)
 
 
-def publish_archive(tree: Path, archive: Path) -> None:
+def check_archive_runtime(archive: Path, unpacked: Path) -> None:
+    """Запустить Python из распакованной поставки в изолированном интерпретаторе."""
+    with tarfile.open(archive, mode="r:gz") as payload:
+        payload.extractall(unpacked, filter="data")
+    subprocess.run(
+        [sys.executable, "-I", "-S", "-B", "-c",
+         "import sys; sys.path.insert(0, sys.argv[1]); "
+         "import xgw.daemon; from xgw.cli import main; raise SystemExit(main(['--help']))",
+         str(unpacked / "xgw" / "src")],
+        cwd=unpacked, check=True, stdout=subprocess.DEVNULL, timeout=30,
+    )
+
+
+def publish_archive(tree: Path, archive: Path, *, check_runtime: bool = False) -> None:
     import fcntl
 
     checksum = archive.with_name(archive.name + ".sha256")
@@ -209,6 +224,8 @@ def publish_archive(tree: Path, archive: Path) -> None:
         staged_archive = Path(temp) / archive.name
         staged_checksum = Path(temp) / checksum.name
         write_archive(tree, staged_archive)
+        if check_runtime:
+            check_archive_runtime(staged_archive, Path(temp) / "unpacked")
         with staged_archive.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         staged_checksum.write_text(f"{digest}  {archive.name}\n", encoding="ascii")
@@ -235,7 +252,7 @@ def build(output: Path) -> Path:
         compile_bundle(tree, workspace)
         version = tomllib.loads((tree / "pyproject.toml").read_text())["project"]["version"]
         archive = output / f"xgw-{version}-linux-{platform.machine()}-zapret2.tar.gz"
-        publish_archive(tree, archive)
+        publish_archive(tree, archive, check_runtime=True)
         return archive
 
 

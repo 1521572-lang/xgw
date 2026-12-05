@@ -32,15 +32,8 @@ def checkout(tmp_path):
     return repo
 
 
-@pytest.mark.parametrize("with_git", [False, True])
-def test_release_archive_contains_only_declared_sources(checkout, tmp_path, monkeypatch, with_git):
-    if with_git:
-        subprocess.run(["git", "init", "--quiet", checkout], check=True)
-        subprocess.run(["git", "-C", checkout, "add", "."], check=True)
-    for name in ("private.txt", "vpn_ui/assets/private.svg", "src/xgw/local.py",
-                 "third_party/zapret2/nfq2/untracked.c"):
-        (checkout / name).write_text("untracked")
-
+@pytest.fixture
+def release_builder(checkout, monkeypatch):
     def compile_fixture(tree, workspace):
         target = tree / release.bundle.RELATIVE / "nfqws2"
         target.parent.mkdir(parents=True)
@@ -49,7 +42,20 @@ def test_release_archive_contains_only_declared_sources(checkout, tmp_path, monk
     monkeypatch.setattr(release, "ROOT", checkout)
     monkeypatch.setattr(release.platform, "system", lambda: "Linux")
     monkeypatch.setattr(release, "compile_bundle", compile_fixture)
-    archive = release.build(tmp_path / "dist")
+    return release.build
+
+
+@pytest.mark.parametrize("with_git", [False, True])
+def test_release_archive_contains_only_declared_sources(checkout, tmp_path, release_builder,
+                                                        with_git):
+    if with_git:
+        subprocess.run(["git", "init", "--quiet", checkout], check=True)
+        subprocess.run(["git", "-C", checkout, "add", "."], check=True)
+    for name in ("private.txt", "vpn_ui/assets/private.svg", "src/xgw/local.txt",
+                 "third_party/zapret2/nfq2/untracked.c"):
+        (checkout / name).write_text("untracked")
+
+    archive = release_builder(tmp_path / "dist")
     expected = set((checkout / release.SOURCE_MANIFEST).read_text().splitlines())
     gui = (checkout / release.GUI_MANIFEST).read_text().splitlines()
     expected.update(f"vpn_ui/{name}" for name in gui)
@@ -120,6 +126,7 @@ def test_missing_gui_resource_stops_staging(checkout, tmp_path):
     "packaging/xgw-core-recover@.service",
     "src/xgw/apply/singbox_probe.py",
     "src/xgw/freepool/selection.py",
+    "src/xgw/desync/schema.py",
 ])
 def test_release_manifest_requires_runtime_files(checkout, tmp_path, required_path):
     manifest = checkout / release.SOURCE_MANIFEST
@@ -132,6 +139,35 @@ def test_release_manifest_requires_runtime_files(checkout, tmp_path, required_pa
     with pytest.raises(ValueError, match=re.escape(required_path)):
         release.stage_sources(checkout, stage)
     assert not stage.exists()
+
+
+def test_new_python_source_must_be_declared_in_release(checkout, tmp_path):
+    source = "src/xgw/watch/new_worker.py"
+    (checkout / source).write_text("# runtime code\n", encoding="utf-8")
+    stage = tmp_path / "stage"
+    with pytest.raises(ValueError, match=re.escape(source)):
+        release.stage_sources(checkout, stage)
+    assert not stage.exists()
+
+
+def test_missing_daemon_in_archive_preserves_previous_release(checkout, tmp_path, monkeypatch,
+                                                              release_builder):
+    output = tmp_path / "dist"
+    archive = release_builder(output)
+    checksum = archive.with_name(archive.name + ".sha256")
+    previous = archive.read_bytes(), checksum.read_bytes()
+    write_archive = release.write_archive
+
+    def write_incomplete_archive(tree, staged):
+        (tree / "src/xgw/daemon.py").unlink()
+        write_archive(tree, staged)
+
+    monkeypatch.setenv("PYTHONPATH", str(checkout / "src"))
+    monkeypatch.setattr(release, "write_archive", write_incomplete_archive)
+    with pytest.raises(subprocess.CalledProcessError):
+        release_builder(output)
+    assert (archive.read_bytes(), checksum.read_bytes()) == previous
+    assert set(output.iterdir()) == {archive, checksum}
 
 
 def test_compile_bundle_uses_pinned_epoch_and_clean_tool_environment(tmp_path, monkeypatch):
