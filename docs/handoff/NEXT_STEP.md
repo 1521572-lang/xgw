@@ -1,9 +1,8 @@
-# Следующий шаг · R-04 R2 и полнота поставки A1
+# Следующий шаг · R‑33 · восстановление Standalone
 
-1. Повторить проверку R-04 на 294cee6fabdbb9af1e6d97cd7323815a66cf4a07. В первом прогоне 79 тестов прошли, четыре упали, один пропущен. Обе живые фазы завершились до старта Xray. Импорт os добавлен. Штатный Xray в первом прогоне сохранил прежние поля. [Отчёт первого прогона R-04](https://github.com/1521572-lang/xgw/blob/01c11219bcceaee60d65cc2b447307181e84b9cd/docs/reports/2026-12-05T201000Z_r04-shadow-isolation.md) · [ТЗ R-04 R2](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/R04-SHADOW-ISOLATION-R2-THINKCENTRE-2026-12-05.md)
-2. Независимо принять A1 на e6b83a5e56f5aabdc108a6390db3a8c16b08982f от принятого R-32. Проверить полноту манифеста, сохранение прежней пары при ошибке, импорт и справку CLI из распаковки штатного Linux-архива. [ТЗ A1](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/A1-RELEASE-RUNTIME-THINKCENTRE-2026-12-05.md)
+Тестовая модель на ThinkCentre принимает 6b174d9e79da64843f3180914551fecb3d33e959. Проверить закрытие и возврат прямого маршрута при сбое Xray, перезапуск Unix-сокета и права доверенных файлов. На том же дереве повторить контракты и системную фазу R‑04 с проверенным бинарником на исполняемой файловой системе, а также штатную Linux-сборку A1. [ТЗ R‑33](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/R33-STANDALONE-CONTRACTS-THINKCENTRE-2026-12-05.md)
 
-После обоих отчётов сверить закреплённые SHA, собрать принятые изменения на общем дереве и повторить целевые контракты. Следующий пункт разработки — сценарии Standalone R-33. [Дорожная карта](../plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года)
+A1 принят на e6b83a5e. R‑04 подтверждён на 294cee6f в эквивалентном системном прогоне. Исходная процедура получила BLOCKED из-за noexec на /run. После отчёта R‑33 сверить SHA и обновить план. [Отчёт A1](https://github.com/1521572-lang/xgw/blob/ec28527a1be9f5bad72f3e95e93b6e3425014224/docs/reports/2026-12-05T202300Z_a1-release-runtime.md) · [Отчёт R‑04 R2](https://github.com/1521572-lang/xgw/blob/ec28527a1be9f5bad72f3e95e93b6e3425014224/docs/reports/2026-12-05T203000Z_r04-shadow-isolation-r2.md) · [Дорожная карта](../plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года)
 
 ## История предыдущих заданий
 
