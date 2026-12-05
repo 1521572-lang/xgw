@@ -494,46 +494,49 @@ class _Result:
 
 
 def _release(archive: bytes, digest: str | None = None) -> sbbinary.Release:
-    name = sbbinary.asset_name("v1.14.3", "linux", "x86_64")
+    tag = f"v{sbbinary.PINNED_VERSION}"
+    name = sbbinary.asset_name(tag, "linux", "x86_64")
     sha = hashlib.sha256(archive).hexdigest() if digest is None else digest
-    return sbbinary.Release("v1.14.3", {name: ("https://example.invalid/a.tar.gz", sha)})
+    return sbbinary.Release(tag, {name: ("https://example.invalid/a.tar.gz", sha)})
 
 
 def test_download_verifies_sha_and_extracts_only_the_binary(tmp_path, monkeypatch):
+    version = sbbinary.PINNED_VERSION
     archive = _archive({
-        "sing-box-1.14.3-linux-amd64/sing-box": b"\x7fELF-binary",
-        "sing-box-1.14.3-linux-amd64/libcronet.so": b"lib",
+        f"sing-box-{version}-linux-amd64/sing-box": b"\x7fELF-binary",
+        f"sing-box-{version}-linux-amd64/libcronet.so": b"lib",
         "../evil": b"x",
     })
     monkeypatch.setattr("xgw.sbcore.binary.platform_pair", lambda: ("linux", "x86_64"))
     digest = hashlib.sha256(archive).hexdigest()
     monkeypatch.setitem(sbbinary.PINNED_SHA256, ("linux", "x86_64"), digest)
     monkeypatch.setattr("xgw.fetch.fetch_url", lambda url, **kw: _Result(archive))
-    tag, path = sbbinary.download_release(tmp_path / "out", "1.14.3", release=_release(archive))
-    assert tag == "v1.14.3" and path.read_bytes() == b"\x7fELF-binary"
+    tag, path = sbbinary.download_release(tmp_path / "out", version, release=_release(archive))
+    assert tag == f"v{version}" and path.read_bytes() == b"\x7fELF-binary"
     assert path.stat().st_mode & 0o111
     assert sorted(item.name for item in (tmp_path / "out").iterdir()) == ["sing-box"]
     assert not (tmp_path / "evil").exists()
 
 
 def test_download_refuses_a_wrong_hash_a_second_opinion_and_a_missing_binary(tmp_path, monkeypatch):
+    version = sbbinary.PINNED_VERSION
     archive = _archive({"x/sing-box": b"bin"})
     monkeypatch.setattr("xgw.sbcore.binary.platform_pair", lambda: ("linux", "x86_64"))
     monkeypatch.setattr("xgw.fetch.fetch_url", lambda url, **kw: _Result(archive))
     monkeypatch.setitem(sbbinary.PINNED_SHA256, ("linux", "x86_64"), "0" * 64)
     with pytest.raises(BinaryError, match=r"SHA-256|не совпад"):
-        sbbinary.download_release(tmp_path / "a", "1.14.3", release=_release(archive))
+        sbbinary.download_release(tmp_path / "a", version, release=_release(archive))
     # Хеш, который сообщает GitHub, расходится с зашитым — загрузка отвергается.
     digest = hashlib.sha256(archive).hexdigest()
     monkeypatch.setitem(sbbinary.PINNED_SHA256, ("linux", "x86_64"), digest)
     with pytest.raises(BinaryError, match="не совпадает с проверенным"):
-        sbbinary.download_release(tmp_path / "b", "1.14.3", release=_release(archive, "f" * 64))
+        sbbinary.download_release(tmp_path / "b", version, release=_release(archive, "f" * 64))
     empty = _archive({"x/LICENSE": b"mit"})
     digest = hashlib.sha256(empty).hexdigest()
     monkeypatch.setitem(sbbinary.PINNED_SHA256, ("linux", "x86_64"), digest)
     monkeypatch.setattr("xgw.fetch.fetch_url", lambda url, **kw: _Result(empty))
     with pytest.raises(BinaryError, match="нет бинарника"):
-        sbbinary.download_release(tmp_path / "c", "1.14.3", release=_release(empty))
+        sbbinary.download_release(tmp_path / "c", version, release=_release(empty))
 
 
 def test_hash_comes_from_the_api_where_none_is_pinned():
@@ -578,10 +581,11 @@ def test_update_singbox_installs_the_checked_version(tmp_path, monkeypatch):
     def fake_download(dest: Path, version, *, release=None, **kw):
         dest.mkdir(parents=True, exist_ok=True)
         (dest / "sing-box").write_bytes(b"new")
-        return "v1.14.3", dest / "sing-box"
+        return f"v{version}", dest / "sing-box"
 
+    pinned = sbbinary.parse_version(sbbinary.PINNED_VERSION)
     monkeypatch.setattr(update.singboxing, "installed_version",
-                        lambda path: (1, 14, 3) if Path(path).read_bytes() == b"new" else None)
+                        lambda path: pinned if Path(path).read_bytes() == b"new" else None)
     code = update.update_singbox(
         Config(), paths, out=lines.append, get_release=lambda *a, **kw: _release(b""),
         download=fake_download,
@@ -618,7 +622,7 @@ def test_update_singbox_refuses_another_version_and_a_failed_download(tmp_path, 
     monkeypatch.setattr(update.singboxing, "installed_version", lambda path: (1, 13, 0))
     assert update.update_singbox(Config(), paths, out=lines.append,
                                  get_release=lambda *a, **kw: _release(b""), download=other) == 1
-    assert "а нужен 1.14.3" in lines[-1] and not paths.singbox_bin.exists()
+    assert f"а нужен {sbbinary.PINNED_VERSION}" in lines[-1] and not paths.singbox_bin.exists()
 
 
 # --- поиск серверов, которых sing-box не принимает (аудит, F-07) ---------------------------

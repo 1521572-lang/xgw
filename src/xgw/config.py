@@ -523,7 +523,7 @@ class XraySection:
 # Единственная версия sing-box, с которой работает XGW (ASSUMPTIONS, п. 197): её ставят
 # установка и `xgw update-singbox`, другую `xgw diag` считает ошибкой. Поля конфига проверены
 # на этом выпуске.
-SINGBOX_VERSION = "1.14.3"
+SINGBOX_VERSION = "1.14.7"
 CORE_MODES = ("auto", "xray", "sing-box")
 
 

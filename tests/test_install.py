@@ -126,7 +126,7 @@ class Box:
             raise BinaryError(self.singbox_error)
         dest_dir.mkdir(parents=True, exist_ok=True)
         (dest_dir / "sing-box").write_bytes(b"sing-box")
-        return "v1.14.3", dest_dir / "sing-box"
+        return f"v{version}", dest_dir / "sing-box"
 
     def installer(self) -> Installer:
         return Installer(
@@ -1299,7 +1299,7 @@ def test_install_says_so_when_capture_waits_for_the_xray_inbound(box):
 def test_install_puts_sing_box_next_to_xray_with_its_own_service(box):
     box.answers = [False]
     assert box.installer().run() == 1
-    assert "sing-box 1.14.3 с GitHub" in box.text() and "xgw-singbox" in box.text()
+    assert f"sing-box {config.SINGBOX_VERSION} с GitHub" in box.text() and "xgw-singbox" in box.text()
     box.out.clear()
     assert box.install() == 0, box.text()
     paths = box.paths
@@ -1307,7 +1307,7 @@ def test_install_puts_sing_box_next_to_xray_with_its_own_service(box):
     assert box.system.units["xgw-singbox.service"]["enabled"]
     assert (paths.systemd_dir / "xgw-singbox.service").read_text(encoding="utf-8") == (
         REPO / "packaging" / "xgw-singbox.service").read_text(encoding="utf-8")
-    assert "sing-box v1.14.3" in box.text()
+    assert f"sing-box v{config.SINGBOX_VERSION}" in box.text()
     assert paths.singbox_config_dir.exists()
 
 
@@ -1322,7 +1322,7 @@ def test_install_skips_sing_box_when_the_core_is_switched_off(box):
     box.cfg.core.mode = "xray"
     box.answers = [False]
     box.installer().run()
-    assert "sing-box 1.14.3 с GitHub" not in box.text()
+    assert f"sing-box {config.SINGBOX_VERSION} с GitHub" not in box.text()
     box.singbox_error = "не должен вызываться"
     assert box.install() == 0, box.text()
     assert not box.paths.singbox_bin.exists() and "sing-box не загружен" not in box.text()

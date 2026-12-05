@@ -90,16 +90,16 @@ def test_singbox_offer_is_stable_only_and_needs_a_hash():
 
 
 def test_the_pinned_singbox_hash_belongs_to_its_own_version_only():
-    """Зашитый хеш — для 1.14.3: у более нового выпуска сверка идёт с хешем из API GitHub,
-    иначе он отвергался бы как «не совпадает с проверенным»."""
+    """Закреплённые версии используют свой хеш, остальные — digest GitHub."""
     assert sbbinary.PINNED_VERSION == config.SINGBOX_VERSION
     name = sbbinary.asset_name("v1.14.4", *LINUX64)
     newer = sbbinary.Release("v1.14.4", {name: ("https://s/a", "b" * 64)})
     assert sbbinary.expected_sha256(newer, name, *LINUX64) == "b" * 64
-    name = sbbinary.asset_name("v1.14.3", *LINUX64)
-    pinned = sbbinary.Release("v1.14.3", {name: ("https://s/a", "b" * 64)})
-    with pytest.raises(BinaryError, match="не совпадает с проверенным"):
-        sbbinary.expected_sha256(pinned, name, *LINUX64)
+    for version in (config.SINGBOX_VERSION, "1.14.3"):
+        name = sbbinary.asset_name(f"v{version}", *LINUX64)
+        pinned = sbbinary.Release(f"v{version}", {name: ("https://s/a", "b" * 64)})
+        with pytest.raises(BinaryError, match="не совпадает с проверенным"):
+            sbbinary.expected_sha256(pinned, name, *LINUX64)
 
 
 # --- проверка на GitHub -------------------------------------------------------------
@@ -838,7 +838,7 @@ def test_rollback_from_the_watch_says_why(gw):
 
 
 @pytest.mark.parametrize(("core", "current_version"), [
-    ("xray", config.XRAY_VERSION), ("sing-box", "1.14.4"),
+    ("xray", config.XRAY_VERSION), ("sing-box", config.SINGBOX_VERSION),
 ])
 def test_rollback_exchanges_two_existing_core_directories(gw, monkeypatch, core, current_version):
     original_version = gw.job().cores[core].installed()

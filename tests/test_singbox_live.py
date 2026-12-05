@@ -1,4 +1,4 @@
-"""Второе ядро на живых Xray 26.10.10 и sing-box 1.14.3: конфиг, который строит XGW, принимает
+"""Второе ядро на живых Xray и базовом sing-box: конфиг, который строит XGW, принимает
 `sing-box check`; сервер, описанный для Xray и переведённый на sing-box, подключается к настоящему
 серверу Xray; поведение перечитывания конфига (SIGHUP) — то, на чём держится вся схема.
 
@@ -19,10 +19,11 @@ import pytest
 from pins import spki_pin
 from ports import free_port
 
-from xgw.config import Config
+from xgw.config import SINGBOX_VERSION, Config
 from xgw.generator import singbox
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_link, parse_links_text
+from xgw.sbcore.binary import parse_version
 
 XRAY_BIN = os.environ.get("XGW_XRAY_BIN", "")
 SINGBOX_BIN = os.environ.get("XGW_SINGBOX_BIN", "")
@@ -83,7 +84,7 @@ def test_the_config_xgw_builds_is_accepted_by_sing_box_check():
     assert all("d" in got for got in letters.values()) and len(letters) == len(nodes)
     assert any("f" in got for got in letters.values())
     assert any("m" in got for got in letters.values())
-    assert singbox.installed_version(Path(SINGBOX_BIN)) == (1, 14, 3)
+    assert singbox.installed_version(Path(SINGBOX_BIN)) == parse_version(SINGBOX_VERSION)
 
 
 def test_one_server_that_sing_box_refuses_does_not_spoil_the_rest():

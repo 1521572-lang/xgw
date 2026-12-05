@@ -14,10 +14,11 @@ REPO = "SagerNet/sing-box"
 WORKFLOW = f"{REPO}/.github/workflows/build.yml"
 SOURCE_REF = "refs/heads/stable"
 LINUX_ARCHES = ("amd64", "arm64")
-# Commits resolved from the official v1.14.3 and v1.14.5 Git tags.
+# Commits resolved from official release tags.
 SOURCE_COMMITS = {
     "1.14.3": "7054cac5124465ffdb145870d7c01885566711b1",
     "1.14.5": "a6844a780ba173e189a018d0ac62df67cd50b8e9",
+    "1.14.7": "36c518d82febfc36a2ce65ab5557ab14948e9afa",
 }
 
 

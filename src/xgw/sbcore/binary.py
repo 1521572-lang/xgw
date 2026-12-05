@@ -1,11 +1,8 @@
 """Загрузка официального sing-box с GitHub (SagerNet/sing-box) со сверкой SHA-256.
 
-XGW работает с одной проверенной версией — config.SINGBOX_VERSION (1.14.3): поля конфига,
-которые строит generator/singbox.py, проверены именно на ней, а у другой выпуск мог что-то
-переименовать. Для Linux amd64 и arm64 хеш архива этой версии зашит в код (PINNED_SHA256) и сверяется
-независимо от того, что скажет GitHub; для остальных платформ и для более новых выпусков, которые
-предлагает проверка обновлений (cores.py), берётся хеш (`digest`) из ответа API GitHub для этого
-же файла. Из архива извлекается только сам бинарник `sing-box`.
+Установка использует config.SINGBOX_VERSION. Для проверенных Linux-архивов amd64 и arm64
+закреплены хеши в REVIEWED_SHA256. Для других выпусков используется digest GitHub API.
+Из архива извлекается бинарник `sing-box`.
 """
 
 from __future__ import annotations
@@ -23,13 +20,20 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import fetch
+from ..config import SINGBOX_VERSION as PINNED_VERSION
 from ..xraycore.binary import BinaryError, platform_pair, require_release_version
 
 RELEASES_API = "https://api.github.com/repos/SagerNet/sing-box/releases"
-PINNED_VERSION = "1.14.3"  # к какой версии относятся зашитые хеши (config.SINGBOX_VERSION)
 PINNED_SHA256 = {
-    ("linux", "x86_64"): "e2bdf179c15a3652955dc44867e33ca0965c9c9b91b34267dcc5a5d639a5feee",
-    ("linux", "aarch64"): "29dae24d76bea3bc62d07dd3e60cfc12003de7debbd6b768df9be9c68360174e",
+    ("linux", "x86_64"): "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+    ("linux", "aarch64"): "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
+}
+REVIEWED_SHA256 = {
+    PINNED_VERSION: PINNED_SHA256,
+    "1.14.3": {
+        ("linux", "x86_64"): "e2bdf179c15a3652955dc44867e33ca0965c9c9b91b34267dcc5a5d639a5feee",
+        ("linux", "aarch64"): "29dae24d76bea3bc62d07dd3e60cfc12003de7debbd6b768df9be9c68360174e",
+    },
 }
 _ARCH = {("linux", "x86_64"): "amd64", ("linux", "aarch64"): "arm64"}
 MAX_BINARY_BYTES = 200 * 1024 * 1024
@@ -64,7 +68,7 @@ def get_release(
     """Релиз этой версии: config.SINGBOX_VERSION либо выпуск, который предложила проверка
     обновлений (cores.py); «последнего» нет — см. docstring модуля."""
     if not re.fullmatch(r"[vV]?\d+\.\d+\.\d+", version.strip()):
-        raise BinaryError(f"версия sing-box — цифрами, например 1.14.3, а не «{version}»")
+        raise BinaryError(f"версия sing-box — цифрами, например {PINNED_VERSION}, а не «{version}»")
     url = f"{RELEASES_API}/tags/v{version.strip().lstrip('vV')}"
     result = fetch.fetch_url(
         url,
@@ -98,12 +102,9 @@ def release_from_api(data: dict) -> Release:
 
 
 def expected_sha256(release: Release, name: str, goos: str, machine: str) -> str:
-    """Хеш архива, с которым сверяется загрузка: зашитый в код (только для PINNED_VERSION), а
-    для прочих платформ и версий — из API. Если зашитый и тот, что сообщает GitHub, расходятся,
-    загрузка отвергается."""
-    pinned = ""
-    if release.tag.strip().lstrip("vV") == PINNED_VERSION:
-        pinned = PINNED_SHA256.get((goos, machine), "")
+    """Вернуть закреплённый хеш либо digest API, отклонить противоречие."""
+    version = release.tag.strip().lstrip("vV")
+    pinned = REVIEWED_SHA256.get(version, {}).get((goos, machine), "")
     published = release.assets.get(name, ("", ""))[1]
     if pinned and published and pinned != published:
         raise BinaryError(

@@ -809,7 +809,7 @@ exit 0
 """
 
 
-def _singbox(box, version="1.14.3"):
+def _singbox(box, version=config.SINGBOX_VERSION):
     box.paths.singbox_bin.parent.mkdir(parents=True, exist_ok=True)
     box.paths.singbox_bin.write_text(FAKE_SINGBOX.format(version=version), encoding="utf-8")
     box.paths.singbox_bin.chmod(0o755)
@@ -824,12 +824,12 @@ def test_singbox_states_in_diag(box):
     box.cfg.core.mode = "auto"
     _singbox(box, "1.13.0")
     wrong = box.diag()._singbox()[0]
-    assert wrong.level == FAIL and "только с sing-box 1.14.3" in wrong.text
+    assert wrong.level == FAIL and f"только с sing-box {config.SINGBOX_VERSION}" in wrong.text
     assert box.diag(preinstall=True)._singbox()[0].level == WARN
     _singbox(box)
     ok = box.diag()._singbox()
     assert [(check.name, check.level) for check in ok] == [("sing-box", OK)]  # конфига ещё нет
-    assert "версия 1.14.3" in ok[0].text
+    assert f"версия {config.SINGBOX_VERSION}" in ok[0].text
 
 
 @pytest.mark.skipif(not LINUX, reason="проверки идут только в Linux")
