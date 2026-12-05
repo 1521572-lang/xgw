@@ -6,12 +6,13 @@ import json
 import threading
 import time
 from pathlib import Path
+from unittest.mock import Mock, call
 
 import links
 import pytest
 from test_nfqws2 import WorkerHost
 
-from xgw import engine, fetch, nfqws2
+from xgw import engine, fetch, nfqws2, zapret2
 from xgw.apply.applier import ApplyOutcome
 from xgw.apply.singbox import SingboxOutcome
 from xgw.config import Config, Subscription
@@ -21,6 +22,7 @@ from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths, atomic_write_json
 from xgw.store import Store
+from xgw.watch import standalone
 from xgw.watch.scan import ScanResult
 from xgw.watch.speed import MB, SpeedResult
 from xgw.watch.states import State
@@ -962,6 +964,64 @@ def guarded(tmp_path, monkeypatch):
     _started(instance)
     yield instance, capture
     instance.store.close()
+
+
+@pytest.mark.parametrize("service_state", ["running", "stopped", "restart_pending"])
+def test_standalone_tick_closes_direct_route_until_xray_and_worker_recover(
+    guarded, monkeypatch, service_state,
+):
+    daemon, capture = guarded
+    daemon.cfg.zapret2.mode = "standalone"
+    daemon.cfg.zapret2.engine = "auto"
+    daemon.cfg.zapret2.strategy = "hostfakesplit_md5"
+    monkeypatch.setattr(standalone.processes, "stopped", lambda _slot: True)
+    monkeypatch.setattr(engine, "containers_tun", lambda _cfg: False)
+    runtime = Mock()
+    runtime.alive.return_value = False
+    daemon._zapret2 = zapret2.Controller(daemon.store, runtime)
+
+    def direct_route():
+        return zapret2.active(engine.read_json(daemon.paths.xray_config_file))
+
+    assert daemon.tick() is State.DEGRADED
+    assert not direct_route()
+    runtime.start.assert_called_once_with(daemon.cfg)
+    runtime.gate.assert_called_once_with()
+    runtime.alive.return_value = True
+    assert daemon.tick() is State.HEALTHY
+    assert direct_route()
+    runtime.gate.assert_called_with(zapret2.STANDALONE_LEASE)
+
+    runtime.reset_mock()
+    daemon.observatory = None
+    daemon.service.active = service_state == "running"
+    daemon.service.pending = service_state == "restart_pending"
+    assert daemon.tick() is State.DEGRADED
+    assert not direct_route()
+    assert daemon._zapret2.view["reason"] == "xray_down"
+    assert runtime.method_calls == [call.gate(), call.stop()]
+    assert capture.mode() == "on"
+    assert daemon.down_ticks == 1
+    assert daemon.service.starts == int(service_state == "stopped")
+    assert getattr(daemon.service, "restarts", 0) == 0
+    if service_state == "running":
+        for _ in range(2):
+            assert daemon.tick() is State.DEGRADED
+            assert not direct_route()
+        assert daemon.service.restarts == 1
+
+    daemon.service.active = True
+    daemon.service.pending = False
+    daemon.observatory = {}
+    runtime.alive.return_value = False
+    assert daemon.tick() is State.DEGRADED
+    assert daemon.down_ticks == 0
+    assert not direct_route()
+    assert daemon._zapret2.view["reason"] == "nfqueue"
+    runtime.alive.return_value = True
+    assert daemon.tick() is State.HEALTHY
+    assert direct_route()
+    assert daemon._zapret2.view["without_vpn"] is True
 
 
 def test_bootstrap_checks_capture_before_fetch(guarded, monkeypatch):

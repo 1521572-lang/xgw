@@ -1,4 +1,10 @@
 import json
+import stat
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +21,52 @@ def journal(rounds):
         slot.observe_owner(lease, True)
         slot.release(lease)
     return {"daemon": True, "updated": NOW, "zapret2_worker_events": slot.snapshot()[1]}
+
+
+def test_event_socket_serves_cursor_after_clean_restart(request):
+    if request.config.getoption("--portable"):
+        pytest.skip("requires a real Unix socket")
+    frame = b'{"version":1,"epoch":null,"after":0}\n'
+    # Keep the pathname short even when the CI checkout and TMPDIR are deeply nested.
+    with (tempfile.TemporaryDirectory(prefix="xgw-events-", dir="/tmp") as directory,
+          ThreadPoolExecutor(max_workers=1) as pool):
+        root = Path(directory).resolve()
+        endpoint = root / "events.sock"
+        status = root / "status.json"
+        first = None
+        for generation in range(2):
+            snapshot = journal(1)
+            snapshot["updated"] = time.time()
+            status.write_text(json.dumps(snapshot), encoding="utf-8")
+            stop = threading.Event()
+            server = pool.submit(transport.serve, endpoint, status, stop)
+            try:
+                deadline = time.monotonic() + 5
+                while True:
+                    try:
+                        reply = transport.request(endpoint, frame)
+                        break
+                    except (FileNotFoundError, ConnectionRefusedError):
+                        if server.done():
+                            server.result()
+                            pytest.fail("event socket exited before serving a client")
+                        if time.monotonic() >= deadline:
+                            raise
+                        time.sleep(0.01)
+                assert stat.S_IMODE(endpoint.stat().st_mode) == 0o600
+                assert reply["last_seq"] == 3
+                if generation == 0:
+                    assert reply["state"] == "snapshot"
+                    assert [event["seq"] for event in reply["events"]] == [1, 2, 3]
+                    first = reply["epoch"]
+                    frame = json.dumps({"version": 1, "epoch": first, "after": 3}).encode() + b"\n"
+                else:
+                    assert reply["state"] == "reset"
+                    assert reply["epoch"] != first
+            finally:
+                stop.set()
+                server.result(timeout=3)
+            assert not endpoint.exists()
 
 
 def test_cursor_replay_gap_restart_and_future_cursor_are_distinct():

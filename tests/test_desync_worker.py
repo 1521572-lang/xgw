@@ -1,6 +1,8 @@
 import json
+import os
+import tempfile
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -300,6 +302,50 @@ def test_preflight_uses_resolved_paths_and_distinguishes_parse_from_lua(
     assert all(argv[:2] == [str(binary), f"--lua-init=@{lua}"] for argv in calls)
     assert [argv[-1] for argv in calls] == (
         ["--dry-run"] if failing_flag == "--dry-run" else ["--dry-run", "--intercept=0"])
+
+
+@pytest.mark.skipif(not os.environ.get("XGW_R33_TRUST_DIR"),
+                    reason="requires an isolated root-owned preflight fixture")
+@pytest.mark.parametrize(("fixture", "error"), [
+    ("trusted", None),
+    ("writable_file", "unsafe_files"),
+    ("writable_directory", "unsafe_directory"),
+    ("foreign_owner", "unsafe_files"),
+])
+def test_preflight_validates_real_file_ownership_and_mode(fixture, error):
+    assert os.geteuid() == 0
+    with tempfile.TemporaryDirectory(prefix="trust-", dir=os.environ["XGW_R33_TRUST_DIR"]) as work:
+        root = Path(work)
+        assets = root / "assets"
+        assets.mkdir(mode=0o700)
+        binary = assets / "nfqws2"
+        binary.write_bytes(b"fixture")
+        binary.chmod(0o755)
+        lua = assets / "init.lua"
+        lua.write_text("-- fixture\n", encoding="utf-8")
+        lua.chmod(0o644)
+        alias = root / "init-alias.lua"
+        alias.symlink_to(lua)
+        if fixture == "writable_file":
+            lua.chmod(0o664)
+        elif fixture == "writable_directory":
+            assets.chmod(0o775)
+        elif fixture == "foreign_owner":
+            os.chown(lua, 65534, -1)
+
+        args = [str(binary), f"--lua-init=@{alias}"]
+        runner = Mock()
+        if error is not None:
+            with pytest.raises(ValueError, match=f"^{error}$"):
+                worker_preflight.check(args, runner)
+            runner.assert_not_called()
+        else:
+            verified = [str(binary), f"--lua-init=@{lua}"]
+            assert worker_preflight.check(args, runner) == verified
+            assert runner.call_args_list == [
+                call([*verified, "--dry-run"], timeout=10),
+                call([*verified, "--intercept=0"], timeout=10),
+            ]
 
 
 def test_managed_lua_mismatch_stops_before_executing_binary(monkeypatch, tmp_path):
