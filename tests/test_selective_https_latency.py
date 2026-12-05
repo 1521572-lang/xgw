@@ -46,6 +46,49 @@ def test_schedule_uses_same_bounded_alternation_for_each_target():
     assert calls[-1] == (133.0, "cdn", PEERS["cdn"])
 
 
+@pytest.mark.parametrize(("state", "code", "payload"), [
+    ("active", 0, {
+        "samples": {"page": [], "cdn": []},
+        "pre_series": {"result": "READY"},
+    }),
+    ("pending", 3, {
+        "result": "BLOCKED_ADMISSION",
+        "pre_series": {
+            "result": "SNAPSHOT_UNCONFIRMED", "snapshot": 3, "reason": "expected_active",
+        },
+    }),
+    ("bad_json", 2, {"result": "INVALID_SNAPSHOTS"}),
+])
+def test_collect_selective_checks_admission_before_starting_https(
+    tmp_path, monkeypatch, capsys, state, code, payload,
+):
+    snapshots = tmp_path / "path.jsonl"
+    rows = [
+        {"queue_start_unix": t, "queue_end_unix": t + 0.1, "state": "active",
+         "gate": {"marked": True}, "outgoing": {"handle": 1, "packets": 0},
+         "revision": "some-policy", "worker_invocation": "some-invocation", "generation": 1,
+         "queue": {"peer": 7, "sequence": 0, "kernel_drops": 0, "socket_drops": 0}}
+        for t in (10, 11, 12)
+    ]
+    rows[-1]["state"] = state
+    snapshots.write_text("\n".join(map(json.dumps, rows)) if state != "bad_json" else "{",
+                         encoding="utf-8")
+    calls = []
+
+    def collect(peers, *, count):
+        calls.append((peers, count))
+        return {"samples": {"page": [], "cdn": []}}
+
+    monkeypatch.setattr(latency, "collect", collect)
+    monkeypatch.setattr(sys, "argv", [
+        "selective_https_latency", "collect-selective", str(snapshots),
+        "--page-peer", "8.8.8.8", "--cdn-peer", "1.1.1.1",
+    ])
+    assert latency.main() == code
+    assert json.loads(capsys.readouterr().out) == payload
+    assert calls == ([({"page": "8.8.8.8", "cdn": "1.1.1.1"}, 20)] if code == 0 else [])
+
+
 def test_schedule_stops_instead_of_catching_up_after_long_request():
     now = 0.0
 

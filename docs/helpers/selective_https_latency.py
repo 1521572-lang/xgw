@@ -12,6 +12,8 @@ from itertools import pairwise
 from pathlib import Path
 
 from docs.helpers.nfq_http_fixture import summarize
+from docs.helpers.selective_media_evidence import read_log
+from docs.helpers.selective_tls_queue import summarize_profile_start
 
 TARGETS = {
     "page": ("www.youtube.com", "/t/terms", 200),
@@ -451,9 +453,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     sample = commands.add_parser("collect")
-    sample.add_argument("--page-peer", type=ipaddress.IPv4Address, required=True)
-    sample.add_argument("--cdn-peer", type=ipaddress.IPv4Address, required=True)
     sample.add_argument("--control-half", action="store_true")
+    selective = commands.add_parser("collect-selective", help="verify the pre-series snapshots")
+    selective.add_argument("snapshots", type=Path)
+    for collector in (sample, selective):
+        collector.add_argument("--page-peer", type=ipaddress.IPv4Address, required=True)
+        collector.add_argument("--cdn-peer", type=ipaddress.IPv4Address, required=True)
     summary = commands.add_parser("compare")
     summary.add_argument("reference", type=Path)
     summary.add_argument("selected", type=Path)
@@ -481,14 +486,27 @@ def main():
         help="report this window separately because the active path was unconfirmed",
     )
     args = parser.parse_args()
-    if args.action == "collect":
+    if args.action in ("collect", "collect-selective"):
         if not all(addr.is_global and not addr.is_multicast for addr in (
             args.page_peer, args.cdn_peer,
         )):
             parser.error("public IPv4 peers are required")
-        count = CONTROL_REQUESTS_PER_TARGET if args.control_half else REQUESTS_PER_TARGET
         peers = {"page": str(args.page_peer), "cdn": str(args.cdn_peer)}
-        print(json.dumps(collect(peers, count=count)))
+        if args.action == "collect":
+            count = CONTROL_REQUESTS_PER_TARGET if args.control_half else REQUESTS_PER_TARGET
+            print(json.dumps(collect(peers, count=count)))
+            return 0
+        try:
+            admission = summarize_profile_start(read_log(args.snapshots))
+        except (OSError, ValueError, RecursionError):
+            print(json.dumps({"result": "INVALID_SNAPSHOTS"}))
+            return 2
+        if admission["result"] != "READY":
+            print(json.dumps({"result": "BLOCKED_ADMISSION", "pre_series": admission}))
+            return 3
+        series = collect(peers, count=REQUESTS_PER_TARGET)
+        series["pre_series"] = admission
+        print(json.dumps(series))
         return 0
     if args.action == "compare-outcome-windows" and len(args.directories) < 2:
         parser.error("compare-outcome-windows requires at least two directories")
