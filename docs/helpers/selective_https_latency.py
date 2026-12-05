@@ -444,10 +444,15 @@ def main():
                             help="compare seqovl (reference) and hostfakesplit_md5 (selected)")
     window = commands.add_parser("compare-window", help="compare the three series in a window")
     window.add_argument("directory", type=Path)
-    window.add_argument("--path-off", choices=("CONFIRMED_NO_PATH", "UNCONFIRMED"),
-                        help="recorded verdict for the two off controls in this window")
-    window.add_argument("--path-selective", choices=("PASS", "UNCONFIRMED"),
-                        help="recorded verdict for the active Selective path in this window")
+    for split_comparison in (summary, window):
+        split_comparison.add_argument(
+            "--path-off", choices=("CONFIRMED_NO_PATH", "UNCONFIRMED"),
+            help="recorded verdict for the two off controls in this window",
+        )
+        split_comparison.add_argument(
+            "--path-selective", choices=("PASS", "UNCONFIRMED"),
+            help="recorded verdict for the active Selective path in this window",
+        )
     windows = commands.add_parser(
         "compare-outcome-windows", help="combine separate windows with confirmed paths",
     )
@@ -468,6 +473,11 @@ def main():
         return 0
     if args.action == "compare-outcome-windows" and len(args.directories) < 2:
         parser.error("compare-outcome-windows requires at least two directories")
+    with_path_verdicts = args.action in ("compare", "compare-window") and (
+        args.path_off is not None or args.path_selective is not None
+    )
+    if with_path_verdicts and args.action == "compare" and args.off_after is None:
+        summary.error("--path-off and --path-selective require --off-after")
     try:
         if args.action == "compare-outcome-windows":
             confirmed = [
@@ -480,14 +490,14 @@ def main():
         elif args.action == "compare-window":
             reference, selected, after = _read_series(_window_paths(args.directory))
             result = compare(reference, selected, off_after=after)
-            if args.path_off is not None or args.path_selective is not None:
-                result["latency_acceptance"] = _latency_acceptance(
-                    result, args.path_off, args.path_selective,
-                )
         else:
             paths = (args.reference, args.selected, args.off_after)
             reference, selected, after = _read_series(paths)
             result = compare(reference, selected, off_after=after, profiles=args.profiles)
+        if with_path_verdicts:
+            result["latency_acceptance"] = _latency_acceptance(
+                result, args.path_off, args.path_selective,
+            )
     except FileNotFoundError:
         print(json.dumps({"result": "MISSING_SERIES"}))
         return 2

@@ -340,6 +340,7 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     assert json.loads(capsys.readouterr().out) == {"result": "MISSING_SERIES"}
 
 
+@pytest.mark.parametrize("command", ["compare-window", "compare"])
 @pytest.mark.parametrize(("off", "active", "timeout", "client_blockers", "profile_blockers"), [
     ("CONFIRMED_NO_PATH", "PASS", False, [], []),
     ("CONFIRMED_NO_PATH", "UNCONFIRMED", False, [], ["selective_path_unconfirmed"]),
@@ -348,7 +349,7 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     ("CONFIRMED_NO_PATH", None, False, [], ["selective_path_unconfirmed"]),
 ])
 def test_compare_window_reports_client_and_profile_latency_acceptance(
-    tmp_path, monkeypatch, capsys, off, active, timeout, client_blockers, profile_blockers,
+    tmp_path, monkeypatch, capsys, command, off, active, timeout, client_blockers, profile_blockers,
 ):
     selected = run(35)
     if timeout:
@@ -359,7 +360,15 @@ def test_compare_window_reports_client_and_profile_latency_acceptance(
         ("off-after.json", run(50, count=10)),
     ):
         (tmp_path / filename).write_text(json.dumps(values), encoding="utf-8")
-    argv = ["selective_https_latency", "compare-window", str(tmp_path), "--path-off", off]
+    argv = ["selective_https_latency", command]
+    if command == "compare-window":
+        argv.append(str(tmp_path))
+    else:
+        argv.extend((
+            str(tmp_path / "off-before.json"), str(tmp_path / "hostfakesplit_md5.json"),
+            "--off-after", str(tmp_path / "off-after.json"),
+        ))
+    argv.extend(("--path-off", off))
     if active is not None:
         argv.extend(("--path-selective", active))
     monkeypatch.setattr(sys, "argv", argv)
@@ -375,6 +384,17 @@ def test_compare_window_reports_client_and_profile_latency_acceptance(
             "blockers": profile_blockers,
         },
     }
+
+
+def test_compare_requires_split_control_when_path_verdicts_are_provided(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [
+        "selective_https_latency", "compare", "before.json", "active.json",
+        "--path-off", "CONFIRMED_NO_PATH",
+    ])
+    with pytest.raises(SystemExit) as exc:
+        latency.main()
+    assert exc.value.code == 2
+    assert "require --off-after" in capsys.readouterr().err
 
 
 def test_compare_outcome_windows_combines_attempts_and_keeps_target_checks(
