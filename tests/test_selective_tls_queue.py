@@ -150,6 +150,24 @@ def test_profile_path_uses_private_bracketing_snapshots_without_exporting_identi
     assert summarize_profile_path(rows, 10, 283)["result"] == "IDENTITY_CHANGED"
 
 
+@pytest.mark.parametrize(("index", "changes", "reason"), [
+    (3, {"state": "pending", "outgoing": None}, "outgoing_unavailable"),
+    (3, {"state": "pending", "queue": None}, "queue_unavailable"),
+    (3, {"state": "pending", "gate": {"marked": False}}, "gate_unmarked"),
+    (3, {"outgoing": {"handle": 3, "packets": 31}}, "invalid_rule_bytes"),
+    (2, {"state": "pending"}, "expected_active"),
+])
+def test_profile_path_reports_failed_snapshot_without_host_details(index, changes, reason):
+    rows = [
+        snapshot(t, n, state="active", outgoing={"handle": 3, "packets": n, "bytes": n * 100})
+        for t, n in [(5, 6), (8, 6), (9, 6), (284, 31), (289, 31)]
+    ]
+    rows[index].update(changes)
+    assert summarize_profile_path(rows, 10, 283) == {
+        "result": "SNAPSHOT_UNCONFIRMED", "snapshot": index + 1, "reason": reason,
+    }
+
+
 def test_profile_path_keeps_series_counters_when_post_series_route_is_reconciling():
     rows = [
         snapshot(t, n, state="active", outgoing={"handle": 3, "packets": n, "bytes": n * 100})

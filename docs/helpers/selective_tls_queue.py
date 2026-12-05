@@ -17,25 +17,26 @@ READ_STATES = ("listener", "no_listener", "denied", "missing_file", "unavailable
 def _snapshot(row, start, end):
     left, right = row.get("queue_start_unix"), row.get("queue_end_unix")
     if not (number(left) and number(right) and start <= left <= right <= end):
-        return None
-    gate, rule, queue = (row.get(key) for key in ("gate", "outgoing", "queue"))
-    if not all(isinstance(item, dict) for item in (gate, rule, queue)):
-        return None
+        return None, "invalid_queue_read_time"
+    for field in ("gate", "outgoing", "queue"):
+        if not isinstance(row.get(field), dict):
+            return None, f"{field}_unavailable"
+    gate, rule, queue = (row[key] for key in ("gate", "outgoing", "queue"))
     if gate.get("marked") is not True:
-        return None
+        return None, "gate_unmarked"
     revision, invocation = row.get("revision"), row.get("worker_invocation")
     if not all(isinstance(key, str) and key for key in (revision, invocation)):
-        return None
+        return None, "invalid_identity"
     numeric_identity = (row.get("generation"), rule.get("handle"), queue.get("peer"))
     counters = (rule.get("packets"), *(queue.get(key) for key in (
         "sequence", "kernel_drops", "socket_drops",
     )))
     if not all(type(value) is int and value > 0 for value in numeric_identity):
-        return None
+        return None, "invalid_identity"
     if not all(type(value) is int and value >= 0 for value in counters):
-        return None
+        return None, "invalid_counters"
     identity = (revision, invocation, *numeric_identity)
-    return left, right, identity, counters
+    return (left, right, identity, counters), None
 
 
 def _validate_bounds(start, end):
@@ -45,7 +46,7 @@ def _validate_bounds(start, end):
 
 def summarize(rows, start, end):
     _validate_bounds(start, end)
-    snapshots = [_snapshot(row, start, end) for row in rows]
+    snapshots = [_snapshot(row, start, end)[0] for row in rows]
     observed = [row for row in snapshots if row is not None]
     for before, after in pairwise(observed):
         if (before[2] != after[2] or before[1] > after[0] or before[1] >= after[1]
@@ -273,11 +274,14 @@ def summarize_profile_path(rows, start, end, *, queue_rows=None):
         raise ValueError("invalid_series_interval")
     if len(rows) not in (4, 5):
         return {"result": "SNAPSHOT_INCOMPLETE", "snapshots": len(rows)}
-    snapshots = [_snapshot(row, -float("inf"), float("inf")) for row in rows[:4]]
-    if any(snapshot is None for snapshot in snapshots) or any(
-        row.get("state") != "active" for row in rows[:3]
-    ):
-        return {"result": "SNAPSHOT_UNCONFIRMED"}
+    snapshots = []
+    for index, row in enumerate(rows[:4], start=1):
+        snapshot, reason = _snapshot(row, -float("inf"), float("inf"))
+        if reason is None and index <= 3 and row.get("state") != "active":
+            reason = "expected_active"
+        if reason is not None:
+            return {"result": "SNAPSHOT_UNCONFIRMED", "snapshot": index, "reason": reason}
+        snapshots.append(snapshot)
     if not snapshots[2][1] <= start < end <= snapshots[3][0] or any(
         before[1] > after[0] or before[1] >= after[1]
         for before, after in pairwise(snapshots)
@@ -286,8 +290,12 @@ def summarize_profile_path(rows, start, end, *, queue_rows=None):
     if len({item[2] for item in snapshots}) != 1:
         return {"result": "IDENTITY_CHANGED"}
     byte_counts = [row["outgoing"].get("bytes") for row in rows[:4]]
-    if not all(type(count) is int and count >= 0 for count in byte_counts):
-        return {"result": "SNAPSHOT_UNCONFIRMED"}
+    for index, count in enumerate(byte_counts, start=1):
+        if type(count) is not int or count < 0:
+            return {
+                "result": "SNAPSHOT_UNCONFIRMED", "snapshot": index,
+                "reason": "invalid_rule_bytes",
+            }
     counters = [(*item[3], size) for item, size in zip(snapshots, byte_counts, strict=True)]
     if any(
         any(old > new for old, new in zip(before, after, strict=True))
@@ -307,7 +315,7 @@ def summarize_profile_path(rows, start, end, *, queue_rows=None):
     if not (after.get("state") == "pending" and after.get("reason") == "route_reconcile"
             and len(rows) == 5 and rows[4].get("state") == "active"):
         return result
-    recovered = _snapshot(rows[4], -float("inf"), float("inf"))
+    recovered, _ = _snapshot(rows[4], -float("inf"), float("inf"))
     if (recovered is None or recovered[2] != snapshots[3][2]
             or not snapshots[3][1] <= recovered[0] < recovered[1]):
         return result
