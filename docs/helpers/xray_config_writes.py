@@ -330,7 +330,7 @@ def recovery_phases(changes, observations, series, exposure):
             "restoration_bounds_ms": [restoration_min - left, restoration_max - left],
             "restoration_window": placement, **detail,
         }
-        if placement == "after_series" and "active_ms" not in phases:
+        if placement == "after_series":
             bounded_pair["last_rule_sample_ms"] = last_read - left
             if type(observer_end_ns) is int and observer_end_ns >= last_read_ns:
                 bounded_pair["observer_end_ms"] = round((observer_end_ns - origin) / 1e6) - left

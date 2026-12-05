@@ -750,14 +750,13 @@ def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration(fi
         "restoration_window": "after_series",
         "phases": {"route_reconcile_ms": 4000, "probe_inbound_ms": 11000},
         "service_probes": {},
+        "last_rule_sample_ms": 13000,
     }
+    if final_status in ("fresh", "stale"):
+        expected["observer_end_ms"] = 14000
     if final_status == "fresh":
         expected["phases"]["active_ms"] = 13000
         expected["service_probes"]["page"] = {"start_ms": 11500, "end_ms": 11900}
-    else:
-        expected["last_rule_sample_ms"] = 13000
-        if final_status == "stale":
-            expected["observer_end_ms"] = 14000
     assert result == {"state": "observed", "pairs": [], "pairs_with_bounds": [expected]}
 
 
