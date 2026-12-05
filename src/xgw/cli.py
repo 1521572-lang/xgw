@@ -922,7 +922,7 @@ def _lan_devices(cfg: config.Config, paths: Paths) -> list[dict]:
     return found
 
 
-def _sync_panel(panel, cfg: config.Config, paths: Paths, config_path: Path, daemon, logger):
+def _sync_panel(panel, cfg: config.Config, paths: Paths, config_path: Path, daemon, logger, jobs):
     """Панель живёт дольше одного демона: перечитывание настроек её не перезапускает."""
     from .watch.panel import Panel
 
@@ -934,6 +934,7 @@ def _sync_panel(panel, cfg: config.Config, paths: Paths, config_path: Path, daem
             panel = Panel.from_config(
                 cfg, paths, config_path,
                 capture_factory=lambda *args, **kwargs: capture_for(*args, **kwargs),
+                desync_jobs=jobs,
             )
             panel.root_problem = lambda panel=panel: _root_problem(panel.cfg)
             panel.start()
@@ -947,7 +948,8 @@ def _sync_panel(panel, cfg: config.Config, paths: Paths, config_path: Path, daem
 
 def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
     from .daemon import Daemon, ShutdownTiming
-    from .watch import notify
+    from .desync.jobs import Jobs
+    from .watch import notify, zapret2_control
     from .watch.events import NetEvents
     from .watch.status_page import StatusPage
 
@@ -981,6 +983,26 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
     panel = None
     events = None
     current: list = [None]  # демон, которого будят события (после перечитывания — новый)
+
+    def observe_job():
+        daemon_cfg = current[0].cfg
+        snapshot = status.read_status(paths, max_age=float("inf")) or {}
+        capture_mode = capture_for(daemon_cfg, paths).mode()
+        budget = zapret2_control.read_probe_budget(paths, daemon_cfg)
+        return zapret2_control.card(
+            daemon_cfg, snapshot, {"mode": capture_mode}, True,
+            probe_budget=budget.status() if budget is not None else None,
+        )
+
+    def wake_for_job():
+        if panel is not None:
+            panel._wake()
+        current[0].poke.set()
+
+    jobs = Jobs(
+        paths.var / "desync-jobs", args.config_path, observe_job, wake_for_job,
+        budget_reader=lambda settings: zapret2_control.read_probe_budget(paths, settings),
+    )
     normal_stop = False
     try:
         while True:
@@ -1014,8 +1036,11 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
                 return 0
             if previous is not None:
                 daemon.adopt(previous)
+            first_daemon = previous is None
             previous = daemon
             current[0] = daemon
+            if first_daemon:
+                jobs.recover()
             if events is None and capture is not None:
                 # События сети, сна и правил будят демон раньше очередного шага
                 # (watch/events.py). Только от root: nft monitor без прав не работает, а
@@ -1025,7 +1050,7 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
                     tun_name=cfg.capture.tun_name, logger=log.get_logger("events"),
                 )
                 events.start()
-            panel = _sync_panel(panel, cfg, paths, args.config_path, daemon, logger)
+            panel = _sync_panel(panel, cfg, paths, args.config_path, daemon, logger, jobs)
             page = None
             try:
                 page = StatusPage.from_config(cfg, paths)
@@ -1062,7 +1087,10 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
             # В том числе исключение между выходом run по reload и запуском нового цикла.
             if previous is not None:
                 with shutdown.cleanup("final_desync"):
-                    previous.close_desync()
+                    try:
+                        jobs.stop()
+                    finally:
+                        previous.close_desync()
             if events is not None:
                 with shutdown.cleanup("net_events"):
                     events.stop()

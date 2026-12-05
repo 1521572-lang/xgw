@@ -165,6 +165,8 @@ class Jobs:
     def _run(self, recovery=False):
         with file_lock(self.directory / "runner.lock", timeout=0, mode=0o600):
             row = self._read()
+            if not row or row["state"] not in ACTIVE:
+                return
             outcome = "interrupted" if recovery else "complete"
             deadline = time.monotonic() + row["budget_seconds"]
             try:
@@ -256,6 +258,8 @@ class Jobs:
 
     def recover(self):
         with self.mutex:
+            if self.thread is not None and self.thread.is_alive():
+                return
             try:
                 row = self._read()
             except (OSError, ValueError):

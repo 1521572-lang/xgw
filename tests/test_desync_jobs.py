@@ -1,6 +1,7 @@
 """Durable job transitions. Real flock runs on Ubuntu; Windows checks policy logic only."""
 import json
 import sys
+import threading
 import time
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from xgw import config, managed
+from xgw.cli import _sync_panel as REAL_SYNC_PANEL
 from xgw.desync import client, jobs, schema
 from xgw.watch import zapret2_management as management
 
@@ -295,6 +297,114 @@ def test_recovery_after_restore_commit_is_idempotent(job_store):
     instance._replace(row["expected"], policy)
     instance._run(recovery=True)
     assert instance.public()["restore"] == "pass"
+    saved = instance.path.read_bytes()
+    instance._run(recovery=True)
+    assert instance.path.read_bytes() == saved
+
+
+def test_recovery_keeps_an_independent_policy_change(job_store):
+    instance, path, original = job_store
+    assert start(instance)["ok"]
+    settings, _ = config.load(path)
+    changed = management.candidate(settings, {"retry_seconds": 120})[0]
+    instance._replace(schema.fingerprint(original), changed)
+
+    instance._run(recovery=True)
+
+    assert instance.public()["state"] == "restore_failed"
+    assert instance.public()["restore"] == "unconfirmed"
+    assert instance._policy()[1] == changed
+
+
+@pytest.mark.parametrize("state", jobs.ACTIVE)
+@pytest.mark.parametrize("panel_enabled", [False, True])
+def test_daemon_recovers_interrupted_job_without_panel(
+    job_store, tmp_path, monkeypatch, state, panel_enabled,
+):
+    from xgw import cli, daemon
+    from xgw.paths import Paths, atomic_write_json
+    from xgw.watch import panel, status_page
+
+    seed, path, original = job_store
+    root = Paths(tmp_path / "root")
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(f"\n[panel]\nenabled = {str(panel_enabled).lower()}\n")
+    assert start(seed)["ok"]
+    row = seed._read()
+    if state != "queued":
+        seed._transition(row, {"mode": "selective"})
+    row["state"] = state
+    if state == "restoring":
+        row["pending"] = schema.fingerprint(original)
+    seed.directory = root.var / "desync-jobs"
+    seed.path = seed.directory / "job.json"
+    seed._write(row)
+
+    recovered_by = []
+    recover = jobs.Jobs.recover
+
+    def remember_owner(owner):
+        recovered_by.append(owner)
+        recover(owner)
+
+    attempted_panel_start = []
+
+    def refuse_port(self):
+        attempted_panel_start.append(self)
+        raise OSError("address in use")
+
+    iterations = []
+
+    class Watchdog:
+        def __init__(self, cfg, paths, **kwargs):
+            self.cfg = cfg
+            self.poke = threading.Event()
+
+        def adopt(self, previous):
+            pass
+
+        def prepare_desync_reload(self, cfg):
+            return True
+
+        def close_desync(self):
+            pass
+
+        def run(self, stop, changed, *, shutdown):
+            iterations.append(self.cfg.zapret2.mode)
+            if self.cfg.zapret2.mode != "off":
+                assert self.poke.wait(timeout=3)
+                assert changed()
+                return
+            atomic_write_json(root.status_file, {
+                "updated": time.time(),
+                "zapret2_policy_key": schema.fingerprint(self.cfg.desync),
+                "zapret2": {"state": "off"},
+            })
+            recovered_by[0].thread.join(timeout=3)
+            assert not recovered_by[0].thread.is_alive()
+            stop.set()
+
+    # conftest disables the HTTP panel globally. Exercise the real synchronizer here.
+    monkeypatch.setattr(cli, "_sync_panel", REAL_SYNC_PANEL)
+    monkeypatch.setattr(cli, "_require_xray", lambda paths: path)
+    monkeypatch.setattr(cli, "capture_for", lambda *_: SimpleNamespace(
+        configured=False, mode=lambda: "off",
+    ))
+    monkeypatch.setattr(panel.Panel, "start", refuse_port)
+    monkeypatch.setattr(status_page.StatusPage, "from_config", lambda *args: None)
+    monkeypatch.setattr(jobs.Jobs, "recover", remember_owner)
+    monkeypatch.setattr(daemon, "Daemon", Watchdog)
+
+    settings, _ = config.load(path)
+    args = SimpleNamespace(once=False, config_path=path)
+    assert cli._cmd_run(args, settings, root, cli.log.get_logger("test")) == 0
+    assert iterations == (["off"] if state == "queued" else ["selective", "off"])
+    assert len(recovered_by) == 1
+    assert all(item.desync_jobs is recovered_by[0] for item in attempted_panel_start)
+    assert len(attempted_panel_start) == (len(iterations) if panel_enabled else 0)
+    assert seed._read()["state"] == "interrupted"
+    assert seed._read()["restore"] == "pass"
+    assert config.load(path)[0].desync == original
 
 
 def test_external_change_is_never_overwritten(job_store, monkeypatch):

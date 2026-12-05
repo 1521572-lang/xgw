@@ -31,7 +31,8 @@ for round in 1 2; do
             timeout -k 5s 12m "$python" -B -P -m pytest -o addopts= -p no:cacheprovider \
             -q -rfEs --tb=short --basetemp="$run/pytest" --junitxml="$out/junit.xml" \
             tests/test_daemon.py tests/test_daemon_main.py tests/test_ops.py \
-            tests/test_cli_commands.py tests/test_watchdog_progress_gate.py tests/test_freepool_stats.py
+            tests/test_cli_commands.py tests/test_watchdog_progress_gate.py tests/test_freepool_stats.py \
+            tests/test_desync_jobs.py
     ) >"$out/pytest.log" 2>&1 || pytest_rc=$?
     printf '%s\n' "$pytest_rc" >"$out/exit-code"
     printf 'ROUND=%s PYTEST_RC=%s\n' "$round" "$pytest_rc"

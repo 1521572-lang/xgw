@@ -277,6 +277,7 @@ class Panel:
         sys_net: Path | None = None,
         app_port: int | None = None,
         status_reader: Callable[[], dict] | None = None,
+        desync_jobs=None,
     ) -> None:
         self.paths = paths
         self.config_path = Path(config_path)
@@ -319,7 +320,8 @@ class Panel:
         self._page = dict.fromkeys(PAGE_SIGNALS, 0.0)
         from ..desync.jobs import Jobs
 
-        self.desync_jobs = Jobs(
+        self._owns_desync_jobs = desync_jobs is None
+        self.desync_jobs = desync_jobs if desync_jobs is not None else Jobs(
             paths.var / "desync-jobs", self.config_path,
             lambda: self.zapret2_overview()["zapret2"], self._wake,
             budget_reader=self._probe_budget,
@@ -343,7 +345,8 @@ class Panel:
     # --- запуск ------------------------------------------------------------------
 
     def start(self) -> None:
-        self.desync_jobs.recover()
+        if self._owns_desync_jobs:
+            self.desync_jobs.recover()
         panel = self
 
         class Handler(httpbound.DeadlineHandler):
@@ -395,7 +398,8 @@ class Panel:
                 self.app_api = api
 
     def stop(self) -> None:
-        self.desync_jobs.stop()
+        if self._owns_desync_jobs:
+            self.desync_jobs.stop()
         self.recorder.stop()
         if self.app_api is not None:
             self.app_api.stop()

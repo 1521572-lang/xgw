@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import math
+import sqlite3
 import time
 from dataclasses import replace
 from urllib.parse import urlsplit
 
 from .. import zapret2
 from ..desync import schema, worker
+from ..store import Store
 from . import zapret2_management as management
 
 FRESH_SECONDS = 90
@@ -230,6 +233,16 @@ def _queue_sample(snapshot: dict, unit: str, queue: int | None, key: str, now: f
         return None
     return {**sample, "epoch": journal.get("epoch"), "series": journal.get("queue_series"),
             "packet_ids": journal["queue_counters"].get("packet_ids")}
+
+
+def read_probe_budget(paths, cfg):
+    """Read the current budget from a connection owned by this thread."""
+    try:
+        with contextlib.closing(Store(paths.db_file, read_only=True)) as store:
+            raw = store.get_meta(zapret2.BUDGET)
+    except sqlite3.Error:
+        return None
+    return zapret2.read_probe_budget(raw, cfg.zapret2.daily_probe_mb, now=time.time())
 
 
 def card(cfg, snapshot: dict, capture: dict, daemon_ready: bool, *, now=None,
