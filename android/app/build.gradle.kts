@@ -9,14 +9,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Xray для VPN телефона (А3) — официальные архивы выпуска той же версии, что на шлюзе
-// (26.10.21, ASSUMPTIONS п. 226), скачанные с согласия заказчика. В репозитории их нет:
-// каталог задаётся свойством xgw.xrayDir (по умолчанию — как на машине разработки), сборка
-// сверяет SHA-256 и берёт из архива xray (→ libxray.so), geoip.dat и geosite.dat.
-val xrayDir = providers.gradleProperty("xgw.xrayDir").getOrElse("C:/toolchain/xray/26.10.21")
+// Официальные архивы Xray-core 26.11.9 для двух ABI. Свойство xgw.xrayDir
+// задаёт каталог архивов. Сборка сверяет SHA-256 и извлекает xray, geoip.dat и geosite.dat.
+val xrayDir = providers.gradleProperty("xgw.xrayDir").getOrElse("C:/toolchain/xray/26.11.9")
 val xrayArchives = mapOf(
-    "arm64-v8a" to ("Xray-android-arm64-v8a" to "d81604f35a56c98ea6091142c1c744f4895c7384bc2e1c85cd910612c70794e9"),
-    "x86_64" to ("Xray-android-amd64" to "58546b1a2711164dc0db9b847fca3d3d6829b2631ab8d6105dc6790a26c80934"),
+    "arm64-v8a" to ("Xray-android-arm64-v8a" to "edcefc25b9b3195b11e18624c8269a969d6aabc39c6298a9a5ab29de15d46f3b"),
+    "x86_64" to ("Xray-android-amd64" to "48c266cdb9660dade968814e2f91d84e6aff534b7c3762ca3e385fb8aa475bd8"),
 )
 
 /** Распаковка Xray из архива: проверка SHA-256, затем xray → <abi>/libxray.so или файлы geo*.dat. */
@@ -27,12 +25,19 @@ abstract class UnpackXray : DefaultTask() {
     @get:Input abstract val assetsOnly: Property<Boolean>
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val inputArchives: List<File>
+        get() = archives.get().values.map { archiveFile(it) }
+
+    private fun archiveFile(name: String) = File(root.get(), "$name/$name.zip")
+
     @TaskAction
     fun unpack() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
         for ((abi, name) in archives.get()) {
-            val zip = File(root.get(), "$name/$name.zip")
+            val zip = archiveFile(name)
             if (!zip.isFile) throw GradleException("нет архива Xray $zip (свойство xgw.xrayDir)")
             val digest = MessageDigest.getInstance("SHA-256").digest(zip.readBytes())
                 .joinToString("") { "%02x".format(it) }
