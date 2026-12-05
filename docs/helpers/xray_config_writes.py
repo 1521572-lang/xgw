@@ -273,6 +273,7 @@ def recovery_phases(changes, observations, series, exposure):
     }
     pairs = []
     pairs_with_bounds = []
+    post_series_pairs = []
     for index, (removal, restoration) in enumerate(pairwise(changes)):
         if (removal["rule"] != "removed" or restoration["rule"] != "restored"
                 or removal["state"] not in ATTRIBUTED_CHANGES
@@ -281,8 +282,9 @@ def recovery_phases(changes, observations, series, exposure):
         withdrawal_min, withdrawal_max = route_change_bounds(removal)
         restoration_min, restoration_max = route_change_bounds(restoration)
         if (not withdrawal_min <= withdrawal_max <= restoration_min <= restoration_max <= last_read
-                or withdrawal_min >= right or restoration_max <= left):
+                or restoration_max <= left):
             continue
+        wholly_post_series = withdrawal_min >= right
         upper = changes[index + 2]["previous_ms"] if index + 2 < len(changes) else last_read
         phases = {}
         probe_times = {}
@@ -320,7 +322,7 @@ def recovery_phases(changes, observations, series, exposure):
             pairs.append({"withdrawal_ms": withdrawal_max - left,
                           "restoration_ms": restoration_min - left, **detail})
             continue
-        if restoration_min > right:
+        if wholly_post_series or restoration_min > right:
             placement = "after_series"
         elif restoration_max <= right:
             placement = "within_series"
@@ -335,6 +337,10 @@ def recovery_phases(changes, observations, series, exposure):
             bounded_pair["last_rule_sample_ms"] = last_read - left
             if type(observer_end_ns) is int and observer_end_ns >= last_read_ns:
                 bounded_pair["observer_end_ms"] = round((observer_end_ns - origin) / 1e6) - left
+        if wholly_post_series:
+            bounded_pair["withdrawal_window"] = "after_series"
+            post_series_pairs.append(bounded_pair)
+            continue
         if withdrawal_min < left:
             bounded_pair["withdrawal_window"] = (
                 "before_series" if withdrawal_max < left else "straddles_series_start"
@@ -345,6 +351,8 @@ def recovery_phases(changes, observations, series, exposure):
     result = {"state": "observed" if pairs or pairs_with_bounds else "not_observed", "pairs": pairs}
     if pairs_with_bounds:
         result["pairs_with_bounds"] = pairs_with_bounds
+    if post_series_pairs:
+        result["post_series_pairs"] = post_series_pairs
     return result
 
 

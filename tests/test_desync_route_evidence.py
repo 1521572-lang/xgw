@@ -790,6 +790,37 @@ def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration(
     assert result == {"state": "observed", "pairs": [], "pairs_with_bounds": [expected]}
 
 
+def test_recovery_phases_keeps_pairs_wholly_after_series_separate():
+    first = {"observed_unix": 99, "observed_mono_ns": 10_000_000_000, "client_rule": True}
+    observations = [
+        first,
+        {"observed_unix": 112, "observed_mono_ns": 23_000_000_000, "client_rule": False,
+         "status_is_newer": True, "state": "pending", "reason": "route_reconcile"},
+        {"observed_unix": 115, "observed_mono_ns": 26_000_000_000, "client_rule": True,
+         "status_is_newer": True, "state": "active"},
+        {"event": "end", "observed_unix": 116, "observed_mono_ns": 27_000_000_000},
+    ]
+    series = {"started_unix": 100, "ended_unix": 110}
+    changes = [
+        {"rule": "removed", "state": "attributed", "previous_ms": 0,
+         "observed_ms": 13000, "written_ms": 12000},
+        {"rule": "restored", "state": "attributed", "previous_ms": 13000,
+         "observed_ms": 16000, "written_ms": 15000},
+    ]
+    exposure = xray_config_writes.series_exposure(changes, observations, series)
+    assert exposure["attributed_intervals"] == []
+    assert exposure["attributed_boundaries"] == {"withdrawal": [], "restoration": []}
+    assert exposure["attributed_absence_ms"] == 0
+    assert xray_config_writes.recovery_phases(changes, observations, series, exposure) == {
+        "state": "not_observed", "pairs": [], "post_series_pairs": [{
+            "withdrawal_bounds_ms": [11000, 11000], "withdrawal_window": "after_series",
+            "restoration_bounds_ms": [14000, 14000], "restoration_window": "after_series",
+            "phases": {"route_reconcile_ms": 12000, "active_ms": 15000},
+            "service_probes": {}, "last_rule_sample_ms": 15000, "observer_end_ms": 16000,
+        }],
+    }
+
+
 @pytest.mark.parametrize("absent_state", ["no_listener", "denied"])
 def test_fallback_cli_links_attempts_to_listener_loss_and_keeps_open_tail_unmeasured(
     tmp_path, monkeypatch, capsys, absent_state,
