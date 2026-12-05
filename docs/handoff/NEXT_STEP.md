@@ -1,6 +1,8 @@
-# Следующий шаг · A2 · sing-box 1.14.7
+# Следующий шаг · A2 · zapret2 1.0.8
 
-DeepSeek Harness проверяет кандидат sing-box `254e2d341b22cb37bedab834385f84a556c1d660`. Локально в WSL прошли 175 проверок, включая реальный loopback на официальных Xray и sing-box. Подпись релиза и SLSA provenance подтверждены для amd64 и arm64. ThinkCentre проверяет смену поколения и откат в одном изолированном проходе. Для автозапуска нужна регистрация рецептуры. [ТЗ A2 sing-box](./A2-SINGBOX-1-14-7-THINKCENTRE-2026-12-06.md)
+DeepSeek Harness проверяет `0c6f69a9b0ae945e65da5b38ef45fd5fe531aa2e` на Ubuntu 24.04 LTS. Локально сверены 68 файлов с тегом zapret2 1.0.8, в WSL получены два одинаковых архива и проверен ELF. Явно заданный комплект 1.0.7 остаётся допустимым при совпадении бинарника и Lua. Для автоматического запуска нужна регистрация рецептуры на ThinkCentre. [ТЗ A2 zapret2](./A2-ZAPRET2-1-0-8-THINKCENTRE-2026-12-06.md)
+
+- `p0-a2-singbox-1-14-7-2026-12-06-254e2d34`, `254e2d341b22cb37bedab834385f84a556c1d660` — принято на amd64. `PIN=PASS`, 259 контрактов, обе аттестации для двух архитектур, отказ подмены, `HANDOFF=PASS`, `ROLLBACK=PASS`. `ARM64_RUNTIME=NOT_RUN`. [Отчёт 223800Z](https://github.com/1521572-lang/xgw/blob/a1276e909bd100dc8cc1db0dc2ff74f4e399aff7/docs/reports/2026-12-05T223800Z_a2-singbox-1-14-7.md)
 
 - `p0-a2-xray-android-26-11-9-2026-12-06-eaf3ba65`, `eaf3ba658036213b61b8e0f0b1b290e75eb46bc3` — `PASS`. Сверены четыре архива, два ABI debug и arm64 release. Совместимость 8→9 при общем временном сертификате подтверждена. Подмена архива и другой сертификат дали ожидаемые отказы. Пропущенных фаз нет. [Отчёт 220500Z](https://github.com/1521572-lang/xgw/blob/d6ad76aaf785bd7304dbf0b7afaf3f524a6e5bb0/docs/reports/2026-12-05T220500Z_a2-xray-android-26-11-9.md)
 

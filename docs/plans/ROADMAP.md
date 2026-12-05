@@ -6,7 +6,9 @@ R-33 принят на `6b174d9e79da64843f3180914551fecb3d33e959`. Провер�
 
 Xray-core 26.11.9 в Android принят по двум ABI debug, сборке arm64 release и совместимости APK 8→9 с одноразовой подписью. Подмена архива по прежнему пути и чужой сертификат отклонены. [Отчёт A2 Android](https://github.com/1521572-lang/xgw/blob/d6ad76aaf785bd7304dbf0b7afaf3f524a6e5bb0/docs/reports/2026-12-05T220500Z_a2-xray-android-26-11-9.md)
 
-DeepSeek Harness проверяет кандидат sing-box `254e2d341b22cb37bedab834385f84a556c1d660`. Локально в WSL прошли 175 проверок, включая реальный loopback на официальных Xray и sing-box. Подпись релиза и SLSA provenance подтверждены для amd64 и arm64. ThinkCentre проверяет смену поколения и откат в одном изолированном проходе. Для автозапуска нужна регистрация рецептуры. [ТЗ A2 sing-box](../handoff/A2-SINGBOX-1-14-7-THINKCENTRE-2026-12-06.md)
+sing-box 1.14.7 принят на amd64. Подтверждены обе аттестации для двух архитектур, смена поколения временного моста и откат. Запуск на arm64 остаётся открытым. [Отчёт sing-box](https://github.com/1521572-lang/xgw/blob/a1276e909bd100dc8cc1db0dc2ff74f4e399aff7/docs/reports/2026-12-05T223800Z_a2-singbox-1-14-7.md)
+
+DeepSeek Harness проверяет `0c6f69a9b0ae945e65da5b38ef45fd5fe531aa2e` на Ubuntu 24.04 LTS. Локально сверены 68 файлов с тегом zapret2 1.0.8, в WSL получены два одинаковых архива и проверен ELF. Явно заданный комплект 1.0.7 остаётся допустимым при совпадении бинарника и Lua. Для автоматического запуска нужна регистрация рецептуры на ThinkCentre. [ТЗ A2 zapret2](../handoff/A2-ZAPRET2-1-0-8-THINKCENTRE-2026-12-06.md)
 
 [Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r33-standalone-contracts-20261205/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r33-standalone-contracts-20261205/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
