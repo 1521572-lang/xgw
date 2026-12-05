@@ -168,6 +168,26 @@ def test_profile_path_reports_failed_snapshot_without_host_details(index, change
     }
 
 
+@pytest.mark.parametrize(("changes", "result", "exit_code"), [
+    ({}, {"result": "READY"}, 0),
+    ({"state": "pending"}, {
+        "result": "SNAPSHOT_UNCONFIRMED", "snapshot": 3, "reason": "expected_active",
+    }, 1),
+    ({"queue_start_unix": 7, "queue_end_unix": 7.125}, {"result": "TIMING_UNCONFIRMED"}, 1),
+    ({"worker_invocation": "other"}, {"result": "IDENTITY_CHANGED"}, 1),
+])
+def test_before_series_cli_checks_the_three_active_snapshots(
+    tmp_path, monkeypatch, capsys, changes, result, exit_code,
+):
+    rows = [snapshot(t, 6, state="active") for t in (5, 8, 9)]
+    rows[-1].update(changes)
+    journal = tmp_path / "path.jsonl"
+    journal.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["selective_tls_queue", str(journal), "--before-series"])
+    assert main() == exit_code
+    assert json.loads(capsys.readouterr().out) == result
+
+
 def test_profile_path_keeps_series_counters_when_post_series_route_is_reconciling():
     rows = [
         snapshot(t, n, state="active", outgoing={"handle": 3, "packets": n, "bytes": n * 100})

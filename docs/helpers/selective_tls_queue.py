@@ -268,24 +268,47 @@ def summarize_continuity(rows, start, end, *, peer=None):
     return summary
 
 
+def _profile_snapshots(rows):
+    snapshots = []
+    for index, row in enumerate(rows, start=1):
+        snapshot, reason = _snapshot(row, -float("inf"), float("inf"))
+        if reason is None and index <= 3 and row.get("state") != "active":
+            reason = "expected_active"
+        if reason is not None:
+            return None, {"result": "SNAPSHOT_UNCONFIRMED", "snapshot": index, "reason": reason}
+        snapshots.append(snapshot)
+    return snapshots, None
+
+
+def _snapshots_in_order(snapshots):
+    return all(before[1] <= after[0] and before[1] < after[1]
+               for before, after in pairwise(snapshots))
+
+
+def summarize_profile_start(rows):
+    """Check the background and pre-series snapshots before starting client requests."""
+    if len(rows) != 3:
+        return {"result": "SNAPSHOT_INCOMPLETE", "snapshots": len(rows)}
+    snapshots, rejection = _profile_snapshots(rows)
+    if rejection is not None:
+        return rejection
+    if not _snapshots_in_order(snapshots):
+        return {"result": "TIMING_UNCONFIRMED"}
+    if len({item[2] for item in snapshots}) != 1:
+        return {"result": "IDENTITY_CHANGED"}
+    return {"result": "READY"}
+
+
 def summarize_profile_path(rows, start, end, *, queue_rows=None):
     """Compare four ordered snapshots and optionally verify a return to active."""
     if not (number(start) and number(end) and 0 < end - start <= 290):
         raise ValueError("invalid_series_interval")
     if len(rows) not in (4, 5):
         return {"result": "SNAPSHOT_INCOMPLETE", "snapshots": len(rows)}
-    snapshots = []
-    for index, row in enumerate(rows[:4], start=1):
-        snapshot, reason = _snapshot(row, -float("inf"), float("inf"))
-        if reason is None and index <= 3 and row.get("state") != "active":
-            reason = "expected_active"
-        if reason is not None:
-            return {"result": "SNAPSHOT_UNCONFIRMED", "snapshot": index, "reason": reason}
-        snapshots.append(snapshot)
-    if not snapshots[2][1] <= start < end <= snapshots[3][0] or any(
-        before[1] > after[0] or before[1] >= after[1]
-        for before, after in pairwise(snapshots)
-    ):
+    snapshots, rejection = _profile_snapshots(rows[:4])
+    if rejection is not None:
+        return rejection
+    if not snapshots[2][1] <= start < end <= snapshots[3][0] or not _snapshots_in_order(snapshots):
         return {"result": "TIMING_UNCONFIRMED"}
     if len({item[2] for item in snapshots}) != 1:
         return {"result": "IDENTITY_CHANGED"}
@@ -406,11 +429,16 @@ def main() -> int:
     modes.add_argument("--drain", action="store_true")
     modes.add_argument("--continuity", action="store_true")
     modes.add_argument("--profile-path", action="store_true")
+    modes.add_argument("--before-series", action="store_true",
+                       help="verify three active bracketing snapshots before the series")
     modes.add_argument("--route-observations", action="store_true")
     args = parser.parse_args()
     if args.queue_journal is not None and not args.profile_path:
         parser.error("--queue-journal requires --profile-path")
-    if args.series is not None:
+    if args.before_series:
+        if any(value is not None for value in (args.start, args.end, args.series, args.anchor)):
+            parser.error("--before-series uses only the snapshot journal")
+    elif args.series is not None:
         series_mode = args.continuity or args.profile_path or args.route_observations
         if not series_mode or (args.start, args.end) != (None, None):
             parser.error("--series requires a series analysis mode and replaces --start and --end")
@@ -418,7 +446,9 @@ def main() -> int:
         parser.error("--start and --end are required without --series")
     try:
         rows = read_log(args.journal)
-        if args.release:
+        if args.before_series:
+            result = summarize_profile_start(rows)
+        elif args.release:
             result = summarize_release(rows, args.start, args.end, args.anchor)
         elif args.drain:
             result = summarize_drain(rows, args.start, args.end)
@@ -441,7 +471,7 @@ def main() -> int:
         print('{"result": "INVALID_INPUT"}')
         return 2
     print(json.dumps(result, sort_keys=True))
-    return 0
+    return int(args.before_series and result["result"] != "READY")
 
 
 if __name__ == "__main__":
