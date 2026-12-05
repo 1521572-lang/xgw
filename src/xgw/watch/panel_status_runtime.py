@@ -16,6 +16,8 @@ from . import panel_ipc, panel_read_http
 USER = "xgw-panel-read"
 SERVICE = "xgw-panel-read.service"
 SOCKET = "xgw-panel-read.socket"
+RETRY_INITIAL_S = 0.5
+RETRY_MAX_S = 8.0
 
 
 class StatusRuntime:
@@ -26,6 +28,7 @@ class StatusRuntime:
         self._overview, self._log = overview, logger
         self._tickets = panel_ipc.StatusTickets()
         self._stop = threading.Event()
+        self._ready = threading.Event()
         self._thread = threading.Thread(target=self._serve, name="xgw-panel-status", daemon=True)
 
     @classmethod
@@ -48,22 +51,38 @@ class StatusRuntime:
                    identity.pw_uid, identity.pw_gid, overview, logger)
 
     def _serve(self):
-        try:
-            info = self.ipc.parent.lstat()
-            if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
-                    or info.st_mode & 0o022 or self.ipc.parent.resolve() != self.ipc.parent):
-                raise ValueError("trusted_socket_directory_required")
-            with file_lock(self.ipc.parent / "serve.lock", mode=0o600, timeout=0.25):
-                panel_ipc.serve(self.ipc, self.uid, self.gid, self._overview, self._stop,
-                                tickets=self._tickets, recover_stale=True)
-        except (OSError, ValueError, LockTimeout) as exc:
-            self._log.warning("Сокет статуса zapret2 недоступен: %s", exc)
+        delay = RETRY_INITIAL_S
+
+        def mark_ready():
+            nonlocal delay
+            delay = RETRY_INITIAL_S
+            self._ready.set()
+
+        while not self._stop.is_set():
+            try:
+                info = self.ipc.parent.lstat()
+                if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
+                        or info.st_mode & 0o022 or self.ipc.parent.resolve() != self.ipc.parent):
+                    raise ValueError("trusted_socket_directory_required")
+                with file_lock(self.ipc.parent / "serve.lock", mode=0o600, timeout=0.25):
+                    if self._stop.is_set():
+                        return
+                    panel_ipc.serve(self.ipc, self.uid, self.gid, self._overview, self._stop,
+                                    tickets=self._tickets, recover_stale=True, on_ready=mark_ready)
+            except (OSError, ValueError, RuntimeError, LockTimeout) as exc:
+                if not self._stop.is_set():
+                    self._log.warning("Сокет статуса zapret2 недоступен: %s", exc)
+            finally:
+                self._ready.clear()
+            if self._stop.wait(delay):
+                return
+            delay = min(delay * 2, RETRY_MAX_S)
 
     def start(self):
         self._thread.start()
 
     def read(self):
-        if not self._thread.is_alive():
+        if self._stop.is_set() or not self._ready.is_set() or not self._thread.is_alive():
             raise panel_ipc.ProtocolError("unavailable")
         # The listening HTTP socket is created by systemd as root.
         return panel_read_http.relay_status(self.relay, 0, self._tickets)

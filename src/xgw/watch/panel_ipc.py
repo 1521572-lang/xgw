@@ -203,7 +203,7 @@ def _clear_stale(path: Path, owner: int) -> None:
 
 def serve(path: Path, uid: int, gid: int, overview: Callable[[], dict | None],
           stop: threading.Event, *, tickets: StatusTickets | None = None,
-          recover_stale: bool = False) -> None:
+          recover_stale: bool = False, on_ready: Callable[[], None] | None = None) -> None:
     """Admit one configured UID. The group grants access to the socket path."""
     owner = os.geteuid()
     parent = path.parent.lstat()
@@ -220,6 +220,8 @@ def serve(path: Path, uid: int, gid: int, overview: Callable[[], dict | None],
             path.chmod(0o660)
             listener.listen(MAX_CLIENTS)
             listener.settimeout(0.25)
+            if on_ready is not None:
+                on_ready()
             _dispatch(listener, uid, overview, tickets, stop)
         finally:
             with contextlib.suppress(FileNotFoundError):

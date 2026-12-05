@@ -9,10 +9,11 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from unittest.mock import Mock
 
 import pytest
 
-from xgw.watch import panel_ipc
+from xgw.watch import panel_ipc, panel_status_runtime
 
 STATUS = {"mode": "off", "engine_mode": "off", "state": "off", "fresh": True,
           "policy_matched": True}
@@ -91,6 +92,90 @@ def test_recovery_keeps_an_active_listener_and_foreign_files(tmp_path):
         assert path.is_socket()
     panel_ipc._clear_stale(path, uid)
     assert not path.exists()
+
+
+def status_runtime(tmp_path, logger=None):
+    return panel_status_runtime.StatusRuntime(
+        tmp_path / "status.sock", tmp_path / "relay.sock",
+        os.geteuid(), os.getegid(), lambda: {"zapret2": STATUS}, logger or Mock(),
+    )
+
+
+def test_status_runtime_caps_retries_and_resets_after_readiness(tmp_path, monkeypatch):
+    delays = []
+    starts = []
+
+    class Stop(threading.Event):
+        def wait(self, timeout=None):
+            delays.append(timeout)
+            if len(delays) == 8:
+                self.set()
+            return self.is_set()
+
+    def serve(*args, on_ready, **kwargs):
+        starts.append(True)
+        if len(starts) == 7:
+            on_ready()
+        raise OSError("listener unavailable")
+
+    runtime = status_runtime(tmp_path)
+    runtime._stop = Stop()
+    monkeypatch.setattr(panel_ipc, "serve", serve)
+    runtime._serve()
+
+    assert delays == [0.5, 1, 2, 4, 8, 8, 0.5, 1]
+    assert not runtime._ready.is_set()
+
+
+@pytest.mark.skipif(not hasattr(socket, "SO_PEERCRED"), reason="requires Linux Unix sockets")
+def test_status_runtime_recovers_after_a_busy_listener_is_released(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel_status_runtime, "RETRY_INITIAL_S", 0.05)
+    unavailable = threading.Event()
+    logger = Mock()
+    logger.warning.side_effect = lambda *_args: unavailable.set()
+    runtime = status_runtime(tmp_path, logger)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as other:
+        other.bind(str(runtime.ipc))
+        other.listen(8)
+        socket_identity = runtime.ipc.stat().st_ino
+        runtime.start()
+        try:
+            assert unavailable.wait(3)
+            assert runtime.ipc.stat().st_ino == socket_identity
+            with pytest.raises(panel_ipc.ProtocolError, match=r"^unavailable$"):
+                runtime.read()
+            other.close()
+            assert runtime._ready.wait(3)
+            with runtime._tickets.issue() as ticket:
+                assert panel_ipc.read_overview(
+                    runtime.ipc, server_uid=os.geteuid(), ticket=ticket,
+                ) == STATUS
+        finally:
+            runtime.close()
+    assert not runtime.ipc.exists()
+    assert not runtime._thread.is_alive()
+
+
+def test_status_runtime_close_interrupts_retry_wait_and_preserves_a_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel_status_runtime, "RETRY_INITIAL_S", 60)
+    waiting = threading.Event()
+
+    class Stop(threading.Event):
+        def wait(self, timeout=None):
+            waiting.set()
+            return super().wait(timeout)
+
+    runtime = status_runtime(tmp_path)
+    runtime._stop = Stop()
+    runtime.ipc.write_text("foreign", encoding="utf-8")
+    runtime.start()
+    try:
+        assert waiting.wait(3)
+    finally:
+        runtime.close()
+    assert not runtime._thread.is_alive()
+    assert runtime.ipc.read_text(encoding="utf-8") == "foreign"
+    runtime._log.warning.assert_called_once()
 
 
 @contextmanager
