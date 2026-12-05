@@ -426,7 +426,12 @@ def test_selective_unpaired_withdrawal_before_start_extends_into_series():
     assert result["untimed_intervals"] == [{"start_ms": 0, "end_ms": 12000}]
 
 
-def test_request_overlap_uses_guaranteed_and_possible_brackets():
+@pytest.mark.parametrize(("timeout", "counts"), [
+    pytest.param("curl_exit_28_tls", {"tls_timeouts": 1}, id="tls"),
+    pytest.param("curl_exit_28_first_byte", {"tls_timeouts": 0, "first_byte_timeouts": 1},
+                 id="first-byte"),
+])
+def test_request_overlap_uses_guaranteed_and_possible_brackets(timeout, counts):
     first = {"observed_unix": 100, "observed_mono_ns": 10**9, "client_rule": True}
     last = first | {"observed_unix": 110, "observed_mono_ns": 11 * 10**9}
     observations = [first, last, {"event": "end", "observed_unix": 111}]
@@ -439,7 +444,7 @@ def test_request_overlap_uses_guaranteed_and_possible_brackets():
     series = {
         "started_unix": 100,
         "ended_unix": 110,
-        "samples": {"page": ["curl_exit_28_tls", [100, 100]], "cdn": [[100, 0], [100, 0]]},
+        "samples": {"page": [timeout, [100, 100]], "cdn": [[100, 0], [100, 0]]},
         "request_windows": [
             {"target": "page", "attempt": 1, "start_ms": 2500, "end_ms": 3020},
             {"target": "cdn", "attempt": 1, "start_ms": 3600, "end_ms": 4220},
@@ -455,7 +460,9 @@ def test_request_overlap_uses_guaranteed_and_possible_brackets():
     bounded = result["bounded_groups"]
     assert bounded["inside"]["page"] == {"attempted": 1, "succeeded": 1, "tls_timeouts": 0}
     assert bounded["overlap"]["cdn"] == {"attempted": 1, "succeeded": 1, "tls_timeouts": 0}
-    assert bounded["possible"]["page"] == {"attempted": 1, "succeeded": 0, "tls_timeouts": 1}
+    expected = {"attempted": 1, "succeeded": 0, **counts}
+    assert bounded["possible"]["page"] == expected
+    assert result["groups"]["unmeasured"]["page"] == {**expected, "attempted": 2, "succeeded": 1}
     assert result["groups"]["unmeasured"]["page"]["attempted"] == 2
     assert result["groups"]["outside"]["cdn"]["attempted"] == 1
     assert result["intersecting_requests"] == 0
@@ -501,14 +508,19 @@ def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window
     }
 
 
-def test_request_overlap_counts_both_boundary_types_but_only_one_attempt():
+@pytest.mark.parametrize(("timeout", "counts"), [
+    pytest.param("curl_exit_28_tls", {"tls_timeouts": 1}, id="tls"),
+    pytest.param("curl_exit_28_first_byte", {"tls_timeouts": 0, "first_byte_timeouts": 1},
+                 id="first-byte"),
+])
+def test_request_overlap_counts_both_boundary_types_but_only_one_attempt(timeout, counts):
     exposure = {
         "state": "observed", "attributed_intervals": [{"start_ms": 2000, "end_ms": 3000}],
     }
     series = {
         "started_unix": 100,
         "ended_unix": 110,
-        "samples": {"page": [[100, 100]], "cdn": ["curl_exit_28_tls"]},
+        "samples": {"page": [[100, 100]], "cdn": [timeout]},
         "request_windows": [
             {"target": "page", "attempt": 1, "start_ms": 0, "end_ms": 1000},
             {"target": "cdn", "attempt": 1, "start_ms": 1000, "end_ms": 4000},
@@ -517,11 +529,10 @@ def test_request_overlap_counts_both_boundary_types_but_only_one_attempt():
     result = xray_config_writes.request_overlap(series, exposure)
     assert result["intersecting_requests"] == 1
     assert result["crossing_requests"] == 1
-    assert result["groups"]["overlap"]["cdn"]["attempted"] == 1
+    expected = {"attempted": 1, "succeeded": 0, **counts}
+    assert result["groups"]["overlap"]["cdn"] == expected
     for boundary in ("withdrawal", "restoration"):
-        assert result["boundary_crossings"][boundary]["cdn"] == {
-            "attempted": 1, "succeeded": 0, "tls_timeouts": 1,
-        }
+        assert result["boundary_crossings"][boundary]["cdn"] == expected
 
 
 @pytest.mark.parametrize("scenario", ["stable", "paired", "open_start", "late_log"])

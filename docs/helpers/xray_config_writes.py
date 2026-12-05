@@ -478,6 +478,8 @@ def request_overlap(series, exposure):
             counters["attempted"] += 1
             counters["succeeded"] += isinstance(outcome, (list, tuple))
             counters["tls_timeouts"] += outcome == "curl_exit_28_tls"
+            if outcome == "curl_exit_28_first_byte":
+                counters["first_byte_timeouts"] = counters.get("first_byte_timeouts", 0) + 1
     intersections = sum(
         counters["attempted"] for group in ("inside", "overlap")
         for counters in groups[group].values()
