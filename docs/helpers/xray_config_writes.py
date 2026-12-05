@@ -356,6 +356,23 @@ def recovery_phases(changes, observations, series, exposure):
     return result
 
 
+def add_post_series_queue_coverage(recovery, series_start, queue_rows):
+    """Check queue reads from the earliest withdrawal to a confirmed return."""
+    for pair in recovery.get("post_series_pairs", []):
+        withdrawal = pair["withdrawal_bounds_ms"][0]
+        through = pair["phases"].get("active_ms", pair["restoration_bounds_ms"][1])
+        if not 0 < through - withdrawal <= 300_000:
+            pair["queue_coverage"] = {"result": "UNCOMPARABLE"}
+            continue
+        queue = summarize_continuity(
+            queue_rows, series_start + withdrawal / 1000, series_start + through / 1000,
+        )
+        for field in ("last_listener_ms", "interruption_ms"):
+            if field in queue:
+                queue[field] += withdrawal
+        pair["queue_coverage"] = {"from_ms": withdrawal, "through_ms": through, **queue}
+
+
 def observed_probe_times(row):
     probes = row.get("successful_probes")
     if not isinstance(probes, dict):
@@ -597,7 +614,7 @@ def main():
     parser.add_argument("--series", type=Path,
                         help="clip attributed write pairs to the client series time bounds")
     parser.add_argument("--queue-journal", type=Path,
-                        help="include listener loss when matching fallback against client requests")
+                        help="compare queue reads with fallback and post-series recovery")
     args = parser.parse_args()
     if args.queue_journal is not None and args.series is None:
         parser.error("--queue-journal requires --series")
@@ -633,6 +650,9 @@ def main():
                     else:
                         result["fallback_requests"] = fallback_request_timeline(
                             series, observations, result["changes"], queue_rows, exposure,
+                        )
+                        add_post_series_queue_coverage(
+                            result["recovery_phases"], series["started_unix"], queue_rows,
                         )
         else:
             result = analyze(route_evidence._read_snapshot(args.before),

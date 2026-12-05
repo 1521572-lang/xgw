@@ -821,6 +821,31 @@ def test_recovery_phases_keeps_pairs_wholly_after_series_separate():
     }
 
 
+@pytest.mark.parametrize(("active_ms", "last_read", "expected"), [
+    (15000, 115, {"result": "CONTINUOUS", "last_listener_ms": 15000, "samples": 5}),
+    (15000, 114, {"result": "END_UNOBSERVED", "last_listener_ms": 14000, "samples": 4}),
+    (15000, 110, {"result": "END_UNOBSERVED", "last_listener_ms": 10000, "samples": 1}),
+    (None, 114, {"result": "CONTINUOUS", "last_listener_ms": 14000, "samples": 4}),
+])
+def test_post_series_queue_coverage_checks_the_recovery_bounds(active_ms, last_read, expected):
+    pair = {
+        "withdrawal_bounds_ms": [11000, 11500], "restoration_bounds_ms": [13500, 14000],
+        "phases": {"active_ms": active_ms} if active_ms is not None else {},
+    }
+    queue_rows = [
+        {"queue_start_unix": at - 0.1, "queue_end_unix": at, "queue_read_state": "listener",
+         "queue": {"peer": 7, "backlog": 0, "sequence": 21, "kernel_drops": 0, "socket_drops": 0}}
+        for at in range(110, last_read + 1)
+    ]
+    xray_config_writes.add_post_series_queue_coverage(
+        {"post_series_pairs": [pair]}, 100, queue_rows,
+    )
+    assert pair["queue_coverage"] == {
+        "from_ms": 11000, "through_ms": active_ms or 14000, "packet_ids": 0,
+        "kernel_drops": 0, "socket_drops": 0, **expected,
+    }
+
+
 @pytest.mark.parametrize("absent_state", ["no_listener", "denied"])
 def test_fallback_cli_links_attempts_to_listener_loss_and_keeps_open_tail_unmeasured(
     tmp_path, monkeypatch, capsys, absent_state,
