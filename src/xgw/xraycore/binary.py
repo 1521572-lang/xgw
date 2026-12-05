@@ -25,21 +25,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import fetch
+from ..config import XRAY_VERSION as PINNED_VERSION
 
 RELEASES_API = "https://api.github.com/repos/XTLS/Xray-core/releases"
 MIN_VERSION = (25, 7, 23)
 _MAX_EXTRACTED_BYTES = 128 * 1024 * 1024
-PINNED_VERSION = "26.10.21"  # config.XRAY_VERSION
 PINNED_SHA256 = {
-    ("linux", "x86_64"): "0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978",
-    ("linux", "aarch64"): "d1304946c486d98e6b886e9b931eaaaebb23835b30e217638037b7f2721d4e9c",
+    ("linux", "x86_64"): "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82",
+    ("linux", "aarch64"): "64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be",
 }
 
 REVIEWED_SHA256 = {
     PINNED_VERSION: PINNED_SHA256,
-    "26.11.9": {
-        ("linux", "x86_64"): "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82",
-        ("linux", "aarch64"): "64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be",
+    "26.10.21": {
+        ("linux", "x86_64"): "0eec3ed4163c273d8c8bf821f7d219e257921cf584aa3fb970715e458e631978",
+        ("linux", "aarch64"): "d1304946c486d98e6b886e9b931eaaaebb23835b30e217638037b7f2721d4e9c",
     },
 }
 

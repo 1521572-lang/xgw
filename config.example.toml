@@ -358,11 +358,11 @@ bootstrap_check_minutes = 30
 query_strategy = "auto"
 
 [xray]
-# 26.10.21 — версия Xray-core для чистой установки этой ревизии XGW.
+# 26.11.9 — версия Xray-core для чистой установки этой ревизии XGW.
 # Поле version оставлено для совместимости; версией управляют xgw cores update и
 # xgw cores rollback. Переустановка сохраняет более новый выпуск, принятый шлюзом.
 # sudo xgw update-xray возвращает базовую версию и при успешной замене очищает набор отката.
-version = "26.10.21"
+version = "26.11.9"
 # API Xray — Unix-сокет /run/xgw-xray/api.sock (только для XGW), порт ему не нужен.
 metrics_port = 10086
 socks_port = 10808

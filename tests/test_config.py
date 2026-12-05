@@ -4,7 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from xgw.config import Config, Media, _validate_media, load, probe_bytes, retire_obsolete
+from xgw.config import (
+    XRAY_VERSION,
+    Config,
+    Media,
+    _validate_media,
+    load,
+    probe_bytes,
+    retire_obsolete,
+)
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config.example.toml"
 
@@ -103,20 +111,19 @@ def test_validation_warnings(tmp_path):
     assert any("interval" in warning for warning in warnings)
 
 
-def test_only_xray_26_10_21_is_used(tmp_path):
-    """XGW работает только с Xray 26.10.21: другая версия в конфиге, в том числе отозванная
-    26.10.10, не учитывается (с предупреждением), а "latest" из прежнего примера — молча."""
+def test_config_uses_pinned_xray_version(tmp_path):
+    """Поле версии в конфиге сохраняет совместимость с прежними настройками."""
     path = tmp_path / "config.toml"
-    for value, warns in (("26.10.21", False), ("v26.10.21", False), ("latest", False),
-                         ("26.10.10", True), ("26.3.27", True), ("27.1.1", True),
+    for value, warns in ((XRAY_VERSION, False), (f"v{XRAY_VERSION}", False), ("latest", False),
+                         ("26.10.21", True), ("26.10.10", True), ("27.1.1", True),
                          ("свежая", True)):
         path.write_text(f'[xray]\nversion = "{value}"\n', encoding="utf-8")
         cfg, warnings = load(path)
-        assert cfg.xray.version.lstrip("v") == "26.10.21"
+        assert cfg.xray.version.lstrip("v") == XRAY_VERSION
         found = [warning for warning in warnings if "xray.version" in warning]
         assert bool(found) is warns, (value, warnings)
         if warns:
-            assert "только с Xray 26.10.21" in found[0]
+            assert f"только с Xray {XRAY_VERSION}" in found[0]
 
 
 @pytest.mark.parametrize(("setting", "allowed"), [
@@ -437,7 +444,7 @@ def test_lines_stay_when_they_cannot_be_cut_cleanly():
     for text in (
         '[notify]\ncommands = [\n  "a",\n]\n',
         'notify = { telegram_chat_id = "1" }\n',
-        '[xray]\nversion = "26.10.21"\n',
+        f'[xray]\nversion = "{XRAY_VERSION}"\n',
         '[xray]\nversion = "latest"\n',
         '[notify\ntelegram_chat_id = "1"\n',
     ):

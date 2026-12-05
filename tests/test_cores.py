@@ -348,7 +348,7 @@ def test_update_keeps_the_previous_version_next_to_the_new_one(gw):
     assert cores.watching(gw.paths, "xray", gw.t + 60)
     assert not cores.watching(gw.paths, "xray", gw.t + cores.WATCH_SECONDS + 1)
     assert cores.allowed(gw.paths, "xray", (26, 10, 30))
-    assert cores.allowed(gw.paths, "xray", (26, 10, 21))
+    assert cores.allowed(gw.paths, "xray", cores.parse(config.XRAY_VERSION))
     # Следующее обновление: прежней становится 26.10.30, а 26.10.21 больше не хранится.
     assert gw.job().run("xray", "update", "26.11.4") == 0
     assert cores.previous(gw.paths, "xray") == "26.10.30"
@@ -491,6 +491,7 @@ def test_recovery_accepts_legacy_activation_marker(gw, exchange_done):
 @pytest.mark.parametrize("core", cores.CORES)
 def test_boot_recovers_only_its_core_without_restarting_a_service(gw, core):
     job = gw.job()
+    original_version = job.cores[core].installed()
     original_inodes = {}
     for name, candidate in (("xray", "26.10.30"), ("sing-box", "1.14.4")):
         adapter = job.cores[name]
@@ -507,7 +508,7 @@ def test_boot_recovers_only_its_core_without_restarting_a_service(gw, core):
     assert not gw.paths.cores_request_file.exists()
     assert job.recover(core, before_start=True) == 0
     assert cores.core_dir(gw.paths, core).stat().st_ino == original_inodes[core]
-    assert job.cores[core].installed() == cores.baseline(core)
+    assert job.cores[core].installed() == original_version
     assert cores.pending_updates(gw.paths) == tuple(name for name in cores.CORES if name != core)
     assert gw.state()["job"]["reason"] == "boot"
     assert gw.xray.restarts == gw.singbox.restarts == 0
@@ -836,8 +837,11 @@ def test_rollback_from_the_watch_says_why(gw):
     assert "перестал отвечать — шлюз вернул прежний 1.14.3" in gw.out[-1]
 
 
-@pytest.mark.parametrize(("core", "current_version"), [("xray", "26.10.30"), ("sing-box", "1.14.4")])
+@pytest.mark.parametrize(("core", "current_version"), [
+    ("xray", config.XRAY_VERSION), ("sing-box", "1.14.4"),
+])
 def test_rollback_exchanges_two_existing_core_directories(gw, monkeypatch, core, current_version):
+    original_version = gw.job().cores[core].installed()
     assert gw.job().run(core, "update", current_version) == 0
     current = cores.core_bin(gw.paths, core)
     previous = cores.prev_dir(gw.paths, core) / current.name
@@ -858,7 +862,8 @@ def test_rollback_exchanges_two_existing_core_directories(gw, monkeypatch, core,
     assert gw.job().run(core, "rollback") == 0
     assert current.stat().st_ino == previous_inode
     assert not previous.exists()
-    assert gw.state()[core]["accepted"] == cores.baseline(core)
+    assert gw.state()[core]["accepted"] == original_version
+    assert cores.allowed(gw.paths, core, cores.parse(original_version))
 
 
 @pytest.mark.parametrize("failure", ["return", "exception"])
@@ -986,10 +991,10 @@ def test_run_request_takes_the_job_from_the_request_file(gw):
 
 def test_install_keeps_an_accepted_newer_core_but_not_an_older_one(tmp_path):
     paths = _paths(tmp_path)
-    assert cores.keeps(paths, "xray", (26, 10, 21))
-    assert not cores.keeps(paths, "xray", (26, 10, 30))
-    cores.save_state(paths, {"xray": {"accepted": "26.10.30"}, "sing-box": {"accepted": "1.14.2"}})
-    assert cores.keeps(paths, "xray", (26, 10, 30))
+    assert cores.keeps(paths, "xray", cores.parse(config.XRAY_VERSION))
+    assert not cores.keeps(paths, "xray", (27, 1, 1))
+    cores.save_state(paths, {"xray": {"accepted": "27.1.1"}, "sing-box": {"accepted": "1.14.2"}})
+    assert cores.keeps(paths, "xray", (27, 1, 1))
     # Принятая старше проверенной (вышел XGW с более свежей проверенной) — ставится проверенная.
     assert not cores.keeps(paths, "sing-box", (1, 14, 2))
     prev = cores.prev_dir(paths, "xray")
