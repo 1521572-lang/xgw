@@ -304,10 +304,18 @@ def compare(reference, selected, *, off_after=None, profiles=False):
             )
             for target in TARGETS
         }
+        # These checks describe the client data. The live path is verified separately.
+        ready_by_target = {
+            target: stability[target]["result"] == "STABLE"
+            and comparison["result"] == "COMPARABLE_CLIENT_TIMES"
+            for target, comparison in target_comparisons.items()
+        }
         result.update(
             control_stability=stability,
             control_drift_limit_pct=CONTROL_DRIFT_LIMIT_PCT,
             control_comparable=all(row["result"] == "STABLE" for row in stability.values()),
+            client_latency_ready_by_target=ready_by_target,
+            client_latency_ready=comparable and all(ready_by_target.values()),
         )
     for phase in groups.values():
         for group in phase.values():

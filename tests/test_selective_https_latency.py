@@ -230,8 +230,19 @@ def test_split_control_reports_drift_independently_of_latency_and_client_outcome
         "page": {"result": "STABLE", "p50_drift_pct": 35.0},
         "cdn": {"result": "DRIFT", "p50_drift_pct": 41.0},
     }
+    assert result["client_latency_ready_by_target"] == {"page": True, "cdn": False}
+    assert result["client_latency_ready"] is False
+
+    after["samples"]["cdn"] = [(100, 0)] * 10
+    result = latency.compare(before, active, off_after=after)
+    assert result["client_latency_ready_by_target"] == {"page": True, "cdn": True}
+    assert result["client_latency_ready"] is True
 
     active["samples"]["page"][0] = "curl_exit_28_tls"
+    result = latency.compare(before, active, off_after=after)
+    assert result["client_latency_ready_by_target"] == {"page": False, "cdn": True}
+    assert result["client_latency_ready"] is False
+
     after["samples"]["cdn"][0] = "curl_exit_28_tls"
     result = latency.compare(before, active, off_after=after)
     assert result["result"] == "PARTIAL"
