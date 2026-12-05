@@ -28,6 +28,7 @@ import tarfile
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from urllib.parse import urlencode
 
 import machine as machine_mod
 import netns
@@ -700,8 +701,8 @@ def test_status_page_is_read_only_and_needs_the_token(gw):
     token = box.sh("cat /var/lib/xgw/status-token").strip()
     assert len(token) >= 20
     assert stand.lan("get", f"{url}/")["status"] == 403
-    assert stand.lan("get", f"{url}/?token=wrong")["status"] == 403
-    entered = stand.lan("get", f"{url}/?token={token}")
+    assert stand.lan("get", f"{url}/?token={token}")["status"] == 403
+    entered = stand.lan("get", f"{url}/login", "--form", urlencode({"token": token}))
     assert entered["status"] == 303 and entered["location"] == "/"
     assert "HttpOnly" in entered["set-cookie"] and token not in entered["set-cookie"]
     cookie = entered["set-cookie"].split(";")[0]
@@ -714,8 +715,7 @@ def test_status_page_is_read_only_and_needs_the_token(gw):
     # Слушает только адрес шлюза в LAN: со стороны провайдера страницы нет.
     listening = box.sh("ss -ltnH 'sport = :8780'")
     assert f"{netns.GW_LAN_IP}:8780" in listening and "0.0.0.0:8780" not in listening
-    outside = stand.client("inet", "get", f"http://{netns.GW_WAN_IP}:8780/?token={token}",
-                           "--timeout", "3")
+    outside = stand.client("inet", "get", f"http://{netns.GW_WAN_IP}:8780/", "--timeout", "3")
     assert outside.get("status", 0) != 200 and "error" in outside
 
 

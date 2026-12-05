@@ -143,7 +143,7 @@ def token_file(paths: Paths) -> Path:
 
 
 def read_token(paths: Paths) -> str:
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(OSError, UnicodeError):
         return token_file(paths).read_text(encoding="ascii").strip()
     return ""
 
@@ -265,7 +265,7 @@ class Panel:
         self,
         paths: Paths,
         config_path: Path,
-        token: str,
+        token: str | None,
         *,
         port: int,
         logger=None,
@@ -281,7 +281,7 @@ class Panel:
     ) -> None:
         self.paths = paths
         self.config_path = Path(config_path)
-        self.token = token
+        self._token = token
         self.port = port
         self.log = logger or log.get_logger("panel")
         self.root_problem = root_problem
@@ -333,7 +333,8 @@ class Panel:
         if not cfg.panel.enabled:
             return None
         kwargs.setdefault("app_port", cfg.panel.app_port)
-        panel = cls(paths, config_path, ensure_token(paths), port=cfg.panel.port, **kwargs)
+        ensure_token(paths)
+        panel = cls(paths, config_path, None, port=cfg.panel.port, **kwargs)
         panel.configure(cfg)
         return panel
 
@@ -2141,8 +2142,14 @@ class Panel:
 
     # --- HTTP ---------------------------------------------------------------------
 
-    def _cookie(self) -> str:
-        return hmac.new(self.token.encode("utf-8"), b"xgw-panel", hashlib.sha256).hexdigest()
+    @property
+    def token(self) -> str:
+        # Панель из конфига проверяет токен с диска, чтобы ротация отзывала старые cookie.
+        return read_token(self.paths) if self._token is None else self._token
+
+    @staticmethod
+    def _cookie(token: str) -> str:
+        return hmac.new(token.encode("utf-8"), b"xgw-panel", hashlib.sha256).hexdigest()
 
     def _tailnet_host(self) -> str:
         """Host панели по tailnet: только пока Serve включён из панели (флаг в panel.json).
@@ -2158,7 +2165,10 @@ class Panel:
         return hosts
 
     def _authorized(self, handler: BaseHTTPRequestHandler) -> bool:
-        expected = self._cookie().encode("ascii")
+        token = self.token
+        if not token:
+            return False
+        expected = self._cookie(token).encode("ascii")
         for part in (handler.headers.get("Cookie") or "").split(";"):
             name, _, value = part.strip().partition("=")
             if name == COOKIE and hmac.compare_digest(value.encode("utf-8", "replace"), expected):
@@ -2215,7 +2225,8 @@ class Panel:
             return
         once = (query.get("login") or [""])[0]  # одноразовый код (new_login)
         if method == "GET" and url.path == "/" and once:
-            if not self.token or not use_login(self.paths, once):
+            token = self.token
+            if not token or not use_login(self.paths, once):
                 time.sleep(0.5)
                 self._file(handler, "login.html", "text/html; charset=utf-8", body,
                            code=HTTPStatus.FORBIDDEN)
@@ -2224,11 +2235,11 @@ class Panel:
             secure = "; Secure" if host == self._tailnet_host() else ""
             self._login_redirect(
                 handler,
-                f"{COOKIE}={self._cookie()}; Path=/; HttpOnly; SameSite=Strict; "
+                f"{COOKIE}={self._cookie(token)}; Path=/; HttpOnly; SameSite=Strict; "
                 f"Max-Age=31536000{secure}",
             )
             return
-        authorized = bool(self.token) and self._authorized(handler)
+        authorized = self._authorized(handler)
         if url.path == "/":
             self._file(
                 handler, "index.html" if authorized else "login.html",
@@ -2382,7 +2393,7 @@ class Panel:
 
     def _post(self, handler: BaseHTTPRequestHandler, path: str, host: str) -> None:
         data = self._read_body(handler)
-        if not self.token or not self._authorized(handler):
+        if not self._authorized(handler):
             raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
         # Запрос должен прийти со страницы самой панели: заголовок, которого у
         # формы на чужом сайте быть не может, и источник — тот же адрес.

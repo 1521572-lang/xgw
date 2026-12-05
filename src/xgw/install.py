@@ -1694,10 +1694,10 @@ class Installer:
         if self.cfg.status.lan_page and facts.lan_if:
             address = self.cfg.network.lan_address.split("/")[0]
             self.out(
-                f"Страница статуса: http://{address}:8780/?token=… "
-                f"(токен — sudo cat {self.paths.status_token_file})"
+                f"Страница статуса: http://{address}:8780/. "
+                f"В форме введите токен из sudo cat {self.paths.status_token_file}."
                 if not self.cfg.status.token
-                else f"Страница статуса: http://{address}:8780/?token=<status.token>"
+                else f"Страница статуса: http://{address}:8780/. В форме введите status.token."
             )
         self.out("Проверка: sudo xgw status. Вернуть прямой интернет: sudo xgw disable.")
         if self.warnings:

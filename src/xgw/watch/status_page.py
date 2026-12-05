@@ -21,7 +21,7 @@ import socket
 import threading
 import time
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlsplit
 
 from .. import cost, log
@@ -29,13 +29,25 @@ from ..config import Config
 from ..generator import profiles as profiling
 from ..net import dnsmasq, lan
 from ..paths import Paths, atomic_write_text
-from . import status
+from . import httpbound, status
 from .panel import SHUTDOWN_POLL
 
 PORT = 8780
 COOKIE = "xgw_token"
 REFRESH_SECONDS = 20
+MAX_CONNECTIONS = 16
+READ_DEADLINE = 10.0
+MAX_LOGIN_BODY = 4096
 _IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)  # Linux: привязка к адресу, которого ещё нет
+
+_LOGIN = """<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Вход в статус XGW</title>
+<h1>Страница статуса XGW</h1>
+<form action="/login" method="post">
+<label>Токен <input type="password" name="token" autocomplete="current-password" required></label>
+<button type="submit">Войти</button>
+</form></html>
+"""
 
 
 def token_for(cfg: Config, paths: Paths) -> str:
@@ -248,16 +260,7 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
 # --- сервер --------------------------------------------------------------------
 
 
-class _Server(ThreadingHTTPServer):
-    daemon_threads = True
-    allow_reuse_address = True
-    log = None
-
-    def handle_error(self, request, client_address) -> None:
-        """Сбой одного запроса — строка в журнале, а не трассировка в stderr."""
-        if self.log is not None:
-            self.log.exception("страница статуса: запрос от %s не обработан", client_address[0])
-
+class _Server(httpbound.BoundedServer):
     def server_bind(self) -> None:
         # Демон может стартовать раньше, чем LAN-карта получит адрес.
         with contextlib.suppress(OSError):
@@ -296,13 +299,14 @@ class StatusPage:
     def start(self) -> None:
         page = self
 
-        class Handler(BaseHTTPRequestHandler):
-            timeout = 10  # медленный клиент не держит поток
+        class Handler(httpbound.DeadlineHandler):
+            timeout = READ_DEADLINE
+            read_deadline = READ_DEADLINE
             server_version = "xgw"
             sys_version = ""
 
             def log_message(self, *_args) -> None:
-                """Запросы не журналируются: в адресе может быть токен."""
+                """Запросы не журналируются, включая старые ссылки с токеном."""
 
             def do_GET(self) -> None:
                 page.handle(self)
@@ -310,8 +314,13 @@ class StatusPage:
             def do_HEAD(self) -> None:
                 page.handle(self, body=False)
 
-        self._server = _Server((self.address, self.port), Handler)
-        self._server.log = self.log
+            def do_POST(self) -> None:
+                page.login(self)
+
+        self._server = _Server(
+            (self.address, self.port), Handler, slots=MAX_CONNECTIONS,
+            label="страница статуса", log=self.log,
+        )
         self.port = self._server.server_address[1]
         self._thread = threading.Thread(
             target=self._server.serve_forever, name="xgw-status-page", daemon=True,
@@ -336,35 +345,71 @@ class StatusPage:
         а в заголовок попадают только символы ASCII, каким бы ни был токен."""
         return hmac.new(self.token.encode("utf-8"), b"xgw-status-page", hashlib.sha256).hexdigest()
 
-    def _authorized(self, handler: BaseHTTPRequestHandler, query: dict) -> tuple[bool, bool]:
-        """(пущен ли, пришёл ли токен в адресе)."""
-        given = (query.get("token") or [""])[0]
-        if given:
-            return hmac.compare_digest(given.encode("utf-8"), self.token.encode("utf-8")), True
+    def _authorized(self, handler: BaseHTTPRequestHandler) -> bool:
+        if not self.token:
+            return False
         expected = self._cookie().encode("ascii")
         for part in (handler.headers.get("Cookie") or "").split(";"):
             name, _, value = part.strip().partition("=")
             if name == COOKIE and hmac.compare_digest(value.encode("utf-8", "replace"), expected):
-                return True, False
-        return False, False
+                return True
+        return False
+
+    def login(self, handler: httpbound.DeadlineHandler) -> None:
+        login_page = "text/html; charset=utf-8"
+        if handler.path != "/login":
+            self._send(handler, HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8",
+                       "Нет такой страницы\n", True)
+            return
+        origin = handler.headers.get("Origin")
+        host = handler.headers.get("Host", "")
+        site = handler.headers.get("Sec-Fetch-Site")
+        if (origin is not None and origin.lower() != f"http://{host.lower()}"
+                or site is not None and site.lower() != "same-origin"):
+            self._send(handler, HTTPStatus.FORBIDDEN, login_page, _LOGIN, True)
+            return
+        if handler.headers.get_content_type() != "application/x-www-form-urlencoded":
+            self._send(handler, HTTPStatus.UNSUPPORTED_MEDIA_TYPE, login_page, _LOGIN, True)
+            return
+        try:
+            length_value, = handler.headers.get_all("Content-Length", [])
+            length = int(length_value)
+            if length <= 0 or handler.headers.get("Transfer-Encoding") is not None:
+                raise ValueError
+            if length > MAX_LOGIN_BODY:
+                self._send(handler, HTTPStatus.REQUEST_ENTITY_TOO_LARGE, login_page, _LOGIN, True)
+                return
+            data = handler.rfile.read(length)
+            if handler.cut:
+                return
+            httpbound.request_read(handler)
+            if len(data) != length:
+                raise ValueError
+            form = parse_qs(data.decode("ascii"), strict_parsing=True, errors="strict",
+                            max_num_fields=1)
+            token = form.get("token", [""])[0]
+        except ValueError:
+            self._send(handler, HTTPStatus.BAD_REQUEST, login_page, _LOGIN, True)
+            return
+        if not self.token or not hmac.compare_digest(token.encode(), self.token.encode()):
+            self._send(handler, HTTPStatus.FORBIDDEN, login_page, _LOGIN, True)
+            return
+        handler.send_response(HTTPStatus.SEE_OTHER)
+        handler.send_header("Location", "/")
+        handler.send_header(
+            "Set-Cookie", f"{COOKIE}={self._cookie()}; Path=/; HttpOnly; SameSite=Strict; "
+            "Max-Age=31536000",
+        )
+        handler.send_header("Cache-Control", "no-store")
+        handler.send_header("Referrer-Policy", "no-referrer")
+        handler.send_header("Content-Length", "0")
+        handler.end_headers()
 
     def handle(self, handler: BaseHTTPRequestHandler, *, body: bool = True) -> None:
+        httpbound.request_read(handler)
         url = urlsplit(handler.path)
-        allowed, in_query = self._authorized(handler, parse_qs(url.query))
-        if not self.token or not allowed:
-            self._send(handler, HTTPStatus.FORBIDDEN, "text/plain; charset=utf-8",
-                       "Нужен токен: откройте страницу по ссылке вида /?token=…\n", body)
-            return
-        if in_query:
-            # Токен переезжает в cookie и уходит из адресной строки и истории.
-            handler.send_response(HTTPStatus.SEE_OTHER)
-            handler.send_header("Location", url.path or "/")
-            handler.send_header(
-                "Set-Cookie", f"{COOKIE}={self._cookie()}; Path=/; HttpOnly; SameSite=Strict; "
-                "Max-Age=31536000",
-            )
-            handler.send_header("Content-Length", "0")
-            handler.end_headers()
+        if not self._authorized(handler):
+            self._send(handler, HTTPStatus.FORBIDDEN, "text/html; charset=utf-8", _LOGIN, body)
             return
         if url.path == "/":
             text = render_page(self.snapshot(), self.devices())
@@ -388,7 +433,8 @@ class StatusPage:
         handler.send_header("X-Content-Type-Options", "nosniff")
         handler.send_header("X-Frame-Options", "DENY")
         handler.send_header(
-            "Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'"
+            "Content-Security-Policy",
+            "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
         )
         handler.end_headers()
         if body:

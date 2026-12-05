@@ -118,10 +118,13 @@ def do_get(args) -> dict:
         sock.settimeout(args.timeout)
         sock.connect((address, port))
         extra = "".join(f"{header}\r\n" for header in args.header)
-        sock.sendall(
-            f"GET {path} HTTP/1.1\r\nHost: {url.netloc}\r\n{extra}Connection: close\r\n\r\n"
-            .encode()
-        )
+        method, payload = "GET", b""
+        if args.form is not None:
+            method, payload = "POST", args.form.encode("ascii")
+            extra += ("Content-Type: application/x-www-form-urlencoded\r\n"
+                      f"Content-Length: {len(payload)}\r\n")
+        request = f"{method} {path} HTTP/1.1\r\nHost: {url.netloc}\r\n{extra}Connection: close\r\n\r\n"
+        sock.sendall(request.encode() + payload)
         data = b""
         while True:
             chunk = sock.recv(65536)
@@ -223,6 +226,7 @@ def main() -> None:
     get.add_argument("--mark", type=int, default=0, help="SO_MARK (нужен root)")
     get.add_argument("--timeout", type=float, default=6.0)
     get.add_argument("--header", action="append", default=[], help="заголовок запроса")
+    get.add_argument("--form", help="отправить POST с полями формы в кодировке URL")
     get.add_argument("--body", action="store_true", help="вернуть тело любой длины")
     dns = commands.add_parser("dns")
     dns.add_argument("server")

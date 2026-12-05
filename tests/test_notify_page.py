@@ -232,10 +232,10 @@ def served(tmp_path):
         page.stop()
 
 
-def _request(page, path, method="GET", headers=None):
+def _request(page, path, method="GET", headers=None, body=None):
     connection = http.client.HTTPConnection("127.0.0.1", page.port, timeout=5)
     try:
-        connection.request(method, path, headers=headers or {})
+        connection.request(method, path, body=body, headers=headers or {})
         response = connection.getresponse()
         return response.status, dict(response.getheaders()), response.read().decode("utf-8")
     finally:
@@ -243,18 +243,27 @@ def _request(page, path, method="GET", headers=None):
 
 
 def test_server_requires_the_token(served):
-    from urllib.parse import quote
+    from urllib.parse import quote, urlencode
 
     token = quote("секрет-123")
-    assert _request(served, "/")[0] == 403
+    code, headers, body = _request(served, "/")
+    assert code == 403 and 'action="/login" method="post"' in body
+    assert "form-action 'self'" in headers["Content-Security-Policy"]
     assert _request(served, "/?token=wrong")[0] == 403
     assert _request(served, "/", headers={"Cookie": "xgw_token=wrong"})[0] == 403
     # Сам токен в cookie не подходит: в браузере хранится производное от него.
     assert _request(served, "/", headers={"Cookie": f"xgw_token={token}"})[0] == 403
     assert _request(served, "/status.json")[0] == 403
 
-    code, headers, body = _request(served, f"/?token={token}")
+    code, headers, _ = _request(served, f"/?token={token}")
+    assert code == 403 and "Set-Cookie" not in headers
+
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, body = _request(served, "/login", method="POST", headers=form,
+                                   body=urlencode({"token": "секрет-123"}))
     assert code == 303 and headers["Location"] == "/" and body == ""
+    assert headers["Cache-Control"] == "no-store"
+    assert headers["Referrer-Policy"] == "no-referrer"
     cookie = headers["Set-Cookie"]
     assert "HttpOnly" in cookie and "SameSite=Strict" in cookie
 
@@ -270,11 +279,30 @@ def test_server_requires_the_token(served):
 
 
 def test_server_is_read_only(served):
-    from urllib.parse import quote
-
-    path = f"/?token={quote('секрет-123')}"
-    for method in ("POST", "PUT", "DELETE"):
-        assert _request(served, path, method=method)[0] == 501
+    assert _request(served, "/", method="POST")[0] == 404
+    for method in ("PUT", "DELETE"):
+        assert _request(served, "/", method=method)[0] == 501
     code, _, body = _request(served, "/", method="HEAD",
                              headers={"Cookie": "xgw_token=wrong"})
     assert code == 403 and body == ""
+
+
+@pytest.mark.parametrize(("headers", "body", "expected"), [
+    ({}, "token=test", 415),
+    ({}, "token=wrong", 403),
+    ({"Origin": "http://outside.invalid"}, "token=test", 403),
+    ({"Sec-Fetch-Site": "cross-site"}, "token=test", 403),
+    ({}, "token=first&token=second", 400),
+])
+def test_login_rejects_invalid_forms(served, headers, body, expected):
+    if expected != 415:
+        headers = {"Content-Type": "application/x-www-form-urlencoded", **headers}
+    code, response, _ = _request(served, "/login", method="POST", headers=headers, body=body)
+    assert code == expected and "Set-Cookie" not in response
+
+
+def test_status_server_uses_shared_connection_and_read_limits(served):
+    assert isinstance(served._server, status_page.httpbound.BoundedServer)
+    handler = served._server.RequestHandlerClass
+    assert issubclass(handler, status_page.httpbound.DeadlineHandler)
+    assert handler.read_deadline == status_page.READ_DEADLINE

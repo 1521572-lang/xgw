@@ -16,7 +16,7 @@ from xgw import actions, config, engine, managed
 from xgw.net import dnsmasq
 from xgw.net.capture import Capture
 from xgw.net.cmd import CommandError
-from xgw.paths import Paths, atomic_write_json
+from xgw.paths import Paths, atomic_write_json, atomic_write_text
 from xgw.store import Store, SubscriptionCache
 from xgw.watch import panel as panel_module
 from xgw.watch import status
@@ -216,6 +216,39 @@ def test_without_session_there_is_only_the_login_page(rig):
     response, _text = rig.client.request(
         "POST", "/api/power", body={"on": False}, headers={"X-XGW-Panel": "1"})
     assert response.status == 401 and rig.kernel.calls == []
+
+
+def test_configured_panel_revokes_sessions_after_token_replacement_or_removal(tmp_path):
+    paths = Paths(tmp_path)
+    paths.ensure()
+    cfg = config.Config()
+    cfg.panel.enabled = True
+    cfg.panel.port = 0
+    panel = Panel.from_config(cfg, paths, paths.config_file)
+    assert panel is not None
+    panel.state = lambda: {"state": "HEALTHY"}
+    panel.start()
+    try:
+        old = Client(panel.port, paths)
+        old.login()
+        assert old.state()["state"] == "HEALTHY"
+
+        atomic_write_text(paths.panel_token_file, "replacement-token-for-tests\n", mode=0o600)
+        assert old.request("GET", "/api/state")[0].status == 401
+        assert old.request("POST", "/api/refresh", body={})[0].status == 401
+        current = Client(panel.port, paths)
+        current.login()
+        assert current.cookie != old.cookie
+        assert current.state()["state"] == "HEALTHY"
+
+        paths.panel_token_file.unlink()
+        assert current.request("GET", "/api/state")[0].status == 401
+        panel_module.ensure_token(paths)
+        assert current.request("GET", "/api/state")[0].status == 401
+        current.login()
+        assert current.state()["state"] == "HEALTHY"
+    finally:
+        panel.stop()
 
 
 def test_old_bookmark_redirects_without_issuing_or_replacing_a_session(rig):
