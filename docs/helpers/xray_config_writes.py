@@ -258,7 +258,9 @@ def recovery_phases(changes, observations, series, exposure):
     wall_origin = first["observed_unix"]
     left = round((series["started_unix"] - wall_origin) * 1000)
     right = left + exposure["series_ms"]
-    last_read = round((observations[-2]["observed_mono_ns"] - origin) / 1e6)
+    last_read_ns = observations[-2]["observed_mono_ns"]
+    last_read = round((last_read_ns - origin) / 1e6)
+    observer_end_ns = observations[-1].get("observed_mono_ns")
     fresh = [
         (round((row["observed_mono_ns"] - origin) / 1e6), row)
         for row in observations[:-1] if row.get("status_is_newer") is True
@@ -328,6 +330,10 @@ def recovery_phases(changes, observations, series, exposure):
             "restoration_bounds_ms": [restoration_min - left, restoration_max - left],
             "restoration_window": placement, **detail,
         }
+        if placement == "after_series" and "active_ms" not in phases:
+            bounded_pair["last_rule_sample_ms"] = last_read - left
+            if type(observer_end_ns) is int and observer_end_ns >= last_read_ns:
+                bounded_pair["observer_end_ms"] = round((observer_end_ns - origin) / 1e6) - left
         if withdrawal_min < left:
             bounded_pair["withdrawal_window"] = (
                 "before_series" if withdrawal_max < left else "straddles_series_start"

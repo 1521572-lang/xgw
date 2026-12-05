@@ -714,7 +714,8 @@ def test_recovery_phases_keep_pairs_crossing_client_series_start(start, late, pl
     assert exposure["attributed_boundaries"] == {"withdrawal": [], "restoration": [5633]}
 
 
-def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration():
+@pytest.mark.parametrize("final_status", ["fresh", "stale", "legacy", "bad_end"])
+def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration(final_status):
     series = {"started_unix": 100, "ended_unix": 110}
     observations = [
         {"observed_unix": 99, "observed_mono_ns": 10_000_000_000, "client_rule": True},
@@ -735,16 +736,29 @@ def test_recovery_phases_preserve_late_withdrawal_and_post_series_restoration():
         {"rule": "restored", "state": "attributed", "previous_ms": 12000,
          "observed_ms": 14000, "written_ms": 13300},
     ]
+    observations[-2]["status_is_newer"] = final_status == "fresh"
+    if final_status != "legacy":
+        observations[-1]["observed_mono_ns"] = (
+            23_000_000_000 if final_status == "bad_end" else 25_000_000_000
+        )
     exposure = xray_config_writes.series_exposure(changes, observations, series)
     assert exposure["attributed_absence_ms"] == 0
     assert exposure["attributed_boundaries"]["restoration"] == []
     result = xray_config_writes.recovery_phases(changes, observations, series, exposure)
-    assert result == {"state": "observed", "pairs": [], "pairs_with_bounds": [{
+    expected = {
         "withdrawal_bounds_ms": [0, 4000], "restoration_bounds_ms": [12300, 12300],
         "restoration_window": "after_series",
-        "phases": {"route_reconcile_ms": 4000, "probe_inbound_ms": 11000, "active_ms": 13000},
-        "service_probes": {"page": {"start_ms": 11500, "end_ms": 11900}},
-    }]}
+        "phases": {"route_reconcile_ms": 4000, "probe_inbound_ms": 11000},
+        "service_probes": {},
+    }
+    if final_status == "fresh":
+        expected["phases"]["active_ms"] = 13000
+        expected["service_probes"]["page"] = {"start_ms": 11500, "end_ms": 11900}
+    else:
+        expected["last_rule_sample_ms"] = 13000
+        if final_status == "stale":
+            expected["observer_end_ms"] = 14000
+    assert result == {"state": "observed", "pairs": [], "pairs_with_bounds": [expected]}
 
 
 @pytest.mark.parametrize("absent_state", ["no_listener", "denied"])

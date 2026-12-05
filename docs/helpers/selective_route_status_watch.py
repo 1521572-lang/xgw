@@ -97,14 +97,16 @@ def observe(paths, seconds, *, write_fingerprints=False):
         except (OSError, ValueError, AttributeError, TypeError):
             rows["unreadable"] += 1
         time.sleep(0.1)
-    print(json.dumps({"event": "end", "observed_unix": time.time(),
-                      "counts": dict(rows)}), flush=True)
+    end = {"event": "end", "observed_unix": time.time(), "counts": dict(rows)}
+    if write_fingerprints:
+        end["observed_mono_ns"] = time.monotonic_ns()
+    print(json.dumps(end), flush=True)
     return 0 if last_stamps is not None and not rows["active_without_rule"] else 2
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seconds", type=int, choices=range(1, 301), metavar="1..300",
+    parser.add_argument("--seconds", type=int, choices=range(1, 331), metavar="1..300",
                         default=240)
     parser.add_argument("--write-fingerprints", action="store_true",
                         help="include private fingerprints for comparing with configuration logs")
