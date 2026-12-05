@@ -1,8 +1,8 @@
 # План доработки XGW
 
-На приёмку переданы две задачи. R-04 R2 устраняет ошибку импорта первого кандидата. A1 добавляет проверку Python-манифеста и запуск из временной распаковки перед заменой архива. Проверки можно провести независимо. [Отчёт первого прогона R-04](https://github.com/1521572-lang/xgw/blob/01c11219bcceaee60d65cc2b447307181e84b9cd/docs/reports/2026-12-05T201000Z_r04-shadow-isolation.md) · [ТЗ R-04 R2](../handoff/R04-SHADOW-ISOLATION-R2-THINKCENTRE-2026-12-05.md) · [ТЗ A1](../handoff/A1-RELEASE-RUNTIME-THINKCENTRE-2026-12-05.md)
+На приёмку передан R‑33 на 6b174d9e. Общее дерево включает A1 и R‑04. В ТЗ есть проверки Standalone, Unix-сокета, прав доверенных файлов, Linux-архива и изолированного запуска Xray с исполняемой файловой системы. [ТЗ R‑33](../handoff/R33-STANDALONE-CONTRACTS-THINKCENTRE-2026-12-05.md) · [Отчёт A1](../reports/2026-12-05T202300Z_a1-release-runtime.md) · [Отчёт R‑04 R2](../reports/2026-12-05T203000Z_r04-shadow-isolation-r2.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/a1-release-runtime-20261205/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/a1-release-runtime-20261205/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r33-standalone-contracts-20261205/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r33-standalone-contracts-20261205/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
