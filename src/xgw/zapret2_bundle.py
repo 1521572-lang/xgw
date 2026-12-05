@@ -11,8 +11,8 @@ import stat
 import tempfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "1.0.7"
-COMMIT = "038c97e5819df10f8e8c22a2f1fffe57f2f7379b"
+VERSION = "1.0.8"
+COMMIT = "93fbe9af8110107f44b70dba1ee956a0902f65b6"
 RELATIVE = Path("zapret2") / VERSION
 RUNTIME_PACKAGES = ("liblua5.4-0", "libnetfilter-queue1", "libnfnetlink0", "libmnl0", "zlib1g")
 

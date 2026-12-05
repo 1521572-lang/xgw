@@ -236,4 +236,9 @@ def test_explicit_external_paths_survive_config_loading(tmp_path):
     assert cfg.zapret2.lua_dir == "/opt/zapret2/lua"
     path.write_text("")
     cfg, _ = load(path)
+    assert cfg.zapret2.binary == f"/opt/xgw/zapret2/{bundle.VERSION}/nfqws2"
+    path.write_text('[zapret2]\nbinary="/opt/xgw/zapret2/1.0.7/nfqws2"\n'
+                    'lua_dir="/opt/xgw/zapret2/1.0.7/lua"\n')
+    cfg, _ = load(path)
     assert cfg.zapret2.binary == "/opt/xgw/zapret2/1.0.7/nfqws2"
+    assert cfg.zapret2.lua_dir == "/opt/xgw/zapret2/1.0.7/lua"

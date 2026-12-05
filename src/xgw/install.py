@@ -485,7 +485,8 @@ class Installer:
         cfg = self.cfg
         lines = ["План установки XGW", "", "Система (сеть не меняется):"]
         if (self.source_root / zapret2_bundle.RELATIVE).exists():
-            lines.append("  • встроенный zapret2 1.0.7; режим и заданные пути сохраняются")
+            lines.append(f"  • встроенный zapret2 {zapret2_bundle.VERSION}; "
+                         "режим и заданные пути сохраняются")
         else:
             lines.append("  • комплект zapret2 отсутствует; сборка — packaging/build_release.py")
         if facts.packages:

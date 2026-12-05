@@ -82,7 +82,8 @@ def test_vendor_sources_are_verified_against_pinned_git_objects(tmp_path, monkey
     (upstream / name).write_bytes(original)
     subprocess.run([*git, "add", name], check=True)
     subprocess.run([*git, "commit", "--quiet", "-m", "reviewed"], check=True)
-    subprocess.run([*git, "tag", "v1.0.7"], check=True)
+    version = release.bundle.VERSION
+    subprocess.run([*git, "tag", f"v{version}"], check=True)
     pin = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
     epoch = int(subprocess.check_output([*git, "show", "-s", "--format=%ct", pin]))
     monkeypatch.setattr(release.bundle, "COMMIT", pin)
@@ -92,12 +93,12 @@ def test_vendor_sources_are_verified_against_pinned_git_objects(tmp_path, monkey
     local.parent.mkdir(parents=True)
     local.write_bytes(original)
     manifest = {
-        "repository": release.UPSTREAM_REMOTE, "version": "1.0.7", "commit": pin,
+        "repository": release.UPSTREAM_REMOTE, "version": version, "commit": pin,
         "source_date_epoch": epoch, "files": {name: hashlib.sha256(original).hexdigest()},
     }
     if change == "tag":
         subprocess.run([*git, "commit", "--allow-empty", "--quiet", "-m", "other"], check=True)
-        subprocess.run([*git, "tag", "--force", "v1.0.7"], check=True)
+        subprocess.run([*git, "tag", "--force", f"v{version}"], check=True)
     if change == "epoch":
         manifest["source_date_epoch"] += 1
     if change in ("local", "local_and_hash"):

@@ -361,6 +361,26 @@ def test_managed_lua_mismatch_stops_before_executing_binary(monkeypatch, tmp_pat
     runner.assert_not_called()
 
 
+@pytest.mark.parametrize("lua_version", ["1.0.7", worker_preflight.VERSION])
+def test_managed_legacy_binary_requires_its_own_lua(monkeypatch, tmp_path, lua_version):
+    monkeypatch.setattr(worker_preflight, "MANAGED_ROOT", tmp_path)
+    monkeypatch.setattr(worker_preflight, "trusted_file", lambda path: path)
+    legacy_version = "1.0.7"
+    binary = tmp_path / legacy_version / "nfqws2"
+    lua = tmp_path / lua_version / "lua" / "zapret-lib.lua"
+    commit, lua_hashes = worker_preflight.MANAGED_RELEASES[lua_version]
+    monkeypatch.setattr(worker_preflight, "_digest", lambda _path: lua_hashes[lua.name])
+    runner = Mock(return_value=f"github version v1.0.7 ({commit[:8]}) lua_compat_ver 4")
+    args = [str(binary), f"--lua-init=@{lua}"]
+    if lua_version == legacy_version:
+        assert worker_preflight.prepare(args, runner) == args
+        runner.assert_called_once_with([str(binary), "--version"], timeout=5)
+    else:
+        with pytest.raises(ValueError, match=r"^bundle_mismatch$"):
+            worker_preflight.prepare(args, runner)
+        runner.assert_not_called()
+
+
 def test_packaged_binary_mismatch_aborts_before_preflight(monkeypatch, tmp_path):
     monkeypatch.setattr(worker_preflight, "MANAGED_ROOT", tmp_path)
     monkeypatch.setattr(worker_preflight, "trusted_file", lambda path: path)

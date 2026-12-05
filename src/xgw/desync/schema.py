@@ -14,6 +14,7 @@ import re
 from pathlib import PurePosixPath
 from urllib.parse import parse_qs, urlsplit
 
+from ..zapret2_bundle import VERSION as BUNDLE_VERSION
 from .flowseal import LIVE_STRATEGY, YOUTUBE_DOMAINS, valid_exclusions, valid_live_scope
 
 VERSION = 1
@@ -40,7 +41,8 @@ FREEPOOL_DOMAINS = [
 ]
 DEFAULTS = {
     "mode": "off", "domains": GUI_DOMAINS,
-    "binary": "/opt/xgw/zapret2/1.0.7/nfqws2", "lua_dir": "/opt/xgw/zapret2/1.0.7/lua",
+    "binary": f"/opt/xgw/zapret2/{BUNDLE_VERSION}/nfqws2",
+    "lua_dir": f"/opt/xgw/zapret2/{BUNDLE_VERSION}/lua",
     "strategy": "multisplit", "queue_num": 200, "probe_port": 19999, "probe_urls": [],
     "check_seconds": 180, "retry_seconds": 300, "daily_probe_mb": 256,
     "observe_synack": False,

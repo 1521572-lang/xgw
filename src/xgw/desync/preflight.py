@@ -13,10 +13,17 @@ from ..net import cmd
 from ..zapret2_bundle import COMMIT, VERSION
 
 MANAGED_ROOT = Path("/opt/xgw/zapret2")
-# Pinned v1.0.7 inputs from third_party/zapret2/UPSTREAM.json.
-LUA_HASHES = {
-    "zapret-lib.lua": "6bf528fef1f0fc3c65e189216fc8a06bb873f6e25d1c29d2bfa4695a09b73440",
-    "zapret-antidpi.lua": "6d1fa9168e5de1682fef91fd174f68b58c50f6739ef00f42ca7db2b940b6246d",
+# Keep the previous pin for configurations that explicitly name the installed release.
+# Each pair comes from that release's third_party/zapret2/UPSTREAM.json.
+MANAGED_RELEASES = {
+    VERSION: (COMMIT, {
+        "zapret-lib.lua": "79046853613128d8fcba19921a90ec91187f877ead6b893b155c1d7f7804e74e",
+        "zapret-antidpi.lua": "ff6165a12d37915a98caef6462fe5bdd0138e567e447d1f65e33b5bb4e398424",
+    }),
+    "1.0.7": ("038c97e5819df10f8e8c22a2f1fffe57f2f7379b", {
+        "zapret-lib.lua": "6bf528fef1f0fc3c65e189216fc8a06bb873f6e25d1c29d2bfa4695a09b73440",
+        "zapret-antidpi.lua": "6d1fa9168e5de1682fef91fd174f68b58c50f6739ef00f42ca7db2b940b6246d",
+    }),
 }
 _VERSION = re.compile(r"^github version v?([^ ]+) \(([a-f0-9]{7,40})\) lua_compat_ver \d+$",
                       re.MULTILINE)
@@ -46,9 +53,8 @@ def _managed(name: Path, path: Path) -> bool:
     return name.is_relative_to(MANAGED_ROOT) or path.is_relative_to(MANAGED_ROOT)
 
 
-def _verify_managed_binary(path: Path, runner: cmd.Runner) -> None:
-    if path != (MANAGED_ROOT / VERSION / "nfqws2").resolve():
-        raise ValueError("bundle_mismatch")
+def _verify_managed_binary(path: Path, version: str, runner: cmd.Runner) -> None:
+    commit, _lua_hashes = MANAGED_RELEASES[version]
     manifest = path.with_name("bundle.json")
     try:
         manifest.lstat()
@@ -59,13 +65,13 @@ def _verify_managed_binary(path: Path, runner: cmd.Runner) -> None:
         except cmd.CommandError:
             raise ValueError("bundle_mismatch") from None
         match = _VERSION.search(text)
-        if not match or match[1] != VERSION or not COMMIT.startswith(match[2]):
+        if not match or match[1] != version or not commit.startswith(match[2]):
             raise ValueError("bundle_mismatch") from None
         return
     try:
         with trusted_file(manifest).open(encoding="utf-8") as stream:
             data = json.loads(stream.read(65536))
-        if (data["version"] != VERSION or data["commit"] != COMMIT or data["system"] != "Linux"
+        if (data["version"] != version or data["commit"] != commit or data["system"] != "Linux"
                 or data["machine"] != platform.machine()
                 or data["files"]["nfqws2"] != _digest(path)):
             raise ValueError
@@ -77,6 +83,12 @@ def prepare(args: list[str], runner: cmd.Runner) -> list[str]:
     """Return the exact checked argv. args comes from XGW's profile builder."""
     name = Path(args[0])
     binary = trusted_file(name)
+    binary_version = None
+    if _managed(name, binary):
+        binary_version = next((version for version in MANAGED_RELEASES
+                               if binary == (MANAGED_ROOT / version / "nfqws2").resolve()), None)
+        if binary_version is None:
+            raise ValueError("bundle_mismatch")
     prepared = [str(binary)]
     for arg in args[1:]:
         if arg.startswith("--lua-init=@"):
@@ -90,13 +102,16 @@ def prepare(args: list[str], runner: cmd.Runner) -> list[str]:
         source = Path(file)
         path = trusted_file(source)
         if prefix == "--lua-init=@" and _managed(source, path):
-            expected = LUA_HASHES.get(source.name)
-            if (not expected or path != (MANAGED_ROOT / VERSION / "lua" / source.name).resolve()
-                    or _digest(path) != expected):
+            versions = (binary_version,) if binary_version else MANAGED_RELEASES
+            expected = next((MANAGED_RELEASES[version][1].get(source.name)
+                             for version in versions
+                             if path == (MANAGED_ROOT / version / "lua" / source.name).resolve()),
+                            None)
+            if not expected or _digest(path) != expected:
                 raise ValueError("bundle_mismatch")
         prepared.append(prefix + str(path))
-    if _managed(name, binary):
-        _verify_managed_binary(binary, runner)
+    if binary_version is not None:
+        _verify_managed_binary(binary, binary_version, runner)
     return prepared
 
 

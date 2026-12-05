@@ -455,8 +455,8 @@ mode = "off" # selective — после подготовки и согласия
 # compare — разовое сравнение двух probe_urls на служебных входах; клиенты остаются на VPN
 domains = ["domain:youtube.com", "domain:googlevideo.com",
            "domain:youtubei.googleapis.com", "domain:youtube-nocookie.com"]
-binary = "/opt/xgw/zapret2/1.0.7/nfqws2"
-lua_dir = "/opt/xgw/zapret2/1.0.7/lua"
+binary = "/opt/xgw/zapret2/1.0.8/nfqws2"
+lua_dir = "/opt/xgw/zapret2/1.0.8/lua"
 strategy = "multisplit" # также multidisorder; результат зависит от провайдера
 # Локальные исключения обработки ALT9, хранятся отдельно от каталога Flowseal.
 # flowseal_exclude_domains = ["example.googlevideo.com"]
