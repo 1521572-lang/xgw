@@ -466,6 +466,13 @@ def test_request_overlap_uses_guaranteed_and_possible_brackets(timeout, counts):
     assert result["groups"]["unmeasured"]["page"]["attempted"] == 2
     assert result["groups"]["outside"]["cdn"]["attempted"] == 1
     assert result["intersecting_requests"] == 0
+    if timeout == "curl_exit_28_first_byte":
+        assert result["first_byte_timeout_attempts"] == [{
+            "target": "page", "attempt": 1, "start_ms": 2500, "end_ms": 3020,
+            "groups": ["unmeasured", "bounded_possible"],
+        }]
+    else:
+        assert "first_byte_timeout_attempts" not in result
 
 
 def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window():
@@ -533,6 +540,13 @@ def test_request_overlap_counts_both_boundary_types_but_only_one_attempt(timeout
     assert result["groups"]["overlap"]["cdn"] == expected
     for boundary in ("withdrawal", "restoration"):
         assert result["boundary_crossings"][boundary]["cdn"] == expected
+    if timeout == "curl_exit_28_first_byte":
+        assert result["first_byte_timeout_attempts"] == [{
+            "target": "cdn", "attempt": 1, "start_ms": 1000, "end_ms": 4000,
+            "groups": ["overlap", "withdrawal", "restoration"],
+        }]
+    else:
+        assert "first_byte_timeout_attempts" not in result
 
 
 @pytest.mark.parametrize("scenario", ["stable", "paired", "open_start", "late_log"])

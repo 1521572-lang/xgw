@@ -450,7 +450,8 @@ def request_overlap(series, exposure):
         } for group in ("inside", "overlap", "outside", "unmeasured", *boundaries, *bounded_labels)
     }
     crossing_requests = 0
-    for target, _, start, end, outcome in attempts:
+    first_byte_attempts = []
+    for target, attempt, start, end, outcome in attempts:
         group = "outside"
         if start == end:
             group = "unmeasured"
@@ -473,12 +474,18 @@ def request_overlap(series, exposure):
                 labels.append("bounded_overlap")
             elif any(start < right and left < end for left, right in possible):
                 labels.append("bounded_possible")
+        first_byte_timeout = outcome == "curl_exit_28_first_byte"
+        if first_byte_timeout:
+            first_byte_attempts.append({
+                "target": target, "attempt": attempt, "start_ms": start, "end_ms": end,
+                "groups": labels,
+            })
         for label in labels:
             counters = groups[label][target]
             counters["attempted"] += 1
             counters["succeeded"] += isinstance(outcome, (list, tuple))
             counters["tls_timeouts"] += outcome == "curl_exit_28_tls"
-            if outcome == "curl_exit_28_first_byte":
+            if first_byte_timeout:
                 counters["first_byte_timeouts"] = counters.get("first_byte_timeouts", 0) + 1
     intersections = sum(
         counters["attempted"] for group in ("inside", "overlap")
@@ -494,6 +501,7 @@ def request_overlap(series, exposure):
         "boundary_crossings": boundary_crossings,
         "groups": groups,
         **({"bounded_groups": bounded_groups} if bounded_groups else {}),
+        **({"first_byte_timeout_attempts": first_byte_attempts} if first_byte_attempts else {}),
     }
     if not intersections:
         result["overlap_reason"] = "no_intersecting_requests" if intervals else (
