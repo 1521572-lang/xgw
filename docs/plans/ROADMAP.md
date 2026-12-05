@@ -10,9 +10,11 @@ sing-box 1.14.7 принят на amd64. Подтверждены обе атт�
 
 Встроенный комплект zapret2 1.0.8 принят по совпадению 68 исходников с тегом, воспроизводимости двух сборок и совместимости явно заданных путей 1.0.7. Нативная приёмка прошла на amd64. [Отчёт zapret2](https://github.com/1521572-lang/xgw/blob/144d7ce48d05c0351e703a3700ae965a3b824c1a/docs/reports/2026-12-05T230700Z_a2-zapret2-1-0-8.md)
 
-DeepSeek Harness проверяет R-08 на кандидате `a319f30bc4c6c4fcb788fc8bad5b76b4c8c29bf6` на Ubuntu 24.04 LTS. Локально в WSL прошли 26 тестов читателя статуса, реле и CLI. Для автоматического запуска требуется регистрация рецептуры на ThinkCentre. [ТЗ R-08](../handoff/R08-PANEL-STATUS-RECOVERY-THINKCENTRE-2026-12-06.md)
+R‑08 принят на a319f30b. На ThinkCentre прошли все 26 контрактов читателя статуса. [Отчёт R‑08](../reports/2026-12-05T232500Z_r08-panel-status-recovery.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r33-standalone-contracts-20261205/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r33-standalone-contracts-20261205/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+**Точка продолжения на 6 декабря.** Кандидат 56ac9dce по R‑17/R‑18 ждёт приёмки. После его отчёта следующий отдельный пункт — AppAPI (R‑16). [ТЗ R‑17/R‑18](../handoff/R17-R18-HTTP-ACCESS-THINKCENTRE-2026-12-06.md)
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r17-r18-http-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r17-r18-http-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
