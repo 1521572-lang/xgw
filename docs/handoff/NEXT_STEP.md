@@ -1,6 +1,8 @@
-# Следующий шаг · A2 · Xray-core 26.11.9 для Linux
+# Следующий шаг · A2 · Xray-core 26.11.9 в Android
 
-DeepSeek Harness проверяет кандидат `d2ae40ee693a1675ce197a88b6965157c5a45d1f` на Ubuntu 24.04 LTS. В коде установлен базовый тег Linux Xray-core 26.11.9, сверены SHA-256 архивов amd64 и arm64, сохранены хэши прежнего выпуска. Прошли 259 целевых тестов в WSL, один штатный пропуск. Ручной прогон готов. Для автоматического запуска нужна регистрация рецептуры на ThinkCentre. [ТЗ A2](./A2-XRAY-LINUX-26-11-9-THINKCENTRE-2026-12-05.md)
+DeepSeek Harness проверяет Android-кандидат `eaf3ba658036213b61b8e0f0b1b290e75eb46bc3`. Локально собран debug APK, проверены два ABI, совпадение содержимого с архивами поставщика после обработки NDK, отказ при изменении архива по прежнему пути и успешная сборка после возврата байтов. В целевой проход входят совместимость release APK и одноразовые подписи. Для автозапуска нужна регистрация рецептуры на ThinkCentre. [ТЗ A2 Android](./A2-XRAY-ANDROID-26-11-9-THINKCENTRE-2026-12-06.md)
+
+- `p0-a2-xray-linux-26-11-9-2026-12-05-d2ae40ee`, `d2ae40ee693a1675ce197a88b6965157c5a45d1f` — принято на amd64. `PIN=PASS`, 260 контрактов после повтора с настоящим Xray, откат, штатная загрузка amd64 и 13 проверок локального API прошли. SHA-256 архива arm64 совпал. `ARM64_RUNTIME=NOT_RUN`. [Отчёт 212800Z](https://github.com/1521572-lang/xgw/blob/92b47b9a29e9cce987498bb7285f03af391fffa3/docs/reports/2026-12-05T212800Z_a2-xray-linux-26-11-9.md)
 
 - `p0-a2-a10-kernel-provenance-2026-12-05-6b174d9e`, база `6b174d9e79da64843f3180914551fecb3d33e959` — `PIN=PASS`, пакет загруженного ядра и происхождение подтверждены. `CVE_VENDOR_STATUS=FIXED` для `linux-hwe-7.0` в Ubuntu 24.04 LTS. Загружен `7.0.0-44-generic`, исходная версия `7.0.0-44.44~24.04.1` выше порога `7.0.0-43.43~24.04.1`. Livepatch не подключён. [Отчёт 210600Z](https://github.com/1521572-lang/xgw/blob/9fabc3fb85c6c0e105459698827fffe9e76c7472/docs/reports/2026-12-05T210600Z_a2-a10-kernel-provenance.md) · [Canonical](https://ubuntu.com/security/CVE-2026-98432)
 
