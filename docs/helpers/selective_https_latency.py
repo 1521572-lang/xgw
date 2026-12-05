@@ -396,6 +396,22 @@ def compare_outcome_windows(windows, *, unconfirmed_windows=()):
     return result
 
 
+def _latency_acceptance(comparison, off_path, selective_path):
+    """Combine client data with the recorded verdicts for the same window."""
+    client_blockers = []
+    if not comparison["client_latency_ready"]:
+        client_blockers.append("client_latency_not_ready")
+    if off_path != "CONFIRMED_NO_PATH":
+        client_blockers.append("off_path_unconfirmed")
+    profile_blockers = client_blockers.copy()
+    if selective_path != "PASS":
+        profile_blockers.append("selective_path_unconfirmed")
+    return {
+        label: {"result": "UNCOMPARABLE" if blockers else "OBSERVED", "blockers": blockers}
+        for label, blockers in (("client", client_blockers), ("profile", profile_blockers))
+    }
+
+
 def _window_paths(directory):
     return tuple(directory / name for name in (
         "off-before.json", "hostfakesplit_md5.json", "off-after.json",
@@ -428,6 +444,10 @@ def main():
                             help="compare seqovl (reference) and hostfakesplit_md5 (selected)")
     window = commands.add_parser("compare-window", help="compare the three series in a window")
     window.add_argument("directory", type=Path)
+    window.add_argument("--path-off", choices=("CONFIRMED_NO_PATH", "UNCONFIRMED"),
+                        help="recorded verdict for the two off controls in this window")
+    window.add_argument("--path-selective", choices=("PASS", "UNCONFIRMED"),
+                        help="recorded verdict for the active Selective path in this window")
     windows = commands.add_parser(
         "compare-outcome-windows", help="combine separate windows with confirmed paths",
     )
@@ -460,6 +480,10 @@ def main():
         elif args.action == "compare-window":
             reference, selected, after = _read_series(_window_paths(args.directory))
             result = compare(reference, selected, off_after=after)
+            if args.path_off is not None or args.path_selective is not None:
+                result["latency_acceptance"] = _latency_acceptance(
+                    result, args.path_off, args.path_selective,
+                )
         else:
             paths = (args.reference, args.selected, args.off_after)
             reference, selected, after = _read_series(paths)

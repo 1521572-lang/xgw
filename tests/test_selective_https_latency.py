@@ -320,6 +320,7 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     result = json.loads(capsys.readouterr().out)
     assert result["result"] == "COMPARABLE_CLIENT_TIMES"
     assert result["delta_ms"]["page"]["p50_ms"] == -10
+    assert "latency_acceptance" not in result
 
     selected = run(35)
     selected["samples"]["cdn"][0] = "curl_exit_28_tls"
@@ -337,6 +338,43 @@ def test_compare_window_uses_standard_files_and_reports_incomplete_input(
     (tmp_path / "off-after.json").unlink()
     assert latency.main() == 2
     assert json.loads(capsys.readouterr().out) == {"result": "MISSING_SERIES"}
+
+
+@pytest.mark.parametrize(("off", "active", "timeout", "client_blockers", "profile_blockers"), [
+    ("CONFIRMED_NO_PATH", "PASS", False, [], []),
+    ("CONFIRMED_NO_PATH", "UNCONFIRMED", False, [], ["selective_path_unconfirmed"]),
+    ("CONFIRMED_NO_PATH", "PASS", True, ["client_latency_not_ready"], ["client_latency_not_ready"]),
+    ("UNCONFIRMED", "PASS", False, ["off_path_unconfirmed"], ["off_path_unconfirmed"]),
+    ("CONFIRMED_NO_PATH", None, False, [], ["selective_path_unconfirmed"]),
+])
+def test_compare_window_reports_client_and_profile_latency_acceptance(
+    tmp_path, monkeypatch, capsys, off, active, timeout, client_blockers, profile_blockers,
+):
+    selected = run(35)
+    if timeout:
+        selected["samples"]["page"][0] = "curl_exit_28_tls"
+    for filename, values in (
+        ("off-before.json", run(40, count=10)),
+        ("hostfakesplit_md5.json", selected),
+        ("off-after.json", run(50, count=10)),
+    ):
+        (tmp_path / filename).write_text(json.dumps(values), encoding="utf-8")
+    argv = ["selective_https_latency", "compare-window", str(tmp_path), "--path-off", off]
+    if active is not None:
+        argv.extend(("--path-selective", active))
+    monkeypatch.setattr(sys, "argv", argv)
+    assert latency.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["latency_acceptance"] == {
+        "client": {
+            "result": "UNCOMPARABLE" if client_blockers else "OBSERVED",
+            "blockers": client_blockers,
+        },
+        "profile": {
+            "result": "UNCOMPARABLE" if profile_blockers else "OBSERVED",
+            "blockers": profile_blockers,
+        },
+    }
 
 
 def test_compare_outcome_windows_combines_attempts_and_keeps_target_checks(
