@@ -176,6 +176,7 @@ def series_exposure(changes, observations, series):
             boundaries[name].append(change["written_ms"] - left)
     intervals = []
     untimed_intervals = []
+    bounded_intervals = []
     bounded_min_ms = 0
     bounded_max_ms = 0
     unpaired = 0
@@ -210,8 +211,20 @@ def series_exposure(changes, observations, series):
                 untimed_intervals.append({"start_ms": beginning - left, "end_ms": ending - left})
             withdrawal_min, withdrawal_max = route_change_bounds(removal)
             restoration_min, restoration_max = route_change_bounds(restoration)
-            bounded_min_ms += max(0, min(right, restoration_min) - max(left, withdrawal_max))
-            bounded_max_ms += max(0, min(right, restoration_max) - max(left, withdrawal_min))
+            possible_start = max(left, withdrawal_min) - left
+            possible_end = min(right, restoration_max) - left
+            if possible_start < possible_end:
+                guaranteed_start = max(left, withdrawal_max) - left
+                guaranteed_end = min(right, restoration_min) - left
+                guaranteed_duration = max(0, guaranteed_end - guaranteed_start)
+                bounded_min_ms += guaranteed_duration
+                bounded_max_ms += possible_end - possible_start
+                bounded_intervals.append({
+                    "possible": [possible_start, possible_end],
+                    "guaranteed": (
+                        [guaranteed_start, guaranteed_end] if guaranteed_duration else None
+                    ),
+                })
     exact_ms = sum(row["end_ms"] - row["start_ms"] for row in intervals)
     return {
         "state": "observed",
@@ -220,7 +233,7 @@ def series_exposure(changes, observations, series):
         "attributed_intervals": intervals,
         **({"paired_absence_bounds_ms": {
             "min": exact_ms + bounded_min_ms, "max": exact_ms + bounded_max_ms,
-        }} if bounded_max_ms else {}),
+        }, "bounded_intervals": bounded_intervals} if bounded_intervals else {}),
         **({"untimed_intervals": untimed_intervals} if untimed_intervals else {}),
         "attributed_boundaries": boundaries,
         "unpaired_removals": unpaired,
@@ -413,17 +426,21 @@ def request_overlap(series, exposure):
 
     intervals = [(row["start_ms"], row["end_ms"]) for row in exposure["attributed_intervals"]]
     untimed = [(row["start_ms"], row["end_ms"]) for row in exposure.get("untimed_intervals", [])]
+    bounded = exposure.get("bounded_intervals", [])
+    guaranteed = [row["guaranteed"] for row in bounded if row["guaranteed"] is not None]
+    possible = [row["possible"] for row in bounded]
     boundaries = exposure.get("attributed_boundaries")
     if boundaries is None:
         boundaries = {
             "withdrawal": [left for left, _ in intervals],
             "restoration": [right for _, right in intervals],
         }
+    bounded_labels = ("bounded_inside", "bounded_overlap", "bounded_possible") if bounded else ()
     groups = {
         group: {
             target: {"attempted": 0, "succeeded": 0, "tls_timeouts": 0}
             for target in TARGETS
-        } for group in ("inside", "overlap", "outside", "unmeasured", *boundaries)
+        } for group in ("inside", "overlap", "outside", "unmeasured", *boundaries, *bounded_labels)
     }
     crossing_requests = 0
     for target, _, start, end, outcome in attempts:
@@ -441,7 +458,15 @@ def request_overlap(series, exposure):
             if any(start < edge < end for edge in edges)
         ]
         crossing_requests += bool(crossed)
-        for label in (group, *crossed):
+        labels = [group, *crossed]
+        if start < end:
+            if any(left <= start < end <= right for left, right in guaranteed):
+                labels.append("bounded_inside")
+            elif any(start < right and left < end for left, right in guaranteed):
+                labels.append("bounded_overlap")
+            elif any(start < right and left < end for left, right in possible):
+                labels.append("bounded_possible")
+        for label in labels:
             counters = groups[label][target]
             counters["attempted"] += 1
             counters["succeeded"] += isinstance(outcome, (list, tuple))
@@ -451,6 +476,7 @@ def request_overlap(series, exposure):
         for counters in groups[group].values()
     )
     boundary_crossings = {name: groups.pop(name) for name in boundaries}
+    bounded_groups = {name.removeprefix("bounded_"): groups.pop(name) for name in bounded_labels}
     result = {
         "state": "observed",
         "overlap_state": "observed" if intersections else "not_observed",
@@ -458,6 +484,7 @@ def request_overlap(series, exposure):
         "crossing_requests": crossing_requests,
         "boundary_crossings": boundary_crossings,
         "groups": groups,
+        **({"bounded_groups": bounded_groups} if bounded_groups else {}),
     }
     if not intersections:
         result["overlap_reason"] = "no_intersecting_requests" if intervals else (

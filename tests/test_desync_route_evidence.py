@@ -426,6 +426,41 @@ def test_selective_unpaired_withdrawal_before_start_extends_into_series():
     assert result["untimed_intervals"] == [{"start_ms": 0, "end_ms": 12000}]
 
 
+def test_request_overlap_uses_guaranteed_and_possible_brackets():
+    first = {"observed_unix": 100, "observed_mono_ns": 10**9, "client_rule": True}
+    last = first | {"observed_unix": 110, "observed_mono_ns": 11 * 10**9}
+    observations = [first, last, {"event": "end", "observed_unix": 111}]
+    changes = [
+        {"rule": "removed", "state": "attributed_late_log",
+         "previous_ms": 2000, "observed_ms": 4000},
+        {"rule": "restored", "state": "attributed_late_log",
+         "previous_ms": 7000, "observed_ms": 9000},
+    ]
+    series = {
+        "started_unix": 100,
+        "ended_unix": 110,
+        "samples": {"page": ["curl_exit_28_tls", [100, 100]], "cdn": [[100, 0], [100, 0]]},
+        "request_windows": [
+            {"target": "page", "attempt": 1, "start_ms": 2500, "end_ms": 3020},
+            {"target": "cdn", "attempt": 1, "start_ms": 3600, "end_ms": 4220},
+            {"target": "page", "attempt": 2, "start_ms": 5000, "end_ms": 5100},
+            {"target": "cdn", "attempt": 2, "start_ms": 9200, "end_ms": 9300},
+        ],
+    }
+
+    exposure = xray_config_writes.series_exposure(changes, observations, series)
+    assert exposure["bounded_intervals"] == [{"possible": [2000, 9000], "guaranteed": [4000, 7000]}]
+    assert exposure["paired_absence_bounds_ms"] == {"min": 3000, "max": 7000}
+    result = xray_config_writes.request_overlap(series, exposure)
+    bounded = result["bounded_groups"]
+    assert bounded["inside"]["page"] == {"attempted": 1, "succeeded": 1, "tls_timeouts": 0}
+    assert bounded["overlap"]["cdn"] == {"attempted": 1, "succeeded": 1, "tls_timeouts": 0}
+    assert bounded["possible"]["page"] == {"attempted": 1, "succeeded": 0, "tls_timeouts": 1}
+    assert result["groups"]["unmeasured"]["page"]["attempted"] == 2
+    assert result["groups"]["outside"]["cdn"]["attempted"] == 1
+    assert result["intersecting_requests"] == 0
+
+
 def test_request_overlap_counts_client_outcomes_and_requires_each_attempt_window():
     exposure = {
         "state": "observed", "attributed_intervals": [{"start_ms": 2000, "end_ms": 6000}],
