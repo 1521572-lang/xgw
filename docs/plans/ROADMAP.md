@@ -1,6 +1,6 @@
 # План доработки XGW
 
-На приёмку передан R‑33 на 6b174d9e. Общее дерево включает A1 и R‑04. В ТЗ есть проверки Standalone, Unix-сокета, прав доверенных файлов, Linux-архива и изолированного запуска Xray с исполняемой файловой системы. [ТЗ R‑33](../handoff/R33-STANDALONE-CONTRACTS-THINKCENTRE-2026-12-05.md) · [Отчёт A1](../reports/2026-12-05T202300Z_a1-release-runtime.md) · [Отчёт R‑04 R2](../reports/2026-12-05T203000Z_r04-shadow-isolation-r2.md)
+R-33 принят на `6b174d9e79da64843f3180914551fecb3d33e959`. Проверены восстановление Standalone, перезапуск Unix-сокета, реальные права файлов, Linux-архив и системная изоляция Xray. Следующий шаг A2/A10 — сопоставить пакет загруженного ядра Ubuntu и статус Canonical по CVE-2026-98432. [Отчёт R-33](https://github.com/1521572-lang/xgw/blob/9ac210ca4315688ce4896346fb7be73ab209c138/docs/reports/2026-12-05T204800Z_r33-standalone-contracts.md) · [ТЗ A2/A10](../handoff/A2-A10-KERNEL-PROVENANCE-THINKCENTRE-2026-12-05.md)
 
 [Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r33-standalone-contracts-20261205/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r33-standalone-contracts-20261205/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
