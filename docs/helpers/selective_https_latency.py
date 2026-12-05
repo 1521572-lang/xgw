@@ -163,7 +163,7 @@ def _time_delta(selected, reference):
 
 
 def _outcome_delta(selected, reference):
-    return {
+    delta = {
         "failure": round(100 * (
             selected["failed"] / selected["attempted"]
             - reference["failed"] / reference["attempted"]
@@ -173,6 +173,13 @@ def _outcome_delta(selected, reference):
             - reference["error_counts"]["curl_exit_28_tls"] / reference["attempted"]
         ), 3),
     }
+    active = selected["error_counts"].get("curl_exit_28_first_byte", 0)
+    control = reference["error_counts"].get("curl_exit_28_first_byte", 0)
+    if active or control:
+        delta["first_byte_timeout"] = round(
+            100 * (active / selected["attempted"] - control / reference["attempted"]), 3,
+        )
+    return delta
 
 
 def compare(reference, selected, *, off_after=None, profiles=False):
@@ -289,6 +296,7 @@ def _summarize_outcome_windows(windows):
         totals = {}
         for phase in ("off", "selective"):
             groups = [row["groups"][phase][target] for row in comparisons]
+            first_byte = sum(group["error_counts"]["curl_exit_28_first_byte"] for group in groups)
             totals[phase] = {
                 "attempted": sum(group["attempted"] for group in groups),
                 "failed": sum(group["failed"] for group in groups),
@@ -296,12 +304,13 @@ def _summarize_outcome_windows(windows):
                     "curl_exit_28_tls": sum(
                         group["error_counts"]["curl_exit_28_tls"] for group in groups
                     ),
+                    **({"curl_exit_28_first_byte": first_byte} if first_byte else {}),
                 },
             }
         pooled_delta = _outcome_delta(totals["selective"], totals["off"])
         observed_range = {}
         for metric in pooled_delta:
-            deltas = [row["delta_pp"][metric] for row in target_outcomes]
+            deltas = [row["delta_pp"].get(metric, 0) for row in target_outcomes]
             observed_range[metric] = {"min": min(deltas), "max": max(deltas)}
         combined[target] = {
             "result": "COMPARABLE_CLIENT_OUTCOMES",

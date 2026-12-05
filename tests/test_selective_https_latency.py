@@ -378,6 +378,32 @@ def test_compare_outcome_windows_reports_observed_delta_ranges():
     }
 
 
+def test_compare_outcome_windows_preserves_first_byte_timeout_delta_and_range():
+    windows = []
+    for index in range(2):
+        before, active, after = run(10, count=10), run(14), run(10, count=10)
+        if index == 1:
+            active["samples"]["page"][:3] = ["curl_exit_28_tls"] * 2 + ["curl_exit_28_first_byte"]
+        for leg, series in enumerate((before, active, after)):
+            started = 100 * index + 10 * leg
+            series.update(started_unix=started, ended_unix=started + 5)
+        windows.append((before, active, after))
+
+    result = latency.compare_outcome_windows(windows)
+
+    assert result["windows"][1]["page"]["delta_pp"] == {
+        "failure": 15, "tls_timeout": 10, "first_byte_timeout": 5,
+    }
+    by_control = result["windows"][1]["page"]["delta_by_control_pp"]
+    assert by_control["off_before"]["first_byte_timeout"] == 5
+    assert by_control["off_after"]["first_byte_timeout"] == 5
+    page = result["outcome_comparisons"]["page"]
+    assert page["delta_pp"] == {"failure": 7.5, "tls_timeout": 5, "first_byte_timeout": 2.5}
+    assert page["delta_pp_range"]["first_byte_timeout"] == {"min": 0, "max": 5}
+    assert page["groups"]["selective"]["error_counts"]["curl_exit_28_first_byte"] == 1
+    assert "first_byte_timeout" not in result["outcome_comparisons"]["cdn"]["delta_pp"]
+
+
 def test_compare_outcome_windows_keeps_unconfirmed_path_separate(tmp_path, monkeypatch, capsys):
     directories = []
     filenames = ("off-before.json", "hostfakesplit_md5.json", "off-after.json")
