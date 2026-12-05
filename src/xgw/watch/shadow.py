@@ -23,7 +23,8 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+import uuid
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,6 +35,7 @@ from .scan import ScanResult, scan_node
 
 START_WAIT = 5.0  # столько ждать, пока теневой Xray откроет порт
 STOP_WAIT = 3.0
+SYSTEMD_WAIT = START_WAIT + STOP_WAIT + 2.0
 SHADOW_USER = "xgw-shadow"
 
 
@@ -69,16 +71,93 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def _wait_port(port: int, deadline: float, proc: subprocess.Popen, *, cancel=None) -> None:
+def _wait_port(port: int, deadline: float, proc: subprocess.Popen | None, *, cancel=None) -> None:
     while time.monotonic() < deadline:
         if cancel is not None and cancel.is_set():
             raise fetch.Cancelled
-        if proc.poll() is not None:
+        if proc is not None and proc.poll() is not None:
             raise ShadowError(f"теневой Xray завершился с кодом {proc.returncode}")
         with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), 0.2):
             return
         time.sleep(0.05)
     raise ShadowError("теневой Xray не открыл порт")
+
+
+def _systemd(argv: list[str]) -> int:
+    try:
+        result = subprocess.run(
+            argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=SYSTEMD_WAIT, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ShadowError(f"не удалось выполнить {Path(argv[0]).name} для теневого Xray") from exc
+    return result.returncode
+
+
+@contextlib.contextmanager
+def _isolated_core(xray_bin: Path, config_path: Path) -> Iterator[None]:
+    # DynamicUser отделяет пробу и от демона, и от группы основного API Xray.
+    # На ядрах Ubuntu 24.04 для SO_MARK хватает CAP_NET_RAW.
+    unit = f"xgw-shadow-{uuid.uuid4().hex[:16]}.service"
+    started = False
+    try:
+        started = _systemd([
+            "/usr/bin/systemd-run", "--quiet", "--collect", f"--unit={unit}",
+            "--service-type=exec",
+            "--property=DynamicUser=yes",
+            "--property=NoNewPrivileges=yes",
+            "--property=ProtectSystem=strict",
+            "--property=ProtectHome=yes",
+            "--property=PrivateTmp=yes",
+            "--property=PrivateDevices=yes",
+            "--property=RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK",
+            "--property=CapabilityBoundingSet=CAP_NET_RAW",
+            "--property=AmbientCapabilities=CAP_NET_RAW",
+            f"--property=TimeoutStartSec={START_WAIT}s",
+            f"--property=TimeoutStopSec={STOP_WAIT}s",
+            "--property=RuntimeMaxSec=45s",
+            "--property=StandardOutput=null",
+            "--property=StandardError=null",
+            f"--property=LoadCredential=config.json:{config_path.resolve()}",
+            "--", str(xray_bin.resolve()), "run", "-c", "${CREDENTIALS_DIRECTORY}/config.json",
+        ]) == 0
+        if not started:
+            raise ShadowError("изолированный теневой Xray не запущен")
+        yield None
+    finally:
+        # При сбое запуска unit может успеть зарегистрироваться. RuntimeMaxSec
+        # ограничивает его жизнь при сбое связи с PID 1.
+        try:
+            stopped = _systemd(["/usr/bin/systemctl", "--no-ask-password", "stop", unit])
+        except ShadowError:
+            if started:
+                raise
+        else:
+            if started and stopped not in (0, 5):  # 5: transient unit уже выгружен
+                raise ShadowError("не удалось остановить изолированный теневой Xray")
+
+
+@contextlib.contextmanager
+def _direct_core(
+    xray_bin: Path, path: Path, spawn: Callable[..., subprocess.Popen],
+) -> Iterator[subprocess.Popen]:
+    try:
+        proc = spawn(
+            [str(xray_bin), "run", "-c", str(path)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        raise ShadowError(f"теневой Xray не запущен: {exc}") from exc
+    try:
+        yield proc
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+        try:
+            proc.wait(timeout=STOP_WAIT)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=STOP_WAIT)
 
 
 def probe(
@@ -88,6 +167,8 @@ def probe(
 ) -> ScanResult:
     """Скан сервера на базовом профиле отдельным процессом Xray. outbound — уже из
     outbound_for. ShadowError — процесс не запустился."""
+    if cancel is not None and cancel.is_set():
+        return ScanResult("shadow", "CANCELLED", 0, 0.0, kind="cancelled")
     port = _free_port()
     password = secrets.token_urlsafe(16)
     config = {
@@ -103,23 +184,14 @@ def probe(
         path = Path(directory) / "config.json"
         path.write_text(json.dumps(config), encoding="utf-8")
         path.chmod(0o600)
+        core = (_isolated_core(xray_bin, path) if os.geteuid() == 0
+                else _direct_core(xray_bin, path, spawn))
         try:
-            proc = spawn(
-                [str(xray_bin), "run", "-c", str(path)],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-        except OSError as exc:
-            raise ShadowError(f"теневой Xray не запущен: {exc}") from exc
-        try:
-            _wait_port(port, time.monotonic() + START_WAIT, proc)
-            return scan_node(
-                _Probe(tag="shadow", probe_port=port), cfg,  # type: ignore[arg-type]
-                probe_pass=password, probe_user=SHADOW_USER, url=url, cancel=cancel,
-            )
-        finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=STOP_WAIT)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait(timeout=STOP_WAIT)
+            with core as proc:
+                _wait_port(port, time.monotonic() + START_WAIT, proc, cancel=cancel)
+                return scan_node(
+                    _Probe(tag="shadow", probe_port=port), cfg,  # type: ignore[arg-type]
+                    probe_pass=password, probe_user=SHADOW_USER, url=url, cancel=cancel,
+                )
+        except fetch.Cancelled:
+            return ScanResult("shadow", "CANCELLED", 0, 0.0, kind="cancelled")
