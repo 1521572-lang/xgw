@@ -365,6 +365,32 @@ def test_selective_attributed_absence_counts_only_paired_writes_inside_series():
     }
 
 
+def test_selective_paired_absence_bounds_use_exact_withdrawal_and_read_brackets():
+    first = {"observed_unix": 100, "observed_mono_ns": 10**9, "client_rule": True}
+    last = first | {"observed_unix": 375, "observed_mono_ns": 276 * 10**9}
+    observations = [first, last, {"event": "end", "observed_unix": 376}]
+    series = {"started_unix": 100, "ended_unix": 373.175}
+    changes = [
+        {"rule": "removed", "state": "attributed", "written_ms": 1000},
+        {"rule": "restored", "state": "attributed", "written_ms": 1500},
+        {"rule": "removed", "state": "attributed", "written_ms": 121602, "previous_ms": 120594},
+        {"rule": "restored", "state": "attributed_late_log", "previous_ms": 123247,
+         "observed_ms": 127095},
+        {"rule": "removed", "state": "attributed", "written_ms": 157604, "previous_ms": 155681},
+        {"rule": "restored", "state": "attributed_late_log", "previous_ms": 161181,
+         "observed_ms": 166319},
+    ]
+
+    result = xray_config_writes.series_exposure(changes, observations, series)
+
+    assert result["attributed_absence_ms"] == 500
+    assert result["paired_absence_bounds_ms"] == {"min": 5722, "max": 14708}
+    assert result["untimed_intervals"] == [
+        {"start_ms": 120594, "end_ms": 127095}, {"start_ms": 155681, "end_ms": 166319},
+    ]
+    assert result["unpaired_removals"] == 0
+
+
 def test_selective_unpaired_withdrawals_outside_series_keep_measured_exposure():
     first = {"observed_unix": 100, "observed_mono_ns": 10**9, "client_rule": True}
     last = first | {"observed_unix": 120, "observed_mono_ns": 21 * 10**9}

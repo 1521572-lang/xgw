@@ -176,6 +176,8 @@ def series_exposure(changes, observations, series):
             boundaries[name].append(change["written_ms"] - left)
     intervals = []
     untimed_intervals = []
+    bounded_min_ms = 0
+    bounded_max_ms = 0
     unpaired = 0
     unpaired_outside = 0
     for removal, following in pairwise([*changes, None]):
@@ -206,11 +208,19 @@ def series_exposure(changes, observations, series):
             ending = min(right, restoration["observed_ms"])
             if beginning < ending:
                 untimed_intervals.append({"start_ms": beginning - left, "end_ms": ending - left})
+            withdrawal_min, withdrawal_max = route_change_bounds(removal)
+            restoration_min, restoration_max = route_change_bounds(restoration)
+            bounded_min_ms += max(0, min(right, restoration_min) - max(left, withdrawal_max))
+            bounded_max_ms += max(0, min(right, restoration_max) - max(left, withdrawal_min))
+    exact_ms = sum(row["end_ms"] - row["start_ms"] for row in intervals)
     return {
         "state": "observed",
         "series_ms": right - left,
-        "attributed_absence_ms": sum(row["end_ms"] - row["start_ms"] for row in intervals),
+        "attributed_absence_ms": exact_ms,
         "attributed_intervals": intervals,
+        **({"paired_absence_bounds_ms": {
+            "min": exact_ms + bounded_min_ms, "max": exact_ms + bounded_max_ms,
+        }} if bounded_max_ms else {}),
         **({"untimed_intervals": untimed_intervals} if untimed_intervals else {}),
         "attributed_boundaries": boundaries,
         "unpaired_removals": unpaired,
