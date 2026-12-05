@@ -369,6 +369,19 @@ def _summarize_outcome_windows(windows):
                    else "COMPARABLE_CLIENT_OUTCOMES"),
         "windows": window_outcomes,
         "outcome_comparisons": combined,
+        "latency_readiness": {
+            "windows": [
+                {field: row[field] for field in (
+                    "client_latency_ready", "client_latency_ready_by_target",
+                )}
+                for row in comparisons
+            ],
+            "ready_windows": sum(row["client_latency_ready"] for row in comparisons),
+            "ready_windows_by_target": {
+                target: sum(row["client_latency_ready_by_target"][target] for row in comparisons)
+                for target in TARGETS
+            },
+        },
     }
 
 
@@ -391,6 +404,7 @@ def compare_outcome_windows(windows, *, unconfirmed_windows=()):
     if unconfirmed_windows:
         unconfirmed = _summarize_outcome_windows(unconfirmed_windows)
         result["unconfirmed_windows"] = unconfirmed["windows"]
+        result["unconfirmed_latency_readiness"] = unconfirmed["latency_readiness"]
         if len(unconfirmed_windows) > 1:
             result["unconfirmed_summary"] = unconfirmed["outcome_comparisons"]
     return result

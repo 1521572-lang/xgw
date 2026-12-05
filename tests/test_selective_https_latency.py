@@ -426,6 +426,20 @@ def test_compare_outcome_windows_combines_attempts_and_keeps_target_checks(
     cdn = result["outcome_comparisons"]["cdn"]
     assert cdn["delta_pp"] == {"failure": 2.5, "tls_timeout": 2.5}
     assert [row["page"]["delta_pp"]["failure"] for row in result["windows"]] == [10, 5]
+    assert result["latency_readiness"] == {
+        "windows": [
+            {
+                "client_latency_ready": False,
+                "client_latency_ready_by_target": {"page": False, "cdn": False},
+            },
+            {
+                "client_latency_ready": False,
+                "client_latency_ready_by_target": {"page": False, "cdn": True},
+            },
+        ],
+        "ready_windows": 0,
+        "ready_windows_by_target": {"page": 0, "cdn": 1},
+    }
     assert "192.0.2" not in json.dumps(result)
 
     for file in windows[1].glob("*.json"):
@@ -542,6 +556,11 @@ def test_compare_outcome_windows_keeps_unconfirmed_path_separate(tmp_path, monke
     assert cdn_summary["delta_pp"] == {"failure": 2.5, "tls_timeout": 2.5}
     assert cdn_summary["delta_pp_range"]["tls_timeout"] == {"min": 0, "max": 5}
     assert len(result["unconfirmed_windows"]) == 2
+    assert result["latency_readiness"]["ready_windows"] == 2
+    assert result["latency_readiness"]["ready_windows_by_target"] == {"page": 2, "cdn": 2}
+    unconfirmed_readiness = result["unconfirmed_latency_readiness"]
+    assert unconfirmed_readiness["ready_windows"] == 0
+    assert unconfirmed_readiness["ready_windows_by_target"] == {"page": 0, "cdn": 1}
 
     monkeypatch.setattr(sys, "argv", [*argv, "--unconfirmed-window", directories[0]])
     assert latency.main() == 2
