@@ -1,6 +1,8 @@
-# Следующий шаг · P2 · базовый замер опроса Xray
+# Следующий шаг · P2 · опрос старых версий Xray
 
-Текущий шаг P2 — базовый замер опроса Xray на `d63d05a1323dca2fa4818f8f42e223794465ce41`. Flash трижды повторяет шесть сценариев и фиксирует обращения к метрикам, запуски API и решения watchdog. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5d9aacf46dc4797de5940a8a81643762eafeffa1/docs/handoff/P2-XRAY-POLL-BASELINE-THINKCENTRE-2026-12-06.md)
+Кандидат `469beb6282ccee24f41e36d168ea3f4cff930b1a` запоминает отказ флага JSON для конкретного файла Xray и сохраняет оба чтения состояния балансировщика. ThinkCentre проверяет снижение с четырёх до трёх запусков API при поздней пробе. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/74c4610f2396a086f19ec093b2565205d045a0c0/docs/handoff/P2-XRAY-POLL-LEGACY-CLI-THINKCENTRE-2026-12-06.md)
+
+Базовый замер принят на `d63d05a1`. Три прогона по шесть сценариев совпали, 30 регрессионных тестов прошли без пропусков. Поздняя проба на прежнем CLI запускает четыре процесса API. [Отчёт по базовому замеру](https://github.com/1521572-lang/xgw/blob/fa7bc131aa1846c2b52fa0497018239960042805/docs/reports/2026-12-06T1758Z_p2-xray-poll-baseline.md)
 
 ThinkCentre принял адрес чтения метрик R-20 на `8d0b36ec8675b675255b8d86ef7e22dd640fe1ae`. Прошли 25 контрактных и 472 регрессионных теста без пропусков. Клиент XGW читает заданный loopback-адрес. На ответ с редиректом приходится один запрос. [Отчёт по адресу чтения](https://github.com/1521572-lang/xgw/blob/ba6f778ae8bf76fbc9db400ea25741ad1def389a/docs/reports/2026-12-06T1745Z_r20-metrics-local.md)
 
