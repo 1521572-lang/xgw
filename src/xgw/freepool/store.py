@@ -24,7 +24,7 @@ import shutil
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from ..paths import Paths, atomic_write_json, file_lock
+from ..paths import Paths, atomic_write_bytes, atomic_write_json, atomic_write_text, file_lock
 from .models import Backend, ProviderResult, Status, Variant
 from .providers import MAX_LIST_VARIANTS, MAX_ROWS, PROVIDERS
 
@@ -65,16 +65,28 @@ def _snapshot_sha256(snapshot: dict) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _read_snapshot(path: Path) -> dict:
-    snapshot = _read(path, strict=True)
+def _decode_snapshot(text: str) -> dict:
+    snapshot = json.loads(text)
+    if not isinstance(snapshot, dict):
+        raise ValueError("файл кеша пула должен содержать JSON-объект")
     if SNAPSHOT_SHA256 in snapshot and snapshot[SNAPSHOT_SHA256] != _snapshot_sha256(snapshot):
         raise ValueError("контрольная сумма снимка FreePool не совпала")
     return snapshot
 
 
+def _read_snapshot(path: Path) -> dict:
+    try:
+        return _decode_snapshot(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
 def _write_snapshot(path: Path, snapshot: dict) -> None:
-    stamped = {**snapshot, SNAPSHOT_SHA256: _snapshot_sha256(snapshot)}
-    atomic_write_json(path, stamped, mode=0o600)
+    # Существующий SHA уже проверен при чтении. last_attempt в него не входит.
+    if SNAPSHOT_SHA256 not in snapshot:
+        snapshot = {**snapshot, SNAPSHOT_SHA256: _snapshot_sha256(snapshot)}
+    payload = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+    atomic_write_text(path, payload + "\n", mode=0o600)
 
 
 def variant_to_dict(variant: Variant) -> dict:
@@ -207,6 +219,10 @@ class PoolStore:
         """Принять итог опроса: SUCCESS/PARTIAL — новый снимок (прежние — со сдвигом номеров),
         иначе — только отметка об ошибке рядом с прежним. True — снимок заменён."""
         self._ensure()
+        with file_lock(self.dir / "catalog.lock", mode=0o600):
+            return self._commit(result, next_refresh_at, failures)
+
+    def _commit(self, result: ProviderResult, next_refresh_at: float | None, failures: int) -> bool:
         status = {
             "status": str(result.status), "retrieved_at": result.retrieved_at,
             "detail": result.detail[:300], "rejected": result.rejected,
@@ -215,17 +231,25 @@ class PoolStore:
         if next_refresh_at is not None:
             status.update(next_refresh_at=next_refresh_at, failures=failures)
         current = self.snapshot_path(result.provider)
+        accepted = result.status in ACCEPTED
+        encoded = b""
         damaged = False
         try:
-            previous = _read_snapshot(current)
+            if accepted:
+                encoded = current.read_bytes()
+                previous = _decode_snapshot(encoded.decode("utf-8"))
+            else:
+                previous = _read_snapshot(current)
+        except FileNotFoundError:
+            previous = {}
         except ValueError:
             previous = {}
             damaged = True
         when = _timestamp(result.retrieved_at)
         latest = catalog_retrieved_at(previous)
-        if result.status in ACCEPTED and when is not None and latest is not None and when < latest:
+        if accepted and when is not None and latest is not None and when < latest:
             return False
-        if result.status not in ACCEPTED:
+        if not accepted:
             if not damaged:
                 if previous.get("variants") is None:
                     previous = {"variants": []}
@@ -248,7 +272,11 @@ class PoolStore:
                 older = self.snapshot_path(result.provider, generation - 1)
                 if older.exists():
                     older.replace(self.snapshot_path(result.provider, generation))
-            _write_snapshot(self.snapshot_path(result.provider, 1), previous)
+            archive = self.snapshot_path(result.provider, 1)
+            if SNAPSHOT_SHA256 in previous:
+                atomic_write_bytes(archive, encoded, mode=0o600)
+            else:
+                _write_snapshot(archive, previous)
         _write_snapshot(current, snapshot)
         return True
 

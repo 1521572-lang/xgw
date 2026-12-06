@@ -1,12 +1,15 @@
 """Контракт чтения каталогов FreePool для R50."""
 
 import json
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pytest
 
 from xgw import actions, cli, fetch
+from xgw import paths as path_module
 from xgw.config import Config
 from xgw.freepool import pool, providers, traffic
 from xgw.freepool import store as storage
@@ -227,7 +230,7 @@ def test_failed_catalog_write_keeps_current_snapshot(tmp_path, monkeypatch):
     assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=100))
     current = store.snapshot_path("vpnbook")
     original = current.read_bytes()
-    write = storage.atomic_write_json
+    write = storage.atomic_write_text
 
     def fail_current(path, payload, **kwargs):
         if path == current:
@@ -235,7 +238,7 @@ def test_failed_catalog_write_keeps_current_snapshot(tmp_path, monkeypatch):
             raise OSError("fixture write failure")
         write(path, payload, **kwargs)
 
-    monkeypatch.setattr(storage, "atomic_write_json", fail_current)
+    monkeypatch.setattr(storage, "atomic_write_text", fail_current)
     with pytest.raises(OSError, match="fixture write failure"):
         store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=200))
     assert current.read_bytes() == original
@@ -256,6 +259,81 @@ def test_snapshot_checksum_covers_payload_and_three_archives(tmp_path):
     assert store.snapshot("vpnbook")[SNAPSHOT_SHA256] == previous[SNAPSHOT_SHA256]
     assert store.snapshot("vpnbook")["retrieved_at"] == 500
     assert store.snapshot("vpnbook", 1) == snapshots[1]
+
+
+def test_catalog_writes_compact_json_and_rotates_verified_bytes(tmp_path, monkeypatch):
+    store = PoolStore(Paths(tmp_path), strict_reads=True)
+    variant = Variant(
+        "vpnbook", Backend.SSTP, "sstp", "vpn.example", "", 443, "tcp", "Сервер", "DE",
+    )
+    current = store.snapshot_path("vpnbook")
+    assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, [variant], 100))
+    assert current.stat().st_mode & 0o777 == 0o600
+    assert len(current.read_bytes().splitlines()) == 1
+    previous = store.snapshot("vpnbook")
+    stamp = previous[SNAPSHOT_SHA256]
+    checksum = storage._snapshot_sha256
+    called = []
+
+    def count(snapshot):
+        called.append(snapshot["retrieved_at"])
+        return checksum(snapshot)
+
+    monkeypatch.setattr(storage, "_snapshot_sha256", count)
+    assert not store.commit(ProviderResult("vpnbook", Status.RATE_LIMITED, retrieved_at=110))
+    assert called == [100]
+    failed = json.loads(current.read_bytes())
+    assert failed[SNAPSHOT_SHA256] == stamp and failed["retrieved_at"] == 100
+    assert failed["last_attempt"]["status"] == "RATE_LIMITED"
+    # Even a predecessor written by an older, indented serializer is copied once verified.
+    archived_bytes = json.dumps(failed, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
+    current.write_bytes(archived_bytes)
+    called.clear()
+    assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, [variant], 120))
+    assert called == [100, 120]
+    archive = store.snapshot_path("vpnbook", 1)
+    assert archive.read_bytes() == archived_bytes
+    assert archive.stat().st_mode & 0o777 == 0o600
+    assert store.variants("vpnbook") == [variant]
+
+
+def test_concurrent_catalog_commit_rejects_an_older_poll_after_the_writer(tmp_path, monkeypatch):
+    store = PoolStore(Paths(tmp_path))
+    assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=100))
+    current = store.snapshot_path("vpnbook")
+    writing, waiting, release = threading.Event(), threading.Event(), threading.Event()
+    write = storage.atomic_write_text
+    try_lock = path_module._try_lock
+
+    def wait_before_publish(path, payload, **kwargs):
+        if path == current and json.loads(payload)["retrieved_at"] == 300:
+            writing.set()
+            assert release.wait(5)
+        write(path, payload, **kwargs)
+
+    def watch_attempt(handle):
+        try:
+            try_lock(handle)
+        except BlockingIOError:
+            waiting.set()
+            raise
+
+    monkeypatch.setattr(storage, "atomic_write_text", wait_before_publish)
+    monkeypatch.setattr(path_module, "_try_lock", watch_attempt)
+    newer = ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=300)
+    older = ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=200)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(store.commit, newer)
+        try:
+            assert writing.wait(5)
+            second = pool.submit(store.commit, older)
+            assert waiting.wait(5)
+        finally:
+            release.set()
+        assert first.result(timeout=5) and not second.result(timeout=5)
+    assert store.snapshot("vpnbook")["retrieved_at"] == 300
+    assert store.snapshot("vpnbook", 1)["retrieved_at"] == 100
+    assert store.snapshot("vpnbook", 2) == {}
 
 
 def test_legacy_snapshot_rotates_with_a_digest(tmp_path):
