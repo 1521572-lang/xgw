@@ -1,6 +1,8 @@
-# Следующий шаг · R‑30/R‑31 · первый вход и режим шлюза
+# Следующий шаг · R‑10/R‑11 · запросы watchdog и ответы DNS
 
-Тестовая модель на ThinkCentre принимает bd9d664e85e6cca9d854a1a0920bea2ea2fc6b0c. Проверить административный вход без подписок, подтверждение Standalone и возврата к VPN, отображение состояния в главной панели, странице LAN и Qt. [ТЗ R‑30/R‑31](https://github.com/1521572-lang/xgw/blob/23e7d146a89e27c19c2a264f9a45f15b67cd93a4/docs/handoff/R30-R31-GATEWAY-MODE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Тестовая модель на ThinkCentre принимает e2b1f93d051e16af107e9dc160680c87f05606c3. Сравнить с родителем ручные запросы при смене демона, запоздалые ответы DNS и фоновую сборку после сброса карантина. [ТЗ R‑10/R‑11](https://github.com/1521572-lang/xgw/blob/a101cbafd44bb8500294dd8203d937ed42dea60b/docs/handoff/R10-R11-WATCHDOG-DNS-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+R‑30/R‑31 приняты на bd9d664e в изоляции. Прошли 392 проверки панели и демона, 12 веб-проверок и 44 Qt-проверки. Подтверждены первый вход без подписок, предупреждения и индикация Standalone и возврата к VPN. Проверка рабочего маршрута и инсталляция относятся к отдельной фазе. [Отчёт R‑30/R‑31](https://github.com/1521572-lang/xgw/blob/5968376c5230e85f2c1bc3d68c6d272ff9a8edcb/docs/reports/2026-12-06T015200Z_r30-r31-gateway-mode.md)
 
 R‑02 принят на ec814adc в ветке приёмки. Прошли 34 контракта, сборка, аттестация, онлайн-проверка и проверка по локальному бандлу. Подмена архива, SHA, ref и издателя отклонена. Автономный netns остался NOT_RUN. Релизный тег относится к выпуску. [Отчёт R‑02](https://github.com/1521572-lang/xgw/blob/b52b1c97029a0c5a9455981ceb76b87b09c0f70c/docs/reports/2026-12-06T012800Z_r02-release-provenance.md) · [GitHub Actions](https://github.com/1521572-lang/xgw/actions/runs/47592908199)
 
