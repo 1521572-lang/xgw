@@ -54,11 +54,13 @@ M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль
 
 Восстановление DNS при сборке принято на `29af7b8b`. Прошли 182 теста без пропусков. Подтверждены резервный DoH/DoT через Xray, публичные IP из применённой конфигурации и сохранение карантина при прямом NXDOMAIN. [Отчёт по восстановлению DNS при сборке](https://github.com/1521572-lang/xgw/blob/ec4ea8348102798a7f1a3eee4467b5f0f669c2d3/docs/reports/2026-12-06T1038Z_wave-m4b-vpn-server-dns.md)
 
-ThinkCentre проверяет фоновое освежение DNS-адресов VPN на `f3e5f0cb5580759ac9b245a61a28b2b87f2e3054`. [ТЗ для Flash](https://github.com/1521572-lang/xgw/blob/c615a7c2330a6101f2938479089f327236938f98/docs/handoff/M4B-VPN-SERVER-DNS-REFRESH-THINKCENTRE-2026-12-06.md)
+На `f3e5f0cb` прошли 292 DNS-контракта. В наборе демона было 22 отказа. Из них 21 воспроизвёлся на `29af7b8b`, один вызван присваиванием `probe_enabled` в новом тесте. Сквозная проверка ожидает VM. [Отчёт первого прогона](https://github.com/1521572-lang/xgw/blob/191b244407fffdc92515dca086840324060ce005/docs/reports/2026-12-06T1106Z_wave-m4b-vpn-server-dns-refresh.md)
 
-Сверить опрос только применённых публичных доменов через авторизованный вход живого VPN-выхода, ротацию, отбрасывание устаревших ответов и кэш сроком до 24 ч. Сквозной холодный и тёплый старт проверяются в отдельной VM.
+ThinkCentre повторяет проверку фонового DNS на `dff767fb7266e27b0d8b4d03b354ba7c7b45cdb0`. [ТЗ R2 для Flash](https://github.com/1521572-lang/xgw/blob/26d8f8592b019bee40f29702559fa2832afe2303/docs/handoff/M4B-VPN-SERVER-DNS-REFRESH-R2-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-refresh-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-refresh-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+В R2 исправлен тест selective и изолирован доступ к системному HTTP-входу Xray из тестов. Сверить целевые контракты и повторить оба набора регрессии. Сквозной холодный и тёплый старт проверяются в отдельной VM.
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-refresh-r2-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-refresh-r2-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
