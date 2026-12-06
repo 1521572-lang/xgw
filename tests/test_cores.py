@@ -6,6 +6,7 @@ import errno
 import http.server
 import json
 import os
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -17,6 +18,8 @@ from test_panel import Rig
 
 from xgw import cli, config, cores, daemon, diag, install
 from xgw.fetch import FetchError, FetchResult
+from xgw.generator import singbox as singbox_generator
+from xgw.generator import validate as xray_validate
 from xgw.net.cmd import CommandError
 from xgw.paths import Paths, atomic_write_json
 from xgw.sbcore import binary as sbbinary
@@ -521,6 +524,85 @@ def test_boot_recovery_does_not_wait_while_configuration_starts_a_core(gw):
     assert gw.state()["job"]["state"] == "failed"
     assert cores.pending_updates(gw.paths) == ("xray",)
     assert gw.xray.restarts == 0
+
+
+@pytest.mark.skipif(not os.environ.get("XGW_R05_HOST_NETNS"),
+                    reason="requires the isolated systemd recovery acceptance")
+@pytest.mark.parametrize("core", cores.CORES)
+@pytest.mark.parametrize("phase", ["activating", "verified"])
+def test_boot_recovery_with_restricted_systemd_unit(tmp_path, monkeypatch, core, phase):
+    status_text = Path("/proc/self/status").read_text(encoding="ascii")
+    fields = dict(line.split(":", 1) for line in status_text.splitlines())
+    assert fields["Umask"].strip() == "0077"
+    assert fields["NoNewPrivs"].strip() == "1"
+    for field in ("CapEff", "CapPrm", "CapBnd"):
+        assert int(fields[field], 16) == 1 << 12  # CAP_NET_ADMIN
+    assert Path("/proc/self/ns/net").stat().st_ino != int(os.environ["XGW_R05_HOST_NETNS"])
+
+    paths = _paths(tmp_path / "gateway")
+    monkeypatch.setenv("XGW_ROOT", str(paths.root))
+    job = cores.Job(config.Config(), paths)
+    adapter = job.cores[core]
+    monkeypatch.setattr(adapter, "restart", lambda: pytest.fail("boot recovery restarted a core"))
+    name = cores.core_bin(paths, core).name
+    source_var = "XGW_R05_XRAY_BIN" if core == "xray" else "XGW_R05_SINGBOX_BIN"
+    source = Path(os.environ[source_var])
+    real_version = adapter.version(source)
+    assert real_version is not None
+    real = cores.version_text(real_version)
+    fixture = "99.0.0"
+    assert real != fixture
+    old, new = (real, fixture) if phase == "activating" else (fixture, real)
+    target = cores.core_dir(paths, core)
+    staging = target.with_name(target.name + ".new")
+    target.mkdir(parents=True)
+    staging.mkdir()
+    real_dir, fixture_dir = (staging, target) if phase == "activating" else (target, staging)
+    shutil.copyfile(source, real_dir / name)
+    (real_dir / name).chmod(0o755)
+    fixture_label = "Xray" if core == "xray" else "sing-box version"
+    test_bin = fixture_dir / name
+    test_bin.write_text(f"#!/bin/sh\nprintf '%s\\n' '{fixture_label} {fixture}'\n",
+                        encoding="ascii")
+    test_bin.chmod(0o755)
+
+    if core == "xray":
+        applied = {
+            "inbounds": [{"tag": "tun-in", "protocol": "tun",
+                          "settings": {"name": "xgw-r05-tun", "mtu": 1500}}],
+            "outbounds": [{"tag": "direct", "protocol": "freedom"}],
+        }
+        config_path, validator = paths.xray_config_file, xray_validate
+    else:
+        applied = {"outbounds": [{"type": "direct", "tag": "direct"}]}
+        config_path, validator = paths.singbox_config_file, singbox_generator
+    atomic_write_json(config_path, applied, mode=0o640)
+    before = config_path.read_bytes()
+    real_inode = real_dir.stat().st_ino
+    pending = cores._pending_update(paths, core)
+    atomic_write_json(pending, {
+        "phase": phase, "from": old, "to": new, "old_inode": staging.stat().st_ino,
+        "new_inode": target.stat().st_ino, "watch": False,
+    }, mode=0o600)
+    check = validator.validate_config
+    verdicts = []
+
+    def observe_validation(*args, **kwargs):
+        result = check(*args, **kwargs)
+        verdicts.append(result[0])
+        return result
+
+    monkeypatch.setattr(validator, "validate_config", observe_validation)
+    assert job.recover(core, before_start=True) == 0
+    assert verdicts == [True]
+    assert target.stat().st_ino == real_inode
+    assert not pending.exists() and not staging.exists()
+    assert config_path.read_bytes() == before
+    state = cores.load_state(paths)
+    assert state["job"]["state"] == "ok" and state[core]["accepted"] == real
+    assert any(event.startswith("cores: ") for event in _events(paths))
+    if phase == "verified":
+        assert adapter.version(cores.prev_dir(paths, core) / name) == cores.parse(old)
 
 
 @pytest.mark.parametrize("previous_published", [False, True])

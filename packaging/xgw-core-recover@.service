@@ -14,3 +14,8 @@ ProtectSystem=strict
 ReadWritePaths=/opt/xgw /var/lib/xgw -/run/xgw
 PrivateTmp=true
 NoNewPrivileges=true
+UMask=0077
+# Проверка прежней конфигурации Xray может создать временный TUN.
+# CAP_NET_ADMIN нужен только в сетевом пространстве загрузочного юнита.
+CapabilityBoundingSet=CAP_NET_ADMIN
+PrivateNetwork=true

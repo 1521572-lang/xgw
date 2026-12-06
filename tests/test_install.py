@@ -1544,6 +1544,11 @@ def test_boot_recovery_unit_orders_each_core_and_is_not_enabled(box):
     template = (units / "xgw-core-recover@.service").read_text(encoding="utf-8")
     assert "RemainAfterExit=yes" in template
     assert "ExecStart=/usr/local/bin/xgw cores recover %i --before-start" in template
+    settings = template.splitlines()
+    assert [line for line in settings if line.startswith("CapabilityBoundingSet=")] == [
+        "CapabilityBoundingSet=CAP_NET_ADMIN",
+    ]
+    assert "PrivateNetwork=true" in settings and "UMask=0077" in settings
     assert "[Install]" not in template
     for name, core in (("xgw-xray.service", "xray"), ("xgw-singbox.service", "sing-box")):
         recovery = f"xgw-core-recover@{core}.service"
