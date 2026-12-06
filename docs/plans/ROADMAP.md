@@ -18,9 +18,9 @@ R‑16 принят на f4996ffb. Повтор с Xray дал 168 успешн�
 
 Загрузочный этап R‑05 принят на 239f1438. Восстановление Xray и sing-box прошло в четырёх изолированных случаях. [Отчёт загрузочного этапа](../reports/2026-12-06T004800Z_r05-boot-recovery.md)
 
-**Точка продолжения на 6 декабря.** R‑30/R‑31 приняты на bd9d664e в изоляции. Прошли 392 проверки панели и демона, 12 веб-проверок и 44 Qt-проверки. Подтверждены первый вход без подписок, предупреждения и индикация Standalone и возврата к VPN. Проверка рабочего маршрута и инсталляция относятся к отдельной фазе. Кандидат R‑10/R‑11 e2b1f93d ждёт сравнения с родителем. [Отчёт R‑30/R‑31](../reports/2026-12-06T015200Z_r30-r31-gateway-mode.md) · [ТЗ R‑10/R‑11](https://github.com/1521572-lang/xgw/blob/a101cbafd44bb8500294dd8203d937ed42dea60b/docs/handoff/R10-R11-WATCHDOG-DNS-THINKCENTRE-2026-12-06.md)
+**Точка продолжения на 6 декабря.** R‑10/R‑11 приняты на e2b1f93d. Шесть сценариев воспроизвели дефекты родителя и прошли на кандидате. В смежном прогоне прошли 336 проверок. Внешний DNS не измерялся. Кандидат R‑12 7575f425 ждёт измерения потери записей и восстановления квоты. [Отчёт R‑10/R‑11](../reports/2026-12-06T022500Z_r10-r11-watchdog-dns.md) · [ТЗ R‑12](https://github.com/1521572-lang/xgw/blob/c37070f19bfed09e047b3da9b0f3c7d9a1033b0f/docs/handoff/R12-SCAN-LEDGER-REPLAY-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r10-r11-watchdog-dns-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r10-r11-watchdog-dns-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r12-scan-ledger-replay-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r12-scan-ledger-replay-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
