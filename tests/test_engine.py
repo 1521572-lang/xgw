@@ -98,6 +98,56 @@ def test_server_with_a_dead_domain_is_set_aside_and_not_asked_again(paths, dns, 
     assert "gone.example.net" not in dns.asked  # карантин: резолверы не дёргаем
 
 
+def test_server_dns_refreshes_through_tunnel_when_direct_dns_fails(paths, dns, monkeypatch):
+    cfg = Config()
+    cfg.dns.bootstrap = ["udp://192.0.2.1", "https://192.0.2.2/dns-query"]
+    cfg.dns.bootstrap_extra = []
+    dns.book.clear()
+    proxy = ("127.0.0.1", 10809)
+    monkeypatch.setattr(engine, "healthy_http_in", lambda _cfg: proxy)
+    clock = [engine.time.monotonic()]
+    monkeypatch.setattr(engine.time, "monotonic", lambda: clock[0])
+    calls = []
+
+    def via_tunnel(host, resolvers, **kwargs):
+        calls.append((host, resolvers, kwargs))
+        return ["127.0.0.1", f"203.0.113.{49 + len(calls)}"]
+
+    monkeypatch.setattr(fetch, "resolve_domain", via_tunnel)
+    inventory = _inventory(ALIVE)
+
+    def effective_ips():
+        return _assemble(paths, inventory, cfg).result.config["dns"]["hosts"]["alive.example.net"]
+
+    assert effective_ips() == ["203.0.113.50"]
+    assert effective_ips() == ["203.0.113.50"]
+    assert len(calls) == 1
+    clock[0] += 901
+    assert effective_ips() == ["203.0.113.51"]
+    assert calls == [
+        ("alive.example.net", ["https://192.0.2.2/dns-query"], {"public_only": True, "proxy": proxy}),
+    ] * 2
+
+
+def test_server_dns_uses_applied_public_address_after_restart(paths, dns, monkeypatch):
+    dns.book.clear()
+    monkeypatch.setattr(engine, "healthy_http_in", lambda _cfg: None)
+    addresses = ["127.0.0.1", "rcode://name_error", "203.0.113.50"]
+    paths.xray_config_file.write_text(json.dumps({"dns": {"hosts": {
+        "alive.example.net": addresses, "unrelated.example.net": ["203.0.113.60"],
+    }}}), encoding="utf-8")
+    assembled = _assemble(paths, _inventory(ALIVE))
+    assert assembled.result.config["dns"]["hosts"] == {
+        **DEFAULT_DISCOVERY_HOSTS, "alive.example.net": ["203.0.113.50"],
+    }
+    assert engine._hosts_cache == {}
+
+    dns.gone.add("alive.example.net")
+    fallback = _assemble(paths, _inventory(ALIVE, links.VLESS_REALITY))
+    assert "alive.example.net" not in fallback.result.config["dns"]["hosts"]
+    assert engine.quarantined() == frozenset({"alive.example.net"})
+
+
 def test_quarantine_ends_after_six_hours_or_on_request(paths, dns, monkeypatch):
     inventory = _inventory(links.VLESS_REALITY, GONE)
     _assemble(paths, inventory)

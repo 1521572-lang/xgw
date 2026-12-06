@@ -729,7 +729,7 @@ def assemble(
                     "(проверьте подписку и dns.bootstrap)"
                 )
             raise EngineError("после фильтров не осталось серверов")
-        hosts, gone = _resolve_hosts(selection, cfg, mark, logger)
+        hosts, gone = _resolve_hosts(selection, cfg, mark, logger, applied)
         if gone:
             # Домена нет в DNS — серверы с ним из конфига убираются, а на их место в
             # балансировщике встают следующие: собираем состав заново.
@@ -1002,8 +1002,29 @@ def quarantined() -> frozenset[str]:
         return frozenset(_dead_hosts)
 
 
+def _public_host_ips(value: object) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return list(dict.fromkeys(
+        ip for ip in value if isinstance(ip, str) and not fetch.disallowed_address(ip)
+    ))
+
+
+def _resolve_host_via_tunnel(name: str, cfg: config.Config) -> list[str] | None:
+    resolvers = fetch.encrypted(cfg.dns.resolvers)
+    proxy = healthy_http_in(cfg) if resolvers else None
+    if proxy is None:
+        return None
+    try:
+        answer = fetch.resolve_domain(name, resolvers, public_only=True, proxy=proxy)
+    except fetch.ResolveError:
+        return None
+    return _public_host_ips(answer) or None
+
+
 def _lookup_host(
-    name: str, keep_tag: str | None, resolvers: list[str], mark: int | None, logger: logging.Logger,
+    name: str, keep_tag: str | None, cfg: config.Config, mark: int | None, logger: logging.Logger,
+    *, applied_addresses: object,
 ) -> tuple[list[str] | None, bool]:
     started = time.monotonic()
     with _hosts_lock:
@@ -1015,7 +1036,7 @@ def _lookup_host(
     answer, missing, use_cached = None, None, False
     published_missing = False
     try:
-        answer = resolve_domain(name, resolvers, mark)
+        answer = resolve_domain(name, cfg.dns.resolvers, mark)
     except fetch.NoSuchDomain as exc:
         if keep_tag:
             # Связанный сервер останется в конфиге, имя попробует разрешить сам Xray.
@@ -1023,8 +1044,11 @@ def _lookup_host(
         else:
             missing = str(exc)
     except fetch.ResolveError as exc:
-        use_cached = True
-        logger.warning("домен %s не разрешён: %s", name, exc)
+        # При недоступном прямом bootstrap живой Xray позволяет спросить DoH/DoT через VPN.
+        answer = _resolve_host_via_tunnel(name, cfg)
+        if answer is None:
+            use_cached = True
+            logger.warning("домен %s не разрешён: %s", name, exc)
     finally:
         with _hosts_lock:
             if _host_requests.get(name) is not token:
@@ -1043,8 +1067,12 @@ def _lookup_host(
                     answer = list(answer)
                     _hosts_cache[name] = (started, tuple(answer))
                     _dead_hosts.pop(name, None)
-                elif use_cached and cached:
-                    answer = list(cached[1])
+                elif use_cached:
+                    # После перезапуска в памяти ещё пусто. Берём только публичные IP
+                    # текущего домена из последнего применённого конфига.
+                    answer = list(cached[1]) if cached else (
+                        _public_host_ips(applied_addresses) or None
+                    )
     if published_missing:
         logger.warning("%s — серверы с этим адресом отложены, повторная проверка через %d ч",
                        missing, int(_DEAD_TTL // 3600))
@@ -1052,13 +1080,16 @@ def _lookup_host(
 
 
 def _resolve_hosts(
-    selection: builder.Selection, cfg: config.Config, mark, logger
+    selection: builder.Selection, cfg: config.Config, mark, logger, applied: dict | None
 ) -> tuple[dict, frozenset[str]]:
     """Домены серверов разрешаются через bootstrap-резолверы и попадают в dns.hosts.
     Второе значение — домены, которых в DNS нет: они только что ушли в карантин."""
     hosts: dict[str, list[str]] = {}
     failed: set[str] = set()
     gone: set[str] = set()
+    dns = (applied or {}).get("dns")
+    previous = dns.get("hosts") if isinstance(dns, dict) else None
+    previous = previous if isinstance(previous, dict) else {}
     for node in [*selection.members, *selection.spares, *selection.chains]:
         if not node.address or node.address in hosts or node.address in failed:
             continue
@@ -1067,7 +1098,10 @@ def _resolve_hosts(
             continue
         except ValueError:
             pass
-        ips, missing = _lookup_host(node.address, node.keep_tag, cfg.dns.resolvers, mark, logger)
+        ips, missing = _lookup_host(
+            node.address, node.keep_tag, cfg, mark, logger,
+            applied_addresses=previous.get(node.address),
+        )
         if ips is None:
             failed.add(node.address)
         else:
