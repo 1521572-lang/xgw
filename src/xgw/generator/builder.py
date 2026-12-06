@@ -588,6 +588,31 @@ def _allocate_ports(
     return ports
 
 
+def _describe_probe_nodes(
+    cfg: Config,
+    selection: Selection,
+    pooled: Sequence[ServerNode],
+    previous_ports: Mapping[str, int],
+    avoid_ports: Collection[int],
+) -> list[NodeInfo]:
+    """Назначает теги и порты участникам, запасным и пулу в общем пространстве."""
+    groups = ((selection.members, "proxy-"), (selection.spares, "spare-"), (pooled, POOL_PREFIX))
+    entries = [(node, prefix) for group, prefix in groups for node in group]
+    suffixes = assign_suffixes([node for node, _ in entries])
+    probe_tags = [f"probe-{suffixes[node.fingerprint]}" for node, _ in entries]
+    ports = _allocate_ports(probe_tags, previous_ports, cfg, avoid=avoid_ports)
+    return [
+        NodeInfo(
+            fingerprint=node.fingerprint,
+            tag=f"{prefix}{suffixes[node.fingerprint]}",
+            probe_tag=probe_tag,
+            probe_port=ports[probe_tag],
+            role=prefix.removesuffix("-"),
+        )
+        for (node, prefix), probe_tag in zip(entries, probe_tags, strict=True)
+    ]
+
+
 def applied_pool(config: Mapping | None, nodes: Sequence[ServerNode] = ()) -> list[NodeInfo]:
     """Серверы бесплатного пула в работающем ядре (теги pool-*): как applied_nodes, но для
     балансировщика «pool». fingerprint — полный, если сервер однозначно нашёлся среди nodes,
@@ -991,42 +1016,16 @@ def build(
     ordered = list(selection.members) + list(selection.spares)
     taken = {node.fingerprint for node in ordered}
     pooled = [node for node in pool if node.fingerprint not in taken]
-    suffixes = assign_suffixes([*ordered, *pooled])
-    ports = _allocate_ports(
-        [f"probe-{suffixes[node.fingerprint]}" for node in [*ordered, *pooled]],
-        probe_ports or {}, cfg,
-        avoid={*avoid_ports, *(bridge.ports.values() if bridge is not None else ())},
+    all_nodes = [*ordered, *pooled]
+    every = _describe_probe_nodes(
+        cfg, selection, pooled, probe_ports or {},
+        {*avoid_ports, *(bridge.ports.values() if bridge is not None else ())},
     )
-
-    nodes: list[NodeInfo] = []
-    for index, node in enumerate(ordered):
-        role = "proxy" if index < len(selection.members) else "spare"
-        suffix = suffixes[node.fingerprint]
-        nodes.append(
-            NodeInfo(
-                fingerprint=node.fingerprint,
-                tag=f"{role}-{suffix}",
-                probe_tag=f"probe-{suffix}",
-                probe_port=ports[f"probe-{suffix}"],
-                role=role,
-            )
-        )
-
-    pool_infos = [
-        NodeInfo(
-            fingerprint=node.fingerprint,
-            tag=f"{POOL_PREFIX}{suffixes[node.fingerprint]}",
-            probe_tag=f"probe-{suffixes[node.fingerprint]}",
-            probe_port=ports[f"probe-{suffixes[node.fingerprint]}"],
-            role="pool",
-        )
-        for node in pooled
-    ]
-    every = [*nodes, *pool_infos]
+    nodes, pool_infos = every[:len(ordered)], every[len(ordered):]
 
     outbounds: list[dict] = []
     mode = cfg.fragment.mode
-    for info, node in zip(every, [*ordered, *pooled], strict=True):
+    for info, node in zip(every, all_nodes, strict=True):
         profile = (profile_of or {}).get(node.fingerprint)
         if profile is None:
             wanted = mode == "always" or (mode != "off" and node.fingerprint in fragment)

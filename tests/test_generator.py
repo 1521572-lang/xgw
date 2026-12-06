@@ -180,13 +180,22 @@ def test_tag_collision_uses_more_hex():
     assert assign_suffixes([third, other, second, first]) == suffixes
 
 
-def test_member_and_spare_with_same_prefix_get_distinct_probe_tags():
-    """Участник и запасной с одинаковыми 4 hex не должны делить один probe-тег."""
+def test_member_spare_and_pool_with_same_prefix_get_distinct_probe_tags():
+    """Совпавшие префиксы отпечатков разрешаются совместно для трёх ролей."""
     cfg = Config()
     cfg.filters.max_members = 1
     selection = select_nodes([_node("3fa2aaaa", "NL a"), _node("3fa2bbbb", "NL b")], cfg)
-    result = build(cfg, selection, hosts={}, probe_password="P" * 32)
+    pool_node = _node("3fa2cccc", "NL c")
+    result = build(
+        cfg, selection, hosts={}, probe_password="P" * 32, pool=[selection.members[0], pool_node],
+    )
     assert [info.tag for info in result.nodes] == ["proxy-nl-3fa2aa", "spare-nl-3fa2bb"]
+    assert [info.tag for info in result.pool] == ["pool-nl-3fa2cc"]
+    every = [*result.nodes, *result.pool]
+    assert [info.role for info in every] == ["proxy", "spare", "pool"]
+    _, ports = probe_state(result.config)
+    assert ports == {info.probe_tag: info.probe_port for info in every}
+    assert len(set(ports.values())) == 3
     inbound_tags = [inbound["tag"] for inbound in result.config["inbounds"]]
     assert len(inbound_tags) == len(set(inbound_tags))
     outbound_tags = [outbound["tag"] for outbound in result.config["outbounds"]]
