@@ -291,7 +291,7 @@ def _root_tools() -> str:
 def test_monitor_events_arrive_while_process_runs():
     """Под root, в своём сетевом пространстве (unshare -n): `nft add table` и `ip link add
     dummy` доходят до читателя не позже чем через 1 с, пока подпроцесс ещё работает, —
-    страховка от буферизации пайпа в будущих версиях программ."""
+    страховка от буферизации пайпа. Удаления в окне записи дают одно пробуждение после окна."""
     caller_ns = os.readlink("/proc/self/ns/net")
     holder = subprocess.Popen(["unshare", "-n", "sleep", "60"])
     try:
@@ -306,12 +306,31 @@ def test_monitor_events_arrive_while_process_runs():
         assert _wait(isolated, 2.0), "дочернее сетевое пространство не создано"
         enter = ["nsenter", "-t", str(holder.pid), "-n"]
         lines: dict[str, list[tuple[float, str]]] = {"net": [], "rules": []}
+        wakes: list[str] = []
+        quiet = threading.Event()
+        quiet.set()
+        quiet_seen = threading.Event()
+
+        def quiet_rules():
+            active = quiet.is_set()
+            if active:
+                quiet_seen.set()
+            return active
+
         watcher = NetEvents(
-            lambda reason: None,
+            wakes.append,
             sources={"net": [*enter, *events.SOURCES["net"]],
                      "rules": [*enter, *events.SOURCES["rules"]]},
+            quiet_rules=quiet_rules,
         )
-        watcher._line = lambda name, line: lines[name].append((time.monotonic(), line))
+        dispatch_line = watcher._line
+
+        def record_line(name, line):
+            arrived = time.monotonic()
+            dispatch_line(name, line)
+            lines[name].append((arrived, line))
+
+        watcher._line = record_line
         watcher.start()
         try:
             assert _wait(lambda: len(watcher._procs) == 2, 2.0)
@@ -319,6 +338,10 @@ def test_monitor_events_arrive_while_process_runs():
             for name, argv, needle, expected in (
                 ("rules", ["nft", "add", "table", "ip", "xgw"], "add table ip xgw", False),
                 ("net", ["ip", "link", "add", "xgwtest0", "type", "dummy"], "xgwtest0:", "xgwtest0"),
+                ("rules", ["nft", "add", "chain", "ip", "xgw", "xgwaccept"],
+                 "add chain ip xgw xgwaccept", False),
+                ("rules", ["nft", "delete", "chain", "ip", "xgw", "xgwaccept"],
+                 "delete chain ip xgw xgwaccept", True),
                 ("rules", ["nft", "delete", "table", "ip", "xgw"], "delete table ip xgw", True),
                 ("net", ["ip", "link", "delete", "xgwtest0"], "xgwtest0:", "xgwtest0"),
             ):
@@ -335,6 +358,14 @@ def test_monitor_events_arrive_while_process_runs():
                 assert watcher._procs[name].poll() is None  # строка пришла, пока он работает
                 assert (parse_rules(line) if name == "rules" else parse_net(line)) == expected
                 print(f"{name}: {line.strip()}")
+
+            assert quiet_seen.wait(2.0), "диспетчер не увидел событие внутри окна записи"
+            assert "net" in wakes, "сетевое пробуждение задержалось вместе с правилами"
+            assert not _wait(lambda: "rules" in wakes, events.QUIET_POLL * 2)
+            quiet.clear()
+            assert _wait(lambda: "rules" in wakes, 2.0)
+            assert not _wait(lambda: wakes.count("rules") > 1, watcher.debounce + events.QUIET_POLL)
+            print("rules_wakes: during_write=0 after_write=1")
         finally:
             watcher.stop()
     finally:
