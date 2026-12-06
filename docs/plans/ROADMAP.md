@@ -58,11 +58,13 @@ M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль
 
 Фоновое обновление DNS принято в изоляции на `dff767fb`. Прошли 292 DNS-контракта и 211 тестов демона без пропусков. Шесть целевых проверок watchdog прошли повторно. Сквозной холодный и тёплый старт ждут отдельную VM. [Отчёт M4b R2](https://github.com/1521572-lang/xgw/blob/d73a82888041de8ddb293d2ef42332df82f74cbc/docs/reports/2026-12-06T1130Z_wave-m4b-vpn-server-dns-refresh-r2.md)
 
-ThinkCentre проверяет R-09 на `ee9f36e66bc24a95337e7829b9070f4ea8c0b7b3`. [ТЗ R-09 для Flash](https://github.com/1521572-lang/xgw/blob/b8add65218603bdbbcb98d27f68ce62885651e93/docs/handoff/R09-NETWORK-RULE-EVENTS-THINKCENTRE-2026-12-06.md)
+R-09 принят в изоляции на `ee9f36e6`. Прошли 241 тест регрессии и четыре проверки watchdog без пропусков. Подтверждены оба порядка завершения записей и одно пробуждение после окна. Нативный прогон не проводился. [Отчёт R-09](https://github.com/1521572-lang/xgw/blob/37e1362113e135f8b825e60502b19d3768852044/docs/reports/2026-12-06T1204Z_r09-network-rule-events.md)
 
-Сверить оба порядка завершения одновременных записей правил, исключение в одном писателе и обработку уже отложенного события. После последней записи монитор должен один раз запросить сверку. События сети и сна проходят без ожидания окна.
+ThinkCentre проверяет R-13/R-14 на `0556e9502ea932eb188ef9d829ee1e1bb34ae8dd`. [ТЗ R-13/R-14 для Flash](https://github.com/1521572-lang/xgw/blob/99876796c014882d801db298040e21096efb2e9c/docs/handoff/R13-R14-APPLY-STORAGE-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r09-network-rule-events-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r09-network-rule-events-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+Сравнить ожидание при двух применениях на родителе и кандидате. Проверить освобождение блокировки, атомарность, очистку временного файла после остановки и права при `umask` 002 и 077.
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r13-r14-apply-storage-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r13-r14-apply-storage-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
