@@ -34,9 +34,9 @@ S2 принят на `07fe2c46d3eff29f3665d6b38917d534c3a26127`. ThinkCentre п�
 
 S1 принят на 3d0bb09d. Все 175 проверок и валидация шести конфигов прошли с Xray 26.11.9. Локальный прогон подтвердил правила разрешения и отказ без пересылки неадресных запросов. [Отчёт S1](../reports/2026-12-06T0526Z_wave-s1-xray-dns.md)
 
-На S3 `b2782234` прошли контракты импорта и валидация Xray. Регрессия выявила три устаревших ожидания `dns.hosts`, общих с S1. ThinkCentre повторяет DNS-контракты и приёмку S3 на `6835c39a`. [Отчёт S3](https://github.com/1521572-lang/xgw/blob/c733506b47298fd2e0479b21e0722436a66d068a/docs/reports/2026-12-06T0557Z_wave-s3-subscription-import.md) · [ТЗ](https://github.com/1521572-lang/xgw/blob/c8d968fd5d70f2dedb2b93f8aa93fd0ab5f1a9c4/docs/handoff/S1-S3-DNS-CONTRACTS-THINKCENTRE-2026-12-06.md)
+На S3 прошли проверки импорта. На `6835c39a` прошли три DNS-контракта S1 и все 189 проверок регрессии. Xray 26.11.9 принял конфиги с FinalMask и ключом ML‑DSA‑65. Тест дробления упал на mKCP без TLS из фикстуры. Проверка конфигураций и регрессии повторяется на `2678f300`. [Отчёт](https://github.com/1521572-lang/xgw/blob/9e1804fabe0381b62cd606da3a0bd0a0f9866f7f/docs/reports/2026-12-06T0612Z_wave-s1-s3-dns-contracts.md) · [ТЗ](https://github.com/1521572-lang/xgw/blob/96da05b4ce88e68a560e614c1e570cd5e1ea4686/docs/handoff/S3-XRAY-FIXTURE-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-s1-s3-dns-contracts-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-s1-s3-dns-contracts-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-s3-xray-fixture-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-s3-xray-fixture-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
