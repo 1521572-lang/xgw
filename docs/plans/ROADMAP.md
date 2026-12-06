@@ -18,9 +18,9 @@ R‑16 принят на f4996ffb. Повтор с Xray дал 168 успешн�
 
 Загрузочный этап R‑05 принят на 239f1438. Восстановление Xray и sing-box прошло в четырёх изолированных случаях. [Отчёт загрузочного этапа](../reports/2026-12-06T004800Z_r05-boot-recovery.md)
 
-**Точка продолжения на 6 декабря.** Второй этап R‑05 на 7770657f ждёт проверки настроек основного демона. [ТЗ демона R‑05](../handoff/R05-DAEMON-SANDBOX-THINKCENTRE-2026-12-06.md)
+**Точка продолжения на 6 декабря.** R‑05 принят в изоляции на 239f1438 и 7770657f. Демон прошёл 172 контракта, подтвердил ограничения systemd и штатные операции стенда. Применение рабочего юнита остаётся отдельной фазой. Кандидат R‑02 ec814adc ждёт приёмки происхождения Linux-архива. [Отчёт демона R‑05](../reports/2026-12-06T010800Z_r05-daemon-sandbox.md) · [ТЗ R‑02](https://github.com/1521572-lang/xgw/blob/6b365bd9d8e864279fc3a255ef56dafc02b84bc6/docs/handoff/R02-RELEASE-PROVENANCE-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r05-daemon-sandbox-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r05-daemon-sandbox-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r02-release-provenance-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r02-release-provenance-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
