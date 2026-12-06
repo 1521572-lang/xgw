@@ -29,12 +29,18 @@ def test_atomic_write_replaces_and_leaves_no_temp(tmp_path):
     assert [item.name for item in target.parent.iterdir()] == ["config.json"]
 
 
-def test_atomic_write_sets_mode(tmp_path):
+@pytest.mark.parametrize("mask", [0o002, 0o077], ids=["umask-002", "umask-077"])
+def test_atomic_write_sets_mode(tmp_path, mask):
     target = tmp_path / "config.json"
-    atomic_write_text(target, "secret", mode=0o640)
-    assert stat.S_IMODE(target.stat().st_mode) == 0o640
-    atomic_write_text(target, "secret", mode=0o600)
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    previous_mask = os.umask(mask)
+    try:
+        atomic_write_text(target, "before", mode=0o640)
+        assert stat.S_IMODE(target.stat().st_mode) == 0o640
+        atomic_write_text(target, "after", mode=0o600)
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    finally:
+        os.umask(previous_mask)
+    assert target.read_text(encoding="utf-8") == "after"
 
 
 def test_atomic_write_fsyncs_the_directory(tmp_path, monkeypatch):
