@@ -1,6 +1,8 @@
-# Следующий шаг · R‑02 · происхождение Linux-архива
+# Следующий шаг · R‑30/R‑31 · первый вход и режим шлюза
 
-Тестовая модель на ThinkCentre принимает ec814adc210d1522c7525e34cd01eddbe77842a6. Проверить сборку и подпись Linux-архива в GitHub Actions, подтверждение доверенных SHA и ref онлайн и автономно, отказ при изменении архива или издателя. [ТЗ R‑02](https://github.com/1521572-lang/xgw/blob/6b365bd9d8e864279fc3a255ef56dafc02b84bc6/docs/handoff/R02-RELEASE-PROVENANCE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Тестовая модель на ThinkCentre принимает bd9d664e85e6cca9d854a1a0920bea2ea2fc6b0c. Проверить административный вход без подписок, подтверждение Standalone и возврата к VPN, отображение состояния в главной панели, странице LAN и Qt. [ТЗ R‑30/R‑31](https://github.com/1521572-lang/xgw/blob/23e7d146a89e27c19c2a264f9a45f15b67cd93a4/docs/handoff/R30-R31-GATEWAY-MODE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+R‑02 принят на ec814adc в ветке приёмки. Прошли 34 контракта, сборка, аттестация, онлайн-проверка и проверка по локальному бандлу. Подмена архива, SHA, ref и издателя отклонена. Автономный netns остался NOT_RUN. Релизный тег относится к выпуску. [Отчёт R‑02](https://github.com/1521572-lang/xgw/blob/b52b1c97029a0c5a9455981ceb76b87b09c0f70c/docs/reports/2026-12-06T012800Z_r02-release-provenance.md) · [GitHub Actions](https://github.com/1521572-lang/xgw/actions/runs/47592908199)
 
 R‑05 принят в изоляции на 239f1438 и 7770657f. Демон прошёл 172 контракта, подтвердил ограничения systemd и штатные операции стенда. Применение рабочего юнита остаётся отдельной фазой. [Отчёт демона R‑05](https://github.com/1521572-lang/xgw/blob/f6c921bde51ef6647a1bb8b27e0c6f2e48f6ce5a/docs/reports/2026-12-06T010800Z_r05-daemon-sandbox.md)
 
