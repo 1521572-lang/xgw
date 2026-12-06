@@ -984,6 +984,57 @@ def test_uninstall_reports_a_failed_step_and_keeps_the_journal(box):
     assert box.system.profile("Wired connection 2")["connection.autoconnect"] == "yes"
 
 
+@pytest.mark.parametrize(("directory", "purge"), [("run", False), ("etc", True), ("var", False)])
+def test_uninstall_reports_directory_removal_failure_and_allows_retry(
+        box, monkeypatch, directory, purge):
+    assert box.install() == 0
+    paths = box.paths
+    blocked = getattr(paths, directory)
+    rmtree = shutil.rmtree
+
+    def deny_removal(path, *args, **kwargs):
+        if Path(path) == blocked:
+            if not kwargs.get("ignore_errors"):
+                raise PermissionError(13, "permission denied", str(blocked / "busy"))
+            return
+        return rmtree(path, *args, **kwargs)
+
+    box.out.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "rmtree", deny_removal)
+        assert box.uninstall(purge=purge) == 1
+    assert str(blocked) in box.text() and "permission denied" in box.text()
+    assert "XGW удалён" not in box.text() and "файлы XGW удалены" not in box.text()
+    assert f"повторите sudo xgw uninstall{' --purge' if purge else ''}." in box.text()
+    assert blocked.exists() and paths.opt.exists() and paths.launcher.exists()
+    assert paths.journal_file.exists()
+
+    assert box.uninstall(purge=purge) == 0, box.text()
+    assert not paths.opt.exists() and not paths.launcher.exists() and not paths.var.exists()
+    assert paths.config_file.exists() == (not purge)
+    assert box.system.calls.count(("userdel", "xray")) == 1
+
+
+def test_uninstall_reports_launcher_removal_failure_after_code_cleanup(box, monkeypatch):
+    assert box.install() == 0
+    paths = box.paths
+    unlink = Path.unlink
+
+    def deny_removal(path, *args, **kwargs):
+        if path == paths.launcher:
+            raise PermissionError(13, "permission denied", str(path))
+        return unlink(path, *args, **kwargs)
+
+    box.out.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", deny_removal)
+        assert box.uninstall() == 1
+    assert str(paths.launcher) in box.text() and "XGW удалён" not in box.text()
+    assert "из сохранённой копии" in box.text()
+    assert paths.launcher.exists() and not paths.opt.exists()
+    assert box.uninstall() == 0 and not paths.launcher.exists()
+
+
 def test_uninstall_without_readable_config_uses_marks_from_the_journal(box):
     box.cfg.capture.mark_proxy = 7
     box.cfg.capture.route_table = 107

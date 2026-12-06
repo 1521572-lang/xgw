@@ -95,7 +95,18 @@ class Uninstaller:
         if keep_files:
             self._trim_journal()
         elif not self.failed:
-            self._files(purge)
+            try:
+                self._files(purge)
+            except OSError as exc:
+                self.log.error("удаление файлов XGW: %s", exc)
+                option = " --purge" if purge else ""
+                self.out(f"  ✗ файлы XGW, {exc}")
+                self.out(
+                    f"Исправьте причину и повторите sudo xgw uninstall{option}. "
+                    "Если установленная команда недоступна, используйте ту же версию XGW "
+                    "из сохранённой копии."
+                )
+                return 1
         return self._report(keep_files, purge)
 
     def _warn(self, warnings: list[str]) -> None:
@@ -288,7 +299,9 @@ class Uninstaller:
             self.journal.discard("panel_read_user_created")
             removed.append(PANEL_READ_USER)
         if self.journal.get("user_created"):
-            self.runner(["userdel", XRAY_USER], timeout=30.0)
+            if self.runner(["getent", "passwd", XRAY_USER], check=False).strip():
+                self.runner(["userdel", XRAY_USER], timeout=30.0)
+            self.journal.discard("user_created")
             removed.append(XRAY_USER)
         if not removed:
             return None
@@ -304,20 +317,28 @@ class Uninstaller:
             self.journal.save()
 
     def _files(self, purge: bool) -> None:
-        """Последний шаг: удаляется и код, из которого идёт выполнение."""
+        """При отказе оставить код и команду для повтора, пока их удаление не началось."""
+        panel_lock = managed.lock_path(managed.path_for(self.paths.config_file))
         targets = [
-            self.paths.opt, self.paths.var, self.paths.run, self.paths.panel_ipc_dir,
-            self.paths.xray_config_dir,
-            self.paths.singbox_config_dir,
+            (panel_lock, False),
+            (self.paths.run, True),
+            (self.paths.panel_ipc_dir, True),
+            (self.paths.xray_config_dir, True),
+            (self.paths.singbox_config_dir, True),
         ]
         if purge:
-            targets.append(self.paths.etc)
-        self.paths.launcher.unlink(missing_ok=True)
-        # Блокировка panel.json — служебный файл, не настройка: рядом с конфигом не остаётся.
-        with contextlib.suppress(OSError):
-            managed.lock_path(managed.path_for(self.paths.config_file)).unlink(missing_ok=True)
-        for target in targets:
-            shutil.rmtree(target, ignore_errors=True)
+            targets.append((self.paths.etc, True))
+        targets.extend(((self.paths.var, True), (self.paths.opt, True), (self.paths.launcher, False)))
+        for target, is_directory in targets:
+            try:
+                if is_directory:
+                    shutil.rmtree(target)
+                else:
+                    target.unlink(missing_ok=True)
+            except OSError as exc:
+                if isinstance(exc, FileNotFoundError) and exc.filename in (target, str(target)):
+                    continue
+                raise OSError(f"{target}: {exc}") from exc
         self.out("  ✓ файлы XGW удалены")
 
     def _report(self, keep_files: bool, purge: bool) -> int:
