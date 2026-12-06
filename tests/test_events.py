@@ -87,6 +87,7 @@ def test_parse_sleep_tells_resume_from_suspend():
     assert parse_sleep(SLEEP_RESUMED.replace("PrepareForSleep", "PrepareForShutdown")) is None
     assert parse_sleep("Monitoring bus message stream.") is None
     assert parse_sleep('{"member":"PrepareForSleep","payload":{"data":["x"]}}') is None
+    assert parse_sleep('{"member":"PrepareForSleep","payload":[false]}') is None
 
 
 class FakeProc:
@@ -225,7 +226,9 @@ def test_missing_program_is_skipped_with_a_warning(caplog):
     assert "нет программы busctl" in caplog.text and watcher.started == {}
 
 
-def test_each_source_wakes_with_its_reason():
+def test_each_source_wakes_with_its_reason(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "ru_RU.UTF-8")
+    monkeypatch.setenv("LANGUAGE", "ru")
     wakes: list[str] = []
     sources = {
         "net": ["ip", "-o", "monitor"],
@@ -237,7 +240,12 @@ def test_each_source_wakes_with_its_reason():
         "busctl": [SLEEP_RESUMED.replace("[false]", "[true]"), SLEEP_RESUMED],
         "nft": ["add table ip xgw", "delete chain ip xgw output"],
     }
-    launcher = lambda argv, **kwargs: FakeProc(feeds[argv[0]], hold=5)  # noqa: E731
+    launch_options = {}
+
+    def launcher(argv, **kwargs):
+        launch_options[argv[0]] = kwargs
+        return FakeProc(feeds[argv[0]], hold=5)
+
     watcher = NetEvents(
         wakes.append, launcher, which=lambda name: name, sources=sources, debounce=0.1
     )
@@ -246,6 +254,12 @@ def test_each_source_wakes_with_its_reason():
         assert _wait(lambda: sorted(wakes) == ["net", "rules", "sleep"], 2.0)
         time.sleep(0.3)
         assert sorted(wakes) == ["net", "rules", "sleep"]  # засыпание и lo — не повод
+        assert launch_options.keys() == feeds.keys()
+        for options in launch_options.values():
+            assert options["env"]["LC_ALL"] == "C.UTF-8"
+            assert options["env"]["LANGUAGE"] == "C"
+            assert options["encoding"] == "utf-8" and options["errors"] == "replace"
+        assert os.environ["LC_ALL"] == "ru_RU.UTF-8" and os.environ["LANGUAGE"] == "ru"
     finally:
         watcher.stop()
 
@@ -278,9 +292,18 @@ def test_monitor_events_arrive_while_process_runs():
     """Под root, в своём сетевом пространстве (unshare -n): `nft add table` и `ip link add
     dummy` доходят до читателя не позже чем через 1 с, пока подпроцесс ещё работает, —
     страховка от буферизации пайпа в будущих версиях программ."""
+    caller_ns = os.readlink("/proc/self/ns/net")
     holder = subprocess.Popen(["unshare", "-n", "sleep", "60"])
     try:
-        time.sleep(0.3)
+        namespace = f"/proc/{holder.pid}/ns/net"
+
+        def isolated():
+            try:
+                return holder.poll() is None and os.readlink(namespace) != caller_ns
+            except FileNotFoundError:
+                return False
+
+        assert _wait(isolated, 2.0), "дочернее сетевое пространство не создано"
         enter = ["nsenter", "-t", str(holder.pid), "-n"]
         lines: dict[str, list[tuple[float, str]]] = {"net": [], "rules": []}
         watcher = NetEvents(
@@ -293,19 +316,25 @@ def test_monitor_events_arrive_while_process_runs():
         try:
             assert _wait(lambda: len(watcher._procs) == 2, 2.0)
             time.sleep(0.5)  # мониторы подписались на netlink
-            for name, argv, needle in (
-                ("rules", ["nft", "add", "table", "ip", "xgw"], "add table ip xgw"),
-                ("net", ["ip", "link", "add", "xgwtest0", "type", "dummy"], "xgwtest0"),
+            for name, argv, needle, expected in (
+                ("rules", ["nft", "add", "table", "ip", "xgw"], "add table ip xgw", False),
+                ("net", ["ip", "link", "add", "xgwtest0", "type", "dummy"], "xgwtest0:", "xgwtest0"),
+                ("rules", ["nft", "delete", "table", "ip", "xgw"], "delete table ip xgw", True),
+                ("net", ["ip", "link", "delete", "xgwtest0"], "xgwtest0:", "xgwtest0"),
             ):
                 began = time.monotonic()
                 subprocess.run([*enter, *argv], check=True)
                 seen = lines[name]
                 assert _wait(
-                    lambda seen=seen, needle=needle: any(needle in text for _, text in seen), 1.0
+                    lambda began=began, needle=needle, seen=seen: any(
+                        at >= began and needle in text for at, text in seen), 1.0
                 ), (name, seen)
-                arrived = next(at for at, text in lines[name] if needle in text)
+                arrived, line = next(
+                    (at, text) for at, text in seen if at >= began and needle in text)
                 assert arrived - began <= 1.0
                 assert watcher._procs[name].poll() is None  # строка пришла, пока он работает
+                assert (parse_rules(line) if name == "rules" else parse_net(line)) == expected
+                print(f"{name}: {line.strip()}")
         finally:
             watcher.stop()
     finally:

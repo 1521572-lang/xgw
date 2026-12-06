@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import fnmatch
 import json
+import os
 import queue
 import re
 import shutil
@@ -89,7 +90,8 @@ def parse_sleep(line: str) -> bool | None:
         return None
     if not isinstance(message, dict) or message.get("member") != "PrepareForSleep":
         return None
-    data = (message.get("payload") or {}).get("data")
+    payload = message.get("payload")
+    data = payload.get("data") if isinstance(payload, dict) else None
     if isinstance(data, list) and data and isinstance(data[0], bool):
         return data[0]
     return None
@@ -192,9 +194,12 @@ class NetEvents:
         while not self._stop.is_set():
             began = time.monotonic()
             try:
+                # Формат событий зависит от локали дочерней программы.
                 proc = self.popen(
                     argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     stdin=subprocess.DEVNULL, text=True, bufsize=1,
+                    env={**os.environ, "LC_ALL": "C.UTF-8", "LANGUAGE": "C"},
+                    encoding="utf-8", errors="replace",
                 )
             except OSError as exc:
                 self.log.warning("события %s не отслеживаются: %s", name, exc)
