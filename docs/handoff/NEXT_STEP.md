@@ -1,6 +1,34 @@
-# Следующий шаг · R‑10/R‑11 · запросы watchdog и ответы DNS
+# Следующий шаг · M4b · кэш адресов HTTPS-подписок
 
-Тестовая модель на ThinkCentre принимает e2b1f93d051e16af107e9dc160680c87f05606c3. Сравнить с родителем ручные запросы при смене демона, запоздалые ответы DNS и фоновую сборку после сброса карантина. [ТЗ R‑10/R‑11](https://github.com/1521572-lang/xgw/blob/a101cbafd44bb8500294dd8203d937ed42dea60b/docs/handoff/R10-R11-WATCHDOG-DNS-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Flash проверяет кэш адресов подписок по заданию `p1-wave-m4b-tunnel-subscription-cache-2026-12-06-7d344cb6` для `7d344cb62033e710f65e6d73ac67938bd62e3653`. Для автоматического запуска нужна регистрация фазы кэша M4b на ThinkCentre. [ТЗ для Flash](https://github.com/1521572-lang/xgw/blob/e54f4c5ee31eeef8c03bfad0475207340048d058/docs/handoff/M4B-TUNNEL-SUBSCRIPTION-CACHE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+- `p1-wave-m4b-bootstrap-dns-diag-2026-12-06-9182877f`, `9182877f7830f1921770b72228658dffe7fcbc46` — **PASS в изоляции.** Подтверждены отдельные исходы `DNS_BLOCKED`, `WAN_DOWN`, `DNS_WAN_UNKNOWN` и обработка NXDOMAIN. Все 177 тестов прошли без пропусков. [Отчёт диагностики M4b](https://github.com/1521572-lang/xgw/blob/54648dac0a2579559ac58b26e5dcbd6a1f6671ae/docs/reports/2026-12-06T1012Z_wave-m4b-bootstrap-dns-diag.md)
+
+- `p1-wave-m4a-regression-budget-2026-12-06-43a3c422`, `43a3c422c5cb00cbb5b26cecdc79d495e9362014` — **PASS.** `PIN`, `CONTRACTS` и `INSTALL` прошли. ThinkCentre выполнил 237 контрактов за 38,7 с и 127 тестов установки за 229,6 с, без таймаутов и пропусков. [Отчёт повтора M4a](https://github.com/1521572-lang/xgw/blob/d87f48cf5acecad61fa00619fe736b65302d57a9/docs/reports/2026-12-06T0950Z_wave-m4a-regression-budget.md)
+
+На 43a3c422 подтверждены настройка и откат буферов QUIC в тестах и чтение ядра. Исходная регрессия вышла за 240 с, при расширенном бюджете прошли 364 теста. Проверка применения в VM и замер CAKE ждут отдельных стендов. [Отчёт M4a](https://github.com/1521572-lang/xgw/blob/504f063db52d26dc47a5b07681a61877a0083d22/docs/reports/2026-12-06T0850Z_wave-m4-quic-buffers.md)
+
+M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль FinalMask, параметры XHTTP XMUX и порядок применения через API. Прошли 237 тестов без пропусков. Xray 26.11.9 принял обе конфигурации. Замер CPU ждёт выделенного стенда. [Отчёт M3](https://github.com/1521572-lang/xgw/blob/2ed0321ad61543a77bfd39963801ae6c45681f9d/docs/reports/2026-12-06T0812Z_wave-m3-xray-transport.md)
+
+После отчёта по кэшу HTTPS-подписок проверить периодическое обновление адресов серверов VPN через туннель. Критерий — холодный и тёплый старт при недоступном прямом DoH.
+
+M2/D5 принят на `823c8c10`. Прошли 177 проверок без пропусков. sing-box 1.14.7 принял пять конфигураций, включая список портов, Gecko и Salamander. [Отчёт M2](https://github.com/1521572-lang/xgw/blob/452809104d8678d68e70ed0f54ddc00a1beff588/docs/reports/2026-12-06T0742Z_wave-m2-hysteria2-import.md)
+
+Диагностика M1/D4 принята на `472740a0`. Прошли 94 теста и 32 подтеста, фактические флаги WAN совпали с `ethtool -k`. Серии UDP, Tailscale и Hysteria 2 заблокированы до выделенного стенда и инструментов. Решение об автоприменении остаётся открытым. [Отчёт M1](https://github.com/1521572-lang/xgw/blob/07e094be3ef04874aeb829481e57133785a9611e/docs/reports/2026-12-06T0722Z_wave-m1-udp-gro-diag.md)
+
+S4 принят на `0d0c59d5`. Изолированный стенд зафиксировал зависание через 20 058 мс при глубине 5. Второе поколение доставило контрольную дейтаграмму. Прошли 257 проверок, 32 подтеста и 13 веб-тестов. Четыре проверки прав предпроверки пропущены. Снимки шлюза совпали. [Отчёт S4](https://github.com/1521572-lang/xgw/blob/9829f74eede1f53115e78d5b20d278bfa8f7aa17/docs/reports/2026-12-06T0706Z_wave-s4-worker-stall.md)
+
+S3 принят на `2678f300`. Прошли 189 проверок регрессии, три DNS-контракта S1 и оба теста конфигураций на Xray 26.11.9. [Итоговый отчёт S3](https://github.com/1521572-lang/xgw/blob/56088b23eb804cdc16949aa34c7ced711a9f8420/docs/reports/2026-12-06T0632Z_wave-s3-xray-fixture.md)
+
+На `b2782234` прошли проверки импорта, вариантов, выбора Xray, XHTTP и маскирования. Три старых ожидания `dns.hosts` упали и на родителе S1. Их повтор подтверждён на `6835c39a`. [Первый отчёт S3](https://github.com/1521572-lang/xgw/blob/c733506b47298fd2e0479b21e0722436a66d068a/docs/reports/2026-12-06T0557Z_wave-s3-subscription-import.md)
+
+S1 принят на 3d0bb09d. Все 175 проверок и валидация шести конфигов прошли с Xray 26.11.9. Локальный прогон подтвердил правила разрешения и отказ без пересылки неадресных запросов. [Отчёт S1](https://github.com/1521572-lang/xgw/blob/6561cdfd50afd712f55ce7bfe55cf4c72e207680/docs/reports/2026-12-06T0526Z_wave-s1-xray-dns.md)
+
+R‑12 принят на 7575f425. Восстановлены все шесть записей и 49 152 байта квоты. Прошли 284 контракта. [Отчёт R‑12](https://github.com/1521572-lang/xgw/blob/36210e69ebef7b11fc229c3e93639a8ba9250278/docs/reports/2026-12-06T025200Z_r12-scan-ledger-replay.md)
+
+Автономная проверка R‑02 в netns, восстановление сокета R‑08, привязка HTTP R‑17/R‑18 и S2 приняты. Системный стенд LAN/WAN остаётся заблокирован. [Проверка R‑02 без сети](https://github.com/1521572-lang/xgw/blob/57a0fb07d4ca768de4b0e244db894632c61f72f7/docs/reports/2026-12-06T033000Z_r02-release-offline-netns.md) · [Восстановление сокета R‑08](https://github.com/1521572-lang/xgw/blob/ee719209302a5b9f29636d418723dad8d08a1141/docs/reports/2026-12-06T031200Z_r08-panel-status-path.md) · [Привязка HTTP](https://github.com/1521572-lang/xgw/blob/8eb825199a52afd9e1ca182b801c3e25d10241ed/docs/reports/2026-12-06T040700Z_r17-r18-private-binding.md) · [Стенд LAN/WAN](https://github.com/1521572-lang/xgw/blob/f2d1bc5f4d526d38696db66f5502e46f9419ba74/docs/reports/2026-12-06T034500Z_r17-r18-lan-wan.md) · [Отчёт S2](https://github.com/1521572-lang/xgw/blob/6bf32946a9009a8666817ce3ce552a13adc82e16/docs/reports/2026-12-06T0452Z_wave-s2-xray-sniffing.md)
+
+R‑10/R‑11 приняты на e2b1f93d. Шесть сценариев воспроизвели дефекты родителя и прошли на кандидате. В смежном прогоне прошли 336 проверок. Внешний DNS не измерялся. [Отчёт R‑10/R‑11](https://github.com/1521572-lang/xgw/blob/003a3febe37c98de9630b30eb4ec890ed93768e0/docs/reports/2026-12-06T022500Z_r10-r11-watchdog-dns.md)
 
 R‑30/R‑31 приняты на bd9d664e в изоляции. Прошли 392 проверки панели и демона, 12 веб-проверок и 44 Qt-проверки. Подтверждены первый вход без подписок, предупреждения и индикация Standalone и возврата к VPN. Проверка рабочего маршрута и инсталляция относятся к отдельной фазе. [Отчёт R‑30/R‑31](https://github.com/1521572-lang/xgw/blob/5968376c5230e85f2c1bc3d68c6d272ff9a8edcb/docs/reports/2026-12-06T015200Z_r30-r31-gateway-mode.md)
 
