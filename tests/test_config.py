@@ -153,6 +153,28 @@ def test_ipv6_values(tmp_path):
     assert any("capture.local" in warning for warning in load(path)[1])
 
 
+@pytest.mark.parametrize(
+    ("text", "route_only", "domains", "invalid"),
+    [
+        ("", True, None, False),
+        ("sniffing_route_only = false\nsniffing_exclude_domains = []", False, [], False),
+        ('sniffing_exclude_domains = ["full:example.test"]', True, ["full:example.test"], False),
+        ('sniffing_route_only = "false"\nsniffing_exclude_domains = [false]', True, None, True),
+        ('sniffing_exclude_domains = ["   "]', True, None, True),
+        (r'sniffing_exclude_domains = ["bad\u007F.test"]', True, None, True),
+    ],
+)
+def test_capture_sniffing_settings(tmp_path, text, route_only, domains, invalid):
+    path = tmp_path / "config.toml"
+    path.write_text(f"[capture]\n{text}\n", encoding="utf-8")
+    cfg, warnings = load(path)
+    if domains is None:
+        domains = ["courier.push.apple.com", "push.apple.com", "mtalk.google.com"]
+    assert cfg.capture.sniffing_route_only is route_only
+    assert cfg.capture.sniffing_exclude_domains == domains
+    assert any("capture.sniffing_" in warning for warning in warnings) is invalid
+
+
 def test_capture_method_and_tun_values(tmp_path):
     path = tmp_path / "config.toml"
 

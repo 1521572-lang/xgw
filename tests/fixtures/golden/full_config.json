@@ -73,6 +73,12 @@
           "http",
           "tls",
           "quic"
+        ],
+        "routeOnly": true,
+        "domainsExcluded": [
+          "courier.push.apple.com",
+          "push.apple.com",
+          "mtalk.google.com"
         ]
       }
     },

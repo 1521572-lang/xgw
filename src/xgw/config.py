@@ -63,6 +63,7 @@ DEFAULT_RESERVED_CIDRS = (
     "::/128", "::1/128", "fc00::/7", "fe80::/10", "ff00::/8",
 )
 DEFAULT_STUN_SERVERS = ("stun.l.google.com:19302", "stun.cloudflare.com:3478")
+DEFAULT_SNIFFING_EXCLUDE = ("courier.push.apple.com", "push.apple.com", "mtalk.google.com")
 
 
 @dataclass
@@ -109,6 +110,8 @@ class Capture:
     # не применены, откат): "block" — мимо VPN не уходит ничего; "direct" — сеть напрямую.
     hold: str = "block"
     forward_icmp: bool = True
+    sniffing_route_only: bool = True
+    sniffing_exclude_domains: list[str] = field(default_factory=lambda: list(DEFAULT_SNIFFING_EXCLUDE))
     exclude_cidrs: list[str] = field(default_factory=list)
     reserved_cidrs: list[str] = field(default_factory=lambda: list(DEFAULT_RESERVED_CIDRS))
     tproxy_port: int = 12345
@@ -1215,6 +1218,11 @@ def _validate(cfg: Config) -> list[str]:
             f"используется {Network().lan_address}"
         )
         cfg.network.lan_address = Network().lan_address
+    if any(not entry.strip() or re.search(r"[\x00-\x1f\x7f-\x9f]", entry)
+           for entry in cfg.capture.sniffing_exclude_domains):
+        warnings.append("capture.sniffing_exclude_domains: нужны непустые строки без управляющих "
+                        "символов — оставлено значение по умолчанию")
+        cfg.capture.sniffing_exclude_domains = list(DEFAULT_SNIFFING_EXCLUDE)
     for name in ("mark_proxy", "mark_bypass", "mark_containers"):
         # Метка 0 — это «без метки»: правила перехвата с ней не работают.
         if not 1 <= getattr(cfg.capture, name) <= 0xFFFFFFFF:

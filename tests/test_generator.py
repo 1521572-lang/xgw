@@ -314,6 +314,10 @@ def test_ipv6_proxy_adds_a_second_tproxy_inbound_and_answers_aaaa():
     assert list(tproxy) == ["tproxy-in", "tproxy-in6"]
     assert tproxy["tproxy-in6"]["listen"] == "::1"  # снаружи не виден
     assert tproxy["tproxy-in6"]["port"] == tproxy["tproxy-in"]["port"] == cfg.capture.tproxy_port
+    assert tproxy["tproxy-in"]["sniffing"]["routeOnly"] is True
+    assert tproxy["tproxy-in"]["sniffing"]["domainsExcluded"] == cfg.capture.sniffing_exclude_domains
+    assert all("sniffing" not in item for item in config["inbounds"]
+               if item["tag"] in {"http-in", "socks-in"})
     # Остальное — то же, что у IPv4-inbound (UDP, tproxy, сниффинг).
     assert {k: v for k, v in tproxy["tproxy-in6"].items() if k not in ("tag", "listen")} == {
         k: v for k, v in tproxy["tproxy-in"].items() if k not in ("tag", "listen")
@@ -342,10 +346,27 @@ def test_tun_method_adds_the_tun_inbound_and_keeps_tproxy_for_lan():
     assert tun["protocol"] == "tun" and tun["settings"] == {"name": "xgwtun0", "mtu": 1500}
     assert "listen" not in tun and "port" not in tun  # TUN не слушает порт
     assert tun["sniffing"] == config["inbounds"][1]["sniffing"]  # домены определяются так же
+    assert tun["sniffing"]["routeOnly"] is True
+    assert tun["sniffing"]["domainsExcluded"] == cfg.capture.sniffing_exclude_domains
     dns_rule = next(r for r in config["routing"]["rules"] if r.get("port") == "53")
     assert dns_rule["inboundTag"] == ["tproxy-in", "tun-in"]
     cfg.capture.tun_name = "xgwvpn7"
     assert _v6_build(cfg)["inbounds"][0]["settings"]["name"] == "xgwvpn7"
+
+
+def test_standalone_sniffing_applies_overrides_to_local_proxies():
+    cfg = Config()
+    cfg.zapret2.mode = "standalone"
+    cfg.capture.sniffing_route_only = False
+    cfg.capture.sniffing_exclude_domains = []
+    config = _v6_build(cfg)
+    inbounds = {item["tag"]: item for item in config["inbounds"]}
+    for tag in ("tproxy-in", "http-in", "socks-in"):
+        assert inbounds[tag]["sniffing"] == {
+            "enabled": True,
+            "destOverride": ["http", "tls", "quic"],
+            "routeOnly": False,
+        }
 
 
 def test_tun_without_lan_capture_has_no_tproxy_inbound():

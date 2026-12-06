@@ -66,6 +66,10 @@ fail_mode = "closed"
 hold = "block"
 # ping и прочий ICMP устройств идёт напрямую: проксировать его Xray не умеет.
 forward_icmp = true
+# Определять домен для правил маршрутизации, сохраняя исходный адрес соединения.
+sniffing_route_only = true
+# Домены, для которых Xray не использует результат определения.
+sniffing_exclude_domains = ["courier.push.apple.com", "push.apple.com", "mtalk.google.com"]
 # Сети мимо Xray, например личный кабинет провайдера.
 exclude_cidrs = []
 # Базовые частные и служебные сети мимо перехвата и NFQUEUE. Loopback сохраняется всегда.

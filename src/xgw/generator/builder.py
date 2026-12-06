@@ -1084,7 +1084,13 @@ def build(
     if ipv6 and not tun_local:
         tproxy_tags.append("tproxy-in6")
     capture_tags = [*tproxy_tags, *(["tun-in"] if tun else [])]
-    sniffing = {"enabled": True, "destOverride": ["http", "tls", "quic"]}
+    sniffing = {
+        "enabled": True,
+        "destOverride": ["http", "tls", "quic"],
+        "routeOnly": cfg.capture.sniffing_route_only,
+    }
+    if cfg.capture.sniffing_exclude_domains:
+        sniffing["domainsExcluded"] = list(cfg.capture.sniffing_exclude_domains)
     inbounds: list[dict] = []
     if capture:
         if tun:

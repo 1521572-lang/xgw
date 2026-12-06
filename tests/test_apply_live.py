@@ -11,6 +11,9 @@ import datetime
 import http.server
 import json
 import os
+import socket
+import ssl
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -22,7 +25,7 @@ from ports import free_port
 from xgw.apply.applier import Applier
 from xgw.config import Config
 from xgw.generator import validate
-from xgw.generator.builder import API_SOCKET, build, select_nodes
+from xgw.generator.builder import API_SOCKET, Selection, build, select_nodes
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths
@@ -100,6 +103,64 @@ def test_installed_version_and_validation():
     cfg.filters.max_members = 2
     verdict, output = validate.validate_config(_live_config(cfg), Path(XRAY_BIN))
     assert verdict is True, output
+
+
+def test_standalone_sniffing_routes_by_sni_preserving_original_ip(tmp_path):
+    cfg = Config()
+    cfg.xray.http_port = free_port()
+    cfg.zapret2.mode = "standalone"
+    standalone = build(cfg, Selection(), hosts={}).config
+    inbound = next(item for item in standalone["inbounds"] if item["tag"] == "http-in")
+    domain = "route-only.test"
+    settings = {
+        "log": {"loglevel": "warning"},
+        "inbounds": [inbound],
+        "dns": {"hosts": {domain: "127.0.0.2"}, "servers": [{"address": "127.0.0.1", "port": 9}]},
+        "outbounds": [
+            {"tag": "unmatched", "protocol": "blackhole"},
+            {"tag": "matched", "protocol": "freedom",
+             "streamSettings": {"sockopt": {"domainStrategy": "UseIP"}}},
+        ],
+        "routing": {"rules": [
+            {"type": "field", "domain": [f"full:{domain}"], "outboundTag": "matched"},
+        ]},
+    }
+    config_path = tmp_path / "sniffing.json"
+    config_path.write_text(json.dumps(settings), encoding="utf-8")
+    output = ssl.MemoryBIO()
+    client_tls = ssl.create_default_context().wrap_bio(ssl.MemoryBIO(), output, server_hostname=domain)
+    with pytest.raises(ssl.SSLWantReadError):
+        client_tls.do_handshake()
+    hello = output.read()
+
+    with socket.socket() as origin:
+        origin.bind(("127.0.0.1", 0))
+        origin.listen()
+        origin.settimeout(4)
+        endpoint = f"127.0.0.1:{origin.getsockname()[1]}"
+        with subprocess.Popen([XRAY_BIN, "run", "-c", str(config_path)]) as core:
+            try:
+                deadline = time.monotonic() + 5
+                while True:
+                    try:
+                        client = socket.create_connection(("127.0.0.1", inbound["port"]), timeout=2)
+                        break
+                    except ConnectionRefusedError:
+                        if core.poll() is not None or time.monotonic() >= deadline:
+                            pytest.fail("Локальный HTTP-inbound Xray не готов")
+                        time.sleep(0.05)
+                with client, client.makefile("rb") as response:
+                    client.sendall(f"CONNECT {endpoint} HTTP/1.1\r\nHost: {endpoint}\r\n\r\n".encode())
+                    assert response.readline().split()[1] == b"200"
+                    while response.readline() not in (b"\r\n", b""):
+                        pass
+                    client.sendall(hello)
+                    accepted, _ = origin.accept()
+                    with accepted, accepted.makefile("rb") as received:
+                        accepted.settimeout(3)
+                        assert received.read(len(hello)) == hello
+            finally:
+                core.kill()
 
 
 def test_core_facts_the_code_relies_on(live):
