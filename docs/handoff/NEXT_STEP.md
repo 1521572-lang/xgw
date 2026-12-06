@@ -1,6 +1,8 @@
-# Следующий шаг · S2 · маршрутизация по домену с сохранением адреса
+# Следующий шаг · S1 · политика перехваченных DNS-запросов
 
-DeepSeek Harness проверяет S2 на кандидате `07fe2c46d3eff29f3665d6b38917d534c3a26127` поверх `62036bec9a551de3fde268e1abe6265bf30e3cfe`. В WSL на Xray 26.11.9 прошли 103 теста, включая маршрутизацию ClientHello по SNI с сохранением исходного IP. Для автоматического запуска нужна регистрация рецептуры. [ТЗ S2](./S2-XRAY-SNIFFING-THINKCENTRE-2026-12-06.md)
+DeepSeek Harness проверяет S1 на кандидате `3d0bb09d8d430eefe1e30a3014ec13e93a5c1974` поверх принятого S2. В WSL с Xray 26.11.9 прошли 175 тестов и валидация шести конфигов. Для автоматического запуска нужна регистрация рецептуры. [ТЗ S1](./S1-XRAY-DNS-THINKCENTRE-2026-12-06.md)
+
+- `p1-wave-s2-xray-sniffing-2026-12-06-07fe2c46`, `07fe2c46d3eff29f3665d6b38917d534c3a26127` — **PASS**. ThinkCentre прошёл 103 теста без пропусков. Xray 26.11.9 принял конфиг, выбрал маршрут по SNI и доставил неизменённый ClientHello по исходному IP. [Отчёт 0452Z](https://github.com/1521572-lang/xgw/blob/6bf32946a9009a8666817ce3ce552a13adc82e16/docs/reports/2026-12-06T0452Z_wave-s2-xray-sniffing.md)
 
 - `p1-r17-r18-private-binding-2026-12-06-62036bec`, `62036bec9a551de3fde268e1abe6265bf30e3cfe` — **PASS по привязке**. В отдельном сетевом пространстве ThinkCentre страница статуса приняла штатный вход на заданном адресе, а панель отвечала только на loopback. NETNS, STATUS_BIND и PANEL_BIND прошли. Системная установка и LAN/WAN остались NOT_RUN. [Отчёт 040700Z](https://github.com/1521572-lang/xgw/blob/8eb825199a52afd9e1ca182b801c3e25d10241ed/docs/reports/2026-12-06T040700Z_r17-r18-private-binding.md)
 

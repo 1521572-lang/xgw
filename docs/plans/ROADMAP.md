@@ -30,9 +30,9 @@ R-12 принят на `7575f4259d4f722af06ba1ec64ec21830482f03f`. ThinkCentre �
 
 Привязка HTTP-слушателей R-17/R-18 принята на `62036bec9a551de3fde268e1abe6265bf30e3cfe`. В отдельном сетевом пространстве ThinkCentre страница статуса приняла штатный вход на заданном адресе, а панель отвечала только на loopback. NETNS, STATUS_BIND и PANEL_BIND прошли. Системная установка и LAN/WAN остались NOT_RUN. [Отчёт R-17/R-18](https://github.com/1521572-lang/xgw/blob/8eb825199a52afd9e1ca182b801c3e25d10241ed/docs/reports/2026-12-06T040700Z_r17-r18-private-binding.md)
 
-Волна S начинается с отдельной приёмки S2. S1 остаётся в очереди до подтверждения поведения DNS на Xray 26.11.9. [Инженерное ТЗ волны S](https://github.com/1521572-lang/xgw/blob/74fbe1006e5bf48890b6be7c7f81ff2d428d2656/docs/handoff/AUDIT-WAVE-S-IMPROVEMENTS-2026-12-06.md)
+S2 принят на `07fe2c46d3eff29f3665d6b38917d534c3a26127`. ThinkCentre прошёл 103 теста без пропусков. Xray 26.11.9 принял конфиг, выбрал маршрут по SNI и доставил неизменённый ClientHello по исходному IP. [Отчёт S2](https://github.com/1521572-lang/xgw/blob/6bf32946a9009a8666817ce3ce552a13adc82e16/docs/reports/2026-12-06T0452Z_wave-s2-xray-sniffing.md)
 
-DeepSeek Harness проверяет S2 на кандидате `07fe2c46d3eff29f3665d6b38917d534c3a26127` поверх `62036bec9a551de3fde268e1abe6265bf30e3cfe`. В WSL на Xray 26.11.9 прошли 103 теста, включая маршрутизацию ClientHello по SNI с сохранением исходного IP. Для автоматического запуска нужна регистрация рецептуры. [ТЗ S2](../handoff/S2-XRAY-SNIFFING-THINKCENTRE-2026-12-06.md)
+DeepSeek Harness проверяет S1 на кандидате `3d0bb09d8d430eefe1e30a3014ec13e93a5c1974` поверх принятого S2. В WSL с Xray 26.11.9 прошли 175 тестов и валидация шести конфигов. Для автоматического запуска нужна регистрация рецептуры. [ТЗ S1](../handoff/S1-XRAY-DNS-THINKCENTRE-2026-12-06.md)
 
 [Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r12-scan-ledger-replay-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r12-scan-ledger-replay-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
