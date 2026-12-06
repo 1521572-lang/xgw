@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+from urllib.parse import urlencode
 
 import links
 import pytest
@@ -10,7 +11,7 @@ from conftest import golden
 
 from xgw.config import Config
 from xgw.generator.builder import build, select_nodes
-from xgw.model import raw_to_node
+from xgw.model import raw_to_node, split_variants
 from xgw.parsers.common import (
     ParseError,
     b64_decode,
@@ -27,6 +28,42 @@ def test_vless_reality_tcp():
     assert raw.transport == "tcp/reality"
     assert raw.outbound == golden("vless_reality.outbound.json", raw.outbound)
     assert raw_to_node(raw, "test").country == "nl"
+
+
+@pytest.mark.parametrize("protocol", ["vless", "trojan"])
+@pytest.mark.parametrize("field", ["pqv", "fm"])
+def test_current_xray_share_link_fields_are_preserved(protocol, field):
+    endpoint = links.VLESS_REALITY.partition("#")[0]
+    if protocol == "trojan":
+        endpoint = f"trojan://fake-only@203.0.113.10:443?security=reality&pbk={links.FAKE_PBK}"
+    mask = {"tcp": [{"type": "fragment"}]}
+    payload = {"pqv": "TEST_MLDSA_KEY", "fm": json.dumps(mask)}
+    original = parse_link(endpoint)
+    parsed = parse_link(endpoint + "&" + urlencode({field: payload[field]}))
+    stream = parsed.outbound["streamSettings"]
+    assert not parsed.warnings and original.singbox is not None and parsed.singbox is None
+    if field == "pqv":
+        assert stream["realitySettings"]["mldsa65Verify"] == "TEST_MLDSA_KEY"
+    else:
+        assert stream["finalmask"] == mask
+
+    nodes = [raw_to_node(raw, "test") for raw in (original, parsed)]
+    assert nodes[0].fingerprint == nodes[1].fingerprint
+    split_variants(nodes)
+    assert nodes[0].fingerprint != nodes[1].fingerprint
+
+
+@pytest.mark.parametrize("bad", ["not-json", "[]", "{}", "", '{"tcp":NaN}'])
+def test_malformed_finalmask_does_not_break_subscription_or_log_input(bad):
+    first = links.VLESS_REALITY.partition("#")[0]
+    raws, _, warnings = parse_links_text(
+        first + "&" + urlencode({"fm": bad}) + "\n" + links.VLESS_WS, "test",
+    )
+    message = "finalmask: параметр fm должен быть непустым объектом JSON"
+    assert len(raws) == 2 and len(warnings) == 1 and warnings[0].endswith(message)
+    assert raws[0].warnings == [message]
+    assert "finalmask" not in raws[0].outbound["streamSettings"]
+    assert raws[1].singbox is not None
 
 
 def test_vless_ws_tls():

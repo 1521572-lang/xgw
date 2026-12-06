@@ -7,6 +7,7 @@ import json
 import links
 import pytest
 
+from xgw.generator.fragment import eligible
 from xgw.model import raw_to_node
 from xgw.parsers import convert
 from xgw.parsers.common import ParseError, UnsupportedLink, normalize_pin, parse_body, parse_link
@@ -46,6 +47,16 @@ def test_reality_with_vision_keeps_flow_and_keys():
         "enabled": True, "public_key": links.FAKE_PBK, "short_id": "abcd1234",
     }
     assert body["tls"]["server_name"] == "www.example.org"
+
+
+def test_json_finalmask_stays_with_xray_and_keeps_its_transport_settings():
+    outbound = parse_link(links.VLESS_REALITY).outbound
+    mask = {"tcp": [{"type": "fragment"}]}
+    outbound["streamSettings"]["finalmask"] = mask
+    raws, _, warnings = parse_body(json.dumps({"outbounds": [outbound]}).encode(), "test")
+    assert len(raws) == 1 and not warnings
+    assert raws[0].outbound["streamSettings"]["finalmask"] == mask
+    assert raws[0].singbox is None and not eligible(raws[0].outbound)
 
 
 def test_default_fingerprint_is_chrome_like_in_xray():

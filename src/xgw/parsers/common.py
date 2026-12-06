@@ -119,6 +119,10 @@ def _truthy(value: str) -> bool:
     return value.strip().lower() in ("1", "true", "yes")
 
 
+def _reject_json_constant(_value: str) -> None:
+    raise ValueError("нестандартная константа JSON")
+
+
 # --- построение streamSettings (vless / trojan / vmess) ------------------------
 
 _NETWORKS = {
@@ -259,11 +263,22 @@ def build_stream(
             reality["shortId"] = single(query, "sid")
         if single(query, "spx"):
             reality["spiderX"] = single(query, "spx")
+        if pqv := single(query, "pqv"):
+            reality["mldsa65Verify"] = pqv
         stream["security"] = "reality"
         stream["realitySettings"] = reality
     elif security not in ("", "none"):
         warnings.append(f"неизвестный security={security!r}, используется none")
         security = "none"
+    if "fm" in query:
+        try:
+            finalmask = json.loads(single(query, "fm"), parse_constant=_reject_json_constant)
+        except (ValueError, RecursionError):
+            finalmask = None
+        if isinstance(finalmask, dict) and finalmask:
+            stream["finalmask"] = finalmask
+        else:
+            warnings.append("finalmask: параметр fm должен быть непустым объектом JSON")
     return stream, f"{net}/{security}"
 
 

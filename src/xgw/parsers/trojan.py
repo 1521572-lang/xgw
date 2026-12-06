@@ -9,7 +9,7 @@ from .common import ParseError, RawServer, build_stream, single, split_link
 KNOWN = {
     "type", "security", "sni", "fp", "alpn", "allowInsecure", "insecure", "pcs", "vcn", "pks",
     "host", "path", "serviceName", "mode", "authority", "pbk", "sid", "spx",
-    "headerType", "flow", "extra", "seed",
+    "headerType", "flow", "extra", "seed", "pqv", "fm",
 }
 
 

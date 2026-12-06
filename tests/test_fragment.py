@@ -474,6 +474,26 @@ def test_fragment_profile_covers_separate_xhttp_download_legs():
     assert fragmenting.split_used(outbound) and not fragmenting.used(outbound)
 
 
+@pytest.mark.parametrize("tag", [fragmenting.TAG, fragmenting.SPLIT_TAG])
+def test_finalmask_is_preserved_in_main_and_xhttp_download_streams(tag):
+    outbound = _xhttp_with_download_legs()
+    stream = outbound["streamSettings"]
+    xhttp = stream["xhttpSettings"]
+    mask = {"tcp": [{"type": "fragment"}]}
+    stream["finalmask"] = mask
+    assert not fragmenting.eligible(outbound)
+    fragmenting.enable(outbound, tag)
+    assert stream["finalmask"] == mask and "sockopt" not in stream
+
+    del stream["finalmask"]
+    xhttp["extra"]["downloadSettings"]["finalmask"] = mask
+    fragmenting.enable(outbound, tag)
+    assert fragmenting.dialer(outbound) == tag
+    assert xhttp["downloadSettings"]["sockopt"]["dialerProxy"] == tag
+    masked = xhttp["extra"]["downloadSettings"]
+    assert masked["finalmask"] == mask and "sockopt" not in masked
+
+
 def test_phone_config_drops_gateway_mark_on_download_legs():
     from xgw.generator import phone
 

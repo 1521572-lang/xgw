@@ -1,5 +1,10 @@
 """Тесты маскирования секретов (раздел 6.9: одна функция на всё)."""
 
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+from xgw.generator import validate
 from xgw.masking import collect_secrets, mask_obj, mask_text, mask_url, mask_uuid
 
 
@@ -72,3 +77,28 @@ def test_collect_secrets_from_outbounds():
     # UUID маскирует регулярка (оставляя 4 символа); слишком короткие значения не берём
     assert secrets == {"tr0jan-pass", "PUBKEY123", "abcd1234"}
     assert mask_text("ключ PUBKEY123 sid abcd1234", secrets) == "ключ *** sid ***"
+
+
+def test_validator_does_not_disclose_finalmask_values_or_share_link(monkeypatch, tmp_path):
+    packet = 'private"packet\ntext'
+    options = {
+        "password": "short-pass",
+        "key": "opaque-key",
+        "secret": "local-secret",
+        "clients": [[{"packet": [packet]}]],
+    }
+    config = {"outbounds": [
+        {"streamSettings": {"finalmask": {"tcp": [{"type": "header-custom", "settings": options}]}}},
+    ]}
+    message = (
+        f"config rejected: {options['key']} {options['password']} {options['secret']} "
+        + json.dumps(packet) + " vless://only-for-this-test@127.0.0.1:99"
+    )
+    monkeypatch.setattr(validate, "secret_tempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(validate.subprocess, "run",
+                        lambda *args, **kwargs: SimpleNamespace(
+                            stdout="", stderr=message, returncode=1,
+                        ))
+    verdict, output = validate._test_once(config, Path("xray"))
+    assert verdict is False
+    assert output == 'config rejected: *** *** *** "***" vless://***'

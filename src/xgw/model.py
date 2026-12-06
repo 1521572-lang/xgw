@@ -117,12 +117,14 @@ def raw_to_node(raw: RawServer, source: str) -> ServerNode:
 
 
 def variant_key(node: ServerNode, *, legacy: bool = False) -> str:
-    """Путь, Host, режим, SNI и ключ REALITY сервера — то, что make_fingerprint не учитывает.
+    """Параметры транспорта и проверки сервера, которых нет в make_fingerprint.
     Host — и из устаревшей записи headers.Host (R01 кросс-аудита 4cc96b9: серверы одного CDN,
     различимые только ею, схлопывались в один); legacy — без неё, как до этой правки."""
     parts: dict[str, object] = {}
     stream = node.outbound.get("streamSettings") if node.outbound else None
     if isinstance(stream, dict):
+        if stream.get("finalmask"):
+            parts["finalmask"] = stream["finalmask"]
         for key in _STREAM_KEYS:
             settings = stream.get(key)
             if isinstance(settings, dict):
@@ -141,6 +143,9 @@ def variant_key(node: ServerNode, *, legacy: bool = False) -> str:
                 for name in ("serverName", "publicKey"):
                     if settings.get(name):
                         parts[f"{key}.{name}"] = settings[name]
+        reality = stream.get("realitySettings")
+        if isinstance(reality, dict) and reality.get("mldsa65Verify"):
+            parts["realitySettings.mldsa65Verify"] = reality["mldsa65Verify"]
     elif node.singbox is not None:
         main = node.singbox.main
         tls = main.get("tls") if isinstance(main.get("tls"), dict) else {}

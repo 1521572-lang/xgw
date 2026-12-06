@@ -84,7 +84,11 @@ def over_udp(stream: Mapping, network: str | None = None) -> bool:
     return net in _UDP_NETWORKS or xhttp_h3(stream, net)
 
 
-def _leg_eligible(stream: Mapping, network: str | None = None) -> bool:
+def _leg_eligible(
+    stream: Mapping, network: str | None = None, *, allow_finalmask: bool = False,
+) -> bool:
+    if stream.get("finalmask") and not allow_finalmask:
+        return False
     if str(stream.get("security") or "").lower() not in ("tls", "reality"):
         return False
     if over_udp(stream, network):
@@ -134,12 +138,13 @@ def _set_dialer(leg: dict, tag: str) -> None:
     leg["sockopt"] = sockopt
 
 
-def download_targets(outbound: Mapping) -> list[dict]:
+def download_targets(outbound: Mapping, *, allow_finalmask: bool = False) -> list[dict]:
     """Каналы загрузки, на которые ложится профиль дробления: TLS/REALITY по TCP, без чужого
     dialerProxy и не мост к своему 127.0.0.1. Сеть канала загрузки — всегда XHTTP."""
     return [leg for leg in download_legs(_stream(outbound))
             if not loopback_address(leg.get("address"))
-            and _leg_eligible(leg, str(leg.get("network") or "xhttp"))]
+            and _leg_eligible(leg, str(leg.get("network") or "xhttp"),
+                              allow_finalmask=allow_finalmask)]
 
 
 def used(outbound: Mapping) -> bool:
@@ -154,8 +159,11 @@ def split_used(outbound: Mapping) -> bool:
 
 def enable(outbound: dict, tag: str = TAG) -> None:
     """Основной канал и подходящие отдельные каналы загрузки XHTTP — через дробление."""
+    tls_fragment = tag in (TAG, SPLIT_TAG)
+    if tls_fragment and not eligible(outbound):
+        return
     stream = outbound.setdefault("streamSettings", {})
-    for leg in download_targets(outbound):
+    for leg in download_targets(outbound, allow_finalmask=not tls_fragment):
         _set_dialer(leg, tag)
     _set_dialer(stream, tag)
 

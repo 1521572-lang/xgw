@@ -62,6 +62,8 @@ def _xray_to_singbox(outbound: dict) -> dict:
     settings = outbound.get("settings") if isinstance(outbound.get("settings"), dict) else {}
     stream = outbound.get("streamSettings")
     stream = stream if isinstance(stream, dict) else {}
+    if stream.get("finalmask"):
+        raise Unsupported("finalmask")
     mux = outbound.get("mux")
     if isinstance(mux, dict) and mux.get("enabled"):
         raise Unsupported("mux в описании сервера")

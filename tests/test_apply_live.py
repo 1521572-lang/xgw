@@ -17,6 +17,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from urllib.parse import urlencode
 
 import links
 import pytest
@@ -27,7 +28,7 @@ from xgw.config import Config
 from xgw.generator import validate
 from xgw.generator.builder import API_SOCKET, Selection, build, select_nodes
 from xgw.model import raw_to_node
-from xgw.parsers.common import parse_links_text
+from xgw.parsers.common import parse_link, parse_links_text
 from xgw.paths import Paths
 from xgw.xraycore import binary
 from xgw.xraycore.api import ApiClient, ApiError
@@ -58,6 +59,27 @@ def _live_config(cfg: Config, api_listen: str = API_SOCKET) -> dict:
     # Пробы наружу в тесте не нужны: адрес заведомо недоступен, сети тест не трогает.
     config["burstObservatory"]["pingConfig"]["destination"] = "http://127.0.0.1:9/none"
     return config
+
+
+def test_xray_accepts_subscription_finalmask_and_mldsa65_verify_key():
+    xray = Path(XRAY_BIN).resolve()
+    generated = subprocess.run([str(xray), "mldsa65"], capture_output=True, text=True,
+                               check=True, timeout=10)
+    verify_key, = [line.removeprefix("Verify: ").strip() for line in generated.stdout.splitlines()
+                   if line.startswith("Verify: ")]
+    assert verify_key
+    mask = {"tcp": [{"type": "fragment", "settings": {
+        "packets": "tlshello", "lengths": ["16-16"], "delays": ["0-0"],
+    }}]}
+    base = links.VLESS_REALITY.partition("#")[0]
+    for tag, options in (("s3-finalmask", {"fm": json.dumps(mask)}),
+                         ("s3-pqv", {"pqv": verify_key})):
+        raw = parse_link(base + "&" + urlencode(options))
+        assert not raw.warnings and raw.singbox is None
+        config = {"log": {"loglevel": "warning"},
+                  "outbounds": [dict(raw.outbound, tag=tag)]}
+        ok, message = validate.validate_config(config, xray)
+        assert ok is True, (tag, message)
 
 
 @pytest.fixture()

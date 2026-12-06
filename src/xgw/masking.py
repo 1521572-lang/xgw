@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable
 from urllib.parse import urlsplit
@@ -41,6 +42,9 @@ _SECRET_KEYS = frozenset(
 )
 
 SECRET_KEYS = _SECRET_KEYS
+_FINALMASK_SECRET_KEYS = _SECRET_KEYS | frozenset({
+    "key", "packet", "customTable", "customTables", "custom_table", "custom_tables",
+})
 
 
 def mask_uuid(value: str) -> str:
@@ -96,14 +100,34 @@ def collect_secrets(obj: object) -> set[str]:
     return found
 
 
-def _walk_secrets(obj: object, found: set[str]) -> None:
+def _remember_secret(value: str, found: set[str], *, escaped: bool = False) -> None:
+    if len(value) < 4 or _UUID_RE.fullmatch(value):
+        return
+    found.add(value)
+    if escaped:
+        found.add(json.dumps(value, ensure_ascii=False)[1:-1])
+
+
+def _finalmask_secrets(value: object, found: set[str]) -> None:
+    if isinstance(value, str):
+        _remember_secret(value, found, escaped=True)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _finalmask_secrets(item, found)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _finalmask_secrets(item, found)
+
+
+def _walk_secrets(obj: object, found: set[str], *, finalmask: bool = False) -> None:
     if isinstance(obj, dict):
         for key, value in obj.items():
-            if key in _SECRET_KEYS and isinstance(value, str):
-                if len(value) >= 4 and not _UUID_RE.fullmatch(value):
-                    found.add(value)
+            if finalmask and key in _FINALMASK_SECRET_KEYS:
+                _finalmask_secrets(value, found)
+            elif key in _SECRET_KEYS and isinstance(value, str):
+                _remember_secret(value, found)
             else:
-                _walk_secrets(value, found)
+                _walk_secrets(value, found, finalmask=finalmask or key == "finalmask")
     elif isinstance(obj, (list, tuple)):
         for item in obj:
-            _walk_secrets(item, found)
+            _walk_secrets(item, found, finalmask=finalmask)
