@@ -16,12 +16,12 @@ from xgw import engine, fetch, nfqws2, zapret2
 from xgw.apply.applier import ApplyOutcome
 from xgw.apply.singbox import SingboxOutcome
 from xgw.config import Config, Subscription
-from xgw.daemon import MEDIA_RETRY, MEDIA_VERIFY, Daemon, ShutdownTiming
+from xgw.daemon import MEDIA_RETRY, MEDIA_VERIFY, SERVER_DNS_INTERVAL, Daemon, ShutdownTiming
 from xgw.generator import builder, profiles
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths, atomic_write_json
-from xgw.store import Store
+from xgw.store import ServerHostCache, Store
 from xgw.watch import standalone
 from xgw.watch.scan import ScanResult
 from xgw.watch.speed import MB, SpeedResult
@@ -1929,6 +1929,108 @@ def test_manual_requests_are_kept_when_the_panel_still_calls_the_previous_daemon
 
 
 _NETMON_DNS = [{"entry": "tls://192.0.2.1", "ok": True, "ms": 5, "error": ""}]
+
+
+def _vpn_server_dns_scope(daemon):
+    daemon.cfg.dns.bootstrap = ["udp://192.0.2.1", "https://192.0.2.2/dns-query"]
+    daemon.cfg.dns.bootstrap_extra = []
+    addresses = ("a.example.com", "b.example.com", "private.example.com", "unused.example.com")
+    daemon.inventory = _inventory([
+        f"vless://11111111-2222-3333-4455-6666666666{index:02d}@{address}:443#DE"
+        for index, address in enumerate(addresses)
+    ])
+    nodes = daemon.inventory.nodes
+    selection = builder.Selection(members=nodes[:1], spares=nodes[1:3])
+    applied = builder.build(daemon.cfg, selection, hosts={
+        addresses[0]: ["203.0.113.8"], addresses[1]: ["203.0.113.9"],
+        addresses[2]: ["10.0.0.10"], addresses[3]: ["203.0.113.11"],
+    }).config
+    view = builder.applied_nodes(applied, nodes)
+    main = next(info for info in view if info.role == "proxy")
+    alive = {main.tag: {"alive": True}}
+    return applied, view, alive
+
+
+def test_vpn_server_dns_uses_only_applied_public_domains_and_pinned_probe(daemon):
+    applied, view, alive = _vpn_server_dns_scope(daemon)
+    scope = daemon._server_dns_scope(applied, view, alive)
+    main = next(info for info in view if info.role == "proxy")
+    assert scope is not None
+    assert scope.hosts == ("a.example.com", "b.example.com")
+    assert scope.proxy.address == ("127.0.0.1", main.probe_port)
+    assert scope.proxy.user == builder.PROBE_USER
+    assert scope.proxy.password == builder.probe_state(applied)[0]
+    assert daemon._server_dns_scope(applied, view, {}) is None
+    daemon.cfg.zapret2.mode = "selective"
+    daemon.cfg.zapret2.probe_enabled = True
+    assert daemon._server_dns_scope(zapret2.patch(applied, daemon.cfg), view, alive) == scope
+    applied["routing"]["rules"].insert(0, {"type": "field", "network": "tcp",
+                                          "outboundTag": "direct"})
+    assert daemon._server_dns_scope(applied, view, alive) is None
+
+
+def test_vpn_server_dns_warms_in_background_in_rotation_and_keeps_good_cache(daemon, monkeypatch):
+    applied, view, alive = _vpn_server_dns_scope(daemon)
+    scope = daemon._server_dns_scope(applied, view, alive)
+    cache = ServerHostCache(daemon.paths.cache_dir, clock=daemon.wall)
+    requested = []
+    runner_thread = threading.get_ident()
+
+    def resolve(host, entries, *, public_only, proxy, cancel):
+        assert threading.get_ident() != runner_thread
+        assert proxy == scope.proxy and public_only and cancel is daemon._stop
+        assert entries == ["https://192.0.2.2/dns-query"]
+        requested.append(host)
+        if host == "b.example.com":
+            raise fetch.NoSuchDomain("нет ответа с адресом")
+        return ["203.0.113.42"]
+
+    monkeypatch.setattr(fetch, "resolve_domain", resolve)
+    cache.remember("b.example.com", ["203.0.113.41"])
+    daemon._resolvers_next = daemon._derp_next = float("inf")
+    daemon._server_dns_next = daemon.clock()
+    daemon._netmon_step(False)
+    assert daemon._netmon is None
+    daemon._netmon_step(True, server_dns=scope)
+    daemon._netmon.thread.join(5)
+    assert cache.addresses() == {"b.example.com": ["203.0.113.41"]}
+    daemon._netmon_step(True, server_dns=scope)
+    assert cache.addresses()["a.example.com"] == ["203.0.113.42"]
+
+    daemon.t += SERVER_DNS_INTERVAL
+    daemon._netmon_step(True, server_dns=scope)
+    daemon._netmon.thread.join(5)
+    daemon._netmon_step(True, server_dns=scope)
+    assert requested == ["a.example.com", "b.example.com"]
+    assert cache.addresses()["b.example.com"] == ["203.0.113.41"]
+    assert not engine.quarantined()
+
+
+@pytest.mark.parametrize("transition", ["reload", "reset", "unhealthy"])
+def test_vpn_server_dns_discards_pending_results_after_path_change(daemon, monkeypatch, transition):
+    applied, view, alive = _vpn_server_dns_scope(daemon)
+    scope = daemon._server_dns_scope(applied, view, alive)
+    daemon._resolvers_next = daemon._derp_next = float("inf")
+    daemon._server_dns_next = daemon.clock()
+    monkeypatch.setattr(fetch, "resolve_domain", lambda *a, **k: ["203.0.113.42"])
+    daemon._netmon_step(True, server_dns=scope)
+    daemon._netmon.thread.join(5)
+    successor = daemon
+    try:
+        if transition == "reload":
+            successor = _second(daemon, lambda cfg: setattr(cfg.dns, "bootstrap",
+                                                            ["tls://192.0.2.3"]))
+            successor._resolvers_next = successor._server_dns_next = float("inf")
+        elif transition == "reset":
+            engine.forget_quarantine()
+        else:
+            scope = None
+        successor._netmon_step(scope is not None, server_dns=scope)
+        cache = ServerHostCache(daemon.paths.cache_dir, clock=daemon.wall)
+        assert cache.addresses() == {}
+    finally:
+        if successor is not daemon:
+            successor.store.close()
 
 
 @pytest.mark.parametrize("finish_before_reload", [True, False], ids=["before", "after"])

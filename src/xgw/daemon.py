@@ -63,7 +63,7 @@ from .model import ServerNode
 from .net import cmd, conncheck, sysctl, tun
 from .net.capture import capture_inbounds
 from .paths import Paths, atomic_write_json
-from .store import Store, SubscriptionCache
+from .store import ServerHostCache, Store, SubscriptionCache
 from .watch import checks, scan, shadow, speed, status, target, youtube
 from .watch import guard as speedguard
 from .watch import hosts as probehosts
@@ -309,6 +309,7 @@ RTT_META = "rtt"
 # (первая — через NETMON_FIRST после запуска), серверы DERP Tailscale напрямую — раз в
 # DERP_CHECK. Обратно на прямой путь tailscaled идёт после DERP_BACK удачных проверок подряд.
 NETMON_FIRST = 120.0
+SERVER_DNS_INTERVAL = 60.0  # одна запись за шаг, по кругу
 DERP_CHECK = 300.0
 DERP_BACK = 2
 CORE_BACK_AFTER = 2
@@ -533,6 +534,13 @@ class _NetmonRun:
     thread: threading.Thread
     result: dict
     discard: set[str] = dataclasses.field(default_factory=set)
+
+
+@dataclasses.dataclass(frozen=True)
+class _ServerDnsScope:
+    hosts: tuple[str, ...]
+    tag: str
+    proxy: fetch.AuthenticatedProxy
 
 
 class _UserRequests:
@@ -809,6 +817,8 @@ class Daemon:
         # (их забирает шаг watchdog: база и события — из его потока) и счётчики DERP.
         self._netmon: _NetmonRun | None = None
         self._resolvers_next = clock() + NETMON_FIRST
+        self._server_dns_next = clock() + NETMON_FIRST
+        self._server_dns_index = 0
         self._derp_next = clock() + NETMON_FIRST
         self._pool_public_next = 0.0
         self._derp_fails = 0
@@ -2039,7 +2049,12 @@ class Daemon:
         at = self._spent("замер пула и YouTube", at)
         if state is not State.WAN_DOWN:
             self._cores_step()
-            self._netmon_step(signals.xray_ok)
+            server_dns = None
+            if (not changed and not self.core_job and signals.xray_ok and signals.provider_ok
+                    and signals.e2e_ok and self.e2e_streak == 0
+                    and state in (State.HEALTHY, State.DEGRADED)):
+                server_dns = self._server_dns_scope(applied, view, observatory or {})
+            self._netmon_step(signals.xray_ok, server_dns=server_dns)
         at = self._spent("ядра и сеть", at)
         self._publish_scores(view, observatory or {})
         self._write_status(view, observatory, signals.xray_ok)
@@ -6392,11 +6407,64 @@ class Daemon:
 
     # --- фоновые проверки сети (ТЗ R4) ---------------------------------------------
 
+    def _server_dns_scope(
+        self, applied: dict, view: list[NodeInfo], observatory: dict,
+    ) -> _ServerDnsScope | None:
+        """Только адреса работающего состава с публичными IP в применённом dns.hosts."""
+        if self.inventory is None or not fetch.encrypted(self.cfg.dns.resolvers):
+            return None
+        dns, routing = applied.get("dns"), applied.get("routing")
+        dns_hosts = dns.get("hosts") if isinstance(dns, dict) else None
+        rules = routing.get("rules") if isinstance(routing, dict) else None
+        if not isinstance(dns_hosts, dict) or not isinstance(rules, list):
+            return None
+        members = {info.fingerprint for info in view}
+        outbound_tags = {outbound["tag"] for outbound in applied.get("outbounds") or []
+                         if isinstance(outbound, dict) and isinstance(outbound.get("tag"), str)}
+        names = set()
+        for node in self.inventory.nodes:
+            if node.fingerprint not in members and node.keep_tag not in outbound_tags:
+                continue
+            ips = dns_hosts.get(node.address)
+            if isinstance(ips, list) and ips and all(
+                isinstance(ip, str) and not fetch.is_bogon(ip) for ip in ips
+            ):
+                names.add(node.address)
+        if not names:
+            return None
+        password, _ports = builder.probe_state(applied)
+        if not password:
+            return None
+        # Штатные правила probe идут до исключений direct и не зависят от адреса DoH/DoT.
+        probe_routes: dict[str, str] = {}
+        for rule in rules:
+            inbound = rule.get("inboundTag") if isinstance(rule, dict) else None
+            if not isinstance(inbound, list) or not inbound or not all(
+                isinstance(tag, str) for tag in inbound
+            ):
+                break
+            if not any(tag.startswith("probe-") for tag in inbound):
+                continue  # правило явно относится к другим входам
+            if (len(inbound) != 1 or rule.get("type") != "field"
+                    or rule.keys() != {"type", "inboundTag", "outboundTag"}
+                    or not isinstance(rule["outboundTag"], str)):
+                break
+            probe_routes.setdefault(inbound[0], rule["outboundTag"])
+        for info in view:
+            if (info.role == "proxy" and info.probe_port
+                    and (observatory.get(info.tag) or {}).get("alive")
+                    and probe_routes.get(info.probe_tag) == info.tag):
+                proxy = fetch.AuthenticatedProxy(("127.0.0.1", info.probe_port),
+                                                  builder.PROBE_USER, password)
+                return _ServerDnsScope(tuple(sorted(names)), info.tag, proxy)
+        return None
+
     def _netmon_inputs(self) -> dict[str, tuple]:
         cfg = self.cfg
         dns = self.mark, tuple(cfg.dns.resolvers)
         return {
             "resolvers": (dns, cfg.probe.url, tuple(source.url for source in cfg.subscriptions)),
+            "server_dns": (tuple(cfg.dns.resolvers), cfg.zapret2.mode, engine.sources_key(cfg)),
             "derp": (dns, self.capture is not None, cfg.capture.local, cfg.tailscale.route,
                      cfg.tailscale.derp_fallback, cfg.tailscale.derp_fails),
             "pool_wan": (dns, cfg.probe.trace_url, cfg.probe.user_agent,
@@ -6412,13 +6480,16 @@ class Daemon:
         if self._netmon is not None:
             self._netmon.discard.update(changed)
         self._resolvers_next = 0.0 if "resolvers" in changed else previous._resolvers_next
+        if "server_dns" not in changed:
+            self._server_dns_next = previous._server_dns_next
+            self._server_dns_index = previous._server_dns_index
         self._derp_next = 0.0 if "derp" in changed else previous._derp_next
         self._pool_public_next = 0.0 if "pool_wan" in changed else previous._pool_public_next
         if "derp" not in changed:
             self._derp_fails, self._derp_oks = previous._derp_fails, previous._derp_oks
             self._derp_note = previous._derp_note
 
-    def _netmon_step(self, xray_ok: bool) -> None:
+    def _netmon_step(self, xray_ok: bool, *, server_dns: _ServerDnsScope | None = None) -> None:
         """Итоги фоновых проверок — в базу и события; пора — новая проверка в своём потоке:
         мёртвый резолвер или сервер DERP отвечает таймаутом, и шаг watchdog его ждать не
         должен."""
@@ -6431,6 +6502,13 @@ class Daemon:
         }
         if "resolvers" in result:
             self._resolvers_done(*result["resolvers"])
+        if server_dns is not None and "server_dns" in result:
+            scope, host, revision, ips = result["server_dns"]
+            if scope == server_dns and revision == engine.quarantine_revision():
+                try:
+                    ServerHostCache(self.paths.cache_dir, clock=self.wall).remember(host, ips)
+                except OSError as exc:
+                    self.log.warning("кэш адресов серверов VPN не обновлён: %s", exc)
         if "derp" in result and self._derp_wanted():
             self._derp_done(result["derp"], xray_ok)
         public_wanted = (
@@ -6454,17 +6532,25 @@ class Daemon:
         if public_wanted and now >= self._pool_public_next:
             self._pool_public_next = now + wan_epoch.PUBLIC_INTERVAL
             public = (self._pool_wan.current, self.cfg, self.mark)
-        if not jobs and public is None:
+        server_job = None
+        if server_dns is not None and now >= self._server_dns_next:
+            host = server_dns.hosts[self._server_dns_index % len(server_dns.hosts)]
+            self._server_dns_index += 1
+            self._server_dns_next = now + SERVER_DNS_INTERVAL
+            server_job = (server_dns, host, engine.quarantine_revision())
+        if not jobs and public is None and server_job is None:
             return
         result = {}
         thread = threading.Thread(
-            target=self._netmon_run, args=(jobs, public, result), name="xgw-netmon", daemon=True,
+            target=self._netmon_run, args=(jobs, public, server_job, result),
+            name="xgw-netmon", daemon=True,
         )
         self._netmon = _NetmonRun(thread, result)
         thread.start()
 
     def _netmon_run(
-        self, jobs: list[str], public: tuple[str, Config, int] | None, result: dict,
+        self, jobs: list[str], public: tuple[str, Config, int] | None,
+        server_job: tuple[_ServerDnsScope, str, int] | None, result: dict,
     ) -> None:
         """The worker writes only its result. The watchdog owns SQLite and events."""
         try:
@@ -6479,6 +6565,15 @@ class Daemon:
                 result["resolvers"] = (self.wall(), self._check_resolvers())
             if "derp" in jobs:
                 result["derp"] = self._check_derp()
+            if server_job is not None:
+                scope, host, revision = server_job
+                try:
+                    ips = fetch.resolve_domain(host, fetch.encrypted(self.cfg.dns.resolvers),
+                                               public_only=True, proxy=scope.proxy, cancel=self._stop)
+                except (fetch.ResolveError, fetch.Cancelled):
+                    return
+                if ips and not self.stopping:
+                    result["server_dns"] = (scope, host, revision, ips)
         except Exception as exc:  # проверка сети не должна ронять демон
             self.log.error("фоновая проверка сети не выполнена: %s", exc)
 

@@ -231,16 +231,20 @@ class TunnelProxy(threading.Thread):
                     pass
 
 
-def test_open_tunnel_consumes_exactly_the_reply():
+@pytest.mark.parametrize("authenticated_proxy", [False, True])
+def test_open_tunnel_consumes_exactly_the_reply(authenticated_proxy):
     """После ответа прокси сразу идут данные туннеля: ни байта лишнего не съесть
     и не оставить (иначе рвётся TLS-рукопожатие — ответ Xray кончается пустой строкой)."""
     proxy = TunnelProxy(
         b"HTTP/1.1 200 Connection established\r\nProxy-Agent: test\r\n\r\n", b"TUNNEL-DATA"
     )
-    sock = open_tunnel(
-        ("127.0.0.1", proxy.port), "origin.example.com", 443,
-        timeout=3, user="xgw", password="secret",
-    )
+    address = ("127.0.0.1", proxy.port)
+    if authenticated_proxy:
+        via = fetch.AuthenticatedProxy(address, "xgw", "secret")
+        sock = open_tunnel(via, "origin.example.com", 443, timeout=3)
+    else:
+        sock = open_tunnel(address, "origin.example.com", 443, timeout=3,
+                           user="xgw", password="secret")
     try:
         received = b""
         while len(received) < len(b"TUNNEL-DATA"):
@@ -668,6 +672,50 @@ def test_dot_resolver_entry_and_encrypted_only(monkeypatch):
     assert asked == [("77.88.8.8", 853), ("9.9.9.11", 8853)]
     entries = ["https://1.1.1.1/dns-query", "udp://77.88.8.8", "tls://77.88.8.8"]
     assert fetch.encrypted(entries) == ["https://1.1.1.1/dns-query", "tls://77.88.8.8"]
+
+
+def test_authenticated_doh_refuses_redirect_and_uses_dot_without_plain_dns(monkeypatch):
+    via = fetch.AuthenticatedProxy(("127.0.0.1", 12345), "xgw", "secret")
+    asked = []
+
+    def redirect(url, headers, timeout, mark, *, proxy, cancel, max_body):
+        assert proxy is via and mark is None and max_body == 65535
+        assert headers == {"Accept": "application/dns-message"}
+        asked.append(url.split("?")[0])
+        return FetchResult(302, {"location": "http://wrong.example.org"}, b"")
+
+    def dot(server, name, *, port, mark, cancel, proxy):
+        assert proxy is via and mark is None and port == 853
+        asked.append(server)
+        return ["10.0.0.5", "203.0.113.18"]
+
+    monkeypatch.setattr(fetch, "_request_once", redirect)
+    monkeypatch.setattr(fetch, "dot_query", dot)
+    monkeypatch.setattr(fetch, "plain_dns", lambda *a, **k: pytest.fail("прямой DNS"))
+    monkeypatch.setattr(fetch, "fetch_url", lambda *a, **k: pytest.fail("переход DoH по ссылке"))
+    entries = ["udp://192.0.2.1", "https://192.0.2.2/dns-query", "tls://192.0.2.3"]
+    assert fetch.resolve_domain("vpn.example.com", entries, public_only=True, proxy=via) == [
+        "203.0.113.18",
+    ]
+    assert asked == ["https://192.0.2.2/dns-query", "192.0.2.3"]
+
+
+def test_authenticated_doh_checks_the_reply_id(monkeypatch):
+    via = fetch.AuthenticatedProxy(("127.0.0.1", 12345), "xgw", "secret")
+    wire = _dns_query("vpn.example.com")
+    monkeypatch.setattr(fetch, "_dns_query", lambda _: wire)
+    answer = _answer(wire, (203, 0, 113, 18))
+
+    def request(url, headers, timeout, mark, *, proxy, cancel, max_body):
+        assert proxy is via and url.startswith("https://192.0.2.2/dns-query?dns=")
+        return FetchResult(200, {}, answer)
+
+    monkeypatch.setattr(fetch, "_request_once", request)
+    url = "https://192.0.2.2/dns-query"
+    assert fetch.doh_query(url, "vpn.example.com", proxy=via) == ["203.0.113.18"]
+    answer = bytes([wire[0] ^ 0xFF]) + answer[1:]
+    with pytest.raises(ResolveError, match="чужой запрос"):
+        fetch.doh_query(url, "vpn.example.com", proxy=via)
 
 
 def test_spoofed_answer_is_skipped_for_subscription_hosts(monkeypatch):

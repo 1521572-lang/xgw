@@ -36,6 +36,7 @@ from .store import (
     HOST_CHECK_EVERY,
     HOST_CHECK_RETRY,
     HostCache,
+    ServerHostCache,
     Store,
     SubscriptionCache,
     subscription_expired,
@@ -702,6 +703,7 @@ def assemble(
     rejected: set[str] = set()
     nosb: set[str] = set()
     dead = quarantined()
+    tunnel_hosts = ServerHostCache(paths.cache_dir).addresses()
     first = True
     while True:
         usable = [node for node in inventory.nodes if node.fingerprint not in rejected]
@@ -729,7 +731,7 @@ def assemble(
                     "(проверьте подписку и dns.bootstrap)"
                 )
             raise EngineError("после фильтров не осталось серверов")
-        hosts, gone = _resolve_hosts(selection, cfg, mark, logger, applied)
+        hosts, gone = _resolve_hosts(selection, cfg, mark, logger, applied, tunnel_hosts)
         if gone:
             # Домена нет в DNS — серверы с ним из конфига убираются, а на их место в
             # балансировщике встают следующие: собираем состав заново.
@@ -1024,7 +1026,7 @@ def _resolve_host_via_tunnel(name: str, cfg: config.Config) -> list[str] | None:
 
 def _lookup_host(
     name: str, keep_tag: str | None, cfg: config.Config, mark: int | None, logger: logging.Logger,
-    *, applied_addresses: object,
+    *, applied_addresses: object, tunnel_ips: list[str] | None = None,
 ) -> tuple[list[str] | None, bool]:
     started = time.monotonic()
     with _hosts_lock:
@@ -1045,7 +1047,8 @@ def _lookup_host(
             missing = str(exc)
     except fetch.ResolveError as exc:
         # При недоступном прямом bootstrap живой Xray позволяет спросить DoH/DoT через VPN.
-        answer = _resolve_host_via_tunnel(name, cfg)
+        if not tunnel_ips:
+            answer = _resolve_host_via_tunnel(name, cfg)
         if answer is None:
             use_cached = True
             logger.warning("домен %s не разрешён: %s", name, exc)
@@ -1069,10 +1072,9 @@ def _lookup_host(
                     _dead_hosts.pop(name, None)
                 elif use_cached:
                     # После перезапуска в памяти ещё пусто. Берём только публичные IP
-                    # текущего домена из последнего применённого конфига.
-                    answer = list(cached[1]) if cached else (
-                        _public_host_ips(applied_addresses) or None
-                    )
+                    # текущего домена из туннельного кэша или применённого конфига.
+                    old_ips = cached[1] if cached else _public_host_ips(applied_addresses)
+                    answer = list(tunnel_ips or old_ips) or None
     if published_missing:
         logger.warning("%s — серверы с этим адресом отложены, повторная проверка через %d ч",
                        missing, int(_DEAD_TTL // 3600))
@@ -1080,7 +1082,8 @@ def _lookup_host(
 
 
 def _resolve_hosts(
-    selection: builder.Selection, cfg: config.Config, mark, logger, applied: dict | None
+    selection: builder.Selection, cfg: config.Config, mark, logger, applied: dict | None,
+    tunnel_hosts: dict[str, list[str]],
 ) -> tuple[dict, frozenset[str]]:
     """Домены серверов разрешаются через bootstrap-резолверы и попадают в dns.hosts.
     Второе значение — домены, которых в DNS нет: они только что ушли в карантин."""
@@ -1100,7 +1103,7 @@ def _resolve_hosts(
             pass
         ips, missing = _lookup_host(
             node.address, node.keep_tag, cfg, mark, logger,
-            applied_addresses=previous.get(node.address),
+            applied_addresses=previous.get(node.address), tunnel_ips=tunnel_hosts.get(node.address),
         )
         if ips is None:
             failed.add(node.address)

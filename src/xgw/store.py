@@ -424,6 +424,8 @@ HOST_CACHE_MAX = 4  # адресов на имя: последние удачн�
 # чаще раза в сутки (engine._check_direct), неудачная проверка повторяется через 6 часов.
 HOST_CHECK_EVERY = 86400.0
 HOST_CHECK_RETRY = 6 * 3600.0
+SERVER_HOST_CACHE_TTL = 24 * 3600.0
+SERVER_HOST_CACHE_FILE = "vpn-server-dns.json"
 
 
 class HostCache:
@@ -512,6 +514,52 @@ class HostCache:
                                "seen": {ip: times.get(ip, entry.get("ts")) for ip in kept}}
         atomic_write_json(self.path, fresh, mode=0o600)
         return new
+
+
+class ServerHostCache:
+    """Положительные ответы DNS через VPN для адресов серверов текущей сборки."""
+
+    def __init__(self, directory: Path, *, clock=time.time) -> None:
+        self.path = directory / SERVER_HOST_CACHE_FILE
+        self.clock = clock
+
+    @staticmethod
+    def _public(ips: object) -> list[str]:
+        from .fetch import is_bogon
+
+        if not isinstance(ips, list):
+            return []
+        return list(dict.fromkeys(ip for ip in ips if isinstance(ip, str)
+                                  and not is_bogon(ip)))[:HOST_CACHE_MAX]
+
+    def _fresh(self, now: float) -> dict:
+        try:
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError):
+            return {}
+        if not isinstance(loaded, dict):
+            return {}
+        fresh = {}
+        for host, entry in loaded.items():
+            if not isinstance(entry, dict):
+                continue
+            stamp = entry.get("ts")
+            ips = self._public(entry.get("ips"))
+            if type(stamp) in (int, float) and now - SERVER_HOST_CACHE_TTL < stamp <= now and ips:
+                fresh[host] = {"ts": stamp, "ips": ips}
+        return fresh
+
+    def addresses(self) -> dict[str, list[str]]:
+        return {host: entry["ips"] for host, entry in self._fresh(self.clock()).items()}
+
+    def remember(self, host: str, ips: list[str]) -> None:
+        public = self._public(ips)
+        if not public:
+            return
+        now = self.clock()
+        entries = self._fresh(now)
+        entries[host] = {"ts": now, "ips": public}
+        atomic_write_json(self.path, entries, mode=0o600)
 
 
 class SubscriptionCache:

@@ -529,7 +529,8 @@ def _system_addresses(host: str, port: int) -> list[str]:
 
 
 def _tunnel_target(
-    host: str, dns: _Dns, proxy: tuple[str, int], cancel: threading.Event | None,
+    host: str, dns: _Dns, proxy: tuple[str, int] | AuthenticatedProxy,
+    cancel: threading.Event | None,
 ) -> str:
     """Что назвать в CONNECT. Xray разрешил бы имя сам, и проверка здесь ничего бы не значила,
     а правило geoip:private ведёт такие адреса в сеть шлюза. Поэтому при политике в CONNECT идёт
@@ -653,8 +654,15 @@ def check_direct(
     return address
 
 
+@dataclass(frozen=True)
+class AuthenticatedProxy:
+    address: tuple[str, int]
+    user: str
+    password: str = field(repr=False)
+
+
 def open_tunnel(
-    proxy: tuple[str, int],
+    proxy: tuple[str, int] | AuthenticatedProxy,
     host: str,
     port: int,
     *,
@@ -684,6 +692,9 @@ def open_tunnel(
         host = host if ":" in host else host.encode("idna").decode("ascii")
     except UnicodeError as exc:
         raise ProxyError(f"недопустимое имя хоста: {host}") from exc
+    if isinstance(proxy, AuthenticatedProxy):
+        user, password = proxy.user, proxy.password
+        proxy = proxy.address
     sock = socket.create_connection(proxy, timeout=left())
     try:
         target = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
@@ -722,7 +733,7 @@ def _request_once(
     timeout: float,
     mark: int | None,
     dns: _Dns | Sequence[str] | None = None,
-    proxy: tuple[str, int] | None = None,
+    proxy: tuple[str, int] | AuthenticatedProxy | None = None,
     data: bytes | None = None,
     cancel: threading.Event | None = None,
     max_body: int = MAX_BODY,
@@ -901,22 +912,24 @@ def _parse_a_answers(payload: bytes) -> list[str]:
 
 def doh_query(
     bootstrap_url: str, name: str, *, timeout: float = 8.0, mark: int | None = None,
-    cancel: threading.Event | None = None, proxy: tuple[str, int] | None = None,
+    cancel: threading.Event | None = None,
+    proxy: tuple[str, int] | AuthenticatedProxy | None = None,
 ) -> list[str]:
     parts = urlsplit(bootstrap_url)
     path = parts.path or "/dns-query"
     wire = _dns_query(name)
     encoded = base64.urlsafe_b64encode(wire).rstrip(b"=").decode("ascii")
     url = f"{parts.scheme}://{parts.netloc}{path}?dns={encoded}"
-    result = fetch_url(
-        url,
-        headers={"Accept": "application/dns-message"},
-        timeout=timeout,
-        mark=mark,
-        retries=0,
-        cancel=cancel,
-        proxy=proxy,
-    )
+    headers = {"Accept": "application/dns-message"}
+    if isinstance(proxy, AuthenticatedProxy):
+        # Проба закреплена за одним TLS-резолвером и служебным входом VPN.
+        result = _request_once(url, headers, timeout, None, proxy=proxy, cancel=cancel,
+                               max_body=65535)
+        if result.body[:2] != wire[:2] and result.status == 200:
+            raise ResolveError("ответ DoH на чужой запрос")
+    else:
+        result = fetch_url(url, headers=headers, timeout=timeout, mark=mark,
+                           retries=0, cancel=cancel, proxy=proxy)
     if result.status != 200:
         raise ResolveError(f"DoH {masking.mask_url(bootstrap_url)}: HTTP {result.status}")
     return _parse_a_answers(result.body)
@@ -959,7 +972,7 @@ def _read_exact(
 def dot_query(
     server: str, name: str, *, port: int = DOT_PORT, timeout: float = 8.0,
     mark: int | None = None, cancel: threading.Event | None = None,
-    proxy: tuple[str, int] | None = None,
+    proxy: tuple[str, int] | AuthenticatedProxy | None = None,
 ) -> list[str]:
     """DNS-over-TLS (RFC 7858): запрос DNS с двухбайтовой длиной в соединении TLS к адресу
     резолвера. Сертификат проверяется по самому IP — так у Яндекса, Quad9, AdGuard,
@@ -1002,7 +1015,7 @@ def _host_port(text: str, default: int) -> tuple[str, int]:
 def resolve_domain(
     name: str, bootstrap: list[str], *, mark: int | None = None,
     cancel: threading.Event | None = None, public_only: bool = False,
-    proxy: tuple[str, int] | None = None,
+    proxy: tuple[str, int] | AuthenticatedProxy | None = None,
 ) -> list[str]:
     """Разрешение домена через bootstrap-резолверы (DoH и DoT по IP, обычный UDP).
 
@@ -1022,7 +1035,8 @@ def resolve_domain(
     via = {"proxy": proxy} if proxy is not None else {}
     went_down = resolver_failed if proxy is None else (lambda _entry: None)
     answered = resolver_answered if proxy is None else (lambda _entry: None)
-    for entry in resolver_order(bootstrap):
+    entries = encrypted(bootstrap) if proxy is not None else bootstrap
+    for entry in resolver_order(entries):
         if cancel is not None and cancel.is_set():
             raise Cancelled
         try:

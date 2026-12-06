@@ -4,6 +4,7 @@ import base64
 import json
 import logging
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import links
@@ -14,7 +15,7 @@ from xgw.config import Config, Subscription
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths
-from xgw.store import Store, SubscriptionCache
+from xgw.store import SERVER_HOST_CACHE_TTL, HostCache, ServerHostCache, Store, SubscriptionCache
 
 LOG = logging.getLogger("test")
 
@@ -73,6 +74,47 @@ def _assemble(paths, inventory, cfg=None):
     cfg = cfg or Config()
     return engine.assemble(cfg, paths, inventory, mark=None, logger=LOG, xray_bin=None,
                            check=False)
+
+
+def test_vpn_server_dns_warm_and_cold_start(paths, dns, monkeypatch):
+    host = "alive.example.net"
+    dns.book.clear()
+    inventory = _inventory(links.VLESS_REALITY, ALIVE)
+    attempts = []
+
+    def offline_tunnel(name, cfg):
+        attempts.append(name)
+        return None
+
+    monkeypatch.setattr(engine, "_resolve_host_via_tunnel", offline_tunnel)
+    cold = _assemble(paths, inventory).result.config["dns"]["hosts"]
+    assert host not in cold
+    assert host in attempts
+
+    cache = ServerHostCache(paths.cache_dir)
+    cache.remember(host, ["203.0.113.53", "10.0.0.5", "bad-address", "203.0.113.53"])
+    assert HostCache(paths.cache_dir).addresses() == {}
+    attempts.clear()
+    warm = _assemble(paths, inventory).result.config["dns"]["hosts"]
+    assert warm[host] == ["203.0.113.53"]
+    assert host not in attempts
+
+    old = ServerHostCache(paths.cache_dir, clock=lambda: time.time() - SERVER_HOST_CACHE_TTL)
+    old.remember(host, ["203.0.113.54"])
+    assert host not in _assemble(paths, inventory).result.config["dns"]["hosts"]
+
+
+def test_vpn_server_dns_cache_never_overrides_direct_answer_or_nxdomain(paths, dns):
+    host = "alive.example.net"
+    inventory = _inventory(links.VLESS_REALITY, ALIVE)
+    ServerHostCache(paths.cache_dir).remember(host, ["203.0.113.53"])
+    assert _assemble(paths, inventory).result.config["dns"]["hosts"][host] == dns.book[host]
+
+    engine._hosts_cache.clear()
+    dns.gone.add(host)
+    assembly = _assemble(paths, inventory)
+    assert host not in assembly.result.config["dns"]["hosts"]
+    assert host in engine.quarantined()
 
 
 def test_server_with_a_dead_domain_is_set_aside_and_not_asked_again(paths, dns, caplog):
