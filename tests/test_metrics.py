@@ -84,12 +84,35 @@ def test_observatory_contains_invalid_entries():
 def test_fetch_rejects_non_object_response(monkeypatch, body):
     def fake_fetch(url, **kwargs):
         assert url == "http://127.0.0.1:11111/debug/vars"
-        assert kwargs == {"timeout": 1.0, "retries": 0}
+        assert kwargs == {"timeout": 1.0, "retries": 0, "follow_redirects": False}
         return xray_metrics.fetch.FetchResult(200, {}, body, url)
 
     monkeypatch.setattr(xray_metrics.fetch, "fetch_url", fake_fetch)
     with pytest.raises(ValueError, match="expected a JSON object"):
         xray_metrics.fetch_metrics(11111, timeout=1.0)
+
+
+def test_fetch_reads_metrics_from_the_configured_endpoint(monkeypatch):
+    def request(url, *_args):
+        assert url == "http://127.0.0.1:11111/debug/vars"
+        return xray_metrics.fetch.FetchResult(200, {}, b'{"stats": {}}', url)
+
+    monkeypatch.setattr(xray_metrics.fetch, "_request_once", request)
+    assert xray_metrics.fetch_metrics(11111) == {"stats": {}}
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_fetch_returns_http_error_without_following_redirects(monkeypatch, status):
+    requests = []
+
+    def request(url, *_args):
+        requests.append(url)
+        return xray_metrics.fetch.FetchResult(status, {"location": "/other"}, b"", url)
+
+    monkeypatch.setattr(xray_metrics.fetch, "_request_once", request)
+    with pytest.raises(RuntimeError, match=f"/debug/vars: HTTP {status}"):
+        xray_metrics.fetch_metrics(11111)
+    assert requests == ["http://127.0.0.1:11111/debug/vars"]
 
 
 def test_counters_only_use_uplink_and_downlink():

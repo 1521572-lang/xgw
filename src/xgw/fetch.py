@@ -233,6 +233,7 @@ def fetch_url(
     allow_private: bool = False,
     max_body: int | None = None,
     same_origin_http: bool = False,
+    follow_redirects: bool = True,
 ) -> FetchResult:
     """GET (или POST, если задано тело `data`): первая попытка и до `retries`
     повторов с паузами 2, 4 и 8 с.
@@ -256,6 +257,7 @@ def fetch_url(
     исключение для самого `url` (тот же источник); перенаправление на другой его не наследует.
     `max_body` при необходимости снижает предел ответа до указанного числа байт.
     С `same_origin_http` переход по HTTP разрешён только в пределах исходного origin.
+    При `follow_redirects=False` возвращается исходный HTTP-ответ с перенаправлением.
     """
     if max_body is not None and max_body < 0:
         raise ValueError("отрицательный предел размера ответа")
@@ -273,7 +275,7 @@ def fetch_url(
         try:
             result = _request_with_redirects(
                 url, headers or {}, timeout, mark, dns, proxy, data, cancel, limit,
-                same_origin_http=same_origin_http,
+                same_origin_http=same_origin_http, follow_redirects=follow_redirects,
             )
         except ssl.SSLCertVerificationError as exc:
             if not dns.untried():
@@ -420,6 +422,7 @@ def _request_with_redirects(
     max_body: int = MAX_BODY,
     *,
     same_origin_http: bool = False,
+    follow_redirects: bool = True,
 ) -> FetchResult:
     if not isinstance(dns, _Dns):
         dns = _Dns(dns)
@@ -433,7 +436,7 @@ def _request_with_redirects(
         result = _request_once(current, sent, timeout, mark, dns, proxy, data, cancel, max_body)
         # Тело за перенаправлением не отправляется: запрос с телом не повторяется по чужому
         # адресу.
-        if data is None and result.status in (301, 302, 303, 307, 308):
+        if follow_redirects and data is None and result.status in (301, 302, 303, 307, 308):
             location = result.headers.get("location", "")
             if not location:
                 return result

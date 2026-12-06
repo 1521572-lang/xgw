@@ -22,7 +22,7 @@ from .. import fetch
 
 def fetch_metrics(port: int, *, timeout: float = 5.0) -> dict:
     result = fetch.fetch_url(
-        f"http://127.0.0.1:{port}/debug/vars", timeout=timeout, retries=0
+        f"http://127.0.0.1:{port}/debug/vars", timeout=timeout, retries=0, follow_redirects=False
     )
     if result.status != 200:
         raise RuntimeError(f"/debug/vars: HTTP {result.status}")
