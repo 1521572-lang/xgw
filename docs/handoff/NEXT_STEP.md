@@ -1,6 +1,8 @@
-# Следующий шаг · R-28 · память при загрузке ответов
+# Следующий шаг · R-29 · ошибки удаления файлов и повтор
 
-Flash проверяет память загрузки ответов по заданию `p2-r28-fetch-response-memory-2026-12-06-b28cfae9` для `b28cfae9df895d45c155deff33b775ef1eb9025f`. Для автоматического запуска нужна регистрация фазы R-28 на ThinkCentre. [ТЗ для Flash](./R28-FETCH-RESPONSE-MEMORY-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Flash проверяет ошибки файловой системы и повтор удаления по заданию `p2-r29-uninstall-retry-2026-12-06-89e78683` для `89e786830e00255e09b97877d62d4c6fef5fd63f`. Для автоматического запуска нужна регистрация рецептуры R-29 на ThinkCentre. [ТЗ R-29](./R29-UNINSTALL-RETRY-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+- `p2-r28-fetch-response-memory-2026-12-06-b28cfae9`, `b28cfae9df895d45c155deff33b775ef1eb9025f` — **PASS.** `PIN`, `BODY_LIMIT`, `REGRESSION` и `BENCH` прошли. ThinkCentre выполнил 162 теста без пропусков. Медианный пик выделений Python для chunked-архива 32 МиБ снизился на 43,7 %, от 67 176 584 до 37 821 324 Б. Точный лимит сохранился. В четырёх остальных случаях разница составила 0–32 Б. [Отчёт R-28](https://github.com/1521572-lang/xgw/blob/cad97fd49218575545f8e3c2b5a8e0dadc601d12/docs/reports/2026-12-06T1330Z_r28-fetch-response-memory.md)
 
 - `p2-r27-freepool-catalog-write-2026-12-06-80cd5b6b`, `80cd5b6b5950c427f83c462958e48fb547b58cf3` — **PASS.** Прошли 130 тестов без пропусков. Подтверждены целостность архива, обновление `last_attempt` при 429 и отклонение запоздалой записи. На 2 000 строках объём записи уменьшился на 36,3 % в обеих операциях. Замер пика на родителе завершён с расширенным бюджетом 900 с. [Отчёт R-27](https://github.com/1521572-lang/xgw/blob/5e7356fed649649aa144add68c72e56bf1c2bf58/docs/reports/2026-12-06T1312Z_r27-freepool-catalog-write.md)
 
