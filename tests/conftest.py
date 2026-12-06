@@ -161,10 +161,8 @@ def _no_docker(monkeypatch, _empty_sys_net):
 
 @pytest.fixture(autouse=True)
 def _no_dns(monkeypatch):
-    """Сборка конфига в тестах не ходит в настоящий DNS: резолверы «недоступны», как без
-    сети. Результат не должен зависеть от того, есть ли у машины интернет: иначе домен
-    вида *.example.com то находился бы, то объявлялся бы несуществующим. Карантин
-    доменов — память процесса; между тестами она очищается."""
+    """Для сборки недоступны прямой DNS и системный Xray. Тесты туннельного DNS
+    сами подставляют вход и ответ. Кэш и карантин очищаются между тестами."""
     if PORTABLE:
         yield
         return
@@ -174,6 +172,7 @@ def _no_dns(monkeypatch):
         raise fetch.ResolveError(f"тесты не ходят в DNS ({name})")
 
     monkeypatch.setattr(engine, "resolve_domain", offline)
+    monkeypatch.setattr(engine, "healthy_http_in", lambda _cfg: None)
     engine.forget_quarantine()
     engine._hosts_cache.clear()
     yield

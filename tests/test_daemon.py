@@ -6,6 +6,7 @@ import json
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 import links
@@ -464,7 +465,11 @@ def test_scan_does_not_block_watchdog(daemon):
     assert len(daemon.scanned) == 3
 
 
-def test_dead_member_is_replaced_after_rotate_after_min(daemon):
+def test_dead_member_is_replaced_after_rotate_after_min(daemon, monkeypatch):
+    def forbid_system_proxy(*args, **kwargs):
+        raise AssertionError("сборка проверила системный HTTP-вход Xray из теста")
+
+    monkeypatch.setattr(engine, "socket", SimpleNamespace(create_connection=forbid_system_proxy))
     _started(daemon)
     victim, survivor = daemon.tags("proxy")
     daemon.set_alive(**{victim.replace("-", "_"): False})
@@ -1962,7 +1967,6 @@ def test_vpn_server_dns_uses_only_applied_public_domains_and_pinned_probe(daemon
     assert scope.proxy.password == builder.probe_state(applied)[0]
     assert daemon._server_dns_scope(applied, view, {}) is None
     daemon.cfg.zapret2.mode = "selective"
-    daemon.cfg.zapret2.probe_enabled = True
     assert daemon._server_dns_scope(zapret2.patch(applied, daemon.cfg), view, alive) == scope
     applied["routing"]["rules"].insert(0, {"type": "field", "network": "tcp",
                                           "outboundTag": "direct"})
