@@ -162,7 +162,9 @@ class Diag:
         ]
         groups += [
             ("QUIC", self._quic),
+            ("Буферы QUIC", self._quic_buffers),
             ("UDP GRO", self._udp_gro),
+            ("SQM WAN", self._wan_sqm),
             ("Мимо Xray", self._kernel_direct),
             ("Проверочные хосты", self._probe_hosts),
             ("Значок в трее", self._tray),
@@ -1330,6 +1332,38 @@ class Diag:
             return store.get_meta(key)
         finally:
             store.close()
+
+    def _quic_buffers(self) -> list[Check]:
+        checks = []
+        for key in sysctl.QUIC_BUFFERS:
+            name = "Буферы QUIC " + key.replace("/", ".")
+            size = sysctl.quic_buffer_size(key, self.proc_sys)
+            if size is None:
+                checks.append(Check(name, WARN, "лимит не прочитан"))
+            elif size < sysctl.QUIC_BUFFER_MIN:
+                checks.append(Check(name, WARN, f"{size} байт, рекомендуемый минимум 8 МиБ"))
+            else:
+                checks.append(Check(name, OK, f"{size} байт"))
+        return checks
+
+    def _wan_sqm(self) -> list[Check]:
+        name = "SQM WAN"
+        wan = lan.effective_wan(self.cfg, self.runner)
+        if not wan:
+            return [Check(name, WARN, "интерфейс WAN не определён")]
+        if self.which("tc") is None:
+            return [Check(name, WARN, "tc недоступен")]
+        try:
+            qdiscs = json.loads(self.runner(["tc", "-j", "qdisc", "show", "dev", wan], timeout=3.0))
+        except (cmd.CommandError, OSError, ValueError):
+            return [Check(name, WARN, "дисциплина очереди не прочитана")]
+        if not isinstance(qdiscs, list) or not qdiscs or any(
+            not isinstance(item, dict) or not isinstance(item.get("kind"), str)
+            for item in qdiscs
+        ):
+            return [Check(name, WARN, "дисциплина очереди не прочитана")]
+        kinds = ", ".join(dict.fromkeys(item["kind"] for item in qdiscs))
+        return [Check(name, OK, f"{wan}: {kinds}")]
 
     def _udp_gro(self) -> list[Check]:
         interfaces = dict.fromkeys((

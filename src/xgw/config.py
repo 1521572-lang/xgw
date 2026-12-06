@@ -82,6 +82,7 @@ class Network:
     block_quic: bool = True
     # Пусто — старое поведение block_quic; явный режим имеет приоритет над ним.
     quic_mode: str = ""
+    quic_buffer_tuning: bool = False
     noise_count: int = 3
     noise_packet: str = "64-1200"
     noise_delay: str = "5-15"

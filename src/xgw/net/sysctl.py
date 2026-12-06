@@ -7,15 +7,19 @@
 Там же — disable_ipv6 карты WAN, когда IPv6 на ней нельзя выключить профилем
 NetworkManager (профиль описан в netplan, см. nm.netplan_defined). Имя карты может
 содержать точку (VLAN), поэтому такой ключ записан через «/» — sysctl.d это понимает.
+
+Лимиты буферов QUIC повышаются при запуске xgw-net после системного sysctl.d.
+Журнал в /run позволяет вернуть значения в пределах текущей загрузки.
 """
 
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 from pathlib import Path
 
-from ..paths import Paths, atomic_write_text
+from ..paths import Paths, atomic_write_json, atomic_write_text
 
 PROC_SYS = Path("/proc/sys")
 CONNTRACK_ACCT = "net/netfilter/nf_conntrack_acct"
@@ -23,6 +27,8 @@ IP_FORWARD = "net/ipv4/ip_forward"
 # Алгоритм управления перегрузкой TCP (network.tcp_bbr): ставит и возвращает перехват
 # (capture.Capture._congestion) — как форвардинг, по записи в /proc/sys.
 TCP_CONGESTION = "net/ipv4/tcp_congestion_control"
+QUIC_BUFFERS = ("net/core/rmem_max", "net/core/wmem_max")
+QUIC_BUFFER_MIN = 8 * 1024 * 1024
 # Проверка источника с учётом метки пакета. XGW её не ставит (её ставит, например,
 # tailscaled): перехват LAN работает при любом значении (iprule.py, маршрут throw), а
 # проверка пути LAN называет её в причине сбоя.
@@ -83,6 +89,73 @@ def conntrack_accounting(root: Path = PROC_SYS) -> bool:
 
 def write(key: str, value: str, root: Path = PROC_SYS) -> None:
     (root / key).write_text(f"{value}\n", encoding="ascii")
+
+
+def quic_buffer_size(key: str, root: Path = PROC_SYS) -> int | None:
+    try:
+        value = read(key, root)
+    except UnicodeError:
+        return None
+    return int(value) if value and re.fullmatch(r"[0-9]{1,10}", value) else None
+
+
+def _save_quic_buffers(journal: Path, before: dict[str, int]) -> None:
+    if before:
+        atomic_write_json(journal, before, mode=0o600)
+    else:
+        journal.unlink(missing_ok=True)
+
+
+def quic_buffers(root: Path, journal: Path, *, enabled: bool) -> None:
+    """Сохраняет исходные лимиты до записи. Журнал в /run относится к текущей загрузке."""
+    try:
+        before = json.loads(journal.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        if not enabled:
+            return
+        before = {}
+    except (UnicodeError, ValueError) as exc:
+        raise OSError("журнал буферов QUIC не читается") from exc
+    if not isinstance(before, dict) or any(
+        key not in QUIC_BUFFERS or type(value) is not int or not 0 <= value < QUIC_BUFFER_MIN
+        for key, value in before.items()
+    ):
+        raise OSError("недопустимые значения в журнале буферов QUIC")
+
+    errors = []
+    for key in QUIC_BUFFERS:
+        current = quic_buffer_size(key, root)
+        try:
+            if enabled and current is not None and current < QUIC_BUFFER_MIN:
+                if before.get(key) != current:
+                    updated = {**before, key: current}
+                    _save_quic_buffers(journal, updated)
+                    before = updated
+                if quic_buffer_size(key, root) == current:
+                    try:
+                        write(key, str(QUIC_BUFFER_MIN), root)
+                    except OSError:
+                        if quic_buffer_size(key, root) == current:
+                            updated = {name: value for name, value in before.items() if name != key}
+                            _save_quic_buffers(journal, updated)
+                            before = updated
+                        raise
+                    continue
+            elif enabled and current == QUIC_BUFFER_MIN:
+                continue
+            if key not in before:
+                continue
+            if current is None:
+                raise OSError("текущий лимит не прочитан")
+            if current == QUIC_BUFFER_MIN:
+                write(key, str(before[key]), root)
+            updated = {name: value for name, value in before.items() if name != key}
+            _save_quic_buffers(journal, updated)
+            before = updated
+        except OSError as exc:
+            errors.append(f"{key}: {exc}")
+    if errors:
+        raise OSError(", ".join(errors))
 
 
 def ipv6_usable(root: Path = PROC_SYS) -> bool:

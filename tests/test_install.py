@@ -413,6 +413,26 @@ def test_second_install_keeps_the_original_state_in_the_journal(box):
         SINGBOX_USER, "xgw-vpn", "xgw-fps", "xgw-panel-read", "xray"]
 
 
+def test_install_and_uninstall_quic_buffers_in_machine_only_mode(box):
+    read_limit, write_limit = sysctl.QUIC_BUFFERS
+    floor = sysctl.QUIC_BUFFER_MIN
+    (box.proc / read_limit).parent.mkdir(parents=True)
+    sysctl.write(read_limit, "212992", box.proc)
+    sysctl.write(write_limit, str(floor), box.proc)
+    box.cfg.network.lan_if = ""
+    box.cfg.network.quic_buffer_tuning = True
+
+    assert box.install() == 0, box.text()
+    assert sysctl.quic_buffer_size(read_limit, box.proc) == floor
+    assert not box.paths.sysctl_file.exists()
+    journal = box.paths.run / "quic-buffers.json"
+    assert json.loads(journal.read_text()) == {read_limit: 212992}
+    assert box.uninstall() == 0, box.text()
+    assert sysctl.quic_buffer_size(read_limit, box.proc) == 212992
+    assert sysctl.quic_buffer_size(write_limit, box.proc) == floor
+    assert not journal.exists()
+
+
 def test_machine_only_mode_does_not_touch_lan_things(box):
     box.cfg.network.lan_if = ""
     assert box.install() == 0, box.text()

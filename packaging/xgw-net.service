@@ -21,8 +21,8 @@ ExecReload=/usr/local/bin/xgw net up
 RuntimeDirectory=xgw
 RuntimeDirectoryPreserve=yes
 TimeoutStartSec=60
-# Защита службы: писать она может только своё состояние (capture.json) и блокировку;
-# /proc/sys/net (форвардинг, BBR) остаётся доступен — ProtectKernelTunables не включён.
+# Защита службы: писать она может своё состояние, журнал буферов и блокировку.
+# /proc/sys/net (форвардинг, BBR, буферы QUIC) доступен: ProtectKernelTunables не включён.
 # CAP_NET_ADMIN — nft, ip rule, ip route, TUN и sysctl сети; CAP_NET_RAW — запас для
 # iproute2 и nft, которым он бывает нужен на сырых сокетах netlink.
 ProtectSystem=strict

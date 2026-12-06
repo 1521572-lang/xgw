@@ -10,7 +10,7 @@ from fakesys import FakeSystem
 
 from xgw import config, diag, nfqws2
 from xgw.diag import FAIL, OK, WARN, Diag
-from xgw.net import nm, ufw
+from xgw.net import nm, sysctl, ufw
 from xgw.net.cmd import CommandError
 from xgw.paths import Paths
 from xgw.store import Store
@@ -76,6 +76,44 @@ def test_render_counts_levels_and_shows_advice():
 GRO_LISTING = ("generic-receive-offload: on\n"
                "rx-udp-gro-forwarding: on [requested off]\n"
                "rx-gro-list: off [fixed]\n")
+
+
+def test_diag_reads_quic_buffers_and_wan_qdiscs_without_writing(box, tmp_path):
+    read_limit, write_limit = sysctl.QUIC_BUFFERS
+    (tmp_path / read_limit).parent.mkdir(parents=True)
+    sysctl.write(read_limit, "212992", tmp_path)
+    sysctl.write(write_limit, str(sysctl.QUIC_BUFFER_MIN), tmp_path)
+    box.cfg.network.wan_if = "wan0"
+    box.cfg.network.quic_buffer_tuning = True
+    commands = []
+
+    def runner(argv, **kwargs):
+        if argv[0] == "tc":
+            commands.append(argv)
+            return '[{"kind":"cake","root":true},{"kind":"ingress"}]'
+        return box.system(argv, **kwargs)
+
+    checks = _by_name(box.diag(runner=runner, proc_sys=tmp_path).run())
+    read, = checks["Буферы QUIC net.core.rmem_max"]
+    write, = checks["Буферы QUIC net.core.wmem_max"]
+    sqm, = checks["SQM WAN"]
+    assert read.level == WARN and "212992 байт" in read.text
+    assert write.level == OK and write.text == "8388608 байт"
+    assert sqm.level == OK and sqm.text == "wan0: cake, ingress"
+    assert commands == [["tc", "-j", "qdisc", "show", "dev", "wan0"]]
+    assert sysctl.quic_buffer_size(read_limit, tmp_path) == 212992
+
+
+def test_diag_marks_absent_or_invalid_buffer_and_unreadable_qdisc(box, tmp_path):
+    read_limit, _ = sysctl.QUIC_BUFFERS
+    (tmp_path / read_limit).parent.mkdir(parents=True)
+    sysctl.write(read_limit, "invalid", tmp_path)
+    box.cfg.network.wan_if = "wan0"
+    checker = box.diag(proc_sys=tmp_path, runner=lambda *_args, **_kwargs: "null")
+    assert [check.level for check in checker._quic_buffers()] == [WARN, WARN]
+    assert checker._wan_sqm() == [diag.Check("SQM WAN", WARN, "дисциплина очереди не прочитана")]
+    checker = box.diag(which=lambda _: None)
+    assert checker._wan_sqm() == [diag.Check("SQM WAN", WARN, "tc недоступен")]
 
 
 def test_diag_reads_gro_on_routing_interfaces_without_writing(box):

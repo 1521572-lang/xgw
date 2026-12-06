@@ -58,6 +58,18 @@ def test_fragment_and_bbr_defaults_and_bad_values(tmp_path):
     assert cfg.network.tcp_bbr is False
 
 
+@pytest.mark.parametrize("setting,expected,warn", [
+    ("", False, False), ("false", False, False), ("true", True, False), ('"true"', False, True),
+])
+def test_quic_buffer_tuning_requires_an_explicit_boolean(tmp_path, setting, expected, warn):
+    path = tmp_path / "config.toml"
+    body = f"quic_buffer_tuning = {setting}\n" if setting else ""
+    path.write_text(f"[network]\n{body}", encoding="utf-8")
+    cfg, warnings = load(path)
+    assert cfg.network.quic_buffer_tuning is expected
+    assert any("network.quic_buffer_tuning" in warning for warning in warnings) is warn
+
+
 def test_minimal_file_gives_defaults(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text("[network]\n", encoding="utf-8")

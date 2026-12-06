@@ -531,6 +531,8 @@ class Installer:
                 "по токену), ярлык «XGW» в меню приложений"
             )
         lines += ["", "Сеть:"]
+        if cfg.network.quic_buffer_tuning:
+            lines.append("  • системные лимиты приёма и отправки UDP для QUIC — от 8 МиБ")
         if facts.lan_if:
             lines.append(
                 f"  • {self.paths.sysctl_file}: " + ", ".join(

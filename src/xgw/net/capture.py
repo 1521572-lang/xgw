@@ -153,6 +153,7 @@ class Capture:
         self.proc_sys = proc_sys
         self.time_uids = time_uids
         self.state_file = paths.var / "capture.json"
+        self.quic_buffer_journal = paths.run / "quic-buffers.json"
         self.open_marker = paths.run / "capture-open"
         # tailscale.route = "vpn", а Xray не отвечает: сокеты tailscaled — мимо Xray.
         self.ts_marker = paths.run / "tailscale-direct"
@@ -810,7 +811,13 @@ class Capture:
     def up(self) -> str:
         """Загружает правила текущего режима (после перезагрузки, после сбоя)."""
         with self._lock():
-            return self._load(self.mode())
+            mode = self._load(self.mode())
+            try:
+                sysctl.quic_buffers(self.proc_sys, self.quic_buffer_journal,
+                                    enabled=self.cfg.network.quic_buffer_tuning)
+            except OSError as exc:
+                self.log.warning("лимиты буферов QUIC: %s", exc)
+            return mode
 
     def enable(self) -> str:
         with self._lock():
@@ -881,6 +888,8 @@ class Capture:
                 attempt("метки Tailscale", self._unlink_ts_markers)
             attempt("форвардинг", self._forwarding_restore)
             attempt("алгоритм TCP", self._congestion_restore)
+            attempt("буферы QUIC", partial(sysctl.quic_buffers, self.proc_sys,
+                                         self.quic_buffer_journal, enabled=False))
             if errors:
                 with contextlib.suppress(OSError):
                     self._save(cleanup_errors=errors)

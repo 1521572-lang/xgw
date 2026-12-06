@@ -397,6 +397,94 @@ def test_kernel_without_bbr_keeps_its_algorithm(gateway, monkeypatch):
     assert "tcp_congestion_before" not in _state(gateway)
 
 
+def test_quic_buffer_limits_follow_net_up_and_down(gateway):
+    read_limit, write_limit = sysctl.QUIC_BUFFERS
+    floor = sysctl.QUIC_BUFFER_MIN
+    proc = gateway.proc
+    (proc / read_limit).parent.mkdir(parents=True)
+    sysctl.write(read_limit, "212992", proc)
+    sysctl.write(write_limit, str(floor * 2), proc)
+    journal = gateway.quic_buffer_journal
+    gateway.up()
+    assert sysctl.quic_buffer_size(read_limit, proc) == 212992
+    assert not journal.exists()
+
+    gateway.cfg.network.quic_buffer_tuning = True
+    gateway.up()
+    assert sysctl.quic_buffer_size(read_limit, proc) == floor
+    assert sysctl.quic_buffer_size(write_limit, proc) == floor * 2
+    again = Capture(gateway.cfg, gateway.paths, runner=gateway.runner, proc_sys=proc)
+    again.up()
+    assert json.loads(journal.read_text()) == {read_limit: 212992}
+    assert not gateway.paths.sysctl_file.exists()
+    again.down()
+    assert sysctl.quic_buffer_size(read_limit, proc) == 212992
+    assert sysctl.quic_buffer_size(write_limit, proc) == floor * 2
+    assert not journal.exists()
+
+
+def test_quic_opt_out_keeps_new_admin_limits(gateway):
+    read_limit, write_limit = sysctl.QUIC_BUFFERS
+    proc = gateway.proc
+    floor = sysctl.QUIC_BUFFER_MIN
+    (proc / read_limit).parent.mkdir(parents=True)
+    sysctl.write(read_limit, "65536", proc)
+    sysctl.write(write_limit, "131072", proc)
+    gateway.cfg.network.quic_buffer_tuning = True
+    gateway.up()
+    sysctl.write(write_limit, str(floor * 2), proc)
+    gateway.cfg.network.quic_buffer_tuning = False
+    gateway.up()
+    assert sysctl.quic_buffer_size(read_limit, proc) == 65536
+    assert sysctl.quic_buffer_size(write_limit, proc) == floor * 2
+    assert not gateway.quic_buffer_journal.exists()
+
+
+def test_quic_buffer_errors_allow_other_key_and_failed_restore_can_be_retried(gateway, monkeypatch):
+    read_limit, write_limit = sysctl.QUIC_BUFFERS
+    floor = sysctl.QUIC_BUFFER_MIN
+    proc = gateway.proc
+    (proc / read_limit).parent.mkdir(parents=True)
+    sysctl.write(read_limit, "65536", proc)
+    sysctl.write(write_limit, "131072", proc)
+    gateway.cfg.network.quic_buffer_tuning = True
+    write = sysctl.write
+    failed_key = read_limit
+
+    def refuse(key, value, root=sysctl.PROC_SYS):
+        if key == failed_key:
+            raise PermissionError("read-only sysctl")
+        write(key, value, root)
+
+    monkeypatch.setattr(sysctl, "write", refuse)
+    assert gateway.up() == "on"
+    assert sysctl.quic_buffer_size(read_limit, proc) == 65536
+    assert sysctl.quic_buffer_size(write_limit, proc) == floor
+    assert json.loads(gateway.quic_buffer_journal.read_text()) == {write_limit: 131072}
+    failed_key = write_limit
+    with pytest.raises(CaptureError, match="буферы QUIC"):
+        gateway.down()
+    assert sysctl.quic_buffer_size(write_limit, proc) == floor
+    assert not gateway.kernel.table
+    failed_key = ""
+    gateway.down()
+    assert sysctl.quic_buffer_size(write_limit, proc) == 131072
+    assert not gateway.quic_buffer_journal.exists()
+
+
+def test_quic_buffer_opt_in_works_when_one_key_is_missing(gateway):
+    read_limit, write_limit = sysctl.QUIC_BUFFERS
+    proc = gateway.proc
+    (proc / read_limit).parent.mkdir(parents=True)
+    sysctl.write(read_limit, "65536", proc)
+    gateway.cfg.network.quic_buffer_tuning = True
+    gateway.up()
+    assert sysctl.quic_buffer_size(read_limit, proc) == sysctl.QUIC_BUFFER_MIN
+    assert not (proc / write_limit).exists()
+    gateway.down()
+    assert sysctl.quic_buffer_size(read_limit, proc) == 65536
+
+
 def test_enable_refuses_without_applied_tproxy_inbound(gateway):
     """Пока применённый конфиг Xray без inbound'а перехвата, включать его нельзя:
     правила отправили бы весь трафик на порт, который никто не слушает, и при

@@ -42,6 +42,9 @@ block_quic = true
 # reject — отбивать QUIC, чтобы браузер ушёл на TCP; noise — пропускать UDP/443, Discord Voice
 # и STUN через freedom direct-noise с decoy-пакетами; proxy — обычная маршрутизация без decoy.
 quic_mode = ""
+# При запуске и обновлении xgw-net поднимать системные лимиты UDP для QUIC до 8 МиБ.
+# Диагностика показывает лимиты всегда. `xgw net down` возвращает значения XGW.
+quic_buffer_tuning = false
 # Для noise: 2–4 decoy-пакета перед полезным UDP, случайная длина и задержка каждого.
 noise_count = 3
 noise_packet = "64-1200"
