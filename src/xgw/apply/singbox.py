@@ -24,7 +24,14 @@ from pathlib import Path
 
 from .. import log
 from ..generator import singbox as singboxing
-from ..paths import LockTimeout, Paths, atomic_write_json, atomic_write_text, file_lock
+from ..paths import (
+    LockTimeout,
+    Paths,
+    atomic_write_json,
+    atomic_write_text,
+    cleanup_apply_temps,
+    file_lock,
+)
 from ..xraycore.service import (
     PidfileXrayService,
     SystemdXrayService,
@@ -112,6 +119,7 @@ class SingboxCore:
         """config — желаемый конфиг (None — sing-box больше не нужен); reload — применить
         сейчас, иначе отложить (конфиг ждёт в config.pending.json)."""
         with file_lock(self.paths.lock_file):
+            cleanup_apply_temps(self.paths)
             current = self.read()
             if config == current:
                 self.paths.singbox_pending_file.unlink(missing_ok=True)
@@ -294,6 +302,7 @@ class SingboxCore:
     def rollback(self, reason: str) -> SingboxOutcome:
         """Откат на last-good по решению watchdog. Нечего откатывать — unchanged."""
         with file_lock(self.paths.lock_file):
+            cleanup_apply_temps(self.paths)
             try:
                 good = json.loads(self.paths.singbox_last_good_file.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):

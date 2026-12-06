@@ -1,10 +1,12 @@
 """Атомарная запись и файловая блокировка."""
 
+import errno
 import os
 import stat
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -98,6 +100,39 @@ def test_file_lock_is_exclusive(tmp_path):
         pass
     with file_lock(lock, timeout=0.2):  # после выхода блокировка свободна
         pass
+
+
+def test_file_lock_caps_the_last_poll_at_the_remaining_budget(tmp_path, monkeypatch):
+    now = [1000.0]
+    sleeps = []
+
+    def lock(_handle):
+        raise BlockingIOError(errno.EAGAIN, "уже занято")
+
+    def sleep(delay):
+        sleeps.append(delay)
+        now[0] += delay
+
+    monkeypatch.setattr(paths, "_try_lock", lock)
+    monkeypatch.setattr(paths, "time", SimpleNamespace(monotonic=lambda: now[0], sleep=sleep))
+    with pytest.raises(LockTimeout, match="0.25 с"), file_lock(
+        tmp_path / "apply.lock", timeout=0.25, poll=0.1,
+    ):
+        pytest.fail("занятая блокировка не должна быть получена")
+    assert sleeps == pytest.approx([0.1, 0.1, 0.05])
+
+
+def test_file_lock_reports_io_errors_without_retrying(tmp_path, monkeypatch):
+    attempts = []
+
+    def fail(_handle):
+        attempts.append(1)
+        raise OSError(errno.EIO, "ошибка файловой системы")
+
+    monkeypatch.setattr(paths, "_try_lock", fail)
+    with pytest.raises(OSError, match="файловой системы"), file_lock(tmp_path / "apply.lock"):
+        pytest.fail("ошибка файловой системы должна выйти сразу")
+    assert attempts == [1]
 
 
 def test_paths_layout():

@@ -35,7 +35,14 @@ from ..generator.diff import apply_plan, diff_configs
 from ..generator.validate import find_xray, validate_config
 from ..net import cmd, tun
 from ..net.capture import capture_inbounds
-from ..paths import Paths, atomic_write_bytes, atomic_write_json, atomic_write_text, file_lock
+from ..paths import (
+    Paths,
+    atomic_write_bytes,
+    atomic_write_json,
+    atomic_write_text,
+    cleanup_apply_temps,
+    file_lock,
+)
 from ..xraycore.api import ApiClient, ApiError
 from ..xraycore.service import XrayService, XrayServiceError
 
@@ -110,6 +117,12 @@ class Applier:
         self.now_fn = now_fn
         self.wait_seconds = wait_seconds
 
+    @contextlib.contextmanager
+    def _lock(self):
+        with file_lock(self.paths.lock_file):
+            cleanup_apply_temps(self.paths)
+            yield
+
     def apply(
         self, new_config: dict, *, urgent: bool = False, force_now: bool = False,
         source: ApplySource = ApplySource.APPLY,
@@ -119,7 +132,7 @@ class Applier:
             # Без проверки xray run -test конфиг не применяется: Xray продолжает
             # работать на последнем рабочем.
             return ApplyOutcome("rejected", detail=output)
-        with file_lock(self.paths.lock_file):
+        with self._lock():
             return self._apply_locked(new_config, restart_now=urgent or force_now, source=source)
 
     def apply_api_only(
@@ -130,7 +143,7 @@ class Applier:
         ok, output = self.validator(new_config)
         if not ok:
             return ApplyOutcome("rejected", detail=output)
-        with file_lock(self.paths.lock_file):
+        with self._lock():
             if self._read_current() != base:
                 return ApplyOutcome("rejected", detail="конфиг изменился во время проверки")
             return self._apply_locked(new_config, restart_now=False, api_only=True, source=source)
@@ -140,7 +153,7 @@ class Applier:
         ok, output = self.validator(new_config)
         if not ok:
             return ApplyOutcome("rejected", detail=output)
-        with file_lock(self.paths.lock_file):
+        with self._lock():
             if self._read_current() != base or not self.paths.api_dirty_file.exists():
                 return ApplyOutcome("rejected", detail="поколение изменилось до восстановления")
             return self._restart(new_config, current=base,
@@ -150,7 +163,7 @@ class Applier:
     def rollback(self, reason: str) -> ApplyOutcome:
         """Откат на last-good по решению watchdog: Xray не поднимается с текущим
         конфигом. Если last-good нет или он совпадает с текущим — откатывать нечего."""
-        with file_lock(self.paths.lock_file):
+        with self._lock():
             try:
                 good = json.loads(self.paths.last_good_file.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):

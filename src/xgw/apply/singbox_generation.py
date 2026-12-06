@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from ..config import probe_bytes, service_ports
 from ..generator import singbox as sb
 from ..generator.diff import diff_configs
-from ..paths import atomic_write_json, atomic_write_text, file_lock
+from ..paths import atomic_write_json, atomic_write_text, cleanup_apply_temps, file_lock
 from ..watch import checks
 from ..xraycore.service import SystemdXrayService
 from . import singbox_process as processes
@@ -431,6 +431,7 @@ def _abort_locked(core, prepared):
 
 def finish(core, applier, prepared):
     with file_lock(core.paths.lock_file):
+        cleanup_apply_temps(core.paths)
         state = processes.read(core.paths)
         pending = state["pending"] or {}
         actual = json.loads(core.paths.xray_config_file.read_text(encoding="utf-8"))
@@ -491,6 +492,7 @@ def _promote(core, state, config):
 def recover(core):
     """После перезапуска демона не оставить кандидата и не остановить уже выбранный API-процесс."""
     with file_lock(core.paths.lock_file):
+        cleanup_apply_temps(core.paths)
         state = processes.reap(core)
         pending = state["pending"]
         if not pending:

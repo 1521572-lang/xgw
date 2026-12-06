@@ -3,12 +3,21 @@
 import copy
 import datetime
 import json
+import os
+import select
+import stat
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 from fakenet import FakeKernel
 from test_generator import _build
 
+from xgw import paths as path_module
 from xgw.apply.applier import Applier, in_restart_window
 from xgw.config import Config
 from xgw.net import tun
@@ -563,4 +572,92 @@ def test_apply_waits_for_file_lock(env):
             _applier(paths, StubApi()).apply(_with_extra_outbound(current))
     finally:
         applier_module.file_lock = original
+    assert _on_disk(paths) == current
+
+
+def test_concurrent_apply_waits_for_writer_and_reuses_committed_config(env, monkeypatch, caplog):
+    paths, current = env
+    updated = _with_extra_outbound(current)
+    first_api, second_api = StubApi(), StubApi()
+    writing, waiting, release = threading.Event(), threading.Event(), threading.Event()
+    original_lock = path_module._try_lock
+    original_add = first_api.add_outbounds
+
+    def first_add(outbounds):
+        writing.set()
+        assert release.wait(5)
+        original_add(outbounds)
+
+    def watch_contention(handle):
+        try:
+            original_lock(handle)
+        except BlockingIOError:
+            waiting.set()
+            raise
+
+    monkeypatch.setattr(first_api, "add_outbounds", first_add)
+    monkeypatch.setattr(path_module, "_try_lock", watch_contention)
+    caplog.set_level("DEBUG", logger="xgw.paths")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(_applier(paths, first_api).apply, updated)
+        try:
+            assert writing.wait(5)
+            second = pool.submit(_applier(paths, second_api).apply, updated)
+            assert waiting.wait(5)
+            assert second_api.calls == [] and _on_disk(paths) == current
+        finally:
+            release.set()
+        assert first.result(timeout=5).mode == "api"
+        assert second.result(timeout=5).mode == "unchanged"
+    assert second_api.calls == [] and _on_disk(paths) == updated
+    assert "ожидание блокировки apply.lock:" in caplog.text
+
+
+@pytest.mark.parametrize("umask", ["002", "077"])
+def test_apply_cleans_temporaries_only_after_the_writer_exits(env, umask):
+    paths, current = env
+    writer = """
+import os
+import sys
+from pathlib import Path
+from xgw import paths
+
+def pause_at_replace(source, target):
+    print(source, flush=True)
+    sys.stdin.buffer.read(1)
+    raise RuntimeError('writer released without a commit')
+
+os.umask(int(sys.argv[2], 8))
+paths.os.replace = pause_at_replace
+paths.atomic_write_bytes(Path(sys.argv[1]), b'candidate', mode=0o600)
+"""
+    writer_env = dict(os.environ, PYTHONPATH=str(Path(path_module.__file__).resolve().parents[1]))
+    with subprocess.Popen(
+        [sys.executable, "-B", "-c", writer, str(paths.xray_config_file), umask],
+        env=writer_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    ) as process:
+        apply = _applier(paths, StubApi()).apply
+        try:
+            assert select.select([process.stdout], [], [], 5)[0]
+            line = process.stdout.readline().strip()
+            assert line
+            live = Path(line)
+            assert live.parent == paths.xray_config_dir
+            assert stat.S_IMODE(live.stat().st_mode) == 0o600
+            assert apply(current).mode == "unchanged"
+            assert live.read_bytes() == b"candidate"
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=5)
+        assert live.exists()
+        legacy = paths.pending_config_file.with_name(
+            f".{paths.pending_config_file.name}.{process.pid}.12345.tmp")
+        legacy.write_bytes(b"abandoned")
+        unrelated = live.with_name(f".unrelated.json.{process.pid}.12345.tmp")
+        unrelated.write_bytes(b"unrelated")
+
+    assert apply(current).mode == "unchanged"
+    assert not live.exists() and not legacy.exists()
+    assert unrelated.read_bytes() == b"unrelated"
     assert _on_disk(paths) == current

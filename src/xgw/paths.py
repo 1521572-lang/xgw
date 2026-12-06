@@ -7,14 +7,19 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import json
 import os
-import threading
+import re
+import stat
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import uuid4
+
+from .log import get_logger
 
 
 class LockTimeout(Exception):
@@ -266,14 +271,14 @@ def atomic_write_bytes(
     сбоя питания на месте файла не оказалось прежнего содержимого.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), mode)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid4().hex}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), mode)
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
             with contextlib.suppress(OSError):
-                os.fchmod(handle.fileno(), mode)  # временный файл мог иметь прежние права
+                os.fchmod(handle.fileno(), mode)  # явный mode важнее umask после публикации
             os.fsync(handle.fileno())
         os.replace(tmp, path)
     except BaseException:
@@ -307,6 +312,54 @@ def atomic_write_json(
 ) -> None:
     atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                       mode=mode, strict_sync=strict_sync)
+
+
+def _process_exited(pid: str) -> bool:
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return True
+    except (OSError, OverflowError):
+        pass  # если владелец не проверен, оставляем файл
+    return False
+
+
+def cleanup_apply_temps(paths: Paths) -> None:
+    """После аварийного выхода убрать временные файлы известных конфигов применения."""
+    targets: dict[Path, set[str]] = {}
+    for path in (paths.xray_config_file, paths.pending_config_file, paths.last_good_file,
+                 paths.api_dirty_file, paths.singbox_config_file, paths.singbox_pending_file,
+                 paths.singbox_last_good_file):
+        targets.setdefault(path.parent, set()).add(path.name)
+    uid = os.geteuid()
+    logger = get_logger("paths")
+    for directory, names in targets.items():
+        try:
+            for entry in directory.iterdir():
+                if not entry.name.startswith("."):
+                    continue
+                parts = entry.name[1:].rsplit(".", 3)
+                if len(parts) != 4:
+                    continue
+                name, pid, serial, suffix = parts
+                # Прежний формат содержал ID потока, новый — UUID без дефисов.
+                if (name not in names or suffix != "tmp"
+                        or not re.fullmatch(r"[1-9][0-9]{0,9}", pid)
+                        or not re.fullmatch(r"(?:[0-9]{1,24}|[0-9a-f]{32})", serial)
+                        or not _process_exited(pid)):
+                    continue
+                try:
+                    info = entry.lstat()
+                    if info.st_uid == uid and stat.S_ISREG(info.st_mode):
+                        entry.unlink(missing_ok=True)
+                except FileNotFoundError:
+                    continue
+                except OSError as exc:
+                    logger.debug("временный файл %s сохранён: %s", entry.name, exc)
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            logger.debug("временные файлы в %s не проверены: %s", directory.name, exc)
 
 
 def _try_lock(handle) -> None:
@@ -356,7 +409,9 @@ def file_lock(
     Потоки одного процесса она тоже разводит: каждый вызов открывает файл заново.
     mode — права файла блокировки, если его ещё нет (минус umask)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    deadline = time.monotonic() + timeout
+    started = time.monotonic()
+    deadline = started + timeout
+    waited = False
     fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND, mode)
     with os.fdopen(fd, "a+b") as handle:
         while True:
@@ -364,10 +419,17 @@ def file_lock(
                 _try_lock(handle)
                 break
             except OSError as exc:
-                if time.monotonic() >= deadline:
-                    raise LockTimeout(f"блокировка {path} занята дольше {timeout:.0f} с") from exc
-                time.sleep(poll)
+                if exc.errno not in (errno.EACCES, errno.EAGAIN):
+                    raise
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise LockTimeout(f"блокировка {path} занята дольше {timeout:g} с") from exc
+                waited = True
+                time.sleep(min(poll, remaining))
         try:
+            if waited:
+                get_logger("paths").debug("ожидание блокировки %s: %.3f с", path.name,
+                                          time.monotonic() - started)
             yield
         finally:
             with contextlib.suppress(OSError):
