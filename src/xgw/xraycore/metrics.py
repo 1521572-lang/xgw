@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 
 from .. import fetch
@@ -25,7 +26,10 @@ def fetch_metrics(port: int, *, timeout: float = 5.0) -> dict:
     )
     if result.status != 200:
         raise RuntimeError(f"/debug/vars: HTTP {result.status}")
-    return json.loads(result.body.decode("utf-8"))
+    snapshot = json.loads(result.body.decode("utf-8"))
+    if not isinstance(snapshot, dict):
+        raise ValueError("/debug/vars: expected a JSON object")
+    return snapshot
 
 
 def count_members(observatory: dict[str, dict], member_tags: list[str]) -> tuple[int, int, int]:
@@ -39,20 +43,27 @@ def count_members(observatory: dict[str, dict], member_tags: list[str]) -> tuple
     return alive, len(member_tags) - alive - unknown, unknown
 
 
-def parse_duration(value: str | int | float, *, unit_ms: bool = True) -> float | None:
+def parse_duration(value: object, *, unit_ms: bool = True) -> float | None:
     """Значение → секунды. Число по умолчанию — миллисекунды (delay),
     unit_ms=False — наносекунды (health_ping.average)."""
-    if isinstance(value, (int, float)):
-        return float(value) / (1000.0 if unit_ms else 1e9)
-    match = re.fullmatch(r"([\d.]+)\s*(ns|us|µs|ms|s|m|h)?", str(value).strip())
-    if not match:
+    if isinstance(value, bool):
         return None
-    number = float(match.group(1))
-    unit = match.group(2) or "ms"
-    factor = {
-        "ns": 1e-9, "us": 1e-6, "µs": 1e-6, "ms": 1e-3, "s": 1.0, "m": 60.0, "h": 3600.0,
-    }
-    return number * factor[unit]
+    if isinstance(value, (int, float)):
+        try:
+            seconds = value / (1000.0 if unit_ms else 1e9)
+        except OverflowError:
+            return None
+    elif isinstance(value, str):
+        match = re.fullmatch(r"(\d+(?:\.\d*)?|\.\d+)\s*(ns|us|µs|ms|s|m|h)?", value.strip())
+        if not match:
+            return None
+        factor = {
+            "ns": 1e-9, "us": 1e-6, "µs": 1e-6, "ms": 1e-3, "s": 1.0, "m": 60.0, "h": 3600.0,
+        }
+        seconds = float(match.group(1)) * factor[match.group(2) or "ms"]
+    else:
+        return None
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
 
 def parse_observatory(metrics: dict) -> dict[str, dict]:
@@ -76,8 +87,20 @@ def parse_observatory(metrics: dict) -> dict[str, dict]:
             average = entry["health_ping"].get("average")
             if average is not None:
                 delay = parse_duration(average, unit_ms=False)
-        result[str(tag)] = {"alive": bool(entry.get("alive", False)), "delay": delay}
+        result[str(tag)] = {"alive": entry.get("alive") is True, "delay": delay}
     return result
+
+
+def _outbound_stats(metrics: dict) -> dict | None:
+    section = metrics.get("stats") if isinstance(metrics, dict) else None
+    outbound = section.get("outbound") if isinstance(section, dict) else None
+    return outbound if isinstance(outbound, dict) else None
+
+
+def _byte_counter(value: object) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
 
 
 def proxy_traffic(metrics: dict) -> int | None:
@@ -86,49 +109,31 @@ def proxy_traffic(metrics: dict) -> int | None:
     Формат Xray 26.10.10 (проверено на живом процессе): "stats": {"outbound": {"proxy-a":
     {"downlink": 3000205, "uplink": 102}, …}, "inbound": {…}, "user": {…}} — счётчики есть,
     пока в конфиге включены stats и policy.system.statsOutbound*. None — счётчиков нет."""
-    section = metrics.get("stats") if isinstance(metrics, dict) else None
-    outbound = section.get("outbound") if isinstance(section, dict) else None
-    if not isinstance(outbound, dict):
+    if _outbound_stats(metrics) is None:
         return None
-    total = 0
-    for tag, counters in outbound.items():
-        if str(tag).startswith("proxy-") and isinstance(counters, dict):
-            total += sum(
-                value for value in counters.values()
-                if isinstance(value, int) and not isinstance(value, bool)
-            )
-    return total
+    return sum(outbound_totals(metrics).values())
 
 
 def outbound_totals(metrics: dict) -> dict[str, int]:
     """Счётчики серверов в работе (outbound «proxy-*»): тег → байт uplink + downlink с запуска
     Xray. По ним демон считает скорость реального трафика каждого участника (0.1.18, ТЗ R5)."""
-    section = metrics.get("stats") if isinstance(metrics, dict) else None
-    outbound = section.get("outbound") if isinstance(section, dict) else None
-    if not isinstance(outbound, dict):
-        return {}
     result: dict[str, int] = {}
-    for tag, counters in outbound.items():
+    for tag, counters in (_outbound_stats(metrics) or {}).items():
         if str(tag).startswith("proxy-") and isinstance(counters, dict):
-            result[str(tag)] = sum(
-                value for value in counters.values()
-                if isinstance(value, int) and not isinstance(value, bool)
-            )
+            uplink = _byte_counter(counters.get("uplink"))
+            downlink = _byte_counter(counters.get("downlink"))
+            if uplink is not None or downlink is not None:
+                result[str(tag)] = (uplink or 0) + (downlink or 0)
     return result
 
 
 def outbound_downlinks(metrics: dict) -> dict[str, int]:
     """Счётчики downlink серверов в работе (outbound «proxy-*»): тег → байт с запуска Xray.
     Нет счётчиков — пустой словарь (формат — как у proxy_traffic)."""
-    section = metrics.get("stats") if isinstance(metrics, dict) else None
-    outbound = section.get("outbound") if isinstance(section, dict) else None
-    if not isinstance(outbound, dict):
-        return {}
     result: dict[str, int] = {}
-    for tag, counters in outbound.items():
-        value = counters.get("downlink") if isinstance(counters, dict) else None
-        if str(tag).startswith("proxy-") and isinstance(value, int) and not isinstance(
-            value, bool
-        ):
-            result[str(tag)] = value
+    for tag, counters in (_outbound_stats(metrics) or {}).items():
+        if str(tag).startswith("proxy-") and isinstance(counters, dict):
+            downlink = _byte_counter(counters.get("downlink"))
+            if downlink is not None:
+                result[str(tag)] = downlink
     return result

@@ -3,6 +3,9 @@
 Формат сверен с живым Xray 26.3.27 (см. docstring модуля metrics).
 """
 
+import pytest
+
+from xgw.xraycore import metrics as xray_metrics
 from xgw.xraycore.metrics import parse_duration, parse_observatory
 
 REAL_SHAPE = {
@@ -52,6 +55,55 @@ def test_parse_duration_units():
     assert parse_duration(4_809_600, unit_ms=False) == 0.0048096  # average в наносекундах
     assert parse_duration("2s") == 2.0
     assert parse_duration("мусор") is None
+
+
+@pytest.mark.parametrize(
+    "value", [True, "...", "1.2.3ms", -1, float("nan"), float("inf"), 10 ** 400, "9" * 400]
+)
+def test_duration_ignores_invalid_samples(value):
+    assert parse_duration(value) is None
+
+
+def test_observatory_contains_invalid_entries():
+    metrics = {"observatory": {
+        "proxy-a": {"alive": True, "delay": "..."},
+        "proxy-b": {"alive": "false", "delay": ".5ms"},
+        "proxy-c": {"alive": 1},
+        "proxy-d": {"health_ping": {"average": 5_000_000}},
+        "proxy-e": [],
+    }}
+    assert parse_observatory(metrics) == {
+        "proxy-a": {"alive": True, "delay": None},
+        "proxy-b": {"alive": False, "delay": 0.0005},
+        "proxy-c": {"alive": False, "delay": None},
+        "proxy-d": {"alive": False, "delay": 0.005},
+    }
+
+
+@pytest.mark.parametrize("body", [b"null", b"[]", b"42"])
+def test_fetch_rejects_non_object_response(monkeypatch, body):
+    def fake_fetch(url, **kwargs):
+        assert url == "http://127.0.0.1:11111/debug/vars"
+        assert kwargs == {"timeout": 1.0, "retries": 0}
+        return xray_metrics.fetch.FetchResult(200, {}, body, url)
+
+    monkeypatch.setattr(xray_metrics.fetch, "fetch_url", fake_fetch)
+    with pytest.raises(ValueError, match="expected a JSON object"):
+        xray_metrics.fetch_metrics(11111, timeout=1.0)
+
+
+def test_counters_only_use_uplink_and_downlink():
+    metrics = {"stats": {"outbound": {
+        "proxy-a": {"uplink": 2, "downlink": 10, "future": 1000},
+        "proxy-b": {"uplink": -3, "downlink": 0},
+        "proxy-c": {"uplink": 4, "downlink": True},
+        "proxy-d": {"uplink": True, "downlink": -10},
+        "proxy-e": {"future": 1000},
+        "direct": {"uplink": 100, "downlink": 200},
+    }}}
+    assert xray_metrics.outbound_totals(metrics) == {"proxy-a": 12, "proxy-b": 0, "proxy-c": 4}
+    assert xray_metrics.outbound_downlinks(metrics) == {"proxy-a": 10, "proxy-b": 0}
+    assert xray_metrics.proxy_traffic(metrics) == 16
 
 
 def test_count_members_separates_unknown_from_dead():
