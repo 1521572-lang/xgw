@@ -52,11 +52,13 @@ M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль
 
 `p1-wave-m4b-tunnel-subscription-cache-2026-12-06-7d344cb6`, `7d344cb62033e710f65e6d73ac67938bd62e3653` — **PASS в изоляции.** Подтверждены проверка TLS по имени, запись пригодного адреса, чтение с диска при тёплом старте и прямой запрос при недоступном DNS. Все 159 тестов прошли без пропусков. [Отчёт по кэшу HTTPS-подписок](https://github.com/1521572-lang/xgw/blob/d1f6c86f850a2cb269cf5bf66b7dd877896e4871/docs/reports/2026-12-06T1024Z_wave-m4b-tunnel-subscription-cache.md)
 
-Flash проверяет разрешение доменов серверов VPN по заданию `p1-wave-m4b-vpn-server-dns-2026-12-06-29af7b8b` для `29af7b8bc25b8f79bd8a08113030a3989d4271e1`. Для автоматического запуска нужна регистрация фазы DNS серверов на ThinkCentre. [ТЗ для Flash](../handoff/M4B-VPN-SERVER-DNS-THINKCENTRE-2026-12-06.md)
+Восстановление DNS при сборке принято на `29af7b8b`. Прошли 182 теста без пропусков. Подтверждены резервный DoH/DoT через Xray, публичные IP из применённой конфигурации и сохранение карантина при прямом NXDOMAIN. [Отчёт по восстановлению DNS при сборке](https://github.com/1521572-lang/xgw/blob/ec4ea8348102798a7f1a3eee4467b5f0f669c2d3/docs/reports/2026-12-06T1038Z_wave-m4b-vpn-server-dns.md)
 
-После отчёта проверить фоновое освежение адресов серверов при живом VPN. Текущая карточка проверяет разрешение во время сборки и тёплый старт.
+ThinkCentre проверяет фоновое освежение DNS-адресов VPN на `f3e5f0cb5580759ac9b245a61a28b2b87f2e3054`. [ТЗ для Flash](https://github.com/1521572-lang/xgw/blob/c615a7c2330a6101f2938479089f327236938f98/docs/handoff/M4B-VPN-SERVER-DNS-REFRESH-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+Сверить опрос только применённых публичных доменов через авторизованный вход живого VPN-выхода, ротацию, отбрасывание устаревших ответов и кэш сроком до 24 ч. Сквозной холодный и тёплый старт проверяются в отдельной VM.
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-refresh-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-refresh-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
