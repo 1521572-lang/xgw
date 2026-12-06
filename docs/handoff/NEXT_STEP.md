@@ -1,6 +1,8 @@
-# Следующий шаг · A2 · AArch64 sysroot для QEMU
+# Следующий шаг · A2 · подготовка sysroot для QEMU
 
-Кандидат `46b55e5fee2686fcc66a6780d2b123787d8d6016` добавляет явный аргумент `--sysroot` для QEMU. Flash повторяет запуск динамического sing-box с этим аргументом и проверяет отказ на отсутствующем каталоге. [ТЗ для ThinkCentre](./A2-ARM64-QEMU-SYSROOT-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Текущий шаг A2 — повтор одного сценария sing-box на `46b55e5f` с подготовкой sysroot по исправленным командам. Проверить создание ссылки и запуск из чистого временного каталога. [ТЗ для ThinkCentre](./A2-ARM64-QEMU-SYSROOT-LAYOUT-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прошли проверку версии и обоих конфигов, отсутствующий каталог корректно отклонён. Для динамического sing-box тестировщик вручную добавил ссылку `lib → usr/lib`. [Отчёт](https://github.com/1521572-lang/xgw/blob/ad96d9603d2d88d6f3f3d66f7ca9f36dadd2ecda/docs/reports/2026-12-06T1914Z_a2-arm64-qemu-sysroot.md)
 
 Проверка двух Linux arm64-артефактов A2 принята на `a614229e` через QEMU user-mode 8.2.2. ThinkCentre подтвердил ELF, запуск и проверку конфигов Xray 26.11.9 и sing-box 1.14.7. Для sing-box использован временный AArch64 sysroot. [Отчёт A2](https://github.com/1521572-lang/xgw/blob/069c06d4de3ae4da05326b36923bec997d0312d3/docs/reports/2026-12-06T1856Z_a2-arm64-core-smoke.md)
 
