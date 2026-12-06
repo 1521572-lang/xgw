@@ -1,6 +1,8 @@
-# Следующий шаг · R-17/R-18 · доступ к статусу из LAN и WAN
+# Следующий шаг · R-17/R-18 · привязка HTTP-слушателей в сетевой изоляции
 
-DeepSeek Harness проверяет `LAN_WAN_STAND` на выделенной VM Ubuntu 24.04 LTS для кандидата `62036bec9a551de3fde268e1abe6265bf30e3cfe`. Локально в WSL прошли три HTTP-контракта, собраны 13 тестов стенда. Для автоматического запуска требуется регистрация рецептуры на ThinkCentre. [ТЗ R-17/R-18](./R17-R18-LAN-WAN-THINKCENTRE-2026-12-06.md)
+DeepSeek Harness проверяет адреса привязки страницы статуса и панели на кандидате `62036bec9a551de3fde268e1abe6265bf30e3cfe` в отдельном сетевом пространстве ThinkCentre с Ubuntu 24.04 LTS. В WSL прошли NETNS, STATUS_BIND и PANEL_BIND. Для системного LAN/WAN по-прежнему нужна отдельная VM, для автоматического запуска проверки привязки нужна регистрация рецептуры. [ТЗ проверки привязки](./R17-R18-PRIVATE-BINDING-THINKCENTRE-2026-12-06.md)
+
+- `p1-r17-r18-lan-wan-2026-12-06-62036bec`, `62036bec9a551de3fde268e1abe6265bf30e3cfe` — **PARTIAL**. Три HTTP-контракта прошли. LAN_WAN_STAND=BLOCKED из-за отсутствия отдельной VM. CLEANUP=NOT_RUN, стенд не создавался. [Отчёт 034500Z](https://github.com/1521572-lang/xgw/blob/f2d1bc5f4d526d38696db66f5502e46f9419ba74/docs/reports/2026-12-06T034500Z_r17-r18-lan-wan.md)
 
 - `p1-r02-release-offline-netns-2026-12-06-ec814adc`, `ec814adc210d1522c7525e34cd01eddbe77842a6` — **PASS по OFFLINE_NETNS**. Аттестация исходного Linux-архива подтверждена в отдельном сетевом пространстве с одним loopback и без маршрутов по умолчанию. Изменённый архив отклонён по дайджесту. Непривилегированный USERNS заблокирован, резервный способ создал изоляцию и запустил проверку от тестового UID. [Отчёт 033000Z](https://github.com/1521572-lang/xgw/blob/57a0fb07d4ca768de4b0e244db894632c61f72f7/docs/reports/2026-12-06T033000Z_r02-release-offline-netns.md)
 
