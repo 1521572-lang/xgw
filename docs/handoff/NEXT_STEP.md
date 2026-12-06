@@ -1,6 +1,8 @@
-# Следующий шаг · R‑05 · ограничения основного демона
+# Следующий шаг · R‑02 · происхождение Linux-архива
 
-Тестовая модель на ThinkCentre принимает 7770657f12a10392aec5d755b606aa247c6b2ecf. Проверить UMask, фильтр syscall и запрет записываемой исполняемой памяти. В отдельной сети подтвердить чтение /proc/PID/fd, netlink, TUN, nft, Unix-сокет и проверку Xray. После отчёта сверить SHA и обновить план. [ТЗ демона R‑05](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/R05-DAEMON-SANDBOX-THINKCENTRE-2026-12-06.md)
+Тестовая модель на ThinkCentre принимает ec814adc210d1522c7525e34cd01eddbe77842a6. Проверить сборку и подпись Linux-архива в GitHub Actions, подтверждение доверенных SHA и ref онлайн и автономно, отказ при изменении архива или издателя. [ТЗ R‑02](https://github.com/1521572-lang/xgw/blob/6b365bd9d8e864279fc3a255ef56dafc02b84bc6/docs/handoff/R02-RELEASE-PROVENANCE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+R‑05 принят в изоляции на 239f1438 и 7770657f. Демон прошёл 172 контракта, подтвердил ограничения systemd и штатные операции стенда. Применение рабочего юнита остаётся отдельной фазой. [Отчёт демона R‑05](https://github.com/1521572-lang/xgw/blob/f6c921bde51ef6647a1bb8b27e0c6f2e48f6ce5a/docs/reports/2026-12-06T010800Z_r05-daemon-sandbox.md)
 
 Загрузочный этап R‑05 принят на 239f1438. Изолированное восстановление прошло в четырёх случаях. Поля штатных ядер совпали. [Отчёт загрузочного этапа R‑05](https://github.com/1521572-lang/xgw/blob/653c84ccd792402e1413338a0d9b5b44cbc25221/docs/reports/2026-12-06T004800Z_r05-boot-recovery.md)
 
