@@ -261,11 +261,23 @@ class ApiClient:
         return self._run("bi", *balancers)
 
     def balancer_state(self, balancer: str) -> BalancerInfo:
+        # A bare command is resolved on PATH by Popen. Only cache capability for an
+        # explicit file, and forget it when that executable is updated or replaced.
+        stamp = None
+        if len(self.bin_path.parts) > 1:
+            with contextlib.suppress(OSError):
+                stat = self.bin_path.stat()
+                stamp = (stat.st_dev, stat.st_ino, stat.st_ctime_ns, stat.st_mtime_ns, stat.st_size)
+        if stamp is not None and stamp == self._cache.get("bi_text_only"):
+            return parse_balancer_info(self.balancer_info(balancer))
+
         try:
             output = self._run("bi", balancer, flags=["-json"], raw_stdout=True)
         except ApiError as exc:
             if not str(exc).startswith("xray api bi: flag provided but not defined: -json"):
                 raise
+            if stamp is not None:
+                self._cache["bi_text_only"] = stamp
             return parse_balancer_info(self.balancer_info(balancer))
         return _parse_balancer_json(output)
 

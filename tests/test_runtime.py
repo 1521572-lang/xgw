@@ -104,14 +104,46 @@ def test_balancer_state_reads_text_when_older_cli_has_no_json_flag(monkeypatch):
     assert calls == ["-json", "-s"]
 
 
-def test_balancer_state_keeps_api_errors(monkeypatch):
+def test_balancer_state_reads_fresh_text_and_retries_json_on_binary_replace(tmp_path, monkeypatch):
+    executable = tmp_path / "xray"
+    executable.write_text("old", encoding="utf-8")
+    text_states = iter((BI_PINNED, BI_SELECTED))
+    calls = []
+
     def run(argv, timeout):
-        assert argv[3] == "-json"
-        return 1, "", "connection refused"
+        requests_json = argv[3] == "-json"
+        calls.append(requests_json)
+        if not requests_json:
+            return 0, next(text_states), ""
+        if executable.read_text(encoding="utf-8") == "old":
+            return 2, "", "flag provided but not defined: -json"
+        return 0, '{"balancer":{"principleTarget":{"tag":["proxy-new"]}}}', ""
 
     monkeypatch.setattr(api_module, "bounded_run", run)
+    client = ApiClient(executable)
+    assert client.balancer_state("auto") == parse_balancer_info(BI_PINNED)
+    assert client.balancer_state("auto") == parse_balancer_info(BI_SELECTED)
+    replacement = tmp_path / "replacement"
+    replacement.write_text("new", encoding="utf-8")
+    replacement.replace(executable)
+    assert client.balancer_state("auto") == BalancerInfo(None, ("proxy-new",))
+    assert calls == [True, False, False, True]
+
+
+def test_balancer_state_keeps_api_errors(tmp_path, monkeypatch):
+    executable = tmp_path / "xray"
+    executable.touch()
+    responses = iter(((1, "", "connection refused"), (0, '{"balancer":{}}', "")))
+
+    def run(argv, timeout):
+        assert argv[3] == "-json"
+        return next(responses)
+
+    monkeypatch.setattr(api_module, "bounded_run", run)
+    client = ApiClient(executable)
     with pytest.raises(ApiError, match="connection refused"):
-        ApiClient(Path("xray")).balancer_state("auto")
+        client.balancer_state("auto")
+    assert client.balancer_state("auto") == BalancerInfo(None, ())
 
 
 # --- служба с pid-файлом -------------------------------------------------------
