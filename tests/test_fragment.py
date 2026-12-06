@@ -115,8 +115,15 @@ def test_eligibility():
 
 @pytest.mark.skipif(not os.environ.get("XGW_XRAY_BIN"), reason="нужен Xray (XGW_XRAY_BIN)")
 def test_xray_accepts_the_config_with_fragmenting():
-    nodes = _nodes()
+    # Xray разрешает VLESS без TLS на приватных адресах. Здесь только проверка конфига.
+    private_kcp = links.VLESS_KCP.replace("@203.0.113.15:", "@192.168.254.15:")
+    private_tcp = links.VLESS_TCP_HTTP.replace("@203.0.113.17:", "@192.168.254.17:")
+    nodes = _nodes([links.VLESS_REALITY, links.VLESS_WS, private_kcp, private_tcp])
     result = _build(Config(), nodes, fragment={node.fingerprint for node in nodes})
+    assert len(result.nodes) == len(nodes)
+    assert fragmented_fingerprints(result.config, nodes) == {
+        _by_name(nodes, "NL-1").fingerprint, _by_name(nodes, "DE-1").fingerprint,
+    }
     ok, output = validate.validate_config(result.config, Path(os.environ["XGW_XRAY_BIN"]))
     assert ok, output
 
