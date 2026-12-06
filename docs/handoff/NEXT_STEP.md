@@ -1,6 +1,18 @@
-# Следующий шаг · R‑10/R‑11 · запросы watchdog и ответы DNS
+# Следующий шаг · S3 · проверка конфигов Xray
 
-Тестовая модель на ThinkCentre принимает e2b1f93d051e16af107e9dc160680c87f05606c3. Сравнить с родителем ручные запросы при смене демона, запоздалые ответы DNS и фоновую сборку после сброса карантина. [ТЗ R‑10/R‑11](https://github.com/1521572-lang/xgw/blob/a101cbafd44bb8500294dd8203d937ed42dea60b/docs/handoff/R10-R11-WATCHDOG-DNS-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Тестовая модель на ThinkCentre проверяет `2678f3003f63d8ed5390e080fb7bb6bcf9768ef0`. Проверить два шаблона конфигурации Xray 26.11.9 и повторить регрессию. [ТЗ](https://github.com/1521572-lang/xgw/blob/96da05b4ce88e68a560e614c1e570cd5e1ea4686/docs/handoff/S3-XRAY-FIXTURE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+На `6835c39a` прошли 189 проверок и все три DNS-контракта S1. Конфигурации с FinalMask и ключом ML‑DSA‑65 приняты. Тест дробления остановился на mKCP без TLS с адресом `203.0.113.15`. Кандидат заменяет два таких адреса на приватные в проверке временного конфига. [Отчёт повторной приёмки](https://github.com/1521572-lang/xgw/blob/9e1804fabe0381b62cd606da3a0bd0a0f9866f7f/docs/reports/2026-12-06T0612Z_wave-s1-s3-dns-contracts.md)
+
+На `b2782234` прошли проверки импорта, вариантов, выбора Xray, XHTTP и маскирования. Три старых ожидания `dns.hosts` упали и на родителе S1. Их повтор подтверждён на `6835c39a`. [Первый отчёт S3](https://github.com/1521572-lang/xgw/blob/c733506b47298fd2e0479b21e0722436a66d068a/docs/reports/2026-12-06T0557Z_wave-s3-subscription-import.md)
+
+S1 принят на 3d0bb09d. Все 175 проверок и валидация шести конфигов прошли с Xray 26.11.9. Локальный прогон подтвердил правила разрешения и отказ без пересылки неадресных запросов. [Отчёт S1](https://github.com/1521572-lang/xgw/blob/6561cdfd50afd712f55ce7bfe55cf4c72e207680/docs/reports/2026-12-06T0526Z_wave-s1-xray-dns.md)
+
+R‑12 принят на 7575f425. Восстановлены все шесть записей и 49 152 байта квоты. Прошли 284 контракта. [Отчёт R‑12](https://github.com/1521572-lang/xgw/blob/36210e69ebef7b11fc229c3e93639a8ba9250278/docs/reports/2026-12-06T025200Z_r12-scan-ledger-replay.md)
+
+Автономная проверка R‑02 в netns, восстановление сокета R‑08, привязка HTTP R‑17/R‑18 и S2 приняты. Системный стенд LAN/WAN остаётся заблокирован. [Проверка R‑02 без сети](https://github.com/1521572-lang/xgw/blob/57a0fb07d4ca768de4b0e244db894632c61f72f7/docs/reports/2026-12-06T033000Z_r02-release-offline-netns.md) · [Восстановление сокета R‑08](https://github.com/1521572-lang/xgw/blob/ee719209302a5b9f29636d418723dad8d08a1141/docs/reports/2026-12-06T031200Z_r08-panel-status-path.md) · [Привязка HTTP](https://github.com/1521572-lang/xgw/blob/8eb825199a52afd9e1ca182b801c3e25d10241ed/docs/reports/2026-12-06T040700Z_r17-r18-private-binding.md) · [Стенд LAN/WAN](https://github.com/1521572-lang/xgw/blob/f2d1bc5f4d526d38696db66f5502e46f9419ba74/docs/reports/2026-12-06T034500Z_r17-r18-lan-wan.md) · [Отчёт S2](https://github.com/1521572-lang/xgw/blob/6bf32946a9009a8666817ce3ce552a13adc82e16/docs/reports/2026-12-06T0452Z_wave-s2-xray-sniffing.md)
+
+R‑10/R‑11 приняты на e2b1f93d. Шесть сценариев воспроизвели дефекты родителя и прошли на кандидате. В смежном прогоне прошли 336 проверок. Внешний DNS не измерялся. [Отчёт R‑10/R‑11](https://github.com/1521572-lang/xgw/blob/003a3febe37c98de9630b30eb4ec890ed93768e0/docs/reports/2026-12-06T022500Z_r10-r11-watchdog-dns.md)
 
 R‑30/R‑31 приняты на bd9d664e в изоляции. Прошли 392 проверки панели и демона, 12 веб-проверок и 44 Qt-проверки. Подтверждены первый вход без подписок, предупреждения и индикация Standalone и возврата к VPN. Проверка рабочего маршрута и инсталляция относятся к отдельной фазе. [Отчёт R‑30/R‑31](https://github.com/1521572-lang/xgw/blob/5968376c5230e85f2c1bc3d68c6d272ff9a8edcb/docs/reports/2026-12-06T015200Z_r30-r31-gateway-mode.md)
 
