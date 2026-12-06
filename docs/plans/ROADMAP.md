@@ -16,9 +16,11 @@ R‑17/R‑18 приняты на 56ac9dce по 252 непривилегиров
 
 R‑16 принят на f4996ffb. Повтор с Xray дал 168 успешных проверок без пропусков. [Отчёт R‑16](../reports/2026-12-06T002000Z_r16-appapi-admission.md)
 
-**Точка продолжения на 6 декабря.** Кандидат 239f1438 по загрузочному этапу R‑05 ждёт приёмки. После его отчёта отдельно проверить ограничения основного демона. [ТЗ R‑05](../handoff/R05-BOOT-RECOVERY-THINKCENTRE-2026-12-06.md)
+Загрузочный этап R‑05 принят на 239f1438. Восстановление Xray и sing-box прошло в четырёх изолированных случаях. [Отчёт загрузочного этапа](../reports/2026-12-06T004800Z_r05-boot-recovery.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r05-boot-recovery-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r05-boot-recovery-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+**Точка продолжения на 6 декабря.** Второй этап R‑05 на 7770657f ждёт проверки настроек основного демона. [ТЗ демона R‑05](../handoff/R05-DAEMON-SANDBOX-THINKCENTRE-2026-12-06.md)
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r05-daemon-sandbox-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r05-daemon-sandbox-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
