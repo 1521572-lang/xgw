@@ -5,17 +5,25 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
+import os
 import re
 import sqlite3
 import time
 from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import NamedTuple
+from uuid import uuid4
 
 from . import cost
-from .paths import atomic_write_bytes, atomic_write_json
+from .paths import atomic_write_bytes, atomic_write_json, sync_directory
 
 SCHEMA_VERSION = 1
+SCAN_BODY_TIMEOUT = 0.25
+SCAN_BODY_WINDOW = 86400
+SCAN_BODY_REPLAY_BATCH = 128
+LOG = logging.getLogger(__name__)
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)",
     """CREATE TABLE IF NOT EXISTS nodes (
@@ -59,9 +67,56 @@ SCHEMA = (
 )
 
 
+class _ScanBody(NamedTuple):
+    ts: float
+    origin: str
+    size: int
+    source: str | None
+    quota_bytes: int | None
+    purpose: str | None
+
+
+def _scan_charge(
+    db: sqlite3.Connection, tag: str, size: int, pattern: str | None,
+) -> tuple[str | None, int | None]:
+    rows = db.execute("SELECT source, name FROM nodes WHERE tag=? LIMIT 2", (tag,)).fetchall()
+    if len(rows) != 1:
+        return None, None
+    source, name = rows[0]
+    quota = db.execute("SELECT value FROM meta WHERE key='quota'").fetchone()
+    try:
+        if quota and source in cost.limited_sources(json.loads(quota[0])):
+            return source, round(size * cost.multiplier(name or "", pattern))
+    except (ValueError, TypeError, AttributeError, OverflowError, re.error):
+        pass  # Байты остаются известны и при неполных метаданных.
+    return source, None
+
+
+def _insert_scan_body(db: sqlite3.Connection, item: _ScanBody) -> None:
+    db.execute("INSERT INTO scan_bodies (ts, origin, bytes, source, quota_bytes, purpose) "
+               "VALUES (?, ?, ?, ?, ?, ?)", item)
+
+
+def _sqlite_busy(error: sqlite3.Error) -> bool:
+    primary = getattr(error, "sqlite_errorcode", 0) & 0xFF
+    return primary in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
+
+def _valid_pending_scan(item: _ScanBody) -> bool:
+    return (type(item.ts) in (float, int) and math.isfinite(item.ts)
+            and isinstance(item.origin, str) and type(item.size) is int
+            and -(2**63) <= item.size < 2**63
+            and isinstance(item.source, (str, type(None)))
+            and (item.quota_bytes is None or type(item.quota_bytes) is int
+                 and -(2**63) <= item.quota_bytes < 2**63)
+            and isinstance(item.purpose, (str, type(None))))
+
+
 class Store:
     def __init__(self, path: Path, *, read_only: bool = False) -> None:
         self.path = path
+        self._read_only = read_only
+        self._scan_pending = path.with_name(f"{path.name}.scan-pending")
         if read_only:
             self.conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
         else:
@@ -165,38 +220,112 @@ class Store:
         """Одна завершившаяся попытка, включая неполное тело. Диагностика демона многопоточна.
         purpose — scan (скан сервера), speed (замер скорости), e2e (сквозная проверка через
         основной). Байты — полезное тело после TLS, не трафик WAN."""
+        if self._read_only:
+            return
+        charge = None
         try:
-            with closing(sqlite3.connect(self.path, timeout=0.25)) as db, db:
-                db.execute("DELETE FROM scan_bodies WHERE ts <= ?", (ts - 86400,))
-                rows = db.execute("SELECT source, name FROM nodes WHERE tag=? LIMIT 2",
-                                  (tag,)).fetchall()
-                source, quota_bytes = None, None
-                if len(rows) == 1:
-                    source, name = rows[0]
-                    quota = db.execute("SELECT value FROM meta WHERE key='quota'").fetchone()
+            with closing(sqlite3.connect(self.path, timeout=SCAN_BODY_TIMEOUT)) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                charge = _scan_charge(db, tag, size, pattern)
+                db.execute("DELETE FROM scan_bodies WHERE ts <= ?", (ts - SCAN_BODY_WINDOW,))
+                _insert_scan_body(db, _ScanBody(ts, origin, size, *charge, purpose))
+        except sqlite3.Error as error:
+            if not _sqlite_busy(error):
+                LOG.warning("Не удалось записать расход скана в журнал: %s", error)
+                return
+            if charge is None:
+                # Под блокировкой записи предыдущая подтверждённая квота ещё читается.
+                try:
+                    uri = f"{self.path.resolve().as_uri()}?mode=ro"
+                    with closing(sqlite3.connect(uri, uri=True, timeout=0)) as reader:
+                        reader.execute("BEGIN")
+                        charge = _scan_charge(reader, tag, size, pattern)
+                except sqlite3.Error:
+                    charge = None
+            item = _ScanBody(ts, origin, size, *(charge or (None, None)), purpose)
+            try:
+                self._scan_pending.mkdir(mode=0o700, exist_ok=True)
+                atomic_write_json(self._scan_pending / f"{uuid4().hex}.json", item,
+                                  mode=0o600, strict_sync=True)
+                sync_directory(self._scan_pending.parent)
+            except OSError as write_error:
+                LOG.warning("Не удалось отложить запись расхода скана: %s", write_error)
+
+    def _replay_scan_bodies(self, now: float) -> None:
+        pending: list[tuple[Path, _ScanBody]] = []
+        try:
+            with os.scandir(self._scan_pending) as entries:
+                for entry in entries:
+                    if not re.fullmatch(r"[a-f0-9]{32}\.json", entry.name):
+                        continue
+                    path = Path(entry.path)
                     try:
-                        if quota and source in cost.limited_sources(json.loads(quota[0])):
-                            quota_bytes = round(size * cost.multiplier(name or "", pattern))
-                    except (ValueError, TypeError, AttributeError, OverflowError):
-                        quota_bytes = None  # Сами байты известны и при неполных метаданных.
-                db.execute("INSERT INTO scan_bodies (ts, origin, bytes, source, quota_bytes, "
-                           "purpose) VALUES (?, ?, ?, ?, ?, ?)",
-                           (ts, origin, size, source, quota_bytes, purpose))
-        except sqlite3.Error:
-            logging.getLogger(__name__).warning("Не удалось записать расход скана в журнал")
+                        item = _ScanBody(*json.loads(path.read_text(encoding="utf-8")))
+                        if not _valid_pending_scan(item):
+                            raise ValueError("недопустимые поля")
+                    except FileNotFoundError:
+                        continue  # Другой процесс уже перенёс запись.
+                    except (OSError, ValueError, TypeError, OverflowError) as error:
+                        LOG.warning("Не удалось прочитать отложенный расход скана %s: %s",
+                                    path.name, error)
+                        continue
+                    pending.append((path, item))
+                    if len(pending) >= SCAN_BODY_REPLAY_BATCH:
+                        break
+        except FileNotFoundError:
+            return
+        except OSError as error:
+            LOG.warning("Не удалось прочитать каталог отложенного расхода сканов: %s", error)
+            return
+        if not pending:
+            return
+
+        cutoff = now - SCAN_BODY_WINDOW
+        try:
+            with closing(sqlite3.connect(self.path, timeout=SCAN_BODY_TIMEOUT)) as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                # Квитанция и запись расхода фиксируются вместе. Старые клиенты
+                # продолжат читать scan_bodies, таблица квитанций для них необязательна.
+                db.execute("CREATE TABLE IF NOT EXISTS scan_body_receipts "
+                           "(id TEXT PRIMARY KEY, ts REAL NOT NULL)")
+                db.execute("DELETE FROM scan_body_receipts WHERE ts <= ?", (cutoff,))
+                db.execute("DELETE FROM scan_bodies WHERE ts <= ?", (cutoff,))
+                for path, item in pending:
+                    if item.ts > cutoff and db.execute(
+                        "INSERT INTO scan_body_receipts (id, ts) VALUES (?, ?) "
+                        "ON CONFLICT(id) DO NOTHING", (path.stem, item.ts),
+                    ).rowcount:
+                        _insert_scan_body(db, item)
+        except sqlite3.Error as error:
+            if not _sqlite_busy(error):
+                LOG.warning("Не удалось перенести отложенный расход сканов: %s", error)
+            return
+
+        for path, _item in pending:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as error:
+                LOG.warning("Не удалось убрать перенесённую запись скана %s: %s", path.name, error)
 
     def scan_bodies_24h(self, now: float) -> dict:
+        if not self._read_only and not self.conn.in_transaction:
+            self._replay_scan_bodies(now)
         rows = self.conn.execute(
-            "SELECT source, SUM(bytes), SUM(quota_bytes), COUNT(*) FROM scan_bodies "
-            "WHERE ts > ? AND ts <= ? GROUP BY source", (now - 86400, now),
+            "SELECT source, COALESCE(purpose, 'scan'), SUM(bytes), SUM(quota_bytes), COUNT(*) "
+            "FROM scan_bodies WHERE ts > ? AND ts <= ? GROUP BY 1, 2", (now - SCAN_BODY_WINDOW, now),
         ).fetchall()
-        kinds = self.conn.execute(
-            "SELECT COALESCE(purpose, 'scan'), SUM(bytes), COUNT(*) FROM scan_bodies "
-            "WHERE ts > ? AND ts <= ? GROUP BY 1", (now - 86400, now),
-        ).fetchall()
-        return {"as_of": now, "bytes": sum(r[1] for r in rows), "attempts": sum(r[3] for r in rows),
-                "quota_bytes": {r[0]: r[2] for r in rows if r[0] and r[2] is not None},
-                "by_purpose": {r[0]: {"bytes": r[1], "attempts": r[2]} for r in kinds}}
+        quotas, purposes = {}, {}
+        total, attempts = 0, 0
+        for source, purpose, size, charged, count in rows:
+            total += size
+            attempts += count
+            if source and charged is not None:
+                quotas[source] = quotas.get(source, 0) + charged
+            counters = purposes.setdefault(purpose, {"bytes": 0, "attempts": 0})
+            counters["bytes"] += size
+            counters["attempts"] += count
+        return {"as_of": now, "bytes": total, "attempts": attempts,
+                "quota_bytes": quotas, "by_purpose": purposes}
 
     def save_scan(
         self,

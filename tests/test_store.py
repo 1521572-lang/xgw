@@ -4,11 +4,13 @@ import sqlite3
 import stat
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from pathlib import Path
 from threading import Barrier
 
 import pytest
 
 from xgw.store import SCHEMA_VERSION, Store, SubscriptionCache
+from xgw import store as store_module
 
 
 def test_set_meta_rolls_back_after_blocked_commit(tmp_path):
@@ -174,6 +176,109 @@ def test_scan_body_window_retries_and_quota_across_restart(tmp_path):
         "as_of": 86500, "bytes": 18, "attempts": 3, "quota_bytes": {"s": 180},
         "by_purpose": {"scan": {"bytes": 18, "attempts": 3}}}
     store.close()
+
+
+def test_locked_scan_bodies_survive_restart_with_original_quota(tmp_path):
+    path = tmp_path / "state.db"
+    pending = tmp_path / "state.db.scan-pending"
+    with closing(Store(path)) as writer, closing(sqlite3.connect(path)) as blocker:
+        writer.conn.execute("INSERT INTO nodes (fingerprint,tag,source,name) VALUES ('a','t','s','x2')")
+        writer.set_meta("quota", '{"s":{"total":10000}}')
+        blocker.execute("BEGIN IMMEDIATE")
+        try:
+            with ThreadPoolExecutor(2) as workers:
+                one = workers.submit(writer.record_scan_body, "t", 23, "daemon", r"x(\d+)", 100)
+                two = workers.submit(writer.record_scan_body, "t", 17, "cli", r"x(\d+)", 101, "speed")
+                one.result(timeout=5)
+                two.result(timeout=5)
+            assert writer.conn.execute("SELECT COUNT(*) FROM scan_bodies").fetchone()[0] == 0
+        finally:
+            blocker.rollback()
+        writer.conn.execute("UPDATE nodes SET source='replacement', name='x10'")
+        writer.set_meta("quota", '{"replacement":{"total":10000}}')
+
+    assert stat.S_IMODE(pending.stat().st_mode) == 0o700
+    files = list(pending.glob("*.json"))
+    assert len(files) == 2 and all(stat.S_IMODE(file.stat().st_mode) == 0o600 for file in files)
+    with closing(Store(path, read_only=True)) as reader:
+        assert reader.scan_bodies_24h(102)["attempts"] == 0
+    assert len(list(pending.glob("*.json"))) == 2
+    with closing(Store(path)) as recovered:
+        assert recovered.scan_bodies_24h(102) == {
+            "as_of": 102, "bytes": 40, "attempts": 2, "quota_bytes": {"s": 80},
+            "by_purpose": {"scan": {"bytes": 23, "attempts": 1},
+                           "speed": {"bytes": 17, "attempts": 1}},
+        }
+        assert recovered.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert not list(pending.glob("*.json"))
+
+
+def test_busy_commit_replays_once_even_if_the_pending_file_survives(tmp_path, monkeypatch):
+    monkeypatch.setattr(store_module, "SCAN_BODY_TIMEOUT", 0)
+    path = tmp_path / "state.db"
+    pending = tmp_path / "state.db.scan-pending"
+    with closing(Store(path)) as writer, closing(sqlite3.connect(path)) as reader:
+        assert writer.conn.execute("PRAGMA journal_mode=delete").fetchone()[0] == "delete"
+        reader.execute("BEGIN")
+        reader.execute("SELECT COUNT(*) FROM scan_bodies").fetchone()
+        try:
+            writer.record_scan_body("", 11, "daemon", None, 100, "e2e")
+            assert writer.conn.execute("SELECT COUNT(*) FROM scan_bodies").fetchone()[0] == 0
+        finally:
+            reader.rollback()
+
+        deferred, = pending.glob("*.json")
+        unlink = Path.unlink
+
+        def prevent_cleanup(file, *args, **kwargs):
+            if file == deferred:
+                raise OSError("cleanup interrupted")
+            return unlink(file, *args, **kwargs)
+
+        with monkeypatch.context() as interrupted:
+            interrupted.setattr(Path, "unlink", prevent_cleanup)
+            assert writer.scan_bodies_24h(101)["attempts"] == 1
+        assert deferred.is_file()
+    with closing(Store(path)) as recovered:
+        assert recovered.scan_bodies_24h(101)["by_purpose"] == {"e2e": {"bytes": 11, "attempts": 1}}
+    assert not deferred.exists()
+
+
+def test_exclusive_lock_preserves_raw_bytes_without_guessing_quota(tmp_path, monkeypatch):
+    monkeypatch.setattr(store_module, "SCAN_BODY_TIMEOUT", 0)
+    path = tmp_path / "state.db"
+    with closing(Store(path)) as writer, closing(sqlite3.connect(path)) as blocker:
+        writer.conn.execute("INSERT INTO nodes (fingerprint,tag,source,name) VALUES ('a','t','s','x2')")
+        writer.set_meta("quota", '{"s":{"total":10000}}')
+        blocker.execute("BEGIN EXCLUSIVE")
+        try:
+            writer.record_scan_body("t", 7, "daemon", r"x(\d+)", 100)
+        finally:
+            blocker.rollback()
+        result = writer.scan_bodies_24h(101)
+        assert result["bytes"] == 7 and result["attempts"] == 1 and not result["quota_bytes"]
+
+
+def test_failed_replay_rolls_back_rows_and_receipts_for_the_whole_batch(tmp_path, monkeypatch):
+    monkeypatch.setattr(store_module, "SCAN_BODY_TIMEOUT", 0)
+    path = tmp_path / "state.db"
+    pending = tmp_path / "state.db.scan-pending"
+    with closing(Store(path)) as writer, closing(sqlite3.connect(path)) as blocker:
+        blocker.execute("BEGIN IMMEDIATE")
+        try:
+            writer.record_scan_body("", 7, "daemon", None, 100)
+            writer.record_scan_body("", 11, "cli", None, 101)
+        finally:
+            blocker.rollback()
+        writer.conn.execute(
+            "CREATE TRIGGER reject_cli BEFORE INSERT ON scan_bodies WHEN NEW.origin='cli' "
+            "BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END"
+        )
+        assert writer.scan_bodies_24h(102)["attempts"] == 0
+        assert len(list(pending.glob("*.json"))) == 2
+        writer.conn.execute("DROP TRIGGER reject_cli")
+        assert writer.scan_bodies_24h(102)["by_purpose"] == {"scan": {"bytes": 18, "attempts": 2}}
+        assert not list(pending.glob("*.json"))
 
 
 def test_ledger_purposes_and_migration_of_old_journal(tmp_path):
