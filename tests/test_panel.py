@@ -780,6 +780,25 @@ def test_power_needs_root_and_servers(rig, user):
     assert not user.act("power", {"on": "yes"})["ok"]
 
 
+def test_first_run_panel_login_works_without_subscriptions_or_running_xray(rig):
+    rig.config_path.write_text('[network]\nlan_if = "lan0"\n', encoding="utf-8")
+    cfg, _warnings = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    rig.xray_up = False
+    status.write_status(rig.paths, {**_snapshot(), "members": [], "spares": [],
+                                    "xray": {"ok": False}, "capture": {"loaded": False}})
+    first = Client(rig.panel.port, rig.paths)
+    assert first.request("GET", "/api/state")[0].status == 401
+    first.login()
+    response, page = first.request("GET", "/")
+    assert response.status == 200 and 'id="first-source"' in page and 'id="add-text"' in page
+    state = first.state()
+    assert not state["xray"]["ok"]
+    assert not state["subscriptions"] and not state["links"] and not state["members"]
+    assert first.request("GET", "/zapret2")[0].status == 200
+    assert rig.kernel.calls == [] and rig.system_calls == []
+
+
 # --- подписки и ссылки ---------------------------------------------------------------
 
 

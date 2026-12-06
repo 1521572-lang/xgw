@@ -335,6 +335,7 @@
       ? `Замер скорости ${progress.done || 0} из ${progress.total}` : "Замерить скорость";
     $("scan").hidden = !s.spares.length;
     $("refresh").hidden = !s.subscriptions.length;
+    $("first-source").hidden = Boolean(s.subscriptions.length || s.links.length || poolHouse(s));
     // Пока серверов нет, первое дело — добавить подписку: её блок идёт выше.
     document.body.dataset.empty = s.servers.length ? "0" : "1";
     const tailnet = Boolean(s.tailscale && s.tailscale.serve && s.tailscale.serve.on);
@@ -433,10 +434,27 @@
   const poolRegionExpired = (flow) => flow?.closed_reason === "region_evidence_expired";
   const poolExpiryText = "срок подтверждения страны выхода истёк";
 
+  function gatewayRoute(s, stale) {
+    const route = s.zapret2?.gateway_route;
+    if (route === "vpn_restoring") {
+      return ["warn", "Возврат к VPN", "Ожидается подтверждение маршрута через VPN."];
+    }
+    if (route === "standalone" && !stale) {
+      return ["warn", "Шлюз работает без VPN",
+        "Выбранные домены обслуживает zapret2. Остальной трафик идёт напрямую."];
+    }
+    if (route === "standalone_pending" || route === "standalone") {
+      return ["warn", "Режим без VPN не подтверждён", "Ожидается свежий статус маршрута шлюза."];
+    }
+    return null;
+  }
+
   function health(s, stale) {
     if (s.updated && stale) return ["bad", "Демон XGW не отвечает"];
     if (s.watchdog_failed_at != null) return ["warn", "Сбой шага watchdog"];
     if (!s.updated) return ["off", "Запускается…"];
+    const route = gatewayRoute(s, stale);
+    if (route) return route;
     if (poolHouse(s)) {
       // Здоровье — по пулу: серверы подписки несут только каналы шлюза.
       if (["WAN_DOWN", "XRAY_DOWN", "LEAK"].includes(s.state)) return STATES[s.state];
@@ -460,7 +478,7 @@
     $("chip").textContent = text;
     // Во «всём доме через пул» метка — переключатель: «поменять «через бесплатные серверы» нет
     // возможности» (замечание заказчика в отчёте М2б.2).
-    const house = !stale && poolHouse(s);
+    const house = !stale && !gatewayRoute(s, stale) && poolHouse(s);
     $("chip").disabled = !house;
     $("chip").title = house ? "Нажмите, чтобы вернуть режим подписок" : "";
   }
@@ -509,10 +527,13 @@
     const on = mode === "on";
     const [tone] = health(s, stale);
     const power = $("power");
+    const route = gatewayRoute(s, stale);
     let title = "VPN выключен";
     let sub = "Трафик идёт напрямую, мимо VPN";
     let heroTone = "off";
-    if (on) {
+    if (route) {
+      [heroTone, title, sub] = route;
+    } else if (on) {
       title = "VPN включён";
       sub = scopeText(s.capture);
       // Пока хотя бы один сервер жив, VPN работает — кнопка остаётся зелёной;
@@ -529,16 +550,23 @@
       } else if (s.capture.lan_problem) {
         heroTone = "bad";
         sub = `Устройства сети без интернета: ${s.capture.lan_problem}`;
+      } else if (stale || s.capture.loaded !== true || s.capture.blocked || !s.xray.ok
+                 || (!s.members.length && !poolFlow(s)?.server)
+                 || ["connecting", "blocked", "off", "open"].includes(s.capture.lifecycle)) {
+        title = "VPN не подтверждён";
+        sub = s.capture.lifecycle_reason || (s.capture.blocked
+          ? "Трафик заблокирован до готовности маршрута."
+          : "Ожидается подтверждение перехвата и сервера VPN.");
+        heroTone = "warn";
       } else if (poolHouse(s) && (poolFlow(s) || {}).closed) {
         const reason = poolRegionExpired(poolFlow(s))
           ? "Истёк срок подтверждения страны выхода" : "Бесплатных серверов нет";
         sub = `${reason} — зарубежные сайты закрыты, российские открываются напрямую`;
       } else if (poolHouse(s) && tone !== "bad") {
         sub = scopeText(s.capture).replace("через VPN", "через бесплатные серверы");
-      } else if (tone === "bad") sub = `VPN включён, но сейчас не работает: ${s.action || "нет связи"}`;
-      else if (s.capture.loaded === false) {
-        heroTone = "bad";
-        sub = "Правила сети не загружены — демон загрузит их заново";
+      } else if (tone === "bad") {
+        title = "VPN не подтверждён";
+        sub = s.action || "Нет связи через VPN.";
       }
     } else if (mode === "open") {
       title = "VPN временно снят";
@@ -549,18 +577,24 @@
       sub = "XGW только управляет Xray: в config.toml перехват выключен";
     }
     $("hero").dataset.tone = heroTone;
-    renderLifecycle(s, stale);
+    renderLifecycle(s, stale || Boolean(route));
     $("power-title").textContent = title;
     $("power-sub").textContent = sub;
-    const pressed = on || mode === "open";
+    const pressed = !route && (on || mode === "open");
     power.setAttribute("aria-pressed", String(pressed));
-    power.disabled = acting || !(pressed ? s.power.can_off : s.power.can_on);
+    power.disabled = acting || Boolean(route) || !(pressed ? s.power.can_off : s.power.can_on);
     $("power-label").textContent = pressed ? "Выключить VPN" : "Включить VPN";
     power.title = pressed ? "Выключить VPN" : "Включить VPN";
-    const why = !pressed && !s.power.can_on ? s.power.why : "";
+    const why = !route && !pressed && !s.power.can_on ? s.power.why : "";
     $("power-why").hidden = !why;
     $("power-why").textContent = capital(why);
 
+    $("gateway-mode").hidden = !route;
+    if (route) {
+      $("current").hidden = true;
+      $("house-note").hidden = true;
+      return;
+    }
     renderHouse(s);
     if (poolHouse(s)) {
       // Весь дом через пул: «сейчас через» — закреплённый сервер пула; выбор сервера подписки

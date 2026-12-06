@@ -526,6 +526,22 @@ def test_capture_must_be_confirmed():
     assert view(cfg, snap)["reason"] == "capture_unconfirmed"
 
 
+def test_whole_gateway_standalone_is_revision_bound_and_return_is_pending():
+    cfg, snap = fixture(mode="standalone", engine="off", without_vpn=True, valid_until=NOW + 60)
+    snap["standalone_path"] = "standalone"
+    assert view(cfg, snap)["gateway_route"] == "standalone"
+    assert view(cfg, snap | {"updated": NOW - 91})["gateway_route"] == "standalone_pending"
+    assert view(cfg, snap | {"zapret2_policy_key": "old"})["gateway_route"] == "standalone_pending"
+    blocked = card(cfg, snap, {"mode": "on", "blocked": True}, True, now=NOW)
+    assert blocked["gateway_route"] == "standalone_pending" and not blocked["without_vpn"]
+
+    ordinary_cfg, ordinary = fixture(engine="off", state="off")
+    assert view(ordinary_cfg, snap)["gateway_route"] == "vpn_restoring"
+    pending = ordinary | {"standalone_path": "vpn_restoring"}
+    assert view(ordinary_cfg, pending)["gateway_route"] == "vpn_restoring"
+    assert view(ordinary_cfg, ordinary)["gateway_route"] is None
+
+
 def test_selected_controller_has_precedence_and_checks_expiry():
     cfg, snap = fixture(mode="selective", valid_until=NOW + 60)
     assert view(cfg, snap)["source"] == "selected"

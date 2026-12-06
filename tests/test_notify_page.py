@@ -198,6 +198,19 @@ def test_page_without_status_and_with_stale_status():
     assert "Статус устарел" in status_page.render_page(stale, [])
 
 
+def test_lan_page_distinguishes_confirmed_standalone_and_return_to_vpn():
+    now = SNAPSHOT["updated"]
+    snapshot = dict(SNAPSHOT, standalone_path="standalone", zapret2={
+        "state": "active", "without_vpn": True, "valid_until": now + 30,
+    })
+    assert "Шлюз работает без VPN" in status_page.render_page(snapshot, [], now=now)
+    assert "Режим без VPN не подтверждён" in status_page.render_page(snapshot, [], now=now + 31)
+    snapshot["standalone_path"] = "vpn_restoring"
+    page = status_page.render_page(snapshot, [], now=now)
+    assert "Возврат к VPN: ожидается подтверждение" in page
+    assert "Шлюз работает без VPN" not in page
+
+
 def test_token_comes_from_config_or_is_generated_once(tmp_path):
     paths = Paths(root=tmp_path)
     cfg = config.Config()

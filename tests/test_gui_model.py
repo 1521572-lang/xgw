@@ -61,6 +61,19 @@ def test_power_follows_capture_and_what_the_panel_allows():
     assert model.lifecycle(work, False) == ("ok", "Перехват: работает — трафик идёт через VPN")
 
 
+def test_standalone_and_return_do_not_show_vpn_as_active():
+    state = _state("work")
+    state["zapret2"] = {"mode": "standalone", "gateway_route": "standalone"}
+    assert model.power(state, False).title == "Шлюз работает без VPN"
+    assert not model.power(state, False).enabled and not model.power(state, False).pressed
+    assert model.lifecycle(state, False) is None and model.main_server(state) is None
+    assert model.power(state, True).title == "Режим без VPN не подтверждён"
+    state["zapret2"] = {"mode": "off", "gateway_route": "vpn_restoring"}
+    assert model.shield(state, False) == ("warn", "Возврат к VPN")
+    state["zapret2"]["gateway_route"] = None
+    assert model.power(state, False).title == "VPN включён"
+
+
 def test_main_server_keeps_speed_rtt_and_full_probe_apart():
     main = model.main_server(_state("work"))
     assert main is not None and main.country == "NL" and not main.pinned

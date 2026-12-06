@@ -173,5 +173,6 @@ def _publish(d, reason: str | None = None, *, xray_ok: bool = False) -> State:
     d.action = ("Прямой режим zapret2 · без VPN"
                 if ready else "Запрошен VPN. Ожидается применение конфига с серверами."
                 if reason == "vpn_requested" else "Ожидается готовность прямого пути zapret2")
-    d._write_status([], {}, xray_ok)
+    path = "standalone" if d.cfg.zapret2.mode == "standalone" else "vpn_restoring"
+    d._write_status([], {}, xray_ok, path)
     return d.machine.state

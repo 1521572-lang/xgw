@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/xgw/ui/zapret2.js"), "utf8");
 
-function page({stubRender = true} = {}) {
+function page({stubRender = true, modeControls = false} = {}) {
   const listeners = new Map();
   const button = {
     addEventListener: (event, callback) => listeners.set(event, callback),
@@ -28,12 +28,19 @@ function page({stubRender = true} = {}) {
     if (!elements.has(id)) elements.set(id, makeElement());
     return elements.get(id);
   };
+  const modeButtons = {
+    standalone: {...makeElement(), dataset: {mode: "standalone"}},
+    off: {...makeElement(), dataset: {mode: "off"}},
+  };
+  const confirmations = [];
+  let accept = false;
   const document = {
     hidden: false,
     documentElement: {dataset: {}},
     getElementById: id => id === "retry-overview" ? button : element(id),
     createElement: makeElement,
-    querySelectorAll: () => [],
+    querySelectorAll: selector => modeControls && selector === "[data-mode]"
+      ? Object.values(modeButtons) : [],
     addEventListener: (event, callback) => listeners.set(event, callback),
   };
   const requests = [];
@@ -42,7 +49,13 @@ function page({stubRender = true} = {}) {
   const context = vm.createContext({
     AbortController,
     document,
-    window: {addEventListener: (event, callback) => listeners.set(event, callback)},
+    window: {
+      addEventListener: (event, callback) => listeners.set(event, callback),
+      confirm(message) {
+        confirmations.push(message);
+        return accept;
+      },
+    },
     localStorage: {getItem: () => null},
     fetch: (url, options) => new Promise(resolve => {
       assert.equal(url, "/api/zapret2/overview");
@@ -63,6 +76,9 @@ function page({stubRender = true} = {}) {
     requests,
     button,
     element,
+    modeButtons,
+    confirmations,
+    acceptModeChange() { accept = true; },
     evaluate: script => vm.runInContext(script, context),
     emit: event => listeners.get(event)(),
     visibility(hidden) {
@@ -79,6 +95,76 @@ function page({stubRender = true} = {}) {
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test("gateway-wide mode changes require confirmation and retain the policy revision", () => {
+  const browser = page({modeControls: true});
+  const {standalone, off} = browser.modeButtons;
+  browser.evaluate(`
+    globalThis.sent = [];
+    command = (action, body) => sent.push([action, body]);
+    online = true;
+    latest = {mode: "off", config_key: "before", can_off: true, blockers: {standalone: []}};
+    controls();
+  `);
+  standalone.events.click();
+  assert.match(browser.confirmations[0], /весь шлюз.*без VPN/);
+  assert.equal(browser.evaluate("sent.length"), 0);
+  browser.acceptModeChange();
+  standalone.events.click();
+  assert.equal(browser.evaluate("JSON.stringify(sent.pop())"),
+    JSON.stringify(["mode", {mode: "standalone", expected: "before"}]));
+
+  browser.evaluate('latest.mode = "standalone"; latest.config_key = "direct"; controls();');
+  assert.equal(off.textContent, "Запросить возврат к VPN");
+  off.events.click();
+  assert.match(browser.confirmations.at(-1), /нужен настроенный сервер/);
+  assert.equal(browser.evaluate("JSON.stringify(sent.pop())"),
+    JSON.stringify(["mode", {mode: "off", expected: "direct"}]));
+  browser.evaluate('latest.mode = "off"; latest.gateway_route = "vpn_restoring"; controls();');
+  assert.equal(off.disabled, true);
+});
+
+test("home panel hides VPN indications until the gateway route is confirmed", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../src/xgw/ui/app.js"), "utf8");
+  const start = "  showTab(tab);\n  load().then(schedule);";
+  assert.ok(app.includes(start));
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, {
+      dataset: {}, addEventListener() {}, setAttribute() {},
+      parentElement: {addEventListener() {}},
+    });
+    return elements.get(id);
+  };
+  const context = {
+    document: {getElementById: element, querySelectorAll: () => [], addEventListener() {}},
+    window: {addEventListener() {}}, navigator: {},
+  };
+  vm.runInNewContext(app.replace(start, "  globalThis.showRoute = renderHero;"), context);
+  const state = {
+    updated: 1, capture: {mode: "on", loaded: true, lifecycle: "connected", local: true},
+    zapret2: {gateway_route: "standalone"}, power: {can_off: true},
+    xray: {ok: true}, members: [{selected: true, tag: "proxy", name: "test"}],
+  };
+  context.showRoute(state, false);
+  assert.equal(element("power-title").textContent, "Шлюз работает без VPN");
+  assert.equal(element("lifecycle").hidden, true);
+  assert.equal(element("current").hidden, true);
+  assert.equal(element("power").disabled, true);
+  context.showRoute(state, true);
+  assert.equal(element("power-title").textContent, "Режим без VPN не подтверждён");
+  state.zapret2.gateway_route = "vpn_restoring";
+  context.showRoute(state, false);
+  assert.equal(element("power-title").textContent, "Возврат к VPN");
+  state.zapret2.gateway_route = null;
+  state.capture.lifecycle = "connecting";
+  context.showRoute(state, false);
+  assert.equal(element("power-title").textContent, "VPN не подтверждён");
+  state.capture.lifecycle = "connected";
+  context.showRoute(state, false);
+  assert.equal(element("power-title").textContent, "VPN включён");
+  assert.equal(element("current").hidden, false);
+});
 
 test("CDN probe text shows range only for explicit positive evidence", () => {
   const browser = page();

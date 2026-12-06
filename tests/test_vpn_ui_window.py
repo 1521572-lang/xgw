@@ -63,6 +63,12 @@ def test_standalone_status_tracks_the_confirmed_route(tmp_path):
         assert window.card.title.accessibleName() == "zapret2 без VPN"
         assert window.details.status.text() == window.card.title.accessibleName()
         assert not window.map.focus_code
+
+        data["zapret2"] = {"mode": "off", "state": "off", "gateway_route": "vpn_restoring"}
+        bridge.on_state(data)
+        assert window.card.title.accessibleName() == "Возврат к VPN"
+        assert window.details.status.text() == window.card.title.accessibleName()
+        assert not window.card.connect_button.isEnabled() and not window.map.focus_code
     finally:
         window.close()
 

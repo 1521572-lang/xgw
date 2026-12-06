@@ -1014,7 +1014,7 @@ class Daemon:
         # (тег → (clock, байт)) и сколько скачала сама сквозная проба этого шага.
         self._downlinks: dict[str, tuple[float, int]] = {}
         self._e2e_bytes = 0
-        self._last_status: tuple | None = None  # (view, observatory, xray_ok) прошлой записи
+        self._last_status: tuple | None = None  # аргументы прошлой записи
         # Остановка демона (SIGTERM): её выставляет run. Шаг, который она застала, не
         # доделывается: сканы и замеры прерываются, новое применение конфига не начинается —
         # systemd ждёт остановки не дольше TimeoutStopSec, а установка — перезапуска демона.
@@ -1691,8 +1691,7 @@ class Daemon:
         if self._desync_reload_pending and not self._drain_desync_reload():
             # Старые правила остаются до освобождения слота. Не загружаем другое
             # назначение очереди, пока её предыдущий обработчик ещё может работать.
-            view, observatory, xray_ok = self._last_status or ([], None, False)
-            self._write_status(view, observatory, xray_ok)
+            self._write_status(*(self._last_status or ([], None, False)))
             return self.machine.state
         if not self._desync_retired:
             self._nfqws2.recover_offload()
@@ -7924,9 +7923,10 @@ class Daemon:
         return dict(selected)
 
     def _write_status(
-        self, view: list[NodeInfo], observatory: dict | None, xray_ok: bool, *, checkpoint=False,
+        self, view: list[NodeInfo], observatory: dict | None, xray_ok: bool,
+        standalone_path: str | None = None, *, checkpoint=False,
     ) -> None:
-        self._last_status = (view, observatory, xray_ok)
+        self._last_status = (view, observatory, xray_ok, standalone_path)
         state = self.machine.state
         stranded = self._stranded_step(view, state)
         self._xray_version()
@@ -7964,6 +7964,8 @@ class Daemon:
         snapshot["selection"] = self._selection_status(view)  # разные пути запаса (п. 341)
         snapshot["media"] = self._media_status()  # выход для видео YouTube (п. 348, 353)
         snapshot["zapret2"] = self._zapret2_status(xray_ok)
+        if standalone_path is not None:
+            snapshot["standalone_path"] = standalone_path
         lease, history = self._desync_slot.snapshot()
         snapshot["zapret2_reservation"] = dataclasses.asdict(lease) if lease else None
         snapshot["zapret2_worker_events"] = history

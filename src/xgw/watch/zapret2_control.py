@@ -315,7 +315,15 @@ Commands use the same validation as this card; observations remain revision-boun
     if not isinstance(phase, str) or phase not in TITLES:
         phase = "unknown"
     without_vpn = (fresh and matched and phase == "active" and settings["mode"] == "standalone"
-                   and selected.get("without_vpn") is True)
+                   and selected.get("without_vpn") is True and not capture.get("blocked")
+                   and not capture.get("inbound_missing"))
+    gateway_route = None
+    if settings["mode"] == "standalone":
+        gateway_route = "standalone" if without_vpn else "standalone_pending"
+    elif (snapshot.get("standalone_path") in ("standalone", "vpn_restoring")
+          or selected.get("reason") == "vpn_requested" or selected.get("without_vpn") is True):
+        # A newer policy or an old snapshot can withhold confirmation, never grant it.
+        gateway_route = "vpn_restoring"
     vpn_control, vpn_control_reason, vpn_control_at = "not_run", None, None
     vpn_control_target = None
     vpn_control_attempts = []
@@ -444,6 +452,7 @@ Commands use the same validation as this card; observations remain revision-boun
         "title": TITLES[phase], "detail": detail, "fresh": bool(fresh),
         "observed_at": observed if _number(observed) else None, "config_key": key,
         "policy_matched": bool(matched), "without_vpn": bool(without_vpn),
+        "gateway_route": gateway_route,
         "strategy": profile if trusted and phase == "active" else None,
         "configured_strategy": (settings["engine_profile"] if source == "engine"
                                 else settings["strategy"]),

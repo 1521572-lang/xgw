@@ -172,17 +172,21 @@ class Zapret2Page(Page):
 
     def mode_control(self, text: str, mode: str, question: str) -> Control:
         view = self.view()
-        allowed = (view.get("can_off", False) if mode == "off" else
-                   mode in view.get("blockers", {}) and not view["blockers"][mode])
+
+        def mode_available(current: dict) -> bool:
+            if mode == "off":
+                return (current.get("can_off", False)
+                        and current.get("gateway_route") != "vpn_restoring")
+            return mode in current.get("blockers", {}) and not current["blockers"][mode]
+
+        allowed = mode_available(view)
         allowed = allowed and (view.get("job") or {}).get("state") not in (
             "queued", "running", "restoring")
         key = view.get("config_key")
         return self.control(
             text, "zapret2/mode", {"mode": mode, "expected": key}, key="zapret2",
             question=question, enabled=allowed,
-            still_valid=lambda: self.view().get("config_key") == key and (
-                self.view().get("can_off", False) if mode == "off" else
-                mode in self.view().get("blockers", {}) and not self.view()["blockers"][mode]),
+            still_valid=lambda: self.view().get("config_key") == key and mode_available(self.view()),
         )
 
     def edit(self) -> None:
@@ -213,6 +217,12 @@ class Zapret2Page(Page):
             self.jobs_rows.update_rows([])
             self.results.update_rows([])
             return
+        returning = view.get("mode") == "standalone"
+        off_question = ("Выйти из режима без VPN? Соединения могут прерваться. "
+                        "Для возврата к VPN нужен настроенный сервер. Дождитесь подтверждения "
+                        "маршрута в главном окне." if returning else
+                        "Выключить обработку выбранных доменов? Если общий движок zapret2 "
+                        "настроен на auto, он возобновит работу. Смена режима прервёт соединения.")
         controls = (
             self.mode_control("zapret2 без VPN", "standalone",
                               "Переключить шлюз на прямой интернет без VPN? "
@@ -228,12 +238,8 @@ class Zapret2Page(Page):
                               "Направлять выбранные HTTPS-домены через домашний IP после "
                               "успешной проверки? При отказе шлюз вернёт новые соединения на VPN. "
                               "Воспроизведение видео последними проверками ещё не подтверждено."),
-            self.mode_control("Вернуться к VPN" if view.get("without_vpn") else
-                              "Выключить zapret2", "off",
-                              "Выключить обработку выбранных доменов и вернуть обычный режим? "
-                              "Если общий движок zapret2 настроен на auto, он возобновит работу. "
-                              "Для VPN нужны настроенные серверы. "
-                              "Смена режима прервёт соединения."),
+            self.mode_control("Запросить возврат к VPN" if returning else "Выключить zapret2",
+                              "off", off_question),
         )
         detail = ("Последнее известное состояние. " if self.main.stale else "") + view["detail"]
         last_transport_ok = (view.get("evidence") or {}).get("last_transport_ok_at")

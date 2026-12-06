@@ -58,13 +58,12 @@ class Card(ConnectionCardView):
         state = bridge.state
         view = overview(state, bridge.stale, bridge.busy)
         mode = (state.get("capture") or {}).get("mode")
-        zapret = state.get("zapret2") or {}
         title, subtitle, codes = power.title, power.sub, []
         if bridge.stale:
             title = "Нет свежих данных"
             subtitle = ("Войдите в панель для управления шлюзом" if bridge.link == api.LINK_AUTH
                         else "Ожидается ответ шлюза")
-        elif zapret.get("without_vpn") or zapret.get("mode") == "standalone":
+        elif model.standalone_route(state, bridge.stale):
             title, subtitle = view.status, view.source
         elif not bridge.busy:
             if mode == "on" and view.tone == "ok":
@@ -191,7 +190,7 @@ class Details(QtWidgets.QFrame):
         if view.tone in ("warn", "bad", "busy"):
             icon, ink = "ExclamationCircleFilled", "warning"
         self.icon.set_icon(icon, ink)
-        use_overview = b.stale or direct or zapret.get("mode") == "standalone"
+        use_overview = b.stale or model.standalone_route(b.state, b.stale)
         description = view.source if use_overview else power.sub
         if selective:
             description = "Для выбранных доменов включён прямой маршрут"

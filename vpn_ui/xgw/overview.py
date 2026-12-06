@@ -74,6 +74,9 @@ def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
                         "Ждём свежие данные от шлюза")
     capture = state.get("capture") or {}
     zapret = state.get("zapret2") or {}
+    if model.standalone_route(state, stale) == "vpn_restoring":
+        return Overview(status, tone, "Маршрут не подтверждён",
+                        "Ожидается подтверждение маршрута через VPN")
     if capture.get("mode") in ("off", "open"):
         return Overview(status, tone, "Прямое подключение", "VPN-сервер не используется")
     if zapret.get("without_vpn"):

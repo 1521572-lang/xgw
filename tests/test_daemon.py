@@ -984,6 +984,7 @@ def test_standalone_tick_closes_direct_route_until_xray_and_worker_recover(
         return zapret2.active(engine.read_json(daemon.paths.xray_config_file))
 
     assert daemon.tick() is State.DEGRADED
+    assert daemon.status()["standalone_path"] == "standalone"
     assert not direct_route()
     runtime.start.assert_called_once_with(daemon.cfg)
     runtime.gate.assert_called_once_with()
@@ -1022,6 +1023,37 @@ def test_standalone_tick_closes_direct_route_until_xray_and_worker_recover(
     assert daemon.tick() is State.HEALTHY
     assert direct_route()
     assert daemon._zapret2.view["without_vpn"] is True
+
+
+def test_standalone_exit_publishes_pending_route_until_the_next_normal_snapshot(
+    guarded, monkeypatch,
+):
+    daemon, _capture = guarded
+    config_file = daemon.paths.xray_config_file
+    normal = config_file.read_bytes()
+    daemon.cfg.zapret2.mode = "standalone"
+    daemon.cfg.zapret2.strategy = "hostfakesplit_md5"
+    runtime = Mock()
+    runtime.alive.return_value = False
+    daemon._zapret2 = zapret2.Controller(daemon.store, runtime)
+    monkeypatch.setattr(standalone.processes, "stopped", lambda _slot: True)
+    monkeypatch.setattr(engine, "containers_tun", lambda _cfg: False)
+    monkeypatch.setattr(daemon.singbox, "sync_generation", lambda: None)
+    daemon.tick()
+    assert daemon.status()["standalone_path"] == "standalone"
+    assert zapret2.standalone(engine.read_json(config_file))
+
+    daemon.cfg.zapret2.mode = "off"
+    with monkeypatch.context() as restoring:
+        restoring.setattr(daemon, "_finish_build", lambda: True)
+        daemon.tick()
+    assert daemon.status()["standalone_path"] == "vpn_restoring"
+    assert daemon.status()["zapret2"]["reason"] == "vpn_requested"
+    assert not daemon.status()["members"]
+
+    config_file.write_bytes(normal)
+    daemon.tick()
+    assert "standalone_path" not in daemon.status()
 
 
 def test_bootstrap_checks_capture_before_fetch(guarded, monkeypatch):

@@ -59,8 +59,13 @@ function controls() {
   const running = ["queued", "running", "restoring"].includes(job?.state);
   for (const button of document.querySelectorAll("[data-mode]")) {
     const mode = button.dataset.mode;
+    if (mode === "off") {
+      button.textContent = latest?.mode === "standalone"
+        ? "Запросить возврат к VPN" : "Выключить выбранный режим";
+    }
     button.disabled = !usable || running || draftKey !== null ||
-      (mode === "off" ? !latest.can_off : (latest.blockers?.[mode]?.length ?? 1) > 0);
+      (mode === "off" ? !latest.can_off || latest.gateway_route === "vpn_restoring"
+        : (latest.blockers?.[mode]?.length ?? 1) > 0);
   }
   el("edit-settings").disabled = !usable || running || !latest.can_edit || draftKey !== null;
   for (const id of ["persistent-probe", "import-flowseal", "job-start", "job-reset"]) {
@@ -229,11 +234,18 @@ for (const button of document.querySelectorAll("[data-mode]")) {
     if (button.disabled || !latest) return;
     const mode = button.dataset.mode;
     const expected = latest.config_key;
-    const warning = mode === "standalone"
-      ? "Переключить весь шлюз на интернет без VPN? Выбранные домены пойдут через zapret2, остальные напрямую. VPN-соединения прервутся. При отказе выбранные домены блокируются без автоматического VPN."
-      : mode === "selective"
-        ? "Направлять выбранные домены через домашний IP после проверки? При отказе новые соединения вернутся на VPN. Это ещё не подтверждает воспроизведение видео."
-        : "Выключить обработку выбранных доменов? Обычная маршрутизация будет восстановлена. Если общий движок настроен на auto, он возобновит работу. Смена режима может прервать соединения.";
+    const warning = {
+      standalone: "Переключить весь шлюз на интернет без VPN? Выбранные домены пойдут через " +
+        "zapret2, остальные напрямую. VPN-соединения прервутся, правила VPN для устройств " +
+        "и пула будут приостановлены. При сбое выбранные домены блокируются.",
+      selective: "Направлять выбранные домены через домашний IP после проверки? При отказе " +
+        "новые соединения вернутся на VPN. Доступность видео проверяется отдельно.",
+      off: latest.mode === "standalone"
+        ? "Выйти из режима без VPN? Соединения могут прерваться. Для возврата к VPN нужен " +
+          "настроенный сервер. Дождитесь подтверждения маршрута на главной странице."
+        : "Выключить обработку выбранных доменов? Если общий движок настроен на auto, " +
+          "он возобновит работу. Смена режима может прервать соединения.",
+    }[mode];
     if (window.confirm(warning)) command("mode", {mode, expected});
   });
 }
@@ -359,8 +371,14 @@ function render(payload) {
   put("state", confirmed ? card.title : "Нет свежего подтверждения");
   el("state").dataset.tone = confirmed ? card.state : "waiting";
   put("detail", card.detail ?? "");
-  put("mode", card.source === "engine" && card.engine_mode === "auto"
-    ? "Общий обработчик" : modes[card.mode] || "—");
+  if (card.gateway_route === "vpn_restoring") {
+    put("mode", "Ожидается возврат к VPN");
+    put("detail", "Ожидается подтверждение маршрута через VPN.");
+  } else {
+    put("mode", card.gateway_route === "standalone" ? "Весь шлюз без VPN"
+      : card.source === "engine" && card.engine_mode === "auto"
+        ? "Общий обработчик" : modes[card.mode] || "—");
+  }
   put("profile", card.configured_strategy);
   put("running", confirmed ? card.strategy : null);
   put("queue", confirmed ? card.worker?.queue : null);

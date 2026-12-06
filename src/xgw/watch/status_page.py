@@ -31,6 +31,7 @@ from ..net import dnsmasq, lan
 from ..paths import Paths, atomic_write_text
 from . import httpbound, status
 from .panel import SHUTDOWN_POLL
+from .zapret2_control import FRESH_SECONDS
 
 PORT = 8780
 COOKIE = "xgw_token"
@@ -137,6 +138,22 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
     capture = snapshot.get("capture")
     if capture:
         parts.append(f"<p>{_esc(status.render_capture(capture))}</p>")
+    age = now - float(snapshot.get("updated") or 0)
+    route = snapshot.get("standalone_path")
+    zapret = snapshot.get("zapret2")
+    zapret = zapret if isinstance(zapret, dict) else {}
+    if route == "vpn_restoring" or zapret.get("reason") == "vpn_requested":
+        parts.append('<p class="note">Возврат к VPN: ожидается подтверждение маршрута.</p>')
+    elif route == "standalone" or zapret.get("without_vpn") is True:
+        until = zapret.get("valid_until")
+        observed_capture = capture or {}
+        ready = (0 <= age <= FRESH_SECONDS and isinstance(until, int | float) and until > now
+                 and zapret.get("state") == "active" and zapret.get("without_vpn") is True
+                 and observed_capture.get("mode") == "on" and observed_capture.get("loaded") is True
+                 and not observed_capture.get("blocked") and not observed_capture.get("inbound_missing"))
+        detail = ("Шлюз работает без VPN. Выбранные домены обслуживает zapret2."
+                  if ready else "Режим без VPN не подтверждён.")
+        parts.append(f'<p class="note">{detail}</p>')
     if snapshot.get("probe_target"):
         # Не отвечает сам адрес проверки серверов: «мёртвыми» они только выглядят.
         parts.append(f'<p class="note">{_esc(snapshot["probe_target"])}</p>')
@@ -149,7 +166,6 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
             f'<p class="note">Закреплён вручную: {_esc(pin.get("tag"))} до '
             f'{_esc(_clock(pin.get("until")))} — автопереключение отключено</p>'
         )
-    age = now - float(snapshot.get("updated") or 0)
     if (snapshot.get("watchdog") or {}).get("tick_failed_at") is not None:
         note = ("Показан последний снимок статуса." if snapshot.get("updated")
                 else "Снимок статуса ещё не записан.")

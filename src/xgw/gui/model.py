@@ -89,6 +89,18 @@ def pool_flow(state: dict) -> dict | None:
     return flow or None
 
 
+def standalone_route(state: dict, stale: bool) -> str | None:
+    zapret = _dict(state.get("zapret2"))
+    route = zapret.get("gateway_route")
+    if route == "vpn_restoring":
+        return route
+    if route == "standalone" or zapret.get("without_vpn") is True:
+        return "standalone_pending" if stale else "standalone"
+    if route == "standalone_pending" or zapret.get("mode") == "standalone":
+        return "standalone_pending"
+    return None
+
+
 def health(state: dict | None, stale: bool) -> tuple[str, str]:
     """(тон, текст) метки состояния — как health() в ui/app.js."""
     if state is None:
@@ -146,6 +158,17 @@ def power(state: dict | None, stale: bool, *, acting: bool = False) -> Power:
     """renderHero в ui/app.js. Нет ответа панели — нажимать нечего."""
     if state is None:
         return Power("Нет связи с панелью", "Окно ждёт ответа демона XGW", "bad", False, False)
+    route = standalone_route(state, stale)
+    if route == "vpn_restoring":
+        return Power("Возврат к VPN", "Ожидается подтверждение маршрута через VPN.",
+                     "warn", False, False)
+    if route == "standalone":
+        return Power("Шлюз работает без VPN",
+                     "Выбранные домены обслуживает zapret2. Остальной трафик идёт напрямую.",
+                     "warn", False, False, "Управление режимом находится в разделе zapret2.")
+    if route == "standalone_pending":
+        return Power("Режим без VPN не подтверждён", "Ожидается свежий статус маршрута шлюза.",
+                     "warn", False, False, "Управление режимом находится в разделе zapret2.")
     capture = _dict(state.get("capture"))
     allowed = _dict(state.get("power"))
     mode = capture.get("mode")
@@ -166,9 +189,16 @@ def power(state: dict | None, stale: bool, *, acting: bool = False) -> Power:
         elif pool_house(state) and tone != "bad":
             sub = scope_text(capture).replace("через VPN", "через бесплатные серверы")
         elif tone == "bad":
-            sub = f"VPN включён, но сейчас не работает: {state.get('action') or 'нет связи'}"
+            title, sub = "VPN не подтверждён", str(state.get("action") or "Нет связи через VPN.")
         elif capture.get("loaded") is False:
-            hero, sub = "bad", "Правила сети не загружены — демон загрузит их заново"
+            title, hero, sub = ("VPN не подтверждён", "warn",
+                                "Правила сети не загружены — демон загрузит их заново")
+        elif (capture.get("lifecycle") in ("connecting", "blocked", "off", "open")
+              or _dict(state.get("xray")).get("ok") is False
+              or ("members" in state and not state["members"]
+                  and not (pool_flow(state) or {}).get("server"))):
+            title, hero = "VPN не подтверждён", "warn"
+            sub = str(capture.get("lifecycle_reason") or "Ожидается подтверждение маршрута через VPN.")
     elif mode == "open":
         title, sub, hero = ("VPN временно снят",
                             "Xray недоступен — трафик идёт напрямую, пока он не вернётся", "warn")
@@ -189,6 +219,8 @@ def shield(state: dict | None, stale: bool, *, acting: bool = False) -> tuple[st
     if stale:
         return "bad", "Данные устарели"
     found = power(state, stale)
+    if standalone_route(state, stale):
+        return found.tone, found.title
     if acting:
         return "warn", "Выключаю…" if found.pressed else "Включаю…"
     mode = _dict(state.get("capture")).get("mode")
@@ -209,7 +241,7 @@ def lifecycle(state: dict | None, stale: bool) -> tuple[str, str] | None:
     шаге — до этого они расходятся (отчёт gui-s12). Перехват выключен — строки нет: заголовок
     «VPN выключен» говорит то же, а старое слово рядом с ним сбивало бы. Только что включён, а
     демон ещё не дошёл, — строка говорит, что перехват включается."""
-    if state is None or stale:
+    if state is None or stale or standalone_route(state, stale):
         return None
     capture = _dict(state.get("capture"))
     word = str(capture.get("lifecycle") or "")
@@ -257,7 +289,7 @@ def _number(value: object) -> float | None:
 
 def main_server(state: dict | None) -> MainServer | None:
     """Основной сервер или закреплённый вручную, со строкой из списка серверов."""
-    if not state:
+    if not state or standalone_route(state, False):
         return None
     rows = {str(row.get("tag") or ""): row for row in _list(state.get("servers"))
             if isinstance(row, dict)}
