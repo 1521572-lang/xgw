@@ -535,6 +535,42 @@ class _NetmonRun:
     discard: set[str] = dataclasses.field(default_factory=set)
 
 
+class _UserRequests:
+    """Запросы панели, которые забирает очередной шаг watchdog."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._actions: set[str] = set()
+        self._speed_targets: set[str] = set()
+
+    def add(self, action: str) -> None:
+        with self._lock:
+            self._actions.add(action)
+
+    def pending(self, action: str) -> bool:
+        with self._lock:
+            return action in self._actions
+
+    def take(self, *actions: str) -> set[str]:
+        with self._lock:
+            ready = self._actions.intersection(actions)
+            self._actions.difference_update(ready)
+            return ready
+
+    def add_speed(self, key: str) -> None:
+        with self._lock:
+            self._speed_targets.add(key)
+
+    def speed_targets(self) -> set[str]:
+        with self._lock:
+            return self._speed_targets.copy()
+
+    def take_speed(self) -> set[str]:
+        with self._lock:
+            ready, self._speed_targets = self._speed_targets, set()
+            return ready
+
+
 @dataclasses.dataclass
 class _BuildRequest:
     prefer: list[str] | None
@@ -560,6 +596,7 @@ class _Build:
     reload: bool | None
     wake: threading.Event
     dead: frozenset
+    dns_revision: int
     began: float = dataclasses.field(default_factory=time.monotonic)
     done: threading.Event = dataclasses.field(default_factory=threading.Event)
     assembly: engine.Assembly | None = None
@@ -778,7 +815,6 @@ class Daemon:
         self._derp_oks = 0
         self._derp_note = ""
         self._cores_next = clock() + CORES_FIRST_CHECK
-        self._cores_asked = False
         self._core_back_asked: set[str] = set()
         self.core_job = False
         # Не отвечает сам probe.url (текст предупреждения); пусто — отвечает.
@@ -952,14 +988,12 @@ class Daemon:
         self._speed_small: set[str] = set()
         self._passive_saved = ""
         self._guard_note = ""
-        self._speed_asked = False
         # Замер по кнопке: эти probe-теги замеряются и при занятом канале; total/done —
         # сколько серверов в этом заходе и сколько уже замерено (прогресс в панели).
         self._speed_forced: set[str] = set()
         # Кнопка у одного сервера (пожелание заказчика 24.10.2026): теги или отпечатки,
         # ждущие шага watchdog, и probe-теги, которые замеряются, даже если сервер в фоновый
         # замер не попал бы (запасной без свежего скана, участник, которого ядро сочло мёртвым).
-        self._speed_one: set[str] = set()
         self._speed_any: set[str] = set()
         self.speed_total = 0
         self.speed_done = 0
@@ -996,6 +1030,7 @@ class Daemon:
         self._budget_warnings: tuple[str, ...] = ()
         # Запросы из панели: другой поток только ставит отметку, выполняет её шаг watchdog.
         self.poke = threading.Event()
+        self._requests = _UserRequests()
         # События сети, сна и правил (watch/events.py, другой поток): причины ждут шага
         # watchdog в _wakes, _woken прерывает паузу. wake_reason — последняя причина.
         self._woken = threading.Event()
@@ -1019,8 +1054,6 @@ class Daemon:
         # доделывается: сканы и замеры прерываются, новое применение конфига не начинается —
         # systemd ждёт остановки не дольше TimeoutStopSec, а установка — перезапуска демона.
         self._stop = threading.Event()
-        self._refresh_asked = False
-        self._scan_asked = False
         self._manual_scan = False
         self._fetch: _Fetch | None = None  # опрос подписок в фоне: идёт или ждёт применения
         # Сколько шаг ждёт начатого им опроса подписок (REFRESH_WAIT); None — до конца
@@ -1405,8 +1438,7 @@ class Daemon:
         """Панель: обновить подписки сейчас, не дожидаясь refresh_minutes. Заодно заново
         проверяются домены, отложенные как несуществующие."""
         engine.forget_quarantine()
-        self._refresh_asked = True
-        self.poke.set()
+        self._request("refresh")
 
     def adopt(self, previous: Daemon) -> None:
         """Настройки перечитаны. Если источники серверов прежние, подписки заново
@@ -1419,6 +1451,9 @@ class Daemon:
         # Незавершённая остановка переходит новому watchdog вместе со слотом.
         previous._desync_retired = True
         self._desync_slot = previous._desync_slot
+        # Панель может ещё ссылаться на старый экземпляр до configure().
+        self._requests = previous._requests
+        self.poke = previous.poke
         self._desync_reload_pending = previous._desync_reload_pending
         self._nfqws2 = previous._nfqws2
         self._zapret2.runtime = previous._zapret2.runtime
@@ -1569,7 +1604,6 @@ class Daemon:
         self.main = previous.main
         self.speed_queue = deque(previous.speed_queue)
         self._speed_forced = set(previous._speed_forced)
-        self._speed_one = set(previous._speed_one)
         self._speed_any = set(previous._speed_any)
         self.speed_total, self.speed_done = previous.speed_total, previous.speed_done
         self._speed_deferred_since = previous._speed_deferred_since
@@ -1619,7 +1653,6 @@ class Daemon:
         self._cores_thread = previous._cores_thread
         self._resume_netmon(previous)
         self._cores_next = previous._cores_next
-        self._cores_asked = previous._cores_asked
         self._core_back_asked = set(previous._core_back_asked)
         self._traffic = previous._traffic
         self.lifecycle = previous.lifecycle
@@ -1631,50 +1664,51 @@ class Daemon:
         if previous.cfg.probe.url != self.cfg.probe.url:
             self.next_target_check = 0.0  # адрес пробы сменили — проверить новый сразу
 
+    def _request(self, action: str) -> None:
+        self._requests.add(action)
+        self.poke.set()
+
     def request_scan(self) -> None:
         """Панель: проверить запасные серверы сейчас."""
-        self._scan_asked = True
-        self.poke.set()
+        self._request("scan")
 
     def request_speed(self) -> None:
         """Панель, приложение: замерить скорость всех живых серверов сейчас."""
-        self._speed_asked = True
-        self.poke.set()
+        self._request("speed")
 
     def request_speed_one(self, key: str) -> None:
         """Панель, приложение: замерить скорость одного сервера сейчас (тег или отпечаток),
         без общего замера всех. Сервер встаёт первым в очередь замеров."""
-        self._speed_one.add(key)
+        self._requests.add_speed(key)
         self.poke.set()
 
     def request_core_check(self) -> None:
         """Панель: проверить выпуски ядер на GitHub сейчас."""
-        self._cores_asked = True
-        self.poke.set()
+        self._request("cores")
 
     @property
     def cores_pending(self) -> bool:
         thread = self._cores_thread
-        return self._cores_asked or (thread is not None and thread.is_alive())
+        return self._requests.pending("cores") or (thread is not None and thread.is_alive())
 
     @property
     def speed_pending(self) -> bool:
         """Идёт общий замер (кнопка «Замерить скорость») — без замеров одного сервера: они
         видны у своих строк, а кнопка общего замера из-за них занятой не выглядит."""
-        return self._speed_asked or bool(set(self.speed_queue) - self._speed_any)
+        return self._requests.pending("speed") or bool(set(self.speed_queue) - self._speed_any)
 
     def speed_one_pending(self) -> list[str]:
         """Кнопки у серверов: что ещё ждёт замера (теги и отпечатки из запроса и probe-теги
         в очереди)."""
-        return sorted(self._speed_one | (set(self.speed_queue) & self._speed_any))
+        return sorted(self._requests.speed_targets() | (set(self.speed_queue) & self._speed_any))
 
     @property
     def refresh_pending(self) -> bool:
-        return self._refresh_asked or self._fetch is not None
+        return self._requests.pending("refresh") or self._fetch is not None
 
     @property
     def scan_pending(self) -> bool:
-        return self._scan_asked or (self._manual_scan and bool(self.scan_queue))
+        return self._requests.pending("scan") or (self._manual_scan and bool(self.scan_queue))
 
     def tick(self) -> State:
         """Один шаг watchdog. За шаг применяется не больше одного изменения конфига."""
@@ -1713,8 +1747,8 @@ class Daemon:
             self._restore_tun()
         self._marks = (now, self.wall())
         self._observe_pool_policy()
-        refresh_asked, self._refresh_asked = self._refresh_asked, False
-        scan_asked, self._scan_asked = self._scan_asked, False
+        asked = self._requests.take("refresh", "scan")
+        refresh_asked, scan_asked = "refresh" in asked, "scan" in asked
         applied = engine.read_json(self.paths.xray_config_file)
         if self.cfg.zapret2.mode == "standalone" or zapret2.standalone(applied):
             from .watch import standalone
@@ -3241,6 +3275,7 @@ class Daemon:
 
     def _start_build(self, request: _BuildRequest) -> _Build:
         assert self.inventory is not None and self._build is None
+        dns_revision = engine.quarantine_revision()
         # Поток не получает соединение SQLite шага и не читает изменяемые поля Daemon.
         # Рейтинг — последний опубликованный снимок; при его отсутствии engine читает
         # сохранённый рейтинг собственным соединением.
@@ -3248,7 +3283,8 @@ class Daemon:
                   self._scores_now(), self._singbox_failed)
         reload = True if request.urgent or self._singbox_window() else None
         job = self._build = _Build(request, self.cfg, self.inventory, inputs,
-                                   self._assembly_stamp(), reload, self.poke, engine.quarantined())
+                                   self._assembly_stamp(), reload, self.poke, engine.quarantined(),
+                                   dns_revision)
         self.log.info("сборка конфига начата — идёт в фоне, шаги демона не ждут")
         self._build_count += 1
         def work():
@@ -3282,7 +3318,7 @@ class Daemon:
         stamp = self._assembly_stamp()
         current = (job.cfg is self.cfg and job.inventory is self.inventory
                    and job.inputs[0] == self.cfg and job.inputs[1] == self.inventory
-                   and job.stamp == stamp)
+                   and job.stamp == stamp and job.dns_revision == engine.quarantine_revision())
         if job.discard or not current:
             if job.generation is not None:
                 from .apply import singbox_generation as generations
@@ -6330,7 +6366,7 @@ class Daemon:
         thread = self._cores_thread
         if thread is not None and thread.is_alive():
             return
-        asked, self._cores_asked = self._cores_asked, False
+        asked = self._requests.take("cores")
         now = self.clock()
         if not asked and (now < self._cores_next or not cores.check_due(self.paths, self.wall())):
             return
@@ -7253,7 +7289,7 @@ class Daemon:
         не дольше SPEED_FORCE_AFTER. True — появился новый замер (сравнить с основным)."""
         if not (self.cfg.speed.unlimited_hours or self.cfg.speed.limited_hours):
             # Плановых замеров нет; по кнопке у сервера — как обычно (_speed_manual).
-            self._speed_asked = False
+            self._requests.take("speed")
             return self._speed_manual(view, applied)
         targets = self._speed_targets(view, observatory)
         self._speed_one_step(view, targets)
@@ -7263,8 +7299,7 @@ class Daemon:
         self._speed_forced &= set(self.speed_queue)
         self._speed_any &= set(self.speed_queue)
         queued = set(self.speed_queue)
-        if self._speed_asked:
-            self._speed_asked = False
+        if self._requests.take("speed"):
             single = [tag for tag in self.speed_queue if tag in self._speed_any]
             self.speed_queue = deque(
                 single + [info.probe_tag for info in targets if info.probe_tag not in single]
@@ -7323,7 +7358,7 @@ class Daemon:
         """Кнопка у сервера без плановых замеров: сроки замеров 0, нет HEALTHY/DEGRADED или
         идёт проверка цели проб. Замеряются только
         заказанные серверы, по одному запросу; True — появился новый замер."""
-        if not (self._speed_one or self._speed_any):
+        if not (self._requests.speed_targets() or self._speed_any):
             self.speed_queue.clear()
             self._speed_forced.clear()
             self.speed_total = self.speed_done = 0
@@ -7350,7 +7385,7 @@ class Daemon:
         которого ядро сочло мёртвым), всё равно замеряется — его просил человек; x100 и
         дороже — нет (панель такую кнопку не показывает). Запрос на сервер, которого уже
         нет в конфиге, снимается."""
-        asked, self._speed_one = self._speed_one, set()
+        asked = self._requests.take_speed()
         if not asked and not self._speed_any:
             return
         prices = self._prices()

@@ -4,6 +4,7 @@ import base64
 import json
 import logging
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import links
 import pytest
@@ -111,6 +112,90 @@ def test_quarantine_ends_after_six_hours_or_on_request(paths, dns, monkeypatch):
     assert engine.quarantined()
     engine.forget_quarantine()
     assert engine.quarantined() == frozenset()
+
+
+@pytest.mark.parametrize("reset", [False, True])
+def test_slow_negative_dns_reply_cannot_overwrite_newer_answer(paths, monkeypatch, reset):
+    entered, finish = threading.Event(), threading.Event()
+    main = threading.get_ident()
+    host = "gone.example.net"
+    addresses = ["203.0.113.77"]
+
+    def resolve(name, resolvers, mark):
+        assert name == host
+        if threading.get_ident() == main:
+            return addresses
+        entered.set()
+        assert finish.wait(5)
+        raise fetch.NoSuchDomain("устаревший ответ NXDOMAIN")
+
+    inventory = _inventory(GONE)
+    monkeypatch.setattr(engine, "resolve_domain", resolve)
+    with ThreadPoolExecutor(1) as worker:
+        old = worker.submit(_assemble, paths, inventory)
+        try:
+            assert entered.wait(5)
+            if reset:
+                engine.forget_quarantine()
+            fresh = _assemble(paths, inventory)
+        finally:
+            finish.set()
+        old_build = old.result(timeout=5)
+
+    assert not engine.quarantined()
+    assert fresh.result.config["dns"]["hosts"] == old_build.result.config["dns"]["hosts"] == {
+        host: ["203.0.113.77"],
+    }
+    addresses.clear()
+    assert fresh.result.config["dns"]["hosts"] == {host: ["203.0.113.77"]}
+    assert _assemble(paths, inventory).result.config["dns"]["hosts"] == {host: ["203.0.113.77"]}
+
+
+def test_manual_reset_prevents_return_of_an_earlier_negative_reply(paths, monkeypatch):
+    entered, finish = threading.Event(), threading.Event()
+
+    def resolve(name, resolvers, mark):
+        entered.set()
+        assert finish.wait(5)
+        raise fetch.NoSuchDomain("ответ на запрос до сброса")
+
+    monkeypatch.setattr(engine, "resolve_domain", resolve)
+    with ThreadPoolExecutor(1) as worker:
+        old = worker.submit(_assemble, paths, _inventory(GONE))
+        try:
+            assert entered.wait(5)
+            engine.forget_quarantine()
+        finally:
+            finish.set()
+        result = old.result(timeout=5)
+    assert not engine.quarantined()
+    assert len(result.result.nodes) == 1
+
+
+def test_slow_positive_dns_reply_cannot_reopen_a_newly_quarantined_domain(paths, monkeypatch):
+    entered, finish = threading.Event(), threading.Event()
+    main = threading.get_ident()
+
+    def resolve(name, resolvers, mark):
+        if threading.get_ident() == main:
+            raise fetch.NoSuchDomain("актуальный ответ NXDOMAIN")
+        entered.set()
+        assert finish.wait(5)
+        return ["203.0.113.77"]
+
+    inventory = _inventory(GONE)
+    monkeypatch.setattr(engine, "resolve_domain", resolve)
+    with ThreadPoolExecutor(1) as worker:
+        old = worker.submit(_assemble, paths, inventory)
+        try:
+            assert entered.wait(5)
+            with pytest.raises(engine.EngineError, match="домены серверов не разрешаются"):
+                _assemble(paths, inventory)
+        finally:
+            finish.set()
+        with pytest.raises(engine.EngineError, match="домены серверов не разрешаются"):
+            old.result(timeout=5)
+    assert engine.quarantined() == frozenset({"gone.example.net"})
 
 
 def test_resolver_failure_does_not_drop_servers(paths, dns):

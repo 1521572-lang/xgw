@@ -1892,6 +1892,42 @@ def _second(daemon: Harness, change) -> Harness:
     return second
 
 
+def test_manual_requests_are_kept_when_the_panel_still_calls_the_previous_daemon(daemon):
+    daemon.request_scan()
+    successor = _second(daemon, lambda cfg: None)
+    try:
+        assert successor.scan_pending
+        successor.poke.clear()
+        delivered = threading.Event()
+
+        def panel_request():
+            daemon.request_refresh()
+            daemon.request_core_check()
+            daemon.request_speed()
+            daemon.request_speed_one("one")
+            daemon.request_speed_one("two")
+            daemon.request_speed_one("one")
+            delivered.set()
+
+        thread = threading.Thread(target=panel_request, daemon=True)
+        thread.start()
+        assert delivered.wait(5)
+        thread.join(5)
+        assert successor.poke.is_set()
+        assert successor.refresh_pending and successor.cores_pending and successor.speed_pending
+        assert successor.speed_one_pending() == ["one", "two"]
+        assert successor._requests.take("scan", "refresh") == {"scan", "refresh"}
+        assert not successor.scan_pending and not successor.refresh_pending
+        daemon.request_refresh()
+        assert successor._requests.take("refresh") == {"refresh"}
+        assert successor._requests.take("refresh") == set()
+        assert successor._requests.take_speed() == {"one", "two"}
+        assert successor._requests.take_speed() == set()
+        assert successor._requests.take("cores", "speed") == {"cores", "speed"}
+    finally:
+        successor.store.close()
+
+
 _NETMON_DNS = [{"entry": "tls://192.0.2.1", "ok": True, "ms": 5, "error": ""}]
 
 
@@ -3743,7 +3779,7 @@ def test_pending_singbox_resume_uses_a_busy_watchdog_build(daemon, monkeypatch, 
             d._build.done.wait(5)
 
 
-@pytest.mark.parametrize("change", ["config", "inventory", "file"])
+@pytest.mark.parametrize("change", ["config", "inventory", "file", "dns_refresh"])
 def test_background_build_discards_stale_inputs(daemon, change):
     _started(daemon)
     gate, entered, calls = _blocked_build(daemon)
@@ -3755,8 +3791,10 @@ def test_background_build_discards_stale_inputs(daemon, change):
             daemon.cfg.filters.max_members = 1
         elif change == "inventory":
             daemon.inventory.nodes.pop()
-        else:
+        elif change == "file":
             atomic_write_json(daemon.paths.devices_down_file, {})
+        else:
+            daemon.request_refresh()
         gate.set()
         assert job.done.wait(5)
         assert not daemon._finish_build()

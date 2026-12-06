@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import logging
 import os
 import socket
 import threading
@@ -957,7 +958,7 @@ def _reject_invalid(result: builder.BuildResult, xray_bin: Path | None, logger) 
 # Домены серверов меняют адреса редко, а резолвить их приходится при каждой
 # сборке: держим ответы в памяти процесса (демона) четверть часа.
 _HOSTS_TTL = 900.0
-_hosts_cache: dict[str, tuple[float, list[str]]] = {}
+_hosts_cache: dict[str, tuple[float, tuple[str, ...]]] = {}
 # Карантин: домены, про которые резолвер ответил определённо «такого имени нет».
 # Серверы с такими адресами в конфиг Xray не попадают — иначе они занимали бы места в
 # запасных и тратили пробы впустую. Повторная проверка — раз в шесть часов: владелец
@@ -965,6 +966,9 @@ _hosts_cache: dict[str, tuple[float, list[str]]] = {}
 # отправляет никого: иначе при отключении интернета из конфига пропали бы все серверы.
 _DEAD_TTL = 6 * 3600.0
 _dead_hosts: dict[str, tuple[float, str]] = {}
+_hosts_lock = threading.Lock()
+_host_requests: dict[str, object] = {}
+_quarantine_revision = 0
 
 
 def resolve_domain(name: str, bootstrap: list[str], mark: int | None) -> list[str]:
@@ -974,15 +978,76 @@ def resolve_domain(name: str, bootstrap: list[str], mark: int | None) -> list[st
 
 def forget_quarantine() -> None:
     """Проверить отложенные домены заново при ближайшей сборке (кнопка «Обновить»)."""
-    _dead_hosts.clear()
+    global _quarantine_revision
+    with _hosts_lock:
+        _dead_hosts.clear()
+        _host_requests.clear()
+        _quarantine_revision += 1
+
+
+def quarantine_revision() -> int:
+    """Revision of the manual reset, including resets of an already empty quarantine."""
+    with _hosts_lock:
+        return _quarantine_revision
 
 
 def quarantined() -> frozenset[str]:
     """Домены в карантине на этот момент (срок не вышел)."""
     now = time.monotonic()
-    for name in [name for name, (since, _why) in _dead_hosts.items() if now - since >= _DEAD_TTL]:
-        del _dead_hosts[name]
-    return frozenset(_dead_hosts)
+    with _hosts_lock:
+        expired = [name for name, (since, _why) in _dead_hosts.items() if now - since >= _DEAD_TTL]
+        for name in expired:
+            del _dead_hosts[name]
+        return frozenset(_dead_hosts)
+
+
+def _lookup_host(
+    name: str, keep_tag: str | None, resolvers: list[str], mark: int | None, logger: logging.Logger,
+) -> tuple[list[str] | None, bool]:
+    started = time.monotonic()
+    with _hosts_lock:
+        cached = _hosts_cache.get(name)
+        if cached and started - cached[0] < _HOSTS_TTL:
+            return list(cached[1]), False
+        token = _host_requests[name] = object()
+
+    answer, missing, use_cached = None, None, False
+    published_missing = False
+    try:
+        answer = resolve_domain(name, resolvers, mark)
+    except fetch.NoSuchDomain as exc:
+        if keep_tag:
+            # Связанный сервер останется в конфиге, имя попробует разрешить сам Xray.
+            logger.warning("домен %s не разрешён: %s", name, exc)
+        else:
+            missing = str(exc)
+    except fetch.ResolveError as exc:
+        use_cached = True
+        logger.warning("домен %s не разрешён: %s", name, exc)
+    finally:
+        with _hosts_lock:
+            if _host_requests.get(name) is not token:
+                # После нового запроса или ручного сброса старый ответ не меняет конфиг и кэш.
+                cached = _hosts_cache.get(name)
+                answer = list(cached[1]) if cached else None
+                newest_missing = _dead_hosts.get(name)
+                missing = newest_missing[1] if newest_missing and not keep_tag else None
+            else:
+                del _host_requests[name]
+                if missing is not None:
+                    _dead_hosts[name] = (started, missing)
+                    _hosts_cache.pop(name, None)
+                    published_missing = True
+                elif answer is not None:
+                    answer = list(answer)
+                    _hosts_cache[name] = (started, tuple(answer))
+                    _dead_hosts.pop(name, None)
+                elif use_cached and cached:
+                    answer = list(cached[1])
+    if published_missing:
+        logger.warning("%s — серверы с этим адресом отложены, повторная проверка через %d ч",
+                       missing, int(_DEAD_TTL // 3600))
+    return answer, missing is not None
 
 
 def _resolve_hosts(
@@ -993,7 +1058,6 @@ def _resolve_hosts(
     hosts: dict[str, list[str]] = {}
     failed: set[str] = set()
     gone: set[str] = set()
-    now = time.monotonic()
     for node in [*selection.members, *selection.spares, *selection.chains]:
         if not node.address or node.address in hosts or node.address in failed:
             continue
@@ -1002,35 +1066,13 @@ def _resolve_hosts(
             continue
         except ValueError:
             pass
-        cached = _hosts_cache.get(node.address)
-        if cached and now - cached[0] < _HOSTS_TTL:
-            hosts[node.address] = cached[1]
-            continue
-        try:
-            ips = resolve_domain(node.address, cfg.dns.resolvers, mark)
-        except fetch.NoSuchDomain as exc:
+        ips, missing = _lookup_host(node.address, node.keep_tag, cfg.dns.resolvers, mark, logger)
+        if ips is None:
             failed.add(node.address)
-            if node.keep_tag:
-                # Звено цепочки не выбросить отдельно от серверов, которые на него
-                # ссылаются: оставляем как есть, имя попробует разрешить сам Xray.
-                logger.warning("домен %s не разрешён: %s", node.address, exc)
-                continue
-            _dead_hosts[node.address] = (now, str(exc))
-            _hosts_cache.pop(node.address, None)
+        else:
+            hosts[node.address] = ips
+        if missing:
             gone.add(node.address)
-            logger.warning(
-                "%s — серверы с этим адресом отложены, повторная проверка через %d ч",
-                exc, int(_DEAD_TTL // 3600),
-            )
-            continue
-        except fetch.ResolveError as exc:
-            failed.add(node.address)
-            if cached:  # резолверы недоступны — лучше прежний адрес, чем никакого
-                hosts[node.address] = cached[1]
-            logger.warning("домен %s не разрешён: %s", node.address, exc)
-            continue
-        hosts[node.address] = ips
-        _hosts_cache[node.address] = (now, ips)
     return hosts, frozenset(gone)
 
 
