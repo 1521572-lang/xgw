@@ -30,6 +30,10 @@ GONE = _vless("gone.example.net", "FR%20gone", "a1")
 ALIVE = _vless("alive.example.net", "DE%20alive", "a2")
 SERVICE = "vless://11111111-2222-3333-4455-6666666666a3@127.0.0.1:443?type=tcp#service"
 EXPIRES = _vless("203.0.113.90", "expire%202026-12-01", "a4")
+DEFAULT_DISCOVERY_HOSTS = {
+    "_dns.resolver.arpa": "#3",
+    "use-application-dns.net": "#3",
+}
 
 
 def _inventory(*link_list: str) -> engine.Inventory:
@@ -81,7 +85,10 @@ def test_server_with_a_dead_domain_is_set_aside_and_not_asked_again(paths, dns, 
     assert "FR gone" not in names and "DE alive" in names and len(names) == 2
     text = json.dumps(assembly.result.config, ensure_ascii=False)
     assert "gone.example.net" not in text
-    assert assembly.result.config["dns"]["hosts"] == {"alive.example.net": ["203.0.113.50"]}
+    assert assembly.result.config["dns"]["hosts"] == {
+        **DEFAULT_DISCOVERY_HOSTS,
+        "alive.example.net": ["203.0.113.50"],
+    }
     assert assembly.selection.stats["dns"] == 1
     assert engine.quarantined() == frozenset({"gone.example.net"})
     assert "повторная проверка через 6 ч" in caplog.text
@@ -143,12 +150,12 @@ def test_slow_negative_dns_reply_cannot_overwrite_newer_answer(paths, monkeypatc
         old_build = old.result(timeout=5)
 
     assert not engine.quarantined()
-    assert fresh.result.config["dns"]["hosts"] == old_build.result.config["dns"]["hosts"] == {
-        host: ["203.0.113.77"],
-    }
+    expected_hosts = {**DEFAULT_DISCOVERY_HOSTS, host: ["203.0.113.77"]}
+    assert fresh.result.config["dns"]["hosts"] == expected_hosts
+    assert old_build.result.config["dns"]["hosts"] == expected_hosts
     addresses.clear()
-    assert fresh.result.config["dns"]["hosts"] == {host: ["203.0.113.77"]}
-    assert _assemble(paths, inventory).result.config["dns"]["hosts"] == {host: ["203.0.113.77"]}
+    assert fresh.result.config["dns"]["hosts"] == expected_hosts
+    assert _assemble(paths, inventory).result.config["dns"]["hosts"] == expected_hosts
 
 
 def test_manual_reset_prevents_return_of_an_earlier_negative_reply(paths, monkeypatch):
