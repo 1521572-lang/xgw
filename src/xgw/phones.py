@@ -83,6 +83,19 @@ def sign(key: bytes, phone: str, method: str, path: str, stamp: str, nonce: str,
     return hmac.new(key, message, hashlib.sha256).hexdigest()
 
 
+def _signature_headers(headers, now: float) -> tuple[str, str, str, str]:
+    phone_id = str(headers.get("X-XGW-Phone") or "")
+    stamp = str(headers.get("X-XGW-Time") or "")
+    nonce = str(headers.get("X-XGW-Nonce") or "")
+    signature = str(headers.get("X-XGW-Signature") or "")
+    if not (_ID_RE.fullmatch(phone_id) and _NONCE_RE.fullmatch(nonce)
+            and re.fullmatch(r"\d{9,12}", stamp) and re.fullmatch(r"[0-9a-f]{64}", signature)):
+        raise PhoneError("нет подписи или она не того вида")
+    if abs(now - int(stamp)) > SKEW:
+        raise PhoneError("время в запросе расходится с часами шлюза больше чем на минуту")
+    return phone_id, stamp, nonce, signature
+
+
 @dataclass(frozen=True)
 class Phone:
     id: str
@@ -230,22 +243,21 @@ class Phones:
             self._paired_last = phone_id
         return phone_id, key
 
+    def check_body_headers(self, headers) -> None:
+        """Допуск к чтению тела. Подпись и одноразовый номер проверяет verify."""
+        phone_id, *_ = _signature_headers(headers, self.clock())
+        with self._lock:
+            if phone_id not in self._load():
+                raise PhoneError("телефон не привязан или отвязан")
+
     def verify(
         self, headers, method: str, path: str, body: bytes,
         admit: Callable[[str], bool] | None = None,
     ) -> Phone:
         """Подпись запроса (заголовки X-XGW-Phone, -Time, -Nonce, -Signature); иначе
         PhoneError."""
-        phone_id = str(headers.get("X-XGW-Phone") or "")
-        stamp = str(headers.get("X-XGW-Time") or "")
-        nonce = str(headers.get("X-XGW-Nonce") or "")
-        signature = str(headers.get("X-XGW-Signature") or "")
-        if not (_ID_RE.fullmatch(phone_id) and _NONCE_RE.fullmatch(nonce)
-                and re.fullmatch(r"\d{9,12}", stamp) and re.fullmatch(r"[0-9a-f]{64}", signature)):
-            raise PhoneError("нет подписи или она не того вида")
         now = self.clock()
-        if abs(now - int(stamp)) > SKEW:
-            raise PhoneError("время в запросе расходится с часами шлюза больше чем на минуту")
+        phone_id, stamp, nonce, signature = _signature_headers(headers, now)
         with self._lock:
             phones = self._load()
             item = phones.get(phone_id)

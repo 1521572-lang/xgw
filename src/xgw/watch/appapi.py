@@ -14,7 +14,8 @@
   * всё, кроме hello и pair, — с подписью HMAC-SHA256 ключом телефона (время ±60 с,
     случайное число один раз); неудачи — общий ответ, пауза 0,5 с, не больше FAILS_MAX в
     минуту на весь шлюз (дальше 429 на минуту);
-  * не больше RATE запросов в минуту с телефона; тело запроса — до MAX_BODY, только JSON;
+  * не больше RATE запросов в минуту с телефона; тело запроса — до MAX_BODY, только JSON.
+    У привязки и подписанных запросов отдельные пределы одновременного чтения тела;
   * действия — белый список ACTIONS: всё, чем панель управляет серверами, подписками,
     устройствами и выходом в интернет через шлюз (ASSUMPTIONS п. 232). Недоступны доступ к
     самому шлюзу — вход в Tailscale, SSH, панель по tailnet, Funnel (выключив его, телефон
@@ -55,10 +56,15 @@ FAIL_PAUSE = 0.5
 # закрываются сразу), а на весь запрос — заголовки и тело — READ_DEADLINE секунд, а не
 # Handler.timeout на каждое чтение (медленный отправитель держал бы поток сколько угодно).
 MAX_CONNECTIONS = 16
+# Чтение тел занимает только часть соединений. Привязка не расходует места
+# подписанных запросов, а запросы без тела проходят без этого ограничения.
+MAX_PAIR_BODY_READERS = 2
+MAX_SIGNED_BODY_READERS = 4
 READ_DEADLINE = 20.0
 NONCE_FAILED = "шлюз не смог сохранить отметку запроса — повторите позже"
 NONCE_WARN_EVERY = 600.0
 BUSY = "слишком много неудач, подождите"
+BODY_BUSY = "чтение запросов занято, повторите позже"
 # Состояние — как у панели, десятки килобайт раз в 6 с: по мобильной сети — сжатым. Android
 # сам просит gzip (Accept-Encoding) и сам распаковывает.
 GZIP_FROM = 2048
@@ -114,6 +120,8 @@ class AppApi:
         self._rates: dict[str, deque[float]] = {}
         self._nonce_warned = float("-inf")
         self._lock = threading.Lock()
+        self._pair_readers = threading.BoundedSemaphore(MAX_PAIR_BODY_READERS)
+        self._signed_readers = threading.BoundedSemaphore(MAX_SIGNED_BODY_READERS)
         self._server: httpbound.BoundedServer | None = None
         self._thread: threading.Thread | None = None
 
@@ -176,24 +184,33 @@ class AppApi:
         try:
             self._route(handler, method)
         except _Reply as reply:
-            self._send(handler, reply.code, reply.payload)
+            if not getattr(handler, "cut", False):
+                httpbound.request_read(handler)
+                self._send(handler, reply.code, reply.payload)
         except _Done:
             pass
 
     def _route(self, handler: BaseHTTPRequestHandler, method: str) -> None:
         host = (handler.headers.get("Host") or "").strip().lower()
-        body = self._read_body(handler)
-        httpbound.request_read(handler)
         if host not in self.hosts():
             raise _Reply(HTTPStatus.MISDIRECTED_REQUEST, {"error": "не тот адрес"})
         path = handler.path.split("?", 1)[0]
+        length = self._body_length(handler)
         if method == "GET" and path == "/api/hello":
+            if length:
+                raise _Reply(HTTPStatus.BAD_REQUEST, {"error": "проверка доступности без тела"})
             raise _Reply(HTTPStatus.OK, {"app": "XGW"})
         if method == "POST" and path == "/api/pair":
             if self._locked():
                 raise _Reply(HTTPStatus.TOO_MANY_REQUESTS, {"error": BUSY})
+            body = self._read_body(handler, length, self._pair_readers)
+            if self._locked():
+                raise _Reply(HTTPStatus.TOO_MANY_REQUESTS, {"error": BUSY})
             self._pair(body)
         try:
+            if length:
+                self.phones.check_body_headers(handler.headers)
+            body = self._read_body(handler, length, self._signed_readers)
             # Предел запросов телефона — до записи отметки: запросы сверх него не пишут её на
             # каждый раз (пятый аудит, A6).
             phone = self.phones.verify(
@@ -224,15 +241,38 @@ class AppApi:
         raise _Reply(HTTPStatus.NOT_FOUND, {"error": "нет такого запроса"})
 
     @staticmethod
-    def _read_body(handler: BaseHTTPRequestHandler) -> bytes:
+    def _body_length(handler: BaseHTTPRequestHandler) -> int:
         try:
-            length = int(handler.headers.get("Content-Length") or "0")
+            values = handler.headers.get_all("Content-Length", ())
+            if len(values) > 1 or handler.headers.get("Transfer-Encoding") is not None:
+                raise ValueError
+            length = int(values[0]) if values else 0
         except ValueError as exc:
             raise _Reply(HTTPStatus.BAD_REQUEST, {"error": "неверная длина"}) from exc
         if length < 0 or length > MAX_BODY:
             handler.close_connection = True
             raise _Reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "запрос слишком большой"})
-        return handler.rfile.read(length) if length else b""
+        return length
+
+    @staticmethod
+    def _read_body(handler: BaseHTTPRequestHandler, length: int,
+                   slots: threading.BoundedSemaphore) -> bytes:
+        if not length:
+            httpbound.request_read(handler)
+            return b""
+        if not slots.acquire(blocking=False):
+            handler.close_connection = True
+            raise _Reply(HTTPStatus.TOO_MANY_REQUESTS, {"error": BODY_BUSY})
+        try:
+            body = handler.rfile.read(length)
+        finally:
+            slots.release()
+        if getattr(handler, "cut", False):
+            raise _Done
+        httpbound.request_read(handler)
+        if len(body) != length:
+            raise _Reply(HTTPStatus.BAD_REQUEST, {"error": "тело запроса получено не полностью"})
+        return body
 
     @staticmethod
     def _json(body: bytes) -> dict:

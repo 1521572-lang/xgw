@@ -7,8 +7,13 @@ import gzip
 import json
 import os
 import socket
+import threading
 import time
+from contextlib import ExitStack
+from email.message import Message
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from fake_tailscale import FUNNEL_URL, FakeTailscale
@@ -137,6 +142,19 @@ def test_signature_time_replay_and_revoke(book):
 def test_client_signs_the_same_text_as_the_gateway():
     args = ("abcdef012345", "post", "/api/act?x=1", "1800000000", "n" * 20, b"{}")
     assert client_signed_text(*args) == phones.signed_text(*args)
+
+
+def test_body_header_check_tracks_registration_without_consuming_the_nonce(book):
+    store, clock, paths = book
+    phone, key = store.pair(store.new_code(), "Телефон")
+    body = b'{"name":"scan"}'
+    headers = _headers(phone, key, "POST", "/api/act", body, clock())
+    store.check_body_headers(headers)
+    assert not (paths.run / phones.NONCES_FILE).exists()
+    assert store.verify(headers, "POST", "/api/act", body).id == phone
+    assert store.revoke(phone)
+    with pytest.raises(phones.PhoneError, match="не привязан"):
+        store.check_body_headers(headers)
 
 
 def test_phone_limit_and_rename(book):
@@ -468,6 +486,52 @@ def test_big_and_broken_bodies(api):
     assert status == 413
     assert phone.raw("POST", "/api/pair", b"[1]")[0] == 400
     assert phone.signed("GET", "/api/nothing")[0] == 404
+
+
+def test_pair_body_budget_keeps_registered_phone_available(api):
+    phone = _pair(api)
+    code = api.panel.phones.new_code()
+    with ExitStack() as readers:
+        for _ in range(appapi.MAX_PAIR_BODY_READERS):
+            readers.enter_context(api.server._pair_readers)
+        assert phone.pair(code)[0] == 429
+        assert phone.signed("POST", "/api/act", {"name": "scan"})[0] == 200
+    assert phone.pair(code)[0] == 200
+
+
+def test_signed_body_budget_keeps_status_available_and_does_not_consume_nonce(api):
+    phone = _pair(api)
+    with ExitStack() as readers:
+        for _ in range(appapi.MAX_SIGNED_BODY_READERS):
+            readers.enter_context(api.server._signed_readers)
+        assert phone.signed("GET", "/api/state")[0] == 200
+        assert phone.signed("POST", "/api/act", {"name": "scan"})[0] == 429
+        assert api.daemon.asked == []
+    assert phone.replay()[0] == 200
+    assert api.daemon.asked == ["scan"]
+
+
+@pytest.mark.parametrize(("host", "expected"), [("other.invalid", 421), (NAME, 403)])
+def test_signed_body_admission_refuses_before_reading_without_valid_headers(api, host, expected):
+    headers = Message()
+    headers["Host"] = host
+    headers["Content-Length"] = "2"
+    stream = Mock()
+    handler = SimpleNamespace(headers=headers, path="/api/act", rfile=stream)
+    with pytest.raises(appapi._Reply) as rejected:
+        api.server._route(handler, "POST")
+    assert rejected.value.code == expected
+    stream.read.assert_not_called()
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_incomplete_request_returns_its_body_reader_slot(expired):
+    slots = threading.BoundedSemaphore(1)
+    handler = SimpleNamespace(rfile=Mock(read=Mock(return_value=b"{")), cut=expired)
+    with pytest.raises(appapi._Done if expired else appapi._Reply):
+        AppApi._read_body(handler, 2, slots)
+    assert slots.acquire(blocking=False)
+    slots.release()
 
 
 # --- панель: «Привязать телефон» и Funnel ---------------------------------------------
