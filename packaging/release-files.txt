@@ -5,6 +5,7 @@ packaging/build_release.py
 packaging/install.sh
 packaging/panel-read-hardening.conf
 packaging/release-files.txt
+packaging/verify_release.py
 packaging/xgw-core-recover@.service
 packaging/xgw-core.service
 packaging/xgw-dhcp.service

@@ -1,0 +1,98 @@
+name: XGW Linux release provenance
+
+on:
+  push:
+    branches:
+      - 'test/xgw-release-provenance-*'
+    tags:
+      - 'v*'
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.repository == '1521572-lang/xgw'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y make gcc pkg-config liblua5.4-dev \
+            libnetfilter-queue-dev libnfnetlink-dev libmnl-dev libcap-dev zlib1g-dev
+      - name: Build and verify the archive
+        shell: bash
+        run: |
+          python3 -I -B packaging/build_release.py --output "$RUNNER_TEMP/xgw-release"
+          cd "$RUNNER_TEMP/xgw-release"
+          shopt -s nullglob
+          archives=(xgw-*-linux-x86_64-zapret2.tar.gz)
+          test "${#archives[@]}" -eq 1
+          sha256sum --strict -c "${archives[0]}.sha256"
+      - name: Upload the unsigned archive
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xgw-linux-unsigned-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/xgw-release/xgw-*-linux-x86_64-zapret2.tar.gz
+            ${{ runner.temp }}/xgw-release/xgw-*-linux-x86_64-zapret2.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+
+  attest:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Require the build artifact ID
+        shell: bash
+        env:
+          XGW_BUILD_ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+        run: '[[ "$XGW_BUILD_ARTIFACT_ID" =~ ^[0-9]+$ ]]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/xgw-release
+          digest-mismatch: error
+      - name: Verify the archive selected for signing
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/xgw-release"
+          shopt -s nullglob
+          archives=(xgw-*-linux-x86_64-zapret2.tar.gz)
+          test "${#archives[@]}" -eq 1
+          sha256sum --strict -c "${archives[0]}.sha256"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        id: provenance
+        with:
+          subject-path: ${{ runner.temp }}/xgw-release/xgw-*-linux-x86_64-zapret2.tar.gz
+          create-storage-record: false
+      - name: Add the verification bundle
+        env:
+          XGW_SIGNED_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          test -s "$XGW_SIGNED_BUNDLE"
+          cp -- "$XGW_SIGNED_BUNDLE" "$RUNNER_TEMP/xgw-release/xgw-release-provenance.jsonl"
+      - name: Upload the attested archive and verification files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xgw-linux-attested-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/xgw-release/xgw-*-linux-x86_64-zapret2.tar.gz
+            ${{ runner.temp }}/xgw-release/xgw-*-linux-x86_64-zapret2.tar.gz.sha256
+            ${{ runner.temp }}/xgw-release/xgw-release-provenance.jsonl
+          compression-level: 0
+          if-no-files-found: error
