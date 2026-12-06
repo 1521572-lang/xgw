@@ -48,7 +48,9 @@ M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль
 
 `p1-wave-m4a-regression-budget-2026-12-06-43a3c422`, `43a3c422c5cb00cbb5b26cecdc79d495e9362014` — **PASS.** `PIN`, `CONTRACTS` и `INSTALL` прошли. ThinkCentre выполнил 237 контрактов за 38,7 с и 127 тестов установки за 229,6 с, без таймаутов и пропусков. [Отчёт повтора M4a](https://github.com/1521572-lang/xgw/blob/d87f48cf5acecad61fa00619fe736b65302d57a9/docs/reports/2026-12-06T0950Z_wave-m4a-regression-budget.md)
 
-Flash проверяет диагностику bootstrap DNS и WAN по заданию `p1-wave-m4b-bootstrap-dns-diag-2026-12-06-9182877f` для `9182877f7830f1921770b72228658dffe7fcbc46`. Для автоматического запуска нужна регистрация фазы M4b на ThinkCentre. Обновление кэша через туннель и холодный и тёплый старт запланированы следующим этапом. [ТЗ для Flash](../handoff/M4B-BOOTSTRAP-DNS-DIAG-THINKCENTRE-2026-12-06.md)
+`p1-wave-m4b-bootstrap-dns-diag-2026-12-06-9182877f`, `9182877f7830f1921770b72228658dffe7fcbc46` — **PASS в изоляции.** Подтверждены отдельные исходы `DNS_BLOCKED`, `WAN_DOWN`, `DNS_WAN_UNKNOWN` и обработка NXDOMAIN. Все 177 тестов прошли без пропусков. [Отчёт диагностики M4b](https://github.com/1521572-lang/xgw/blob/54648dac0a2579559ac58b26e5dcbd6a1f6671ae/docs/reports/2026-12-06T1012Z_wave-m4b-bootstrap-dns-diag.md)
+
+Flash проверяет кэш адресов подписок по заданию `p1-wave-m4b-tunnel-subscription-cache-2026-12-06-7d344cb6` для `7d344cb62033e710f65e6d73ac67938bd62e3653`. Для автоматического запуска нужна регистрация фазы кэша M4b на ThinkCentre. Кэш доменов серверов VPN запланирован следующим этапом. [ТЗ для Flash](../handoff/M4B-TUNNEL-SUBSCRIPTION-CACHE-THINKCENTRE-2026-12-06.md)
 
 [Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4-quic-buffers-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4-quic-buffers-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 

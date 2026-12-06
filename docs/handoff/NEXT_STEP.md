@@ -1,6 +1,8 @@
-# Следующий шаг · M4b · диагностика bootstrap DNS
+# Следующий шаг · M4b · кэш адресов HTTPS-подписок
 
-Flash проверяет диагностику bootstrap DNS и WAN по заданию `p1-wave-m4b-bootstrap-dns-diag-2026-12-06-9182877f` для `9182877f7830f1921770b72228658dffe7fcbc46`. Для автоматического запуска нужна регистрация фазы M4b на ThinkCentre. [ТЗ для Flash](./M4B-BOOTSTRAP-DNS-DIAG-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Flash проверяет кэш адресов подписок по заданию `p1-wave-m4b-tunnel-subscription-cache-2026-12-06-7d344cb6` для `7d344cb62033e710f65e6d73ac67938bd62e3653`. Для автоматического запуска нужна регистрация фазы кэша M4b на ThinkCentre. [ТЗ для Flash](./M4B-TUNNEL-SUBSCRIPTION-CACHE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+- `p1-wave-m4b-bootstrap-dns-diag-2026-12-06-9182877f`, `9182877f7830f1921770b72228658dffe7fcbc46` — **PASS в изоляции.** Подтверждены отдельные исходы `DNS_BLOCKED`, `WAN_DOWN`, `DNS_WAN_UNKNOWN` и обработка NXDOMAIN. Все 177 тестов прошли без пропусков. [Отчёт диагностики M4b](https://github.com/1521572-lang/xgw/blob/54648dac0a2579559ac58b26e5dcbd6a1f6671ae/docs/reports/2026-12-06T1012Z_wave-m4b-bootstrap-dns-diag.md)
 
 - `p1-wave-m4a-regression-budget-2026-12-06-43a3c422`, `43a3c422c5cb00cbb5b26cecdc79d495e9362014` — **PASS.** `PIN`, `CONTRACTS` и `INSTALL` прошли. ThinkCentre выполнил 237 контрактов за 38,7 с и 127 тестов установки за 229,6 с, без таймаутов и пропусков. [Отчёт повтора M4a](https://github.com/1521572-lang/xgw/blob/d87f48cf5acecad61fa00619fe736b65302d57a9/docs/reports/2026-12-06T0950Z_wave-m4a-regression-budget.md)
 
