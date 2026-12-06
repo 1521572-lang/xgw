@@ -1,8 +1,8 @@
-# Следующий шаг · S3 · проверка конфигов Xray
+# Следующий шаг · S4 · обнаружение зависания NFQUEUE
 
-Тестовая модель на ThinkCentre проверяет `2678f3003f63d8ed5390e080fb7bb6bcf9768ef0`. Проверить два шаблона конфигурации Xray 26.11.9 и повторить регрессию. [ТЗ](https://github.com/1521572-lang/xgw/blob/96da05b4ce88e68a560e614c1e570cd5e1ea4686/docs/handoff/S3-XRAY-FIXTURE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Тестовая модель на ThinkCentre проверяет S4 на `0d0c59d5a5300b3135c26c4aceca171693736e43`. Нужно подтвердить два окна без вердиктов, корректную остановку и задержку перед запуском Engine, Selective и Standalone, журнал и изолированное восстановление очереди. [ТЗ S4](https://github.com/1521572-lang/xgw/blob/5e934af3b2f758f96cffaff9037e952482d520b6/docs/handoff/S4-NFQUEUE-WORKER-STALL-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
 
-На `6835c39a` прошли 189 проверок и все три DNS-контракта S1. Конфигурации с FinalMask и ключом ML‑DSA‑65 приняты. Тест дробления остановился на mKCP без TLS с адресом `203.0.113.15`. Кандидат заменяет два таких адреса на приватные в проверке временного конфига. [Отчёт повторной приёмки](https://github.com/1521572-lang/xgw/blob/9e1804fabe0381b62cd606da3a0bd0a0f9866f7f/docs/reports/2026-12-06T0612Z_wave-s1-s3-dns-contracts.md)
+S3 принят на `2678f300`. Прошли 189 проверок регрессии, три DNS-контракта S1 и оба теста конфигураций на Xray 26.11.9. [Итоговый отчёт S3](https://github.com/1521572-lang/xgw/blob/56088b23eb804cdc16949aa34c7ced711a9f8420/docs/reports/2026-12-06T0632Z_wave-s3-xray-fixture.md)
 
 На `b2782234` прошли проверки импорта, вариантов, выбора Xray, XHTTP и маскирования. Три старых ожидания `dns.hosts` упали и на родителе S1. Их повтор подтверждён на `6835c39a`. [Первый отчёт S3](https://github.com/1521572-lang/xgw/blob/c733506b47298fd2e0479b21e0722436a66d068a/docs/reports/2026-12-06T0557Z_wave-s3-subscription-import.md)
 

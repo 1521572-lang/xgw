@@ -34,9 +34,11 @@ S2 принят на `07fe2c46d3eff29f3665d6b38917d534c3a26127`. ThinkCentre п�
 
 S1 принят на 3d0bb09d. Все 175 проверок и валидация шести конфигов прошли с Xray 26.11.9. Локальный прогон подтвердил правила разрешения и отказ без пересылки неадресных запросов. [Отчёт S1](../reports/2026-12-06T0526Z_wave-s1-xray-dns.md)
 
-На S3 прошли проверки импорта. На `6835c39a` прошли три DNS-контракта S1 и все 189 проверок регрессии. Xray 26.11.9 принял конфиги с FinalMask и ключом ML‑DSA‑65. Тест дробления упал на mKCP без TLS из фикстуры. Проверка конфигураций и регрессии повторяется на `2678f300`. [Отчёт](https://github.com/1521572-lang/xgw/blob/9e1804fabe0381b62cd606da3a0bd0a0f9866f7f/docs/reports/2026-12-06T0612Z_wave-s1-s3-dns-contracts.md) · [ТЗ](https://github.com/1521572-lang/xgw/blob/96da05b4ce88e68a560e614c1e570cd5e1ea4686/docs/handoff/S3-XRAY-FIXTURE-THINKCENTRE-2026-12-06.md)
+S3 принят на `2678f300`. Прошли 189 проверок регрессии, три DNS-контракта S1 и оба теста конфигураций на Xray 26.11.9. [Итоговый отчёт S3](https://github.com/1521572-lang/xgw/blob/56088b23eb804cdc16949aa34c7ced711a9f8420/docs/reports/2026-12-06T0632Z_wave-s3-xray-fixture.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-s3-xray-fixture-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-s3-xray-fixture-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+Тестовая модель на ThinkCentre проверяет S4 на `0d0c59d5a5300b3135c26c4aceca171693736e43`. Нужно подтвердить два окна без вердиктов, корректную остановку и задержку перед запуском Engine, Selective и Standalone, журнал и изолированное восстановление очереди. [ТЗ S4](https://github.com/1521572-lang/xgw/blob/5e934af3b2f758f96cffaff9037e952482d520b6/docs/handoff/S4-NFQUEUE-WORKER-STALL-THINKCENTRE-2026-12-06.md)
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-s4-worker-stall-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-s4-worker-stall-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
