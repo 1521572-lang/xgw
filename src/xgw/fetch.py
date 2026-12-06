@@ -784,7 +784,7 @@ def _request_once(
         else:
             conn.request("POST", path, body=data, headers=request_headers)
         response = conn.getresponse()
-        body = response.read(max_body + 1)
+        body = _read_response_body(response, max_body + 1)
         if len(body) > max_body:
             raise FetchError(f"ответ больше {max_body} байт")
         return FetchResult(
@@ -804,6 +804,20 @@ def _request_once(
     finally:
         with contextlib.suppress(OSError):
             sock.close()
+
+
+def _read_response_body(response: http.client.HTTPResponse, limit: int) -> bytes:
+    if not response.chunked:
+        return response.read(limit)
+    # HTTPResponse.read собирает все фрагменты перед склейкой. Для большого ответа
+    # читаем частями и сразу освобождаем отдельные фрагменты.
+    with io.BytesIO() as body:
+        while body.tell() < limit:
+            part = response.read(min(64 * 1024, limit - body.tell()))
+            if not part:
+                break
+            body.write(part)
+        return body.getvalue()
 
 
 class _WaitingSocket:

@@ -54,6 +54,24 @@ def test_fetch_body_limit_applies_to_file_and_http(tmp_path):
         server.sock.close()
 
 
+def test_fetch_chunked_body_preserves_bytes_and_checks_limit():
+    chunks = [b"a" * 32768, b"b" * 32768, b"c" * 19]
+    payload = b"".join(chunks)
+    wire = b"".join(
+        f"{len(chunk):X}\r\n".encode("ascii") + chunk + b"\r\n" for chunk in chunks
+    )
+    server = HttpServer(
+        b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n"
+        b"Connection: close\r\n\r\n" + wire + b"0\r\n\r\n"
+    )
+    try:
+        assert fetch_url(server.url(), max_body=len(payload), retries=0).body == payload
+        with pytest.raises(FetchError, match=f"больше {len(payload) - 1} байт"):
+            fetch_url(server.url(), max_body=len(payload) - 1, retries=0)
+    finally:
+        server.sock.close()
+
+
 def test_parse_userinfo():
     info = parse_userinfo("upload=1234; download=5678; total=100000; expire=1798761600")
     assert info == {"upload": 1234, "download": 5678, "total": 100000, "expire": 1798761600}
