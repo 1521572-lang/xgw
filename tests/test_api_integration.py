@@ -113,6 +113,85 @@ def runtime(tmp_path_factory):
     service.stop()
 
 
+@pytest.mark.parametrize("suppress", [True, False])
+@pytest.mark.parametrize("strategy", ["UseIP", "UseIPv4"])
+def test_xray_intercepted_dns_rejects_non_address_queries_locally(tmp_path, suppress, strategy):
+    import socket
+    import struct
+
+    from links import VLESS_REALITY
+
+    from docs.helpers.freepool_lifecycle import xray_running
+    from xgw.fetch import _dns_query
+    from xgw.generator import builder
+    from xgw.model import raw_to_node
+    from xgw.parsers.common import parse_links_text
+
+    cfg = Config()
+    cfg.dns.query_strategy = strategy
+    cfg.dns.suppress_doh_discovery = suppress
+    loopback = "127.0.0.1"
+    hosts = dict.fromkeys(
+        ("ready.example.test", "_dns.resolver.arpa", "use-application-dns.net"),
+        ("192.0.2.17", "2001:db8::17"),
+    )
+    raws, _, _ = parse_links_text(VLESS_REALITY, "fixture")
+    selection = builder.select_nodes([raw_to_node(raws[0], "fixture")], cfg)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as upstream:
+        upstream.bind((loopback, 0))
+        upstream_port = upstream.getsockname()[1]
+        cfg.dns.proxy_servers = cfg.dns.direct_servers = [f"{loopback}:{upstream_port}"]
+        generated = builder.build(cfg, selection, hosts=hosts).config
+        outbound = next(item for item in generated["outbounds"] if item["tag"] == "dns-out")
+        port = free_port()
+        config = {
+            "dns": generated["dns"],
+            "inbounds": [{
+                "tag": "dns-in", "protocol": "tunnel", "listen": loopback, "port": port,
+                "settings": {"address": loopback, "port": upstream_port, "network": "tcp,udp"},
+            }],
+            "outbounds": [outbound],
+        }
+        with (
+            xray_running(Path(XRAY_BIN).resolve(), tmp_path, "dns-policy", config, port),
+            socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client,
+        ):
+            client.connect((loopback, port))
+            client.settimeout(0.25)
+            query = _dns_query("ready.example.test")
+            deadline = time.monotonic() + 4
+            while True:
+                try:
+                    client.send(query)
+                    assert client.recv(4096)[:2] == query[:2]
+                    break
+                except (ConnectionRefusedError, TimeoutError):
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.02)
+            client.settimeout(2)
+            for name, qtype, rcode in (
+                ("use-application-dns.net", 1, 3 if suppress else 0),
+                ("_dns.resolver.arpa", 28, 3 if suppress else 0),
+                ("_dns.resolver.arpa", 64, 5),
+                ("generic.example.test", 65, 5),
+                ("generic.example.test", 16, 5),
+                ("generic.example.test", 15, 5),
+                ("generic.example.test", 33, 5),
+                ("17.2.0.192.in-addr.arpa", 12, 5),
+            ):
+                query = _dns_query(name, qtype)
+                client.send(query)
+                reply = client.recv(4096)
+                assert reply[:2] == query[:2]
+                flags, _, answers = struct.unpack_from(">HHH", reply, 2)
+                expects_answer = rcode == 0 and (qtype == 1 or strategy == "UseIP")
+                assert (flags & 15, answers) == (rcode, int(expects_answer)), (name, qtype)
+        upstream.setblocking(False)
+        with pytest.raises(BlockingIOError):
+            upstream.recv(4096)
+
+
 @pytest.mark.parametrize(("setting", "ipv6", "aaaa"), [
     ("auto", False, False), ("auto", True, True), ("UseIPv4", True, False),
     ("UseIP", False, True), ("PreferIPv4", False, True), ("AsIs", False, True),

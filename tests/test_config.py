@@ -404,6 +404,19 @@ def test_dns_query_strategy_keeps_legacy_settings(tmp_path, setting, expected):
     assert path.read_text(encoding="utf-8") == original
 
 
+@pytest.mark.parametrize(
+    ("option", "enabled", "warns"),
+    [("", True, False), ("false", False, False), ("true", True, False), ('"false"', True, True)],
+)
+def test_suppress_doh_discovery_config(tmp_path, option, enabled, warns):
+    path = tmp_path / "config.toml"
+    text = f"suppress_doh_discovery = {option}\n" if option else ""
+    path.write_text(f"[dns]\n{text}", encoding="utf-8")
+    cfg, warnings = load(path)
+    assert cfg.dns.suppress_doh_discovery is enabled
+    assert any("dns.suppress_doh_discovery" in warning for warning in warnings) is warns
+
+
 def test_old_default_dns_lists_become_encrypted(tmp_path):
     """Списки DNS из прежнего примера конфига (с udp://77.88.8.8 и обычным 77.88.8.8 для
     direct_domains) заменяются нынешними умолчаниями; свои списки остаются как есть."""

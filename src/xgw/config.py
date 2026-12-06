@@ -496,6 +496,7 @@ class Dns:
     bootstrap_extra: list[str] = field(default_factory=lambda: list(DEFAULT_BOOTSTRAP_EXTRA))
     bootstrap_check_minutes: int = 30
     query_strategy: str = "auto"
+    suppress_doh_discovery: bool = True
 
     @property
     def xray_query_strategy(self) -> str:

@@ -360,6 +360,9 @@ bootstrap_check_minutes = 30
 # auto — UseIPv4 без IPv6-перехвата и UseIP с ним. Можно явно задать UseIPv4
 # или UseIP. Старые PreferIPv4 и AsIs читаются как UseIP.
 query_strategy = "auto"
+# В перехваченном DNS отвечать NXDOMAIN на имена обнаружения внешнего DoH.
+# Защита от прямой пересылки остальных типов запросов действует и при false.
+suppress_doh_discovery = true
 
 [xray]
 # 26.11.9 — версия Xray-core для чистой установки этой ревизии XGW.

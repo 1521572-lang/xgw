@@ -34,7 +34,9 @@
       ],
       "fr.example.com": [
         "203.0.113.12"
-      ]
+      ],
+      "_dns.resolver.arpa": "#3",
+      "use-application-dns.net": "#3"
     },
     "servers": [
       {
@@ -305,10 +307,26 @@
     {
       "tag": "dns-out",
       "protocol": "dns",
-      "streamSettings": {
-        "sockopt": {
-          "mark": 2
-        }
+      "settings": {
+        "rules": [
+          {
+            "action": "return",
+            "qType": "1,28",
+            "domain": [
+              "full:_dns.resolver.arpa",
+              "full:use-application-dns.net"
+            ],
+            "rCode": 3
+          },
+          {
+            "action": "hijack",
+            "qType": "1,28"
+          },
+          {
+            "action": "return",
+            "rCode": 5
+          }
+        ]
       }
     }
   ],

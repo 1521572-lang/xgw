@@ -44,6 +44,7 @@ TS_NET = "domain:ts.net"  # Tailscale Funnel и MagicDNS — мимо VPN-сер
 # Управление, DERP и журнал Tailscale (controlplane, derpN, log): весь дом через пул (М2б.2) их
 # в бесплатные серверы не пускает — удалённый доступ к шлюзу держится на tailscaled.
 TS_CONTROL = ("domain:tailscale.com", "domain:tailscale.io")
+DOH_DISCOVERY_NAMES = ("_dns.resolver.arpa", "use-application-dns.net")
 _TAG_RE = re.compile(r"^(proxy|spare|probe)-([a-z]{2})-([0-9a-f]{4,8})$")
 _POOL_TAG_RE = re.compile(r"^pool-([a-z]{2})-([0-9a-f]{4,8})$")
 TAG_RE = _TAG_RE  # тег узла: роль, страна, начало отпечатка (для команд CLI)
@@ -1044,6 +1045,15 @@ def build(
             outbounds.append(fragmenting.nfq_outbound(cfg, profiling.nfq_tag(profile)))
     if cfg.network.effective_quic_mode == "noise":
         outbounds.append(fragmenting.noise_outbound(cfg))
+    # Встроенный резолвер обрабатывает A/AAAA. Прочие типы получают REFUSED,
+    # чтобы исходный пакет не пересылался напрямую.
+    dns_rules = [{"action": "hijack", "qType": "1,28"}, {"action": "return", "rCode": 5}]
+    if cfg.dns.suppress_doh_discovery:
+        # Отвечаем до выбора семейства в app/dns, включая AAAA при UseIPv4.
+        dns_rules.insert(0, {
+            "action": "return", "qType": "1,28",
+            "domain": [f"full:{name}" for name in DOH_DISCOVERY_NAMES], "rCode": 3,
+        })
     outbounds.extend(
         [
             {
@@ -1056,7 +1066,7 @@ def build(
             {
                 "tag": "dns-out",
                 "protocol": "dns",
-                "streamSettings": {"sockopt": {"mark": cfg.capture.mark_bypass}},
+                "settings": {"rules": dns_rules},
             },
         ]
     )
@@ -1247,6 +1257,8 @@ def build(
     query_strategy = cfg.dns.xray_query_strategy
     if query_strategy == "auto":
         query_strategy = "UseIP" if ipv6 else "UseIPv4"
+    # В dns.hosts Xray строка #3 обозначает NXDOMAIN для точного имени.
+    discovery_hosts = dict.fromkeys(DOH_DISCOVERY_NAMES, "#3") if cfg.dns.suppress_doh_discovery else {}
     config = {
         "log": {"loglevel": "warning"},
         "api": {
@@ -1261,7 +1273,7 @@ def build(
             "system": {"statsOutboundUplink": True, "statsOutboundDownlink": True},
         },
         "dns": {
-            "hosts": {host: list(ips) for host, ips in sorted(hosts.items())},
+            "hosts": {**{host: list(ips) for host, ips in sorted(hosts.items())}, **discovery_hosts},
             "servers": dns_servers,
             # auto допускает оба семейства при включённом IPv6-проксировании.
             # Явная стратегия определяет типы DNS-ответов независимо от перехвата.
@@ -1319,7 +1331,7 @@ def build(
             zapret2.selected_outbound(),
         ]
         config.pop("burstObservatory")
-        config["dns"]["hosts"] = {}
+        config["dns"]["hosts"] = discovery_hosts
         config["dns"]["servers"] = [
             address if port is None else {"address": address, "port": port}
             for address, port in direct_dns

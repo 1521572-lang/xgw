@@ -509,6 +509,26 @@ def test_tproxy_inbound_accepts_udp():
     assert tproxy["streamSettings"]["sockopt"] == {"tproxy": "tproxy"}
 
 
+def test_intercepted_dns_refuses_raw_forwarding_and_controls_discovery():
+    _result, cfg, selection = _build()
+    discovery = {"_dns.resolver.arpa": "#3", "use-application-dns.net": "#3"}
+    for mode, pool_all in (("off", False), ("off", True), ("standalone", False)):
+        cfg.zapret2.mode = mode
+        for enabled in (True, False):
+            cfg.dns.suppress_doh_discovery = enabled
+            config = build(cfg, selection, hosts={}, pool_all=pool_all).config
+            dns = next(item for item in config["outbounds"] if item["tag"] == "dns-out")
+            assert dns["protocol"] == "dns" and "streamSettings" not in dns
+            rules = dns["settings"]["rules"]
+            assert rules[-2:] == [{"action": "hijack", "qType": "1,28"},
+                                  {"action": "return", "rCode": 5}]
+            assert rules[:-2] == ([{
+                "action": "return", "qType": "1,28",
+                "domain": [f"full:{name}" for name in discovery], "rCode": 3,
+            }] if enabled else [])
+            assert config["dns"]["hosts"] == (discovery if enabled else {})
+
+
 def test_dns_servers_with_custom_port():
     """Порт не 53 Xray принимает только объектом {"address", "port"}."""
     cfg = Config()
