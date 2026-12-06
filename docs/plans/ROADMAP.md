@@ -28,7 +28,11 @@ R-12 принят на `7575f4259d4f722af06ba1ec64ec21830482f03f`. ThinkCentre �
 
 Системная фаза R-17/R-18 на `62036bec9a551de3fde268e1abe6265bf30e3cfe` остаётся открытой. Три HTTP-контракта прошли. LAN_WAN_STAND=BLOCKED из-за отсутствия отдельной VM. CLEANUP=NOT_RUN, стенд не создавался. [Отчёт LAN/WAN](https://github.com/1521572-lang/xgw/blob/f2d1bc5f4d526d38696db66f5502e46f9419ba74/docs/reports/2026-12-06T034500Z_r17-r18-lan-wan.md)
 
-DeepSeek Harness проверяет адреса привязки страницы статуса и панели на кандидате `62036bec9a551de3fde268e1abe6265bf30e3cfe` в отдельном сетевом пространстве ThinkCentre с Ubuntu 24.04 LTS. В WSL прошли NETNS, STATUS_BIND и PANEL_BIND. Для системного LAN/WAN по-прежнему нужна отдельная VM, для автоматического запуска проверки привязки нужна регистрация рецептуры. [ТЗ проверки привязки](../handoff/R17-R18-PRIVATE-BINDING-THINKCENTRE-2026-12-06.md)
+Привязка HTTP-слушателей R-17/R-18 принята на `62036bec9a551de3fde268e1abe6265bf30e3cfe`. В отдельном сетевом пространстве ThinkCentre страница статуса приняла штатный вход на заданном адресе, а панель отвечала только на loopback. NETNS, STATUS_BIND и PANEL_BIND прошли. Системная установка и LAN/WAN остались NOT_RUN. [Отчёт R-17/R-18](https://github.com/1521572-lang/xgw/blob/8eb825199a52afd9e1ca182b801c3e25d10241ed/docs/reports/2026-12-06T040700Z_r17-r18-private-binding.md)
+
+Волна S начинается с отдельной приёмки S2. S1 остаётся в очереди до подтверждения поведения DNS на Xray 26.11.9. [Инженерное ТЗ волны S](https://github.com/1521572-lang/xgw/blob/74fbe1006e5bf48890b6be7c7f81ff2d428d2656/docs/handoff/AUDIT-WAVE-S-IMPROVEMENTS-2026-12-06.md)
+
+DeepSeek Harness проверяет S2 на кандидате `07fe2c46d3eff29f3665d6b38917d534c3a26127` поверх `62036bec9a551de3fde268e1abe6265bf30e3cfe`. В WSL на Xray 26.11.9 прошли 103 теста, включая маршрутизацию ClientHello по SNI с сохранением исходного IP. Для автоматического запуска нужна регистрация рецептуры. [ТЗ S2](../handoff/S2-XRAY-SNIFFING-THINKCENTRE-2026-12-06.md)
 
 [Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r12-scan-ledger-replay-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r12-scan-ledger-replay-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
