@@ -8,9 +8,11 @@ import links
 import pytest
 
 from xgw.generator.fragment import eligible
-from xgw.model import raw_to_node
+from xgw.model import raw_to_node, split_variants, variant_key
 from xgw.parsers import convert
-from xgw.parsers.common import ParseError, UnsupportedLink, normalize_pin, parse_body, parse_link
+from xgw.parsers.common import (
+    ParseError, UnsupportedLink, normalize_pin, parse_body, parse_link, parse_links_text,
+)
 
 UUID = "2dd61d93-75d8-4da4-ac0e-6aece7eac365"
 KEY = "yAnz5TF%2BlXXJte14tji3zlMNq%2Bhd2rYUIgJBgB3fBmk%3D"
@@ -177,10 +179,81 @@ def test_hysteria2_link_with_obfs_ports_and_speed():
     assert raw.outbound == {} and raw_to_node(raw, "t").capability == "singbox"
     body = raw.singbox.main
     assert body["server_port"] == 443
-    assert body["server_ports"] == ["20000:30000", "40000:41000"]
+    assert body["server_ports"] == ["443:443", "20000:30000", "40000:41000"]
+    assert (body["hop_interval"], body["hop_interval_max"]) == ("10s", "30s")
     assert body["obfs"] == {"type": "salamander", "password": "ob"}
     assert body["up_mbps"] == 50 and body["down_mbps"] == 100
     assert body["tls"] == {"enabled": True, "server_name": "sni.example", "alpn": ["h3"]}
+
+
+@pytest.mark.parametrize(("params", "minimum", "maximum"), [
+    ("", "10s", "30s"),
+    ("&hop-interval=15", "15s", None),
+    ("&hop_interval=5.5&hop-interval-max=1m5s", "5.5s", "1m5s"),
+    ("&hop-interval=6500ms&hop_interval=6.5s&hop_interval_max=12s", "6500ms", "12s"),
+    ("&hop_interval_max=20s", "10s", "20s"),
+    ("&hop_interval_max=7s", "7s", "7s"),
+])
+def test_hysteria2_imports_fixed_or_ranged_hop_intervals(params, minimum, maximum):
+    raw = parse_link(f"hy2://fixture@hy.example.com:443,8443?mport=8443,9000-9003{params}")
+    assert not raw.warnings
+    body = raw.singbox.main
+    assert body["server_ports"] == ["443:443", "8443:8443", "9000:9003"]
+    assert body["hop_interval"] == minimum
+    assert body.get("hop_interval_max") == maximum
+
+
+def test_hysteria2_single_port_keeps_defaults_and_ignores_hop_settings():
+    raw = parse_link("hy2://fixture@hy.example.com:443?hop_interval=60s")
+    assert len(raw.warnings) == 1
+    assert "server_ports" not in raw.singbox.main and "hop_interval" not in raw.singbox.main
+    raw = parse_link("hy2://fixture@hy.example.com?mport=8443")
+    assert raw.singbox.main["server_ports"] == ["8443:8443"]
+    assert raw.singbox.main["hop_interval_max"] == "30s"
+
+
+@pytest.mark.parametrize("params", [
+    "hop-interval=private-value", "hop-interval=", "hop-interval=4999ms",
+    "hop-interval=-10s", "hop-interval=9223372036854775808ns",
+    "hop-interval=1m2s&hop-interval-max=61s", "hop_interval=10s&hop-interval=11s",
+    "obfs=private-value&obfs-password=private-password", "obfs=gecko",
+])
+def test_invalid_hysteria2_options_preserve_next_link_without_echoing_input(params):
+    invalid = f"hy2://fixture@hy.example.com:443,8443?{params}"
+    raws, _, warnings = parse_links_text(f"{invalid}\n{links.HY2}")
+    assert len(raws) == 1 and len(warnings) == 1
+    assert raws[0].name == "HY-1" and "private-" not in warnings[0]
+
+
+def test_hysteria2_gecko_preserves_existing_salamander_variant_and_tls():
+    base = "hy2://fixture@hy.example.com:443,8443?sni=hy.example.com"
+    salamander = raw_to_node(parse_link(base + "&obfs=salamander&obfs-password=other"), "t")
+    legacy_id = salamander.fingerprint
+    known = {}
+    split_variants([salamander], known, now=1)
+    raws = [
+        parse_link(base + "&obfs=Gecko&obfs-password=fixture%2B1&insecure=1"),
+        parse_link(base + "&obfs=gecko&obfs-password=fixture%2B2"),
+    ]
+    assert raws[0].singbox.main["obfs"] == {"type": "gecko", "password": "fixture+1"}
+    assert "insecure" not in raws[0].singbox.main["tls"]
+    assert raws[0].warnings and all(raw.singbox and not raw.outbound for raw in raws)
+    nodes = [raw_to_node(raw, "t") for raw in raws]
+    split_variants([*nodes, salamander], known, now=2)
+    assert salamander.fingerprint == legacy_id
+    assert len({legacy_id, *[node.fingerprint for node in nodes]}) == 3
+
+
+def test_hysteria2_gecko_variants_cannot_both_claim_one_previous_identifier():
+    from hashlib import sha256
+
+    base = "hy2://fixture@hy.example.com:443?obfs=gecko&obfs-password="
+    nodes = [raw_to_node(parse_link(base + password), "t") for password in ("one", "two")]
+    old_key = variant_key(nodes[0], legacy=True)
+    legacy = sha256(f"{nodes[0].fingerprint}|{old_key}".encode()).hexdigest()[:8]
+    split_variants(nodes, previous=[legacy])
+    assert nodes[0].fingerprint == legacy
+    assert nodes[1].fingerprint != legacy
 
 
 def test_insecure_and_pin_sha256_are_not_carried_into_sing_box():

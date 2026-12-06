@@ -11,11 +11,17 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from decimal import Decimal, localcontext
 from urllib.parse import parse_qs, unquote
 
 from .common import ParseError, SingboxSpec, normalize_pin, single
 
 _RANGE_RE = re.compile(r"(\d{1,5})(?:-(\d{1,5}))?")
+_DURATION_PART = re.compile(r"([0-9]+(?:\.[0-9]*)?|\.[0-9]+)(ns|[uµμ]s|ms|s|m|h)")
+_DURATION_UNITS = {
+    "ns": 1, "us": 1_000, "µs": 1_000, "μs": 1_000, "ms": 1_000_000,
+    "s": 1_000_000_000, "m": 60_000_000_000, "h": 3_600_000_000_000,
+}
 DEFAULT_FINGERPRINT = "chrome"
 
 
@@ -42,9 +48,9 @@ def split_link(link: str, label: str) -> tuple[str, str, str, dict[str, list[str
 def host_ports(
     hostport: str, label: str, default_port: int | None = None,
 ) -> tuple[str, int, list[str]]:
-    """Адрес, основной порт и диапазоны портов в записи sing-box («20000:30000»).
+    """Адрес, основной порт и набор портов в записи sing-box («20000:30000»).
 
-    «host:443», «host:443,20000-30000» (порт и диапазон для смены портов), «[::1]:443»."""
+    Один порт не создаёт набор. В списке одиночные порты записываются как «443:443»."""
     if hostport.startswith("["):
         host, _, rest = hostport[1:].partition("]")
         ports_text = rest[1:] if rest.startswith(":") else ""
@@ -71,9 +77,11 @@ def host_ports(
             raise ParseError(f"{label}: порт вне диапазона «{part}»")
         if port is None:
             port = low
-        if high != low:
-            ranges.append(f"{low}:{high}")
+        ranges.append(f"{low}:{high}")
     assert port is not None
+    ranges = list(dict.fromkeys(ranges))
+    if ranges == [f"{port}:{port}"]:
+        ranges = []
     return host, port, ranges
 
 
@@ -90,9 +98,28 @@ def port_ranges(text: str, label: str) -> list[str]:
         low, high = int(match.group(1)), int(match.group(2) or match.group(1))
         if not (0 < low <= high < 65536):
             raise ParseError(f"{label}: mport вне диапазона «{part}»")
-        if high != low:
-            result.append(f"{low}:{high}")
+        result.append(f"{low}:{high}")
     return result
+
+
+def duration_ns(text: str) -> int | None:
+    """Parse a nonnegative Go duration without rounding its comparison value."""
+    text = text.removeprefix("+")
+    total, offset = 0, 0
+    for part in _DURATION_PART.finditer(text):
+        if part.start() != offset:
+            return None
+        number, unit = part.groups()
+        if len(number.partition(".")[0].lstrip("0")) > 19:
+            return None
+        with localcontext() as context:
+            context.prec = max(28, len(number) + 13)
+            scaled = Decimal(number) * _DURATION_UNITS[unit]
+        if scaled >= (1 << 63) - total:
+            return None
+        total += int(scaled)
+        offset = part.end()
+    return total if offset and offset == len(text) else None
 
 
 def is_ip(host: str) -> bool:

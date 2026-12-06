@@ -158,6 +158,10 @@ def variant_key(node: ServerNode, *, legacy: bool = False) -> str:
             for name in names:
                 if sources[prefix].get(name):
                     parts[f"{prefix}.{name}"] = sources[prefix][name]
+        obfs = main.get("obfs")
+        if (not legacy and node.protocol == "hysteria2"
+                and isinstance(obfs, dict) and obfs.get("type") == "gecko"):
+            parts["hysteria2.gecko"] = obfs
     return json.dumps(parts, sort_keys=True, ensure_ascii=False, default=str)
 
 
@@ -198,13 +202,16 @@ def split_variants(
         # Варианты прошлого опроса — записи с самой поздней отметкой (один опрос — одно now).
         latest = max((float(entry[1] or 0) for entry in seen.values()), default=None)
         last = {str(entry[0]) for entry in seen.values() if float(entry[1] or 0) == latest}
-        single = len(set(digests)) < 2
+        current_digests = set(digests)
+        single = len(current_digests) < 2
         for node, key, digest in zip(group, keys, digests, strict=True):
             entry = seen.get(digest)
             legacy = _variant_fingerprint(fingerprint, variant_key(node, legacy=True))
             if entry is not None:
                 chosen = str(entry[0])
-            elif legacy in previous and legacy != _variant_fingerprint(fingerprint, key):
+            elif (legacy in previous and legacy != _variant_fingerprint(fingerprint, key)
+                  and not any(item in current_digests and value[0] == legacy
+                              for item, value in seen.items())):
                 chosen = legacy
             elif single:
                 chosen = next(iter(last)) if len(last) == 1 else fingerprint
