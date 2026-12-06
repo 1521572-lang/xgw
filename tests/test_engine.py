@@ -458,6 +458,44 @@ def test_direct_fetch_logs_a_new_cache_address_once(tmp_path, monkeypatch, caplo
     assert hosts.addresses() == {"subs.example.org": ["203.0.113.8"]}
 
 
+def test_tunneled_subscription_populates_cache_for_warm_start(tmp_path, monkeypatch):
+    from xgw.store import HostCache
+
+    cache = SubscriptionCache(tmp_path / "cache")
+    sub = Subscription(name="main", url="https://subs.example.org/token")
+    peer = "203.0.113.8"
+    calls = []
+
+    def fetch_sub(url, *, proxy, fallback, **_kwargs):
+        calls.append(proxy)
+        if proxy:
+            assert fallback == {}
+            return fetch.FetchResult(
+                status=200, headers={}, body=_subscription_body(ALIVE), url=url,
+                tunnel_address=peer,
+            )
+        assert fallback["subs.example.org"] == [peer]
+        return fetch.FetchResult(
+            status=200, headers={}, body=_subscription_body(ALIVE), url=url,
+            host="subs.example.org", address=peer, from_fallback=True,
+        )
+
+    def unexpected_direct(*_args, **_kwargs):
+        pytest.fail("fresh HTTPS tunnel result already confirmed the address")
+
+    monkeypatch.setattr(engine.fetch, "fetch_subscription", fetch_sub)
+    monkeypatch.setattr(engine.fetch, "check_direct", unexpected_direct)
+    for proxy in (("127.0.0.1", 10809), None):
+        # Повторный запуск получает только сохранённый кэш.
+        hosts = HostCache(tmp_path / "cache")
+        raws, _userinfo, error = engine._load_subscription(
+            sub, Config(), cache, 12, proxy, LOG, hosts=hosts,
+        )
+        assert raws and not error
+        assert hosts.addresses() == {"subs.example.org": [peer]}
+    assert calls == [("127.0.0.1", 10809), None]
+
+
 def test_variant_fingerprints_survive_a_neighbour_coming_and_going(paths):
     """R01 кросс-аудита 4cc96b9: история выдачи отпечатков — в /var/lib/xgw; по ней вариант A
     сохраняет отпечаток, когда рядом появляется и пропадает вариант B. В файле — только хеши."""

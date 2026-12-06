@@ -212,6 +212,8 @@ class FetchResult:
     host: str = ""
     address: str = ""
     from_fallback: bool = False
+    # IP, переданный в CONNECT для HTTPS и подтверждённый сертификатом по имени.
+    tunnel_address: str = ""
 
 
 def fetch_url(
@@ -782,6 +784,7 @@ def _request_once(
             host=host if address and not _is_ip(host) else "",
             address=address,
             from_fallback=from_fallback,
+            tunnel_address=tunnelled if parts.scheme == "https" else "",
         )
     except (OSError, http.client.HTTPException):
         if (address or tunnelled) and isinstance(dns, _Dns):

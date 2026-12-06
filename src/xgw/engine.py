@@ -483,9 +483,9 @@ def _load_subscription(
     Ответ без серверов считается сбоем — в том числе заглушка из одних служебных
     адресов: тогда берётся последняя удачная версия из кэша, а кэш не перезаписывается.
 
-    hosts — адреса доменов подписок (store.HostCache): прямой запрос, не дождавшийся
-    шифрованных резолверов, идёт по прежнему проверенному адресу, а удачный — записывает
-    свой адрес туда."""
+    hosts — адреса доменов подписок (store.HostCache). Удачный HTTPS-запрос записывает
+    подтверждённый IP напрямую или через туннель. При отказе резолверов следующий запрос
+    использует этот адрес с обычной проверкой сертификата."""
     label = f"{sub.name} ({masking.mask_url(sub.url)})"
     error = ""
     routes: list[tuple[str, tuple[str, int] | None]] = [("напрямую", None)]
@@ -527,16 +527,17 @@ def _load_subscription(
                 "подписка %s: резолверы не ответили — получена по прежнему адресу %s",
                 label, result.address,
             )
-        # Только https: по http ни сертификата, ни подлинности ответа нет — адрес, с которого
-        # пришёл ответ, ничем не подтверждён (пятый аудит, D3).
-        if hosts is not None and result.host and result.address and urlsplit(
-                result.url).scheme == "https":
+        # После разбора подписки сохраняем только адрес, подтверждённый HTTPS.
+        location = urlsplit(result.url)
+        cache_host = location.hostname if result.tunnel_address else result.host
+        cache_address = result.tunnel_address or result.address
+        if hosts is not None and location.scheme == "https" and cache_host and cache_address:
             try:
-                if hosts.remember(result.host, result.address):
+                if hosts.remember(cache_host, cache_address):
                     # Новый адрес (или имя) — одна строка; тот же адрес каждый час — молча.
                     logger.info(
-                        "подписка %s: получена напрямую, адрес её сервера записан в кэш адресов",
-                        label,
+                        "подписка %s: получена %s, адрес её сервера записан в кэш адресов",
+                        label, route,
                     )
             except OSError as exc:
                 logger.error("подписка %s: адрес не записан в %s: %s", label, hosts.path, exc)

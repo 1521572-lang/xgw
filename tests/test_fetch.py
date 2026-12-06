@@ -970,7 +970,32 @@ def test_connect_names_the_address_and_keeps_the_host_name(monkeypatch, no_sleep
     assert result.body == b"vless://x" and targets == ["203.0.113.8"]
     assert asked[0]["proxy"] == ("127.0.0.1", 1) and asked[0]["public_only"] is True
     assert b"Host: sub.example.com\r\n" in server.requests[0]
-    assert result.host == "" and result.address == ""  # адрес через туннель в кэш не идёт
+    assert result.host == "" and result.address == "" and result.tunnel_address == ""
+
+
+@pytest.mark.parametrize("host", ["localhost", "wrong.example.com"])
+def test_https_tunnel_reports_only_the_authenticated_target(trust, monkeypatch, host):
+    server = TlsServer(*trust, [_response(200, b"vless://x")])
+    targets = []
+
+    def tunnel(_proxy, target, _port, **_kwargs):
+        targets.append(target)
+        return socket.create_connection(("127.0.0.1", server.port), timeout=3)
+
+    monkeypatch.setattr(fetch, "open_tunnel", tunnel)
+    monkeypatch.setattr(fetch, "resolve_domain", lambda *_args, **_kwargs: ["203.0.113.8"])
+    options = dict(proxy=("127.0.0.1", 1), bootstrap=RESOLVERS, timeout=3, retries=0)
+    try:
+        if host == "localhost":
+            result = fetch_subscription(f"https://{host}/s", **options)
+            assert result.body == b"vless://x"
+            assert result.address == "" and result.tunnel_address == "203.0.113.8"
+        else:
+            with pytest.raises(FetchError, match="CERTIFICATE_VERIFY_FAILED"):
+                fetch_subscription(f"https://{host}/s", **options)
+        assert targets == ["203.0.113.8"]
+    finally:
+        server.sock.close()
 
 
 def test_tunnel_resolver_failure_does_not_mark_it_down(monkeypatch):
