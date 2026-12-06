@@ -54,7 +54,9 @@ M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль
 
 Flash проверяет разрешение доменов серверов VPN по заданию `p1-wave-m4b-vpn-server-dns-2026-12-06-29af7b8b` для `29af7b8bc25b8f79bd8a08113030a3989d4271e1`. Для автоматического запуска нужна регистрация фазы DNS серверов на ThinkCentre. [ТЗ для Flash](../handoff/M4B-VPN-SERVER-DNS-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-tunnel-subscription-cache-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-tunnel-subscription-cache-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+После отчёта проверить фоновое освежение адресов серверов при живом VPN. Текущая карточка проверяет разрешение во время сборки и тёплый старт.
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-vpn-server-dns-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 

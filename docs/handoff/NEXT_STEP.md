@@ -2,6 +2,8 @@
 
 Flash проверяет разрешение доменов серверов VPN по заданию `p1-wave-m4b-vpn-server-dns-2026-12-06-29af7b8b` для `29af7b8bc25b8f79bd8a08113030a3989d4271e1`. Для автоматического запуска нужна регистрация фазы DNS серверов на ThinkCentre. [ТЗ для Flash](./M4B-VPN-SERVER-DNS-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
 
+После отчёта проверить фоновое освежение адресов серверов при живом VPN. Текущая карточка проверяет разрешение во время сборки и тёплый старт.
+
 - `p1-wave-m4b-tunnel-subscription-cache-2026-12-06-7d344cb6`, `7d344cb62033e710f65e6d73ac67938bd62e3653` — **PASS в изоляции.** Подтверждены проверка TLS по имени, запись пригодного адреса, чтение с диска при тёплом старте и прямой запрос при недоступном DNS. Все 159 тестов прошли без пропусков. [Отчёт по кэшу HTTPS-подписок](https://github.com/1521572-lang/xgw/blob/d1f6c86f850a2cb269cf5bf66b7dd877896e4871/docs/reports/2026-12-06T1024Z_wave-m4b-tunnel-subscription-cache.md)
 
 - `p1-wave-m4b-bootstrap-dns-diag-2026-12-06-9182877f`, `9182877f7830f1921770b72228658dffe7fcbc46` — **PASS в изоляции.** Подтверждены отдельные исходы `DNS_BLOCKED`, `WAN_DOWN`, `DNS_WAN_UNKNOWN` и обработка NXDOMAIN. Все 177 тестов прошли без пропусков. [Отчёт диагностики M4b](https://github.com/1521572-lang/xgw/blob/54648dac0a2579559ac58b26e5dcbd6a1f6671ae/docs/reports/2026-12-06T1012Z_wave-m4b-bootstrap-dns-diag.md)
