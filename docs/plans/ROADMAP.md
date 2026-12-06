@@ -42,9 +42,13 @@ S4 принят на `0d0c59d5`. Изолированный стенд зафи�
 
 M2/D5 принят на `823c8c10`. Прошли 177 проверок без пропусков. sing-box 1.14.7 принял пять конфигураций, включая список портов, Gecko и Salamander. [Отчёт M2](https://github.com/1521572-lang/xgw/blob/452809104d8678d68e70ed0f54ddc00a1beff588/docs/reports/2026-12-06T0742Z_wave-m2-hysteria2-import.md)
 
-Тестовая модель на ThinkCentre проверяет M3 на `6fd45c4f59f0f58a1626d565fb05b749f9f2a57d`. Сверить опциональный профиль FinalMask, настройки XHTTP XMUX, прежние ступени, порядок API и две конфигурации Xray 26.11.9. Сравнение CPU относится к выделенному стенду. [ТЗ M3](https://github.com/1521572-lang/xgw/blob/50bc252b220dfd8ea0ccf4902847305e3e4ec3a7/docs/handoff/M3-XRAY-TRANSPORT-THINKCENTRE-2026-12-06.md)
+M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль FinalMask, параметры XHTTP XMUX и порядок применения через API. Прошли 237 тестов без пропусков. Xray 26.11.9 принял обе конфигурации. Замер CPU ждёт выделенного стенда. [Отчёт M3](https://github.com/1521572-lang/xgw/blob/2ed0321ad61543a77bfd39963801ae6c45681f9d/docs/reports/2026-12-06T0812Z_wave-m3-xray-transport.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m3-xray-transport-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m3-xray-transport-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+ThinkCentre проверяет M4a на `43a3c422c5cb00cbb5b26cecdc79d495e9362014`. Сверить опциональное повышение системных UDP-лимитов до 8 МиБ, откат, чтение очередей WAN и регрессию. Применение в VM и замер CAKE зависят от отдельного стенда. [ТЗ M4a](https://github.com/1521572-lang/xgw/blob/80c7ca15c8393af8742b770f32701ed8dc93a48d/docs/handoff/M4-QUIC-BUFFERS-THINKCENTRE-2026-12-06.md)
+
+Следующий блок M4b — периодическое обновление bootstrap-DNS через живой VPN и различение `DNS_BLOCKED` и `WAN_DOWN`. Критерий — холодный и тёплый старт при недоступном прямом DoH.
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4-quic-buffers-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4-quic-buffers-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
