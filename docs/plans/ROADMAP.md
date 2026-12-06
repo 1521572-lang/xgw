@@ -84,7 +84,9 @@ R-20 на `26a8bc2acbbac90bdccdcd51cbffac7fc79fb3db` принят по форм�
 
 R-20 на `8d0b36ec8675b675255b8d86ef7e22dd640fe1ae` ограничивает чтение метрик заданным loopback-адресом. Ответ с перенаправлением возвращает исходный код ошибки. Для остальных запросов сохраняется штатная обработка перенаправлений. В WSL без привилегий прошли 25 контрактных и 472 регрессионных теста. Для автоматического запуска нужна регистрация рецептуры. [ТЗ R-20 · адрес чтения](../handoff/R20-METRICS-LOCAL-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r27-freepool-catalog-write-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r27-freepool-catalog-write-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+Следующее ТЗ по плану P2 — базовый замер опроса Xray на `d63d05a1323dca2fa4818f8f42e223794465ce41`. Фикстура считает обращения к метрикам и дочерние процессы API в шести сценариях. Результат станет базой для сравнения с оптимизацией. [ТЗ для ThinkCentre](../handoff/P2-XRAY-POLL-BASELINE-THINKCENTRE-2026-12-06.md)
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/xray-poll-baseline-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/xray-poll-baseline-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
