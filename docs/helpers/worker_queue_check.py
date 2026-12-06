@@ -6,8 +6,10 @@ import argparse
 import ctypes
 import errno
 import json
+import multiprocessing
 import os
 import re
+import signal
 import socket
 import stat
 import subprocess
@@ -113,12 +115,12 @@ def loopback_rule():
                        check=True, timeout=3)
 
 
-def send_packets(count):
+def send_packets(count, *, payload=b"xgw-test"):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
         sender.settimeout(0.5)
         for _ in range(count):
             try:
-                sender.sendto(b"xgw-test", ("127.0.0.1", PORT))
+                sender.sendto(payload, ("127.0.0.1", PORT))
             except OSError as exc:
                 if exc.errno not in (errno.EPERM, errno.ENOBUFS):
                     raise
@@ -158,6 +160,100 @@ def accept_next(listener):
     library, handle, netlink = listener
     packet = netlink.recv(65536)
     require(library.nfq_handle_packet(handle, packet, len(packet)) >= 0, "test_verdict")
+
+
+def serve_verdicts(ready):
+    with queue_listener(64) as listener:
+        ready.set()
+        while True:
+            try:
+                accept_next(listener)
+            except TimeoutError:
+                continue
+
+
+@contextmanager
+def listener_process():
+    context = multiprocessing.get_context("fork")
+    ready = context.Event()
+    process = context.Process(target=serve_verdicts, args=(ready,))
+    process.start()
+    try:
+        require(ready.wait(3) and process.is_alive(), "stall_listener_not_ready")
+        yield process.pid
+    finally:
+        if process.is_alive():
+            process.kill()  # A stopped child cannot handle SIGTERM.
+        process.join(3)
+        require(not process.is_alive(), "stall_listener_not_reaped")
+        process.close()
+
+
+def run_stall(folder):
+    sys.path.insert(0, str(folder / "src"))
+    from xgw.desync import worker
+
+    slot = worker.WorkerSlot()
+
+    def observe(lease, pid):
+        owner = worker.owner_sample(lambda *_a, **_kw: str(pid), lease.unit, QUEUE)
+        require(owner is not None and owner.pending_packets is not None, "stall_owner_missing")
+        return slot.observe_owner(lease, True, owner), owner
+
+    with loopback_rule(), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+        receiver.bind(("127.0.0.1", PORT))
+        receiver.settimeout(1)
+        with listener_process() as pid:
+            lease = slot.reserve(worker.ENGINE_UNIT, QUEUE)
+            verified, empty = observe(lease, pid)
+            require(verified and empty.pending_packets == 0, "stall_queue_not_empty")
+            send_packets(1)
+            require(receiver.recv(64) == b"xgw-test", "stall_healthy_delivery")
+
+            os.kill(pid, signal.SIGSTOP)
+            stop_until = time.monotonic() + 2
+            while os.waitid(os.P_PID, pid, os.WSTOPPED | os.WNOHANG | os.WNOWAIT) is None:
+                require(time.monotonic() < stop_until, "stall_listener_not_suspended")
+                time.sleep(0.01)
+
+            send_packets(3)
+            started = time.monotonic()
+            verified, backlog = observe(lease, pid)
+            require(verified and backlog.pending_packets == 3, "stall_initial_backlog")
+            added = False
+            while verified:
+                elapsed = time.monotonic() - started
+                require(elapsed < 27, "stall_not_detected")
+                if elapsed >= 5 and not added:
+                    send_packets(2)
+                    added = True
+                time.sleep(1)
+                verified, backlog = observe(lease, pid)
+            _, journal = slot.snapshot()
+            events = [event for event in journal["events"] if event["phase"] == "queue_stalled"]
+            require(slot.stalled(lease) and journal["queue_counters"] is None
+                    and len(events) == 1 and events[0]["stalled_ms"] >= 20_000
+                    and backlog.pending_packets == 5 and backlog.counters[:2] == (0, 0),
+                    "stall_detection_evidence")
+            require(not observe(lease, pid)[0]
+                    and slot.snapshot()[1]["last_seq"] == journal["last_seq"], "stall_duplicate_event")
+            print(json.dumps({"case": "stalled", "generation": lease.generation,
+                              "pending": backlog.pending_packets, "stalled_ms": events[0]["stalled_ms"]}),
+                  flush=True)
+
+        require(not worker.occupied(QUEUE), "stall_queue_still_bound")
+        slot.release(lease)
+        with listener_process() as pid:
+            replacement = slot.reserve(worker.ENGINE_UNIT, QUEUE)
+            verified, empty = observe(replacement, pid)
+            require(verified and empty.pending_packets == 0
+                    and replacement.generation == lease.generation + 1, "stall_replacement_owner")
+            send_packets(1, payload=b"xgw-recovered")
+            require(receiver.recv(64) == b"xgw-recovered", "stall_replacement_delivery")
+            print(json.dumps({"case": "recovered", "generation": replacement.generation,
+                              "pending": empty.pending_packets, "delivered": 1}), flush=True)
+        slot.release(replacement)
+    require(not worker.occupied(QUEUE), "stall_queue_left_bound")
 
 
 def run_latency(folder):
@@ -511,6 +607,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--pending-only", action="store_true")
     modes.add_argument("--latency-only", action="store_true")
+    modes.add_argument("--stall-only", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -528,6 +625,8 @@ def main():
             run_latency(folder)
         elif args.pending_only:
             run_pending(folder)
+        elif args.stall_only:
+            run_stall(folder)
         else:
             require(VERSION.search(subprocess.check_output([str(BINARY), "--version"],
                                                            stderr=subprocess.STDOUT, timeout=5))
@@ -541,6 +640,8 @@ def main():
         return 2
     if args.latency_only:
         print("NFQUEUE_LATENCY_LAB_OK")
+    elif args.stall_only:
+        print("NFQUEUE_STALL_LAB_OK")
     else:
         print("NFQUEUE_PENDING_LAB_OK" if args.pending_only else "WORKER_QUEUE_LAB_OK")
     return 0

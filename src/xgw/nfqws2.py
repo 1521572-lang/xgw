@@ -485,6 +485,7 @@ class Controller:
         self.runtime = runtime or Runtime()
         self.profile = ""
         self.installation: Installation | None = None
+        self._stall_retry_at = 0.0
         self.view = {"state": "off", "reason": "off"}
 
     def _stop(self) -> str:
@@ -541,11 +542,20 @@ class Controller:
             self.view = {"state": "fallback", "reason": error or "conntrack_accounting_required"}
             return
         try:
+            if time.monotonic() < self._stall_retry_at:
+                if self.view["state"] != "fallback":
+                    self.view = {"state": "fallback", "reason": "queue_stalled", "profile": profile}
+                return
             key = launch_key(cfg, installation, profile)
             if (self.view["state"] == "active" and key == self.runtime.key
                     and self.runtime.alive(cfg.zapret2.engine_queue)):
                 self.view = {"state": "active", "profile": profile,
                              "queue": cfg.zapret2.engine_queue}
+                return
+            if worker.runtime_stalled(self.runtime):
+                error = self._stop()
+                self._stall_retry_at = time.monotonic() + cfg.zapret2.retry_seconds
+                self.view = {"state": "fallback", "reason": error or "queue_stalled", "profile": profile}
                 return
             self.runtime.start(cfg, installation, profile)
             if not self.runtime.wait_ready(cfg.zapret2.engine_queue, cancel):

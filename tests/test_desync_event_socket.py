@@ -142,6 +142,25 @@ def test_worker_fault_exports_only_allowlisted_reason():
     assert transport.cursor_response(status, None, 0, NOW)["state"] == "unavailable"
 
 
+def test_stalled_queue_event_survives_cursor_projection_without_a_healthy_sample(monkeypatch):
+    now = 0.0
+    monkeypatch.setattr(worker.time, "monotonic", lambda: now)
+    slot = worker.WorkerSlot()
+    lease = slot.reserve(worker.ENGINE_UNIT, 201)
+    owner = worker.QueueOwner("private_socket", (0, 0, 3), 3)
+    for now in (0.0, 10.0, 20.0):
+        slot.observe_owner(lease, True, owner)
+    history = slot.snapshot()[1]
+    status = {"daemon": True, "updated": NOW, "zapret2_worker_events": history}
+    reply = transport.cursor_response(status, None, 0, NOW)
+    item = reply["events"][-1]
+    assert reply["queue_counters"] is None
+    assert (item["phase"], item["pending_packets"], item["stalled_ms"]) == ("queue_stalled", 3, 20_000)
+    assert set(item) == set(transport.EVENT_FIELDS + transport.STALL_FIELDS)
+    history["events"][-1]["pending_packets"] = True
+    assert transport.cursor_response(status, None, 0, NOW)["state"] == "unavailable"
+
+
 @pytest.mark.parametrize("frame", [
     b'{"version":true,"epoch":null,"after":0}\n',
     b'{"version":1,"epoch":null,"after":1}\n',

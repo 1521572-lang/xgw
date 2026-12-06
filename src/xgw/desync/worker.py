@@ -24,6 +24,7 @@ EVENT_LIMIT = 64
 COUNTER_MAX = (1 << 32) - 1
 QUEUE_SOURCE = "proc_nfnetlink_queue"
 QUEUE_FRESH_SECONDS = 90
+STALL_MIN_SECONDS = 10.0
 COUNTER_FIELDS = ("unit", "queue", "generation", "source", "at", "overflow", "netlink")
 RUN_FIELD = "XGW_WORKER_RUN"
 FATAL_MESSAGES = {
@@ -64,6 +65,9 @@ class WorkerSlot:
         self._queue_sample: QueueOwner | None = None
         self._queue_at = 0.0
         self._queue_series = 0
+        self._stall_anchor: tuple[float, QueueOwner] | None = None
+        self._stall_since: float | None = None
+        self._stalled_socket: str | None = None
         self._events: deque[dict] = deque(maxlen=EVENT_LIMIT)
 
     def reserve(self, unit: str, queue: int, *, policy_key: str | None = None) -> Lease:
@@ -77,6 +81,7 @@ class WorkerSlot:
             self._startup_ms = None
             self._policy_key = policy_key
             self._fault_checked = False
+            self._stall_anchor = self._stall_since = self._stalled_socket = None
             self._event("reserved", self.lease)
             return self.lease
 
@@ -84,6 +89,10 @@ class WorkerSlot:
         with self._lock:
             if self.lease is not lease:
                 return False
+            if self._stalled_socket is not None:
+                if not verified or owner is None or owner.socket == self._stalled_socket:
+                    return False
+                self._stalled_socket = None
             if self._verified != verified:
                 self._verified = verified
                 if verified and self._startup_ms is None:
@@ -92,19 +101,60 @@ class WorkerSlot:
             previous = self._queue_sample
             self._queue_sample = None
             if not verified or owner is None or owner.counters is None:
+                self._stall_anchor = self._stall_since = None
                 return verified
             self._queue_sample = owner
             self._queue_at = time.time()
-            if (previous is not None and previous.socket == owner.socket
-                    and previous.counters is not None
-                    and all(a <= b for a, b in zip(previous.counters, owner.counters, strict=True))):
+            continuous = (
+                previous is not None and previous.socket == owner.socket
+                and previous.counters is not None
+                and all(a <= b for a, b in zip(previous.counters, owner.counters, strict=True))
+            )
+            if continuous:
                 overflow = owner.counters[0] - previous.counters[0]
                 netlink = owner.counters[1] - previous.counters[1]
                 if overflow or netlink:
                     self._event("queue_drops", lease, overflow_delta=overflow, netlink_delta=netlink)
             else:
                 self._queue_series += 1
-            return verified
+            return self._observe_progress(lease, owner, continuous)
+
+    def _observe_progress(self, lease: Lease, owner: QueueOwner, continuous: bool) -> bool:
+        if not owner.pending_packets:
+            self._stall_anchor = self._stall_since = None
+            return True
+
+        now = time.monotonic()
+        if not continuous or self._stall_anchor is None:
+            self._stall_anchor, self._stall_since = (now, owner), None
+            return True
+
+        then, anchor = self._stall_anchor
+        _, user_drops, sequence = owner.counters
+        _, old_user_drops, old_sequence = anchor.counters
+        # IDs are allocated before delivery, so an increased sequence alone isn't progress.
+        enqueued = (sequence - old_sequence) - (user_drops - old_user_drops)
+        # procfs does not lock the queue across fields. Treat impossible deltas as new baselines.
+        if enqueued < 0 or anchor.pending_packets + enqueued > owner.pending_packets:
+            self._stall_anchor, self._stall_since = (now, owner), None
+            return True
+        if now - then < STALL_MIN_SECONDS:
+            return True
+        if self._stall_since is None:
+            self._stall_anchor, self._stall_since = (now, owner), then
+            return True
+
+        self._stalled_socket = owner.socket
+        self._verified = False
+        self._queue_sample = None
+        self._event("queue_stalled", lease, pending_packets=owner.pending_packets,
+                    stalled_ms=int((now - self._stall_since) * 1000))
+        self._stall_anchor = self._stall_since = None
+        return False
+
+    def stalled(self, lease: Lease | None) -> bool:
+        with self._lock:
+            return lease is not None and self.lease is lease and self._stalled_socket is not None
 
     def log_property(self, lease: Lease) -> str:
         return f"LogExtraFields={self._log_field(lease)}"
@@ -130,6 +180,7 @@ class WorkerSlot:
                 self._event("released", lease)
                 self.lease = None
                 self._queue_sample = None
+                self._stall_anchor = self._stall_since = self._stalled_socket = None
 
     def _event(self, phase: str, lease: Lease, **details: int | str) -> None:
         self._seq += 1
@@ -158,6 +209,11 @@ class WorkerSlot:
                 "events": [dict(event) for event in self._events],
                 "queue_counters": counters, "queue_series": self._queue_series, "startup": startup,
             }
+
+
+def runtime_stalled(runtime) -> bool:
+    slot = getattr(runtime, "slot", None)
+    return isinstance(slot, WorkerSlot) and slot.stalled(getattr(runtime, "lease", None))
 
 
 def policy_revision(settings) -> str | None:

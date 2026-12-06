@@ -901,9 +901,11 @@ class Controller:
         self.view["vpn_control_retry_pending"] = False
         if now + VPN_CONTROL_SECONDS >= self.next_check or cfg.zapret2.probe_urls[1] != url:
             return
+        stopped = (not self.runtime.alive(cfg.zapret2.queue_num)
+                   and not worker.runtime_stalled(self.runtime))
         control = self._fallback_vpn_control(
             cfg, applied, port, cancel, gate_closed=True, routed_back=True,
-            stopped=not self.runtime.alive(cfg.zapret2.queue_num), target="cdn", retry=True,
+            stopped=stopped, target="cdn", retry=True,
         )
         self._record_vpn_control("cdn", control, retry=True)
 
@@ -981,6 +983,8 @@ class Controller:
                     return False  # следующая итерация подтвердит живую очередь
                 if self.ready:
                     if not self.runtime.alive(cfg.zapret2.queue_num):
+                        if worker.runtime_stalled(self.runtime):
+                            raise ValueError("queue_stalled")
                         if self.start_deadline is not None and now < self.start_deadline:
                             return False  # гейт остаётся закрыт до подтверждения очереди
                         raise ValueError("worker_start_timeout" if self.start_deadline is not None
@@ -998,6 +1002,8 @@ class Controller:
                         self.runtime.gate(probe_lease(cfg.zapret2.check_seconds + 60, expiry))
                         self.probe_failure = "probe_failed"
                         if not self.probe(cfg, applied, cancel):
+                            if worker.runtime_stalled(self.runtime):
+                                raise ValueError("queue_stalled")
                             raise ValueError(self.probe_failure)
                         if cfg.zapret2.youtube_transport_probe:
                             self.last_transport_ok_at = time.time()
@@ -1006,7 +1012,8 @@ class Controller:
                         self.next_check = now + cfg.zapret2.check_seconds
                 if self.healthy and not comparing and (cancel is None or not cancel.is_set()):
                     if not self.runtime.alive(cfg.zapret2.queue_num):
-                        raise ValueError("worker_down")
+                        raise ValueError("queue_stalled" if worker.runtime_stalled(self.runtime)
+                                         else "worker_down")
                     # Старый удачный GET не продлевает разрешение бесконечно.
                     lease = max(1, int(self.next_check - now) + 60)
                     gate_started = time.monotonic()
@@ -1035,7 +1042,7 @@ class Controller:
             # Ни URL, ни argv/вывод nfqws2, ни пароль служебного входа не публикуются.
             probe_errors = {"probe_failed", "youtube_cdn_probe_failed",
                             "youtube_page_probe_failed"}
-            codes = {"queue_busy", "unsafe_files", "unsafe_directory", "worker_down",
+            codes = {"queue_busy", "unsafe_files", "unsafe_directory", "worker_down", "queue_stalled",
                      "bundle_mismatch", "bad_worker_options", "lua_init_failed",
                      "probe_budget", "apply_failed", CDN_EXPIRED,
                      "worker_unit_busy", "worker_handoff_pending", "worker_start_timeout",
@@ -1045,7 +1052,7 @@ class Controller:
             self.last_error = reason
             self.next_check = (now if reason in (CDN_EXPIRED, "probe_budget")
                                else now + cfg.zapret2.retry_seconds)
-            check_vpn = (reason == "worker_down" or reason in probe_errors
+            check_vpn = (reason in ("worker_down", "queue_stalled") or reason in probe_errors
                          or (reason == "probe_budget" and active(applied)))
         self.healthy = False
         self.cdn_gate_until = None
@@ -1145,6 +1152,8 @@ class Controller:
                     self.view = {"state": "active", "reason": "worker_ready",
                                  "valid_until": valid_until, "without_vpn": True}
                     return
+                if self.ready and worker.runtime_stalled(self.runtime):
+                    raise ValueError("queue_stalled")
                 if self.start_deadline is not None and now < self.start_deadline:
                     self.view = {"state": "preparing", "reason": "nfqueue"}
                     return
@@ -1153,7 +1162,7 @@ class Controller:
                                      else "worker_down")
                 reason = self.last_error or "retry_wait"
         except (OSError, ValueError, cmd.CommandError) as exc:
-            codes = {"queue_busy", "unsafe_files", "unsafe_directory", "worker_down",
+            codes = {"queue_busy", "unsafe_files", "unsafe_directory", "worker_down", "queue_stalled",
                      "bundle_mismatch", "bad_worker_options", "lua_init_failed",
                      "worker_start_timeout", "apply_failed", "worker_unit_busy",
                      "worker_handoff_pending", "stopping"}

@@ -8,6 +8,7 @@ const phases = {
   reserved: "Очередь зарезервирована", owner_verified: "Владелец очереди подтверждён",
   owner_unverified: "Владелец очереди перестал подтверждаться", released: "Очередь освобождена",
   queue_drops: "Потери в очереди", worker_fault: "Диагностика остановки воркера",
+  queue_stalled: "Обработка очереди остановилась",
 };
 const workerFaults = {
   hostlist_reload_failed: "Ошибка загрузки списка доменов",
@@ -452,6 +453,9 @@ function renderJournal(journal) {
     if (event.phase === "queue_drops") {
       fields.push("переполнение +" + count(event.overflow_delta),
         "доставка netlink +" + count(event.netlink_delta));
+    } else if (event.phase === "queue_stalled") {
+      fields.push("ожидают: " + count(event.pending_packets),
+        "без обработки: " + count(event.stalled_ms) + " мс");
     } else if (event.phase === "worker_fault" && workerFaults[event.reason]) {
       fields.push(workerFaults[event.reason]);
     }

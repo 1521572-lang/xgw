@@ -35,6 +35,7 @@ REASONS = {
     "xray_identity_missing": "Очередь Engine ждёт отдельную учётную запись xray.",
     "not_found": "Не найден бинарник nfqws2 или обязательные библиотеки Lua.",
     "worker_down": "Обработчик или очередь недоступны.",
+    "queue_stalled": "В очереди остаются пакеты, обработчик перестал выдавать вердикты.",
     "conntrack_accounting_required": "Очередь Engine требует учёта пакетов (nf_conntrack_acct=1).",
     "worker_start_timeout": "Обработчик не подтвердил готовность вовремя.",
     "queue_busy": "Номер очереди занят.",

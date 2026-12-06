@@ -32,15 +32,19 @@ MAX_SEQUENCE = (1 << 63) - 1
 FRESH_SECONDS = 90
 EPOCH = re.compile(r"[0-9a-f]{32}")
 POLICY_KEY = re.compile(r"[0-9a-f]{64}")
-PHASES = ("reserved", "owner_verified", "owner_unverified", "queue_drops", "worker_fault", "released")
+PHASES = ("reserved", "owner_verified", "owner_unverified", "queue_drops", "queue_stalled",
+          "worker_fault", "released")
 UNITS = (worker.ENGINE_UNIT, worker.SELECTED_UNIT)
 EVENT_FIELDS = ("seq", "at", "phase", "unit", "queue", "generation", "policy_key")
 DROP_FIELDS = ("overflow_delta", "netlink_delta")
+STALL_FIELDS = ("pending_packets", "stalled_ms")
 
 
 def event_details(phase: str) -> tuple[str, ...]:
     if phase == "queue_drops":
         return DROP_FIELDS
+    if phase == "queue_stalled":
+        return STALL_FIELDS
     if phase == "worker_fault":
         return ("reason",)
     return ()
@@ -78,6 +82,11 @@ def _valid_event(event: object, seq: int) -> bool:
         deltas = [event.get(key) for key in DROP_FIELDS]
         if not all(_integer(v, 0, worker.COUNTER_MAX) for v in deltas) or not any(deltas):
             return False
+    if event["phase"] == "queue_stalled" and not (
+        _integer(event.get("pending_packets"), 1, worker.COUNTER_MAX)
+        and _integer(event.get("stalled_ms"), 1, MAX_SEQUENCE)
+    ):
+        return False
     if event["phase"] == "worker_fault":
         reason = event.get("reason")
         if not isinstance(reason, str) or reason not in worker.FAULT_REASONS:

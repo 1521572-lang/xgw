@@ -278,6 +278,16 @@ test("worker fault journal distinguishes an IP list failure", () => {
   assert.match(item.children[1].textContent, /поколение 9.*Ошибка загрузки списка IP-адресов/);
 });
 
+test("stalled queue journal shows backlog and elapsed time", () => {
+  const browser = page();
+  browser.evaluate(`renderJournal({available: true, epoch: "trial", omitted: 0, events: [{
+    phase: "queue_stalled", at: 1000, unit: "xgw-nfqws2.service", generation: 9,
+    queue: 201, pending_packets: 4, stalled_ms: 20000
+  }]})`);
+  const [item] = browser.element("event-list").children;
+  assert.match(item.children[1].textContent, /Обработка очереди остановилась.*ожидают: 4.*мс/);
+});
+
 test("online bypasses backoff and coalesces with an in-flight GET", async () => {
   const browser = page();
   browser.requests[0](503);

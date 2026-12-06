@@ -216,6 +216,201 @@ def test_queue_counters_record_only_deltas_with_continuous_owner():
     assert slot.snapshot()[1]["queue_counters"] is None and slot.lease is newer
 
 
+@pytest.mark.parametrize(("pending", "sequence"), [
+    ((3, 3, 3), (10, 10, 10)),
+    ((3, 8, 14), (10, 15, 21)),
+])
+def test_stall_requires_two_full_intervals_with_still_pending_packets(monkeypatch, pending, sequence):
+    now = 0.0
+    monkeypatch.setattr(worker.time, "monotonic", lambda: now)
+    slot = worker.WorkerSlot()
+    lease = slot.reserve(worker.ENGINE_UNIT, 201)
+    for now in range(20):
+        index = 0 if now < 4 else 1 if now < 15 else 2
+        owner = worker.QueueOwner("first", (0, 0, sequence[index]), pending[index])
+        assert slot.observe_owner(lease, True, owner)
+    now = 20.0
+    assert not slot.observe_owner(lease, True, owner)
+    assert not slot.observe_owner(lease, True, owner)
+    assert not slot.observe_owner(lease, False)
+    assert slot.stalled(lease)
+    history = slot.snapshot()[1]
+    assert [event["phase"] for event in history["events"]] == [
+        "reserved", "owner_verified", "queue_stalled",
+    ]
+    assert history["events"][-1]["pending_packets"] == pending[-1]
+    assert history["events"][-1]["stalled_ms"] == 20_000
+    assert history["queue_counters"] is history["startup"] is None
+
+    assert slot.observe_owner(lease, True, worker.QueueOwner("replacement", (0, 0, 0), 0))
+    assert not slot.stalled(lease)
+    slot.release(lease)
+    other = slot.reserve(worker.SELECTED_UNIT, 201)
+    assert not slot.stalled(lease) and not slot.stalled(other)
+    assert slot.observe_owner(other, True, owner)
+
+
+@pytest.mark.parametrize("interrupt", [
+    worker.QueueOwner("first", (0, 1, 21), 0),
+    worker.QueueOwner("first", (0, 1, 121), 8),
+    worker.QueueOwner("first", (0, 1, 1), 3),
+    worker.QueueOwner("first", (0, 0, 20), 3),
+    worker.QueueOwner("first", (0, 1, 20)),
+    worker.QueueOwner("other", (0, 1, 20), 3),
+    None,
+])
+def test_stall_is_reset_by_drain_progress_counter_wrap_or_uncertain_owner(monkeypatch, interrupt):
+    now = 0.0
+    monkeypatch.setattr(worker.time, "monotonic", lambda: now)
+    slot = worker.WorkerSlot()
+    lease = slot.reserve(worker.ENGINE_UNIT, 201)
+    idle = worker.QueueOwner("first", (0, 1, 20), 0)
+    assert slot.observe_owner(lease, True, idle)
+    now = 3600.0
+    assert slot.observe_owner(lease, True, idle)
+    baseline = worker.QueueOwner("first", idle.counters, 3)
+    assert slot.observe_owner(lease, True, baseline)
+    now += 10.0
+    assert slot.observe_owner(lease, True, baseline)
+    now += 1.0
+    assert slot.observe_owner(lease, interrupt is not None, interrupt) == (interrupt is not None)
+    now += 10.0
+    if interrupt is not None:
+        baseline = worker.QueueOwner(interrupt.socket, interrupt.counters,
+                                     interrupt.pending_packets or 3)
+    assert slot.observe_owner(lease, True, baseline)
+    assert not slot.stalled(lease)
+
+
+def test_netlink_drops_do_not_count_as_queue_progress(monkeypatch):
+    now = 0.0
+    monkeypatch.setattr(worker.time, "monotonic", lambda: now)
+    slot = worker.WorkerSlot()
+    lease = slot.reserve(worker.ENGINE_UNIT, 201)
+    for now in (0.0, 10.0, 20.0):
+        drops = round(now)
+        owner = worker.QueueOwner("first", (0, drops, 3 + drops), 3)
+        assert slot.observe_owner(lease, True, owner) == (now < 20.0)
+    assert slot.stalled(lease)
+
+
+@pytest.fixture()
+def stall_runtime(monkeypatch, tmp_path):
+    def create(module):
+        state = {"now": 0.0, "running": False, "stop_allowed": True, "pending": 0}
+        calls = []
+
+        def runner(argv, **kwargs):
+            if argv[:2] == ["systemctl", "is-active"]:
+                return "active" if argv[2] == module.UNIT and state["running"] else "inactive"
+            if argv[0] == "systemd-run":
+                assert not state["running"]
+                calls.append("start")
+                state["running"] = True
+            elif argv == ["systemctl", "stop", module.UNIT]:
+                assert state["running"]
+                calls.append("stop")
+                if state["stop_allowed"]:
+                    state["running"] = False
+            elif argv[:2] == ["nft", "-f"]:
+                calls.append("gate")
+            else:
+                pytest.fail(f"unexpected command: {argv[:2]}")
+            return ""
+
+        runtime = (nfqws2.Runtime(runner, offload_journal=tmp_path / "offload.json")
+                   if module is nfqws2 else zapret2.Runtime(runner))
+        monkeypatch.setattr(runtime, "occupied", lambda queue: state["running"])
+        monkeypatch.setattr(worker.time, "monotonic", lambda: state["now"])
+        monkeypatch.setattr(worker_preflight, "check", lambda args, runner: args)
+        monkeypatch.setattr(worker, "owner_sample", lambda *_: worker.QueueOwner(
+            "fixture", (0, 0, state["pending"]), state["pending"],
+        ))
+        return runtime, state, calls
+
+    return create
+
+
+@pytest.mark.parametrize("stop_allowed", [True, False])
+def test_engine_waits_for_confirmed_stop_and_cooldown(stall_runtime, monkeypatch, stop_allowed):
+    runtime, state, calls = stall_runtime(nfqws2)
+    controller = nfqws2.Controller(runtime)
+    cfg = Config()
+    cfg.zapret2.engine = "auto"
+    installation = nfqws2.Installation(Path("nfqws2"), Path("lua"), dict.fromkeys(nfqws2.BLOBS))
+    monkeypatch.setattr(nfqws2, "find_installation", lambda cfg: installation)
+    monkeypatch.setattr(nfqws2, "xray_user_uid", lambda: 200)
+    monkeypatch.setattr(nfqws2.sysctl, "conntrack_accounting", lambda: True)
+
+    def step(now):
+        state["now"] = now
+        controller.step(cfg, ["nfqws2:seqovl"], active=True)
+
+    step(0)
+    previous = runtime.lease
+    assert previous is not None and controller.view["state"] == "active"
+    state.update(pending=3, stop_allowed=stop_allowed)
+    for now in (1, 11, 21):
+        step(now)
+    assert calls == ["start", "stop"]
+    assert controller.view["reason"] == ("queue_stalled" if stop_allowed else "worker_stop_failed")
+    assert runtime.lease is (None if stop_allowed else previous)
+    state.update(pending=0, stop_allowed=True)
+    due = 21 + cfg.zapret2.retry_seconds
+    step(due - 1)
+    assert calls == ["start", "stop"]
+    step(due)
+    if not stop_allowed:
+        assert calls == ["start", "stop", "stop"] and runtime.lease is None
+        step(due + cfg.zapret2.retry_seconds)
+    assert calls[-1] == "start" and calls.count("start") == 2
+    assert runtime.lease.generation == previous.generation + 1
+    assert controller.view["state"] == "active"
+
+
+@pytest.mark.parametrize("mode", ["selective", "standalone"])
+def test_selected_controller_closes_route_and_recovers_stalled_worker(stall_runtime, mode):
+    from test_zapret2 import Harness
+
+    from xgw.generator import builder
+
+    runtime, state, calls = stall_runtime(zapret2)
+    harness = Harness()
+    harness.cfg.zapret2.mode = mode
+    harness.controller.runtime = runtime
+    if mode == "standalone":
+        harness.current = builder.build(harness.cfg, builder.Selection(), hosts={}).config
+
+    def step(now):
+        state["now"] = now
+        if mode == "standalone":
+            harness.controller.step_standalone(
+                harness.cfg, harness.current, now, harness.apply, allowed=True,
+            )
+        else:
+            harness.step(now)
+
+    for now in (0, 1, 2):
+        step(now)
+    previous = runtime.lease
+    assert previous is not None and zapret2.active(harness.current)
+    state["pending"] = 3
+    for now in (3, 13, 23):
+        step(now)
+    assert harness.controller.view["reason"] == "queue_stalled"
+    assert harness.controller.view["gate_closed"] and not zapret2.active(harness.current)
+    assert runtime.lease is None and calls[-2:] == ["gate", "stop"]
+    state["pending"] = 0
+    due = 23 + harness.cfg.zapret2.retry_seconds
+    step(due - 1)
+    assert calls.count("start") == 1
+    step(due)
+    step(due + 1)
+    assert calls.count("start") == 2
+    assert runtime.lease.generation == previous.generation + 1
+    assert zapret2.active(harness.current)
+
+
 @pytest.mark.parametrize(("messages", "reason"), [
     (["hostlists load failed. this is fatal.", "LUA ERROR: private path"], "hostlist_reload_failed"),
     (["ipset load failed. this is fatal."], "ipset_reload_failed"),
