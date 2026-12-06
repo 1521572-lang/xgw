@@ -1,6 +1,8 @@
-# Следующий шаг · R-20 · формат метрик Xray
+# Следующий шаг · R-20 · адрес чтения метрик Xray
 
-Flash проверяет разбор метрик Xray по заданию `p2-r20-metrics-schema-2026-12-06-26a8bc2a` на `26a8bc2acbbac90bdccdcd51cbffac7fc79fb3db`. Для автоматического запуска нужна регистрация рецептуры R-20 на ThinkCentre. [ТЗ R-20](./R20-METRICS-SCHEMA-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Flash проверяет адрес чтения метрик Xray по заданию `p2-r20-metrics-local-2026-12-06-8d0b36ec` на `8d0b36ec8675b675255b8d86ef7e22dd640fe1ae`. Для автоматического запуска нужна регистрация рецептуры на ThinkCentre. [ТЗ R-20 · адрес чтения](./R20-METRICS-LOCAL-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+- `p2-r20-metrics-schema-2026-12-06-26a8bc2a`, `26a8bc2acbbac90bdccdcd51cbffac7fc79fb3db` — **PASS по формату метрик.** `PIN`, 19 контрактных и 351 регрессионный тест прошли на ThinkCentre без пропусков. Подтверждены форма снимка, единицы задержки, логический `alive` и состав счётчиков. Доступ локальных UID остаётся отдельным пунктом. [Отчёт R-20](https://github.com/1521572-lang/xgw/blob/7e85d62a158ad0094e20580f149097fb28ac80e3/docs/reports/2026-12-06T1721Z_r20-metrics-schema.md)
 
 - `p2-r26-monitor-locale-2026-12-06-69a32be1`, `69a32be1c740d70603d966fcb85cebf7ebebc275` — **Частично.** `PIN=PASS`, `CONTRACTS=PASS`: 160 тестов, без пропусков. `NATIVE=BLOCKED`: ThinkCentre запрещает непривилегированные пользовательские и сетевые пространства имён (`/proc/self/uid_map: Operation not permitted`). Нативный прогон `ip` и `nft` на ThinkCentre остаётся открытым, `busctl` проверен на фикстуре. [Отчёт R-26](https://github.com/1521572-lang/xgw/blob/29817dd5a3741b17e47d39059e3796c0f7428320/docs/reports/2026-12-06T1708Z_r26-monitor-locale.md)
 
