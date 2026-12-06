@@ -1,6 +1,8 @@
-# Следующий шаг · R-26 · локаль и формат событий
+# Следующий шаг · R-20 · формат метрик Xray
 
-Flash проверяет локаль и формат мониторов по заданию `p2-r26-monitor-locale-2026-12-06-69a32be1` на `69a32be1c740d70603d966fcb85cebf7ebebc275`. Для автоматического запуска нужна регистрация рецептуры R-26 на ThinkCentre. [ТЗ R-26](./R26-MONITOR-LOCALE-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Flash проверяет разбор метрик Xray по заданию `p2-r20-metrics-schema-2026-12-06-26a8bc2a` на `26a8bc2acbbac90bdccdcd51cbffac7fc79fb3db`. Для автоматического запуска нужна регистрация рецептуры R-20 на ThinkCentre. [ТЗ R-20](./R20-METRICS-SCHEMA-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+- `p2-r26-monitor-locale-2026-12-06-69a32be1`, `69a32be1c740d70603d966fcb85cebf7ebebc275` — **Частично.** `PIN=PASS`, `CONTRACTS=PASS`: 160 тестов, без пропусков. `NATIVE=BLOCKED`: ThinkCentre запрещает непривилегированные пользовательские и сетевые пространства имён (`/proc/self/uid_map: Operation not permitted`). Нативный прогон `ip` и `nft` на ThinkCentre остаётся открытым, `busctl` проверен на фикстуре. [Отчёт R-26](https://github.com/1521572-lang/xgw/blob/29817dd5a3741b17e47d39059e3796c0f7428320/docs/reports/2026-12-06T1708Z_r26-monitor-locale.md)
 
 - `p2-r25-probe-metadata-2026-12-06-d7ad21e4`, `d7ad21e47a20dea9b8b02bb41d64b854105dd0fb` — **PASS.** Конфигурация совпала с эталоном. Совпавшие префиксы трёх ролей получили разные теги и порты. Дубликат исключён из пула, действующие порты сохранены, служебные пропущены. Прошли шесть целевых и 142 регрессионных теста без пропусков. [Отчёт R-25](https://github.com/1521572-lang/xgw/blob/fbbac980b646d498ee33648bf9857a9567939c7e/docs/reports/2026-12-06T1648Z_r25-probe-metadata.md)
 
