@@ -1,6 +1,8 @@
-# Следующий шаг · R‑05 · загрузочное восстановление
+# Следующий шаг · R‑05 · ограничения основного демона
 
-Тестовая модель на ThinkCentre принимает 239f1438367ab4d57124d21b8417f5d2d3ac4dd0. Проверить юнит xgw-core-recover@, фактические права, изоляцию сети и возврат комплектов Xray и sing-box в четырёх случаях. После отчёта сверить SHA и обновить план. Ограничения основного демона остаются отдельным этапом. [ТЗ загрузочного этапа R‑05](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/R05-BOOT-RECOVERY-THINKCENTRE-2026-12-06.md)
+Тестовая модель на ThinkCentre принимает 7770657f12a10392aec5d755b606aa247c6b2ecf. Проверить UMask, фильтр syscall и запрет записываемой исполняемой памяти. В отдельной сети подтвердить чтение /proc/PID/fd, netlink, TUN, nft, Unix-сокет и проверку Xray. После отчёта сверить SHA и обновить план. [ТЗ демона R‑05](https://github.com/1521572-lang/xgw/blob/docs/thinkcentre-updates/docs/handoff/R05-DAEMON-SANDBOX-THINKCENTRE-2026-12-06.md)
+
+Загрузочный этап R‑05 принят на 239f1438. Изолированное восстановление прошло в четырёх случаях. Поля штатных ядер совпали. [Отчёт загрузочного этапа R‑05](https://github.com/1521572-lang/xgw/blob/653c84ccd792402e1413338a0d9b5b44cbc25221/docs/reports/2026-12-06T004800Z_r05-boot-recovery.md)
 
 R‑16 принят на f4996ffb. Повтор с Xray дал 168 успешных проверок без пропусков. [Отчёт R‑16](https://github.com/1521572-lang/xgw/blob/26a5f2ec0a7f7370f94987ebd2e3b04d4f3ac42f/docs/reports/2026-12-06T002000Z_r16-appapi-admission.md) · [Дорожная карта](../plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года)
 
