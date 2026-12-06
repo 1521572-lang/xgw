@@ -52,7 +52,7 @@ M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль
 
 Flash проверяет кэш адресов подписок по заданию `p1-wave-m4b-tunnel-subscription-cache-2026-12-06-7d344cb6` для `7d344cb62033e710f65e6d73ac67938bd62e3653`. Для автоматического запуска нужна регистрация фазы кэша M4b на ThinkCentre. Кэш доменов серверов VPN запланирован следующим этапом. [ТЗ для Flash](../handoff/M4B-TUNNEL-SUBSCRIPTION-CACHE-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4-quic-buffers-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4-quic-buffers-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-tunnel-subscription-cache-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m4b-tunnel-subscription-cache-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
