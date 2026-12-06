@@ -20,10 +20,12 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 import netns
@@ -279,7 +281,8 @@ SANDBOX_KEYS = (
     "ProtectSystem", "PrivateTmp", "NoNewPrivileges", "CapabilityBoundingSet", "ProtectHome",
     "ProtectKernelModules", "ProtectKernelLogs", "ProtectClock",
     "ProtectHostname", "RestrictNamespaces", "RestrictRealtime", "RestrictSUIDSGID",
-    "LockPersonality", "SystemCallArchitectures", "RestrictAddressFamilies",
+    "LockPersonality", "SystemCallArchitectures", "RestrictAddressFamilies", "UMask",
+    "SystemCallFilter", "SystemCallErrorNumber", "MemoryDenyWriteExecute",
 )
 
 
@@ -307,8 +310,14 @@ def _service_sandbox() -> list[str]:
 # (/dev/net/tun), уведомление (runuser и сокет шины в /run/user). И чего не должна: чужие
 # семейства сокетов, свои пространства имён, запись в домашние каталоги.
 SANDBOX_PROBE = r"""
-import json, os, socket, subprocess, sys
-result = {}
+import json, mmap, os, socket, subprocess, sys, tempfile
+from pathlib import Path
+
+if Path("/proc/self/ns/net").stat().st_ino != int(sys.argv[2]):
+    raise SystemExit("test network namespace required")
+fields = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text().splitlines())
+result = {"umask": fields["Umask"].strip(), "seccomp": fields["Seccomp"].strip()}
+
 def attempt(name, action):
     try:
         action()
@@ -317,6 +326,18 @@ def attempt(name, action):
         result[name] = f"errno {exc.errno}"
 attempt("packet", lambda: socket.socket(socket.AF_PACKET, socket.SOCK_RAW).close())
 attempt("netlink", lambda: socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, 0).close())
+
+def proc_peer():
+    with socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, socket.NETLINK_ROUTE) as sock:
+        fd = sock.fileno()
+        with subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.buffer.read()"],
+                              stdin=subprocess.PIPE, pass_fds=(fd,)) as peer:
+            try:
+                assert os.readlink(f"/proc/{peer.pid}/fd/{fd}") == os.readlink(f"/proc/self/fd/{fd}")
+            finally:
+                peer.communicate(timeout=5)
+attempt("proc_peer", proc_peer)
+
 attempt("inet6", lambda: socket.socket(socket.AF_INET6, socket.SOCK_STREAM).close())
 attempt("vsock", lambda: socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM).close())
 def forward():
@@ -330,21 +351,33 @@ def run(*argv):
 attempt("tuntap", lambda: run("ip", "tuntap", "add", "dev", "xgwsbx0", "mode", "tun"))
 attempt("nft", lambda: run("nft", "list", "ruleset"))
 attempt("runuser", lambda: run("runuser", "-u", "nobody", "--", "true"))
+
+def xray():
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json") as config:
+        json.dump({"outbounds": [{"tag": "direct", "protocol": "freedom"}]}, config)
+        config.flush()
+        run(sys.argv[3], "run", "-test", "-c", config.name)
+attempt("xray", xray)
+
 def bus():
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     client.settimeout(5)
     client.connect(sys.argv[1])
     client.close()
 attempt("bus", bus)
-def home():
-    with open("/root/.xgw-sandbox-probe", "w") as handle:
+
+def create_probe(directory):
+    with (Path(directory) / Path(sys.argv[1]).stem).open("x") as handle:
         handle.write("x")
-attempt("home_write", home)
-def run_dir():
-    with open("/run/.xgw-sandbox-probe", "w") as handle:
-        handle.write("x")
-attempt("run_write", run_dir)
+attempt("home_write", lambda: create_probe("/root"))
+attempt("run_write", lambda: create_probe("/run"))
 attempt("unshare", lambda: os.unshare(os.CLONE_NEWNET))
+
+def writable_executable():
+    with mmap.mmap(-1, mmap.PAGESIZE, flags=mmap.MAP_PRIVATE,
+                   prot=mmap.PROT_READ | mmap.PROT_WRITE | mmap.PROT_EXEC):
+        pass
+attempt("writable_executable", writable_executable)
 print(json.dumps(result))
 """
 
@@ -354,44 +387,42 @@ print(json.dumps(result))
     or not netns.available(),
     reason="нужны systemd (systemd-run), root и ip netns",
 )
-def test_service_sandbox_allows_what_the_daemon_does(tmp_path):
+def test_service_sandbox_allows_what_the_daemon_does():
     """Третий аудит 0.2.0: новые ограничения xgw.service не мешают тому, что делает демон, —
     проба под той же песочницей в отдельном сетевом пространстве (сеть машины не трогается)."""
     import socket as sockets
 
-    namespace = "xgwsandbox"
-    subprocess.run(["ip", "netns", "del", namespace], capture_output=True)
-    subprocess.run(["ip", "netns", "add", namespace], check=True)
-    run_user = Path("/run/user/65534")
-    made = not run_user.exists()
-    run_user.mkdir(parents=True, exist_ok=True)
-    path = run_user / "xgw-sandbox-probe.sock"
-    path.unlink(missing_ok=True)
-    server = sockets.socket(sockets.AF_UNIX, sockets.SOCK_STREAM)
-    server.bind(str(path))
-    server.listen(4)
-    try:
+    namespace = f"xgwsb-{secrets.token_hex(4)}"
+    netns_path = Path("/run/netns") / namespace
+    with ExitStack() as cleanup:
+        subprocess.run(["ip", "netns", "add", namespace], check=True)
+        cleanup.callback(subprocess.run, ["ip", "netns", "del", namespace], capture_output=True)
+        run_user = Path("/run/user/65534")
+        if not run_user.exists():
+            run_user.mkdir(parents=True)
+            cleanup.callback(run_user.rmdir)
+        path = run_user / f"{namespace}.sock"
+        for directory in (Path("/root"), Path("/run")):
+            cleanup.callback((directory / path.stem).unlink, missing_ok=True)
+        server = cleanup.enter_context(sockets.socket(sockets.AF_UNIX, sockets.SOCK_STREAM))
+        server.bind(str(path))
+        cleanup.callback(path.unlink, missing_ok=True)
+        server.listen(4)
         result = subprocess.run(
             ["systemd-run", "--wait", "--pipe", "--quiet", "--collect", *_service_sandbox(),
-             "-p", f"NetworkNamespacePath=/run/netns/{namespace}",
-             sys.executable, "-c", SANDBOX_PROBE, str(path)],
+             "-p", f"NetworkNamespacePath={netns_path}", sys.executable, "-c", SANDBOX_PROBE,
+             str(path), str(netns_path.stat().st_ino), str(Path(XRAY_BIN).resolve())],
             capture_output=True, text=True, timeout=90,
         )
         assert result.returncode == 0, result.stdout + result.stderr
         probe = json.loads(result.stdout.strip().splitlines()[-1])
-        allowed = ("packet", "netlink", "inet6", "ip_forward", "tuntap", "nft", "runuser", "bus")
+        allowed = ("packet", "netlink", "proc_peer", "inet6", "ip_forward", "tuntap",
+                   "nft", "runuser", "bus", "xray")
         assert {name: probe[name] for name in allowed} == dict.fromkeys(allowed, "ok"), probe
+        assert probe["umask"] == "0077" and probe["seccomp"] == "2", probe
         assert probe["vsock"] != "ok" and probe["home_write"] != "ok", probe
         assert probe["run_write"] != "ok", probe  # /run — только чтение (ProtectSystem=strict)
-        assert probe["unshare"] != "ok", probe
-    finally:
-        server.close()
-        path.unlink(missing_ok=True)
-        if made:
-            run_user.rmdir()
-        Path("/root/.xgw-sandbox-probe").unlink(missing_ok=True)
-        Path("/run/.xgw-sandbox-probe").unlink(missing_ok=True)
-        subprocess.run(["ip", "netns", "del", namespace], capture_output=True)
+        assert probe["unshare"] != "ok" and probe["writable_executable"] != "ok", probe
 
 
 @pytest.mark.skipif(

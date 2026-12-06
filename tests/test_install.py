@@ -1467,13 +1467,19 @@ def test_daemon_unit_is_sandboxed():
     )
     assert settings["ProtectSystem"] == "strict" and settings["ProtectHome"] == "read-only"
     assert settings["NoNewPrivileges"] == "true" and settings["PrivateTmp"] == "true"
+    assert settings["UMask"] == "0077" and settings["MemoryDenyWriteExecute"] == "yes"
+    assert settings["SystemCallErrorNumber"] == "EPERM"
+    assert set(settings["SystemCallFilter"].removeprefix("~").split()) == {
+        "@cpu-emulation", "@raw-io", "@reboot", "@swap",
+    }
+    assert settings["SystemCallFilter"].startswith("~")
     for key in ("ProtectKernelModules", "ProtectKernelLogs", "ProtectClock", "ProtectHostname",
                 "RestrictNamespaces", "RestrictRealtime", "RestrictSUIDSGID", "LockPersonality"):
         assert settings[key] == "yes", key
     assert settings["SystemCallArchitectures"] == "native"
     assert set(settings["RestrictAddressFamilies"].split()) == {
         "AF_UNIX", "AF_NETLINK", "AF_INET", "AF_INET6", "AF_PACKET"}
-    for key in ("ProtectKernelTunables", "PrivateDevices", "ProtectControlGroups"):
+    for key in ("ProtectKernelTunables", "PrivateDevices", "ProtectControlGroups", "ProtectProc"):
         assert key not in settings, key
 
 
