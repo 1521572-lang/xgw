@@ -290,6 +290,8 @@ split = true
 split_packets = "1-3"
 split_length = "10-30"
 split_interval = "5-10"
+# Дополнительная ступень после split. Длина и интервал общие с дроблением ClientHello.
+finalmask = false
 # Сервер на дроблении пробуется без него после calm_probes проверок подряд без сбоя и не
 # раньше calm_hours на дроблении. Больше escalations переводов на обход за escalation_hours —
 # сервер «нестабилен по ТСПУ»: в работу шлюз его сам не ставит, пока эти часы не пройдут.
@@ -375,6 +377,9 @@ metrics_port = 10086
 socks_port = 10808
 http_port = 10809
 probe_port_base = 20001
+# Необязательные диапазоны XMUX для XHTTP. Значения из подписки имеют приоритет.
+# Поддержаны maxConcurrency, cMaxReuseTimes, hMaxRequestTimes и hMaxReusableSecs.
+xhttp_xmux = {}
 
 [apply]
 # Окно планового полного перезапуска Xray (рвёт соединения).

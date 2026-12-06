@@ -31,6 +31,7 @@ SKIPS = {
 }
 PROFILES = {
     "xray:fragment": "Xray · дробление", "xray:split": "Xray · нарезка",
+    "xray:finalmask": "Xray · FinalMask",
     "singbox:default": "sing-box", "singbox:tls_fragment": "sing-box · дробление",
     "singbox:mux_padded": "sing-box · mux",
 }

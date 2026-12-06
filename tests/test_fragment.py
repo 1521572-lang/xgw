@@ -15,8 +15,10 @@ from test_daemon import Harness, _started
 from xgw import engine
 from xgw.config import Config
 from xgw.generator import fragment as fragmenting
-from xgw.generator import validate
-from xgw.generator.builder import applied_nodes, build, fragmented_fingerprints, select_nodes
+from xgw.generator import profiles, validate
+from xgw.generator.builder import (
+    applied_nodes, build, engine_profile_assignments, fragmented_fingerprints, select_nodes,
+)
 from xgw.generator.diff import apply_plan, diff_configs
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
@@ -32,10 +34,10 @@ def _nodes(link_list=LINKS):
     return [raw_to_node(raw, "test") for raw in raws]
 
 
-def _build(cfg: Config, nodes, fragment=()):
+def _build(cfg: Config, nodes, fragment=(), *, profile_of=None):
     cfg.filters.max_members = 2
     return build(cfg, select_nodes(nodes, cfg), hosts=HOSTS, probe_password="P" * 32,
-                 fragment=fragment)
+                 fragment=fragment, profile_of=profile_of)
 
 
 def _by_name(nodes, name):
@@ -175,6 +177,100 @@ def test_allow_insecure_from_a_json_subscription_is_not_passed_to_xray():
     config = _build(Config(), nodes).config
     tls = config["outbounds"][0]["streamSettings"]["tlsSettings"]
     assert "allowInsecure" not in tls and tls["serverName"] == "de.example.com"
+
+
+def test_finalmask_is_an_opt_in_profile_and_is_recovered_from_the_applied_config():
+    cfg = Config()
+    node, = _nodes([links.VLESS_REALITY])
+    profile = profiles.XRAY_FINALMASK
+    requested = {node.fingerprint: profile}
+    plain = _build(cfg, [node], profile_of=requested)
+    assert profile not in profiles.available(node, cfg, [])
+    assert plain.nodes[0].profile == profiles.XRAY_DEFAULT
+    cfg.fragment.finalmask = True
+    avail = profiles.available(node, cfg, [])
+    assert avail == [profiles.XRAY_DEFAULT, profiles.XRAY_FRAGMENT, profiles.XRAY_SPLIT, profile]
+    assert profiles.ladder("CONNECT_FAIL", profiles.XRAY_DEFAULT, profiles.XRAY_DEFAULT, avail) == [
+        profiles.XRAY_FRAGMENT, profiles.XRAY_SPLIT, profile,
+    ]
+    assert profiles.resolve(node, cfg, [], current=profile) == profile
+    assert profiles.resolve(node, cfg, []) == profiles.XRAY_DEFAULT
+    masked = _build(cfg, [node], profile_of=requested)
+    helper = _outbound(masked.config, fragmenting.FINALMASK_TAG)
+    assert helper["streamSettings"]["sockopt"] == {"mark": cfg.capture.mark_bypass}
+    assert helper["streamSettings"]["finalmask"]["tcp"] == [{
+        "type": "fragment",
+        "settings": {"packets": "tlshello", "length": cfg.fragment.length,
+                     "delay": cfg.fragment.interval},
+    }]
+    assert masked.nodes[0].profile == applied_nodes(masked.config, [node])[0].profile == profile
+    assert not engine_profile_assignments(masked.config)
+    assert "sockopt" not in node.outbound["streamSettings"]
+    forward = diff_configs(plain.config, masked.config).plan
+    assert [item["tag"] for item in forward.add_outbounds] == [fragmenting.FINALMASK_TAG]
+    cfg.fragment.mode = "off"
+    disabled = _build(cfg, [node], profile_of=requested)
+    assert disabled.config == plain.config
+    back = diff_configs(masked.config, disabled.config).plan
+    assert back.remove_outbound_tags == [fragmenting.FINALMASK_TAG]
+
+
+def test_xhttp_xmux_keeps_native_defaults_and_subscription_overrides():
+    cfg = Config()
+    cfg.xray.xhttp_xmux = {"maxConcurrency": "2-4", "cMaxReuseTimes": "6-9"}
+    node, = _nodes([links.VLESS_XHTTP])
+    xhttp = node.outbound["streamSettings"]["xhttpSettings"]
+    xhttp["headers"] = {"Outer": "untouched"}
+    xhttp["extra"]["headers"] = {"Inner": "kept"}
+    xhttp["extra"]["xmux"] = {"maxConnections": 2, "cMaxReuseTimes": "11-12"}
+    xhttp["extra"]["downloadSettings"] = {
+        "network": "splithttp", "security": "tls", "address": "dl.example.com",
+        "splithttpSettings": {"headers": {"Download": "kept"}},
+    }
+    built = _build(cfg, [node]).config["outbounds"][0]["streamSettings"]["xhttpSettings"]
+    assert built["headers"] == {"Outer": "untouched"} and "xmux" not in built
+    assert built["extra"]["headers"] == {"Inner": "kept"}
+    assert built["extra"]["xmux"] == {"maxConnections": 2, "cMaxReuseTimes": "11-12"}
+    download = built["extra"]["downloadSettings"]["splithttpSettings"]
+    assert download["headers"] == {"Download": "kept"}
+    assert download["xmux"] == {
+        "maxConcurrency": "2-4", "cMaxReuseTimes": "6-9",
+        "hMaxRequestTimes": "600-900", "hMaxReusableSecs": "1800-3000",
+    }
+    assert "xmux" not in xhttp["extra"]["downloadSettings"]["splithttpSettings"]
+
+
+def test_xhttp_xmux_without_extra_retains_top_level_transport_fields():
+    cfg = Config()
+    cfg.xray.xhttp_xmux = {"hMaxRequestTimes": "120-200"}
+    node, = _nodes([links.VLESS_XHTTP])
+    xhttp = node.outbound["streamSettings"]["xhttpSettings"]
+    xhttp.pop("extra")
+    xhttp["headers"] = {"Example": "kept"}
+    built = _build(cfg, [node]).config["outbounds"][0]["streamSettings"]["xhttpSettings"]
+    assert "extra" not in built and built["headers"] == {"Example": "kept"}
+    assert built["xmux"] == {
+        "maxConnections": "3", "hMaxRequestTimes": "120-200", "hMaxReusableSecs": "1800-3000",
+    }
+
+
+@pytest.mark.skipif(not os.environ.get("XGW_XRAY_BIN"), reason="нужен Xray (XGW_XRAY_BIN)")
+def test_xray_accepts_managed_finalmask_and_xhttp_xmux():
+    cfg = Config()
+    cfg.fragment.finalmask = True
+    cfg.xray.xhttp_xmux = {
+        "maxConcurrency": "2-4", "cMaxReuseTimes": "4-8",
+        "hMaxRequestTimes": "120-240", "hMaxReusableSecs": "60-120",
+    }
+    nodes = _nodes([links.VLESS_REALITY, links.VLESS_XHTTP])
+    requested = dict.fromkeys((node.fingerprint for node in nodes), profiles.XRAY_FINALMASK)
+    result = _build(cfg, nodes, profile_of=requested)
+    assert {node.profile for node in result.nodes} == {profiles.XRAY_FINALMASK}
+    xhttp = next(item["streamSettings"]["xhttpSettings"] for item in result.config["outbounds"]
+                 if item.get("streamSettings", {}).get("network") == "xhttp")
+    assert xhttp["extra"]["xmux"] == cfg.xray.xhttp_xmux
+    ok, output = validate.validate_config(result.config, Path(os.environ["XGW_XRAY_BIN"]))
+    assert ok, output
 
 
 # --- демон ---------------------------------------------------------------------------
@@ -481,7 +577,7 @@ def test_fragment_profile_covers_separate_xhttp_download_legs():
     assert fragmenting.split_used(outbound) and not fragmenting.used(outbound)
 
 
-@pytest.mark.parametrize("tag", [fragmenting.TAG, fragmenting.SPLIT_TAG])
+@pytest.mark.parametrize("tag", [fragmenting.TAG, fragmenting.SPLIT_TAG, fragmenting.FINALMASK_TAG])
 def test_finalmask_is_preserved_in_main_and_xhttp_download_streams(tag):
     outbound = _xhttp_with_download_legs()
     stream = outbound["streamSettings"]

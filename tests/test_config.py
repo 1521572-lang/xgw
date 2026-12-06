@@ -70,6 +70,24 @@ def test_minimal_file_gives_defaults(tmp_path):
     assert cfg.dns.bootstrap[0] == "https://1.1.1.1/dns-query"
 
 
+def test_xray_finalmask_and_xhttp_xmux_require_explicit_settings(tmp_path):
+    defaults = Config()
+    assert not defaults.fragment.finalmask and defaults.xray.xhttp_xmux == {}
+    path = tmp_path / "config.toml"
+    path.write_text(
+        '[fragment]\nfinalmask = true\n\n[xray.xhttp_xmux]\n'
+        'maxConcurrency = " 2-4 "\ncMaxReuseTimes = "0"\n'
+        'hMaxRequestTimes = "200-100"\nhMaxReusableSecs = "2147483648"\n'
+        'invalid = "9"\n',
+        encoding="utf-8",
+    )
+    cfg, warnings = load(path)
+    assert cfg.fragment.finalmask and cfg.xray.xhttp_xmux == {
+        "maxConcurrency": "2-4", "cMaxReuseTimes": "0",
+    }
+    assert len([warning for warning in warnings if "xray.xhttp_xmux" in warning]) == 3
+
+
 @pytest.mark.parametrize("value, expected", [(None, "off"), ("off", "off"), ("auto", "auto")])
 def test_nfqws2_requires_explicit_enable(tmp_path, value, expected):
     path = tmp_path / "config.toml"

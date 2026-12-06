@@ -669,6 +669,8 @@ def outbound_profile(outbound: Mapping) -> str:
     if letter:
         return profiling.PROFILE_OF_LETTER[letter]
     dialer = fragmenting.dialer(outbound)
+    if dialer == fragmenting.FINALMASK_TAG:
+        return profiling.XRAY_FINALMASK
     for profile in profiling.NFQ_PROFILES:
         if dialer == profiling.nfq_tag(profile):
             return profile
@@ -832,6 +834,36 @@ def _apply_sockopt(outbound: dict, mark: int) -> None:
         sockopt["mark"] = mark
         sockopt["domainStrategy"] = "UseIPv4"
         leg["sockopt"] = sockopt
+
+
+def _apply_xhttp_xmux(stream: Mapping, options: Mapping[str, str], depth: int = 0) -> None:
+    if depth >= 4 or str(stream.get("network") or "").lower() not in fragmenting.XHTTP_NETWORKS:
+        return
+    settings = stream.get("xhttpSettings")
+    if settings is None:
+        settings = stream.get("splithttpSettings")
+    if not isinstance(settings, dict):
+        return
+    effective = settings.get("extra", settings)
+    if not isinstance(effective, dict):
+        return
+    # Xray reads extra in place of the outer transport options when extra is present.
+    upstream = effective.get("xmux")
+    if upstream is None or isinstance(upstream, dict):
+        wanted = dict(options)
+        if upstream:
+            if "maxConnections" in upstream:
+                wanted.pop("maxConcurrency", None)
+            effective["xmux"] = {**wanted, **upstream}
+        else:
+            # A nonempty XMUX object disables the implicit defaults in Xray 26.11.9.
+            defaults = {"hMaxRequestTimes": "600-900", "hMaxReusableSecs": "1800-3000"}
+            if "maxConcurrency" not in wanted:
+                defaults["maxConnections"] = "3"
+            effective["xmux"] = {**defaults, **wanted}
+    download = effective.get("downloadSettings")
+    if isinstance(download, dict):
+        _apply_xhttp_xmux(download, options, depth + 1)
 
 
 def _media_tags(
@@ -1017,6 +1049,8 @@ def build(
         outbound["tag"] = info.tag
         _modernize(outbound)
         _apply_sockopt(outbound, cfg.capture.mark_bypass)
+        if cfg.xray.xhttp_xmux:
+            _apply_xhttp_xmux(outbound["streamSettings"], cfg.xray.xhttp_xmux)
         if profile == profiling.XRAY_FRAGMENT and fragmenting.eligible(outbound):
             fragmenting.enable(outbound)
             info.fragment = True
@@ -1024,8 +1058,12 @@ def build(
         elif profile == profiling.XRAY_SPLIT and fragmenting.eligible(outbound):
             fragmenting.enable(outbound, fragmenting.SPLIT_TAG)
             info.profile = profiling.XRAY_SPLIT
+        elif (profile == profiling.XRAY_FINALMASK and cfg.fragment.finalmask and mode != "off"
+              and fragmenting.eligible(outbound)):
+            fragmenting.enable(outbound, fragmenting.FINALMASK_TAG)
+            info.profile = profiling.XRAY_FINALMASK
         elif profile in profiling.NFQ_PROFILES and fragmenting.dialer(outbound) in (
-            "", fragmenting.TAG, fragmenting.SPLIT_TAG
+            "", fragmenting.TAG, fragmenting.SPLIT_TAG, fragmenting.FINALMASK_TAG
         ):
             fragmenting.enable(outbound, profiling.nfq_tag(profile))
             info.profile = profile
@@ -1040,6 +1078,8 @@ def build(
         outbounds.append(fragmenting.outbound(cfg))
     if any(info.profile == profiling.XRAY_SPLIT for info in every):
         outbounds.append(fragmenting.split_outbound(cfg))
+    if any(info.profile == profiling.XRAY_FINALMASK for info in every):
+        outbounds.append(fragmenting.finalmask_outbound(cfg))
     for profile in profiling.NFQ_PROFILES:
         if any(info.profile == profile for info in every):
             outbounds.append(fragmenting.nfq_outbound(cfg, profiling.nfq_tag(profile)))

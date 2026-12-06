@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .fragment import FINALMASK_TAG
+
 RESTART_SECTIONS = ("log", "api", "metrics", "stats", "policy", "burstObservatory")
 # Outbounds с этими префиксами тегов меняются на лету; остальные (direct, block,
 # dns-out) — часть каркаса: через них идёт служебный трафик самого ядра. Outbound
@@ -100,9 +102,18 @@ def diff_configs(old: dict, new: dict) -> DiffResult:
         reasons.append("основные outbounds")
 
     routing_changed = old.get("routing") != new.get("routing")
+    added_tags = [tag for tag in new_outbounds if tag not in old_outbounds]
+    removed_tags = [tag for tag in old_outbounds if tag not in new_outbounds]
+    # Register the shared dialer before its clients and remove it after them.
+    if FINALMASK_TAG in added_tags:
+        added_tags.remove(FINALMASK_TAG)
+        added_tags.insert(0, FINALMASK_TAG)
+    if FINALMASK_TAG in removed_tags:
+        removed_tags.remove(FINALMASK_TAG)
+        removed_tags.append(FINALMASK_TAG)
     plan = ApiPlan(
-        add_outbounds=[new_outbounds[tag] for tag in new_outbounds if tag not in old_outbounds],
-        remove_outbound_tags=[tag for tag in old_outbounds if tag not in new_outbounds],
+        add_outbounds=[new_outbounds[tag] for tag in added_tags],
+        remove_outbound_tags=removed_tags,
         add_inbounds=[new_inbounds[tag] for tag in new_inbounds if tag not in old_inbounds],
         remove_inbound_tags=[tag for tag in old_inbounds if tag not in new_inbounds],
         routing=new.get("routing") if routing_changed else None,

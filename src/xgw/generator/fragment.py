@@ -36,6 +36,7 @@ from ..config import Config
 
 TAG = "fragment"
 SPLIT_TAG = "fragment-split"
+FINALMASK_TAG = "fragment-finalmask"
 # Транспорты поверх UDP: дробить в них нечего.
 _UDP_NETWORKS = ("kcp", "mkcp", "quic")
 # splithttp — прежнее имя XHTTP, Xray 26.10.x принимает оба.
@@ -93,7 +94,7 @@ def _leg_eligible(
         return False
     if over_udp(stream, network):
         return False
-    return _sockopt_dialer(stream) in ("", TAG, SPLIT_TAG)
+    return _sockopt_dialer(stream) in ("", TAG, SPLIT_TAG, FINALMASK_TAG)
 
 
 def eligible(outbound: Mapping) -> bool:
@@ -159,7 +160,7 @@ def split_used(outbound: Mapping) -> bool:
 
 def enable(outbound: dict, tag: str = TAG) -> None:
     """Основной канал и подходящие отдельные каналы загрузки XHTTP — через дробление."""
-    tls_fragment = tag in (TAG, SPLIT_TAG)
+    tls_fragment = tag in (TAG, SPLIT_TAG, FINALMASK_TAG)
     if tls_fragment and not eligible(outbound):
         return
     stream = outbound.setdefault("streamSettings", {})
@@ -200,6 +201,27 @@ def split_outbound(cfg: Config) -> dict:
             },
         },
         "streamSettings": {"sockopt": {"mark": cfg.capture.mark_bypass}},
+    }
+
+
+def finalmask_outbound(cfg: Config) -> dict:
+    """TCP dialer that applies FinalMask to the stream opened for an Xray server."""
+    return {
+        "tag": FINALMASK_TAG,
+        "protocol": "freedom",
+        "settings": {"domainStrategy": "UseIPv4"},
+        "streamSettings": {
+            "network": "raw",
+            "sockopt": {"mark": cfg.capture.mark_bypass},
+            "finalmask": {"tcp": [{
+                "type": "fragment",
+                "settings": {
+                    "packets": "tlshello",
+                    "length": cfg.fragment.length,
+                    "delay": cfg.fragment.interval,
+                },
+            }]},
+        },
     }
 
 

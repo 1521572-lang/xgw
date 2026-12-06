@@ -358,6 +358,8 @@ class Fragment:
     split_packets: str = "1-3"
     split_length: str = "10-30"
     split_interval: str = "5-10"
+    # Дополнительный профиль Xray FinalMask для TCP.
+    finalmask: bool = False
     # Сервер на дроблении, который calm_probes проверок подряд отвечает и пробыл на нём не
     # меньше calm_hours, пробуется без дробления (до 0.1.18 — раз в сутки).
     calm_probes: int = 20
@@ -515,6 +517,9 @@ class Dns:
 XRAY_VERSION = "26.11.9"
 
 
+XHTTP_XMUX_FIELDS = ("maxConcurrency", "cMaxReuseTimes", "hMaxRequestTimes", "hMaxReusableSecs")
+
+
 @dataclass
 class XraySection:
     version: str = XRAY_VERSION
@@ -522,6 +527,7 @@ class XraySection:
     socks_port: int = 10808
     http_port: int = 10809
     probe_port_base: int = 20001
+    xhttp_xmux: dict[str, str] = field(default_factory=dict)
 
 
 # Единственная версия sing-box, с которой работает XGW (ASSUMPTIONS, п. 197): её ставят
@@ -1292,6 +1298,7 @@ def _validate(cfg: Config) -> list[str]:
     warnings.extend(validate_nfqws2(cfg))
     warnings.extend(validate_zapret2(cfg))
     warnings.extend(_validate_fragment(cfg.fragment))
+    warnings.extend(_validate_xhttp_xmux(cfg.xray))
     warnings.extend(_validate_core(cfg.core))
     warnings.extend(_validate_hosts(cfg))
     listening = service_ports(cfg)
@@ -1446,13 +1453,31 @@ def _validate_speed(speed: Speed) -> list[str]:
 FRAGMENT_MODES = ("auto", "off", "always")
 
 
-def _span(text: str, low: int) -> bool:
+def _span(text: str, low: int, high: int = 99999) -> bool:
     """«N» или «N-M» (N ≤ M, N ≥ low) — так Xray записывает длину кусков и паузу."""
-    match = re.fullmatch(r"(\d{1,5})(?:-(\d{1,5}))?", text)
+    digits = len(str(high))
+    match = re.fullmatch(rf"([0-9]{{1,{digits}}})(?:-([0-9]{{1,{digits}}}))?", text)
     if not match:
         return False
     first = int(match.group(1))
-    return first >= low and first <= int(match.group(2) or first)
+    return low <= first <= int(match.group(2) or first) <= high
+
+
+def _validate_xhttp_xmux(xray: XraySection) -> list[str]:
+    warnings: list[str] = []
+    checked: dict[str, str] = {}
+    for name in XHTTP_XMUX_FIELDS:
+        value = xray.xhttp_xmux.get(name, "").strip()
+        if not value:
+            continue
+        if not _span(value, 0, (1 << 31) - 1):
+            warnings.append(f"xray.xhttp_xmux.{name}: нужен диапазон от 0 до 2147483647")
+        else:
+            checked[name] = value
+    if xray.xhttp_xmux.keys() - set(XHTTP_XMUX_FIELDS):
+        warnings.append("xray.xhttp_xmux: неизвестные поля пропущены")
+    xray.xhttp_xmux = checked
+    return warnings
 
 
 def _validate_fragment(fragment: Fragment) -> list[str]:

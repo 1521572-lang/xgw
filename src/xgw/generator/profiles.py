@@ -5,6 +5,7 @@
     xray:default           Xray, обычное соединение (ClientHello как у Chrome)
     xray:fragment          Xray, ClientHello режется на части (generator/fragment.py)
     xray:split             Xray, первые пакеты соединения режутся на TCP-сегменты (0.1.18)
+    xray:finalmask         Xray, дополнительный профиль ClientHello (fragment.finalmask)
     nfqws2:seqovl          внешний nfqws2, multisplit с перекрытием sequence
     nfqws2:hostfakesplit   внешний nfqws2, fake TLS и hostfakesplit
     nfqws2:disorder-badseq внешний nfqws2, fake TLS с badseq и multidisorder
@@ -21,10 +22,10 @@ outbound — прямой, через дробление или мост к sing
 базе (daemon.TRIALS_META, 0.1.14) и после перезапуска продолжает.
 
 Лестница при блокировке (ступень выбирает вердикт скана, daemon.py):
-  «заморозка» (FROZEN, BODY_RESET, STALL_BEFORE_BODY): xray:fragment → xray:split →
+  «заморозка» (FROZEN, BODY_RESET, STALL_BEFORE_BODY): xray:fragment → xray:split → xray:finalmask →
   nfqws2:seqovl → nfqws2:hostfakesplit → nfqws2:disorder-badseq (если установлен nfqws2) →
   singbox:default → singbox:tls_fragment → singbox:mux_padded;
-  отказ в соединении (CONNECT_FAIL, TIMEOUT): по одной попытке xray:fragment, xray:split,
+  отказ в соединении (CONNECT_FAIL, TIMEOUT): по одной попытке xray:fragment, xray:split, xray:finalmask,
   singbox:default и singbox:tls_fragment.
 Сервер в работе (0.1.18, ТЗ R1) при «заморозке» или отказе не списывается сразу: он
 проверяется на ступенях обхода в Xray (xray:fragment, xray:split, затем nfqws2 при наличии) —
@@ -54,6 +55,7 @@ from . import fragment as fragmenting
 XRAY_DEFAULT = "xray:default"
 XRAY_FRAGMENT = "xray:fragment"
 XRAY_SPLIT = "xray:split"
+XRAY_FINALMASK = "xray:finalmask"
 NFQ_SEQOVL = "nfqws2:seqovl"
 NFQ_HOSTFAKESPLIT = "nfqws2:hostfakesplit"
 NFQ_DISORDER = "nfqws2:disorder-badseq"
@@ -61,10 +63,10 @@ NFQ_PROFILES = (NFQ_SEQOVL, NFQ_HOSTFAKESPLIT, NFQ_DISORDER)
 SB_DEFAULT = "singbox:default"
 SB_FRAGMENT = "singbox:tls_fragment"
 SB_MUX = "singbox:mux_padded"
-ALL = (XRAY_DEFAULT, XRAY_FRAGMENT, XRAY_SPLIT, *NFQ_PROFILES,
+ALL = (XRAY_DEFAULT, XRAY_FRAGMENT, XRAY_SPLIT, XRAY_FINALMASK, *NFQ_PROFILES,
        SB_DEFAULT, SB_FRAGMENT, SB_MUX)
 # Ступени дробления в Xray — их проходит сервер в работе, прежде чем его признают мёртвым.
-XRAY_FRAGMENTS = (XRAY_FRAGMENT, XRAY_SPLIT)
+XRAY_FRAGMENTS = (XRAY_FRAGMENT, XRAY_SPLIT, XRAY_FINALMASK)
 
 
 def nfq_tag(profile: str) -> str:
@@ -78,6 +80,7 @@ PROFILE_OF_LETTER = {letter: profile for profile, letter in LETTERS.items()}
 # Короткая отметка в `xgw servers` и панели.
 LABELS = {
     XRAY_DEFAULT: "xray", XRAY_FRAGMENT: "xray+frag", XRAY_SPLIT: "xray+split",
+    XRAY_FINALMASK: "xray+finalmask",
     NFQ_SEQOVL: "nfq+seqovl", NFQ_HOSTFAKESPLIT: "nfq+hostfake",
     NFQ_DISORDER: "nfq+disorder",
     SB_DEFAULT: "sb", SB_FRAGMENT: "sb+frag", SB_MUX: "sb+mux",
@@ -86,6 +89,7 @@ NAMES = {
     XRAY_DEFAULT: "Xray",
     XRAY_FRAGMENT: "Xray с дроблением ClientHello",
     XRAY_SPLIT: "Xray с нарезкой первых пакетов",
+    XRAY_FINALMASK: "Xray с FinalMask",
     NFQ_SEQOVL: "nfqws2 multisplit с перекрытием sequence",
     NFQ_HOSTFAKESPLIT: "nfqws2 hostfakesplit с фальшивым TLS",
     NFQ_DISORDER: "nfqws2 multidisorder с badseq",
@@ -96,7 +100,7 @@ NAMES = {
 # Профили, которым сервер обучается блокировкой: они сохраняются между сборками. Остальные —
 # выбор настроек (база), поэтому следуют за настройками. Обычный sing-box у сервера с базой
 # Xray — тоже выученный, но с условием (resolve, pin_unchanged).
-LEARNED = (XRAY_FRAGMENT, XRAY_SPLIT, *NFQ_PROFILES, SB_FRAGMENT, SB_MUX)
+LEARNED = (*XRAY_FRAGMENTS, *NFQ_PROFILES, SB_FRAGMENT, SB_MUX)
 # Снимок настроек ядра, по которым собран применённый конфиг (ключ meta в базе состояния).
 CORE_META = "core_settings"
 # Пробы профилей, время смены профиля и выученный обход серверов (daemon.py, 0.1.14/0.1.18).
@@ -195,6 +199,8 @@ def available(node: ServerNode, cfg: Config, bridged: Collection[str]) -> list[s
         xr.append(XRAY_DEFAULT)
         if cfg.fragment.mode != "off" and fragmenting.eligible(node.outbound):
             xr += [XRAY_FRAGMENT, *([XRAY_SPLIT] if cfg.fragment.split else [])]
+            if cfg.fragment.finalmask:
+                xr.append(XRAY_FINALMASK)
         if (nfqws2.enabled(cfg) and nfqws2.xray_user_uid() is not None
                 and sysctl.conntrack_accounting()
                 and nfqws2.find_installation(cfg) is not None):
@@ -248,9 +254,9 @@ def ladder(verdict: str, current: str, default: str, avail: list[str]) -> list[s
     сломал его самый профиль), затем ступени лестницы после нынешней. Обычный sing-box стоит
     раньше дробления в sing-box: тот же TLS, но без лишней задержки рукопожатия."""
     frozen = verdict in FROZEN_VERDICTS
-    order = [XRAY_FRAGMENT, XRAY_SPLIT, SB_DEFAULT, SB_FRAGMENT]
+    order = [*XRAY_FRAGMENTS, SB_DEFAULT, SB_FRAGMENT]
     if frozen:
-        order = [XRAY_FRAGMENT, XRAY_SPLIT, *NFQ_PROFILES, SB_DEFAULT, SB_FRAGMENT, SB_MUX]
+        order = [*XRAY_FRAGMENTS, *NFQ_PROFILES, SB_DEFAULT, SB_FRAGMENT, SB_MUX]
     steps: list[str] = []
     if current != default and default in avail:
         steps.append(default)
