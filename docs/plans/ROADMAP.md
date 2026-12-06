@@ -90,9 +90,11 @@ ThinkCentre принял адрес чтения метрик R-20 на `8d0b36e
 
 Нативные фазы R-09/R-26 приняты на `fd08328e`. ThinkCentre получил шесть событий `ip` и `nft` за секунду, сеть пробудила демон внутри окна записи, правила дали одно пробуждение после окна. Прошли 160 контрактов и нативный сценарий во вложенном netns. [Отчёт R‑09/R‑26](https://github.com/1521572-lang/xgw/blob/f0db8be9098444a8aee6061a2736ef28a7803804/docs/reports/2026-12-06T1834Z_r09-r26-native-monitors.md)
 
-Следующее ТЗ A2 на `a614229e791604b0883be53efced28b469858aac` проверяет запуск закреплённых Linux arm64-версий Xray и sing-box и разбор конфигурации. На ThinkCentre проверка предусмотрена через QEMU user-mode. [ТЗ для ThinkCentre](../handoff/A2-ARM64-CORE-SMOKE-THINKCENTRE-2026-12-06.md)
+Проверка двух Linux arm64-артефактов A2 принята на `a614229e` через QEMU user-mode 8.2.2. ThinkCentre подтвердил ELF, запуск и проверку конфигов Xray 26.11.9 и sing-box 1.14.7. Для sing-box использован временный AArch64 sysroot. [Отчёт A2](https://github.com/1521572-lang/xgw/blob/069c06d4de3ae4da05326b36923bec997d0312d3/docs/reports/2026-12-06T1856Z_a2-arm64-core-smoke.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/a2-arm64-core-smoke-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/a2-arm64-core-smoke-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+Кандидат `46b55e5fee2686fcc66a6780d2b123787d8d6016` добавляет явный аргумент `--sysroot` для QEMU. Flash повторяет запуск динамического sing-box с этим аргументом и проверяет отказ на отсутствующем каталоге. [ТЗ для ThinkCentre](../handoff/A2-ARM64-QEMU-SYSROOT-THINKCENTRE-2026-12-06.md)
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/a2-arm64-qemu-sysroot-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/a2-arm64-qemu-sysroot-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
