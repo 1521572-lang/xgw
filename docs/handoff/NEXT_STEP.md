@@ -1,6 +1,8 @@
-# Следующий шаг · M4a · повтор регрессии
+# Следующий шаг · M4b · диагностика bootstrap DNS
 
-Flash на ThinkCentre повторяет регрессию задания `p1-wave-m4a-regression-budget-2026-12-06-43a3c422` для `43a3c422c5cb00cbb5b26cecdc79d495e9362014`. Контракты и установка выполняются с отдельными таймаутами. Для автозапуска нужна регистрация обеих фаз. [ТЗ для Flash](./M4A-QUIC-REGRESSION-BUDGET-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Flash проверяет диагностику bootstrap DNS и WAN по заданию `p1-wave-m4b-bootstrap-dns-diag-2026-12-06-9182877f` для `9182877f7830f1921770b72228658dffe7fcbc46`. Для автоматического запуска нужна регистрация фазы M4b на ThinkCentre. [ТЗ для Flash](./M4B-BOOTSTRAP-DNS-DIAG-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+- `p1-wave-m4a-regression-budget-2026-12-06-43a3c422`, `43a3c422c5cb00cbb5b26cecdc79d495e9362014` — **PASS.** `PIN`, `CONTRACTS` и `INSTALL` прошли. ThinkCentre выполнил 237 контрактов за 38,7 с и 127 тестов установки за 229,6 с, без таймаутов и пропусков. [Отчёт повтора M4a](https://github.com/1521572-lang/xgw/blob/d87f48cf5acecad61fa00619fe736b65302d57a9/docs/reports/2026-12-06T0950Z_wave-m4a-regression-budget.md)
 
 На 43a3c422 подтверждены настройка и откат буферов QUIC в тестах и чтение ядра. Исходная регрессия вышла за 240 с, при расширенном бюджете прошли 364 теста. Проверка применения в VM и замер CAKE ждут отдельных стендов. [Отчёт M4a](https://github.com/1521572-lang/xgw/blob/504f063db52d26dc47a5b07681a61877a0083d22/docs/reports/2026-12-06T0850Z_wave-m4-quic-buffers.md)
 
