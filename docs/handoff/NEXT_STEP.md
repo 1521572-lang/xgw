@@ -1,8 +1,8 @@
-# Следующий шаг · R-20 и базовый замер опроса Xray
+# Следующий шаг · P2 · базовый замер опроса Xray
 
-ThinkCentre проверяет адрес чтения метрик R-20 на `8d0b36ec8675b675255b8d86ef7e22dd640fe1ae`. Формат метрик принят на `26a8bc2a` после 19 контрактных и 351 регрессионного теста. [Отчёт R-20](https://github.com/1521572-lang/xgw/blob/7e85d62a158ad0094e20580f149097fb28ac80e3/docs/reports/2026-12-06T1721Z_r20-metrics-schema.md) · [ТЗ по адресу чтения](https://github.com/1521572-lang/xgw/blob/940ce292b482a911b9d620decaf970fb7f7f2247/docs/handoff/R20-METRICS-LOCAL-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Текущий шаг P2 — базовый замер опроса Xray на `d63d05a1323dca2fa4818f8f42e223794465ce41`. Flash трижды повторяет шесть сценариев и фиксирует обращения к метрикам, запуски API и решения watchdog. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5d9aacf46dc4797de5940a8a81643762eafeffa1/docs/handoff/P2-XRAY-POLL-BASELINE-THINKCENTRE-2026-12-06.md)
 
-Базовый замер опроса Xray подготовлен на `d63d05a1323dca2fa4818f8f42e223794465ce41`. Flash трижды повторяет шесть сценариев и фиксирует обращения к метрикам, запуски API и вердикты watchdog. К этим результатам привязывается сравнение следующего кандидата. [ТЗ для базового замера](https://github.com/1521572-lang/xgw/blob/5d9aacf46dc4797de5940a8a81643762eafeffa1/docs/handoff/P2-XRAY-POLL-BASELINE-THINKCENTRE-2026-12-06.md)
+ThinkCentre принял адрес чтения метрик R-20 на `8d0b36ec8675b675255b8d86ef7e22dd640fe1ae`. Прошли 25 контрактных и 472 регрессионных теста без пропусков. Клиент XGW читает заданный loopback-адрес. На ответ с редиректом приходится один запрос. [Отчёт по адресу чтения](https://github.com/1521572-lang/xgw/blob/ba6f778ae8bf76fbc9db400ea25741ad1def389a/docs/reports/2026-12-06T1745Z_r20-metrics-local.md)
 
 - `p2-r20-metrics-schema-2026-12-06-26a8bc2a`, `26a8bc2acbbac90bdccdcd51cbffac7fc79fb3db` — **PASS по формату метрик.** `PIN`, 19 контрактных и 351 регрессионный тест прошли на ThinkCentre без пропусков. Подтверждены форма снимка, единицы задержки, логический `alive` и состав счётчиков. Доступ локальных UID остаётся отдельным пунктом. [Отчёт R-20](https://github.com/1521572-lang/xgw/blob/7e85d62a158ad0094e20580f149097fb28ac80e3/docs/reports/2026-12-06T1721Z_r20-metrics-schema.md)
 
