@@ -45,6 +45,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import threading
 import time
 from collections.abc import Callable
 from functools import partial
@@ -117,12 +118,11 @@ def _fp_peers(paths: Paths) -> tuple[str, ...]:
 
 class Capture:
     reloaded_text = "правила сети не были загружены — загружены заново"
-    # До этого момента (time.monotonic()) события `nft monitor` о таблицах XGW вызваны
-    # своей загрузкой, и демон по ним не просыпается (watch/events.py). Общее для всех
-    # экземпляров процесса: панель включает и снимает перехват своим экземпляром, а
-    # события слушает демон. Пока идёт `nft -f`, окно открыто (inf): события netlink
-    # приходят асинхронно и могут опередить возврат из nft.
-    ignore_rules_until: float = 0.0
+    # Панель, демон и zapret2 могут писать правила из разных потоков процесса.
+    # Блокировка защищает общий счётчик и срок, а команды nft выполняются вне её.
+    _rules_lock = threading.Lock()
+    _rules_writers = 0
+    _rules_quiet_until = 0.0
     RULES_QUIET = 1.0  # сколько ещё ждать своих событий после загрузки
 
     def __init__(
@@ -267,19 +267,25 @@ class Capture:
     def _lock(self):
         return file_lock(self.paths.run / "net.lock", timeout=30.0)
 
+    @staticmethod
     @contextlib.contextmanager
-    def _own_rules(self):
-        """Загрузка своих правил: события о них демона не будят (ignore_rules_until)."""
-        Capture.ignore_rules_until = float("inf")
+    def rules_update():
+        """Отложить реакцию монитора до завершения всех своих записей правил."""
+        with Capture._rules_lock:
+            Capture._rules_writers += 1
         try:
             yield
         finally:
-            Capture.ignore_rules_until = time.monotonic() + self.RULES_QUIET
+            with Capture._rules_lock:
+                Capture._rules_writers -= 1
+                if Capture._rules_writers == 0:
+                    Capture._rules_quiet_until = time.monotonic() + Capture.RULES_QUIET
 
     @staticmethod
     def rules_quiet() -> bool:
-        """Сейчас события правил — от своей загрузки."""
-        return time.monotonic() < Capture.ignore_rules_until
+        """Идёт запись правил XGW или ещё могут приходить её события."""
+        with Capture._rules_lock:
+            return Capture._rules_writers > 0 or time.monotonic() < Capture._rules_quiet_until
 
     def _families(self) -> tuple[int, ...]:
         return (4, 6) if self.ipv6_usable() else (4,)
@@ -501,7 +507,7 @@ class Capture:
                 # Сначала маршрут для помеченных пакетов (интерфейс TUN уже подготовлен),
                 # потом правила, которые метят; ненужное убирается уже после них.
                 self._routes_up(rules)
-            with self._own_rules():
+            with self.rules_update():
                 warnings = nft.apply(rules, self.runner)
                 applied = self._gen()  # сразу после загрузки — для эталона (_baseline)
             if rules.lan_if:
@@ -524,7 +530,7 @@ class Capture:
             if settled or attempt == BASELINE_TRIES - 1:
                 break
             try:
-                with self._own_rules():
+                with self.rules_update():
                     nft.apply(rules, self.runner)
                     applied = self._gen()
             except (cmd.CommandError, OSError) as exc:
@@ -675,7 +681,7 @@ class Capture:
             if verified:
                 return "present"
             before = self._gen()
-            with self._own_rules():
+            with self.rules_update():
                 nft.apply_guard(rules, self.runner)
             applied = self._gen()
             guard = nft.listing(self.runner, "inet", nft.GUARD)
@@ -766,7 +772,7 @@ class Capture:
             text = nft.ts_elements(rules) if rules.capture else ""
             if text:
                 try:
-                    with self._own_rules():
+                    with self.rules_update():
                         self.runner(["nft", "-f", "-"], input=text)
                 except (cmd.CommandError, OSError) as exc:
                     # Правила сверит loaded() на этом же шаге и загрузит заново.
@@ -794,7 +800,7 @@ class Capture:
             text = nft.ts_elements(rules) if rules.capture else ""
             if text:
                 try:
-                    with self._own_rules():
+                    with self.rules_update():
                         self.runner(["nft", "-f", "-"], input=text)
                 except (cmd.CommandError, OSError) as exc:
                     # Правила сверит loaded() на этом же шаге и загрузит заново.
@@ -901,7 +907,7 @@ class Capture:
                 raise CaptureError(str(exc)) from exc
 
     def _delete_tables(self) -> None:
-        with self._own_rules():
+        with self.rules_update():
             nft.delete(self.runner)
 
     def _unlink_ts_markers(self) -> None:

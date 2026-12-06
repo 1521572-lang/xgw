@@ -112,9 +112,8 @@ def parse_rules(line: str, tables: tuple[tuple[str, str], ...] = TABLES) -> bool
 class NetEvents:
     """Будит демон на событиях сети, сна и правил; сам ничего не меняет.
 
-    wake(reason) — «net», «sleep» или «rules». quiet_rules() — True, пока события правил
-    вызваны своей загрузкой (Capture.ignore_rules_until): их пропускаем. tun_name — TUN
-    Xray, его события не учитываются."""
+    wake(reason) — «net», «sleep» или «rules». При quiet_rules() события правил ждут
+    завершения своих записей. tun_name — TUN Xray, его события не учитываются."""
 
     def __init__(
         self,
@@ -140,9 +139,6 @@ class NetEvents:
         self.which = which
         self._stop = threading.Event()
         self._queue: queue.Queue[str] = queue.Queue(maxsize=QUEUE_MAX)
-        # События правил пришли в окне своей загрузки (quiet_rules): среди них могли быть и
-        # чужие — когда окно закроется, одна проверка (пятый аудит).
-        self._quiet_seen = threading.Event()
         # Причины, не поместившиеся в полную очередь (_put): диспетчер забирает их с очередным
         # элементом — очередь полна, значит, он его вот-вот получит.
         self._dropped: set[str] = set()
@@ -243,15 +239,6 @@ class NetEvents:
                 self.log.info("машина проснулась после сна")
                 self._put("sleep")
         elif name == "rules" and parse_rules(line):
-            if self.quiet_rules():
-                # Своя загрузка правил: события netlink приходят уже после nft -f. Не будить
-                # сейчас, но проверить, когда окно закроется. Диспетчер, который ждёт без срока,
-                # пустое пробуждение переводит на опрос окна (N05 кросс-аудита 4cc96b9: раньше
-                # он узнавал об окне только со следующим событием).
-                if not self._quiet_seen.is_set():
-                    self._quiet_seen.set()
-                    self._put("")
-                return
             self.log.debug("событие правил: %s", line.strip()[:160])
             self._put("rules")
 
@@ -274,11 +261,12 @@ class NetEvents:
         last: dict[str, float] = {}  # когда пришла предыдущая строка этой причины
         burst: set[str] = set()  # причины, чья текущая пачка уже разбудила демон
         pending: set[str] = set()
+        rules_deferred = False
         while not self._stop.is_set():
             now = time.monotonic()
             due = [fired[reason] + self.debounce - now for reason in pending]
             timeout = max(0.0, min(due)) if due else None
-            if self._quiet_seen.is_set():
+            if rules_deferred:
                 timeout = QUIET_POLL if timeout is None else min(timeout, QUIET_POLL)
             try:
                 reason = self._queue.get(timeout=timeout)
@@ -286,13 +274,23 @@ class NetEvents:
                 reason = ""
             if self._stop.is_set():
                 return
-            if self._quiet_seen.is_set() and not self.quiet_rules():
-                self._quiet_seen.clear()
-                self._put("rules")  # окно своей загрузки закрылось: проверить правила
             with self._dropped_lock:
                 dropped, self._dropped = self._dropped, set()
+            arrived_reasons = ([reason] if reason else []) + sorted(dropped - {reason})
+            if rules_deferred or "rules" in pending or "rules" in arrived_reasons:
+                if self.quiet_rules():
+                    # И уже ожидающая debounce проверка может застать новую запись.
+                    rules_deferred = True
+                    pending.discard("rules")
+                    if "rules" in arrived_reasons:
+                        arrived_reasons.remove("rules")
+                elif rules_deferred:
+                    rules_deferred = False
+                    last.pop("rules", None)
+                    if "rules" not in arrived_reasons:
+                        arrived_reasons.append("rules")
             now = time.monotonic()
-            for arrived in ([reason] if reason else []) + sorted(dropped - {reason}):
+            for arrived in arrived_reasons:
                 same_burst = now - last.get(arrived, float("-inf")) < BURST
                 last[arrived] = now
                 if now - fired.get(arrived, float("-inf")) >= self.debounce:

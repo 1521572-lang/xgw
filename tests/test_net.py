@@ -4,6 +4,9 @@ import dataclasses
 import json
 import shutil
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import fakexray
 import pytest
@@ -1308,8 +1311,8 @@ def test_own_rule_loads_open_the_quiet_window(gateway, monkeypatch):
     from xgw.net import capture as capture_module
 
     clock = [1000.0]
-    monkeypatch.setattr(capture_module.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(Capture, "ignore_rules_until", 0.0)
+    monkeypatch.setattr(capture_module, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(Capture, "_rules_quiet_until", 0.0)
     seen: list[bool] = []
     kernel = gateway.kernel
     original = kernel.__call__
@@ -1326,6 +1329,55 @@ def test_own_rule_loads_open_the_quiet_window(gateway, monkeypatch):
     assert Capture.rules_quiet()
     clock[0] += 1.1
     assert not Capture.rules_quiet()
+
+
+@pytest.mark.parametrize("first", ["capture", "gate"])
+def test_rule_window_waits_for_capture_and_gate_writers(gateway, monkeypatch, first):
+    from xgw.net import capture as capture_module
+
+    clock = [1000.0]
+    monkeypatch.setattr(capture_module, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(Capture, "_rules_quiet_until", 0.0)
+    arrived = {name: threading.Event() for name in ("capture", "gate")}
+    release = {name: threading.Event() for name in arrived}
+
+    def capture_runner(argv, **kwargs):
+        if list(argv[:2]) == ["nft", "-f"]:
+            arrived["capture"].set()
+            assert release["capture"].wait(5)
+        return gateway.kernel(argv, **kwargs)
+
+    def gate_runner(argv, **kwargs):
+        arrived["gate"].set()
+        assert release["gate"].wait(5)
+        raise cmd.CommandError("пробная ошибка записи")
+
+    gateway.runner = capture_runner
+    gate = zapret2.Runtime(gate_runner)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = {"capture": pool.submit(gateway.enable), "gate": pool.submit(gate.gate)}
+
+        def finish(name):
+            release[name].set()
+            if name == "gate":
+                with pytest.raises(cmd.CommandError, match="пробная ошибка записи"):
+                    pending[name].result(timeout=5)
+            else:
+                assert pending[name].result(timeout=5) == "on"
+
+        try:
+            assert all(event.wait(5) for event in arrived.values())
+            assert Capture.rules_quiet()
+            finish(first)
+            clock[0] += 2.0
+            assert Capture.rules_quiet()
+            finish("capture" if first == "gate" else "gate")
+            assert Capture.rules_quiet()
+            clock[0] += Capture.RULES_QUIET
+            assert not Capture.rules_quiet()
+        finally:
+            for event in release.values():
+                event.set()
 
 
 # --- проверка правил по поколению nft (отчёт 0.2.0: 3,5 с на каждом шаге с nft 1.0.9) ---------

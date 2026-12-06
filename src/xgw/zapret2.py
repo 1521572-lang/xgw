@@ -488,12 +488,8 @@ class Runtime:
         if seconds:
             script += (f"add element inet xgw_guard {LIVE} {{ {MARK:#x} timeout {seconds}s, "
                        f"{FAKE_MARK:#x} timeout {seconds}s }}\n")
-        # Как при загрузке таблиц XGW: свои nft monitor события не будят новый круг.
-        Capture.ignore_rules_until = float("inf")
-        try:
+        with Capture.rules_update():
             self.runner(["nft", "-f", "-"], input=script, timeout=5)
-        finally:
-            Capture.ignore_rules_until = time.monotonic() + Capture.RULES_QUIET
 
     def alive(self, queue: int) -> bool:
         lease = self.lease

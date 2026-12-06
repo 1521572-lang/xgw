@@ -335,6 +335,41 @@ def test_events_in_the_own_load_window_are_checked_once_it_closes():
         watcher.stop()
 
 
+def test_rule_check_already_waiting_for_debounce_waits_for_a_new_rule_write(monkeypatch):
+    monkeypatch.setattr(events, "BURST", 0.0)
+    monkeypatch.setattr(events, "QUIET_POLL", 0.02)
+    quiet = threading.Event()
+    quiet_checked = threading.Event()
+    wakes: list[str] = []
+
+    def wake(reason):
+        if reason == "net":
+            quiet.set()  # the previous rules event was already queued for debounce
+        wakes.append(reason)
+
+    def quiet_rules():
+        if quiet.is_set():
+            quiet_checked.set()
+            return True
+        return False
+
+    watcher = NetEvents(wake, sources={}, quiet_rules=quiet_rules, debounce=0.4)
+    watcher.start()
+    try:
+        watcher._line("rules", "delete table ip xgw")
+        assert _wait(lambda: wakes == ["rules"])
+        watcher._line("rules", "delete chain ip xgw output")
+        watcher._put("net")
+        assert quiet_checked.wait(2)
+        assert wakes == ["rules", "net"]
+        watcher._put("sleep")
+        assert _wait(lambda: wakes == ["rules", "net", "sleep"])
+        quiet.clear()
+        assert _wait(lambda: wakes == ["rules", "net", "sleep", "rules"])
+    finally:
+        watcher.stop()
+
+
 def test_restarted_monitor_triggers_one_check():
     """nft monitor вышел и запущен снова: события без него потеряны — одна проверка, хотя
     строк не было."""
