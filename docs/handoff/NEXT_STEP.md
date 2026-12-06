@@ -1,6 +1,8 @@
-# Следующий шаг · M4a · Буферы QUIC и очереди WAN
+# Следующий шаг · M4a · повтор регрессии
 
-ThinkCentre проверяет M4a на `43a3c422c5cb00cbb5b26cecdc79d495e9362014`. Сверить опциональное повышение системных UDP-лимитов до 8 МиБ, откат, чтение очередей WAN и регрессию. Применение в VM и замер CAKE зависят от отдельного стенда. [ТЗ M4a](https://github.com/1521572-lang/xgw/blob/80c7ca15c8393af8742b770f32701ed8dc93a48d/docs/handoff/M4-QUIC-BUFFERS-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Flash на ThinkCentre повторяет регрессию задания `p1-wave-m4a-regression-budget-2026-12-06-43a3c422` для `43a3c422c5cb00cbb5b26cecdc79d495e9362014`. Контракты и установка выполняются с отдельными таймаутами. Для автозапуска нужна регистрация обеих фаз. [ТЗ для Flash](./M4A-QUIC-REGRESSION-BUDGET-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+На 43a3c422 подтверждены настройка и откат буферов QUIC в тестах и чтение ядра. Исходная регрессия вышла за 240 с, при расширенном бюджете прошли 364 теста. Проверка применения в VM и замер CAKE ждут отдельных стендов. [Отчёт M4a](https://github.com/1521572-lang/xgw/blob/504f063db52d26dc47a5b07681a61877a0083d22/docs/reports/2026-12-06T0850Z_wave-m4-quic-buffers.md)
 
 M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль FinalMask, параметры XHTTP XMUX и порядок применения через API. Прошли 237 тестов без пропусков. Xray 26.11.9 принял обе конфигурации. Замер CPU ждёт выделенного стенда. [Отчёт M3](https://github.com/1521572-lang/xgw/blob/2ed0321ad61543a77bfd39963801ae6c45681f9d/docs/reports/2026-12-06T0812Z_wave-m3-xray-transport.md)
 
