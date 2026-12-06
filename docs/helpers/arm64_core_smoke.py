@@ -99,6 +99,7 @@ def main() -> int:
     parser.add_argument("core", choices=("xray", "sing-box"))
     parser.add_argument("archive", type=Path)
     parser.add_argument("--qemu", type=Path, help="path to a trusted qemu-aarch64 executable")
+    parser.add_argument("--sysroot", type=Path, help="AArch64 loader and libraries for QEMU's -L")
     args = parser.parse_args()
     if not sys.platform.startswith("linux") or os.geteuid() == 0:
         parser.error("run as an unprivileged user on Linux")
@@ -118,6 +119,12 @@ def main() -> int:
                     print("RUNTIME=BLOCKED (qemu-aarch64 unavailable)", flush=True)
                     return 2
                 prefix = [str(Path(emulator).resolve(strict=True))]
+                if args.sysroot is not None:
+                    sysroot = args.sysroot.resolve()
+                    if not sysroot.is_dir():
+                        raise ValueError("--sysroot must identify an existing directory")
+                    prefix.extend(["-L", str(sysroot)])
+                    print("QEMU_SYSROOT=EXPLICIT", flush=True)
                 print("RUNTIME_MODE=QEMU_USER", flush=True)
             smoke(args.core, [*prefix, str(executable)], directory)
     except (OSError, ValueError, RuntimeError, xray.BinaryError, subprocess.TimeoutExpired) as exc:
