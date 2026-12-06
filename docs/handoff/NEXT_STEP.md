@@ -1,6 +1,10 @@
-# Следующий шаг · R‑12 · расход сканов при занятой SQLite
+# Следующий шаг · S1 · политика перехваченных DNS-запросов
 
-Тестовая модель на ThinkCentre принимает 7575f4259d4f722af06ba1ec64ec21830482f03f. Сравнить с родителем потерю записей при занятой SQLite, восстановление расхода и квоты после открытия базы, отсутствие дублей при повторном переносе. [ТЗ R‑12](https://github.com/1521572-lang/xgw/blob/c37070f19bfed09e047b3da9b0f3c7d9a1033b0f/docs/handoff/R12-SCAN-LEDGER-REPLAY-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+S1 на 3d0bb09d ожидает приёмки ThinkCentre. В WSL прошли 175 проверок и валидация шести конфигов Xray. Для запуска через DeepSeek Harness требуется зарегистрировать рецепт. [ТЗ S1](https://github.com/1521572-lang/xgw/blob/9ea87a438c3c0367670004252882b2d2c2fbee9b/docs/handoff/S1-XRAY-DNS-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+R‑12 принят на 7575f425. Восстановлены все шесть записей и 49 152 байта квоты. Прошли 284 контракта. [Отчёт R‑12](https://github.com/1521572-lang/xgw/blob/36210e69ebef7b11fc229c3e93639a8ba9250278/docs/reports/2026-12-06T025200Z_r12-scan-ledger-replay.md)
+
+Автономная проверка R‑02 в netns, восстановление сокета R‑08, привязка HTTP R‑17/R‑18 и S2 приняты. Системный стенд LAN/WAN остаётся заблокирован. [Проверка R‑02 без сети](https://github.com/1521572-lang/xgw/blob/57a0fb07d4ca768de4b0e244db894632c61f72f7/docs/reports/2026-12-06T033000Z_r02-release-offline-netns.md) · [Восстановление сокета R‑08](https://github.com/1521572-lang/xgw/blob/ee719209302a5b9f29636d418723dad8d08a1141/docs/reports/2026-12-06T031200Z_r08-panel-status-path.md) · [Привязка HTTP](https://github.com/1521572-lang/xgw/blob/8eb825199a52afd9e1ca182b801c3e25d10241ed/docs/reports/2026-12-06T040700Z_r17-r18-private-binding.md) · [Стенд LAN/WAN](https://github.com/1521572-lang/xgw/blob/f2d1bc5f4d526d38696db66f5502e46f9419ba74/docs/reports/2026-12-06T034500Z_r17-r18-lan-wan.md) · [Отчёт S2](https://github.com/1521572-lang/xgw/blob/6bf32946a9009a8666817ce3ce552a13adc82e16/docs/reports/2026-12-06T0452Z_wave-s2-xray-sniffing.md)
 
 R‑10/R‑11 приняты на e2b1f93d. Шесть сценариев воспроизвели дефекты родителя и прошли на кандидате. В смежном прогоне прошли 336 проверок. Внешний DNS не измерялся. [Отчёт R‑10/R‑11](https://github.com/1521572-lang/xgw/blob/003a3febe37c98de9630b30eb4ec890ed93768e0/docs/reports/2026-12-06T022500Z_r10-r11-watchdog-dns.md)
 
