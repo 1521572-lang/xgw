@@ -727,6 +727,33 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         win.close()
 
 
+def test_subscription_labels_preserve_literal_text_on_refresh(qapp):
+    from PyQt6.QtCore import Qt
+
+    from xgw.gui.pages import SubscriptionsPage
+
+    actions = SimpleNamespace(busy=lambda _key: False)
+    page = SubscriptionsPage(SimpleNamespace(client=SimpleNamespace(actions=actions)))
+    markup = "<b>А &amp; Б</b>"
+    try:
+        page.show_state({"subscriptions": [{"name": "Обычное имя"}]})
+        _, labels = page.cards[0]
+        page.show_state({"subscriptions": [{"name": markup, "host": markup, "error": markup}]})
+        assert page.cards[0][1] is labels
+        expected = {
+            "name": markup,
+            "sub": f"{markup} · серверов: 0 · ещё не получена",
+            "error": f"Не обновилась: {markup}",
+        }
+        for key, text in expected.items():
+            widget = labels[key]
+            assert widget.textFormat() == Qt.TextFormat.PlainText
+            widget.setSelection(0, len(text))
+            assert widget.selectedText() == text
+    finally:
+        page.close()
+
+
 def test_subscriptions_page_adds_a_link_and_clears_the_field_only_on_success(qapp, demo,
                                                                              tmp_path):
     client = _client(demo.port)

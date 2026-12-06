@@ -40,7 +40,9 @@ RAIL_WIDTH = 184
 
 
 def label(text: str = "", *, name: str = "", wrap: bool = True) -> QLabel:
-    found = QLabel(text)
+    found = QLabel()
+    found.setTextFormat(Qt.TextFormat.PlainText)
+    found.setText(text)
     found.setWordWrap(wrap)
     found.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     if name:
@@ -96,7 +98,9 @@ class Elided(QLabel):
     """Подпись в одну строку: не влезает — обрезается многоточием, целиком — в подсказке."""
 
     def __init__(self, text: str = "", name: str = "") -> None:
-        super().__init__(text)
+        super().__init__()
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setText(text)
         if name:
             self.setObjectName(name)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -463,6 +467,7 @@ class Badge(QLabel):
 
     def __init__(self, size: int = 40) -> None:
         super().__init__()
+        self.setTextFormat(Qt.TextFormat.PlainText)
         self.setObjectName("badge")
         self.setFixedSize(size, size)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
