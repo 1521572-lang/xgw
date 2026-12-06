@@ -69,17 +69,36 @@ def wan_interface(cfg: Config) -> str:
     return name if name and valid_interface(name) else ""
 
 
-def default_route_interface(runner: cmd.Runner = cmd.run) -> str:
-    """Интерфейс маршрута по умолчанию; пусто — маршрута нет или `ip` недоступен."""
+def _default_routes(runner: cmd.Runner, ipv6: bool) -> list:
+    family = ["-6"] if ipv6 else []
     try:
-        routes = json.loads(runner(["ip", "-j", "route", "show", "default"]) or "[]")
-    except (cmd.CommandError, json.JSONDecodeError):
-        return ""
-    for route in routes if isinstance(routes, list) else []:
+        routes = json.loads(runner(["ip", "-j", *family, "route", "show", "default"]) or "[]")
+    except (cmd.CommandError, OSError, json.JSONDecodeError):
+        return []
+    return routes if isinstance(routes, list) else []
+
+
+def default_route_interface(runner: cmd.Runner = cmd.run) -> str:
+    """Интерфейс IPv4-маршрута по умолчанию; пусто, если маршрут не найден."""
+    for route in _default_routes(runner, ipv6=False):
         device = route.get("dev", "") if isinstance(route, dict) else ""
-        if device and valid_interface(device):
+        if isinstance(device, str) and valid_interface(device):
             return device
     return ""
+
+
+def default_route_interfaces(runner: cmd.Runner = cmd.run, *, ipv6: bool = False) -> tuple[str, ...]:
+    """Интерфейсы маршрутов по умолчанию, включая равноправные следующие хопы."""
+    devices: dict[str, None] = {}
+    for route in _default_routes(runner, ipv6):
+        if not isinstance(route, dict):
+            continue
+        hops = route.get("nexthops")
+        for entry in (route, *(hops if isinstance(hops, list) else ())):
+            name = entry.get("dev") if isinstance(entry, dict) else None
+            if isinstance(name, str) and valid_interface(name):
+                devices[name] = None
+    return tuple(devices)
 
 
 def effective_wan(cfg: Config, runner: cmd.Runner = cmd.run) -> str:

@@ -27,6 +27,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import cores, engine, fetch, log, masking, tray, zapret2
+from . import nfqws2
 from . import tailscale as ts
 from .apply import singbox_process as generations
 from .config import SINGBOX_VERSION, XRAY_VERSION, Config, probe_bytes
@@ -161,6 +162,7 @@ class Diag:
         ]
         groups += [
             ("QUIC", self._quic),
+            ("UDP GRO", self._udp_gro),
             ("Мимо Xray", self._kernel_direct),
             ("Проверочные хосты", self._probe_hosts),
             ("Значок в трее", self._tray),
@@ -1328,6 +1330,54 @@ class Diag:
             return store.get_meta(key)
         finally:
             store.close()
+
+    def _udp_gro(self) -> list[Check]:
+        interfaces = dict.fromkeys((
+            lan.wan_interface(self.cfg),
+            *lan.default_route_interfaces(self.runner),
+            *lan.default_route_interfaces(self.runner, ipv6=True),
+            self.lan_if if self.cfg.capture.lan else "",
+        ))
+        for excluded in ("", "lo", "tailscale0", self.cfg.capture.tun_name):
+            interfaces.pop(excluded, None)
+        if not interfaces:
+            return [Check("UDP GRO", WARN, "интерфейсы маршрутизации не определены")]
+        if self.which("ethtool") is None:
+            return [Check("UDP GRO", WARN, "ethtool недоступен")]
+
+        checks: list[Check] = []
+        offload = nfqws2.Offload(self.runner, journal=self.paths.run / nfqws2.OFFLOAD_JOURNAL)
+        try:
+            offload.pending()
+        except nfqws2.OffloadError:
+            checks.append(Check("UDP GRO", WARN, "снимок флагов Engine не прочитан"))
+        for interface in interfaces:
+            name = f"UDP GRO {interface}"
+            try:
+                flags = offload.read_udp_gro(interface)
+            except nfqws2.OffloadError:
+                checks.append(Check(name, WARN, "ethtool не вернул достоверные флаги"))
+                continue
+            ready = True
+            parts = []
+            for feature, expected in (
+                (nfqws2.UDP_GRO_FORWARDING, True), (nfqws2.GRO_LIST, False),
+                (nfqws2.GENERIC_GRO, True),
+            ):
+                flag = flags.get(feature)
+                if flag is None:
+                    ready = False
+                    value = "нет данных"
+                else:
+                    ready &= flag.enabled == expected
+                    value = "on" if flag.enabled else "off"
+                    if flag.fixed:
+                        value += " [fixed]"
+                parts.append(f"{feature}={value}")
+            if offload.interface == interface:
+                parts.append("есть снимок флагов Engine")
+            checks.append(Check(name, OK if ready else WARN, ", ".join(parts)))
+        return checks
 
     def _quic(self) -> list[Check]:
         """ТЗ R2: правило против QUIC (UDP/443) загружено ровно тогда, когда оно нужно."""

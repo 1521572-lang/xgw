@@ -8,9 +8,10 @@ import fakexray
 import pytest
 from fakesys import FakeSystem
 
-from xgw import config, diag
+from xgw import config, diag, nfqws2
 from xgw.diag import FAIL, OK, WARN, Diag
 from xgw.net import nm, ufw
+from xgw.net.cmd import CommandError
 from xgw.paths import Paths
 from xgw.store import Store
 from xgw.watch import status
@@ -70,6 +71,88 @@ def test_render_counts_levels_and_shows_advice():
     assert "OK    Xray: версия 26.3.27" in text
     assert "WARN  Сон: не замаскирован\n      → sudo xgw install" in text
     assert text.endswith("Итог: OK — 1, WARN — 1, FAIL — 0".replace("FAIL — 0", "FAIL — 1"))
+
+
+GRO_LISTING = ("generic-receive-offload: on\n"
+               "rx-udp-gro-forwarding: on [requested off]\n"
+               "rx-gro-list: off [fixed]\n")
+
+
+def test_diag_reads_gro_on_routing_interfaces_without_writing(box):
+    box.cfg.network.wan_if = "primary"
+    requested = []
+
+    def runner(argv, **kwargs):
+        if argv == ["ip", "-j", "route", "show", "default"]:
+            return json.dumps([{"dev": "primary"}, {"dev": "lo"}, {"dev": 9}, {
+                "nexthops": [{"dev": "multipath"}, {"dev": "lan0"}, {"dev": "primary"}],
+            }])
+        if argv == ["ip", "-j", "-6", "route", "show", "default"]:
+            return json.dumps([{"dev": "ipv6-wan"}, {"dev": "tailscale0"}, {
+                "dev": box.cfg.capture.tun_name,
+            }])
+        if argv[0] == "ethtool":
+            assert argv[1] == "-k"
+            requested.append(argv[2])
+            if argv[2] == "ipv6-wan":
+                raise CommandError("private diagnostic detail")
+            return GRO_LISTING
+        return box.system(argv, **kwargs)
+
+    checks = box.diag(runner=runner, is_root=False).run()
+    result = {check.name: check for check in checks if check.name.startswith("UDP GRO")}
+    assert requested == ["primary", "multipath", "lan0", "ipv6-wan"]
+    assert set(result) == {f"UDP GRO {name}" for name in requested}
+    assert result["UDP GRO primary"].level == OK
+    assert "rx-udp-gro-forwarding=on" in result["UDP GRO primary"].text
+    assert "rx-gro-list=off [fixed]" in result["UDP GRO primary"].text
+    assert result["UDP GRO ipv6-wan"].level == WARN
+    assert "private diagnostic detail" not in result["UDP GRO ipv6-wan"].text
+
+
+@pytest.mark.parametrize(("listing", "message"), [
+    (GRO_LISTING.replace("generic-receive-offload: on", "generic-receive-offload: off"),
+     "generic-receive-offload=off"),
+    (GRO_LISTING.replace("rx-gro-list: off", "rx-gro-list: on"), "rx-gro-list=on [fixed]"),
+    ("generic-receive-offload: on\nrx-gro-list: off\n", "rx-udp-gro-forwarding=нет данных"),
+    (GRO_LISTING + "rx-gro-list: on\n", "ethtool не вернул достоверные флаги"),
+])
+def test_gro_unknown_or_unfavorable_flags_warn(box, listing, message):
+    box.cfg.capture.lan = False
+    box.cfg.network.wan_if = "wan0"
+    calls = []
+
+    def runner(argv, **kwargs):
+        calls.append(argv)
+        return listing if argv[0] == "ethtool" else "[]"
+
+    check, = box.diag(runner=runner)._udp_gro()
+    assert check.level == WARN and message in check.text
+    assert [argv for argv in calls if argv[0] == "ethtool"] == [["ethtool", "-k", "wan0"]]
+
+
+def test_gro_reads_but_preserves_the_engine_journal(box):
+    box.cfg.capture.lan = False
+    box.cfg.network.wan_if = "wan0"
+    journal = box.paths.run / nfqws2.OFFLOAD_JOURNAL
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    original = json.dumps({
+        "schema": 1, "interface": "wan0", "ifindex": 10, "address": "test",
+        "flags": {"generic-receive-offload": True},
+    })
+    journal.write_text(original)
+
+    def runner(argv, **kwargs):
+        if argv[0] == "ip":
+            return "[]"
+        assert argv == ["ethtool", "-k", "wan0"]
+        return GRO_LISTING
+
+    check, = box.diag(runner=runner)._udp_gro()
+    assert "есть снимок флагов Engine" in check.text
+    assert journal.read_text() == original
+    checker = box.diag(runner=runner, which=lambda name: None)
+    assert checker._udp_gro() == [diag.Check("UDP GRO", WARN, "ethtool недоступен")]
 
 
 @pytest.mark.parametrize("loaded,level", [(True, OK), (False, FAIL), (None, WARN)])

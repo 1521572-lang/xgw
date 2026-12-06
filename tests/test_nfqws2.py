@@ -297,6 +297,8 @@ tcp-segmentation-offload: off [fixed]
     tx-tcp-ecn-segmentation: off [fixed]
 generic-segmentation-offload: on [requested off]
 generic-receive-offload: on
+rx-udp-gro-forwarding: on
+rx-gro-list: off [fixed]
 
 unrelated-empty-field:
 """
@@ -304,6 +306,13 @@ unrelated-empty-field:
         self.assertEqual(set(flags), set(nfqws2.OFFLOADS))
         self.assertEqual(flags["tcp-segmentation-offload"], nfqws2.OffloadFlag(False, True))
         self.assertEqual(flags["generic-segmentation-offload"], nfqws2.OffloadFlag(True, False))
+        runner = mock.Mock(return_value=listing)
+        self.assertEqual(nfqws2.Offload(runner).read_udp_gro("test0"), {
+            "generic-receive-offload": nfqws2.OffloadFlag(True, False),
+            "rx-udp-gro-forwarding": nfqws2.OffloadFlag(True, False),
+            "rx-gro-list": nfqws2.OffloadFlag(False, True),
+        })
+        runner.assert_called_once_with(["ethtool", "-k", "test0"], timeout=10)
 
     def test_restoring_tso_does_not_leave_mangleid_enabled(self):
         host = WorkerHost()

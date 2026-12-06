@@ -30,7 +30,10 @@ BLOBS = (
     "quic_initial_www_google_com.bin",
     "stun.bin",
 )
-OFFLOADS = ("generic-receive-offload", "generic-segmentation-offload",
+GENERIC_GRO = "generic-receive-offload"
+UDP_GRO_FORWARDING = "rx-udp-gro-forwarding"
+GRO_LIST = "rx-gro-list"
+OFFLOADS = (GENERIC_GRO, "generic-segmentation-offload",
             "tcp-segmentation-offload", "tx-checksum-ip-generic")
 TSO_MANGLEID = "tx-tcp-mangleid-segmentation"
 OFFLOAD_JOURNAL = "nfqws2-offload.json"
@@ -266,27 +269,40 @@ class Offload:
         raise ValueError("offload_interface")
 
     @staticmethod
-    def parse(listing: str) -> dict[str, OffloadFlag]:
+    def _parse_features(listing: str, names: Collection[str]) -> dict[str, OffloadFlag]:
         features = {}
         for line in listing.splitlines():
             name, _separator, value = line.partition(":")
             name = name.strip()
-            if name not in OFFLOADS and name != TSO_MANGLEID:
+            if name not in names:
                 continue  # Заголовок Features for ..., пустые строки и прочие функции NIC.
             words = value.split()
             if not words or words[0] not in ("on", "off") or name in features:
                 raise OffloadError("offload_state")
             features[name] = OffloadFlag(words[0] == "on", "[fixed]" in words)
+        return features
+
+    @staticmethod
+    def parse(listing: str) -> dict[str, OffloadFlag]:
+        features = Offload._parse_features(listing, (*OFFLOADS, TSO_MANGLEID))
         if not any(name in features for name in OFFLOADS):
             raise OffloadError("offload_state")
         return features
 
-    def _read(self, interface: str) -> dict[str, OffloadFlag]:
+    def _read_listing(self, interface: str) -> str:
         try:
-            listing = self.runner(["ethtool", "-k", interface], timeout=10)
+            return self.runner(["ethtool", "-k", interface], timeout=10)
         except (OSError, cmd.CommandError) as exc:
             raise OffloadError("offload_read") from exc
-        return self.parse(listing)
+
+    def _read(self, interface: str) -> dict[str, OffloadFlag]:
+        return self.parse(self._read_listing(interface))
+
+    def read_udp_gro(self, interface: str) -> dict[str, OffloadFlag]:
+        """Читает UDP GRO отдельно от флагов, которыми управляет Engine."""
+        return self._parse_features(
+            self._read_listing(interface), (GENERIC_GRO, UDP_GRO_FORWARDING, GRO_LIST),
+        )
 
     def _set(self, values: dict[str, bool]) -> None:
         if values:
