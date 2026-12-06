@@ -40,9 +40,11 @@ S4 принят на `0d0c59d5`. Изолированный стенд зафи�
 
 Диагностика M1/D4 принята на `472740a0`. Прошли 94 теста и 32 подтеста, фактические флаги WAN совпали с `ethtool -k`. Серии UDP, Tailscale и Hysteria 2 заблокированы до выделенного стенда и инструментов. Решение об автоприменении остаётся открытым. [Отчёт M1](https://github.com/1521572-lang/xgw/blob/07e094be3ef04874aeb829481e57133785a9611e/docs/reports/2026-12-06T0722Z_wave-m1-udp-gro-diag.md)
 
-Тестовая модель на ThinkCentre проверяет M2/D5 на `823c8c1094d97478d99701cb0c28ecf03b939c96`. Сверить импорт списка портов, фиксированного интервала и диапазона, Gecko и Salamander, обезличенные ошибки и пять конфигураций sing-box 1.14.7. [ТЗ M2](https://github.com/1521572-lang/xgw/blob/7ce1a587ab132d2550792f685cab357d6f2d1dd8/docs/handoff/M2-HYSTERIA2-IMPORT-THINKCENTRE-2026-12-06.md)
+M2/D5 принят на `823c8c10`. Прошли 177 проверок без пропусков. sing-box 1.14.7 принял пять конфигураций, включая список портов, Gecko и Salamander. [Отчёт M2](https://github.com/1521572-lang/xgw/blob/452809104d8678d68e70ed0f54ddc00a1beff588/docs/reports/2026-12-06T0742Z_wave-m2-hysteria2-import.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m2-hysteria2-import-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m2-hysteria2-import-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+Тестовая модель на ThinkCentre проверяет M3 на `6fd45c4f59f0f58a1626d565fb05b749f9f2a57d`. Сверить опциональный профиль FinalMask, настройки XHTTP XMUX, прежние ступени, порядок API и две конфигурации Xray 26.11.9. Сравнение CPU относится к выделенному стенду. [ТЗ M3](https://github.com/1521572-lang/xgw/blob/50bc252b220dfd8ea0ccf4902847305e3e4ec3a7/docs/handoff/M3-XRAY-TRANSPORT-THINKCENTRE-2026-12-06.md)
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/wave-m3-xray-transport-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/wave-m3-xray-transport-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
