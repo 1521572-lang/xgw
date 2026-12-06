@@ -1,6 +1,8 @@
-# Следующий шаг · S4 · обнаружение зависания NFQUEUE
+# Следующий шаг · M1/D4 · диагностика UDP GRO
 
-Тестовая модель на ThinkCentre проверяет S4 на `0d0c59d5a5300b3135c26c4aceca171693736e43`. Нужно подтвердить два окна без вердиктов, корректную остановку и задержку перед запуском Engine, Selective и Standalone, журнал и изолированное восстановление очереди. [ТЗ S4](https://github.com/1521572-lang/xgw/blob/5e934af3b2f758f96cffaff9037e952482d520b6/docs/handoff/S4-NFQUEUE-WORKER-STALL-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+Тестовая модель на ThinkCentre проверяет M1/D4 на `472740a00c4c44c58519b5fc5829c87f6b7ff200`. Сверить UDP GRO в `xgw diag` с ядром, проверить совместимость с журналом Engine и замерить скорость и CPU на выделенном UDP-стенде. [ТЗ M1](https://github.com/1521572-lang/xgw/blob/438ec409acb7d1958f46e4290538f016c3c12c45/docs/handoff/M1-UDP-GRO-DIAG-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+S4 принят на `0d0c59d5`. Изолированный стенд зафиксировал зависание через 20 058 мс при глубине 5. Второе поколение доставило контрольную дейтаграмму. Прошли 257 проверок, 32 подтеста и 13 веб-тестов. Четыре проверки прав предпроверки пропущены. Снимки шлюза совпали. [Отчёт S4](https://github.com/1521572-lang/xgw/blob/9829f74eede1f53115e78d5b20d278bfa8f7aa17/docs/reports/2026-12-06T0706Z_wave-s4-worker-stall.md)
 
 S3 принят на `2678f300`. Прошли 189 проверок регрессии, три DNS-контракта S1 и оба теста конфигураций на Xray 26.11.9. [Итоговый отчёт S3](https://github.com/1521572-lang/xgw/blob/56088b23eb804cdc16949aa34c7ced711a9f8420/docs/reports/2026-12-06T0632Z_wave-s3-xray-fixture.md)
 
