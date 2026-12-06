@@ -86,9 +86,11 @@ ThinkCentre принял адрес чтения метрик R-20 на `8d0b36e
 
 Базовый замер принят на `d63d05a1`. Три прогона по шесть сценариев совпали, 30 регрессионных тестов прошли без пропусков. Поздняя проба на прежнем CLI запускает четыре процесса API. [Отчёт по базовому замеру](https://github.com/1521572-lang/xgw/blob/fa7bc131aa1846c2b52fa0497018239960042805/docs/reports/2026-12-06T1758Z_p2-xray-poll-baseline.md)
 
-ThinkCentre проверяет кандидат `469beb6282ccee24f41e36d168ea3f4cff930b1a` для прежних версий Xray. Сравнить три серии на двух SHA. При поздней пробе ожидаются три процесса API вместо четырёх, оба чтения балансировщика сохраняются. [ТЗ для ThinkCentre](../handoff/P2-XRAY-POLL-LEGACY-CLI-THINKCENTRE-2026-12-06.md)
+Опрос старых версий Xray принят на `469beb62`. При поздней пробе число процессов API снизилось с четырёх до трёх. Оба HTTP-снимка и оба чтения балансировщика сохранились. Пять остальных сценариев совпали с базой, прошли 14 проверок совместимости и 30 регрессионных тестов. [Отчёт по опросу Xray](https://github.com/1521572-lang/xgw/blob/e845ada9afa71fe9e6b7f5e7eb954e64048f0bf6/docs/reports/2026-12-06T1810Z_p2-xray-poll-legacy-cli.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/xray-poll-legacy-cli-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/xray-poll-legacy-cli-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+Следующее ТЗ объединяет нативные фазы R-09/R-26 на `fd08328e7b65f9a0e193339002e28023e4c3a3e0`. Flash проверяет шесть событий `ip` и `nft` и одно пробуждение после окна записи в отдельном сетевом пространстве. [ТЗ для ThinkCentre](../handoff/R09-R26-NATIVE-MONITORS-THINKCENTRE-2026-12-06.md)
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r09-r26-native-monitors-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r09-r26-native-monitors-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
