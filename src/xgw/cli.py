@@ -895,16 +895,17 @@ def _cmd_net(args, cfg: config.Config, paths: Paths, logger) -> int:
 # --- run -----------------------------------------------------------------------
 
 
-def _mtime(path: Path) -> float:
+def _file_stamp(path: Path) -> tuple[int, int, int, int, int] | None:
     try:
-        return path.stat().st_mtime
+        info = path.stat()
     except OSError:
-        return 0.0
+        return None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
-def _stamp(config_path: Path) -> tuple[float, float]:
+def _stamp(config_path: Path) -> tuple[tuple[int, ...] | None, tuple[int, ...] | None]:
     """Отметка настроек: config.toml и то, что добавлено из панели (panel.json)."""
-    return _mtime(config_path), _mtime(managed.path_for(config_path))
+    return _file_stamp(config_path), _file_stamp(managed.path_for(config_path))
 
 
 def _lan_devices(cfg: config.Config, paths: Paths) -> list[dict]:
@@ -1003,10 +1004,10 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
         paths.var / "desync-jobs", args.config_path, observe_job, wake_for_job,
         budget_reader=lambda settings: zapret2_control.read_probe_budget(paths, settings),
     )
+    stamp = _stamp(args.config_path)
     normal_stop = False
     try:
         while True:
-            stamp = _stamp(args.config_path)
             capture = capture_for(cfg, paths)
             desync_ready = previous is None or previous.prepare_desync_reload(cfg)
             if not capture.configured or _root_problem(cfg):
@@ -1071,6 +1072,8 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
                 break
             # Настройки изменены (config.toml либо панель): перечитываем, не перезапуская
             # процесс. Иначе демон при следующем обновлении подписки вернул бы ядро к прежним.
+            # Замена во время чтения должна остаться заметной для следующего цикла.
+            stamp = _stamp(args.config_path)
             try:
                 cfg, warnings = config.load(args.config_path)
             except config.ConfigError as exc:

@@ -665,6 +665,66 @@ def test_daemon_rereads_changed_config_without_restarting(root, tmp_path, monkey
     assert adopted == [2, 3]
 
 
+def test_daemon_detects_atomic_config_replacement_even_during_reload(root, tmp_path, monkeypatch):
+    import xgw.daemon
+
+    config_path = tmp_path / "config.toml"
+    _write_gateway_config(config_path, 2)
+    original_mtime = config_path.stat().st_mtime_ns
+    monkeypatch.setattr(cli.validate, "find_xray", lambda *args: tmp_path / "xray")
+    monkeypatch.setattr(cli, "_root_problem", lambda cfg=None: "нужны права root")
+
+    def replace(contents: str) -> None:
+        pending = config_path.with_suffix(".new")
+        pending.write_text(contents, encoding="utf-8")
+        os.utime(pending, ns=(original_mtime, original_mtime))
+        pending.replace(config_path)
+        assert config_path.stat().st_mtime_ns == original_mtime
+
+    initial = config_path.read_text(encoding="utf-8")
+    load = config.load
+    seen = []
+    adopted = []
+    interrupted = False
+
+    def load_with_replacement(path, *args, **kwargs):
+        nonlocal interrupted
+        cfg, warnings = load(path, *args, **kwargs)
+        if cfg.filters.max_members == 3 and not interrupted:
+            interrupted = True
+            replace("[filters\n")
+        return cfg, warnings
+
+    class FakeDaemon(FakeDaemonLifecycle):
+        def __init__(self, cfg, paths, *, xray_bin, capture=None, sinks=()):
+            self.members = cfg.filters.max_members
+
+        def adopt(self, previous) -> None:
+            adopted.append(previous.members)
+
+        def run(self, stop, changed, *, shutdown=None) -> None:
+            seen.append(self.members)
+            if len(seen) == 1:
+                assert not changed()
+                replace(initial.replace("max_members = 2", "max_members = 3"))
+                assert changed()
+            elif len(seen) == 2:
+                assert changed()  # Файл заменён после чтения принятого TOML.
+            elif len(seen) == 3:
+                assert not changed()  # Ошибка чтения учтена, действует прежнее значение.
+                replace(initial.replace("max_members = 2", "max_members = 4"))
+                assert changed()
+            else:
+                assert not changed()
+                stop.set()
+
+    monkeypatch.setattr(config, "load", load_with_replacement)
+    monkeypatch.setattr(xgw.daemon, "Daemon", FakeDaemon)
+    assert main(["run", "--config", str(config_path)]) == 0
+    assert seen == [2, 3, 3, 4]
+    assert adopted == [2, 3, 3]
+
+
 def test_daemon_reloads_capture_rules_after_config_change(root, tmp_path, monkeypatch):
     """Правка bypass_hosts или exclude_cidrs доходит до ядра без команд пользователя."""
     from fakenet import FakeKernel
