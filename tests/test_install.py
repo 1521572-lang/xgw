@@ -1289,6 +1289,50 @@ def test_chosen_card_is_written_into_a_fresh_config(tmp_path):
     assert path.read_text(encoding="utf-8") == before
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_tidy_config_preserves_toml_layout(box, newline):
+    path = box.paths.config_file
+    old_line = '  api_port = 10085   # прежний порт'
+    original = newline.join([
+        "# настройки пользователя",
+        "[xray]",
+        old_line,
+        "metrics_port = 12087",
+        "",
+        "[[subscriptions]]",
+        'name = """',
+        "Подписка",
+        'для теста"""',
+        'url = "https://sub.example.net/x"',
+    ])
+    path.write_bytes(original.encode())
+    installer = box.installer()
+    installer._tidy_config()
+
+    expected = original.replace(old_line, '  # не используется: api_port = 10085   # прежний порт')
+    assert path.read_bytes() == expected.encode()
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    cfg, warnings = config.load(path)
+    assert warnings == []
+    assert cfg.xray.metrics_port == 12087
+    assert cfg.subscriptions[0].name == "Подписка\nдля теста"
+
+    prior_output = box.out[:]
+    installer._tidy_config()
+    assert path.read_bytes() == expected.encode() and box.out == prior_output
+
+
+@pytest.mark.parametrize("original", [
+    b'[xray]\r\nversion = """\r\n0.1.0"""\r\napi_port = 10085\r\n',
+    b'[xray]\r\napi_port = 10085\r\n# \xff\r\n',
+])
+def test_tidy_config_preserves_uneditable_toml(box, original):
+    path = box.paths.config_file
+    path.write_bytes(original)
+    box.installer()._tidy_config()
+    assert path.read_bytes() == original and not box.out
+
+
 def test_install_is_refused_when_the_lan_subnet_overlaps_the_wan_network(box):
     """Сеть провайдера — 192.168.50.0/24, как и lan_address по умолчанию: профиль
     xgw-lan дал бы второй карте адрес роутера провайдера. Установка не начинается —

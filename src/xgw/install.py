@@ -1041,8 +1041,9 @@ class Installer:
         (config.retire_obsolete). Файл не читается или разбор не сошёлся — не трогаем."""
         path = self.paths.config_file
         try:
-            text = path.read_text(encoding="utf-8")
-        except OSError:
+            with path.open(encoding="utf-8", newline="") as source:
+                text = source.read()
+        except (OSError, UnicodeDecodeError):
             return
         changed, retired = retire_obsolete(text)
         if not retired:

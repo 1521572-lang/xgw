@@ -935,7 +935,8 @@ def retire_obsolete(text: str) -> tuple[str, list[str]]:
             key = _BARE_KEY.match(line)
             if key and section is not None and (section, key.group(1)) in wanted:
                 stripped = line.lstrip(" \t")
-                lines.append(f"# не используется: {stripped}")
+                indent = line[:len(line) - len(stripped)]
+                lines.append(f"{indent}# не используется: {stripped}")
                 retired.append((section, key.group(1)))
                 continue
         lines.append(line)
