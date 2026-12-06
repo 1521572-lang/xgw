@@ -178,6 +178,42 @@ def test_status_runtime_close_interrupts_retry_wait_and_preserves_a_file(tmp_pat
     runtime._log.warning.assert_called_once()
 
 
+@pytest.mark.skipif(not hasattr(socket, "SO_PEERCRED"), reason="requires Linux Unix sockets")
+@pytest.mark.parametrize("replace_with_file", [False, True])
+def test_status_runtime_rebinds_after_losing_the_bound_path(tmp_path, replace_with_file):
+    unavailable = threading.Event()
+    logger = Mock()
+    logger.warning.side_effect = lambda *_args: unavailable.set()
+    runtime = status_runtime(tmp_path, logger)
+    previous_path = tmp_path / "previous.sock"
+    replacement = tmp_path / "replacement"
+    if replace_with_file:
+        replacement.write_text("foreign", encoding="utf-8")
+    runtime.start()
+    try:
+        assert runtime._ready.wait(3)
+        os.link(runtime.ipc, previous_path)
+        if replace_with_file:
+            replacement.replace(runtime.ipc)
+        else:
+            runtime.ipc.unlink()
+        assert unavailable.wait(3)
+        if replace_with_file:
+            assert runtime.ipc.read_text(encoding="utf-8") == "foreign"
+            runtime.ipc.unlink()
+        assert runtime._ready.wait(3)
+        assert previous_path.is_socket()
+        assert runtime.ipc.stat().st_ino != previous_path.stat().st_ino
+        with runtime._tickets.issue() as ticket:
+            assert panel_ipc.read_overview(
+                runtime.ipc, server_uid=os.geteuid(), ticket=ticket,
+            ) == STATUS
+    finally:
+        runtime.close()
+    assert previous_path.is_socket()
+    assert not runtime.ipc.exists()
+
+
 @contextmanager
 def running_ipc(path, overview, *, tickets=None):
     stop = threading.Event()

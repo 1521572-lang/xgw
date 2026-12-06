@@ -151,11 +151,22 @@ def _serve_client(connection: socket.socket, deadline: float, overview: Callable
         slots.release()
 
 
-def _dispatch(listener: socket.socket, uid: int, overview: Callable[[], dict | None],
+def _same_bound_socket(path: Path, bound: os.stat_result) -> bool:
+    try:
+        current = path.lstat()
+    except FileNotFoundError:
+        return False
+    return (current.st_dev, current.st_ino) == (bound.st_dev, bound.st_ino)
+
+
+def _dispatch(listener: socket.socket, path: Path, bound: os.stat_result,
+              uid: int, overview: Callable[[], dict | None],
               tickets: StatusTickets | None, stop: threading.Event) -> None:
     slots = threading.BoundedSemaphore(MAX_CLIENTS)
     with ThreadPoolExecutor(max_workers=MAX_CLIENTS, thread_name_prefix="xgw-panel-ipc") as pool:
         while not stop.is_set():
+            if not _same_bound_socket(path, bound):
+                raise OSError(errno.ESTALE, "bound_socket_path_lost")
             try:
                 connection, _ = listener.accept()
             except TimeoutError:
@@ -222,11 +233,10 @@ def serve(path: Path, uid: int, gid: int, overview: Callable[[], dict | None],
             listener.settimeout(0.25)
             if on_ready is not None:
                 on_ready()
-            _dispatch(listener, uid, overview, tickets, stop)
+            _dispatch(listener, path, info, uid, overview, tickets, stop)
         finally:
             with contextlib.suppress(FileNotFoundError):
-                current = path.lstat()
-                if (current.st_dev, current.st_ino) == (info.st_dev, info.st_ino):
+                if _same_bound_socket(path, info):
                     path.unlink()
 
 

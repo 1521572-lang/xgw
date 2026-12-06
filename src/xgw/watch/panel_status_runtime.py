@@ -67,13 +67,14 @@ class StatusRuntime:
                 with file_lock(self.ipc.parent / "serve.lock", mode=0o600, timeout=0.25):
                     if self._stop.is_set():
                         return
-                    panel_ipc.serve(self.ipc, self.uid, self.gid, self._overview, self._stop,
-                                    tickets=self._tickets, recover_stale=True, on_ready=mark_ready)
+                    try:
+                        panel_ipc.serve(self.ipc, self.uid, self.gid, self._overview, self._stop,
+                                        tickets=self._tickets, recover_stale=True, on_ready=mark_ready)
+                    finally:
+                        self._ready.clear()
             except (OSError, ValueError, RuntimeError, LockTimeout) as exc:
                 if not self._stop.is_set():
                     self._log.warning("Сокет статуса zapret2 недоступен: %s", exc)
-            finally:
-                self._ready.clear()
             if self._stop.wait(delay):
                 return
             delay = min(delay * 2, RETRY_MAX_S)
