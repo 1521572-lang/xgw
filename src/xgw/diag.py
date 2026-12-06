@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import importlib.util
+import ipaddress
 import json
 import os
 import re
@@ -1695,6 +1696,27 @@ class Diag:
             return []
         return [Check("probe.url", FAIL, diagnosis.text, target.ADVICE)]
 
+    def _bootstrap_wan_status(self, mark: int | None) -> str:
+        # Без метки локальный перехват может направить TCP-пробу через туннель.
+        if mark is None and self.installed and self.cfg.capture.local:
+            return "DNS_WAN_UNKNOWN: прямой путь WAN не подтверждён"
+        targets = set()
+        for entry in (self.cfg.watchdog.wan_check, *self.cfg.watchdog.wan_checks):
+            host, _, port_text = entry.rpartition(":")
+            try:
+                address = str(ipaddress.ip_address(host.removeprefix("[").removesuffix("]")))
+                port = int(port_text)
+            except ValueError:
+                continue
+            if (address, port) in targets or not 1 <= port <= 65535:
+                continue
+            targets.add((address, port))
+            if probes.tcp_check(address, port, mark=mark):
+                return "DNS_BLOCKED: прямой WAN отвечает, bootstrap DNS недоступен"
+        if targets:
+            return "WAN_DOWN: прямые TCP-проверки WAN не ответили"
+        return "DNS_WAN_UNKNOWN: в watchdog нет IP-адреса для прямой проверки"
+
     def _bootstrap(self) -> list[Check]:
         name = _domain_to_resolve(self.cfg)
         if not name:
@@ -1706,8 +1728,10 @@ class Diag:
             try:
                 fetch.resolve_domain(name, [resolver], mark=mark)
                 good.append(resolver)
+            except fetch.NoSuchDomain:
+                good.append(resolver)
             except Exception as exc:
-                bad.append(f"{resolver} ({exc})")
+                bad.append(f"{resolving.label(resolver)} ({exc})")
         total = len(self.cfg.dns.resolvers)
         watched = resolving.loads(self._meta(resolving.META))
         if watched.get("results"):
@@ -1716,10 +1740,13 @@ class Diag:
                     + (f"не отвечали {', '.join(dead)}" if dead else "отвечали все"))
         else:
             note = ""
+        if not total:
+            return [Check("bootstrap DNS", WARN, "резолверы не настроены")]
         if not good:
             return [Check(
                 "bootstrap DNS", FAIL,
-                "ни один резолвер не отвечает: домены серверов не разрешить — " + "; ".join(bad),
+                self._bootstrap_wan_status(mark) + ". Ни один резолвер не отвечает: "
+                + "; ".join(bad),
                 "проверьте dns.bootstrap: DoH (https://<IP>/dns-query) или DoT (tls://<IP>); "
                 "обычный DNS провайдера (udp://<адрес>) домены подписок не разрешает",
             )]
@@ -1740,8 +1767,6 @@ def _ago_text(ts: object) -> str:
 
 def _local_url(url: str) -> bool:
     """Адрес подписки в своей сети (локальный конвертер, NAS): http там допустим."""
-    import ipaddress
-
     host = (urlsplit(url).hostname or "").lower()
     if host == "localhost" or host.endswith((".local", ".lan", ".home.arpa", ".internal")):
         return True

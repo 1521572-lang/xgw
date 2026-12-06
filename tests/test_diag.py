@@ -765,6 +765,69 @@ def test_network_probes(box, monkeypatch):
     assert box.diag()._bootstrap() == []  # имён в конфиге нет — разрешать нечего
 
 
+@pytest.mark.parametrize(("reachable", "expected"), [
+    (True, "DNS_BLOCKED"),
+    (False, "WAN_DOWN"),
+    (None, "DNS_WAN_UNKNOWN"),
+])
+def test_bootstrap_distinguishes_dns_from_wan(box, monkeypatch, reachable, expected):
+    box.cfg.watchdog.wan_check = "wan.example.net:443"
+    box.cfg.watchdog.wan_checks = (
+        ["203.0.113.3:443", "203.0.113.3:443", "[2001:db8::4]:443"]
+        if reachable is not None else []
+    )
+    box.cfg.probe.url = "https://probe.example.net/"
+    box.cfg.dns.bootstrap = ["https://192.0.2.1/private"]
+    box.cfg.dns.bootstrap_extra = []
+    calls = []
+
+    def dns(name, entries, *, mark):
+        assert name == "probe.example.net" and mark == 12
+        raise diag.fetch.ResolveError("таймаут")
+
+    def tcp(host, port, *, mark):
+        calls.append((host, port, mark))
+        return reachable and host == "2001:db8::4"
+
+    monkeypatch.setattr(diag.fetch, "resolve_domain", dns)
+    monkeypatch.setattr(diag.probes, "tcp_check", tcp)
+    instance = box.diag()
+    monkeypatch.setattr(instance, "_mark", lambda: 12)
+    result, = instance._bootstrap()
+    assert result.level == FAIL and result.text.startswith(expected)
+    assert "/private" not in result.text
+    assert calls == ([] if reachable is None else [
+        ("203.0.113.3", 443, 12), ("2001:db8::4", 443, 12),
+    ])
+
+
+def test_bootstrap_wan_unavailable_without_bypass_on_installed_gateway(box, monkeypatch):
+    box.installed()
+    box.cfg.capture.local = True
+    box.cfg.watchdog.wan_check = "203.0.113.3:443"
+
+    def unexpected_tcp(*_args, **_kwargs):
+        pytest.fail("unmarked probe may use the tunnel")
+
+    monkeypatch.setattr(diag.probes, "tcp_check", unexpected_tcp)
+    assert box.diag()._bootstrap_wan_status(None).startswith("DNS_WAN_UNKNOWN")
+
+
+def test_bootstrap_treats_nxdomain_as_resolver_response(box, monkeypatch):
+    box.cfg.probe.url = "https://probe.example.net/"
+    box.cfg.dns.bootstrap = ["https://192.0.2.1/dns-query"]
+    box.cfg.dns.bootstrap_extra = []
+
+    def nx(*_args, **_kwargs):
+        raise diag.fetch.NoSuchDomain("NXDOMAIN")
+
+    monkeypatch.setattr(diag.fetch, "resolve_domain", nx)
+    instance = box.diag()
+    monkeypatch.setattr(instance, "_mark", lambda: 12)
+    result, = instance._bootstrap()
+    assert result.level == OK
+
+
 def test_a_crashing_check_does_not_stop_the_rest(box, monkeypatch):
     instance = box.diag()
     monkeypatch.setattr(instance, "_sleep", lambda: 1 / 0)
