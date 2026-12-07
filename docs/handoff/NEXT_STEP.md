@@ -1,6 +1,8 @@
-# Следующий шаг · M4a · реальные лимиты QUIC в VM
+# Следующий шаг · M4a · замер CAKE
 
-Проверить реальные записи лимитов QUIC M4a на `0041a0c1` в отдельной VM ThinkCentre. В ТЗ входят первый запуск и перезапуск юнита XGW, применение после перезагрузки гостя, откат через `net down` и очистка. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/e90ed88b9d6d159f2d82abbaed8d8d5461865dac/docs/handoff/M4A-QUIC-VM-KERNEL-THINKCENTRE-2026-12-07.md) · [План](../plans/ROADMAP.md)
+Сравнить fq_codel и CAKE на синтетическом WAN в отдельной VM ThinkCentre. На `ca501461` подготовлен стенд с измеряемым ограничением и тремя чередующимися парами. Замер на реальном WAN остаётся открытым. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6f0720012b191fdbdfa30cbf94727a86d553016f/docs/handoff/M4A-CAKE-WAN-BENCH-THINKCENTRE-2026-12-07.md) · [План](../plans/ROADMAP.md)
+
+M4a по реальным записям ядра принят на `0041a0c1`. Прошли четыре контракта, запуск, перезапуск, перезагрузка и очистка. Лимиты 4 и 16 МиБ стали 8 и 16 МиБ, `net down` вернул исходную пару стенда. [Отчёт VM M4a](https://github.com/1521572-lang/xgw/blob/e68a2d0a206133ae48f29d24b9d8bc155e5582a3/docs/reports/2026-12-07T1155Z_wave-m4a-quic-vm-kernel.md)
 
 Сквозной M4b принят на `613da517`. Прошли девять локальных контрактов, сценарий VM и очистка. TLS-резолвер обновил кэш, свежий IP сохранился после перезапуска, холодный префикс обошёлся без подставленного IP, а диагностика показала `DNS_BLOCKED` при доступном WAN. [Отчёт M4b](https://github.com/1521572-lang/xgw/blob/9ba982f9cb39c07c5ca5f471a69a08ec167134e2/docs/reports/2026-12-07T1127Z_wave-m4b-vpn-dns-vm.md)
 
