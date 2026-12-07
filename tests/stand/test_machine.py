@@ -149,6 +149,42 @@ def _active(gw) -> dict[str, str]:
     return dict(zip(UNITS, out, strict=False))
 
 
+def _xray_main_pid(box: Machine) -> str:
+    pid = box.run("systemctl", "show", "xgw-xray", "-p", "MainPID", "--value").stdout.strip()
+    assert pid.isdecimal() and int(pid) > 0, f"xgw-xray MainPID={pid!r}"
+    return pid
+
+
+def _assert_xray_service(box: Machine) -> str:
+    """Проверяет службу и отличает её от кратких вызовов CLI Xray."""
+    pid = _xray_main_pid(box)
+
+    def helpers() -> set[tuple[str, str, str]]:
+        rows = set()
+        command = box.run("ps", "-ww", "-C", "xray", "-o", "pid=,euser=,args=")
+        for line in command.stdout.splitlines():
+            process, user, argv = line.split(maxsplit=2)
+            binary, *args = argv.split()
+            role = "unknown"
+            if binary == "/opt/xgw/xray/xray":
+                if args[:2] == ["run", "-test"]:
+                    role = "config-test"
+                elif args[:1] in (["api"], ["version"]):
+                    role = args[0]
+                elif args[:1] == ["run"]:
+                    role = "service"
+            rows.add((process, user, role))
+        short = {row for row in rows if row[2] in {"api", "version", "config-test"}}
+        assert rows - short == {(pid, "xray", "service")}, sorted(rows)
+        return short
+
+    observed = helpers()
+    if observed:
+        print(f"Xray MainPID={pid}, краткие вызовы (PID, пользователь, тип): {sorted(observed)}")
+        assert wait_for(lambda: not (observed & helpers()), 30), sorted(observed)
+    return pid
+
+
 def _install(gw, *args: str):
     return gw.box.run(
         "sh", str(REPO / "packaging/install.sh"), *args, check=False, timeout=300
@@ -172,7 +208,9 @@ def _put_singbox(box: Machine) -> None:
 
 def _put_config(gw) -> None:
     """Конфиг стенда — на место /etc/xgw/config.toml, Xray и sing-box — на свои места."""
-    shutil.copyfile(gw.stand.config_file, gw.box.root / "etc/xgw/config.toml")
+    config = gw.box.root / "etc/xgw/config.toml"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(gw.stand.config_file, config)
     _put_xray(gw.box)
     _put_singbox(gw.box)
     gw.box.sh("chmod 600 /etc/xgw/config.toml")
@@ -232,7 +270,7 @@ def test_first_run_creates_the_config_and_changes_nothing_else(gw):
 # --- путь «без терминала»: установка без подписки, дальше всё из панели ---------------
 
 
-def test_install_without_a_subscription_leaves_the_internet_direct(gw):
+def test_install_without_a_subscription_holds_traffic(gw):
     box, stand = gw.box, gw.stand
     stand.write_config(capture=True, panel=True, subscription=False, extra=STATUS_PAGE)
     _put_config(gw)
@@ -257,21 +295,22 @@ def test_install_without_a_subscription_leaves_the_internet_direct(gw):
         # Штатную службу пакета dnsmasq XGW не трогает: она осталась выключенной.
         assert box.run("systemctl", "is-enabled", "dnsmasq.service",
                        check=False).stdout.strip() != "enabled"
-    assert "подписок пока нет: VPN не включится" in out  # сказано ещё в плане
-    assert "XGW установлен. Подписок пока нет — VPN выключен" in out
+    assert "подписок пока нет: добавьте подписку в локальной панели" in out
+    assert "XGW установлен. До появления рабочего конфига Xray выход в интернет закрыт." in out
     token = _panel_token(gw)
     assert len(token) >= 24
     assert f"Панель управления: http://127.0.0.1:{PANEL_PORT}/\n" in out and token not in out
     assert box.sh("stat -c '%U:%G %a' /var/lib/xgw/panel-token").strip() == "root:root 600"
 
-    # Xray запускать не с чем; остальное работает, шлюз — обычный роутер.
+    # До первого применённого конфига защищённый трафик блокируется.
     active = _active(gw)
     assert active["xgw-xray"] != "active"
     assert [active[unit] for unit in ("xgw-net", "xgw", "xgw-dhcp")] == ["active"] * 3
-    assert wait_for(lambda: _exit_ip(gw) == DIRECT, 20), "устройство осталось без интернета"
-    assert stand.exit_ip("gw") == DIRECT
+    assert _exit_ip(gw) == ""
+    assert stand.exit_ip("gw") == ""
     table = box.sh("nft list table ip xgw")
-    assert "tproxy" not in table and "masquerade" in table
+    assert "tproxy" not in table and "reject" in table
+    assert box.sh("nft list table inet xgw_guard")
 
     # Ярлык в меню приложений: открывает панель, токена в нём нет.
     entry = box.sh(f"cat {LAUNCHER}")
@@ -311,11 +350,10 @@ def test_panel_is_reachable_only_from_the_machine_itself_and_with_a_session(gw):
 
     state = _panel_state(gw)
     assert state["subscriptions"] == [] and state["servers"] == [] and state["members"] == []
-    assert state["capture"]["mode"] == "off" and state["lan"]["interface"] == "lan0"
-    assert state["power"]["can_on"] is False and "добавьте подписку" in state["power"]["why"]
-    refused = _press(gw, "power", on=True)
-    assert not refused["ok"] and "Xray не отвечает" in refused["text"]
-    assert _exit_ip(gw) == DIRECT
+    assert state["capture"]["mode"] == "on" and state["capture"]["blocked"] is True
+    assert state["lan"]["interface"] == "lan0"
+    assert state["power"]["can_on"] is False and state["power"]["can_off"] is True
+    assert _exit_ip(gw) == ""
 
 
 def test_sign_in_again_opens_a_one_time_link_in_the_users_browser(gw):
@@ -378,7 +416,7 @@ chmod 755 /usr/local/bin/xdg-open
         )
 
 
-def test_subscription_added_in_the_panel_starts_xray_and_the_button_turns_vpn_on(gw):
+def test_subscription_added_in_the_panel_resumes_vpn_and_keeps_manual_control(gw):
     box, stand = gw.box, gw.stand
     added = _press(gw, "add", text=stand.subscription_url(), allow_http=True)
     assert added["ok"] and "получаю серверы" in added["text"], added
@@ -390,7 +428,7 @@ def test_subscription_added_in_the_panel_starts_xray_and_the_button_turns_vpn_on
     # Демон сам заметил новую подписку, получил серверы и запустил Xray.
     assert wait_for(ready, 90), box.journal("xgw", 60)
     assert _active(gw)["xgw-xray"] == "active"
-    assert box.sh("ps -o user= -C xray").split() == ["xray"]
+    _assert_xray_service(box)
     rights = box.sh("stat -c '%U:%G %a' /etc/xgw/panel.json /etc/xgw/xray/config.json")
     assert rights.splitlines() == ["root:root 600", "root:xray 640"]
 
@@ -405,11 +443,8 @@ def test_subscription_added_in_the_panel_starts_xray_and_the_button_turns_vpn_on
     assert all(len(server["fingerprint"]) == 8 for server in state["servers"])
     assert "s3cr3t-stand-token" not in box.journal("xgw", 300)
 
-    # Подписка есть, но VPN включает человек: до нажатия интернет прямой.
-    assert _exit_ip(gw) == DIRECT and state["power"]["can_on"] is True
-    pressed = _press(gw, "power", on=True)
-    assert pressed["ok"] and "перехват включён" in pressed["text"], pressed
-    assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 10, step=0.2), "VPN не включился"
+    # После первого рабочего конфига включённый перехват возобновляется сам.
+    assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 20), "перехват не возобновился"
     assert stand.exit_ip("gw") == VIA_VPN
     assert "tproxy to 127.0.0.1:12345" in box.sh("nft list table ip xgw")
     state = _panel_state(gw)
@@ -418,7 +453,9 @@ def test_subscription_added_in_the_panel_starts_xray_and_the_button_turns_vpn_on
 
     assert _press(gw, "power", on=False)["ok"]
     assert wait_for(lambda: _exit_ip(gw) == DIRECT, 5, step=0.2)
-    assert _press(gw, "power", on=True)["ok"]
+    assert _panel_state(gw)["power"]["can_on"] is True
+    pressed = _press(gw, "power", on=True)
+    assert pressed["ok"] and "перехват включён" in pressed["text"], pressed
     assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 10, step=0.2)
 
 
@@ -428,7 +465,7 @@ def test_servers_are_switched_off_and_removed_from_the_panel(gw):
     spare = next(server for server in servers if server["status"] == "spare")
     member = next(server for server in servers if server["status"] == "member")
     last = next(s for s in servers if s["status"] == "member" and s is not member)
-    xray_pid = box.sh("pgrep -x xray").strip()
+    xray_pid = _xray_main_pid(box)
 
     def row(fingerprint: str) -> dict:
         return next(
@@ -454,7 +491,7 @@ def test_servers_are_switched_off_and_removed_from_the_panel(gw):
     config_text = (box.root / "etc/xgw/xray/config.json").read_text(encoding="utf-8")
     assert member["tag"] not in config_text and spare["tag"] not in config_text
     # Через API, без перезапуска Xray и без нового запроса подписки; трафик идёт.
-    assert box.sh("pgrep -x xray").strip() == xray_pid
+    assert _xray_main_pid(box) == xray_pid
     events = [event["detail"] for event in _panel_state(gw)["events"]]
     assert any("изменение настроек: применено через API" in text for text in events), events
     assert _exit_ip(gw) == VIA_VPN
@@ -471,7 +508,7 @@ def test_servers_are_switched_off_and_removed_from_the_panel(gw):
     state = _panel_state(gw)
     assert state["removed"] == []
     assert sorted(server["status"] for server in state["servers"]) == ["member", "member", "spare"]
-    assert box.sh("pgrep -x xray").strip() == xray_pid
+    assert _xray_main_pid(box) == xray_pid
     assert wait_for(lambda: _state(gw) == "HEALTHY", 60), _xgw(gw, "status").stdout
     assert _exit_ip(gw) == VIA_VPN
 
@@ -528,13 +565,13 @@ def test_uninstall_after_the_panel_keeps_only_the_users_settings(gw):
         "config.toml", "panel.json"]
     assert _exit_ip(gw) == ""  # шлюза больше нет
 
-    # Дальше — обычный путь: подписка вписана в config.toml.
-    (box.root / "etc/xgw/panel.json").unlink()
-    gw.stand.write_config(capture=True, panel=True, extra=STATUS_PAGE)
-    _put_config(gw)
-
 
 def test_diag_before_install_has_no_failures(gw):
+    # Обычный путь установки с подпиской в config.toml. Подготовка работает и
+    # в отдельном проходе, когда сценарий установки через панель не запускался.
+    (gw.box.root / "etc/xgw/panel.json").unlink(missing_ok=True)
+    gw.stand.write_config(capture=True, panel=True, extra=STATUS_PAGE)
+    _put_config(gw)
     result = gw.box.run(
         "env", f"PYTHONPATH={REPO / 'src'}", "python3", "-P", "-m", "xgw", "diag", check=False
     )
@@ -559,8 +596,8 @@ def test_install(gw):
 
     assert _active(gw) == dict.fromkeys(UNITS, "active")
     # Xray — от пользователя xray и только с двумя возможностями.
-    assert box.sh("ps -o user= -C xray").split() == ["xray"]
-    caps = box.sh("grep CapEff /proc/$(pgrep -x xray)/status").split()[1]
+    pid = _assert_xray_service(box)
+    caps = box.sh(f"grep '^CapEff:' /proc/{pid}/status").split()[1]
     assert int(caps, 16) == (1 << 12) | (1 << 10)  # CAP_NET_ADMIN, CAP_NET_BIND_SERVICE
     rights = box.sh(
         "stat -c '%U:%G %a' /etc/xgw/config.toml /etc/xgw/xray /etc/xgw/xray/config.json "
@@ -601,11 +638,22 @@ def test_install(gw):
     assert wait_for(lambda: _state(gw) == "HEALTHY", 60), _xgw(gw, "status").stdout
 
 
+def _ufw_forward_rules(box: Machine) -> list[tuple[str, ...]]:
+    return sorted(tuple(line.split()) for line in box.sh("ufw status").splitlines()
+                  if "ALLOW FWD" in line)
+
+
 def test_second_install_changes_nothing_and_keeps_the_original_state(gw):
     box = gw.box
     journal = box.root / "var/lib/xgw/backup/install.json"
     first = json.loads(journal.read_text(encoding="utf-8"))
-    xray_pid = box.sh("pgrep -x xray").strip()
+    xray_pid = _xray_main_pid(box)
+    forward = _ufw_forward_rules(box)
+    assert len(forward) == len(set(forward)), forward
+    for family in (False, True):
+        sources = [row[-1] for row in forward if ("(v6)" in row) == family]
+        if not family or sources:
+            assert sorted(sources) == ["fpv+", "lan0"], forward
     result = _install(gw, "--yes")
     assert result.returncode == 0, result.stdout + result.stderr
     second = json.loads(journal.read_text(encoding="utf-8"))
@@ -614,10 +662,10 @@ def test_second_install_changes_nothing_and_keeps_the_original_state(gw):
     for key in ("sysctl", "nm_lan", "nm_wan", "packages", "user_created", "sleep"):
         assert second.get(key) == first.get(key), key
     assert [item["autoconnect"] for item in second["nm_lan"]["disabled"]] == ["yes"]
-    assert box.sh("pgrep -x xray").strip() == xray_pid  # Xray не перезапускался
+    assert _xray_main_pid(box) == xray_pid  # Xray не перезапускался
     assert box.sh("nmcli -t -f NAME connection show").count("xgw-lan") == 1
     assert box.sh("cat /etc/ufw/before.rules").count("-i lan0 -m mark --mark 0x1") == 1
-    assert box.sh("ufw status").count("ALLOW FWD") == 2  # IPv4 и IPv6, без дублей
+    assert _ufw_forward_rules(box) == forward
     assert wait_for(lambda: _state(gw) == "HEALTHY", 60), _xgw(gw, "status").stdout
 
 
@@ -732,10 +780,10 @@ def test_config_change_is_picked_up_without_restarting_the_daemon(gw):
         return len(stand.xgw_json("servers")["members"]) == 3
 
     # Демон сам замечает правку и применяет её через API: Xray не перезапускается.
-    xray_pid = box.sh("pgrep -x xray").strip()
+    xray_pid = _xray_main_pid(box)
     assert wait_for(three_members, 40), box.journal("xgw")
     assert box.sh("systemctl show xgw -p MainPID --value").strip() == pid
-    assert box.sh("pgrep -x xray").strip() == xray_pid
+    assert _xray_main_pid(box) == xray_pid
     assert "настройки перечитаны" in box.journal("xgw", 200)
     # Конфиг, записанный демоном, по-прежнему читается пользователем xray.
     assert box.sh("stat -c '%U:%G %a' /etc/xgw/xray/config.json").strip() == "root:xray 640"
@@ -1055,13 +1103,17 @@ def test_machine_only_mode_without_a_second_card(gw):
     text = stand.config_file.read_text(encoding="utf-8").replace(
         'lan_if = "lan0"', 'lan_if = ""'
     )
-    (box.root / "etc/xgw/config.toml").write_text(text, encoding="utf-8")
+    config = box.root / "etc/xgw/config.toml"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(text, encoding="utf-8")
+    config.chmod(0o600)
     _put_xray(box)
 
     result = _install(gw, "--yes")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "XGW установлен." in result.stdout and "Роутер:" not in result.stdout
-    assert "режим — только эта машина" in result.stdout
+    capture = next((line for line in result.stdout.splitlines() if "• перехват:" in line), "")
+    assert "эта машина" in capture and "сеть lan0" not in capture
     assert box.run("systemctl", "is-active", "xgw-net", "xgw-xray", "xgw",
                    check=False).stdout.split() == ["active"] * 3
     assert "xgw-lan" not in box.sh("nmcli -t -f NAME connection show")
@@ -1096,14 +1148,16 @@ def test_ipv6_of_the_machine_goes_through_vpn_on_the_installed_system(gw):
     box, stand = gw.box, gw.stand
     # IPv6 на стыке «интернета» и машины. Роутера с RA в контейнере нет, поэтому
     # адреса и маршрут ставятся вручную — NetworkManager их не трогает, пока профиль цел.
+    enable = stand.run_in("inet", "sysctl", "-qw", "net.ipv6.conf.eth0.disable_ipv6=0")
+    assert enable.returncode == 0, enable.stderr
     for address in (netns.INET_IP6, netns.INET_DNS_IP6):
-        machine_mod._run(["ip", "-n", machine_mod.INET_NS, "addr", "replace",
+        machine_mod._run(["ip", "-n", machine_mod.INET_NS, "-6", "addr", "replace",
                           f"{address}/64", "dev", "eth0", "nodad"])
     # IPv6 на wan0 мог остаться выключенным после прошлых проверок (ipv6 = off): на
     # NetworkManager 1.46 профиль после удаления XGW возвращается, а карта — только после
     # перезагрузки (ASSUMPTIONS, п. 168). Проверке нужен IPv6, включаем его явно.
     box.sh("sysctl -qw net.ipv6.conf.wan0.disable_ipv6=0")
-    box.sh(f"ip addr replace {netns.GW_WAN_IP6}/64 dev wan0 nodad "
+    box.sh(f"ip -6 addr replace {netns.GW_WAN_IP6}/64 dev wan0 nodad "
            f"&& ip -6 route replace default via {netns.INET_IP6}")
     stand._spawn(
         "origin6", "inet",
@@ -1111,7 +1165,10 @@ def test_ipv6_of_the_machine_goes_through_vpn_on_the_installed_system(gw):
          "--port", str(stand.origin_port)],
         "READY",
     )
-    assert stand.exit_ip6("gw") == DIRECT6  # до установки IPv6 идёт напрямую
+    direct = stand.client("gw", "get", f"http://[{netns.INET_IP6}]:{stand.origin_port}/trace")
+    assert direct.get("status") == 200 and f"ip={DIRECT6}" in direct.get("body", "").splitlines(), (
+        direct, box.sh(f"ip -6 addr show dev wan0; ip -6 route get {netns.INET_IP6}", check=False),
+    )
 
     stand.write_config(capture=True, ipv6="proxy")
     text = stand.config_file.read_text(encoding="utf-8").replace('lan_if = "lan0"', 'lan_if = ""')
@@ -1179,7 +1236,7 @@ def test_tun_method_on_the_installed_system(gw):
 
     link = box.sh("ip -d -br link show xgwtun0")
     assert "LOWER_UP" in link and "tun" in box.sh("ip -d link show xgwtun0")  # Xray подключён
-    assert box.sh("ps -o user= -C xray").split() == ["xray"]  # от пользователя xray, без root
+    _assert_xray_service(box)
     rules = box.sh("ip rule show")
     assert "fwmark 0x1 iif lo lookup 101" in rules
     # Контейнеры Docker — меткой mark_containers в ту же таблицу TUN; TPROXY (таблица 100)
