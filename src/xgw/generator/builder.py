@@ -12,6 +12,7 @@ import secrets
 from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from .. import nfqws2, priority, rating, zapret2
@@ -19,6 +20,7 @@ from ..config import Config, service_ports
 from ..model import ServerNode
 from ..net import sysctl
 from ..net.tun import MTU as tun_mtu
+from ..xraycore import metrics
 from . import fragment as fragmenting
 from . import profiles as profiling
 from . import singbox as singboxing
@@ -959,6 +961,7 @@ def build(
     devices_down: Collection[str] = (),
     avoid_ports: Collection[int] = (),
     api_listen: str = API_SOCKET,
+    metrics_socket: Path | None = None,
     pool: Sequence[ServerNode] = (),
     pool_devices: Sequence[str] = (),
     pool_all: bool = False,
@@ -973,6 +976,8 @@ def build(
     если её перезапуск отложен); входы bridge обходятся и так.
 
     api_listen — где слушает API Xray: путь сокета (API_SOCKET) или «адрес:порт».
+    metrics_socket — путь сокета метрик управляемого Xray. Прямые вызовы build без пути
+    сохраняют прежний конфиг с loopback-портом.
 
     pool — допущенные серверы бесплатного пула (freepool/traffic.py), pool_devices — адреса
     устройств, которые идут через них (веха М2б.1): балансировщик «pool», правило по адресу
@@ -1305,7 +1310,7 @@ def build(
             "listen": api_listen,
             "services": ["HandlerService", "RoutingService", "StatsService"],
         },
-        "metrics": {"tag": "metrics", "listen": f"127.0.0.1:{cfg.xray.metrics_port}"},
+        "metrics": {"tag": metrics.TAG},
         "stats": {},
         "policy": {
             "levels": {"0": {"connIdle": cfg.routing.conn_idle_s}},
@@ -1385,6 +1390,21 @@ def build(
         fallback_tag = zapret2.DIRECT
     elif cfg.zapret2.mode == "selective":
         config = zapret2.patch(config, cfg)
+    if metrics_socket is None:
+        config["metrics"]["listen"] = f"127.0.0.1:{cfg.xray.metrics_port}"
+    else:
+        config["inbounds"].append({
+            "tag": metrics.INBOUND_TAG,
+            "protocol": "tunnel",
+            "listen": f"{metrics_socket},{metrics.SOCKET_MODE}",
+            "settings": {
+                "network": "tcp", "address": "127.0.0.1", "port": 1,
+                "allowedNetwork": "tcp", "rewriteAddress": "127.0.0.1", "rewritePort": 1,
+            },
+        })
+        config["routing"]["rules"].insert(0, {
+            "type": "field", "inboundTag": [metrics.INBOUND_TAG], "outboundTag": metrics.TAG,
+        })
     return BuildResult(
         config=config,
         nodes=nodes,

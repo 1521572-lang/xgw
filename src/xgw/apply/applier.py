@@ -43,6 +43,7 @@ from ..paths import (
     cleanup_apply_temps,
     file_lock,
 )
+from ..xraycore import metrics
 from ..xraycore.api import ApiClient, ApiError
 from ..xraycore.service import XrayService, XrayServiceError
 
@@ -307,7 +308,14 @@ class Applier:
             )
 
     def _restart_and_wait(self) -> str | None:
-        """Перезапускает Xray и ждёт ответа API. None — поднялся, иначе причина."""
+        """Ждёт API Xray и, если настроен Unix-сокет метрик, его ответ."""
+        current = self._read_current() or {}
+        endpoint = None
+        if metrics.socket_listen(current) is not None:
+            try:
+                endpoint = metrics.applied_endpoint(current, self.paths.xray_metrics_socket)
+            except ValueError as exc:
+                return str(exc)
         self._prepare_tun()
         try:
             self.service.restart()
@@ -327,6 +335,15 @@ class Applier:
                 except ApiError:
                     if time.monotonic() >= deadline:
                         return f"Xray не поднялся за {self.wait_seconds:.0f} с"
+                    time.sleep(0.5)
+                    continue
+            if endpoint is not None:
+                try:
+                    remaining = deadline - time.monotonic()
+                    metrics.fetch_metrics(endpoint, timeout=max(0.01, min(1.0, remaining)))
+                except (OSError, RuntimeError, ValueError):
+                    if time.monotonic() >= deadline:
+                        return f"сокет метрик Xray не ответил за {self.wait_seconds:.0f} с"
                     time.sleep(0.5)
                     continue
             self._clear_dirty()

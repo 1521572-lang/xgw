@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import ipaddress
 import json
@@ -389,8 +390,15 @@ class Diag:
     def xray_up(self) -> bool:
         if self._xray_up is None:
             try:
-                metrics.fetch_metrics(self.cfg.xray.metrics_port)
+                metrics.fetch_applied(self.paths)
                 self._xray_up = True
+            except PermissionError:
+                self._xray_up = False
+                if self.installed and not self.root:
+                    with contextlib.suppress(cmd.CommandError):
+                        self._xray_up = self.runner(
+                            ["systemctl", "is-active", "xgw-xray.service"], check=False,
+                        ).strip() == "active"
             except Exception:
                 self._xray_up = False
         return self._xray_up
@@ -437,10 +445,11 @@ class Diag:
         if self.xray_bin is None or not (self.installed or self.xray_up()):
             return []  # до установки проверять нечего
         try:
-            observatory = metrics.parse_observatory(
-                metrics.fetch_metrics(self.cfg.xray.metrics_port)
-            )
+            observatory = metrics.parse_observatory(metrics.fetch_applied(self.paths))
         except Exception as exc:
+            if isinstance(exc, PermissionError) and not self.root:
+                return [Check("Xray API", WARN, "для чтения метрик нужны права группы xray",
+                              "sudo xgw diag")]
             return [Check(
                 "Xray API", FAIL, f"метрики не отвечают: {exc}",
                 "sudo systemctl status xgw-xray; sudo journalctl -u xgw-xray -n 30",
@@ -858,10 +867,14 @@ class Diag:
         if not sys.platform.startswith("linux"):
             return []
         ports = {
-            "tproxy": self.cfg.capture.tproxy_port,
-            "metrics": self.cfg.xray.metrics_port, "socks": self.cfg.xray.socks_port,
+            "tproxy": self.cfg.capture.tproxy_port, "socks": self.cfg.xray.socks_port,
             "http": self.cfg.xray.http_port,
         }
+        applied = engine.read_json(self.paths.xray_config_file)
+        with contextlib.suppress(ValueError):
+            endpoint = metrics.applied_endpoint(applied, self.paths.xray_metrics_socket)
+            if isinstance(endpoint, int):
+                ports["metrics"] = endpoint
         busy = [f"{name} {port}" for name, port in ports.items() if not self.port_free(port)]
         if not busy:
             return [Check("Порты", OK, "служебные порты Xray свободны")]

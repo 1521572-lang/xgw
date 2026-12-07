@@ -376,6 +376,8 @@ suppress_doh_discovery = true
 # sudo xgw update-xray возвращает базовую версию и при успешной замене очищает набор отката.
 version = "26.11.9"
 # API Xray — Unix-сокет /run/xgw-xray/api.sock (только для XGW), порт ему не нужен.
+# Метрики Xray — /run/xgw-xray/metrics.sock с доступом группы xray.
+# metrics_port сохраняется для совместимости со старыми конфигурациями.
 metrics_port = 10086
 socks_port = 10808
 http_port = 10809

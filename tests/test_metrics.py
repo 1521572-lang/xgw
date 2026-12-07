@@ -3,8 +3,14 @@
 Формат сверен с живым Xray 26.3.27 (см. docstring модуля metrics).
 """
 
+import json
+import socketserver
+import threading
+from http.server import BaseHTTPRequestHandler
+
 import pytest
 
+from xgw.paths import Paths
 from xgw.xraycore import metrics as xray_metrics
 from xgw.xraycore.metrics import parse_duration, parse_observatory
 
@@ -113,6 +119,65 @@ def test_fetch_returns_http_error_without_following_redirects(monkeypatch, statu
     with pytest.raises(RuntimeError, match=f"/debug/vars: HTTP {status}"):
         xray_metrics.fetch_metrics(11111)
     assert requests == ["http://127.0.0.1:11111/debug/vars"]
+
+
+@pytest.mark.parametrize("status", [200, 302])
+def test_fetch_metrics_over_unix_socket(tmp_path, status):
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests.append(self.path)
+            body = b'{"stats":{},"observatory":{}}'
+            self.send_response(status)
+            self.send_header("Location", "http://127.0.0.1:9/unused")
+            self.send_header("Content-Length", str(len(body) if status == 200 else 0))
+            self.end_headers()
+            if status == 200:
+                self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    path = tmp_path / "m.sock"
+    with socketserver.UnixStreamServer(str(path), Handler) as server:
+        server.timeout = 3
+        thread = threading.Thread(target=server.handle_request, daemon=True)
+        thread.start()
+        try:
+            if status == 200:
+                assert xray_metrics.fetch_metrics(path) == {"stats": {}, "observatory": {}}
+            else:
+                with pytest.raises(RuntimeError, match="HTTP 302"):
+                    xray_metrics.fetch_metrics(path)
+        finally:
+            thread.join(timeout=4)
+    assert requests == ["/debug/vars"]
+
+
+def test_applied_metrics_uses_legacy_port_only_when_declared(tmp_path, monkeypatch):
+    paths = Paths(tmp_path)
+    paths.ensure()
+    calls = []
+
+    def fetch_metrics(endpoint, *, timeout):
+        calls.append(endpoint)
+        return {"stats": {}}
+
+    monkeypatch.setattr(xray_metrics, "fetch_metrics", fetch_metrics)
+    config = {"metrics": {"listen": "127.0.0.1:10086"}}
+    paths.xray_config_file.write_text(json.dumps(config), encoding="utf-8")
+    assert xray_metrics.fetch_applied(paths) == {"stats": {}}
+    config["metrics"] = {"tag": xray_metrics.TAG}
+    config["inbounds"] = [{"tag": xray_metrics.INBOUND_TAG,
+                           "listen": f"{paths.xray_metrics_socket},0660"}]
+    paths.xray_config_file.write_text(json.dumps(config), encoding="utf-8")
+    assert xray_metrics.fetch_applied(paths) == {"stats": {}}
+    config["metrics"]["listen"] = "127.0.0.1:10086"
+    paths.xray_config_file.write_text(json.dumps(config), encoding="utf-8")
+    with pytest.raises(ValueError, match="сокета метрик"):
+        xray_metrics.fetch_applied(paths)
+    assert calls == [10086, paths.xray_metrics_socket]
 
 
 def test_counters_only_use_uplink_and_downlink():

@@ -454,6 +454,11 @@ def test_ports_busy_by_another_program(box, monkeypatch):
     monkeypatch.setattr(diag.sys, "platform", "linux")
     instance = box.diag(port_free=lambda port: port != 10086)
     instance._xray_up = False
+    assert instance._ports()[0].level == OK  # порт из старого TOML не нужен новой установке
+    box.paths.xray_config_file.parent.mkdir(parents=True, exist_ok=True)
+    box.paths.xray_config_file.write_text(
+        '{"metrics": {"listen": "127.0.0.1:10086"}}', encoding="utf-8",
+    )
     check = instance._ports()[0]
     assert check.level == FAIL and "metrics 10086" in check.text and "ss -ltnp" in check.advice
     assert "api" not in check.text  # API Xray — сокет, порта у него нет

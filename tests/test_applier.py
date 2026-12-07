@@ -22,6 +22,7 @@ from xgw.apply.applier import Applier, in_restart_window
 from xgw.config import Config
 from xgw.net import tun
 from xgw.paths import Paths, file_lock
+from xgw.xraycore import metrics
 from xgw.xraycore.api import ApiError
 
 NOON = datetime.time(12, 0)
@@ -516,6 +517,36 @@ def test_rollback_to_last_good_when_new_config_does_not_start(env):
     assert _on_disk(paths) == current
     assert api.outbound_reads > 0
     assert [call.args[2] for call in logger.info.call_args_list] == ["restart", "rollback"]
+
+
+@pytest.mark.parametrize("socket_ready", [True, False])
+def test_metrics_transport_migration_waits_for_the_socket(env, monkeypatch, socket_ready):
+    paths, current = env
+    new = copy.deepcopy(current)
+    new["metrics"] = {"tag": metrics.TAG}
+    new["inbounds"].append({
+        "tag": metrics.INBOUND_TAG, "listen": f"{paths.xray_metrics_socket},0660",
+    })
+    service = StubService()
+    applier = _applier(paths, StubApi(service=service, healthy_after=1), service, wait_seconds=0)
+    calls = []
+
+    def fetch_metrics(endpoint, *, timeout):
+        assert paths.api_dirty_file.exists() and _on_disk(paths) == new and timeout > 0
+        calls.append(endpoint)
+        if not socket_ready:
+            raise FileNotFoundError
+        return {"stats": {}}
+
+    monkeypatch.setattr(metrics, "fetch_metrics", fetch_metrics)
+    assert applier.apply(new).mode == "restart_deferred"
+    assert _on_disk(paths) == current and service.restarts == 0
+    outcome = applier.apply(new, force_now=True)
+    assert calls == [paths.xray_metrics_socket]
+    assert outcome.mode == ("restart" if socket_ready else "rollback")
+    assert _on_disk(paths) == (new if socket_ready else current)
+    assert service.restarts == (1 if socket_ready else 2)
+    assert not paths.api_dirty_file.exists()
 
 
 def test_restart_is_ready_when_only_the_outbound_api_responds(env):

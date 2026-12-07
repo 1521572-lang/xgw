@@ -660,7 +660,8 @@ def assemble(
     if cfg.zapret2.mode == "standalone":
         selection = builder.Selection()
         result = builder.build(cfg, selection, hosts={}, containers_tun=containers_tun(cfg),
-                               api_listen=str(paths.xray_api_socket))
+                               api_listen=str(paths.xray_api_socket),
+                               metrics_socket=paths.xray_metrics_socket)
         verdict, detail = validate.validate_config(result.config, xray_bin) if check else (None, "")
         if verdict is False:
             raise EngineError(detail or "Xray отклонил конфиг без VPN")
@@ -786,6 +787,7 @@ def assemble(
                 avoid_ports={*(plan.ports.values() if plan is not None else ()),
                              *(applied_ports or {}).values()},
                 api_listen=str(paths.xray_api_socket),
+                metrics_socket=paths.xray_metrics_socket,
                 pool=pool_nodes, pool_devices=pool_devs, pool_all=pool_all,
                 media=None if cfg.media.youtube_mode == "off" else builder.MediaPlan(
                     media_tags(paths), tuple(cfg.media.youtube_domains)),

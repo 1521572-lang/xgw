@@ -74,9 +74,10 @@ def _xray_inbound(xray: dict, fingerprint: str, bridge: dict) -> tuple[str, int,
     return None
 
 
-def _downlink(cfg: Config, tag: str) -> int | None:
+def _downlink(paths: Paths, applied: dict, tag: str) -> int | None:
     try:
-        snapshot = metrics.fetch_metrics(cfg.xray.metrics_port, timeout=3)
+        endpoint = metrics.applied_endpoint(applied, paths.xray_metrics_socket)
+        snapshot = metrics.fetch_metrics(endpoint, timeout=3)
     except (fetch.FetchError, OSError, RuntimeError, ValueError):
         return None
     return metrics.outbound_downlinks(snapshot).get(tag)
@@ -151,7 +152,7 @@ def probe(cfg: Config, paths: Paths, *, via_xray: bool = False) -> dict:
         bridge = (tag, inbound["listen_port"], user["username"], user["password"])
         if problem := _bridge_problem(api, bridge, mismatch="xray_bridge_unconfirmed"):
             return result | {"reason": problem}
-        before = _downlink(cfg, tag)
+        before = _downlink(paths, xray, tag)
         if before is None:
             return result | {"reason": "xray_counters_unavailable"}
 
@@ -175,7 +176,7 @@ def probe(cfg: Config, paths: Paths, *, via_xray: bool = False) -> dict:
     result["attempted"] = True
     after, bridge_problem = None, None
     if api is not None and reply.ok:
-        after = _downlink(cfg, tag)
+        after = _downlink(paths, xray, tag)
         bridge_problem = _bridge_problem(api, bridge, mismatch="xray_bridge_changed")
     if not stable():
         return result | {"reason": "state_changed"}

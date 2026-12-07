@@ -1,4 +1,4 @@
-"""Метрики Xray: GET 127.0.0.1:<metrics_port>/debug/vars → observatory.
+"""Метрики Xray: GET /debug/vars → observatory и счётчики.
 
 Фактический формат Xray 26.3.27 (проверено на живом процессе):
   "observatory": {
@@ -13,20 +13,89 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import re
+import socket
+from pathlib import Path
 
 from .. import fetch
+from ..paths import Paths
+
+TAG = "metrics"
+INBOUND_TAG = "xgw-metrics-in"
+SOCKET_MODE = "0660"
 
 
-def fetch_metrics(port: int, *, timeout: float = 5.0) -> dict:
-    result = fetch.fetch_url(
-        f"http://127.0.0.1:{port}/debug/vars", timeout=timeout, retries=0, follow_redirects=False
+def socket_listen(config: dict) -> str | None:
+    inbounds = config.get("inbounds")
+    if isinstance(inbounds, list):
+        for inbound in inbounds:
+            if isinstance(inbound, dict) and inbound.get("tag") == INBOUND_TAG:
+                listen = inbound.get("listen")
+                return listen if isinstance(listen, str) else ""
+    return None
+
+
+def applied_endpoint(config: object, socket_path: Path) -> int | Path:
+    """Выбрать транспорт из применённого конфига, в том числе после отката."""
+    section = config.get("metrics") if isinstance(config, dict) else None
+    if not isinstance(section, dict):
+        raise ValueError("нет применённой конфигурации метрик Xray")
+    listen = socket_listen(config)
+    if listen is not None:
+        if (section.get("tag") == TAG and "listen" not in section
+                and listen == f"{socket_path},{SOCKET_MODE}"):
+            return socket_path
+        raise ValueError("недопустимая конфигурация сокета метрик Xray")
+    address = section.get("listen")
+    legacy = (
+        re.fullmatch(r"127\.0\.0\.1:([0-9]{1,5})", address) if isinstance(address, str) else None
     )
-    if result.status != 200:
-        raise RuntimeError(f"/debug/vars: HTTP {result.status}")
-    snapshot = json.loads(result.body.decode("utf-8"))
+    if legacy and 1 <= (port := int(legacy[1])) <= 65535:
+        return port
+    raise ValueError("нет локального адреса метрик Xray")
+
+
+def fetch_applied(paths: Paths, *, timeout: float = 5.0) -> dict:
+    if paths.api_dirty_file.exists():
+        raise RuntimeError("применение конфигурации Xray не подтверждено")
+    config = json.loads(paths.xray_config_file.read_text(encoding="utf-8"))
+    return fetch_metrics(applied_endpoint(config, paths.xray_metrics_socket), timeout=timeout)
+
+
+def _read_socket(path: Path, timeout: float) -> tuple[int, bytes]:
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(timeout)
+        connection.connect(str(path))
+        connection.sendall(
+            b"GET /debug/vars HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+        )
+        try:
+            with http.client.HTTPResponse(connection) as response:
+                response.begin()
+                body = response.read(fetch.MAX_BODY + 1) if response.status == 200 else b""
+                if len(body) > fetch.MAX_BODY:
+                    raise ValueError("/debug/vars: превышен предел размера ответа")
+                return response.status, body
+        except http.client.HTTPException as exc:
+            raise RuntimeError("некорректный ответ HTTP от сокета метрик Xray") from exc
+
+
+def fetch_metrics(port: int | Path, *, timeout: float = 5.0) -> dict:
+    """Прочитать сокет метрик или явно заданный порт прежнего конфига."""
+    if isinstance(port, Path):
+        status, body = _read_socket(port, timeout)
+    else:
+        result = fetch.fetch_url(
+            f"http://127.0.0.1:{port}/debug/vars",
+            timeout=timeout, retries=0, follow_redirects=False,
+        )
+        status, body = result.status, result.body
+    if status != 200:
+        raise RuntimeError(f"/debug/vars: HTTP {status}")
+    snapshot = json.loads(body.decode("utf-8"))
     if not isinstance(snapshot, dict):
         raise ValueError("/debug/vars: expected a JSON object")
     return snapshot

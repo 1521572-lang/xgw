@@ -49,7 +49,8 @@ def snapshot(*, include_comparison=False):
     if state not in ("off", "unknown", "preparing", "active", "fallback", "blocked", "compared"):
         state = "unknown"
     queue = zapret2.Runtime.occupied(cfg.zapret2.queue_num)
-    counters = (metrics.fetch_metrics(cfg.xray.metrics_port).get("stats") or {}).get(
+    endpoint = metrics.applied_endpoint(applied, paths.xray_metrics_socket)
+    counters = (metrics.fetch_metrics(endpoint).get("stats") or {}).get(
         "outbound", {}).get(zapret2.OUT) or {}
     total = sum(v for v in counters.values() if isinstance(v, int) and not isinstance(v, bool))
     # Проверяем наличие lease по JSON, не печатаем nft-вывод.

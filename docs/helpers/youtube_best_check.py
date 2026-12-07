@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import sys
 import time
-import tomllib
 from pathlib import Path
 
 TREE = Path(__file__).resolve().parents[2]
@@ -209,10 +208,11 @@ def observe(minutes):
     return 0
 
 
-def outbound_bytes(tags, port):
-    text = run(["curl", "--silent", "--noproxy", "*", "--max-time", "5",
-                f"http://127.0.0.1:{port}/debug/vars"], timeout=8)
-    stats = json.loads(text)["stats"]["outbound"]
+def outbound_bytes(tags):
+    from xgw.paths import Paths
+    from xgw.xraycore import metrics
+
+    stats = metrics.fetch_applied(Paths(Path("/")))["stats"]["outbound"]
     return sum(value for tag in tags for value in stats[tag].values())
 
 
@@ -234,18 +234,19 @@ def route():
     tags, began, video, control = view.get("tags") or [], xray_started(), [], []
     if view.get("state") != "best" or not tags:
         return route_not_run("state")
-    cfg = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
-    port = (cfg.get("xray") or {}).get("metrics_port", 10086)
+    sys.path.insert(0, str(TREE / "src"))
+    from xgw.fetch import FetchError
+
     try:
         for _ in range(ROUTE_ROUNDS):
             for url, into in zip(ROUTE_URLS, (video, control), strict=True):
-                before = outbound_bytes(tags, port)
+                before = outbound_bytes(tags)
                 for _attempt in range(ROUTE_REQUESTS):
                     run(["curl", "--silent", "--fail", "--noproxy", "*", "--max-time", "8",
                          "-o", "/dev/null", url], timeout=12)
                 time.sleep(1)  # счётчик должен успеть увидеть последний ответ
-                into.append(outbound_bytes(tags, port) - before)
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+                into.append(outbound_bytes(tags) - before)
+    except (OSError, ValueError, KeyError, RuntimeError, FetchError, subprocess.SubprocessError) as exc:
         return route_not_run(type(exc).__name__)
     require(xray_started() == began, "xray_not_restarted")
     need = ROUTE_REQUESTS * ROUTE_MIN_BYTES

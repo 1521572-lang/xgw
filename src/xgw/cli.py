@@ -665,7 +665,8 @@ def _snapshot(cfg: config.Config, paths: Paths) -> dict | None:
             return None
         observatory: dict | None = None
         with contextlib.suppress(Exception):
-            observatory = metrics.parse_observatory(metrics.fetch_metrics(cfg.xray.metrics_port))
+            endpoint = metrics.applied_endpoint(applied, paths.xray_metrics_socket)
+            observatory = metrics.parse_observatory(metrics.fetch_metrics(endpoint))
         xray_bin = validate.find_xray(None, paths)
         version = binary.installed_version(xray_bin) if xray_bin else None
         snapshot = status.collect_status(

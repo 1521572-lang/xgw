@@ -1021,6 +1021,59 @@ def test_installed_daemon_sandbox_survives_restart(gw):
     assert gw.stand.exit_ip("gw") == VIA_VPN
 
 
+def test_installed_xray_metrics_are_group_only(gw):
+    box = gw.box
+    metrics_socket = "/run/xgw-xray/metrics.sock"
+    applied = json.loads(box.run("cat", "/etc/xgw/xray/config.json").stdout)
+    assert applied["metrics"] == {"tag": "metrics"}
+    assert applied["routing"]["rules"][0] == {
+        "type": "field", "inboundTag": ["xgw-metrics-in"], "outboundTag": "metrics",
+    }
+    probe = '''
+import sys
+from pathlib import Path
+sys.path.insert(0, "/opt/xgw/lib")
+from xgw.xraycore.metrics import fetch_metrics
+try:
+    snapshot = fetch_metrics(Path(sys.argv[1]), timeout=3)
+except PermissionError:
+    sys.exit(77)
+assert "stats" in snapshot and "observatory" in snapshot
+'''
+    uid = box.run("id", "-u", "nobody").stdout.strip()
+    gid = box.run("id", "-g", "nobody").stdout.strip()
+    xray_gid = box.run("id", "-g", "xray").stdout.strip()
+    assert gid != xray_gid
+    reader = ["setpriv", f"--reuid={uid}", f"--regid={gid}", "--no-new-privs"]
+
+    def assert_access() -> None:
+        assert box.run("stat", "-c", "%U:%G %a", metrics_socket).stdout.strip() == "xray:xray 660"
+        legacy_port = gw.stand.ports["metrics"]
+        assert not box.run("ss", "-H", "-ltn", f"sport = :{legacy_port}").stdout.strip()
+        command = ["python3", "-I", "-c", probe, metrics_socket]
+        box.run(*reader, f"--groups={xray_gid}", *command)
+        denied = box.run(*reader, "--clear-groups", *command, check=False)
+        assert denied.returncode == 77, denied.stderr
+
+    assert_access()
+    xray = _xray_main_pid(box)
+    box.run("systemctl", "stop", "xgw", "xgw-xray", timeout=120)
+    box.run("test", "!", "-S", metrics_socket)
+    restarted = time.time()
+    box.run("systemctl", "start", "xgw-xray", "xgw", timeout=120)
+    assert wait_for(lambda: box.run("test", "-S", metrics_socket, check=False).returncode == 0, 30)
+    assert _xray_main_pid(box) != xray
+    assert_access()
+
+    def healthy() -> bool:
+        result = box.run("cat", "/run/xgw/status.json", check=False)
+        snapshot = json.loads(result.stdout) if result.returncode == 0 else {}
+        return (snapshot.get("state") == "HEALTHY" and snapshot.get("updated", 0) > restarted)
+
+    assert wait_for(healthy, 90), box.journal("xgw")
+    assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 60), box.journal("xgw-xray")
+
+
 def test_uninstall_returns_the_system_to_its_original_state(gw):
     box = gw.box
     result = _xgw(gw, "uninstall", "--yes", timeout=300)

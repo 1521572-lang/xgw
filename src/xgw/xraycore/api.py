@@ -93,14 +93,14 @@ def config_listen(config: object) -> str:
     return listen if isinstance(listen, str) else ""
 
 
-def listen_path_error(listen: str) -> str:
+def listen_path_error(listen: str, *, label: str = "API") -> str:
     """Linux stores a filesystem socket address in 108 bytes including the NUL."""
     if not listen.startswith("/"):
         return ""
     size = len(os.fsencode(listen))
     if size <= 107:
         return ""
-    return (f"Путь сокета API Xray слишком длинный ({size} байт, предел 107). "
+    return (f"Путь сокета {label} Xray слишком длинный ({size} байт, предел 107). "
             "Укажите более короткий XGW_ROOT.")
 
 

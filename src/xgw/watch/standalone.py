@@ -34,7 +34,8 @@ def tick(d, applied: dict | None, now: float) -> State:
 
     target = builder.build(d.cfg, builder.Selection(), hosts={},
                            containers_tun=engine.containers_tun(d.cfg),
-                           api_listen=str(d.paths.xray_api_socket)).config
+                           api_listen=str(d.paths.xray_api_socket),
+                           metrics_socket=d.paths.xray_metrics_socket).config
     expected_open = zapret2.standalone_route(target, enabled=True)
     if applied not in (target, expected_open):
         if now < d._standalone_retry_at:

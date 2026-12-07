@@ -19,7 +19,7 @@ from typing import TypeVar
 
 from .. import masking
 from ..paths import Paths, secret_tempdir
-from ..xraycore import binary
+from ..xraycore import binary, metrics
 from ..xraycore.api import config_listen, listen_path_error
 
 T = TypeVar("T")
@@ -105,6 +105,11 @@ def validate_config(config: dict, xray_bin: Path | None) -> tuple[bool | None, s
     конфиг примет, но поле httpMethod проигнорирует.
     """
     if error := listen_path_error(config_listen(config)):
+        return False, error
+    metrics_listen = metrics.socket_listen(config)
+    if metrics_listen and (error := listen_path_error(
+        metrics_listen.removesuffix(f",{metrics.SOCKET_MODE}"), label="метрик",
+    )):
         return False, error
     if xray_bin is None:
         return None, "xray не найден — проверка xray run -test пропущена"

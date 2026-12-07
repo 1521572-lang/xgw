@@ -10,7 +10,6 @@ import subprocess
 import sys
 import threading
 import time
-import tomllib
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -165,24 +164,25 @@ def disable():
     health()
 
 
-def outbound_bytes(tags, port):
-    text = run(["curl", "--silent", "--noproxy", "*", "--max-time", "5",
-                f"http://127.0.0.1:{port}/debug/vars"], timeout=8)
-    stats = json.loads(text)["stats"]["outbound"]
+def outbound_bytes(tags):
+    from xgw.paths import Paths
+    from xgw.xraycore import metrics
+
+    stats = metrics.fetch_applied(Paths(Path("/")))["stats"]["outbound"]
     return sum(value for tag in tags for value in stats[tag].values())
 
 
-def check_route(tags, port):
+def check_route(tags):
     seen = {name: [] for name in ROUTES}
     for _round in range(ROUNDS):
         for name, url in ROUTES.items():
-            before = outbound_bytes(tags, port)
+            before = outbound_bytes(tags)
             for _attempt in range(REQUESTS):
                 with contextlib.suppress(subprocess.SubprocessError):
                     run(["curl", "--silent", "--noproxy", "*", "--max-time", "8", "-o",
                          "/dev/null", url], timeout=12)
             time.sleep(1)  # счётчик должен успеть увидеть последний ответ
-            seen[name].append(outbound_bytes(tags, port) - before)
+            seen[name].append(outbound_bytes(tags) - before)
     print("INFO " + " ".join(f"route_{name}={value}" for name, value in seen.items()), flush=True)
     middle = {name: sorted(value)[ROUNDS // 2] for name, value in seen.items()}
     need, verdict = REQUESTS * MIN_BYTES, "proven"
@@ -263,9 +263,8 @@ def check(base):
         print(f"NOT_RUN best media_state={state}", flush=True)
         return 4
     tags = (status().get("media") or {}).get("tags") or []
-    port = (tomllib.loads(CONFIG.read_text(encoding="utf-8")).get("xray") or {}).get(
-        "metrics_port", 10086)
-    route = check_route(tags, port)
+    sys.path.insert(0, str(TREE / "src"))
+    route = check_route(tags)
     played = play_all(base)
     health()
     before = int((LOCK / "baseline").read_text())

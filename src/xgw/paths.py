@@ -55,6 +55,10 @@ class Paths:
         return self.root / "run" / "xgw-xray" / "api.sock"
 
     @property
+    def xray_metrics_socket(self) -> Path:
+        return self.xray_api_socket.with_name("metrics.sock")
+
+    @property
     def opt(self) -> Path:
         return self.root / "opt" / "xgw"
 

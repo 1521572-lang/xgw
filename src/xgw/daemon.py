@@ -2164,7 +2164,7 @@ class Daemon:
         )
 
     def _read_observatory(self) -> dict[str, dict]:
-        self._metrics = metrics.fetch_metrics(self.cfg.xray.metrics_port)
+        self._metrics = metrics.fetch_applied(self.paths)
         return metrics.parse_observatory(self._metrics)
 
     def _traffic_busy(self, now: float) -> bool:
@@ -2184,7 +2184,7 @@ class Daemon:
     def _downlink_now(self, tag: str) -> int | None:
         """Счётчик downlink сервера сейчас (свежий ответ /debug/vars, без сброса)."""
         try:
-            fresh = metrics.fetch_metrics(self.cfg.xray.metrics_port)
+            fresh = metrics.fetch_applied(self.paths)
         except Exception as exc:
             self.log.debug("счётчики трафика недоступны: %s", exc)
             return None
@@ -7612,7 +7612,7 @@ class Daemon:
     def _traffic_now(self, tag: str) -> int | None:
         """Счётчик трафика сервера сейчас (uplink + downlink, свежий /debug/vars)."""
         try:
-            fresh = metrics.fetch_metrics(self.cfg.xray.metrics_port)
+            fresh = metrics.fetch_applied(self.paths)
         except Exception as exc:
             self.log.debug("счётчики трафика недоступны: %s", exc)
             return None

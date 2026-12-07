@@ -171,10 +171,11 @@ def snapshot(path: Path, *, paths: Paths | None = None) -> dict:
         epoch = _xray_epoch()
         raw = _read_config(path)
         applied, identity = _config_identity(raw)
-        host, _, port = applied["metrics"]["listen"].rpartition(":")
-        if host != "127.0.0.1" or not 1 <= int(port) <= 65535:
-            raise EvidenceError("metrics_not_on_loopback")
-        sample = metrics.fetch_metrics(int(port), timeout=2)
+        try:
+            endpoint = metrics.applied_endpoint(applied, paths.xray_metrics_socket)
+        except ValueError as exc:
+            raise EvidenceError("metrics_endpoint_invalid") from exc
+        sample = metrics.fetch_metrics(endpoint, timeout=2)
         when = time.monotonic_ns()
         unix = time.time()
         if raw != _read_config(path) or epoch != _xray_epoch():

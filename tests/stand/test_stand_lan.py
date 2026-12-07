@@ -539,7 +539,6 @@ def test_lan_device_cannot_reach_gateway_loopback_through_direct(tmp_path):
         stand.up(capture=True, direct_domains=("domain:direct.stand.test",))
         assert stand.xgw("enable").returncode == 0
         stand.serve_in_gw(8080, "GW-LOOPBACK")
-        metrics = stand.ports["metrics"]
 
         def through_name(name: str, port: int, path: str) -> dict:
             # Устройство идёт на адрес «интернета», а в Host (и в SNI) называет домен;
@@ -551,8 +550,7 @@ def test_lan_device_cannot_reach_gateway_loopback_through_direct(tmp_path):
 
         def reached_gateway() -> bool:
             service = through_name("loopback", 8080, "/trace")
-            stats = through_name("loopback", metrics, "/debug/vars")
-            return "GW-LOOPBACK" in service.get("body", "") or stats.get("status") == 200
+            return "GW-LOOPBACK" in service.get("body", "")
 
         # Обычное имя из direct_domains по-прежнему идёт напрямую.
         named = through_name("site", 8080, "/trace")

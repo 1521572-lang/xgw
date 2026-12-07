@@ -96,7 +96,10 @@ def test_xray_signal_poll(
 
     monkeypatch.setattr(api, "bounded_run", record_api)
     with HTTPServer(("127.0.0.1", 0), MetricsHandler) as server:
-        cfg.xray.metrics_port = server.server_port
+        paths.xray_config_file.write_text(
+            json.dumps({"metrics": {"listen": f"127.0.0.1:{server.server_port}"}}),
+            encoding="utf-8",
+        )
         daemon = Daemon(cfg, paths, xray_bin=xray, clock=lambda: now)
         try:
             # Create the executable after construction to keep version probes outside the sample.
