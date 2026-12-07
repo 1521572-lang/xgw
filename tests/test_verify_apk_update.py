@@ -16,6 +16,10 @@ from android import verify_apk_update as check
     ("debug_id", 1, "REFUSED PACKAGE"),
     ("both_foreign", 1, "REFUSED PACKAGE"),
     ("new_key", 1, "REFUSED CERTIFICATE"),
+    ("expected_match", 0, "PASS"),
+    ("expected_wrong", 1, "REFUSED EXPECTED_CERTIFICATE"),
+    ("expected_invalid", 2, "ERROR"),
+    ("expected_empty", 2, "ERROR"),
     ("more_signers", 2, "ERROR"),
     ("bad_signature", 2, "ERROR"),
     ("bad_manifest", 2, "ERROR"),
@@ -59,12 +63,21 @@ def test_apk_update_decision(tmp_path, monkeypatch, capsys, fault, status, resul
         return subprocess.CompletedProcess(argv, 0, output, "")
 
     monkeypatch.setattr(check.subprocess, "run", sdk)
-    assert check.main([str(previous), str(candidate)]) == status
+    argv = [str(previous), str(candidate)]
+    anchors = {"expected_match": "A" * 64, "expected_wrong": "b" * 64,
+               "expected_invalid": "z" * 64, "expected_empty": ""}
+    if fault in anchors:
+        argv.extend(["--expected-cert-sha256", anchors[fault]])
+    assert check.main(argv) == status
     output = capsys.readouterr()
     assert f"APK_UPDATE={result}" in output.out + output.err
     if status == 0:
         assert b"->" in output.out.encode("ascii")
+        assert ("expected_cert=matched" in output.out) == (fault == "expected_match")
     assert "private path" not in output.err
+    if fault in {"expected_invalid", "expected_empty"}:
+        assert not calls
+        return
     assert calls[:3] == [("apksigner", previous), ("apkanalyzer", previous), ("apksigner", candidate)]
     if fault in {"bad_signature", "more_signers"}:
         assert len(calls) == 3

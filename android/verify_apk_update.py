@@ -68,7 +68,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("candidate", type=Path, help="APK для обновления")
     parser.add_argument("--apksigner", default="apksigner")
     parser.add_argument("--apkanalyzer", default="apkanalyzer")
+    parser.add_argument(
+        "--expected-cert-sha256", help="независимо утверждённый SHA-256 сертификата подписи",
+    )
     args = parser.parse_args(argv)
+    expected = args.expected_cert_sha256
+    if expected is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        print("APK_UPDATE=ERROR ожидаемый SHA-256 должен содержать 64 hex-символа", file=sys.stderr)
+        return 2
     try:
         previous = inspect(args.previous, "прежний APK", args.apksigner, args.apkanalyzer)
         candidate = inspect(args.candidate, "кандидат", args.apksigner, args.apkanalyzer)
@@ -79,11 +86,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"APK_UPDATE=REFUSED PACKAGE {previous.package} -> {candidate.package}", file=sys.stderr)
     elif candidate.certificate != previous.certificate:
         print("APK_UPDATE=REFUSED CERTIFICATE отпечатки SHA-256 различаются", file=sys.stderr)
+    elif expected is not None and previous.certificate != expected.lower():
+        print("APK_UPDATE=REFUSED EXPECTED_CERTIFICATE подпись не совпадает с утверждённой",
+              file=sys.stderr)
     elif candidate.version <= previous.version:
         print(f"APK_UPDATE=REFUSED VERSION_CODE {previous.version} -> {candidate.version}",
               file=sys.stderr)
     else:
-        print(f"APK_UPDATE=PASS package={PACKAGE} versionCode={previous.version}->{candidate.version}")
+        confirmed = " expected_cert=matched" if expected is not None else ""
+        print(f"APK_UPDATE=PASS package={PACKAGE} "
+              f"versionCode={previous.version}->{candidate.version}{confirmed}")
         return 0
     return 1
 
