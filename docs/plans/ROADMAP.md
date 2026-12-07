@@ -42,7 +42,7 @@ S4 принят на `0d0c59d5`. Изолированный стенд зафи�
 
 M2/D5 принят на `823c8c10`. Прошли 177 проверок без пропусков. sing-box 1.14.7 принял пять конфигураций, включая список портов, Gecko и Salamander. [Отчёт M2](https://github.com/1521572-lang/xgw/blob/452809104d8678d68e70ed0f54ddc00a1beff588/docs/reports/2026-12-06T0742Z_wave-m2-hysteria2-import.md)
 
-M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль FinalMask, параметры XHTTP XMUX и порядок применения через API. Прошли 237 тестов без пропусков. Xray 26.11.9 принял обе конфигурации. Замер CPU в выделенной VM ждёт прогона на `7b7727ed`. Физический WAN открыт. [ТЗ M3](https://github.com/1521572-lang/xgw/blob/59b797451f48c0b23a01db04d52ca3e26a845809/docs/handoff/M3-XRAY-TRANSPORT-VM-THINKCENTRE-2026-12-08.md) [Отчёт M3](https://github.com/1521572-lang/xgw/blob/2ed0321ad61543a77bfd39963801ae6c45681f9d/docs/reports/2026-12-06T0812Z_wave-m3-xray-transport.md)
+M3 принят на `6fd45c4f`. ThinkCentre подтвердил профиль FinalMask, параметры XHTTP XMUX и порядок применения через API. Прошли 237 тестов без пропусков. Xray 26.11.9 принял обе конфигурации. На `7b7727ed` прошли 251 локальный контракт и две проверки Xray. Стендовый замер прервался из-за блокировки loopback-цели, MTU и флаги совпали, очистка подтверждена. Исправление для тестового TCP-адреса на `f7d70632` ждёт повтора. Физический WAN открыт. [Отчёт первого прогона](https://github.com/1521572-lang/xgw/blob/9000fd1d3dcc7d3dd12cceb42b31144cd8c2737e/docs/reports/2026-12-07T2230Z_m3-xray-transport-vm.md) · [ТЗ повтора](https://github.com/1521572-lang/xgw/blob/531fd901e92fd54d04d2932836bdc7f0d004f700/docs/handoff/M3-XRAY-TRANSPORT-VM-R2-THINKCENTRE-2026-12-08.md) [Отчёт M3](https://github.com/1521572-lang/xgw/blob/2ed0321ad61543a77bfd39963801ae6c45681f9d/docs/reports/2026-12-06T0812Z_wave-m3-xray-transport.md)
 
 На 43a3c422 подтверждены настройка и откат буферов QUIC в тестах и чтение ядра. Исходная регрессия вышла за 240 с, при расширенном бюджете прошли 364 теста. Проверка применения в VM и замер CAKE ждут отдельных стендов. [Отчёт M4a](https://github.com/1521572-lang/xgw/blob/504f063db52d26dc47a5b07681a61877a0083d22/docs/reports/2026-12-06T0850Z_wave-m4-quic-buffers.md)
 
@@ -96,7 +96,7 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 8 декабря.** Сравнить классический профиль Xray и FinalMask в VM ThinkCentre на `7b7727ed` по M3. Выполнить три чередующиеся пары с одинаковой нагрузкой, замерить CPU клиента и сервера, сверить MTU, offload-флаги и очистку. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/59b797451f48c0b23a01db04d52ca3e26a845809/docs/handoff/M3-XRAY-TRANSPORT-VM-THINKCENTRE-2026-12-08.md)
+**Следующий шаг на 8 декабря.** Повторить сравнение классического профиля Xray и FinalMask в VM ThinkCentre на `f7d70632` по M3. Проверить разрешение TCP к единственному тестовому адресу, выполнить три парных замера CPU при одинаковой нагрузке и подтвердить очистку. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/531fd901e92fd54d04d2932836bdc7f0d004f700/docs/handoff/M3-XRAY-TRANSPORT-VM-R2-THINKCENTRE-2026-12-08.md)
 
 Проверка APK по утверждённому сертификату R-22 принята на `659c60e3`. Прошли 15 контрактов, шесть проверок подписанных APK и полная release-сборка. Сборка `8 → 10` принята с верным отпечатком и отклонена с другим. Для публичного выпуска открыты ключ владельца и сохранность данных на телефоне. [Отчёт R‑22](https://github.com/1521572-lang/xgw/blob/bd2cbd0c52a652e377a8ff29925183a4dcaeeadb/docs/reports/2026-12-07T2005Z_r22-apk-trusted-certificate.md)
 
@@ -132,7 +132,7 @@ R-17/R-18 принят в системном и сетевом стендах. �
 
 P2 принят на `d8b95d2e` на синтетических данных. При пропуске метрик watchdog исключает прошлый снимок из текущего опроса, а учёт сохраняет последний корректный отсчёт и добавляет фактический прирост при возврате метрик. Прошли 6 контрактных, 252 регрессионных и 104 теста FreePool и скорости без пропусков. [Отчёт P2](../reports/2026-12-07T0730Z_p2-xray-metrics-gap.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/m3-xray-transport-vm-20261208/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/m3-xray-transport-vm-20261208/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/m3-xray-transport-vm-r2-20261208/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/m3-xray-transport-vm-r2-20261208/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
