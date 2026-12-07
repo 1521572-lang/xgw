@@ -96,9 +96,11 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-Нативные проверки A2 ждут ARM64-стенда. Следующее открытое ТЗ в очереди — системная фаза LAN/WAN R-17/R-18 на `62036bec`. Для неё требуется отдельная одноразовая VM с Ubuntu 24.04 и systemd. [ТЗ LAN/WAN](https://github.com/1521572-lang/xgw/blob/bb97c197290c35de3c9efce51bd0a4ff4ffc0bef/docs/handoff/R17-R18-LAN-WAN-THINKCENTRE-2026-12-06.md)
+Повтор R-17/R-18 на `62036bec` подтвердил три HTTP-контракта. `LAN_WAN_STAND=BLOCKED`, `CLEANUP=NOT_RUN`. Для системной фазы нужна отдельная одноразовая VM с Ubuntu 24.04 и systemd. [Последний отчёт](https://github.com/1521572-lang/xgw/blob/9f934abc183119b3d2d87ced9e67d998ac47d18f/docs/reports/2026-12-07T0645Z_r17-r18-lan-wan.md) · [ТЗ LAN/WAN](https://github.com/1521572-lang/xgw/blob/bb97c197290c35de3c9efce51bd0a4ff4ffc0bef/docs/handoff/R17-R18-LAN-WAN-THINKCENTRE-2026-12-06.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/a2-arm64-qemu-sysroot-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/a2-arm64-qemu-sysroot-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+Текущий шаг P2 — приёмка `d8b95d2e79687e35d4db50a421f8b1139e73e448`. Flash сравнивает родителя и кандидата при недоступности метрик Xray. Проверяются свежесть отсчёта watchdog и сохранность базы накопительного учёта. [ТЗ для ThinkCentre](../handoff/P2-XRAY-METRICS-GAP-THINKCENTRE-2026-12-07.md)
+
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/p2-xray-metrics-gap-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/p2-xray-metrics-gap-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
