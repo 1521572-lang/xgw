@@ -96,7 +96,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 7 декабря.** Повторить проверку штатного демона R-05 в VM ThinkCentre на `3de1b89d`. Снимок статуса читается внутри пространства монтирования контейнера, где systemd размещает его `/run`. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/2e7d4bd3a4b80cec38108e13f6846b445208304c/docs/handoff/R05-DAEMON-CONTAINER-STATUS-THINKCENTRE-2026-12-07.md)
+**Следующий шаг на 7 декабря.** Проверить на `27a20850`, поддерживает ли Xray 26.11.9 чтение метрик через Unix-сокет с правами группы после запуска и перезапуска. ThinkCentre проверяет доступ с группой сокета и отказ для UID вне группы в отдельной VM. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c1086ec816e4ec265d8839e7a51fdbdc5b814881/docs/handoff/R20-METRICS-UNIX-VM-THINKCENTRE-2026-12-07.md)
+
+R-05 принят в VM ThinkCentre на `3de1b89d`. Прошли 4 локальных контракта, 5 сценариев штатного юнита и очистка. После перезапуска демон обновил подписку и статус, сохранил ограничения процесса, PID Xray и маршрут через тестовый VPN. [Отчёт R‑05](https://github.com/1521572-lang/xgw/blob/12a35f6a5c7332b19facd0cf20da3ceda127fc5f/docs/reports/2026-12-07T1518Z_r05-daemon-container-status.md)
 
 На `accf2837` локальная подписка прочитана и новая конфигурация применена. Во всех трёх прогонах очистка прошла. Проверка остановилась перед перезапуском при ожидании свежего статуса. В одном прогоне установка также зафиксировала нераспознанный процесс Xray. [Отчёт второго прогона R‑05](../reports/2026-12-07T1450Z_r05-daemon-fixture-r2.md)
 
@@ -118,7 +120,7 @@ R-17/R-18 принят в системном и сетевом стендах. �
 
 P2 принят на `d8b95d2e` на синтетических данных. При пропуске метрик watchdog исключает прошлый снимок из текущего опроса, а учёт сохраняет последний корректный отсчёт и добавляет фактический прирост при возврате метрик. Прошли 6 контрактных, 252 регрессионных и 104 теста FreePool и скорости без пропусков. [Отчёт P2](../reports/2026-12-07T0730Z_p2-xray-metrics-gap.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r05-daemon-container-status-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r05-daemon-container-status-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r20-metrics-unix-vm-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r20-metrics-unix-vm-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
