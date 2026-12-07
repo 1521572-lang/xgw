@@ -55,7 +55,13 @@ def write_configs(directory: Path) -> tuple[Path, Path, dict[str, Path]]:
                 "xhttpSettings": http,
             },
         }],
-        "outbounds": [{"protocol": "freedom"}],
+        "outbounds": [{
+            "protocol": "freedom",
+            "settings": {"finalRules": [
+                {"action": "allow", "network": "tcp", "ip": [LOOPBACK], "port": str(IPERF_PORT)},
+                {"action": "block"},
+            ]},
+        }],
     }
     server_path = directory / "server.json"
     server_path.write_text(json.dumps(server), encoding="utf-8")
