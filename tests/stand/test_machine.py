@@ -161,20 +161,22 @@ def _assert_xray_service(box: Machine) -> str:
 
     def helpers() -> set[tuple[str, str, str]]:
         rows = set()
-        command = box.run("ps", "-ww", "-C", "xray", "-o", "pid=,euser=,args=")
+        command = box.run("ps", "-ww", "-C", "xray", "-o", "pid=,euser=,state=,args=")
         for line in command.stdout.splitlines():
-            process, user, argv = line.split(maxsplit=2)
+            process, user, state, argv = line.split(maxsplit=3)
             binary, *args = argv.split()
             role = "unknown"
-            if binary == "/opt/xgw/xray/xray":
+            if state == "Z":
+                role = "exited"
+            elif Path(binary).name == "xray":
                 if args[:2] == ["run", "-test"]:
                     role = "config-test"
                 elif args[:1] in (["api"], ["version"]):
                     role = args[0]
-                elif args[:1] == ["run"]:
+                elif binary == "/opt/xgw/xray/xray" and args[:1] == ["run"]:
                     role = "service"
             rows.add((process, user, role))
-        short = {row for row in rows if row[2] in {"api", "version", "config-test"}}
+        short = {row for row in rows if row[2] in {"api", "version", "config-test", "exited"}}
         assert rows - short == {(pid, "xray", "service")}, sorted(rows)
         return short
 
@@ -948,7 +950,6 @@ def _came_up_after_reboot(gw) -> None:
 
 def test_installed_daemon_sandbox_survives_restart(gw):
     """Проверяет действующий юнит демона и работу маршрута после его перезапуска."""
-    from xgw.engine import read_json
     from xgw.paths import Paths
 
     box = gw.box
@@ -980,10 +981,14 @@ def test_installed_daemon_sandbox_survives_restart(gw):
         assert int(kernel["CapBnd"], 16) == capabilities, kernel["CapBnd"]
         return pid
 
-    status_file = Paths(box.root).status_file
+    status_file = str(Paths(Path("/")).status_file)
 
     def fresh_snapshot(since: float) -> dict | None:
-        snapshot = read_json(status_file) or {}
+        # /run контейнера смонтирован отдельно от оверлея его корня.
+        result = box.run("cat", status_file, check=False)
+        if result.returncode != 0:
+            return None
+        snapshot = json.loads(result.stdout)
         if snapshot.get("daemon") and snapshot.get("updated", 0) > since:
             return snapshot
         return None
