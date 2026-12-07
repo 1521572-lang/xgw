@@ -11,13 +11,15 @@ import re
 import shutil
 import statistics
 import subprocess
+import sys
 import time
 from contextlib import ExitStack
 from pathlib import Path
 
 CLIENT_IP = "192.0.2.2"
 SERVER_IP = "198.51.100.2"
-WAN_MBPS = 40
+WAN_PROFILES_MBPS = (40, 20, 10)
+BASELINE_TOLERANCE = 0.15
 ENV = {**os.environ, "LC_ALL": "C"}
 
 
@@ -58,10 +60,15 @@ def setup(cleanup: ExitStack, namespaces: tuple[str, str, str]) -> None:
     in_netns(router, "sysctl", "-qw", "net.ipv4.ip_forward=1")
     in_netns(router, "tc", "qdisc", "replace", "dev", "toserver",
              "root", "handle", "1:", "htb", "default", "10")
+
+
+def set_bottleneck(router: str, mbps: int) -> None:
+    # Keep 75 ms of byte queue at each configured rate.
+    queue_bytes = mbps * 1_000_000 * 75 // 8_000
     in_netns(router, "tc", "class", "replace", "dev", "toserver", "parent", "1:",
-             "classid", "1:10", "htb", "rate", f"{WAN_MBPS}mbit")
+             "classid", "1:10", "htb", "rate", f"{mbps}mbit", "ceil", f"{mbps}mbit")
     in_netns(router, "tc", "qdisc", "replace", "dev", "toserver", "parent", "1:10",
-             "handle", "10:", "bfifo", "limit", "375000")
+             "handle", "10:", "bfifo", "limit", str(queue_bytes))
 
 
 def stop(process: subprocess.Popen) -> None:
@@ -142,6 +149,21 @@ def traffic(namespace: str, *, under_load: bool = False) -> dict:
     }
 
 
+def calibrate(client: str, router: str) -> tuple[int, float, list[dict]]:
+    attempts = []
+    for mbps in WAN_PROFILES_MBPS:
+        set_bottleneck(router, mbps)
+        samples = [traffic(client)["receive_mbps"] for _ in range(3)]
+        low, high = min(samples), max(samples)
+        stable = 0.75 * mbps <= low <= high <= 1.05 * mbps and low >= 0.90 * high
+        attempt = {"htb_mbps": mbps, "samples_mbps": samples, "stable": stable}
+        attempts.append(attempt)
+        print(json.dumps({"calibration": attempt}), file=sys.stderr, flush=True)
+        if stable:
+            return mbps, statistics.median(samples), attempts
+    raise RuntimeError("No stable synthetic WAN profile; see the calibration samples")
+
+
 def benchmark() -> dict:
     run_id = os.getpid()
     names = tuple(f"xgw-cake-{run_id}-{side}" for side in ("client", "router", "server"))
@@ -158,10 +180,8 @@ def benchmark() -> dict:
         wait_for_iperf(server, receiver)
         in_netns(client, "tc", "qdisc", "replace", "dev", "wan0", "root", "fq_codel")
         baseline = qdisc(client, "wan0")
+        selected, calibration, attempts = calibrate(client, router)
         bottleneck = qdisc(router, "toserver")
-        calibration = traffic(client)["receive_mbps"]
-        if not WAN_MBPS * 0.75 < calibration <= WAN_MBPS * 1.05:
-            raise RuntimeError(f"Unexpected synthetic WAN rate: {calibration:.2f} Mbit/s")
         rate = f"{calibration * 0.95:.2f}mbit"
         runs = []
         for pair in range(1, 4):
@@ -172,15 +192,19 @@ def benchmark() -> dict:
                 queue = qdisc(client, "wan0")
                 if not any(row["kind"] == kind and row.get("root") for row in queue):
                     raise RuntimeError(f"Expected {kind} as the synthetic WAN root qdisc")
-                runs.append({"pair": pair, "qdisc": queue, **traffic(client, under_load=True)})
+                runs.append({"pair": pair, "discipline": kind, "qdisc": queue,
+                             **traffic(client, under_load=True)})
         in_netns(client, "tc", "qdisc", "replace", "dev", "wan0", "root", "fq_codel")
         restored = qdisc(client, "wan0")
         if [row["kind"] for row in restored] != [row["kind"] for row in baseline]:
             raise RuntimeError("Failed to restore the baseline qdisc")
     if any((Path("/run/netns") / name).exists() for name in names):
         raise RuntimeError("Synthetic WAN namespace cleanup failed")
-    return {"calibration_mbps": calibration, "cake_rate": rate, "bottleneck": bottleneck,
-            "baseline": baseline, "runs": runs, "restored": restored, "cleanup": "PASS"}
+    stable = all(abs(run["receive_mbps"] / calibration - 1) <= BASELINE_TOLERANCE
+                 for run in runs if run["discipline"] == "fq_codel")
+    return {"htb_mbps": selected, "calibration_mbps": calibration, "calibration_attempts": attempts,
+            "cake_rate": rate, "bottleneck": bottleneck, "baseline": baseline,
+            "baseline_stable": stable, "runs": runs, "restored": restored, "cleanup": "PASS"}
 
 
 def main() -> None:
@@ -197,6 +221,8 @@ def main() -> None:
     except subprocess.CalledProcessError as exc:
         raise SystemExit(f"{exc}: {exc.stderr.strip()}") from exc
     print(json.dumps(result, indent=2, ensure_ascii=False))
+    if not result["baseline_stable"]:
+        raise SystemExit("The fq_codel runs drifted by more than 15% from calibration")
 
 
 if __name__ == "__main__":
