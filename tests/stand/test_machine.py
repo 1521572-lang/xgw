@@ -926,6 +926,60 @@ def _came_up_after_reboot(gw) -> None:
     assert gw.stand.lan("dhcp", "eth0")["router"] == netns.GW_LAN_IP
 
 
+def test_installed_daemon_sandbox_survives_restart(gw):
+    """Проверяет действующий юнит демона и работу маршрута после его перезапуска."""
+    from xgw.engine import read_json
+    from xgw.paths import Paths
+
+    box = gw.box
+    unit = "xgw.service"
+    expected = {
+        "ActiveState": "active",
+        "SubState": "running",
+        "UMask": "0077",
+        "NoNewPrivileges": "yes",
+        "PrivateTmp": "yes",
+        "ProtectSystem": "strict",
+        "ProtectHome": "read-only",
+        "MemoryDenyWriteExecute": "yes",
+    }
+
+    def effective_daemon() -> str:
+        output = box.run("systemctl", "show", unit,
+                         *("-p" + key for key in (*expected, "MainPID"))).stdout
+        fields = dict(line.split("=", 1) for line in output.splitlines())
+        assert {key: fields.get(key) for key in expected} == expected
+        pid = fields["MainPID"]
+        assert pid.isdecimal() and int(pid) > 1, pid
+        rows = box.run("cat", f"/proc/{pid}/status").stdout.splitlines()
+        kernel = dict(line.split(":", 1) for line in rows if ":" in line)
+        assert {key: kernel[key].strip() for key in ("Umask", "NoNewPrivs", "Seccomp")} == {
+            "Umask": "0077", "NoNewPrivs": "1", "Seccomp": "2",
+        }
+        capabilities = (1 << 6) | (1 << 7) | (1 << 12) | (1 << 13)
+        assert int(kernel["CapBnd"], 16) == capabilities, kernel["CapBnd"]
+        return pid
+
+    daemon = wait_for(lambda: effective_daemon() if _active(gw)["xgw"] == "active" else None, 25)
+    assert daemon is not None, box.journal(unit)
+    xray = _xray_main_pid(box)
+    assert _exit_ip(gw) == VIA_VPN
+    box.run("systemctl", "restart", unit, timeout=120)
+    started = time.time()
+    assert effective_daemon() != daemon
+
+    status_file = Paths(box.root).status_file
+
+    def healthy() -> bool:
+        snapshot = read_json(status_file) or {}
+        return snapshot.get("state") == "HEALTHY" and snapshot.get("updated", 0) > started
+
+    assert wait_for(healthy, 90), box.journal(unit)
+    assert _xray_main_pid(box) == xray
+    assert _exit_ip(gw) == VIA_VPN
+    assert gw.stand.exit_ip("gw") == VIA_VPN
+
+
 def test_uninstall_returns_the_system_to_its_original_state(gw):
     box = gw.box
     result = _xgw(gw, "uninstall", "--yes", timeout=300)
