@@ -4619,7 +4619,9 @@ def test_zapret2_tick_uses_api_and_restores_vpn_after_worker_death(daemon):
     daemon.cfg.routing.direct_domains = ["domain:other.example"]
     daemon._rebuild_asked = True
     daemon.tick()
-    assert not zapret2.active(engine.read_json(daemon.paths.xray_config_file))
+    rebuilt = engine.read_json(daemon.paths.xray_config_file)
+    assert not zapret2.active(rebuilt)
+    assert zapret2.patch(rebuilt, daemon.cfg) == rebuilt
     assert daemon.status()["zapret2"] == {"state": "pending", "reason": "route_reconcile"}
     assert daemon.poke.is_set()
     daemon.tick()

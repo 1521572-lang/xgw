@@ -1388,8 +1388,6 @@ def build(
             {"type": "field", "network": "tcp,udp", "outboundTag": zapret2.DIRECT},
         ]}
         fallback_tag = zapret2.DIRECT
-    elif cfg.zapret2.mode == "selective":
-        config = zapret2.patch(config, cfg)
     if metrics_socket is None:
         config["metrics"]["listen"] = f"127.0.0.1:{cfg.xray.metrics_port}"
     else:
@@ -1405,6 +1403,10 @@ def build(
         config["routing"]["rules"].insert(0, {
             "type": "field", "inboundTag": [metrics.INBOUND_TAG], "outboundTag": metrics.TAG,
         })
+    if cfg.zapret2.mode == "selective":
+        # Контроллер повторяет этот шаг на готовом конфиге. Порядок входов и правил
+        # должен совпасть, чтобы сверка не сбросила подтверждённую пробу.
+        config = zapret2.patch(config, cfg)
     return BuildResult(
         config=config,
         nodes=nodes,
