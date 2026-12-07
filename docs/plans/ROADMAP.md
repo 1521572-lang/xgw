@@ -26,7 +26,7 @@ R-12 принят на `7575f4259d4f722af06ba1ec64ec21830482f03f`. ThinkCentre �
 
 Автономная аттестация R-02 принята на `ec814adc210d1522c7525e34cd01eddbe77842a6`. Аттестация исходного Linux-архива подтверждена в отдельном сетевом пространстве с одним loopback и без маршрутов по умолчанию. Изменённый архив отклонён по дайджесту. Непривилегированный USERNS заблокирован, резервный способ создал изоляцию и запустил проверку от тестового UID. [Отчёт R-02](https://github.com/1521572-lang/xgw/blob/57a0fb07d4ca768de4b0e244db894632c61f72f7/docs/reports/2026-12-06T033000Z_r02-release-offline-netns.md)
 
-Системная фаза R-17/R-18 на `62036bec9a551de3fde268e1abe6265bf30e3cfe` остаётся открытой. Три HTTP-контракта прошли. LAN_WAN_STAND=BLOCKED из-за отсутствия отдельной VM. CLEANUP=NOT_RUN, стенд не создавался. [Отчёт LAN/WAN](https://github.com/1521572-lang/xgw/blob/f2d1bc5f4d526d38696db66f5502e46f9419ba74/docs/reports/2026-12-06T034500Z_r17-r18-lan-wan.md)
+В первом повторе R-17/R-18 на `62036bec9a551de3fde268e1abe6265bf30e3cfe` системная фаза была заблокирована. Три HTTP-контракта прошли. LAN_WAN_STAND=BLOCKED из-за отсутствия отдельной VM. CLEANUP=NOT_RUN, стенд не создавался. [Отчёт LAN/WAN](https://github.com/1521572-lang/xgw/blob/f2d1bc5f4d526d38696db66f5502e46f9419ba74/docs/reports/2026-12-06T034500Z_r17-r18-lan-wan.md)
 
 Привязка HTTP-слушателей R-17/R-18 принята на `62036bec9a551de3fde268e1abe6265bf30e3cfe`. В отдельном сетевом пространстве ThinkCentre страница статуса приняла штатный вход на заданном адресе, а панель отвечала только на loopback. NETNS, STATUS_BIND и PANEL_BIND прошли. Системная установка и LAN/WAN остались NOT_RUN. [Отчёт R-17/R-18](https://github.com/1521572-lang/xgw/blob/8eb825199a52afd9e1ca182b801c3e25d10241ed/docs/reports/2026-12-06T040700Z_r17-r18-private-binding.md)
 
@@ -96,13 +96,13 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 7 декабря.** Системная приёмка LAN/WAN R-17/R-18 на `62036bec` в отдельной KVM-машине ThinkCentre с Ubuntu 24.04 и systemd. Осталось выполнить фазы `LAN_WAN_STAND` и `CLEANUP`. [ТЗ LAN/WAN](https://github.com/1521572-lang/xgw/blob/bb97c197290c35de3c9efce51bd0a4ff4ffc0bef/docs/handoff/R17-R18-LAN-WAN-THINKCENTRE-2026-12-06.md)
+**Следующий шаг на 7 декабря.** Повторить системную приёмку LAN/WAN R-17/R-18 в одноразовой KVM-машине на `4df530da`. Стенд учитывает блокировку выхода до первой подписки и автоматический запуск перехвата после её добавления. Проверки включают повторную установку, владельца Xray, режим одной машины, IPv6 и очистку. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/f5163a091b1ce18e85cbbdac31bb76b372fc8bf1/docs/handoff/R17-R18-LAN-WAN-STAND-THINKCENTRE-2026-12-07.md)
 
-В предыдущем прогоне R-17/R-18 прошли три HTTP-контракта. Системная фаза была заблокирована из-за отсутствия отдельной VM. После отчёта VM подготовлена. [Предыдущий отчёт R‑17/R‑18](https://github.com/1521572-lang/xgw/blob/9f934abc183119b3d2d87ced9e67d998ac47d18f/docs/reports/2026-12-07T0645Z_r17-r18-lan-wan.md)
+На `62036bec` прошли три HTTP-контракта, оба целевых узла LAN/WAN и очистка. Штатный набор остановился на устаревшем ожидании прямого выхода без подписки. Дополнительный прогон выявил ещё пять общих отказов на кандидате и родителе и один снимок с дополнительным root-процессом Xray на кандидате. Происхождение процесса предстоит подтвердить повтором. [Отчёт R‑17/R‑18](../reports/2026-12-07T0910Z_r17-r18-lan-wan.md)
 
 P2 принят на `d8b95d2e` на синтетических данных. При пропуске метрик watchdog исключает прошлый снимок из текущего опроса, а учёт сохраняет последний корректный отсчёт и добавляет фактический прирост при возврате метрик. Прошли 6 контрактных, 252 регрессионных и 104 теста FreePool и скорости без пропусков. [Отчёт P2](../reports/2026-12-07T0730Z_p2-xray-metrics-gap.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/p2-xray-metrics-gap-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/p2-xray-metrics-gap-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r17-r18-lan-wan-stand-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r17-r18-lan-wan-stand-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
