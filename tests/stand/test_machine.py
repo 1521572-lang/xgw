@@ -26,6 +26,7 @@ import shutil
 import sys
 import tarfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlencode
@@ -477,19 +478,43 @@ def test_subscription_added_in_the_panel_resumes_vpn_and_keeps_manual_control(gw
     assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 10, step=0.2)
 
 
-def test_unavailable_standalone_worker_is_unconfirmed_and_vpn_can_return(gw):
-    from xgw import zapret2
+@contextmanager
+def _standalone_fixture_config(gw, *, binary: str | None = None):
     from xgw.paths import atomic_write_text
 
-    box, stand = gw.box, gw.stand
-    path = box.root / "etc/xgw/config.toml"
+    path = gw.box.root / "etc/xgw/config.toml"
     original = path.read_text(encoding="utf-8")
     assert "[zapret2]" not in original and "[desync]" not in original
+    section = '\n[zapret2]\nmode = "standalone"\ndomains = ["full:standonly.test"]\n'
+    if binary is not None:
+        section += f'binary = "{binary}"\n'
+    atomic_write_text(path, original + section, mode=0o600)
+    try:
+        yield
+    finally:
+        atomic_write_text(path, original, mode=0o600)
+
+
+def _assert_test_vpn_restored(gw):
+    from xgw import zapret2
+
+    def vpn_confirmed() -> bool:
+        state = _panel_state(gw)
+        return (state.get("state") == "HEALTHY" and bool(state.get("members"))
+                and (state.get("zapret2") or {}).get("gateway_route") is None)
+
+    assert wait_for(vpn_confirmed, 120), gw.box.journal("xgw", 60)
+    assert not zapret2.standalone(gw.stand.applied())
+    assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 30)
+    assert gw.stand.exit_ip("gw") == VIA_VPN
+
+
+def test_unavailable_standalone_worker_is_unconfirmed_and_vpn_can_return(gw):
+    from xgw import zapret2
+
+    box, stand = gw.box, gw.stand
     missing_worker = "/opt/xgw/stand-missing-worker"
     box.run("test", "!", "-e", missing_worker)
-
-    def applied() -> dict:
-        return json.loads(box.run("cat", "/etc/xgw/xray/config.json").stdout)
 
     def awaiting_worker() -> bool:
         state = _panel_state(gw)
@@ -498,34 +523,69 @@ def test_unavailable_standalone_worker_is_unconfirmed_and_vpn_can_return(gw):
                 and selected.get("reason") == "dependency_missing"
                 and selected.get("policy_matched") is True)
 
-    try:
-        atomic_write_text(path, original + (
-            '\n[zapret2]\nmode = "standalone"\n'
-            'domains = ["full:standonly.test"]\n'
-            f'binary = "{missing_worker}"\n'
-        ), mode=0o600)
+    with _standalone_fixture_config(gw, binary=missing_worker):
         assert wait_for(awaiting_worker, 120), box.journal("xgw", 60)
         state = _panel_state(gw)
         assert state["state"] == "DEGRADED" and state["zapret2"]["without_vpn"] is False
-        config = applied()
+        config = stand.applied()
         assert zapret2.standalone(config) and not zapret2.active(config)
         assert any(rule.get("domain") == ["full:standonly.test"]
                    and rule.get("outboundTag") == "block" for rule in config["routing"]["rules"])
         assert config["metrics"] == {"tag": "metrics"}
         assert wait_for(lambda: _exit_ip(gw) == DIRECT, 30)
         assert stand.exit_ip("gw") == DIRECT
-    finally:
-        atomic_write_text(path, original, mode=0o600)
+    _assert_test_vpn_restored(gw)
 
-    def vpn_confirmed() -> bool:
+
+def test_installed_standalone_confirms_its_worker_and_withdraws_on_stop(gw):
+    from xgw import zapret2, zapret2_bundle
+    from xgw.config import Zapret2
+
+    box, stand = gw.box, gw.stand
+    box.run("test", "-x", f"/opt/xgw/{zapret2_bundle.RELATIVE}/nfqws2")
+    queue = Zapret2().queue_num
+    probe = '''
+import sys
+from xgw.desync.worker import verify_owner
+from xgw.net.cmd import run
+sys.exit(not verify_owner(run, sys.argv[1], int(sys.argv[2])))
+'''
+
+    def ownership() -> bool:
+        result = box.run("env", "PYTHONPATH=/opt/xgw/lib", "python3", "-P", "-c", probe,
+                         zapret2.UNIT, str(queue), check=False)
+        assert result.returncode in (0, 1), result.stderr
+        assert not result.stderr, result.stderr
+        return result.returncode == 0
+
+    def gate_open() -> bool:
+        result = box.run("nft", "-j", "list", "set", "inet", "xgw_guard", zapret2.LIVE)
+        return any(item.get("set", {}).get("elem") for item in json.loads(result.stdout)["nftables"])
+
+    def standalone_confirmed() -> bool:
         state = _panel_state(gw)
-        return (state.get("state") == "HEALTHY" and bool(state.get("members"))
-                and (state.get("zapret2") or {}).get("gateway_route") is None)
+        selected = state.get("zapret2") or {}
+        return (state.get("state") == "HEALTHY" and selected.get("gateway_route") == "standalone"
+                and selected.get("without_vpn") is True and selected.get("policy_matched") is True)
 
-    assert wait_for(vpn_confirmed, 120), box.journal("xgw", 60)
-    assert not zapret2.standalone(applied())
-    assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 30)
-    assert stand.exit_ip("gw") == VIA_VPN
+    def withdrawn() -> bool:
+        state = _panel_state(gw)
+        selected = state.get("zapret2") or {}
+        return (state.get("state") == "DEGRADED" and selected.get("reason") == "worker_down"
+                and selected.get("gateway_route") == "standalone_pending"
+                and selected.get("without_vpn") is False)
+
+    with _standalone_fixture_config(gw):
+        assert wait_for(standalone_confirmed, 120), box.journal("xgw", 60) + box.journal(zapret2.UNIT)
+        assert ownership() and gate_open() and zapret2.active(stand.applied())
+        assert wait_for(lambda: _exit_ip(gw) == DIRECT, 30)
+        assert stand.exit_ip("gw") == DIRECT
+
+        box.run("systemctl", "stop", zapret2.UNIT)
+        assert wait_for(withdrawn, 60), box.journal("xgw", 60)
+        assert not ownership() and not gate_open() and not zapret2.active(stand.applied())
+
+    _assert_test_vpn_restored(gw)
 
 
 def test_servers_are_switched_off_and_removed_from_the_panel(gw):
