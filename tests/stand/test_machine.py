@@ -583,6 +583,26 @@ def test_diag_before_install_has_no_failures(gw):
     assert "профиль xgw-lan создаст установка" in result.stdout
 
 
+def _prepare_daemon_restart_inputs(gw) -> None:
+    """Готовит подписку и адреса проверки для штатного юнита в изоляции."""
+    config = gw.box.root / "etc/xgw/config.toml"
+    subscription = Path("/etc/xgw/r05-stand-subscription.txt")
+    target = gw.box.root / subscription.relative_to("/")
+    shutil.copyfile(gw.stand.subscription, target)
+    target.chmod(0o600)
+    text = config.read_text(encoding="utf-8")
+    replacements = {
+        gw.stand.subscription.as_uri(): subscription.as_uri(),
+        "[probe]\n": "[probe]\nurls = []\n",
+        "[watchdog]\n": "[watchdog]\nwan_checks = []\n",
+        "[dns]\n": "[dns]\nbootstrap_extra = []\n",
+    }
+    for old, new in replacements.items():
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    config.write_text(text, encoding="utf-8")
+
+
 def test_install(gw):
     box = gw.box
     result = _install(gw, "--yes")
@@ -960,21 +980,37 @@ def test_installed_daemon_sandbox_survives_restart(gw):
         assert int(kernel["CapBnd"], 16) == capabilities, kernel["CapBnd"]
         return pid
 
-    daemon = wait_for(lambda: effective_daemon() if _active(gw)["xgw"] == "active" else None, 25)
-    assert daemon is not None, box.journal(unit)
-    xray = _xray_main_pid(box)
-    assert _exit_ip(gw) == VIA_VPN
-    box.run("systemctl", "restart", unit, timeout=120)
-    started = time.time()
-    assert effective_daemon() != daemon
-
     status_file = Paths(box.root).status_file
 
-    def healthy() -> bool:
+    def fresh_snapshot(since: float) -> dict | None:
         snapshot = read_json(status_file) or {}
-        return snapshot.get("state") == "HEALTHY" and snapshot.get("updated", 0) > started
+        if snapshot.get("daemon") and snapshot.get("updated", 0) > since:
+            return snapshot
+        return None
 
-    assert wait_for(healthy, 90), box.journal(unit)
+    def healthy(since: float) -> bool:
+        snapshot = fresh_snapshot(since) or {}
+        subscription = next(
+            (entry for entry in snapshot.get("subscriptions", []) if entry["name"] == "stand"), {},
+        )
+        return (snapshot.get("state") == "HEALTHY"
+                and (subscription.get("last_ok_ts") or 0) > since
+                and not subscription.get("cache_reason"))
+
+    configured = time.time()
+    _prepare_daemon_restart_inputs(gw)
+    assert wait_for(lambda: healthy(configured), 90), box.journal(unit)
+    daemon = effective_daemon()
+    xray = _xray_main_pid(box)
+    assert _exit_ip(gw) == VIA_VPN
+
+    started = time.time()
+    box.run("systemctl", "restart", unit, timeout=120)
+    # systemd может показать новый MainPID, пока дочерний процесс ещё готовится к exec.
+    assert wait_for(lambda: fresh_snapshot(started), 60), box.journal(unit)
+    assert effective_daemon() != daemon
+    assert _xray_main_pid(box) == xray
+    assert wait_for(lambda: healthy(started), 90), box.journal(unit)
     assert _xray_main_pid(box) == xray
     assert _exit_ip(gw) == VIA_VPN
     assert gw.stand.exit_ip("gw") == VIA_VPN
