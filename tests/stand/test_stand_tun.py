@@ -5,8 +5,8 @@
     sudo -E XGW_XRAY_BIN=<путь к xray> pytest tests/stand/test_stand_tun.py -q
 
 Как отличить путь трафика — как в test_stand_lan.py: origin на /trace отдаёт адрес, с
-которого пришёл запрос. 5.5.5.1 (2001:db8:5::1) — запрос вышел с VPN-сервера, 5.5.5.2
-(2001:db8:5::2) — ушёл с WAN шлюза напрямую.
+которого пришёл запрос. INET_IP и INET_IP6 обозначают выход с VPN-сервера,
+GW_WAN_IP и GW_WAN_IP6 — прямой выход с WAN шлюза.
 """
 
 from __future__ import annotations
