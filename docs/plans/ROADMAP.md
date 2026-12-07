@@ -94,7 +94,9 @@ ThinkCentre принял адрес чтения метрик R-20 на `8d0b36e
 
 ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прошли проверку версии и обоих конфигов, отсутствующий каталог корректно отклонён. Для динамического sing-box тестировщик вручную добавил ссылку `lib → usr/lib`. [Отчёт](https://github.com/1521572-lang/xgw/blob/ad96d9603d2d88d6f3f3d66f7ca9f36dadd2ecda/docs/reports/2026-12-06T1914Z_a2-arm64-qemu-sysroot.md)
 
-Текущий шаг A2 — повтор одного сценария sing-box на `46b55e5f` с подготовкой sysroot по исправленным командам. Проверить создание ссылки и запуск из чистого временного каталога. [ТЗ для ThinkCentre](../handoff/A2-ARM64-QEMU-SYSROOT-LAYOUT-THINKCENTRE-2026-12-06.md)
+Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
+
+Нативные проверки A2 ждут ARM64-стенда. Следующее открытое ТЗ в очереди — системная фаза LAN/WAN R-17/R-18 на `62036bec`. Для неё требуется отдельная одноразовая VM с Ubuntu 24.04 и systemd. [ТЗ LAN/WAN](https://github.com/1521572-lang/xgw/blob/bb97c197290c35de3c9efce51bd0a4ff4ffc0bef/docs/handoff/R17-R18-LAN-WAN-THINKCENTRE-2026-12-06.md)
 
 [Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/a2-arm64-qemu-sysroot-20261206/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/a2-arm64-qemu-sysroot-20261206/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
