@@ -96,7 +96,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 7 декабря.** Проверить R-30/R-31 на `1ce4794e` в установленном XGW в VM ThinkCentre. Подтвердить локальный вход после перезагрузки до первой подписки, подключение через панель и возврат тестового VPN после отказа обработчика Standalone. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/e9351a662839f5ab45fda6392e43ae08d4f72ecc/docs/handoff/R30-R31-INSTALLED-FIRST-RUN-THINKCENTRE-2026-12-07.md)
+**Следующий шаг на 7 декабря.** Проверить R-31 на `02f73d9d` в установленном XGW в VM ThinkCentre. Собрать закреплённый комплект, подтвердить владельца очереди и статус Standalone после запуска, снятие разрешения после остановки и возврат тестового VPN. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4b5c563b3521553e756064280d58735da95085a8/docs/handoff/R31-INSTALLED-WORKER-THINKCENTRE-2026-12-07.md)
+
+R-30 и возврат VPN при недоступном обработчике R-31 приняты в VM на `1ce4794e`. Прошли 13 контрактов, восемь сценариев и очистка. После перезагрузки без подписки локальный вход сохранился, а после выхода из Standalone оба клиента вернулись через тестовый VPN. [Отчёт VM](https://github.com/1521572-lang/xgw/blob/a4cfc7cc5f7c9ff71b42eb0774e6fe3760f19762/docs/reports/2026-12-07T1845Z_r30-r31-installed-first-run.md)
 
 R-20 принят в VM ThinkCentre на `8be3aa68`. Прошли все три повтора сверки, 708 контрактов, шесть системных сценариев и очистка. Сокет сохранил доступ группы `xray` после перезапуска, прежний TCP-порт не слушался. [Итоговый отчёт R‑20](https://github.com/1521572-lang/xgw/blob/d41f6418d30fbe48ac98601c58391d86e6a52f4b/docs/reports/2026-12-07T1800Z_r20-metrics-reconcile.md)
 
@@ -126,7 +128,7 @@ R-17/R-18 принят в системном и сетевом стендах. �
 
 P2 принят на `d8b95d2e` на синтетических данных. При пропуске метрик watchdog исключает прошлый снимок из текущего опроса, а учёт сохраняет последний корректный отсчёт и добавляет фактический прирост при возврате метрик. Прошли 6 контрактных, 252 регрессионных и 104 теста FreePool и скорости без пропусков. [Отчёт P2](../reports/2026-12-07T0730Z_p2-xray-metrics-gap.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r30-r31-installed-first-run-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r30-r31-installed-first-run-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/r31-installed-worker-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/r31-installed-worker-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 

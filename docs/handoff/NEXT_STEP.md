@@ -1,6 +1,8 @@
-# Следующий шаг · R-30/R-31 · первый вход в установленный XGW
+# Следующий шаг · R-31 · штатный обработчик Standalone
 
-Проверить R-30/R-31 на `1ce4794e` в установленном XGW в VM ThinkCentre. Подтвердить локальный вход после перезагрузки до первой подписки, подключение через панель и возврат тестового VPN после отказа обработчика Standalone. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/e9351a662839f5ab45fda6392e43ae08d4f72ecc/docs/handoff/R30-R31-INSTALLED-FIRST-RUN-THINKCENTRE-2026-12-07.md) · [План](../plans/ROADMAP.md)
+Проверить R-31 на `02f73d9d` в установленном XGW в VM ThinkCentre. Собрать закреплённый комплект, подтвердить владельца очереди и статус Standalone после запуска, снятие разрешения после остановки и возврат тестового VPN. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4b5c563b3521553e756064280d58735da95085a8/docs/handoff/R31-INSTALLED-WORKER-THINKCENTRE-2026-12-07.md) · [План](../plans/ROADMAP.md)
+
+R-30 и возврат VPN при недоступном обработчике R-31 приняты в VM на `1ce4794e`. Прошли 13 контрактов, восемь сценариев и очистка. После перезагрузки без подписки локальный вход сохранился, а после выхода из Standalone оба клиента вернулись через тестовый VPN. [Отчёт VM](https://github.com/1521572-lang/xgw/blob/a4cfc7cc5f7c9ff71b42eb0774e6fe3760f19762/docs/reports/2026-12-07T1845Z_r30-r31-installed-first-run.md)
 
 R-20 принят в VM ThinkCentre на `8be3aa68`. Прошли все три повтора сверки, 708 контрактов, шесть системных сценариев и очистка. Сокет сохранил доступ группы `xray` после перезапуска, прежний TCP-порт не слушался. [Итоговый отчёт R‑20](https://github.com/1521572-lang/xgw/blob/d41f6418d30fbe48ac98601c58391d86e6a52f4b/docs/reports/2026-12-07T1800Z_r20-metrics-reconcile.md)
 
