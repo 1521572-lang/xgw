@@ -17,7 +17,7 @@
 Android-архивов Xray из [конфигурации сборки](app/build.gradle.kts).
 
 ~~~bash
-./gradlew --no-configuration-cache -Pxgw.xrayDir=/path/to/xray/26.10.21 :app:verifyXgwReleaseSigning :app:assembleRelease
+./gradlew --no-configuration-cache -Pxgw.xrayDir=/path/to/xray/26.11.9 :app:verifyXgwReleaseSigning :app:assembleRelease
 apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ~~~
 
