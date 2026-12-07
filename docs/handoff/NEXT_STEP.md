@@ -1,6 +1,8 @@
-# Следующий шаг · A2 · подготовка sysroot для QEMU
+# Следующий шаг · R-17/R-18 · стенд LAN/WAN
 
-Текущий шаг A2 — повтор одного сценария sing-box на `46b55e5f` с подготовкой sysroot по исправленным командам. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/64600c549888ebe715296a26b19f829b951070c3/docs/handoff/A2-ARM64-QEMU-SYSROOT-LAYOUT-THINKCENTRE-2026-12-06.md)
+Нативные проверки A2 ждут ARM64-стенда. Следующее открытое ТЗ в очереди — системная фаза LAN/WAN R-17/R-18 на `62036bec`. Для неё требуется отдельная одноразовая VM с Ubuntu 24.04 и systemd. [ТЗ LAN/WAN](https://github.com/1521572-lang/xgw/blob/bb97c197290c35de3c9efce51bd0a4ff4ffc0bef/docs/handoff/R17-R18-LAN-WAN-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
+
+Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
 ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прошли проверку версии и обоих конфигов, отсутствующий каталог корректно отклонён. Для динамического sing-box тестировщик вручную добавил ссылку `lib → usr/lib`. [Отчёт](https://github.com/1521572-lang/xgw/blob/ad96d9603d2d88d6f3f3d66f7ca9f36dadd2ecda/docs/reports/2026-12-06T1914Z_a2-arm64-qemu-sysroot.md)
 
