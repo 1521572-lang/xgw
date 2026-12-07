@@ -96,14 +96,15 @@ def queue_listener(maxlen):
 
 
 @contextmanager
-def loopback_rule():
+def loopback_rule(*, bypass=False):
     subprocess.run(["/usr/sbin/ip", "link", "set", "lo", "up"], check=True, timeout=3)
     nft = "/usr/sbin/nft"
+    queue_action = f"queue num {QUEUE}" + (" bypass" if bypass else "")
     rule = (
         "table inet xgw_queue_trial {\n"
         "  chain trial {\n"
         "    type filter hook output priority filter; policy accept;\n"
-        f"    ip daddr 127.0.0.1 udp dport {PORT} queue num {QUEUE}\n"
+        f"    ip daddr 127.0.0.1 udp dport {PORT} {queue_action}\n"
         "  }\n"
         "}\n"
     )
@@ -342,7 +343,7 @@ def run_latency(folder):
     require(not worker.occupied(QUEUE), "queue_left_bound")
 
 
-def run_pending(folder):
+def run_pending(folder, *, bypass=False):
     sys.path.insert(0, str(folder / "src"))
     from xgw.config import Config
     from xgw.desync import client, monitor_queue, worker
@@ -355,7 +356,7 @@ def run_pending(folder):
     lease = slot.reserve(worker.ENGINE_UNIT, QUEUE, policy_key=key)
     rows = []
 
-    def observe(case, expected_depth, expected_loss):
+    def observe(case, expected_depth, expected_loss, *, delivered=None):
         owner = worker.owner_sample(lambda *_a, **_kw: str(os.getpid()), lease.unit, QUEUE)
         if expected_depth is None:
             require(owner is None and not worker.occupied(QUEUE), case + "_owner")
@@ -384,8 +385,10 @@ def run_pending(folder):
             require(sample is not None and sample.get("pending_packets") == expected_depth,
                     case + "_monitor")
         rows.append(row)
-        print(json.dumps({"case": case, "pending": expected_depth, "overflow": expected_loss}),
-              flush=True)
+        record = {"case": case, "pending": expected_depth, "overflow": expected_loss}
+        if delivered is not None:
+            record["delivered"] = delivered
+        print(json.dumps(record), flush=True)
 
     def require_no_delivery(receiver, case):
         receiver.settimeout(0.15)
@@ -395,29 +398,38 @@ def run_pending(folder):
             return
         raise ValueError(case)
 
-    with loopback_rule(), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+    def probe_without_owner(receiver, case):
+        payload = f"xgw-queue-{case}".encode("ascii")
+        send_packets(1, payload=payload)
+        if bypass:
+            receiver.settimeout(1)
+            require(receiver.recv(64) == payload, case + "_bypass_delivery")
+        require_no_delivery(receiver, case + "_unexpected_delivery")
+        observe(case, None, None, delivered=int(bypass))
+
+    with loopback_rule(bypass=bypass), socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
         receiver.bind(("127.0.0.1", PORT))
-        send_packets(1)
-        require_no_delivery(receiver, "unexpected_delivery_without_owner")
-        observe("absent", None, None)
+        probe_without_owner(receiver, "absent")
         with queue_listener(2) as listener:
             observe("empty", 0, 0)
-            send_packets(1)
+            send_packets(1, payload=b"xgw-held")
             require_no_delivery(receiver, "unexpected_delivery_before_verdict")
             observe("held", 1, 0)
-            send_packets(2)
+            send_packets(1, payload=b"xgw-queued")
+            send_packets(1, payload=b"xgw-overflow")
+            require_no_delivery(receiver, "unexpected_delivery_at_overflow")
             observe("overflow", 2, 1)
             resumed = time.monotonic()
             receiver.settimeout(1)
-            for _ in range(2):
+            for payload in (b"xgw-held", b"xgw-queued"):
                 accept_next(listener)
-                require(receiver.recv(64) == b"xgw-test", "test_verdict_delivery")
+                require(receiver.recv(64) == payload, "test_verdict_delivery")
             print(json.dumps({"case": "resumed", "delivered": 2,
                               "recovery_ms": round((time.monotonic() - resumed) * 1000, 3)}),
                   flush=True)
             observe("drained", 0, 1)
             require_no_delivery(receiver, "unexpected_delivery_after_overflow")
-        observe("closed", None, None)
+        probe_without_owner(receiver, "closed")
 
     stats = monitor_queue.queue_losses(rows)
     require(stats.get("peak_pending_packets_by_policy") == {"off/auto": 2},
@@ -606,6 +618,7 @@ def main():
     parser.add_argument("--host-netns", type=int, required=True)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--pending-only", action="store_true")
+    modes.add_argument("--pending-bypass-only", action="store_true")
     modes.add_argument("--latency-only", action="store_true")
     modes.add_argument("--stall-only", action="store_true")
     args = parser.parse_args()
@@ -623,8 +636,8 @@ def main():
                 and devices == {"lo"}, "isolation_required")
         if args.latency_only:
             run_latency(folder)
-        elif args.pending_only:
-            run_pending(folder)
+        elif args.pending_only or args.pending_bypass_only:
+            run_pending(folder, bypass=args.pending_bypass_only)
         elif args.stall_only:
             run_stall(folder)
         else:
@@ -642,6 +655,8 @@ def main():
         print("NFQUEUE_LATENCY_LAB_OK")
     elif args.stall_only:
         print("NFQUEUE_STALL_LAB_OK")
+    elif args.pending_bypass_only:
+        print("NFQUEUE_PENDING_BYPASS_LAB_OK")
     else:
         print("NFQUEUE_PENDING_LAB_OK" if args.pending_only else "WORKER_QUEUE_LAB_OK")
     return 0
