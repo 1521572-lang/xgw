@@ -10,7 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict
 from pathlib import Path
 
@@ -68,10 +68,11 @@ def set_flags(router: str, expected: dict[str, bool]) -> dict[str, OffloadFlag]:
     return actual
 
 
-def sample(client: str, offered_mbps: int) -> dict:
+def sample(client: str, offered_mbps: int, *, target: str = SERVER_IP,
+           duration_s: int = DURATION_SECONDS, payload_bytes: int = PAYLOAD_BYTES) -> dict:
     before_total, before_idle = cpu_times()
-    result = in_netns(client, "iperf3", "-c", SERVER_IP, "-u", "-b", f"{offered_mbps}M",
-                      "-l", str(PAYLOAD_BYTES), "-t", str(DURATION_SECONDS), "-J")
+    result = in_netns(client, "iperf3", "-c", target, "-u", "-b", f"{offered_mbps}M",
+                      "-l", str(payload_bytes), "-t", str(duration_s), "-J")
     after_total, after_idle = cpu_times()
     data = json.loads(result.stdout)
     if "error" in data:
@@ -94,9 +95,11 @@ def sample(client: str, offered_mbps: int) -> dict:
     return metrics | {"iperf_cpu_percent": end.get("cpu_utilization_percent", {})}
 
 
-def check_pairs(client: str, router: str) -> list[dict]:
+def check_pairs(client: str, router: str, *, target: str = SERVER_IP,
+                rates_mbps: tuple[int, ...] = RATES_MBPS,
+                payload_bytes: int = PAYLOAD_BYTES) -> list[dict]:
     runs = []
-    for rate in RATES_MBPS:
+    for rate in rates_mbps:
         for pair in range(1, PAIRS_PER_RATE + 1):
             order = (False, True) if pair % 2 else (True, False)
             rows = []
@@ -104,7 +107,7 @@ def check_pairs(client: str, router: str) -> list[dict]:
                 expected = {GENERIC_GRO: True, GRO_LIST: False, UDP_GRO_FORWARDING: enabled}
                 effective = set_flags(router, expected)
                 rows.append({"forwarding": enabled, "flags": serialize_flags(effective),
-                             **sample(client, rate)})
+                             **sample(client, rate, target=target, payload_bytes=payload_bytes)})
             comparable = (
                 all(abs(row["send_mbps"] / rate - 1) <= OFFERED_TOLERANCE for row in rows)
                 and abs(rows[0]["send_mbps"] - rows[1]["send_mbps"]) <= rate * OFFERED_TOLERANCE
@@ -119,8 +122,9 @@ def serialize_flags(values: dict[str, OffloadFlag]) -> dict:
     return {name: asdict(value) for name, value in values.items()}
 
 
-def benchmark() -> dict:
-    namespaces = tuple(f"xgw-gro-{os.getpid()}-{side}" for side in ("tx", "router", "rx"))
+@contextmanager
+def gro_topology(prefix: str):
+    namespaces = tuple(f"{prefix}-{os.getpid()}-{side}" for side in ("tx", "router", "rx"))
     client, router, server = namespaces
     handles = [Path("/run/netns") / name for name in namespaces]
     if any(path.exists() for path in handles):
@@ -130,25 +134,33 @@ def benchmark() -> dict:
             setup(cleanup, namespaces, with_bottleneck=False)
             before = flags(router)
             saved = {name: flag.enabled for name, flag in before.items()}
-            with subprocess.Popen(
-                ["ip", "netns", "exec", server, "iperf3", "-s", "-B", SERVER_IP],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV,
-            ) as receiver:
-                try:
-                    wait_for_iperf(server, receiver)
-                    pairs = check_pairs(client, router)
-                finally:
-                    stop(receiver)
-                    after = set_flags(router, saved)
-                    if after != before:
-                        raise RuntimeError("The ingress flags did not return to their initial state")
-                    print("FLAGS_RESTORED=PASS", file=sys.stderr, flush=True)
+            try:
+                yield client, router, server, before
+            finally:
+                after = set_flags(router, saved)
+                if after != before:
+                    raise RuntimeError("The ingress flags did not return to their initial state")
+                print("FLAGS_RESTORED=PASS", file=sys.stderr, flush=True)
     finally:
         if any(path.exists() for path in handles):
             raise RuntimeError("Synthetic network namespace cleanup failed")
         print("CLEANUP=PASS", file=sys.stderr, flush=True)
+
+
+def benchmark() -> dict:
+    with gro_topology("xgw-gro") as (client, router, server, before):
+        with subprocess.Popen(
+            ["ip", "netns", "exec", server, "iperf3", "-s", "-B", SERVER_IP],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV,
+        ) as receiver:
+            try:
+                wait_for_iperf(server, receiver)
+                pairs = check_pairs(client, router)
+            finally:
+                stop(receiver)
+    saved = serialize_flags(before)
     return {"payload_bytes": PAYLOAD_BYTES, "duration_s": DURATION_SECONDS, "pairs": pairs,
-            "initial_flags": serialize_flags(before), "restored_flags": serialize_flags(after)}
+            "initial_flags": saved, "restored_flags": saved}
 
 
 def main() -> None:
