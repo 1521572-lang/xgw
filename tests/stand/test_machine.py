@@ -358,6 +358,22 @@ def test_panel_is_reachable_only_from_the_machine_itself_and_with_a_session(gw):
     assert _exit_ip(gw) == ""
 
 
+def test_local_admin_access_survives_reboot_before_the_first_subscription(gw):
+    gw.box.reboot()
+
+    def login_required() -> bool:
+        return _panel(gw, "raw", "/api/state").get("status") == 401
+
+    assert wait_for(login_required, 60), gw.box.journal("xgw", 40)
+    state = _panel_state(gw)
+    assert state["subscriptions"] == state["members"] == []
+    assert state["capture"]["mode"] == "on" and state["capture"]["blocked"] is True
+    assert _active(gw) == {
+        "xgw-net": "active", "xgw-xray": "inactive", "xgw": "active", "xgw-dhcp": "active",
+    }
+    assert _exit_ip(gw) == "" and gw.stand.exit_ip("gw") == ""
+
+
 def test_sign_in_again_opens_a_one_time_link_in_the_users_browser(gw):
     """«Войти заново» у ярлыка «XGW»: pkexec запускает `xgw panel --login` от root, а
     браузер открывается у человека — xdg-open в его пользовательском менеджере systemd,
@@ -459,6 +475,57 @@ def test_subscription_added_in_the_panel_resumes_vpn_and_keeps_manual_control(gw
     pressed = _press(gw, "power", on=True)
     assert pressed["ok"] and "перехват включён" in pressed["text"], pressed
     assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 10, step=0.2)
+
+
+def test_unavailable_standalone_worker_is_unconfirmed_and_vpn_can_return(gw):
+    from xgw import zapret2
+    from xgw.paths import atomic_write_text
+
+    box, stand = gw.box, gw.stand
+    path = box.root / "etc/xgw/config.toml"
+    original = path.read_text(encoding="utf-8")
+    assert "[zapret2]" not in original and "[desync]" not in original
+    missing_worker = "/opt/xgw/stand-missing-worker"
+    box.run("test", "!", "-e", missing_worker)
+
+    def applied() -> dict:
+        return json.loads(box.run("cat", "/etc/xgw/xray/config.json").stdout)
+
+    def awaiting_worker() -> bool:
+        state = _panel_state(gw)
+        selected = state.get("zapret2") or {}
+        return (selected.get("gateway_route") == "standalone_pending"
+                and selected.get("reason") == "dependency_missing"
+                and selected.get("policy_matched") is True)
+
+    try:
+        atomic_write_text(path, original + (
+            '\n[zapret2]\nmode = "standalone"\n'
+            'domains = ["full:standonly.test"]\n'
+            f'binary = "{missing_worker}"\n'
+        ), mode=0o600)
+        assert wait_for(awaiting_worker, 120), box.journal("xgw", 60)
+        state = _panel_state(gw)
+        assert state["state"] == "DEGRADED" and state["zapret2"]["without_vpn"] is False
+        config = applied()
+        assert zapret2.standalone(config) and not zapret2.active(config)
+        assert any(rule.get("domain") == ["full:standonly.test"]
+                   and rule.get("outboundTag") == "block" for rule in config["routing"]["rules"])
+        assert config["metrics"] == {"tag": "metrics"}
+        assert wait_for(lambda: _exit_ip(gw) == DIRECT, 30)
+        assert stand.exit_ip("gw") == DIRECT
+    finally:
+        atomic_write_text(path, original, mode=0o600)
+
+    def vpn_confirmed() -> bool:
+        state = _panel_state(gw)
+        return (state.get("state") == "HEALTHY" and bool(state.get("members"))
+                and (state.get("zapret2") or {}).get("gateway_route") is None)
+
+    assert wait_for(vpn_confirmed, 120), box.journal("xgw", 60)
+    assert not zapret2.standalone(applied())
+    assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 30)
+    assert stand.exit_ip("gw") == VIA_VPN
 
 
 def test_servers_are_switched_off_and_removed_from_the_panel(gw):
