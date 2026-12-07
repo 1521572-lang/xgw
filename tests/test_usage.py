@@ -177,6 +177,36 @@ def test_meter_keeps_traffic_of_an_outbound_removed_between_writes(paths):
     store.close()
 
 
+@pytest.mark.parametrize(("gap", "recovered", "expected"), [
+    ({}, 125, 25),
+    ({"stats": {}}, 125, 25),
+    ({"stats": {"outbound": []}}, 125, 25),
+    ({"stats": {"outbound": {}}}, 125, 125),
+    ({}, 4, 4),
+], ids=["unavailable", "no-counters", "malformed", "outbound-removed", "counter-reset"])
+def test_meter_distinguishes_a_missing_snapshot_from_an_empty_snapshot(
+    paths, gap, recovered, expected,
+):
+    clock = [NOW]
+    meter = usage.Meter(Config(), paths, runner=None, clock=lambda: clock[0])
+
+    def snapshot(down):
+        return {"stats": {"outbound": {"direct": {"uplink": 0, "downlink": down}}}}
+
+    store = Store(paths.db_file)
+    try:
+        assert not meter.step(store, snapshot(100), None, ())
+        clock[0] += usage.USAGE_EVERY
+        assert not meter.step(store, gap, None, ())
+        clock[0] += usage.USAGE_EVERY
+        assert meter.step(store, snapshot(recovered), None, ())
+        assert store.usage_since("2000-01-01") == [
+            {"kind": usage.DIRECT, "key": usage.DIRECT, "up": 0, "down": expected, "billed": 0}
+        ]
+    finally:
+        store.close()
+
+
 def test_meter_without_nftables_counts_only_xray(paths):
     """Демон без перехвата (и тесты демона) nft не запускает: только счётчики Xray."""
     cfg = Config()

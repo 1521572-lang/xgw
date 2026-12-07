@@ -3535,6 +3535,38 @@ def test_late_probe_without_traffic_still_counts(daemon):
     assert daemon.e2e_streak == 3 and daemon.machine.state is State.ALL_DEAD
 
 
+def test_missing_metrics_do_not_supply_a_fresh_traffic_sample(daemon, monkeypatch):
+    _started(daemon)
+    tag = daemon.tags("proxy")[0]
+    member = SimpleNamespace(tag=tag)
+    daemon.api.state = BalancerInfo(override=None, selects=(tag,))
+    daemon.downlinks[tag] = 10_000_000
+    daemon._signals([member], daemon.t)
+    assert daemon._downlinks[tag] == (daemon.t, 10_000_000)
+
+    read_downlink = Mock(return_value=20_000_000)
+    monkeypatch.setattr(daemon, "_downlink_now", read_downlink)
+    daemon.t += 20
+    daemon.observatory = None
+    daemon.e2e = False
+    signals, _ = daemon._signals([member], daemon.t)
+
+    assert signals.xray_ok and signals.unknown_members == 1
+    assert not signals.e2e_ok and signals.e2e_fail_streak == 1
+    assert daemon._metrics == {} and daemon._downlinks == {}
+    assert daemon._traffic is None and not daemon._busy
+    read_downlink.assert_not_called()
+
+    daemon.t += 20
+    daemon.set_alive()
+    daemon.downlinks[tag] = 30_000_000
+    daemon.e2e = True
+    signals, _ = daemon._signals([member], daemon.t)
+    assert signals.alive_members == 1 and signals.e2e_fail_streak == 0
+    assert daemon._downlinks[tag] == (daemon.t, 30_000_000)
+    assert not daemon._busy
+
+
 def test_dead_member_carrying_traffic_is_not_counted_dead(daemon):
     """Ядро сочло выбранного участника мёртвым (его проба опоздала в очереди), а через
     него с прошлого шага идёт трафик: он жив, DEGRADED не ставится."""

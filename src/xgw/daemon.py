@@ -1024,7 +1024,7 @@ class Daemon:
         self._main_pinned: bool | None = None
         # Когда снова пробовать выбранный вручную запасной, который перестал отвечать.
         self._pin_recheck_at = 0.0
-        self._metrics: dict = {}  # последний ответ /debug/vars — по нему видно нагрузку
+        self._metrics: dict = {}  # ответ /debug/vars для текущего опроса
         self._traffic: tuple[float, int] | None = None  # (clock, байт через серверы)
         self._own_traffic = 0  # сколько из них — собственные замеры скорости
         self._busy = False
@@ -2073,6 +2073,7 @@ class Daemon:
                 observatory = self._read_observatory()
             xray_ok = True
         except Exception as exc:
+            self._metrics = {}
             self.log.debug("метрики недоступны: %s", exc)
             # XRAY_DOWN — когда недоступны и метрики, и API.
             try:
@@ -2111,7 +2112,7 @@ class Daemon:
             self._e2e_bytes = 0
             with self._measure_detail("end_to_end"):
                 e2e_ok = self._check_e2e()
-            if not e2e_ok and not self.reserve_mode and self._late_under_load(now, downlinks):
+            if not e2e_ok and not self.reserve_mode and self._late_under_load(downlinks):
                 # Туннель заведомо жив: провал не засчитывается, но и счётчик не обнуляется.
                 e2e_ok = True
             else:
@@ -2202,15 +2203,19 @@ class Daemon:
         got = max(0, later[1] - earlier[1] - own) * window / (later[0] - earlier[0])
         return got if got >= self.cfg.watchdog.busy_bytes else None
 
-    def _late_under_load(self, now: float, downlinks: dict[str, tuple[float, int]]) -> bool:
+    def _late_under_load(self, downlinks: dict[str, tuple[float, int]]) -> bool:
         """Сквозная проба не прошла, а через сервер, выбранный сейчас, идёт трафик LAN —
         не меньше busy_bytes за busy_window_s. Канал забит, проба опоздала в очереди, а
         туннель жив: провал не засчитывается (VPN_IMPROVEMENT_PLAN §2.3)."""
+        if not downlinks:
+            return False
         selected = self._selected()
         if selected is None:
             return False
         tag = selected[0]
         start = downlinks.get(tag)
+        if start is None:
+            return False
         after = self._downlink_now(tag)
         later = (self.clock(), after) if after is not None else None
         got = self._carried(start, later, self._e2e_bytes)

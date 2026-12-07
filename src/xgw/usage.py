@@ -120,10 +120,15 @@ def parse(listing: str) -> tuple[dict[str, int], dict[str, int], dict[str, int]]
 
 def outbound_counters(metrics: Mapping) -> dict[str, tuple[int, int]]:
     """Счётчики outbound'ов Xray: тег → (uplink, downlink) байт с запуска ядра."""
+    return _outbound_counters(metrics) or {}
+
+
+def _outbound_counters(metrics: Mapping) -> dict[str, tuple[int, int]] | None:
+    """None — снимок счётчиков отсутствует. Пустая карта — действующий снимок."""
     section = metrics.get("stats") if isinstance(metrics, Mapping) else None
     outbound = section.get("outbound") if isinstance(section, Mapping) else None
     if not isinstance(outbound, Mapping):
-        return {}
+        return None
     result: dict[str, tuple[int, int]] = {}
     for tag, counters in outbound.items():
         if isinstance(counters, Mapping):
@@ -161,9 +166,11 @@ class Meter:
         пропадает вместе со счётчиком, и чем реже отсчёт, тем больше его трафика теряется (отчёт
         usage: 26,8 МБ из 30 у подписки). nftables и запись накопленного в базу — раз в
         USAGE_EVERY. True — записано."""
-        readings, owners = self._xray(metrics, applied, nodes)
-        self._add(self._xray_last, readings, owners)
-        self._xray_last = readings
+        counters = _outbound_counters(metrics)
+        if counters is not None:
+            readings, owners = self._xray(counters, applied, nodes)
+            self._add(self._xray_last, readings, owners)
+            self._xray_last = readings
         now = self.clock()
         if now < self._next:
             return False
@@ -202,14 +209,15 @@ class Meter:
             row[0 if direction == "up" else 1] += delta
             row[2] += round(delta * factor)
 
-    def _xray(self, metrics: Mapping, applied: Mapping | None, nodes: Sequence):
+    def _xray(self, counters: Mapping[str, tuple[int, int]], applied: Mapping | None,
+              nodes: Sequence):
         """Счётчики outbound'ов Xray: id → байт, id → (вид, ключ, направление, множитель)."""
         readings: dict[str, int] = {}
         owners: dict[str, tuple[str, str, str, float]] = {}
         infos = {info.tag: info for info in builder.applied_nodes(applied, nodes)}
         by_fingerprint = {node.fingerprint: node for node in nodes}
         pattern = self.cfg.filters.multiplier_regex
-        for tag, (up, down) in outbound_counters(metrics).items():
+        for tag, (up, down) in counters.items():
             if tag == "direct":
                 kind, key, factor = DIRECT, DIRECT, 0.0
             elif tag.startswith(POOL_PREFIX):
