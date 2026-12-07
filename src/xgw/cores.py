@@ -673,12 +673,13 @@ def _exchange_core_dirs(current: Path, previous: Path) -> None:
         raise OSError(err, os.strerror(err))
 
 
-def _sync_bundle(directory: Path) -> None:
+def sync_bundle(directory: Path) -> None:
+    """Записать файлы комплекта и изменения имён в его каталогах."""
     for path in directory.iterdir():
         if path.is_symlink():
             continue
         if path.is_dir():
-            _sync_bundle(path)
+            sync_bundle(path)
         elif path.is_file():
             with path.open("rb") as handle:
                 os.fsync(handle.fileno())
@@ -824,10 +825,10 @@ class Job:
 
         self._stage(f"ставлю {title} {version} и перезапускаю")
         os.chmod(new_bin, 0o755)
-        _sync_bundle(staging)
+        sync_bundle(staging)
         with file_lock(self.paths.lock_file):
             # Прежний комплект мог быть установлен до появления журнала обновлений.
-            _sync_bundle(target)
+            sync_bundle(target)
             # Пока запись существует, .new может содержать последнее рабочее ядро.
             journal = {
                 "from": old, "to": version_text(wanted), "phase": "activating",

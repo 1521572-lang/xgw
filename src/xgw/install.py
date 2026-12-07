@@ -34,7 +34,7 @@ from .generator.builder import BALANCER_TAG
 from .gui import bundle as gui_bundle
 from .net import cmd, dnsmasq, lan, nm, sleep, sysctl, ufw
 from .net.capture import Capture, CaptureError
-from .paths import LockTimeout, Paths, atomic_write_json, atomic_write_text, file_lock
+from .paths import LockTimeout, Paths, atomic_write_json, atomic_write_text, file_lock, sync_directory
 from .sbcore import binary as sbbinary
 from .watch import panel, panel_status_runtime, status_page
 from .watch.status import join_ru
@@ -301,6 +301,16 @@ def _remove_staged_path(path: Path) -> None:
         shutil.rmtree(path)
     else:
         path.unlink(missing_ok=True)
+
+
+def _sync_code_asset(path: Path) -> None:
+    if path.is_symlink():
+        return
+    if path.is_dir():
+        cores.sync_bundle(path)
+    elif path.is_file():
+        with path.open("rb") as handle:
+            os.fsync(handle.fileno())
 
 
 class Installer:
@@ -865,6 +875,8 @@ class Installer:
         try:
             saved = json.loads(pending.read_text(encoding="utf-8"))
         except FileNotFoundError:
+            # Предыдущее удаление записи могло завершиться ошибкой fsync.
+            sync_directory(pending.parent)
             return
         except ValueError as exc:
             raise InstallError("повреждена запись прерванного обновления XGW") from exc
@@ -904,10 +916,14 @@ class Installer:
                 raise InstallError(f"не найден прежний файл при восстановлении XGW: {dest.name}")
             if key != "launcher":
                 _remove_staged_path(stage)
+            if dest.parent.is_dir():
+                sync_directory(dest.parent)
         lib = self.paths.lib_dir
         if lib_mode is not None and stat.S_IMODE(lib.stat().st_mode) != lib_mode:
             lib.chmod(lib_mode)
+            sync_directory(lib)
         pending.unlink()
+        sync_directory(pending.parent)
 
     def _replacing_code(self) -> bool:
         return Path(__file__).resolve().parent != (self.paths.lib_dir / "xgw").resolve()
@@ -920,7 +936,7 @@ class Installer:
         else:
             if before_switch is not None:
                 before_switch()
-            atomic_write_text(self.paths.launcher, launcher, mode=0o755)
+            atomic_write_text(self.paths.launcher, launcher, mode=0o755, strict_sync=True)
         self._step(f"код — {target}, команда — {self.paths.launcher}")
 
     def _replace_code_files(
@@ -939,6 +955,7 @@ class Installer:
                           dest.with_name(dest.name + ".old")))
         pending = self._code_pending()
         old_launcher = self.paths.launcher.with_name(".xgw.install.old")
+        destinations = [dest for _source, _stage, dest, _old in files]
         try:
             for source, stage, dest, old in files:
                 # Вернуть прежнее дерево при прерывании между двумя переименованиями.
@@ -963,30 +980,50 @@ class Installer:
                  "-s", str(staging), "-p", str(target), str(staging)],
                 timeout=120.0,
             )
+            # Записываем содержимое обоих комплектов до паузы и смены имён.
+            for _source, stage, dest, _old in files:
+                _sync_code_asset(stage)
+                _sync_code_asset(dest)
+            _sync_code_asset(self.paths.launcher)
+            self.paths.launcher.parent.mkdir(parents=True, exist_ok=True)
             # Подготовка файлов и удаление резервов прежнего запуска идут до паузы.
             for _source, _stage, _dest, old in files:
                 _remove_staged_path(old)
             _remove_staged_path(old_launcher)
+            directories = set()
+            for dest in (*destinations, self.paths.launcher):
+                for directory in dest.parents:
+                    directories.add(directory)
+                    if directory == self.paths.root:
+                        break
+            for directory in sorted(directories, key=lambda path: (-len(path.parts), path)):
+                sync_directory(directory)
             if before_switch is not None:
                 before_switch()
             saved: dict[str, bool | int] = {
                 key: os.path.lexists(targets[key]) for key in (*sources, "launcher")
             }
             saved["lib_mode"] = stat.S_IMODE(target.parent.stat().st_mode)
-            atomic_write_json(pending, saved, mode=0o600)
+            atomic_write_json(pending, saved, mode=0o600, strict_sync=True)
             try:
                 if saved["launcher"]:
                     os.link(self.paths.launcher, old_launcher, follow_symlinks=False)
+                    sync_directory(old_launcher.parent)
                 for _source, stage, dest, old in files:
                     if os.path.lexists(dest):
                         os.replace(dest, old)
+                        sync_directory(dest.parent)
                     os.replace(stage, dest)
                 target.parent.chmod(0o755)
-                atomic_write_text(self.paths.launcher, launcher, mode=0o755)
-                pending.unlink()
+                for directory in dict.fromkeys(dest.parent for dest in destinations):
+                    sync_directory(directory)
+                atomic_write_text(self.paths.launcher, launcher, mode=0o755, strict_sync=True)
             except OSError:
                 self._recover_code_files()
                 raise
+            pending.unlink()
+            # Сначала закрепляем удаление записи. До этого резерв нужен для отката.
+            sync_directory(pending.parent)
             for old in [old_launcher, *(row[3] for row in files)]:
                 with contextlib.suppress(OSError):
                     _remove_staged_path(old)

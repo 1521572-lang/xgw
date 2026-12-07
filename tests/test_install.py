@@ -12,7 +12,7 @@ import fakexray
 import pytest
 from fakesys import FakeSystem
 
-from xgw import config, managed
+from xgw import config, managed, paths as path_io
 from xgw import install as install_module
 from xgw.generator import builder
 from xgw.gui import bundle as gui_bundle
@@ -854,6 +854,82 @@ def test_retry_recovers_interrupted_code_install_before_new_preparation(
     assert not (paths.lib_dir / "xgw.old").exists()
     assert not (paths.launcher.parent / ".xgw.install.old").exists()
     assert not (paths.opt / "packaging.new").exists()
+
+
+def test_code_asset_sync_failure_stops_before_pausing_daemon(box, monkeypatch):
+    installer = box.installer()
+    installer._code()
+    paths = box.paths
+    before = paths.launcher.read_bytes()
+    synced = os.fsync
+    paused = []
+
+    def fail_staged_write(fd):
+        if os.readlink(f"/proc/self/fd/{fd}").startswith(str(paths.lib_dir / "xgw.new") + "/"):
+            raise OSError("staged code not synced")
+        synced(fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", fail_staged_write)
+        with pytest.raises(OSError, match="staged code not synced"):
+            installer._code(before_switch=lambda: paused.append(True))
+    assert not paused
+    assert not installer._code_pending().exists()
+    assert not (paths.lib_dir / "xgw.new").exists()
+    assert paths.launcher.read_bytes() == before
+
+
+def test_code_requires_durable_journal_before_replacing_files(box, monkeypatch):
+    installer = box.installer()
+    installer._code()
+    paths = box.paths
+    target = paths.lib_dir / "xgw"
+    previous_inode = target.stat().st_ino
+    pending = installer._code_pending()
+    sync = path_io.sync_directory
+
+    def fail_journal_sync(directory):
+        if directory == pending.parent and pending.exists():
+            raise OSError("code journal not synced")
+        sync(directory)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(path_io, "sync_directory", fail_journal_sync)
+        with pytest.raises(OSError, match="code journal not synced"):
+            installer._code()
+    assert target.stat().st_ino == previous_inode
+    assert not target.with_name("xgw.old").exists()
+    assert pending.exists()
+    installer._code()
+    assert not pending.exists()
+    assert not target.with_name("xgw.old").exists()
+
+
+def test_code_keeps_rollback_files_until_journal_removal_is_durable(box, monkeypatch):
+    installer = box.installer()
+    installer._code()
+    paths = box.paths
+    pending = installer._code_pending()
+    old_launcher = paths.launcher.with_name(".xgw.install.old")
+    old_package = paths.lib_dir / "xgw.old"
+    original = paths.launcher.read_bytes()
+    sync = install_module.sync_directory
+
+    def fail_retirement(directory):
+        if directory == pending.parent and old_launcher.exists() and not pending.exists():
+            raise OSError("code journal removal not synced")
+        sync(directory)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(install_module, "sync_directory", fail_retirement)
+        with pytest.raises(OSError, match="code journal removal not synced"):
+            installer._code()
+
+    assert not pending.exists()
+    assert old_launcher.read_bytes() == original
+    assert old_package.is_dir()
+    installer._code()
+    assert not old_launcher.exists() and not old_package.exists()
 
 
 # --- удаление ---------------------------------------------------------------------
