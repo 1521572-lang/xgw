@@ -1,8 +1,10 @@
-# Следующий шаг · P2 · пропуск снимка метрик Xray
+# Следующий шаг · R-17/R-18 · стенд LAN/WAN
 
-Текущий шаг P2 — приёмка `d8b95d2e79687e35d4db50a421f8b1139e73e448`. Flash сравнивает родителя и кандидата при недоступности метрик Xray. Проверяются свежесть отсчёта watchdog и сохранность базы накопительного учёта. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6281f3a33d6d0f82dc9348b029cbd696786c5478/docs/handoff/P2-XRAY-METRICS-GAP-THINKCENTRE-2026-12-07.md)
+Системная приёмка LAN/WAN R-17/R-18 на `62036bec` в отдельной KVM-машине ThinkCentre с Ubuntu 24.04 и systemd. Осталось выполнить фазы `LAN_WAN_STAND` и `CLEANUP`. [ТЗ LAN/WAN](https://github.com/1521572-lang/xgw/blob/bb97c197290c35de3c9efce51bd0a4ff4ffc0bef/docs/handoff/R17-R18-LAN-WAN-THINKCENTRE-2026-12-06.md) · [План](../plans/ROADMAP.md)
 
-Повтор R-17/R-18 на `62036bec` подтвердил три HTTP-контракта. `LAN_WAN_STAND=BLOCKED`, `CLEANUP=NOT_RUN`. После отчёта на ThinkCentre подготовлена отдельная KVM-машина с Ubuntu 24.04 и systemd. Системная фаза и проверка очистки ждут прогона. [Последний отчёт](https://github.com/1521572-lang/xgw/blob/9f934abc183119b3d2d87ced9e67d998ac47d18f/docs/reports/2026-12-07T0645Z_r17-r18-lan-wan.md) · [ТЗ LAN/WAN](https://github.com/1521572-lang/xgw/blob/bb97c197290c35de3c9efce51bd0a4ff4ffc0bef/docs/handoff/R17-R18-LAN-WAN-THINKCENTRE-2026-12-06.md)
+В предыдущем прогоне R-17/R-18 прошли три HTTP-контракта. Системная фаза была заблокирована из-за отсутствия отдельной VM. После отчёта VM подготовлена. [Предыдущий отчёт R‑17/R‑18](https://github.com/1521572-lang/xgw/blob/9f934abc183119b3d2d87ced9e67d998ac47d18f/docs/reports/2026-12-07T0645Z_r17-r18-lan-wan.md)
+
+P2 принят на `d8b95d2e` на синтетических данных. При пропуске метрик watchdog исключает прошлый снимок из текущего опроса, а учёт сохраняет последний корректный отсчёт и добавляет фактический прирост при возврате метрик. Прошли 6 контрактных, 252 регрессионных и 104 теста FreePool и скорости без пропусков. [Отчёт P2](https://github.com/1521572-lang/xgw/blob/5f0c04e04b45bfb41d6ba4b1f18d8c797a77777f/docs/reports/2026-12-07T0730Z_p2-xray-metrics-gap.md)
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
