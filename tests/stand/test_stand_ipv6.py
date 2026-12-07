@@ -39,10 +39,7 @@ pytestmark = [
 
 def _stand(tmp_path: Path, **config) -> Stand:
     stand = Stand(tmp_path, Path(XRAY_BIN), mode="netns", ipv6=True)
-    stand.start()
-    stand.up(capture=True, **config)
-    enabled = stand.xgw("enable")
-    assert enabled.returncode == 0, enabled.stderr
+    stand.start_gateway(**config)
     return stand
 
 

@@ -39,7 +39,8 @@ from pins import spki_pin  # noqa: E402
 from ports import free_port  # noqa: E402
 
 from xgw.apply.singbox import PidfileSingboxService  # noqa: E402
-from xgw.xraycore.api import parse_balancer_info  # noqa: E402
+from xgw.paths import Paths  # noqa: E402
+from xgw.xraycore.api import listen_path_error, parse_balancer_info  # noqa: E402
 from xgw.xraycore.service import PidfileXrayService  # noqa: E402
 
 UUID = "11111111-2222-3333-4455-666666666661"
@@ -646,6 +647,20 @@ wan_check = "{self.inet_ip}:{self.origin_port}"
         return self.servers[tag.split("-")[1]]
 
     # --- готовые сценарии ------------------------------------------------------
+
+    def start_gateway(self, **config) -> None:
+        """Поднимает стенд с перехватом и освобождает его при ошибке подготовки."""
+        socket_path = Paths(self.root.absolute()).xray_api_socket
+        if error := listen_path_error(str(socket_path)):
+            raise RuntimeError(error)
+        try:
+            self.start()
+            self.up(capture=True, **config)
+            enabled = self.xgw("enable")
+            assert enabled.returncode == 0, enabled.stderr
+        except BaseException:
+            self.stop()
+            raise
 
     def members(self) -> dict[str, dict]:
         return {member["tag"]: member for member in self.xgw_json("servers")["members"]}

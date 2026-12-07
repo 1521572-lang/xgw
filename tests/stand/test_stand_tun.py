@@ -41,12 +41,9 @@ pytestmark = [
 
 def _stand(tmp_path: Path, **config) -> Stand:
     stand = Stand(tmp_path, Path(XRAY_BIN), mode="netns", ipv6=config.get("ipv6") == "proxy")
-    stand.start()
     # Контейнеры Docker — в test_stand_docker.py: здесь таблица TUN только у самой машины.
     config.setdefault("containers", False)
-    stand.up(capture=True, method="tun", **config)
-    enabled = stand.xgw("enable")
-    assert enabled.returncode == 0, enabled.stderr
+    stand.start_gateway(method="tun", **config)
     return stand
 
 

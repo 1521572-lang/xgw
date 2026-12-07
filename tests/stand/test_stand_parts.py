@@ -15,12 +15,41 @@ from types import SimpleNamespace
 
 import pytest
 from origin import dns_answer
-from stand import free_port
+from stand import Stand, free_port
 
 from xgw.fetch import _dns_query, _parse_a_answers, plain_dns
 
 HERE = Path(__file__).resolve().parent
 PAYLOAD = bytes(range(256)) * 256  # 64 КиБ, не похоже на HTTP
+
+
+def test_gateway_rejects_long_api_socket_path_before_start(monkeypatch, tmp_path):
+    stand = Stand(tmp_path, Path("xray"), mode="netns")
+    stand.root = tmp_path / ("long" * 30)
+    monkeypatch.setattr(stand, "start", lambda: pytest.fail("stand allocated resources"))
+    with pytest.raises(RuntimeError, match="Путь сокета API Xray слишком длинный"):
+        stand.start_gateway(ipv6="proxy")
+
+
+@pytest.mark.parametrize("phase", ["start", "up", "enable"])
+def test_gateway_stops_after_setup_failure(monkeypatch, tmp_path, phase):
+    stand = Stand(tmp_path, Path("xray"), mode="netns")
+    stand.root = Path("/tmp/xgw")
+    calls = []
+
+    def step(name):
+        calls.append(name)
+        if name == phase:
+            raise RuntimeError(f"failed in {name}")
+
+    monkeypatch.setattr(stand, "start", lambda: step("start"))
+    monkeypatch.setattr(stand, "up", lambda **config: step("up"))
+    monkeypatch.setattr(stand, "xgw", lambda command: step(command))
+    monkeypatch.setattr(stand, "stop", lambda: calls.append("stop"))
+    with pytest.raises(RuntimeError, match=f"failed in {phase}"):
+        stand.start_gateway(ipv6="proxy")
+    stages = ("start", "up", "enable")
+    assert calls == [*stages[:stages.index(phase) + 1], "stop"]
 
 
 def _spawn(script: str, *args: str) -> subprocess.Popen:
