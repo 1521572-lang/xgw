@@ -96,7 +96,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 7 декабря.** Проверить реальные записи лимитов QUIC M4a на `0041a0c1` в отдельной VM ThinkCentre. В ТЗ входят первый запуск и перезапуск юнита XGW, применение после перезагрузки гостя, откат через `net down` и очистка. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/e90ed88b9d6d159f2d82abbaed8d8d5461865dac/docs/handoff/M4A-QUIC-VM-KERNEL-THINKCENTRE-2026-12-07.md)
+**Следующий шаг на 7 декабря.** Сравнить fq_codel и CAKE на синтетическом WAN в отдельной VM ThinkCentre. На `ca501461` подготовлен стенд с измеряемым ограничением и тремя чередующимися парами. Замер на реальном WAN остаётся открытым. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6f0720012b191fdbdfa30cbf94727a86d553016f/docs/handoff/M4A-CAKE-WAN-BENCH-THINKCENTRE-2026-12-07.md)
+
+M4a по реальным записям ядра принят на `0041a0c1`. Прошли четыре контракта, запуск, перезапуск, перезагрузка и очистка. Лимиты 4 и 16 МиБ стали 8 и 16 МиБ, `net down` вернул исходную пару стенда. [Отчёт VM M4a](../reports/2026-12-07T1155Z_wave-m4a-quic-vm-kernel.md)
 
 Сквозной M4b принят на `613da517`. Прошли девять локальных контрактов, сценарий VM и очистка. TLS-резолвер обновил кэш, свежий IP сохранился после перезапуска, холодный префикс обошёлся без подставленного IP, а диагностика показала `DNS_BLOCKED` при доступном WAN. [Отчёт M4b](../reports/2026-12-07T1127Z_wave-m4b-vpn-dns-vm.md)
 
@@ -108,7 +110,7 @@ R-17/R-18 принят в системном и сетевом стендах. �
 
 P2 принят на `d8b95d2e` на синтетических данных. При пропуске метрик watchdog исключает прошлый снимок из текущего опроса, а учёт сохраняет последний корректный отсчёт и добавляет фактический прирост при возврате метрик. Прошли 6 контрактных, 252 регрессионных и 104 теста FreePool и скорости без пропусков. [Отчёт P2](../reports/2026-12-07T0730Z_p2-xray-metrics-gap.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/m4a-quic-vm-kernel-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/m4a-quic-vm-kernel-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/m4a-cake-wan-bench-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/m4a-cake-wan-bench-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 
