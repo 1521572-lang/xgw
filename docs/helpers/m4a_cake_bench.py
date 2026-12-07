@@ -35,7 +35,7 @@ def qdisc(namespace: str, device: str) -> list[dict]:
     return json.loads(in_netns(namespace, "tc", "-j", "qdisc", "show", "dev", device).stdout)
 
 
-def setup(cleanup: ExitStack, namespaces: tuple[str, str, str]) -> None:
+def setup(cleanup: ExitStack, namespaces: tuple[str, str, str], *, with_bottleneck=True) -> None:
     client, router, server = namespaces
     for namespace in namespaces:
         command("ip", "netns", "add", namespace)
@@ -58,8 +58,9 @@ def setup(cleanup: ExitStack, namespaces: tuple[str, str, str]) -> None:
     command("ip", "-n", client, "route", "add", f"{SERVER_IP}/32", "via", "192.0.2.1")
     command("ip", "-n", server, "route", "add", f"{CLIENT_IP}/32", "via", "198.51.100.1")
     in_netns(router, "sysctl", "-qw", "net.ipv4.ip_forward=1")
-    in_netns(router, "tc", "qdisc", "replace", "dev", "toserver",
-             "root", "handle", "1:", "htb", "default", "10")
+    if with_bottleneck:
+        in_netns(router, "tc", "qdisc", "replace", "dev", "toserver",
+                 "root", "handle", "1:", "htb", "default", "10")
 
 
 def set_bottleneck(router: str, mbps: int) -> None:
