@@ -96,7 +96,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 7 декабря.** Сравнить fq_codel и CAKE на синтетическом WAN в отдельной VM ThinkCentre. На `ca501461` подготовлен стенд с измеряемым ограничением и тремя чередующимися парами. Замер на реальном WAN остаётся открытым. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6f0720012b191fdbdfa30cbf94727a86d553016f/docs/handoff/M4A-CAKE-WAN-BENCH-THINKCENTRE-2026-12-07.md)
+**Следующий шаг на 7 декабря.** Повторить сравнение fq_codel и CAKE на синтетическом WAN в отдельной VM ThinkCentre. На `0f3e652d` три калибровки выбирают стабильный профиль 40, 20 или 10 Мбит/с до начала парных замеров. Замер на реальном WAN остаётся открытым. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/2ae1f7ad5d2d6efae00d5c8462f7008b3ee95855/docs/handoff/M4A-CAKE-ADAPTIVE-WAN-THINKCENTRE-2026-12-07.md)
+
+На `ca501461` калибровка при HTB 40 Мбит/с дала 23,6–26,4 Мбит/с. CAKE, HTB и fq_codel доступны в ядре VM, очистка прошла. Парный замер остановлен на калибровке. [Отчёт CAKE](../reports/2026-12-07T1228Z_wave-m4a-cake-wan-bench.md)
 
 M4a по реальным записям ядра принят на `0041a0c1`. Прошли четыре контракта, запуск, перезапуск, перезагрузка и очистка. Лимиты 4 и 16 МиБ стали 8 и 16 МиБ, `net down` вернул исходную пару стенда. [Отчёт VM M4a](../reports/2026-12-07T1155Z_wave-m4a-quic-vm-kernel.md)
 
@@ -110,7 +112,7 @@ R-17/R-18 принят в системном и сетевом стендах. �
 
 P2 принят на `d8b95d2e` на синтетических данных. При пропуске метрик watchdog исключает прошлый снимок из текущего опроса, а учёт сохраняет последний корректный отсчёт и добавляет фактический прирост при возврате метрик. Прошли 6 контрактных, 252 регрессионных и 104 теста FreePool и скорости без пропусков. [Отчёт P2](../reports/2026-12-07T0730Z_p2-xray-metrics-gap.md)
 
-[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/m4a-cake-wan-bench-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/m4a-cake-wan-bench-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
+[Полная дорожная карта](https://github.com/1521572-lang/xgw/blob/codex/m4a-cake-adaptive-wan-20261207/docs/plans/ROADMAP.md#точка-продолжения--аудит-5-декабря-2026-года) · [Реестр](https://github.com/1521572-lang/xgw/blob/codex/m4a-cake-adaptive-wan-20261207/docs/plans/STATUS-INDEX.md#аудит-5-декабря-2026-года) · [Очередь ThinkCentre](../handoff/NEXT_STEP.md)
 
 ## Продолжение после приёмки 5 декабря
 

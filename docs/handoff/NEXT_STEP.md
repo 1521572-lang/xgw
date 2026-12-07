@@ -1,6 +1,8 @@
-# Следующий шаг · M4a · замер CAKE
+# Следующий шаг · M4a · повтор замера CAKE
 
-Сравнить fq_codel и CAKE на синтетическом WAN в отдельной VM ThinkCentre. На `ca501461` подготовлен стенд с измеряемым ограничением и тремя чередующимися парами. Замер на реальном WAN остаётся открытым. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6f0720012b191fdbdfa30cbf94727a86d553016f/docs/handoff/M4A-CAKE-WAN-BENCH-THINKCENTRE-2026-12-07.md) · [План](../plans/ROADMAP.md)
+Повторить сравнение fq_codel и CAKE на синтетическом WAN в отдельной VM ThinkCentre. На `0f3e652d` три калибровки выбирают стабильный профиль 40, 20 или 10 Мбит/с до начала парных замеров. Замер на реальном WAN остаётся открытым. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/2ae1f7ad5d2d6efae00d5c8462f7008b3ee95855/docs/handoff/M4A-CAKE-ADAPTIVE-WAN-THINKCENTRE-2026-12-07.md) · [План](../plans/ROADMAP.md)
+
+На `ca501461` калибровка при HTB 40 Мбит/с дала 23,6–26,4 Мбит/с. CAKE, HTB и fq_codel доступны в ядре VM, очистка прошла. Парный замер остановлен на калибровке. [Отчёт CAKE](../reports/2026-12-07T1228Z_wave-m4a-cake-wan-bench.md)
 
 M4a по реальным записям ядра принят на `0041a0c1`. Прошли четыре контракта, запуск, перезапуск, перезагрузка и очистка. Лимиты 4 и 16 МиБ стали 8 и 16 МиБ, `net down` вернул исходную пару стенда. [Отчёт VM M4a](../reports/2026-12-07T1155Z_wave-m4a-quic-vm-kernel.md)
 
