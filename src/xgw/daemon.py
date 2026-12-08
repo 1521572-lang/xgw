@@ -1757,14 +1757,15 @@ class Daemon:
             self._restore_tun()
         self._marks = (now, self.wall())
         self._observe_pool_policy()
-        asked = self._requests.take("refresh", "scan")
-        refresh_asked, scan_asked = "refresh" in asked, "scan" in asked
         applied = engine.read_json(self.paths.xray_config_file)
         if self.cfg.zapret2.mode == "standalone" or zapret2.standalone(applied):
             from .watch import standalone
 
             return standalone.tick(self, applied, now)
         self._standalone_exiting = False
+        # Заявки, принятые перед сменой режима, остаются в очереди до такта с VPN.
+        asked = self._requests.take("refresh", "scan")
+        refresh_asked, scan_asked = "refresh" in asked, "scan" in asked
         if applied is None:
             # Блокировку ставим до ожидания сети даже на первом шаге и при повреждении
             # конфига. Состояние процесса Xray по одному файлу определить нельзя.

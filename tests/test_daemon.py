@@ -1526,6 +1526,34 @@ def test_scan_request_checks_the_spares_now(daemon):
     assert sorted(daemon.scanned) == sorted(daemon.tags("spare")) and not daemon.scan_pending
 
 
+@pytest.mark.parametrize("action", ["refresh", "scan"])
+def test_queued_server_request_waits_for_the_vpn_path(daemon, monkeypatch, action):
+    _started(daemon)
+    daemon.tick()
+    config_file = daemon.paths.xray_config_file
+    vpn_config = config_file.read_bytes()
+    monkeypatch.setattr(standalone, "tick", lambda *_args: State.DEGRADED)
+    getattr(daemon, f"request_{action}")()
+
+    daemon.cfg.zapret2.mode = "standalone"
+    assert daemon.tick() is State.DEGRADED
+    assert getattr(daemon, f"{action}_pending")
+
+    daemon.cfg.zapret2.mode = "off"
+    atomic_write_json(config_file, {"outbounds": [{"tag": zapret2.DIRECT}]})
+    assert daemon.tick() is State.DEGRADED
+    assert getattr(daemon, f"{action}_pending")
+    assert daemon.collected == [] and daemon.scanned == []
+
+    config_file.write_bytes(vpn_config)
+    daemon.tick()
+    assert not getattr(daemon, f"{action}_pending")
+    if action == "refresh":
+        assert daemon.collected == [True]
+    else:
+        assert sorted(daemon.scanned) == sorted(daemon.tags("spare"))
+
+
 def test_pause_between_ticks_ends_on_a_request_a_change_or_a_stop(daemon):
     stop = threading.Event()
     started = time.monotonic()

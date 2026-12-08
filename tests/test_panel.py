@@ -12,7 +12,7 @@ import links
 import pytest
 from fakenet import FakeKernel
 
-from xgw import actions, config, engine, managed
+from xgw import actions, config, engine, managed, zapret2
 from xgw.net import dnsmasq
 from xgw.net.capture import Capture
 from xgw.net.cmd import CommandError
@@ -1120,6 +1120,29 @@ def test_refresh_and_scan_are_passed_to_the_daemon(rig, user):
     }
     rig.panel.configure(rig.panel.cfg, None)  # демон ещё не создан
     assert not user.act("refresh", {})["ok"]
+
+
+def test_refresh_and_scan_are_refused_until_the_vpn_config_returns(rig, user):
+    cfg = rig.panel.cfg
+    config_file = rig.paths.xray_config_file
+    vpn_config = config_file.read_bytes()
+
+    def assert_refused():
+        for action in ("refresh", "scan"):
+            result = user.act(action, {})
+            assert not result["ok"] and "после возврата VPN" in result["text"]
+        assert rig.daemon.asked == []
+
+    cfg.zapret2.mode = "standalone"
+    assert_refused()
+
+    cfg.zapret2.mode = "off"
+    atomic_write_json(config_file, {"outbounds": [{"tag": zapret2.DIRECT}]})
+    assert_refused()
+
+    config_file.write_bytes(vpn_config)
+    assert user.act("refresh", {})["ok"] and user.act("scan", {})["ok"]
+    assert rig.daemon.asked == ["refresh", "scan"]
 
 
 def test_free_pool_card_switches_observation(rig, user):

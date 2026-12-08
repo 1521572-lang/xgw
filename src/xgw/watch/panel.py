@@ -59,6 +59,7 @@ from .. import (
     qr,
     tray,
     usage,
+    zapret2,
 )
 from .. import pin as pinning
 from .. import tailscale as ts
@@ -818,8 +819,6 @@ class Panel:
         return masked
 
     def _probe_budget(self, cfg, now=None):
-        from .. import zapret2
-
         rows = self._db("SELECT (SELECT value FROM meta WHERE key = ?) AS value",
                         (zapret2.BUDGET,))
         return (zapret2.read_probe_budget(rows[0]["value"], cfg.zapret2.daily_probe_mb,
@@ -2055,23 +2054,27 @@ class Panel:
         if name == "netcheck":
             return self._netcheck_start()
         if name in ("refresh", "scan", "speed"):
-            if self.daemon is None:
+            daemon = self.daemon
+            if daemon is None:
                 return actions.Outcome(1, "демон XGW ещё не готов — повторите через минуту")
             if name == "speed":
                 if not (cfg.speed.unlimited_hours or cfg.speed.limited_hours):
                     return actions.Outcome(
                         2, "замер скорости выключен: speed.unlimited_hours и limited_hours = 0"
                     )
-                self.daemon.request_speed()
+                daemon.request_speed()
                 return actions.Outcome(
                     0, "Замеряю скорость всех живых серверов — в работе и запасных…"
                 )
+            if (cfg.zapret2.mode == "standalone"
+                    or zapret2.standalone(engine.read_json(paths.xray_config_file))):
+                return actions.Outcome(2, "обновление и проверка серверов доступны после возврата VPN")
             if name == "refresh":
                 if not engine.has_sources(cfg):
                     return actions.Outcome(2, "обновлять нечего: подписок нет")
-                self.daemon.request_refresh()
+                daemon.request_refresh()
                 return actions.Outcome(0, "Обновляю подписки…")
-            self.daemon.request_scan()
+            daemon.request_scan()
             return actions.Outcome(0, "Проверяю запасные серверы…")
         return actions.Outcome(2, "нет такого действия")
 
