@@ -80,13 +80,17 @@
   let poolLoading = false;
   // Расход трафика (/api/traffic, usage.py) — тоже отдельно: раз в минуту и при смене периода.
   const USAGE_KEY = "xgw-usage-days";
+  const USAGE_REFRESH_MS = 60000;
+  const USAGE_RETRY_MS = 10000;
+  const USAGE_TIMEOUT_MS = 10000;
   let usageDays = "1";
   try {
     const saved = localStorage.getItem(USAGE_KEY);
     if (["1", "7", "30"].includes(saved)) usageDays = saved;
   } catch (error) { /* хранилище браузера недоступно — «Сегодня» */ }
   let usage = null;
-  let usageAt = 0;
+  let usageAt = null;
+  let usageError = "";
   let usageLoading = false;
 
   // --- мелочи ---------------------------------------------------------------
@@ -323,7 +327,7 @@
     draw("netcheck", [s.netcheck, Math.floor(s.now / 60)], () => renderNetcheck(s));
     wantPool(s);
     draw("pool", [s.free_pool, poolAt, tab, Math.floor(s.now / 60)], () => renderPool(s));
-    wantUsage(s);
+    wantUsage();
     setBusy($("netcheck-run"), Boolean((s.netcheck || {}).running));
     draw("notes", [s.nodes, s.budget, s.probe_target, s.subscriptions.map((sub) => sub.name), s.probe_hosts, s.resolvers, s.tailscale_via_vpn, Math.floor(s.now / 60)], () => renderNotes(s));
     setBusy($("refresh"), s.busy.refresh);
@@ -2018,28 +2022,50 @@
 
   // --- расход трафика (usage.py) ----------------------------------------------
 
-  function wantUsage(s) {
-    if (usageLoading || (usage && String(usage.days) === usageDays && s.now - usageAt < 60)) return;
-    loadUsage(s.now);
+  function wantUsage(force = false) {
+    if (gone || document.hidden || usageLoading) return;
+    const interval = usageError ? USAGE_RETRY_MS : USAGE_REFRESH_MS;
+    if (!force && usageAt !== null && performance.now() - usageAt < interval) return;
+    if (usageAt === null) renderUsage();
+    loadUsage(usageDays);
   }
 
-  async function loadUsage(at) {
+  async function loadUsage(days) {
     usageLoading = true;
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), USAGE_TIMEOUT_MS);
+    let data;
+    let error = "";
     try {
-      const response = await fetch(`/api/traffic?days=${usageDays}`, { cache: "no-store", credentials: "same-origin" });
+      const response = await fetch(`/api/traffic?days=${days}`, {
+        cache: "no-store", credentials: "same-origin", signal: request.signal,
+      });
       if (response.status === 401) {
-        location.reload();
+        if (!gone) location.reload();
         return;
       }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      usage = await response.json();
-      usageAt = at;
-    } catch (error) {
-      return; // не вышло — снова при следующем опросе состояния
+      data = await response.json();
+      if (typeof data?.error === "string" && data.error) {
+        error = data.error;
+      } else if (data?.days !== Number(days) || typeof data.since !== "string") {
+        error = "панель вернула неполный отчёт";
+      }
+    } catch {
+      error = "не удалось получить отчёт";
     } finally {
+      clearTimeout(timeout);
       usageLoading = false;
     }
-    if (!gone) renderUsage();
+    if (gone) return;
+    if (days !== usageDays) {
+      wantUsage();
+      return;
+    }
+    usageAt = performance.now();
+    usageError = error;
+    if (!error) usage = data;
+    renderUsage();
   }
 
   // Байты по-русски, как в `xgw traffic`: 850 КБ, 12,4 МБ, 3,1 ГБ.
@@ -2066,13 +2092,15 @@
     for (const node of document.querySelectorAll(".usage-period")) {
       node.setAttribute("aria-pressed", String(node.dataset.days === usageDays));
     }
-    if (!usage) return;
-    if (usage.error) {
-      $("usage-text").textContent = `Не получилось: ${usage.error}.`;
+    if (!usage) {
+      $("usage-text").textContent = usageError ? `Не получилось: ${usageError}.` : "Загружаю отчёт…";
+      $("usage-devices").replaceChildren();
+      $("usage-subs").replaceChildren();
       return;
     }
     const period = usage.days === 1 ? "Сегодня" : `За ${usage.days} дней, с ${usage.since.split("-").reverse().join(".")}`;
-    $("usage-text").textContent = `${period}: ↓ получено, ↑ отправлено. Устройства — по счётчикам шлюза: всё, что устройство получило и отправило, через VPN и напрямую. Подписки — трафик через их серверы; «учтено подпиской» — с множителями серверов (x10 — вдесятеро), как считает провайдер.`;
+    const failed = usageError ? ` Последние полученные данные. Не получилось: ${usageError}.` : "";
+    $("usage-text").textContent = `${period}: ↓ получено, ↑ отправлено. Устройства — по счётчикам шлюза: всё, что устройство получило и отправило, через VPN и напрямую. Подписки — трафик через их серверы; «учтено подпиской» — с множителями серверов (x10 — вдесятеро), как считает провайдер.${failed}`;
     const devices = usage.devices || [];
     const deviceMax = Math.max(0, ...devices.map((item) => item.up + item.down));
     fill($("usage-devices"), devices.map((item) => usageRow(item.name || "Без имени", item.ip, item, deviceMax)),
@@ -2211,12 +2239,17 @@
   $("pool-refresh").addEventListener("click", () => act("freepool/refresh", {}, $("pool-refresh")));
   for (const node of document.querySelectorAll(".usage-period")) {
     node.addEventListener("click", () => {
-      usageDays = node.dataset.days;
+      if (usageDays !== node.dataset.days) {
+        usageDays = node.dataset.days;
+        usage = null;
+        usageAt = null;
+        usageError = "";
+        renderUsage();
+      }
       try {
         localStorage.setItem(USAGE_KEY, usageDays);
       } catch (error) { /* не запомнилось — в следующий раз «Сегодня» */ }
-      renderUsage();
-      if (state) loadUsage(state.now);
+      if (state) wantUsage(true);
     });
   }
   $("tab-subs").addEventListener("click", () => showTab("subs"));

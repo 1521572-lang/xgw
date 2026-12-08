@@ -21,6 +21,7 @@ from . import client, listing
 from .widgets import label, set_text
 
 REFRESH_SECONDS = 60
+RETRY_SECONDS = 10
 PERIODS = {1: "Сегодня", 7: "7 дней", 30: "30 дней"}
 
 
@@ -92,7 +93,8 @@ class TrafficPage(QWidget):
             self.session = api.session
             self._clear()
         reachable = self.main.link in (client.LINK_OK, client.LINK_STALE)
-        due = self.last_attempt is None or time.monotonic() - self.last_attempt >= REFRESH_SECONDS
+        interval = RETRY_SECONDS if self.error else REFRESH_SECONDS
+        due = self.last_attempt is None or time.monotonic() - self.last_attempt >= interval
         if (self.session is not None and reachable and due and self.isVisible() and api.visible
                 and api.fetch("traffic", f"/api/traffic?days={self.days}",
                               lambda data, error, days=self.days: self._loaded(days, data, error))):

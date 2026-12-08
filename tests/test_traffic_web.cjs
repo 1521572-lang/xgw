@@ -1,0 +1,166 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "../src/xgw/ui/app.js"), "utf8");
+const startup = "  showTab(tab);\n  load().then(schedule);";
+
+class Element {
+  dataset = {};
+  style = {};
+  attrs = {};
+  children = [];
+  events = {};
+  textContent = "";
+
+  addEventListener(event, callback) { this.events[event] = callback; }
+  setAttribute(key, value) { this.attrs[key] = value; }
+  append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children = children; }
+  text() { return [this.textContent, ...this.children.map(child => child.text())].join(" "); }
+}
+
+function page(storage = new Map()) {
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, new Element());
+    return elements.get(id);
+  };
+  const periods = ["1", "7", "30"];
+  for (const days of periods) element(days).dataset.days = days;
+  element("tab-subs").parentElement = new Element();
+  const document = {
+    getElementById: element,
+    querySelectorAll: selector => selector === ".usage-period" ? periods.map(element) : [],
+    addEventListener() {},
+    createElement: () => new Element(),
+  };
+  let now = 0;
+  let reloads = 0;
+  const requests = [];
+  const timers = new Map();
+  const context = {
+    AbortController, Node: Element, document, navigator: {},
+    window: {addEventListener() {}},
+    performance: {now: () => now},
+    location: {reload: () => reloads++},
+    localStorage: {
+      getItem: key => storage.get(key),
+      setItem: (key, value) => storage.set(key, value),
+    },
+    setTimeout(callback, delay) {
+      const handle = Symbol();
+      timers.set(handle, {callback, at: now + delay});
+      return handle;
+    },
+    clearTimeout: handle => timers.delete(handle),
+    fetch: (url, options) => new Promise((resolve, reject) => {
+      assert.equal(options.method ?? "GET", "GET");
+      assert.equal(options.credentials, "same-origin");
+      options.signal.addEventListener("abort", () => reject(new Error("aborted")), {once: true});
+      requests.push({url, respond(status, body) {
+        resolve({status, ok: status === 200, json: async () => body});
+      }});
+    }),
+  };
+  assert.ok(source.includes(startup));
+  vm.runInNewContext(source.replace(startup, "  state = {}; globalThis.poll = wantUsage;"), context);
+  return {
+    requests, element, poll: context.poll, reloads: () => reloads,
+    select: days => element(days).events.click(),
+    advance(milliseconds) {
+      now += milliseconds;
+      for (const [handle, timer] of timers) {
+        if (timer.at > now) continue;
+        timers.delete(handle);
+        timer.callback();
+      }
+    },
+  };
+}
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const report = (days, down = 9000) => ({
+  days, since: "2026-12-01", devices: [], subscriptions: [],
+  wan: {up: 3000, down}, gateway: {up: 3000, down},
+});
+
+test("rapid selection queues only the latest period and ignores the older report", async () => {
+  const browser = page();
+  browser.poll();
+  browser.select("7");
+  browser.select("30");
+  browser.poll();
+  assert.deepEqual(browser.requests.map(request => request.url), ["/api/traffic?days=1"]);
+  assert.equal(browser.element("30").attrs["aria-pressed"], "true");
+  browser.requests[0].respond(200, report(1, 2000));
+  await settle();
+  assert.equal(browser.element("usage-subs").children.length, 0);
+  assert.deepEqual(browser.requests.map(request => request.url), [
+    "/api/traffic?days=1", "/api/traffic?days=30",
+  ]);
+  browser.requests[1].respond(200, report(30));
+  await settle();
+  assert.match(browser.element("usage-text").textContent, /^За 30 дней/);
+  assert.match(browser.element("usage-subs").text(), /Всего через провайдера \(WAN\).*↓ 9 КБ · ↑ 3 КБ/);
+  browser.select("7");
+  assert.equal(browser.element("usage-subs").children.length, 0);
+  browser.requests[2].respond(200, report(30));
+  await settle();
+  assert.match(browser.element("usage-text").textContent, /неполный отчёт/);
+  assert.equal(browser.element("usage-subs").children.length, 0);
+});
+
+test("an HTTP 200 error preserves the same period and retries on a shorter interval", async () => {
+  const storage = new Map([["xgw-usage-days", "7"]]);
+  const browser = page(storage);
+  browser.poll();
+  browser.requests[0].respond(200, report(7));
+  await settle();
+  browser.advance(59999);
+  browser.poll();
+  assert.equal(browser.requests.length, 1);
+  browser.advance(1);
+  browser.poll();
+  browser.requests[1].respond(200, {days: 7, error: "учёт трафика не прочитан"});
+  await settle();
+  assert.match(browser.element("usage-text").textContent, /^За 7 дней.*Последние полученные данные/);
+  assert.match(browser.element("usage-subs").text(), /↓ 9 КБ · ↑ 3 КБ/);
+  browser.advance(9999);
+  browser.poll();
+  assert.equal(browser.requests.length, 2);
+  browser.advance(1);
+  browser.poll();
+  browser.requests[2].respond(200, report(7, 12000));
+  await settle();
+  assert.doesNotMatch(browser.element("usage-text").textContent, /Не получилось/);
+  assert.match(browser.element("usage-subs").text(), /↓ 12 КБ · ↑ 3 КБ/);
+  assert.ok(browser.requests.every(request => request.url === "/api/traffic?days=7"));
+
+  browser.select("30");
+  browser.requests[3].respond(401);
+  await settle();
+  assert.equal(browser.reloads(), 1);
+  const reopened = page(storage);
+  reopened.poll();
+  assert.equal(reopened.element("30").attrs["aria-pressed"], "true");
+  assert.equal(reopened.requests[0].url, "/api/traffic?days=30");
+});
+
+test("timeout releases the outstanding request so the chosen period can load", async () => {
+  const browser = page();
+  browser.poll();
+  browser.select("7");
+  browser.advance(10000);
+  await settle();
+  assert.deepEqual(browser.requests.map(request => request.url), [
+    "/api/traffic?days=1", "/api/traffic?days=7",
+  ]);
+  browser.requests[1].respond(200, report(7));
+  await settle();
+  assert.match(browser.element("usage-text").textContent, /^За 7 дней/);
+});

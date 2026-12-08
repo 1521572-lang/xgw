@@ -9,6 +9,7 @@ import socket
 import sys
 import threading
 import time
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,9 +20,11 @@ QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
 
 import panel_demo  # noqa: E402
 
+from xgw import usage  # noqa: E402
 from xgw.gui import app as gui_app  # noqa: E402
 from xgw.gui import client as clienting  # noqa: E402
 from xgw.gui import login, model, theme, window  # noqa: E402
+from xgw.store import Store  # noqa: E402
 from xgw.watch import panel as paneling  # noqa: E402
 
 COOKIE = hmac.new(panel_demo.TOKEN.encode(), b"xgw-panel", hashlib.sha256).hexdigest()
@@ -659,6 +662,56 @@ def test_traffic_discards_a_late_reply_after_period_changes(qapp, demo, tmp_path
     finally:
         first.set()
         second.set()
+        win.close()
+
+
+def test_traffic_retries_the_selected_period_after_a_panel_error(qapp, demo, tmp_path, monkeypatch):
+    day = usage.today()
+    with closing(Store(demo.paths.db_file)) as writer:
+        writer.add_usage(day, [(usage.WAN, usage.WAN, 3000, 9000, 0)])
+    fail = threading.Event()
+    original = demo.traffic
+
+    def traffic(days):
+        if fail.is_set():
+            return {"days": int(days), "error": "учёт трафика не прочитан"}
+        return original(days)
+
+    monkeypatch.setattr(demo, "traffic", traffic)
+    client = _client(demo.port)
+    win = _window(client, tmp_path)
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        page = win.traffic
+        page.periods.button(7).click()
+        win.nav.setCurrentRow(4)
+        wait(qapp, lambda: page.report is not None)
+        previous = page.report
+        assert previous.period.startswith("За 7 дней")
+        row = page.exits.child(1)
+        assert (row.text(0), row.text(1), row.text(2)) == (
+            "Всего через провайдера (WAN)", "9 КБ", "3 КБ")
+
+        fail.set()
+        page.last_attempt -= 61
+        page.refresh()
+        wait(qapp, lambda: bool(page.error))
+        assert page.report is previous and not page.table.isHidden()
+        assert "последние полученные данные" in page.note.text()
+
+        demo.stop()
+        with closing(Store(demo.paths.db_file)) as writer:
+            writer.add_usage(day, [(usage.WAN, usage.WAN, 0, 3000, 0)])
+        fail.clear()
+        demo.start()
+        page.last_attempt -= 11
+        page.refresh()
+        wait(qapp, lambda: not page.error and page.report is not previous)
+        assert page.periods.checkedId() == 7 and page.report.period.startswith("За 7 дней")
+        assert (page.exits.child(1).text(1), page.exits.child(1).text(2)) == ("12 КБ", "3 КБ")
+    finally:
         win.close()
 
 
