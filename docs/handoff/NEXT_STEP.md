@@ -1,9 +1,11 @@
 Warning: truncated output (original token count: 88722)
 Total output lines: 947
 
-# Следующий шаг · P2 · ошибки декодирования снимка
+# Следующий шаг · P2 · повтор проверки декодирования снимка
 
-Проверить ошибки декодирования снимка на `5b4c9c1e`. Сверить штатные ответы CLI, панели и LAN-страницы при превышении пределов JSON и запись признака watchdog. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/372ea65f247dc156a2df11f6882de756f25b7b02/docs/handoff/P2-STATUS-JSON-DECODER-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+Повторить проверку декодирования снимка на `facaca67`. Сверить отказ самого декодера, штатные ответы CLI, панели и LAN-страницы и запись признака watchdog. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6f086c8f4c22c131e89598afeb98a09e4360062f/docs/handoff/P2-STATUS-JSON-DECODER-R2-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+
+Первый кандидат `5b4c9c1e` требует повтора. Отдельная проба подтвердила обработку отказов JSON и запись признака watchdog. `STATUS` и `LAN` дали по одному падению: CPython 3.12.3 разбирал JSON выбранной вложенности. Остальные фазы прошли. [Первый отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6949a865865901b4dcf7180cc3479d3bb69b6a71/docs/reports/2026-12-08T2146Z_p2-status-json-decoder.md)
 
 Чтение событий в снимке принято на `a8cb20f2`. Все восемь фаз прошли с первого прогона без пропусков, 340 тестов по строкам фаз. Подтверждены сохранение порядка исправных записей, отображение старых событий без времени и чтение событий панели из SQLite. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d09ce9f1430adfa34e907400f201b578001515ee/docs/reports/2026-12-08T2109Z_p2-status-events.md)
 
