@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 8 декабря.** Проверить список FreePool в Web и Qt на `e470fb5d`. При смене режима или региона старые строки должны исчезать, а задержанный ответ должен уступить новому запросу. Сверить старую сводку без `computed_at` и прежний HTTP-контракт. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/91bccb1219edcf299616b1818453c3c27e62f508/docs/handoff/P2-POOL-LIST-SELECTION-THINKCENTRE-2026-12-08.md)
+**Следующий шаг на 8 декабря.** Проверить дневник FreePool на `d3f9c83e`. Сверить текст и JSON на одной базе, согласованность при параллельной записи, чтение старой базы и результат до первой записи. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/3f5aaf4b342f3cc272bcbf3d7db9683401e28035/docs/handoff/P2-POOL-DIARY-READONLY-THINKCENTRE-2026-12-08.md)
+
+Список серверов FreePool принят в VM на `e470fb5d`. Прошли 18 проверок Web, 27 Qt и 94 HTTP без пропусков. Подтверждены смена режима и региона, отбрасывание позднего ответа, повтор после таймаута, старая сводка и сохранение ввода поиска в Qt. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d805d1e1109af5f6775570602d0b7dcdb10e6cff/docs/reports/2026-12-08T0410Z_p2-pool-list-selection.md)
 
 Выбор периода и повтор чтения трафика приняты в VM на `43f30a9c`. Прошли 16 проверок Web, 26 Qt и 93 HTTP без пропусков. Подтверждены смена периода, повтор после ошибки, сохранение выбора при 401 и совпадение сводок 9/3 и 12/3 КБ с CLI. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f2b34aaf5a1cbcfe09cb37b960c68947d960fbf2/docs/reports/2026-12-08T0338Z_p2-traffic-client-retry.md)
 
