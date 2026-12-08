@@ -9,7 +9,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить перехват и sing-box в снимке демона на `2b6c8483`. Сверить ответы CLI, панели и LAN-страницы при повреждённых и пустых секциях, а также сводку поколений sing-box. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4623cb47a3aa48a568dfcfcbcf72f1cff2c23a2c/docs/handoff/P2-STATUS-RUNTIME-SECTIONS-THINKCENTRE-2026-12-08.md)
+Повторить полный набор LAN и панели на `cdcab9c0` после исправления имитации HTTP-ответа в `test_fetch_can_post`. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/af5596c97695f1d4f10432093b4ad49a39ac25da/docs/handoff/P2-STATUS-RUNTIME-LAN-R2-THINKCENTRE-2026-12-08.md)
+
+На `2b6c8483` прошли проверки чтения перехвата и sing-box в CLI, панели и три новых сценария LAN. Полный набор LAN дал 26 из 27: `test_fetch_can_post` упал и на родителе из-за отсутствующего атрибута `chunked` в имитации HTTP-ответа. Панель прошла 88 из 88 при повторе после одного плавающего сбоя. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/3687411b4ab68c49ffc7a07c01d18b2194f00411/docs/reports/2026-12-08T1856Z_p2-status-runtime-sections.md)
 
 Данные Xray и серверов в снимке приняты на `ca4420a2`. В одноразовой VM прошли 290 тестов без пропусков. Подтверждены штатные ответы CLI и панели при повреждённых секциях, вывод старых записей и сохранение байтов файла. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e90ee0f0e751621c914cbf9de01e25c06376f7c4/docs/reports/2026-12-08T1811Z_p2-status-server-shape.md)
 
