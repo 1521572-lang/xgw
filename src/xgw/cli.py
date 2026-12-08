@@ -1389,8 +1389,7 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         from .freepool import stats as poolstats
 
         try:
-            with actions.open_store(paths) as store:
-                rows = poolstats.report(store, max(1, args.days))
+            rows = poolstats.read_report(paths, args.days)
         except (OSError, sqlite3.Error) as exc:
             return _fail(f"дневник пула не прочитан: {exc} — нужен sudo")
         print(poolstats.text(rows))

@@ -148,11 +148,16 @@ class Diary:
 def report(store, days: int, *, clock: Callable[[], float] = time.time) -> list[dict]:
     """По строке на день за последние days дней, включая сегодня: счётчики дневника и трафик
     через пул и через подписку (usage.py)."""
-    today = datetime.date.fromtimestamp(clock())
+    return _report(store, days, datetime.date.fromtimestamp(clock()))
+
+
+def _report(store, days: int, today: datetime.date, *, legacy: bool = False) -> list[dict]:
     wanted = [(today - datetime.timedelta(days=offset)).isoformat()
               for offset in range(max(1, days) - 1, -1, -1)]
-    found = load(store)
-    usage = store.usage_by_day(wanted[0])
+    tables = store.legacy_tables() if store is not None and legacy else None
+    found = load(store) if store is not None and (tables is None or "meta" in tables) else {}
+    usage = (store.usage_by_day(wanted[0])
+             if store is not None and (tables is None or "usage" in tables) else [])
     result = []
     for day in wanted:
         row: dict = {**found.get(day, {}), "day": day}
@@ -162,6 +167,17 @@ def report(store, days: int, *, clock: Callable[[], float] = time.time) -> list[
             row[f"{kind}_up"] = sum(int(item["up"] or 0) for item in rows)
         result.append(row)
     return result
+
+
+def read_report(paths: Paths, days: int, *, clock: Callable[[], float] = time.time) -> list[dict]:
+    """Текстовая сводка с пустыми строками для ещё не созданного дневника."""
+    today = datetime.date.fromtimestamp(clock())
+    try:
+        paths.db_file.stat()
+    except FileNotFoundError:
+        return _report(None, days, today)
+    with closing(Store(paths.db_file, read_only=True)) as store, store.read_transaction():
+        return _report(store, days, today, legacy=True)
 
 
 def snapshot(store, days: int, *, clock: Callable[[], float] = time.time) -> dict:
@@ -180,8 +196,7 @@ def snapshot(store, days: int, *, clock: Callable[[], float] = time.time) -> dic
 
 
 def read_snapshot(paths: Paths, days: int) -> dict:
-    with closing(Store(paths.db_file, read_only=True)) as store, store.conn:
-        store.conn.execute("BEGIN")
+    with closing(Store(paths.db_file, read_only=True)) as store, store.read_transaction():
         return snapshot(store, days)
 
 

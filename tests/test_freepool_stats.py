@@ -3,6 +3,8 @@
 
 import datetime
 import json
+import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -152,6 +154,80 @@ def test_cli_json_does_not_create_database(tmp_path, monkeypatch, capsys):
     assert not output.out and "дневник пула не прочитан" in output.err
 
 
+@pytest.mark.parametrize("layout", ["missing", "empty", "meta", "usage"])
+def test_cli_text_preserves_empty_and_legacy_diaries(tmp_path, monkeypatch, capsys, layout):
+    monkeypatch.setenv("XGW_ROOT", str(tmp_path))
+    original = stats.read_report
+    monkeypatch.setattr(stats, "read_report", lambda paths, days: original(
+        paths, days, clock=lambda: NOW
+    ))
+    paths = Paths.from_env()
+    paths.config_file.parent.mkdir(parents=True)
+    paths.config_file.touch()
+    db_file = paths.db_file
+    before = None
+    if layout != "missing":
+        db_file.parent.mkdir(parents=True)
+        with closing(sqlite3.connect(db_file)) as db, db:
+            if layout == "meta":
+                db.execute("CREATE TABLE META (key, value)")
+                db.execute("INSERT INTO META VALUES (?, ?)",
+                           (stats.STATS_META, json.dumps({DAY: {"active_s": 30}})))
+            elif layout == "usage":
+                db.execute("CREATE TABLE usage (day, kind, key, up, down, billed)")
+                db.execute("INSERT INTO usage VALUES (?, 'pool', 'pool', 3000, 9000, 0)", (DAY,))
+        before = db_file.read_bytes()
+
+    assert cli.main(["pool", "stats", "--days", "1"]) == 0
+    text = capsys.readouterr().out
+    if layout == "meta":
+        assert f"{DAY}: через пул 30 с" in text
+    else:
+        assert f"{DAY}: через пул никто не шёл" in text
+    pool = "↓ 9 КБ ↑ 3 КБ" if layout == "usage" else "↓ 0 КБ ↑ 0 КБ"
+    assert f"трафик через пул {pool}" in text
+    if before is None:
+        assert not db_file.exists()
+    else:
+        assert db_file.read_bytes() == before
+
+
+@pytest.mark.parametrize("output_format", ["text", "json"])
+def test_diary_reads_counters_and_usage_in_one_transaction(store, monkeypatch, output_format):
+    paths = Paths.from_env()
+    assert store.conn.execute("PRAGMA journal_mode = WAL").fetchone()[0] == "wal"
+    store.set_meta(stats.STATS_META, json.dumps({DAY: {"active_s": 30}}))
+    store.add_usage(DAY, [("pool", "pool", 3000, 9000, 0)])
+    read_meta = Store.get_meta
+    original_snapshot = stats.snapshot
+    monkeypatch.setattr(stats, "snapshot", lambda reader, days: original_snapshot(
+        reader, days, clock=lambda: NOW
+    ))
+
+    def read_then_update(reader, key):
+        assert reader.conn.in_transaction
+        data = read_meta(reader, key)
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            reader.conn.execute("UPDATE meta SET value = ''")
+        with store.conn:
+            store.conn.execute("UPDATE meta SET value = ? WHERE key = ?",
+                               (json.dumps({DAY: {"active_s": 60}}), stats.STATS_META))
+            store.conn.execute("UPDATE usage SET down = 12000 WHERE day = ?", (DAY,))
+        return data
+
+    def read():
+        if output_format == "json":
+            return stats.read_snapshot(paths, 1)["days"][0]
+        return stats.read_report(paths, 1, clock=lambda: NOW)[0]
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Store, "get_meta", read_then_update)
+        first = read()
+    second = read()
+    assert (first["active_s"], first["pool_down"]) == (30, 9000)
+    assert (second["active_s"], second["pool_down"]) == (60, 12000)
+
+
 def test_cli_diary_readiness_uses_status_without_config_or_private_route_details(
     store, monkeypatch, capsys,
 ):
@@ -238,3 +314,16 @@ def test_cli_json_distinguishes_missing_usage_table_from_zero_traffic(store, cap
     store.conn.commit()
     assert cli.main(["pool", "stats", "--json"]) == 1
     assert not capsys.readouterr().out
+
+
+def test_cli_text_uses_error_for_missing_table_in_current_database(store, capsys):
+    paths = Paths.from_env()
+    paths.config_file.parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file.touch()
+    store.conn.execute("DROP TABLE usage")
+    store.conn.commit()
+    before = store.path.read_bytes()
+    assert cli.main(["pool", "stats"]) == 1
+    output = capsys.readouterr()
+    assert not output.out and "дневник пула не прочитан" in output.err
+    assert store.path.read_bytes() == before
