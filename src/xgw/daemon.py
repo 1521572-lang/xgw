@@ -1065,6 +1065,7 @@ class Daemon:
         # systemd ждёт остановки не дольше TimeoutStopSec, а установка — перезапуска демона.
         self._stop = threading.Event()
         self._manual_scan = False
+        self._scan_deferred_reason = ""
         self._fetch: _Fetch | None = None  # опрос подписок в фоне: идёт или ждёт применения
         # Сколько шаг ждёт начатого им опроса подписок (REFRESH_WAIT); None — до конца
         # (`xgw run --once`: шаг один, применить итог позже некому).
@@ -1463,6 +1464,7 @@ class Daemon:
         self._desync_slot = previous._desync_slot
         # Панель может ещё ссылаться на старый экземпляр до configure().
         self._requests = previous._requests
+        self._scan_deferred_reason = previous._scan_deferred_reason
         self.poke = previous.poke
         self._desync_reload_pending = previous._desync_reload_pending
         self._nfqws2 = previous._nfqws2
@@ -1763,8 +1765,6 @@ class Daemon:
 
             return standalone.tick(self, applied, now)
         self._standalone_exiting = False
-        # Заявки, принятые перед сменой режима, остаются в очереди до такта с VPN.
-        scan_asked = bool(self._requests.take("scan"))
         if applied is None:
             # Блокировку ставим до ожидания сети даже на первом шаге и при повреждении
             # конфига. Состояние процесса Xray по одному файлу определить нельзя.
@@ -1960,20 +1960,26 @@ class Daemon:
         # Проверка адреса проб не закончена (_diagnose_target, неполный итог) — тоже ждут: до её
         # итога отказ серверов не доказан.
         probing = not self.probe_target and not self._diag_partial
-        if scan_asked and probing:
-            self._manual_scan = True
+        scan_ready = not changed and probing and signals.xray_ok and signals.provider_ok
+        scan_requested = self._requests.pending("scan")
+        if scan_requested and scan_ready and self.inventory is not None:
             self._queue_scan(view, now, everything=True)
+            self._requests.take("scan")
+            self._manual_scan = True
+            self._scan_deferred_reason = ""
         elif resumed and probing:
             # После сна вердикты запасных устарели: проверить их сейчас, не дожидаясь
             # scan_spares_minutes. Лимитированные класса хуже — как обычно, только когда
             # трафик не идёт (их проверка тратит квоту).
             self.next_scan = now + jitter(self._scan_period(view) * 60.0)
             self._queue_scan(view, now)
-        elif scan_asked:
-            self.notifier.event("probe", "проверка запасных отложена: " + (
-                "не отвечает probe.url" if self.probe_target else
-                "не закончена проверка адреса проб"))
-        if not changed and probing and signals.xray_ok and signals.provider_ok:
+        elif scan_requested and not probing:
+            reason = ("не отвечает probe.url" if self.probe_target else
+                      "не закончена проверка адреса проб")
+            if reason != self._scan_deferred_reason:
+                self._scan_deferred_reason = reason
+                self.notifier.event("probe", "проверка запасных отложена: " + reason)
+        if scan_ready:
             # Подписка после запуска демона ещё не получена (опрос в фоне): цены запасных
             # неизвестны, _queue_scan их пропустил бы — круг ждёт её, а не следующего срока.
             if now >= self.next_scan and self.inventory is not None:

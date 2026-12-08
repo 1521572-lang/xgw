@@ -1565,6 +1565,27 @@ def test_scan_request_checks_the_spares_now(daemon):
     assert sorted(daemon.scanned) == sorted(daemon.tags("spare")) and not daemon.scan_pending
 
 
+def test_scan_request_waits_for_wan_and_runs_on_recovery(daemon):
+    _started(daemon)
+    spares = sorted(daemon.tags("spare"))
+    assert spares
+    daemon.provider = False
+    daemon.request_scan()
+
+    assert daemon.tick() is State.WAN_DOWN
+    assert daemon.scan_pending and daemon.scanned == [] and not daemon.scan_queue
+    daemon.request_scan()
+    assert daemon.tick() is State.WAN_DOWN
+    assert daemon.scan_pending and daemon.scanned == []
+
+    daemon.provider = True
+    daemon.tick()
+    daemon.tick()
+    assert sorted(daemon.scanned) == spares and not daemon.scan_pending
+    daemon.tick()
+    assert sorted(daemon.scanned) == spares
+
+
 @pytest.mark.parametrize("action", ["refresh", "scan"])
 def test_queued_server_request_waits_for_the_vpn_path(daemon, monkeypatch, action):
     _started(daemon)
@@ -2661,18 +2682,24 @@ def test_dead_probe_url_is_told_apart_from_dead_servers(daemon):
     # Проверка запасных по кнопке в это время откладывается — и говорит почему.
     daemon.request_scan()
     daemon.tick()
-    assert daemon.scanned == [] and not daemon.scan_pending
-    assert any("проверка запасных отложена" in event for event in daemon.events())
+    assert daemon.scanned == [] and daemon.scan_pending
+    daemon.request_scan()
+    daemon.tick()
+    assert daemon.scanned == [] and daemon.scan_pending
+    assert sum("проверка запасных отложена" in event for event in daemon.events()) == 1
 
     # Раз в пять минут диагностика повторяется: адрес мог вернуться не для всех.
     daemon.t += 301
     daemon.tick()
     assert len(daemon.scanned) == 5  # два участника и три запасных
+    assert daemon.scan_pending
 
     daemon.e2e = True
     daemon.failures.clear()
     daemon.set_alive()
     daemon.applied.clear()
+    daemon.scanned.clear()
+    daemon.next_scan = daemon.t + 3600
     assert daemon.tick() is State.HEALTHY
     assert daemon.status()["probe_target"] == ""
     assert any("probe.url снова отвечает" in event for event in daemon.events())
@@ -2680,6 +2707,8 @@ def test_dead_probe_url_is_told_apart_from_dead_servers(daemon):
     assert len(daemon.applied) == 1 and daemon.applied[0][1] is True
     probes = daemon.applied[0][0]["burstObservatory"]["pingConfig"]["destination"]
     assert probes == daemon.cfg.probe.url
+    daemon.tick()
+    assert sorted(daemon.scanned) == sorted(daemon.tags("spare")) and not daemon.scan_pending
 
 
 def test_leak_does_not_hide_a_dead_probe_url(tmp_path, monkeypatch):
