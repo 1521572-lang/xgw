@@ -313,7 +313,7 @@ def test_status_preserves_valid_events_when_journal_rows_are_damaged(gateway, ca
 
 @pytest.mark.parametrize("fields", [
     {"updated": "NaN"}, {"members": ["bad row"]},
-    {"capture": "busy"}, {"singbox": ["active"]},
+    {"capture": "busy"}, {"singbox": ["active"]}, {"quota": {"main": {"total": "100"}}},
 ])
 def test_status_falls_back_when_the_daemon_snapshot_is_invalid(gateway, capsys, fields):
     snapshot = {"updated": time.time(), "daemon": True, "state": "DEGRADED",
@@ -323,6 +323,20 @@ def test_status_falls_back_when_the_daemon_snapshot_is_invalid(gateway, capsys, 
     assert gateway.run("status", "--json") == 0
     result = json.loads(capsys.readouterr().out)
     assert not result["daemon"] and "scan_wait" not in result
+    assert gateway.paths.status_file.read_bytes() == before
+
+
+def test_status_reads_a_legacy_partial_quota(gateway, capsys):
+    quota = {"old": {"download": 1.5e9, "expire": None}}
+    cli.status.write_status(gateway.paths, {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY", "quota": quota,
+    })
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    assert "Квота «old»: израсходовано 1.5 ГБ" in capsys.readouterr().out
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["daemon"] is True and result["quota"] == quota
     assert gateway.paths.status_file.read_bytes() == before
 
 

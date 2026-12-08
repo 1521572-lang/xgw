@@ -296,6 +296,8 @@ def test_server_requires_the_token(served):
     ({"capture": ["loaded"]}, False),
     ({"singbox": "active"}, False),
     ({"capture": None, "singbox": None}, True),
+    ({"quota": {"main": {"upload": "1"}}}, False),
+    ({"quota": {"old": {"download": 1.5e9, "expire": None}}}, True),
 ])
 def test_server_reads_optional_runtime_sections(served, fields, valid):
     snapshot = {"updated": time.time(), "daemon": True, "state": "HEALTHY", **fields}

@@ -800,6 +800,33 @@ def test_read_status_checks_optional_runtime_sections(tmp_path, fields, valid):
     assert paths.status_file.read_bytes() == before
 
 
+@pytest.mark.parametrize(("quota", "valid"), [
+    (None, True),
+    ({"old": {"download": 1.5e9, "expire": None}, "free": {}}, True),
+    ({"main": {"upload": 1, "download": 2, "total": 10, "expire": 1_900_000_000}}, True),
+    ([], False),
+    ({"main": None}, False),
+    ({"main": {"total": "100"}}, False),
+    ({"main": {"upload": True}}, False),
+    ({"main": {"download": float("inf")}}, False),
+    ({"main": {"total": float("nan")}}, False),
+    ({"main": {"upload": 10**400}}, False),
+    ({"main": {"upload": 10**400, "download": -(10**400)}}, False),
+    ({"main": {"upload": 1e308, "download": 1e308}}, False),
+    ({"main": {"expire": 1e30}}, False),
+])
+def test_read_status_checks_subscription_quota(tmp_path, quota, valid):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    snapshot = {"updated": time.time(), "quota": quota}
+    status.write_status(paths, snapshot)
+    before = paths.status_file.read_bytes()
+    expected = snapshot if valid else None
+    assert status.read_status(paths, max_age=180) == expected
+    assert status.read_status(paths, max_age=float("inf")) == expected
+    assert paths.status_file.read_bytes() == before
+
+
 def test_read_status_keeps_valid_events_in_order(tmp_path):
     paths = Paths(root=tmp_path)
     paths.ensure()

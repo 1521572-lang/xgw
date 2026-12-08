@@ -1148,7 +1148,7 @@ def test_state_exposes_why_a_spare_scan_is_waiting(rig, user):
 
 @pytest.mark.parametrize("fields", [
     {"updated": None}, {"xray": "bad"}, {"spares": [None]},
-    {"capture": "loaded"}, {"singbox": False},
+    {"capture": "loaded"}, {"singbox": False}, {"quota": ["broken"]},
 ])
 def test_state_stays_readable_when_the_daemon_snapshot_is_invalid(rig, user, fields):
     status.write_status(rig.paths, {**_snapshot(), **fields})

@@ -845,6 +845,18 @@ def set_watchdog_failure(paths: Paths, failed_at: float | None) -> None:
     write_status(paths, snapshot)
 
 
+def _displayable_timestamp(value: object) -> bool:
+    if value is None:
+        return True
+    if type(value) not in (int, float):
+        return False
+    try:
+        datetime.datetime.fromtimestamp(value)
+    except (OSError, OverflowError, ValueError):
+        return False
+    return True
+
+
 def _snapshot_events(value: object) -> list[dict]:
     """События, которые можно вывести, включая старые записи без времени."""
     events = []
@@ -855,16 +867,23 @@ def _snapshot_events(value: object) -> list[dict]:
             isinstance(event.get(key), str) for key in ("kind", "detail")
         ):
             continue
-        ts = event.get("ts")
-        if ts is not None:
-            if type(ts) not in (int, float):
-                continue
-            try:
-                datetime.datetime.fromtimestamp(ts)
-            except (OSError, OverflowError, ValueError):
-                continue
-        events.append(event)
+        if _displayable_timestamp(event.get("ts")):
+            events.append(event)
     return events
+
+
+def _valid_snapshot_quota(quota: object) -> bool:
+    if not isinstance(quota, dict) or not _displayable_timestamp(quota.get("expire")):
+        return False
+    amounts = tuple(quota.get(key, 0) for key in ("upload", "download", "total"))
+    if not all(type(amount) in (int, float) for amount in amounts):
+        return False
+    upload, download, total = amounts
+    try:
+        used = upload + download
+        return all(math.isfinite(amount) for amount in (*amounts, used, total - used))
+    except OverflowError:
+        return False
 
 
 def read_status(paths: Paths, max_age: float) -> dict | None:
@@ -891,6 +910,12 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
             for row in rows
         ):
             return None
+    quotas = snapshot.get("quota")
+    if quotas is not None and (
+        not isinstance(quotas, dict)
+        or not all(_valid_snapshot_quota(quota) for quota in quotas.values())
+    ):
+        return None
     events = snapshot.get("events")
     if events is not None:
         snapshot["events"] = _snapshot_events(events)
