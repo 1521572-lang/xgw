@@ -1,9 +1,11 @@
 Warning: truncated output (original token count: 88722)
 Total output lines: 947
 
-# Следующий шаг · P2 · причина ожидания проверки запасных в CLI
+# Следующий шаг · P2 · чтение повреждённого снимка демона
 
-Проверить причину ожидания проверки запасных в CLI на `c7a431a9`. Сверить текст и JSON со свежим снимком демона, поведение со старым снимком и после остановки службы. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/1353af5d5d3845fd2cb302844fff24810b21661e/docs/handoff/P2-CLI-SCAN-WAIT-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+Проверить чтение снимка демона на `505664cb`. Сверить обработку неверной кодировки и метки времени, ответы CLI и панели и сохранение байтов файла. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6366f78f4d86f08ab43978fbbe04205c47a2f12a/docs/handoff/P2-INVALID-STATUS-SNAPSHOT-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+
+Причина ожидания проверки запасных в CLI принята на `c7a431a9`. В VM прошли 217 тестов без пропусков. Подтверждены текст и JSON со свежим снимком, прежний ответ на устаревший снимок и при остановке службы, сохранение байтов файла. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/63ded2ab9fec9d2e0c42410b9dbb1e0b73478b2e/docs/reports/2026-12-08T1636Z_p2-cli-scan-wait.md)
 
 Причина ожидания проверки запасных в API, Web и Qt принята на `aa76cceb`. В VM прошли 160 тестов без пропусков. Подтверждены показ причины при отказе WAN или адреса проб, исчезновение текста после передачи заявки и совместимость со старым ответом панели. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/042ac02cb298e043d0cf8d0487ab9e455b96c6b4/docs/reports/2026-12-08T1558Z_p2-spare-scan-wait-status.md)
 
