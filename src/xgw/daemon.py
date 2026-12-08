@@ -1722,6 +1722,23 @@ class Daemon:
     def scan_pending(self) -> bool:
         return self._requests.pending("scan") or (self._manual_scan and bool(self.scan_queue))
 
+    @property
+    def scan_wait(self) -> str:
+        """Что мешает начать ещё не переданную в работу ручную проверку."""
+        if not self._requests.pending("scan"):
+            return ""
+        if self.cfg.zapret2.mode == "standalone" or self._standalone_exiting:
+            return "Проверка запасных ждёт возврата VPN."
+        if self.machine.state is State.WAN_DOWN:
+            return "Проверка запасных ждёт подключения к интернету."
+        if self.machine.state is State.XRAY_DOWN:
+            return "Проверка запасных ждёт восстановления Xray."
+        if self.probe_target:
+            return "Проверка запасных ждёт восстановления адреса проб."
+        if self._diag_partial:
+            return "Проверка запасных ждёт завершения диагностики адреса проб."
+        return "Проверка запасных в очереди."
+
     def tick(self) -> State:
         """Один шаг watchdog. За шаг применяется не больше одного изменения конфига."""
         self._tick_spent = {}

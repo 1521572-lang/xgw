@@ -1574,6 +1574,7 @@ def test_scan_request_waits_for_wan_and_runs_on_recovery(daemon):
 
     assert daemon.tick() is State.WAN_DOWN
     assert daemon.scan_pending and daemon.scanned == [] and not daemon.scan_queue
+    assert daemon.scan_wait == "Проверка запасных ждёт подключения к интернету."
     daemon.request_scan()
     assert daemon.tick() is State.WAN_DOWN
     assert daemon.scan_pending and daemon.scanned == []
@@ -1582,6 +1583,7 @@ def test_scan_request_waits_for_wan_and_runs_on_recovery(daemon):
     daemon.tick()
     daemon.tick()
     assert sorted(daemon.scanned) == spares and not daemon.scan_pending
+    assert daemon.scan_wait == ""
     daemon.tick()
     assert sorted(daemon.scanned) == spares
 
@@ -2683,6 +2685,7 @@ def test_dead_probe_url_is_told_apart_from_dead_servers(daemon, monkeypatch):
     daemon.request_scan()
     daemon.tick()
     assert daemon.scanned == [] and daemon.scan_pending
+    assert daemon.scan_wait == "Проверка запасных ждёт восстановления адреса проб."
     daemon.request_scan()
     daemon.tick()
     assert daemon.scanned == [] and daemon.scan_pending

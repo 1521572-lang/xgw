@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from xgw.gui import model
+from xgw.gui import listing, model
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "gui"
 
@@ -37,6 +37,13 @@ def test_unknown_and_missing_fields_do_not_break_the_window():
     assert model.main_server({"servers": "?", "pin": 3}) is None
     assert model.lifecycle({"capture": {"lifecycle": "новое"}}, False) is None
     assert model.versions({"singbox": {"installed": False}})[2] == ("sing-box", "не установлен")
+
+
+def test_server_notes_show_the_scan_wait_only_while_busy():
+    text = "Проверка запасных ждёт завершения диагностики адреса проб."
+    assert listing.notes({"busy": {"scan": True}}) == []
+    assert listing.notes({"busy": {"scan": True}, "scan_wait": text}) == [text]
+    assert listing.notes({"busy": {"scan": False}, "scan_wait": text}) == []
 
 
 def test_stale_state_is_not_shown_as_current():

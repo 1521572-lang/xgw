@@ -699,6 +699,7 @@ class Panel:
         events, netcheck_card = self._netcheck_snapshot()
         mark("devices_events")
         daemon = self.daemon
+        scan_wait = getattr(daemon, "scan_wait", "")
         sources = [sub.name for sub in cfg.subscriptions if sub.url]
         if cfg.manual.links or any(row["source"] == MANUAL for row in servers):
             sources.append(MANUAL)
@@ -776,9 +777,10 @@ class Panel:
             # серверов ведёт; singbox_pending — конфиг ждёт окна перезапуска.
             "singbox": snapshot.get("singbox") or {},
             "singbox_pending": bool(snapshot.get("singbox_pending")),
+            "scan_wait": scan_wait,
             "busy": {
                 "refresh": bool(daemon is not None and daemon.refresh_pending),
-                "scan": bool(daemon is not None and daemon.scan_pending),
+                "scan": bool(scan_wait or (daemon is not None and daemon.scan_pending)),
                 "speed": bool(daemon is not None and daemon.speed_pending),
                 # Замер одного сервера (иконка у его скорости): теги, отпечатки и probe-теги,
                 # которые ещё ждут замера, — до того, как демон запишет status.json.

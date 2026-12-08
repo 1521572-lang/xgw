@@ -355,10 +355,13 @@ def selection(state: dict | None) -> tuple[bool, bool, str, str]:
 
 
 def notes(state: dict | None) -> list[str]:
-    """Предупреждения над списком: мёртвого заменить некем, класс серверов, приоритеты."""
+    """Ожидание проверки и предупреждения над списком серверов."""
     if not state:
         return []
     found = [model.capital(str(state.get(key) or "")) for key in ("stranded", "class_warning")]
+    scan_wait = state.get("scan_wait")
+    if (state.get("busy") or {}).get("scan") and isinstance(scan_wait, str):
+        found.append(scan_wait)
     if any((row.get("priority") or "medium") != "medium"
            for row in _list(state.get("servers")) if isinstance(row, dict)):
         found.append("Приоритет — вес в рейтинге сервера: «высокий» ×1,45, «низкий» ×0,65.")

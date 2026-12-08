@@ -1122,6 +1122,18 @@ def test_refresh_and_scan_are_passed_to_the_daemon(rig, user):
     assert not user.act("refresh", {})["ok"]
 
 
+def test_state_exposes_why_a_spare_scan_is_waiting(rig, user):
+    assert user.state()["scan_wait"] == ""
+    rig.daemon.scan_wait = "Проверка запасных ждёт восстановления адреса проб."
+    state = user.state()
+    assert state["scan_wait"] == rig.daemon.scan_wait and state["busy"]["scan"] is True
+
+    rig.daemon.scan_wait = ""
+    rig.daemon.scan_pending = True
+    state = user.state()
+    assert state["scan_wait"] == "" and state["busy"]["scan"] is True
+
+
 def test_refresh_and_scan_are_refused_until_the_vpn_config_returns(rig, user):
     cfg = rig.panel.cfg
     config_file = rig.paths.xray_config_file

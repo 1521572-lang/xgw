@@ -197,8 +197,9 @@
     <section class="card servers-card" id="servers-card" role="tabpanel" aria-labelledby="servers-title">
       <div class="card-head">
         <h2 id="servers-title">Серверы <span id="members-count" class="count"></span></h2>
-        <button id="scan" class="btn ghost" type="button">Проверить запасные</button>
+        <button id="scan" class="btn ghost" type="button" aria-describedby="scan-wait">Проверить запасные</button>
       </div>
+      <p id="scan-wait" class="muted small" role="status" hidden></p>
       <div id="main-box" class="main-box" hidden>
         <button id="sticky" class="switch" type="button" role="switch" aria-checked="false"
                 aria-labelledby="sticky-title" aria-describedby="main-note"></button>
