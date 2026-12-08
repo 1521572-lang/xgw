@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 8 декабря.** Проверить данные ядра и серверов в снимке демона на `ca4420a2`. Сверить ответы CLI и панели при повреждённых секциях, вывод старых записей и чтение без записи. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/3f38d189d791ce125f833ff4a471836496d17c8f/docs/handoff/P2-STATUS-SERVER-SHAPE-THINKCENTRE-2026-12-08.md)
+**Следующий шаг на 8 декабря.** Проверить перехват и sing-box в снимке демона на `2b6c8483`. Сверить ответы CLI, панели и LAN-страницы при повреждённых и пустых секциях, а также сводку поколений sing-box. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4623cb47a3aa48a568dfcfcbcf72f1cff2c23a2c/docs/handoff/P2-STATUS-RUNTIME-SECTIONS-THINKCENTRE-2026-12-08.md)
+
+Данные Xray и серверов в снимке приняты на `ca4420a2`. В одноразовой VM прошли 290 тестов без пропусков. Подтверждены штатные ответы CLI и панели при повреждённых секциях, вывод старых записей и сохранение байтов файла. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e90ee0f0e751621c914cbf9de01e25c06376f7c4/docs/reports/2026-12-08T1811Z_p2-status-server-shape.md)
 
 Чтение повреждённого снимка принято на `505664cb` по исправленному ТЗ. В VM прошли 280 тестов без пропусков. Подтверждены штатные ответы CLI и панели при неверной кодировке или метке времени и сохранение байтов файла. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0b3d2270107b66678d5c7710da222a43ee2c9cce/docs/reports/2026-12-08T1734Z_p2-invalid-status-snapshot.md)
 
