@@ -1,9 +1,11 @@
 Warning: truncated output (original token count: 88722)
 Total output lines: 947
 
-# Следующий шаг · P2 · причина ожидания проверки запасных
+# Следующий шаг · P2 · причина ожидания проверки запасных в CLI
 
-Проверить причину ожидания проверки запасных на `aa76cceb`. Сверить поле состояния, отображение в Web и Qt и совместимость со старым ответом панели. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/605436c2cf9d30e7e3b4e463086cf20abcb84deb/docs/handoff/P2-SPARE-SCAN-WAIT-STATUS-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+Проверить причину ожидания проверки запасных в CLI на `c7a431a9`. Сверить текст и JSON со свежим снимком демона, поведение со старым снимком и после остановки службы. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/1353af5d5d3845fd2cb302844fff24810b21661e/docs/handoff/P2-CLI-SCAN-WAIT-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+
+Причина ожидания проверки запасных в API, Web и Qt принята на `aa76cceb`. В VM прошли 160 тестов без пропусков. Подтверждены показ причины при отказе WAN или адреса проб, исчезновение текста после передачи заявки и совместимость со старым ответом панели. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/042ac02cb298e043d0cf8d0487ab9e455b96c6b4/docs/reports/2026-12-08T1558Z_p2-spare-scan-wait-status.md)
 
 Повторная проверка запасных принята на `784ec863`. Прошли 125 уникальных тестов без пропусков. Сценарий восстановления адреса проб прошёл три раза. Подтверждены одна постановка запасных и сохранение повторных проб участников. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/a03f519218571cbaac7e6385dcc339b18ba587f8/docs/reports/2026-12-08T1516Z_p2-spare-scan-after-recovery-r2.md)
 
