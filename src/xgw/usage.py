@@ -33,6 +33,7 @@ import datetime
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import closing
 
 from . import cost
 from .config import Config
@@ -345,18 +346,21 @@ def report(cfg: Config, paths: Paths, days: int, *, clock: Callable[[], float] =
            store: Store | None = None) -> dict:
     """Сводка за последние days дней, включая сегодня (1 — только сегодня)."""
     since = (datetime.date.fromtimestamp(clock()) - datetime.timedelta(days=days - 1)).isoformat()
-    own = store is None
-    store = store or Store(paths.db_file)
-    try:
-        rows = store.usage_since(since)
+    if store is not None:
+        rows, saved_labels, saved_quotas = store.usage_snapshot(since, LABELS_META)
+    else:
         try:
-            labels = json.loads(store.get_meta(LABELS_META) or "{}")
-            quotas = json.loads(store.get_meta("quota") or "{}")
-        except ValueError:
-            labels, quotas = {}, {}
-    finally:
-        if own:
-            store.close()
+            paths.db_file.stat()
+        except FileNotFoundError:
+            rows, saved_labels, saved_quotas = [], None, None
+        else:
+            with closing(Store(paths.db_file, read_only=True)) as reader:
+                rows, saved_labels, saved_quotas = reader.usage_snapshot(since, LABELS_META)
+    try:
+        labels = json.loads(saved_labels or "{}")
+        quotas = json.loads(saved_quotas or "{}")
+    except ValueError:
+        labels, quotas = {}, {}
     return summary(rows, labels if isinstance(labels, dict) else {},
                    quotas if isinstance(quotas, dict) else {}, dnsmasq.read_leases(paths),
                    days=days, since=since)

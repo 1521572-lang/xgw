@@ -370,6 +370,26 @@ class Store:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def usage_snapshot(self, day: str, label_key: str) -> tuple[list[dict], str | None, str | None]:
+        """Прочитать расход, подписи и квоты из одного снимка базы."""
+        if self.conn.in_transaction:
+            return self._usage_snapshot(day, label_key)
+        with self.conn:
+            self.conn.execute("BEGIN")
+            return self._usage_snapshot(day, label_key)
+
+    def _usage_snapshot(self, day: str, label_key: str) -> tuple[list[dict], str | None, str | None]:
+        tables = {"usage", "meta"}
+        if self._schema_version() == 0:
+            # В базе до миграции часть таблиц могла ещё не существовать.
+            tables = {row[0] for row in self.conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('usage', 'meta')"
+            )}
+        rows = self.usage_since(day) if "usage" in tables else []
+        if "meta" not in tables:
+            return rows, None, None
+        return rows, self.get_meta(label_key), self.get_meta("quota")
+
     def usage_by_day(self, day: str) -> list[dict]:
         """Суммы расхода с дня day включительно по дню и виду (дневник пула, freepool/stats.py)."""
         rows = self.conn.execute(

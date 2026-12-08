@@ -2,6 +2,8 @@
 отсчётов со сбросами, запись по дням, сводка для панели и `xgw traffic`."""
 
 import json
+import sqlite3
+from contextlib import closing
 from urllib.parse import quote
 
 import pytest
@@ -158,6 +160,57 @@ def test_meter_writes_deltas_by_device_subscription_and_exit(paths):
     printed = usage.text(found)
     assert "phone (192.168.50.20)" in printed and "учтено подпиской" in printed
     store.close()
+
+
+@pytest.mark.parametrize("layout", ["missing", "empty_legacy", "usage_legacy"])
+def test_report_reads_without_creating_or_migrating_state(paths, layout):
+    day = usage.today(lambda: NOW)
+    if layout == "empty_legacy":
+        paths.db_file.touch()
+    elif layout == "usage_legacy":
+        with closing(sqlite3.connect(paths.db_file)) as db, db:
+            db.execute("CREATE TABLE usage (day, kind, key, up, down, billed)")
+            db.execute("INSERT INTO usage VALUES (?, ?, ?, ?, ?, ?)",
+                       (day, usage.WAN, usage.WAN, 4, 8, 0))
+    before = paths.db_file.read_bytes() if layout != "missing" else None
+    result = usage.report(Config(), paths, 1, clock=lambda: NOW)
+    assert result["wan"] == ({"up": 4, "down": 8} if layout == "usage_legacy" else None)
+    assert result["devices"] == result["subscriptions"] == []
+    if layout == "missing":
+        assert not paths.db_file.exists()
+    else:
+        assert paths.db_file.read_bytes() == before
+
+
+def test_report_reads_traffic_and_quota_from_one_snapshot(paths, monkeypatch):
+    day = usage.today(lambda: NOW)
+    quota = {"main": {"upload": 5, "download": 10, "total": 100}}
+    with closing(Store(paths.db_file)) as writer:
+        assert writer.conn.execute("PRAGMA journal_mode = WAL").fetchone()[0] == "wal"
+        writer.add_usage(day, [(usage.SUB, "main", 5, 10, 15)])
+        writer.set_meta("quota", json.dumps(quota))
+        read_usage = Store.usage_since
+
+        def append_after_read(reader, since):
+            rows = read_usage(reader, since)
+            assert reader.conn.in_transaction
+            with pytest.raises(sqlite3.OperationalError, match="readonly"):
+                reader.conn.execute("UPDATE meta SET value = 'unexpected'")
+            with writer.conn:
+                writer.conn.execute("UPDATE usage SET down = 30 WHERE key = 'main'")
+                quota["main"]["download"] = 30
+                writer.conn.execute("UPDATE meta SET value = ? WHERE key = 'quota'",
+                                    (json.dumps(quota),))
+            return rows
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Store, "usage_since", append_after_read)
+            first = usage.report(Config(), paths, 1, clock=lambda: NOW)
+        second = usage.report(Config(), paths, 1, clock=lambda: NOW)
+
+    before, after = first["subscriptions"][0], second["subscriptions"][0]
+    assert (before["down"], before["quota"]["used"]) == (10, 15)
+    assert (after["down"], after["quota"]["used"]) == (30, 35)
 
 
 def test_meter_keeps_traffic_of_an_outbound_removed_between_writes(paths):

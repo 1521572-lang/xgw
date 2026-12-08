@@ -218,6 +218,30 @@ def test_without_session_there_is_only_the_login_page(rig):
     assert response.status == 401 and rig.kernel.calls == []
 
 
+def test_traffic_reader_keeps_the_http_contract_after_database_failure(rig):
+    route = "/api/traffic?days=7"
+    assert rig.client.request("GET", route)[0].status == 401
+    rig.client.login()
+    before, body = rig.client.request("GET", route)
+    assert before.status == 200 and json.loads(body)["days"] == 7
+    head, payload = rig.client.request("HEAD", route)
+    assert head.status == 200 and payload == ""
+    assert head.getheader("Content-Length") == before.getheader("Content-Length")
+
+    path = rig.paths.db_file
+    saved = path.read_bytes()
+    path.write_bytes(b"invalid sqlite data")
+    response, body = rig.client.request("GET", route)
+    assert response.status == 200
+    assert json.loads(body) == {"days": 7, "error": "учёт трафика не прочитан"}
+    assert path.read_bytes() == b"invalid sqlite data"
+
+    path.write_bytes(saved)
+    response, restored = rig.client.request("GET", route)
+    assert response.status == 200 and json.loads(restored)["days"] == 7
+    assert "error" not in json.loads(restored)
+
+
 def test_configured_panel_revokes_sessions_after_token_replacement_or_removal(tmp_path):
     paths = Paths(tmp_path)
     paths.ensure()
