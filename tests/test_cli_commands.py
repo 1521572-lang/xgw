@@ -270,6 +270,24 @@ def test_status_prefers_fresh_daemon_snapshot(gateway, capsys):
     assert "демон XGW не запущен" in capsys.readouterr().out
 
 
+def test_status_reads_scan_wait_only_from_a_fresh_daemon_snapshot(gateway, capsys):
+    note = "Проверка запасных ждёт подключения к интернету."
+    snapshot = {
+        "updated": time.time(), "daemon": True, "state": "WAN_DOWN",
+        "xray": {"ok": False}, "scan_wait": note,
+    }
+    for fresh in (True, False):
+        snapshot["updated"] = time.time() if fresh else time.time() - 3600
+        cli.status.write_status(gateway.paths, snapshot)
+        before = gateway.paths.status_file.read_bytes()
+        assert gateway.run("status") == 0
+        assert (note in capsys.readouterr().out) is fresh
+        assert gateway.run("status", "--json") == 0
+        state = json.loads(capsys.readouterr().out)
+        assert state.get("scan_wait") == (note if fresh else None)
+        assert gateway.paths.status_file.read_bytes() == before
+
+
 def test_status_says_the_daemon_service_is_stopped(gateway, monkeypatch, capsys):
     """Службу xgw остановили: свежий файл статуса ещё лежит, но наблюдения больше нет —
     `xgw status` говорит это первой строкой и отвечает кодом 3, а не 0."""
@@ -277,7 +295,7 @@ def test_status_says_the_daemon_service_is_stopped(gateway, monkeypatch, capsys)
         "updated": time.time(), "daemon": True, "state": "DEGRADED", "action": "замена",
         "since": time.time() - 120, "xray": {"ok": True, "version": "26.3.27"},
         "members": [], "spares": [], "selecting": [], "pin": None, "quota": {}, "budget": {},
-        "events": [],
+        "events": [], "scan_wait": "Проверка запасных в очереди.",
     }
     gateway.paths.status_file.parent.mkdir(parents=True, exist_ok=True)
     gateway.paths.status_file.write_text(json.dumps(snapshot), encoding="utf-8")
@@ -291,12 +309,15 @@ def test_status_says_the_daemon_service_is_stopped(gateway, monkeypatch, capsys)
     out = capsys.readouterr().out
     assert out.startswith("Состояние: СЛУЖБА xgw НЕ РАБОТАЕТ") and "DEGRADED" not in out
     assert "sudo systemctl start xgw" in out
+    assert snapshot["scan_wait"] not in out
     assert gateway.run("status", "--json") == cli.DAEMON_DOWN_EXIT
-    assert json.loads(capsys.readouterr().out)["daemon_down"] is True
+    stopped = json.loads(capsys.readouterr().out)
+    assert stopped["daemon_down"] is True and "scan_wait" not in stopped
 
     answers["state"] = "active\n"  # служба работает — статус демона снова в силе
     assert gateway.run("status") == 0
-    assert "Состояние: DEGRADED" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Состояние: DEGRADED" in out and snapshot["scan_wait"] in out
 
 
 def test_status_json_and_quota(gateway, monkeypatch, capsys):

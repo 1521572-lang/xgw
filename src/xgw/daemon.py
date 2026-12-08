@@ -8127,6 +8127,8 @@ class Daemon:
             "tick_failed_at": self._tick_failed_at,
         }
         snapshot["scan_pacing"] = self._pacing()  # PR-4: паузы плановых проб (п. 330)
+        if scan_wait := self.scan_wait:
+            snapshot["scan_wait"] = scan_wait
         snapshot["selection"] = self._selection_status(view)  # разные пути запаса (п. 341)
         snapshot["media"] = self._media_status()  # выход для видео YouTube (п. 348, 353)
         snapshot["zapret2"] = self._zapret2_status(xray_ok)

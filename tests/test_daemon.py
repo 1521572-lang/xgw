@@ -1575,6 +1575,7 @@ def test_scan_request_waits_for_wan_and_runs_on_recovery(daemon):
     assert daemon.tick() is State.WAN_DOWN
     assert daemon.scan_pending and daemon.scanned == [] and not daemon.scan_queue
     assert daemon.scan_wait == "Проверка запасных ждёт подключения к интернету."
+    assert daemon.status()["scan_wait"] == daemon.scan_wait
     daemon.request_scan()
     assert daemon.tick() is State.WAN_DOWN
     assert daemon.scan_pending and daemon.scanned == []
@@ -1584,6 +1585,7 @@ def test_scan_request_waits_for_wan_and_runs_on_recovery(daemon):
     daemon.tick()
     assert sorted(daemon.scanned) == spares and not daemon.scan_pending
     assert daemon.scan_wait == ""
+    assert "scan_wait" not in daemon.status()
     daemon.tick()
     assert sorted(daemon.scanned) == spares
 
