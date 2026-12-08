@@ -847,17 +847,16 @@ def set_watchdog_failure(paths: Paths, failed_at: float | None) -> None:
 
 def read_status(paths: Paths, max_age: float) -> dict | None:
     """Статус, записанный демоном, если он свежий; иначе None (демон не запущен)."""
-    return _fresh(paths.status_file, max_age)
-
-
-def _fresh(path: Path, max_age: float) -> dict | None:
+    snapshot = _load_json_file(paths.status_file)
+    if snapshot is None:
+        return None
     try:
-        status = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        updated = float(snapshot.get("updated", 0))
+    except (TypeError, ValueError, OverflowError):
         return None
-    if not isinstance(status, dict) or time.time() - float(status.get("updated", 0)) > max_age:
+    if not math.isfinite(updated) or time.time() - updated > max_age:
         return None
-    return status
+    return snapshot
 
 
 def _load_json(text: str | None) -> dict | None:

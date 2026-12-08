@@ -288,6 +288,17 @@ def test_status_reads_scan_wait_only_from_a_fresh_daemon_snapshot(gateway, capsy
         assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_falls_back_when_the_daemon_timestamp_is_invalid(gateway, capsys):
+    snapshot = {"updated": "NaN", "daemon": True, "state": "DEGRADED",
+                "xray": {"ok": False}, "scan_wait": "Проверка запасных в очереди."}
+    cli.status.write_status(gateway.paths, snapshot)
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert not result["daemon"] and "scan_wait" not in result
+    assert gateway.paths.status_file.read_bytes() == before
+
+
 def test_status_says_the_daemon_service_is_stopped(gateway, monkeypatch, capsys):
     """Службу xgw остановили: свежий файл статуса ещё лежит, но наблюдения больше нет —
     `xgw status` говорит это первой строкой и отвечает кодом 3, а не 0."""

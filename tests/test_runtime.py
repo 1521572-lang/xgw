@@ -697,6 +697,33 @@ def test_collect_status_and_freshness(tmp_path, monkeypatch):
     assert "FROZEN, 16384 Б" in text
 
 
+@pytest.mark.parametrize("payload", [
+    b"\xff", b"{", b"[]", b'{"updated": null}', b'{"updated": {}}',
+    b'{"updated": "invalid"}',
+    b'{"updated": NaN}', b'{"updated": 1e309}', b'{"updated": ' + b"9" * 400 + b"}",
+])
+def test_read_status_ignores_invalid_snapshots_without_writing(tmp_path, payload):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    paths.status_file.write_bytes(payload)
+    assert status.read_status(paths, max_age=180) is None
+    assert status.read_status(paths, max_age=float("inf")) is None
+    assert paths.status_file.read_bytes() == payload
+
+
+def test_read_status_accepts_legacy_timestamps(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    snapshot = {"updated": str(time.time()), "state": "HEALTHY"}
+    status.write_status(paths, snapshot)
+    assert status.read_status(paths, max_age=180) == snapshot
+
+    del snapshot["updated"]
+    status.write_status(paths, snapshot)
+    assert status.read_status(paths, max_age=180) is None
+    assert status.read_status(paths, max_age=float("inf")) == snapshot
+
+
 def test_status_shows_multipliers_the_reserve_and_the_quota_spent_with_multipliers(
     tmp_path, monkeypatch
 ):
