@@ -1,6 +1,8 @@
-# Следующий шаг · P2 · срок актуальности снимка демона
+# Следующий шаг · P2 · фикстуры замены файлов ядер R39
 
-Проверить срок актуальности снимка демона на `3da21268`. Сверить отказ при будущей метке времени, границы возраста и чтение следующей корректной записи в CLI, панели и LAN-странице. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4b2bd849b528f5fd5bae6e1e3a469c70228e32c7/docs/handoff/P2-STATUS-TIMESTAMP-WINDOW-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+Проверить фикстуры замены файлов ядер R39 на `d92e5c56`. Выполнить десять повторов целевых проверок и полные наборы статуса, sing-box и трафика FreePool. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/e831137929b93a7f2e6872ed7f5d57caa1eb2cc3/docs/handoff/P2-R39-CORE-FIXTURES-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+
+Срок актуальности снимка принят на `3da21268`. Подтверждены обе границы возраста, отказ при будущей метке и восстановление чтения в CLI, панели и LAN. Первый `STATUS` дал 76/77 из-за сбоя проверки загруженного образа ядра, повтор — 77/77. Тот же сбой воспроизведён на родителе. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/c01f0f836068fb96d109a64607678a4ea32310b7/docs/reports/2026-12-08T2004Z_p2-status-timestamp-window.md)
 
 Повтор LAN и панели принят на `cdcab9c0`. После исправления HTTP-фикстуры прошли 27 проверок LAN и 88 проверок панели с первого прогона без пропусков. Подтверждены чтение секций перехвата и sing-box и запросы GET/POST. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7e40a47fac0efa535c9ab1674c37da15b9689b26/docs/reports/2026-12-08T1924Z_p2-status-runtime-lan-r2.md)
 
