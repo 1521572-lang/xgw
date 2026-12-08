@@ -1,6 +1,8 @@
-# Следующий шаг · P2 · чтение дневника FreePool
+# Следующий шаг · P2 · чтение статуса и списка серверов CLI
 
-Проверить дневник FreePool на `d3f9c83e`. Сверить текст и JSON на одной базе, согласованность при параллельной записи, чтение старой базы и результат до первой записи. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/3f5aaf4b342f3cc272bcbf3d7db9683401e28035/docs/handoff/P2-POOL-DIARY-READONLY-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+Проверить `xgw status` и `xgw servers` на `84ad1245`. Сверить разовый и свежий статус без базы, старый журнал, согласованность ручного выбора и квот, перенос отложенного расхода демоном. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/e3dc53203e01589380ac496569a0be83e29495dc/docs/handoff/P2-CLI-STATUS-READONLY-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+
+Чтение дневника FreePool принято в VM на `d3f9c83e`. Прошли 42 проверки дневника, 115 общего чтения и сверка обоих форматов CLI на базе с правами `0400`. Подтверждены старая база, состояние до первой записи и согласованность счётчиков при параллельной записи. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2288bebd4f73485a62fd25ad2205d0075c7cdaff/docs/reports/2026-12-08T0435Z_p2-pool-diary-readonly.md)
 
 Список серверов FreePool принят в VM на `e470fb5d`. Прошли 18 проверок Web, 27 Qt и 94 HTTP без пропусков. Подтверждены смена режима и региона, отбрасывание позднего ответа, повтор после таймаута, старая сводка и сохранение ввода поиска в Qt. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d805d1e1109af5f6775570602d0b7dcdb10e6cff/docs/reports/2026-12-08T0410Z_p2-pool-list-selection.md)
 
