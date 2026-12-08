@@ -1,8 +1,8 @@
-# Следующий шаг · P2 · повтор watchdog для статуса CLI
+# Следующий шаг · P2 · результат и событие проверки сети
 
-Завершить `tests/test_daemon.py` на `84ad1245` четырьмя отдельными группами. При повторном таймауте проверить тот же тест на родителе. [ТЗ повтора](https://github.com/1521572-lang/xgw/blob/89fea59e4b80ce1098378464e96fb3aaf7b7282e/docs/handoff/P2-CLI-STATUS-WATCHDOG-R2-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+Проверить «Проверку сети» на `404c053f`. Сверить общий снимок результата и события, откат при ошибке записи, повтор проверки и совместимость Web, Qt и диагностического CLI. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5be59f0ceaf1961f5873fa7159ec0ff12016bc02/docs/handoff/P2-NETCHECK-EVENT-SNAPSHOT-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
 
-На `84ad1245` приняты `STATUS` (119/119), `PANEL` (92/92) и `CLI_STATUS`. Подтверждены чтение старого журнала без миграции, согласованность ручного выбора и квот и перенос отложенного расхода демоном. `WATCHDOG` остановился через 480 с с кодом 124 после 115 успешных тестов. Два меньших файла отдельно дали 41/41. [Первый отчёт](https://github.com/1521572-lang/xgw/blob/82c9e871abc75eb62ddf41af078b533a5281b615/docs/reports/2026-12-08T0515Z_p2-cli-status-readonly.md)
+Статус и список серверов CLI приняты в VM на `84ad1245`. Прошли 119 проверок статуса, 92 панели и оба входа CLI. Два меньших файла watchdog дали 41/41, повтор полного `test_daemon.py` дал 212/212 в четырёх группах без пропусков. [Первый отчёт](https://github.com/1521572-lang/xgw/blob/82c9e871abc75eb62ddf41af078b533a5281b615/docs/reports/2026-12-08T0515Z_p2-cli-status-readonly.md) · [Отчёт повтора](https://github.com/1521572-lang/xgw/blob/522a2b4e376f1ce9c596e530810f3dbe4c46e100/docs/reports/2026-12-08T0708Z_p2-cli-status-watchdog-r2.md)
 
 Чтение дневника FreePool принято в VM на `d3f9c83e`. Прошли 42 проверки дневника, 115 общего чтения и сверка обоих форматов CLI на базе с правами `0400`. Подтверждены старая база, состояние до первой записи и согласованность счётчиков при параллельной записи. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2288bebd4f73485a62fd25ad2205d0075c7cdaff/docs/reports/2026-12-08T0435Z_p2-pool-diary-readonly.md)
 
