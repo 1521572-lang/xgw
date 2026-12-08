@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 8 декабря.** Повторить полный набор LAN и панели на `cdcab9c0` после исправления имитации HTTP-ответа в `test_fetch_can_post`. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/af5596c97695f1d4f10432093b4ad49a39ac25da/docs/handoff/P2-STATUS-RUNTIME-LAN-R2-THINKCENTRE-2026-12-08.md)
+**Следующий шаг на 8 декабря.** Проверить срок актуальности снимка демона на `3da21268`. Сверить отказ при будущей метке времени, границы возраста и чтение следующей корректной записи в CLI, панели и LAN-странице. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4b2bd849b528f5fd5bae6e1e3a469c70228e32c7/docs/handoff/P2-STATUS-TIMESTAMP-WINDOW-THINKCENTRE-2026-12-08.md)
+
+Повтор LAN и панели принят на `cdcab9c0`. После исправления HTTP-фикстуры прошли 27 проверок LAN и 88 проверок панели с первого прогона без пропусков. Подтверждены чтение секций перехвата и sing-box и запросы GET/POST. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7e40a47fac0efa535c9ab1674c37da15b9689b26/docs/reports/2026-12-08T1924Z_p2-status-runtime-lan-r2.md)
 
 На `2b6c8483` прошли проверки чтения перехвата и sing-box в CLI, панели и три новых сценария LAN. Полный набор LAN дал 26 из 27: `test_fetch_can_post` упал и на родителе из-за отсутствующего атрибута `chunked` в имитации HTTP-ответа. Панель прошла 88 из 88 при повторе после одного плавающего сбоя. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/3687411b4ab68c49ffc7a07c01d18b2194f00411/docs/reports/2026-12-08T1856Z_p2-status-runtime-sections.md)
 
