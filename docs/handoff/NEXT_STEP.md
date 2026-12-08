@@ -1,8 +1,10 @@
-# Следующий шаг · P2 · повтор проверки декодирования снимка
+# Следующий шаг · P2 · квоты в снимке демона
 
-Повторить проверку декодирования снимка на `facaca67`. Сверить отказ самого декодера, штатные ответы CLI, панели и LAN-страницы и запись признака watchdog. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6f086c8f4c22c131e89598afeb98a09e4360062f/docs/handoff/P2-STATUS-JSON-DECODER-R2-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+Проверить квоты в снимке демона на `b6f8eea6`. Сверить штатные ответы CLI, панели и LAN при повреждении квот и чтение старых неполных записей. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5d3330163d1f925be5e4d549b7f681f61c796fad/docs/handoff/P2-STATUS-QUOTA-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
 
-Первый кандидат `5b4c9c1e` требует повтора. Отдельная проба подтвердила обработку отказов JSON и запись признака watchdog. `STATUS` и `LAN` дали по одному падению: CPython 3.12.3 разбирал JSON выбранной вложенности. Остальные фазы прошли. [Первый отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6949a865865901b4dcf7180cc3479d3bb69b6a71/docs/reports/2026-12-08T2146Z_p2-status-json-decoder.md)
+Повтор проверки декодирования принят на `facaca67`. Прошли все 266 тестов четырёх наборов без пропусков. Подтверждены отказ самого JSON-декодера, штатные ответы, восстановление чтения и признак watchdog. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/58131ce280abb903a63f1a0aaf205a3b7dcd7a06/docs/reports/2026-12-08T2214Z_p2-status-json-decoder-r2.md)
+
+Первый кандидат `5b4c9c1e` не прошёл приёмку. Отдельная проба подтвердила обработку отказов JSON и запись признака watchdog. `STATUS` и `LAN` дали по одному падению: CPython 3.12.3 разбирал JSON выбранной вложенности. Остальные фазы прошли. [Первый отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6949a865865901b4dcf7180cc3479d3bb69b6a71/docs/reports/2026-12-08T2146Z_p2-status-json-decoder.md)
 
 Чтение событий в снимке принято на `a8cb20f2`. Все восемь фаз прошли с первого прогона без пропусков, 340 тестов по строкам фаз. Подтверждены сохранение порядка исправных записей, отображение старых событий без времени и чтение событий панели из SQLite. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d09ce9f1430adfa34e907400f201b578001515ee/docs/reports/2026-12-08T2109Z_p2-status-events.md)
 
