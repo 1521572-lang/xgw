@@ -1764,16 +1764,17 @@ class Daemon:
             return standalone.tick(self, applied, now)
         self._standalone_exiting = False
         # Заявки, принятые перед сменой режима, остаются в очереди до такта с VPN.
-        asked = self._requests.take("refresh", "scan")
-        refresh_asked, scan_asked = "refresh" in asked, "scan" in asked
+        scan_asked = bool(self._requests.take("scan"))
         if applied is None:
             # Блокировку ставим до ожидания сети даже на первом шаге и при повреждении
             # конфига. Состояние процесса Xray по одному файлу определить нельзя.
             if self.cfg.capture.hold_blocks:
                 self._guard_capture(self.xray_down_since is None, now)
             # Первый запуск: рабочего конфига ещё нет — собрать и запустить Xray.
-            if now >= self.next_refresh or refresh_asked or self._rebuild_asked:
-                self._refresh(now, via_xray=False, urgent=True, background=False)
+            if (now >= self.next_refresh or self._requests.pending("refresh")
+                    or self._rebuild_asked):
+                self._refresh(now, via_xray=False, urgent=True, background=False,
+                              accept_request=True)
             at = self._spent("первая сборка конфига", at)
             applied = engine.read_json(self.paths.xray_config_file)
             if applied is None:
@@ -1920,20 +1921,21 @@ class Daemon:
         elif not changed and state is State.ALL_DEAD and now >= self.next_all_dead:
             # Внеочередное обновление подписки напрямую и скан всех запасных.
             self.next_all_dead = now + ALL_DEAD_RETRY
-            changed = self._refresh(now, via_xray=False, urgent=True)
+            changed = self._refresh(now, via_xray=False, urgent=True, accept_request=True)
             self._queue_scan(view, now, everything=True)
         elif not changed and state is State.RESERVE and now >= self.next_all_dead:
             # Трафик несёт резервный выход и тратит квоту: подписка могла сменить серверы —
             # обновить её напрямую (через Xray запрос шёл бы через тот же резервный) и
             # проверить запасные, чтобы поскорее заменить мёртвых участников.
             self.next_all_dead = now + RESERVE_RETRY
-            changed = self._refresh(now, via_xray=False, urgent=False)
+            changed = self._refresh(now, via_xray=False, urgent=False, accept_request=True)
             self._queue_scan(view, now)
         elif not changed and (
-            refresh_asked or (state is not State.WAN_DOWN and now >= self.next_refresh)
+            self._requests.pending("refresh")
+            or (state is not State.WAN_DOWN and now >= self.next_refresh)
         ):
             changed = self._refresh(now, via_xray=signals.xray_ok, urgent=urgent,
-                                    asked=refresh_asked)
+                                    accept_request=True)
         elif not changed and self._rebuild_asked and self.inventory is not None:
             self._rebuild_asked = False
             self._save_inventory(self.inventory)
@@ -3065,17 +3067,19 @@ class Daemon:
 
     def _refresh(
         self, now: float, *, via_xray: bool, urgent: bool, background: bool = True,
-        asked: bool = False,
+        accept_request: bool = False,
     ) -> bool:
         """Опрос подписок и применение изменений. Опрос — в фоновом потоке (REFRESH_WAIT):
         шаг ждёт его не дольше refresh_wait (background=False — до конца: первый запуск,
         рабочего конфига ещё нет), не дождался — итог применит первый шаг после конца опроса
-        (_refresh_done). Опрос уже идёт — второй не начинается, срочность переходит к нему."""
+        (_refresh_done). Опрос уже идёт — второй не начинается, срочность переходит к нему.
+        Штатный такт передаёт ручную заявку выбранному опросу через accept_request."""
         if self.stopping:
             return False
         job = self._fetch if self._fetch is not None else self._start_fetch(now, via_xray)
         job.urgent = job.urgent or urgent
-        job.asked = job.asked or asked
+        if accept_request and self._requests.take("refresh"):
+            job.asked = True
         with job.lock:
             job.waiting = True
         job.done.wait(self.refresh_wait if background else None)

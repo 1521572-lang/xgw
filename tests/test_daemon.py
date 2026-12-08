@@ -1428,6 +1428,22 @@ def test_refresh_request_is_served_on_the_next_tick(daemon):
     assert daemon.collected == [True] and not daemon.refresh_pending
 
 
+def test_refresh_waits_through_a_tick_that_applies_a_config(daemon, monkeypatch):
+    _started(daemon)
+    daemon.tick()
+    daemon.request_refresh()
+
+    with monkeypatch.context() as installing:
+        installing.setattr(daemon, "_finish_build", lambda: True)
+        daemon.tick()
+    assert daemon.refresh_pending and daemon.collected == []
+
+    daemon.request_refresh()
+    daemon.tick()
+    daemon.tick()
+    assert daemon.collected == [True] and not daemon.refresh_pending
+
+
 def _slow_collect(daemon: Harness) -> threading.Event:
     """Опрос подписок, который ждёт, пока тест не откроет ворота."""
     gate = threading.Event()
@@ -1435,6 +1451,29 @@ def _slow_collect(daemon: Harness) -> threading.Event:
     daemon._collect = lambda via_xray: gate.wait(5) and collect(via_xray)
     daemon.refresh_wait = 0.05
     return gate
+
+
+def test_refresh_waits_for_the_previous_completed_poll_to_be_applied(daemon):
+    _started(daemon)
+    gate = _slow_collect(daemon)
+    daemon.next_refresh = 0.0
+    try:
+        daemon.tick()
+        assert daemon.refresh_pending and daemon.collected == []
+        poll = daemon._fetch
+        assert poll is not None
+        gate.set()
+        assert poll.done.wait(5)
+        daemon.request_refresh()
+
+        daemon.tick()
+        assert daemon.refresh_pending and daemon.collected == [True]
+
+        daemon.refresh_wait = None
+        daemon.tick()
+        assert not daemon.refresh_pending and daemon.collected == [True, True]
+    finally:
+        gate.set()
 
 
 def test_slow_subscription_poll_runs_outside_the_step(daemon):
