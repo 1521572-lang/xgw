@@ -9,7 +9,7 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить чтение снимка демона на `505664cb`. Сверить обработку неверной кодировки и метки времени, ответы CLI и панели и сохранение байтов файла. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6366f78f4d86f08ab43978fbbe04205c47a2f12a/docs/handoff/P2-INVALID-STATUS-SNAPSHOT-THINKCENTRE-2026-12-08.md)
+Проверить чтение снимка демона на `505664cb`. Сверить обработку неверной кодировки и метки времени, ответы CLI и панели и сохранение байтов файла. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/a2a1f461ef2ae2efca935a071d040c128c1b948a/docs/handoff/P2-INVALID-STATUS-SNAPSHOT-THINKCENTRE-2026-12-08.md)
 
 Причина ожидания проверки запасных в CLI принята на `c7a431a9`. В VM прошли 217 тестов без пропусков. Подтверждены текст и JSON со свежим снимком, прежний ответ на устаревший снимок и при остановке службы, сохранение байтов файла. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/63ded2ab9fec9d2e0c42410b9dbb1e0b73478b2e/docs/reports/2026-12-08T1636Z_p2-cli-scan-wait.md)
 
