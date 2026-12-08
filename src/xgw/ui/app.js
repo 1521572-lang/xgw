@@ -223,6 +223,7 @@
   // --- обмен со шлюзом ------------------------------------------------------
 
   async function load() {
+    if (gone) return;
     try {
       // Фокус — для ярлыка и значка в трее: вкладку в фокусе они выводят вперёд, а не
       // открывают новую (tray.open_panel).
@@ -230,13 +231,15 @@
         cache: "no-store", credentials: "same-origin",
         headers: { "X-XGW-Focus": document.hasFocus() ? "1" : "0" },
       });
+      if (gone) return;
       if (response.status === 401) {
         location.reload();
         return;
       }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      state = await response.json();
+      const current = await response.json();
       if (gone) return;
+      state = current;
       $("banner").hidden = true;
       render();
     } catch (error) {
@@ -257,7 +260,7 @@
   }
 
   async function act(name, body, busyNode) {
-    if (acting) return false;
+    if (gone || acting) return false;
     acting = true;
     if (busyNode) busyNode.dataset.busy = "1";
     let ok = false;
@@ -268,15 +271,18 @@
         headers: { "Content-Type": "application/json", "X-XGW-Panel": "1" },
         body: JSON.stringify(body || {}),
       });
+      if (gone) return false;
       if (response.status === 401) {
         location.reload();
         return false;
       }
       if (!response.ok) throw new Error((await response.text()).trim() || `HTTP ${response.status}`);
       const result = await response.json();
+      if (gone) return false;
       ok = Boolean(result.ok);
       toast(result.text, result.notes, !ok);
     } catch (error) {
+      if (gone) return false;
       toast(`Не получилось: ${error.message}`, [], true);
     } finally {
       acting = false;
@@ -2345,6 +2351,8 @@
   // Шлюзу: вкладка скрылась (окно свёрнуто, открыта другая вкладка) или закрылась. По этому
   // ярлык решает: вывести вперёд свёрнутое окно или сразу открыть новую вкладку.
   function tell(how) {
+    // Уступившая вкладка больше не сообщает о своём закрытии от имени текущей.
+    if (gone) return;
     fetch("/api/state", {
       cache: "no-store", credentials: "same-origin", keepalive: true,
       headers: { "X-XGW-Focus": how },
@@ -2354,7 +2362,7 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       clearTimeout(timer);
-      if (!gone) tell("hidden");
+      tell("hidden");
     } else if (!gone) load().then(schedule);
   });
   window.addEventListener("pagehide", () => tell("closed"));

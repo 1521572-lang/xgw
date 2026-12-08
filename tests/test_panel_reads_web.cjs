@@ -33,19 +33,36 @@ function page(storage = new Map()) {
   const periods = ["1", "7", "30"];
   for (const days of periods) element(days).dataset.days = days;
   element("tab-subs").parentElement = new Element();
+  const documentEvents = new Map();
+  const windowEvents = new Map();
   const document = {
     getElementById: element,
     querySelectorAll: selector => selector === ".usage-period" ? periods.map(element) : [],
-    addEventListener() {},
+    hasFocus: () => true,
+    addEventListener: (event, callback) => documentEvents.set(event, callback),
     createElement: () => new Element(),
   };
   let now = 0;
   let reloads = 0;
+  let closed = 0;
+  let channel;
+  class BroadcastChannel {
+    constructor() { channel = this; }
+    postMessage() {}
+  }
   const requests = [];
   const timers = new Map();
   const context = {
     AbortController, Node: Element, document, navigator: {},
-    window: {addEventListener() {}},
+    BroadcastChannel,
+    window: {
+      BroadcastChannel,
+      addEventListener: (event, callback) => windowEvents.set(event, callback),
+      close() {
+        closed++;
+        windowEvents.get("pagehide")();
+      },
+    },
     performance: {now: () => now},
     location: {reload: () => reloads++},
     localStorage: {
@@ -59,10 +76,11 @@ function page(storage = new Map()) {
     },
     clearTimeout: handle => timers.delete(handle),
     fetch: (url, options) => new Promise((resolve, reject) => {
-      assert.equal(options.method ?? "GET", "GET");
+      assert.equal(options.method ?? "GET", url === "/api/refresh" ? "POST" : "GET");
       assert.equal(options.credentials, "same-origin");
-      options.signal.addEventListener("abort", () => reject(new Error("aborted")), {once: true});
-      requests.push({url, respond(status, body) {
+      if (url !== "/api/state" && url !== "/api/refresh") assert.ok(options.signal);
+      options.signal?.addEventListener("abort", () => reject(new Error("aborted")), {once: true});
+      requests.push({url, options, respond(status, body) {
         resolve({status, ok: status === 200, json: async () => body});
       }});
     }),
@@ -79,6 +97,15 @@ function page(storage = new Map()) {
     requests, element, poll: context.poll, reloads: () => reloads,
     showPool: context.showPool, poolReport: context.poolReport,
     select: days => element(days).events.click(),
+    emit: event => windowEvents.get(event)(),
+    hide() {
+      document.hidden = true;
+      documentEvents.get("visibilitychange")();
+    },
+    yieldToNewTab() {
+      channel.onmessage({data: {at: Date.now() + 1000, id: 1}});
+    },
+    closed: () => closed,
     advance(milliseconds) {
       now += milliseconds;
       for (const [handle, timer] of timers) {
@@ -217,4 +244,39 @@ test("a list without a summary timestamp retries after a timeout", async () => {
   browser.showPool(oldSummary);
   assert.equal(browser.poolReport().region, "EU");
   assert.equal(browser.requests.length, 2);
+});
+
+test("the yielding tab stays quiet while old requests finish", async () => {
+  const browser = page();
+  browser.emit("focus");
+  browser.element("refresh").events.click();
+  assert.deepEqual(browser.requests.map(request => request.url), ["/api/state", "/api/refresh"]);
+  assert.equal(browser.requests[0].options.headers["X-XGW-Focus"], "1");
+  assert.equal(browser.requests[1].options.method, "POST");
+  browser.yieldToNewTab();
+  assert.equal(browser.closed(), 1);
+  browser.hide();
+  browser.emit("focus");
+  browser.element("refresh").events.click();
+  assert.equal(browser.requests.length, 2);
+  browser.requests[0].respond(401);
+  browser.requests[1].respond(401);
+  await settle();
+  assert.equal(browser.reloads(), 0);
+  assert.equal(browser.requests.length, 2);
+});
+
+test("the active tab keeps sending hide and close signals and prompts for expired login", async () => {
+  const browser = page();
+  browser.emit("focus");
+  browser.requests[0].respond(401);
+  await settle();
+  assert.equal(browser.reloads(), 1);
+  browser.hide();
+  browser.emit("pagehide");
+  const signals = browser.requests.slice(1);
+  assert.deepEqual(
+    signals.map(request => request.options.headers["X-XGW-Focus"]), ["hidden", "closed"],
+  );
+  assert.ok(signals.every(request => request.url === "/api/state" && request.options.keepalive));
 });
