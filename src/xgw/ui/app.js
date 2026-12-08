@@ -82,7 +82,7 @@
   const USAGE_KEY = "xgw-usage-days";
   const USAGE_REFRESH_MS = 60000;
   const USAGE_RETRY_MS = 10000;
-  const USAGE_TIMEOUT_MS = 10000;
+  const SIDE_READ_TIMEOUT_MS = 10000;
   let usageDays = "1";
   try {
     const saved = localStorage.getItem(USAGE_KEY);
@@ -1710,37 +1710,60 @@
     return `Через бесплатные серверы: ${names} — сервер «${flow.server || "?"}»${flow.country ? ` (${flow.country})` : ""}${rate}, задержка ${flow.delay_ms || 0} мс; живых ${flow.alive || 0} из ${flow.members || 0}.`;
   }
 
-  // Строки серверов пула — только пока открыта вкладка; заново — по новой сводке демона.
-  function wantPool(s) {
-    const pool = s.free_pool || {};
-    const sum = pool.mode !== "off" ? pool.summary : null;
-    if (!sum) {
-      poolList = null;
-      poolAt = null;
-      return;
-    }
-    const at = sum.computed_at || 0;
-    if (tab !== "pool" || poolLoading || at === poolAt) return;
-    loadPool(at);
+  function poolSelection(s) {
+    const { mode, summary } = s?.free_pool || {};
+    if (!mode || mode === "off" || !summary) return null;
+    const region = summary.region || "";
+    return { mode, region, key: JSON.stringify([mode, region, summary.computed_at || 0]) };
   }
 
-  async function loadPool(at) {
+  function poolMatches(data, selection) {
+    return data?.mode === selection.mode && (!selection.region || data.region === selection.region);
+  }
+
+  // Строки серверов пула — только пока открыта вкладка; заново — при смене сводки или режима.
+  function wantPool(s) {
+    const selection = poolSelection(s);
+    if (!selection || (poolList && !poolMatches(poolList, selection))) {
+      poolList = null;
+      poolAt = null;
+    }
+    if (!selection || gone || document.hidden || tab !== "pool" || poolLoading
+        || selection.key === poolAt) return;
+    loadPool(selection);
+  }
+
+  async function loadPool(selection) {
     poolLoading = true;
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), SIDE_READ_TIMEOUT_MS);
+    let data;
     try {
-      const response = await fetch("/api/pool", { cache: "no-store", credentials: "same-origin" });
+      const response = await fetch("/api/pool", {
+        cache: "no-store", credentials: "same-origin", signal: request.signal,
+      });
       if (response.status === 401) {
-        location.reload();
+        if (!gone) location.reload();
         return;
       }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      poolList = await response.json();
-      poolAt = at;
-    } catch (error) {
-      return; // не вышло — снова при следующем опросе состояния
+      data = await response.json();
+    } catch {
+      // Повторить при следующем опросе состояния или сразу после смены сводки.
     } finally {
+      clearTimeout(timeout);
       poolLoading = false;
     }
-    if (state && !gone) render();
+    const current = poolSelection(state);
+    if (gone || !current) return;
+    if (selection.key !== current.key) {
+      wantPool(state);
+      return;
+    }
+    if (!poolMatches(data, current) || !Array.isArray(data.servers)) return;
+    poolList = data;
+    poolAt = current.key;
+    render();
   }
 
   function showTab(name) {
@@ -2033,7 +2056,7 @@
   async function loadUsage(days) {
     usageLoading = true;
     const request = new AbortController();
-    const timeout = setTimeout(() => request.abort(), USAGE_TIMEOUT_MS);
+    const timeout = setTimeout(() => request.abort(), SIDE_READ_TIMEOUT_MS);
     let data;
     let error = "";
     try {

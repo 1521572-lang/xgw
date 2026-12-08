@@ -588,6 +588,55 @@ def test_servers_page_acts_through_the_panel(qapp, demo, tmp_path):
     win.close()
 
 
+def test_pool_list_discards_the_old_region_and_keeps_the_search(qapp, demo, tmp_path, monkeypatch):
+    region = "EU"
+    requests = []
+    release = {key: threading.Event() for key in ("EU", "US")}
+    original = demo.state
+
+    def state():
+        # Older summaries may already contain a region without computed_at.
+        return original() | {"free_pool": {"mode": "observe", "summary": {"region": region}}}
+
+    def pool_servers():
+        requested = region
+        requests.append(requested)
+        release[requested].wait(5)
+        return {"mode": "observe", "region": requested, "servers": []}
+
+    monkeypatch.setattr(demo, "state", state)
+    monkeypatch.setattr(demo, "pool_servers", pool_servers)
+    client = _client(demo.port)
+    win = _window(client, tmp_path)
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        win.nav.setCurrentRow(1)
+        page = win.servers
+        page.search.setText("учебный")
+        page.tab_buttons[1].click()
+        wait(qapp, lambda: requests == ["EU"])
+
+        region = "US"
+        client.poll_soon(0)
+        wait(qapp, lambda: win.state["free_pool"]["summary"]["region"] == "US")
+        assert requests == ["EU"]
+        release["EU"].set()
+        wait(qapp, lambda: requests == ["EU", "US"])
+        assert page.pool is None
+        release["US"].set()
+        wait(qapp, lambda: page.pool is not None)
+        assert page.pool["region"] == "US"
+        assert page.search.text() == "учебный"
+        page.show_state(win.state)
+        assert not client.side["pool"].busy
+    finally:
+        for event in release.values():
+            event.set()
+        win.close()
+
+
 def test_devices_page_only_changes_routes_through_the_panel(qapp, demo, tmp_path, monkeypatch):
     sent = []
 

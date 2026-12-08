@@ -299,6 +299,9 @@ def test_pool_servers_come_separately_and_only_after_login(rig):
     response, text = rig.client.request("GET", "/api/pool")
     assert response.status == 200
     assert json.loads(text) == {"mode": "off", "region": "EU", "servers": []}
+    head, body = rig.client.request("HEAD", "/api/pool")
+    assert head.status == 200 and body == ""
+    assert head.getheader("Content-Length") == response.getheader("Content-Length")
 
 
 def test_one_time_login_code_works_once_and_only_for_a_minute(rig, monkeypatch):

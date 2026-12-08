@@ -379,7 +379,8 @@ class ServersPage(QWidget):
         self.state: dict | None = None
         self.query = ""
         self.pool: dict | None = None
-        self.pool_at: object = None
+        self.pool_key: tuple[str, str, float] | None = None
+        self.pool_session = main.client.session
         self.confirm = lambda title, text, yes: confirm(self, title, text, yes)
         self.setObjectName("page")
         outer = QVBoxLayout(self)
@@ -503,6 +504,9 @@ class ServersPage(QWidget):
 
     def show_state(self, state: dict | None) -> None:
         self.state = state
+        if self.pool_session is not self.main.client.session:
+            self.pool_session = self.main.client.session
+            self.pool, self.pool_key = None, None
         if self.stack.currentIndex() == 0:
             self._show_subs()
         else:
@@ -577,6 +581,19 @@ class ServersPage(QWidget):
         for frame, *_rest in self.removed_rows[len(rows):]:
             frame.hide()
 
+    def _pool_selection(self) -> tuple[str, str, float] | None:
+        pool = (self.state or {}).get("free_pool") or {}
+        mode = pool.get("mode") or "off"
+        summary = pool.get("summary")
+        if mode == "off" or not summary:
+            return None
+        return mode, summary.get("region") or "", summary.get("computed_at") or 0
+
+    @staticmethod
+    def _pool_matches(data: dict, selection: tuple[str, str, float]) -> bool:
+        mode, region, _ = selection
+        return data.get("mode") == mode and (not region or data.get("region") == region)
+
     def _show_pool(self) -> None:
         state = self.state
         mode, text, flow = listing.pool_summary(state)
@@ -588,13 +605,14 @@ class ServersPage(QWidget):
         self.pool_back.setVisible(mode == "on")
         self.pool_off.setVisible(mode == "observe")
         self.pool_refresh.setVisible(mode != "off")
-        summary = ((state or {}).get("free_pool") or {}).get("summary") or {}
-        at = summary.get("computed_at") if mode != "off" else None
-        if mode == "off" or not summary:
-            self.pool, self.pool_at = None, None
-        elif at != self.pool_at and self.isVisible():
-            self.main.client.fetch("pool", "/api/pool", lambda data, error, a=at:
-                                   self._pool_loaded(data, error, a))
+        selection = self._pool_selection()
+        if selection is None or (
+            self.pool is not None and not self._pool_matches(self.pool, selection)
+        ):
+            self.pool, self.pool_key = None, None
+        if selection is not None and selection != self.pool_key and self.isVisible():
+            self.main.client.fetch("pool", "/api/pool", lambda data, error:
+                                   self._pool_loaded(data, error, selection))
         groups = listing.pool_groups(state, self.pool, self.query) if self.pool else []
         keep = set()
         for position, group in enumerate(groups):
@@ -610,17 +628,24 @@ class ServersPage(QWidget):
         for source, widget in self.pool_groups.items():
             if source not in keep:
                 widget.hide()
-        empty = ("" if mode == "off" or not summary else
+        empty = ("" if selection is None else
                  "Загружаю список серверов…" if self.pool is None else
                  "Источники ещё не дали серверов." if not groups else "")
         set_text(self.pool_empty, empty)
         self.pool_empty.setVisible(bool(empty))
 
-    def _pool_loaded(self, data: dict | None, error: str, at: object) -> None:
+    def _pool_loaded(self, data: dict | None, error: str,
+                     selection: tuple[str, str, float]) -> None:
+        if selection != self._pool_selection():
+            if self.stack.currentIndex() == 1:
+                self._show_pool()
+            return
         if data is None:
             set_text(self.pool_empty, f"Список серверов не получен: {error}")
             return
-        self.pool, self.pool_at = data, at
+        if not self._pool_matches(data, selection) or not isinstance(data.get("servers"), list):
+            return
+        self.pool, self.pool_key = data, selection
         if self.stack.currentIndex() == 1:
             self._show_pool()
 

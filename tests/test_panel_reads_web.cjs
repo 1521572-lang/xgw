@@ -68,9 +68,16 @@ function page(storage = new Map()) {
     }),
   };
   assert.ok(source.includes(startup));
-  vm.runInNewContext(source.replace(startup, "  state = {}; globalThis.poll = wantUsage;"), context);
+  vm.runInNewContext(source.replace(startup, `
+    state = {};
+    render = () => wantPool(state);
+    globalThis.poll = wantUsage;
+    globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
+    globalThis.poolReport = () => poolList;
+  `), context);
   return {
     requests, element, poll: context.poll, reloads: () => reloads,
+    showPool: context.showPool, poolReport: context.poolReport,
     select: days => element(days).events.click(),
     advance(milliseconds) {
       now += milliseconds;
@@ -163,4 +170,51 @@ test("timeout releases the outstanding request so the chosen period can load", a
   browser.requests[1].respond(200, report(7));
   await settle();
   assert.match(browser.element("usage-text").textContent, /^За 7 дней/);
+});
+
+const poolState = (mode, region, computed_at) => ({mode, summary: {region, computed_at}});
+const poolRows = (mode, region) => ({mode, region, servers: [{name: region}]});
+
+test("the server list follows region and mode even when the summary timestamp repeats", async () => {
+  const browser = page();
+  browser.showPool(poolState("observe", "EU", 42));
+  browser.showPool(poolState("on", "US", 42));
+  assert.equal(browser.requests.length, 1);
+  browser.requests[0].respond(200, poolRows("observe", "EU"));
+  await settle();
+  assert.equal(browser.poolReport(), null);
+  assert.equal(browser.requests.length, 2);
+
+  browser.requests[1].respond(200, poolRows("on", "US"));
+  await settle();
+  assert.equal(browser.poolReport().servers[0].name, "US");
+  browser.showPool(poolState("on", "EU", 42));
+  assert.equal(browser.poolReport(), null);
+  assert.equal(browser.requests.length, 3);
+
+  browser.requests[2].respond(200, poolRows("on", "US"));
+  await settle();
+  assert.equal(browser.poolReport(), null);
+  browser.showPool(poolState("on", "EU", 42));
+  assert.equal(browser.requests.length, 4);
+  browser.showPool({mode: "off"});
+  browser.requests[3].respond(200, poolRows("on", "EU"));
+  await settle();
+  assert.equal(browser.poolReport(), null);
+  assert.ok(browser.requests.every(request => request.url === "/api/pool"));
+});
+
+test("a list without a summary timestamp retries after a timeout", async () => {
+  const browser = page();
+  const oldSummary = poolState("observe", "EU");
+  browser.showPool(oldSummary);
+  browser.advance(10000);
+  await settle();
+  browser.showPool(oldSummary);
+  assert.equal(browser.requests.length, 2);
+  browser.requests[1].respond(200, poolRows("observe", "EU"));
+  await settle();
+  browser.showPool(oldSummary);
+  assert.equal(browser.poolReport().region, "EU");
+  assert.equal(browser.requests.length, 2);
 });
