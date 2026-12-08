@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -178,6 +179,19 @@ def _no_dns(monkeypatch):
     yield
     engine.forget_quarantine()
     engine._hosts_cache.clear()
+
+
+@pytest.fixture
+def snapshot_beyond_json_nesting() -> bytes:
+    """Return a fresh-looking status document the current JSON decoder rejects."""
+    header = json.dumps({"updated": time.time(), "daemon": True, "xray": {"ok": True}})
+    for depth in (16_384, 32_768):
+        payload = header[:-1] + ',"extra":' + "[" * depth + "0" + "]" * depth + "}"
+        try:
+            json.loads(payload)
+        except RecursionError:
+            return payload.encode("utf-8")
+    pytest.fail("JSON decoder accepted both nesting depths in the status fixture")
 
 
 REGEN = os.environ.get("XGW_REGEN_GOLDEN") == "1"

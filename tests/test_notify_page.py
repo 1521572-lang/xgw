@@ -2,7 +2,6 @@
 
 import http.client
 import json
-import sys
 import time
 from urllib.parse import quote, urlencode
 
@@ -362,9 +361,8 @@ def test_server_preserves_valid_events_when_journal_rows_are_damaged(served):
     assert served.paths.status_file.read_bytes() == before
 
 
-def test_server_recovers_after_a_snapshot_exceeds_json_nesting(served):
-    depth = sys.getrecursionlimit() + 1
-    payload = b'{"extra":' + b"[" * depth + b"0" + b"]" * depth + b"}"
+def test_server_recovers_after_a_snapshot_exceeds_json_nesting(served, snapshot_beyond_json_nesting):
+    payload = snapshot_beyond_json_nesting
     served.paths.status_file.write_bytes(payload)
     form = {"Content-Type": "application/x-www-form-urlencoded"}
     code, headers, _ = _request(served, "/login", method="POST", headers=form,

@@ -711,13 +711,14 @@ def test_read_status_ignores_invalid_snapshots_without_writing(tmp_path, payload
     assert paths.status_file.read_bytes() == payload
 
 
-def test_status_reader_and_watchdog_handle_json_decoder_limits(tmp_path):
+def test_status_reader_and_watchdog_handle_json_decoder_limits(
+    tmp_path, snapshot_beyond_json_nesting,
+):
     paths = Paths(root=tmp_path)
     paths.ensure()
-    depth = sys.getrecursionlimit() + 1
     digits = sys.int_info.str_digits_check_threshold
     payloads = (
-        b'{"value":' + b"[" * depth + b"0" + b"]" * depth + b"}",
+        snapshot_beyond_json_nesting,
         b'{"value":' + b"9" * (digits + 1) + b"}",
     )
     previous_limit = sys.get_int_max_str_digits()
