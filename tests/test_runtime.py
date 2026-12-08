@@ -16,7 +16,7 @@ import pytest
 
 from xgw.config import Config, Subscription
 from xgw.generator.builder import NodeInfo
-from xgw.paths import Paths
+from xgw.paths import Paths, atomic_write_bytes
 from xgw.store import Store
 from xgw.watch import status
 from xgw.watch.notify import Notifier
@@ -199,12 +199,11 @@ def test_measurement_generation_uses_binary_content_and_invocation(tmp_path, mon
     key = service_module.measurement_generation(service, binary)
     assert key and service_module.measurement_generation(service, binary) == key
 
-    replacement = tmp_path / "replacement"
-    replacement.write_bytes(binary.read_bytes())
-    replacement.replace(binary)
-    assert service_module.measurement_generation(service, binary) == key
-    binary.write_bytes(b"kernel-two")
-    updated = service_module.measurement_generation(service, binary)
+    with binary.open("rb") as original:
+        atomic_write_bytes(binary, original.read())
+        assert service_module.measurement_generation(service, binary) == key
+        atomic_write_bytes(binary, b"kernel-two")
+        updated = service_module.measurement_generation(service, binary)
     assert updated and updated != key
     runtime = service_module.RuntimeIdentity("next-start", 20, binary)
     assert service_module.measurement_generation(service, binary) != updated
@@ -231,7 +230,8 @@ def test_systemd_measurement_distinguishes_loaded_bytes_and_rejects_a_race(tmp_p
     monkeypatch.setattr(service_module, "_binary_fingerprint", read)
     initial = service_module.measurement_generation(service, binary)
     assert initial
-    loaded.write_bytes(b"image-v2")
+    # Моделируем другой образ по /proc/<pid>/exe без записи поверх исполняемого файла.
+    atomic_write_bytes(loaded, b"image-v2")
     updated = service_module.measurement_generation(service, binary)
     assert updated and updated != initial
 

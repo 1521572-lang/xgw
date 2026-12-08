@@ -18,7 +18,7 @@ from xgw.freepool.store import SOURCE_LEASE, PoolStore
 from xgw.generator import builder, diff
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
-from xgw.paths import Paths, atomic_write_json
+from xgw.paths import Paths, atomic_write_bytes, atomic_write_json
 
 LOG = logging.getLogger("test")
 NOW = 1_800_000_000.0
@@ -1733,7 +1733,7 @@ def test_pool_servers_are_measured_one_per_step(paths, monkeypatch):
 
     def replaced_xray(*args, **kwargs):
         result = measure(*args, **kwargs)
-        daemon.xray_bin.write_bytes(b"changed-xray")
+        atomic_write_bytes(daemon.xray_bin, b"changed")
         return result
 
     monkeypatch.setattr(speed, "measure", replaced_xray)

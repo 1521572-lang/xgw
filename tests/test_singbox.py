@@ -18,7 +18,7 @@ from xgw.config import Config
 from xgw.generator import profiles, singbox
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
-from xgw.paths import Paths, atomic_write_json, file_lock
+from xgw.paths import Paths, atomic_write_bytes, atomic_write_json, file_lock
 from xgw.sbcore import binary as sbbinary
 from xgw.xraycore import service as runtime_service
 from xgw.xraycore.binary import BinaryError
@@ -341,7 +341,7 @@ def test_bridge_measurement_context_requires_active_slot_and_matching_configs(
     assert set(before) == {(port, letter)}
     assert before[port, letter][0] == fingerprint
     assert core.bridge_measurement_contexts() == before
-    installed.write_bytes(b"fixture-two")
+    atomic_write_bytes(installed, b"fixture-two")
     changed_binary = core.bridge_measurement_contexts()
     assert changed_binary and changed_binary != before
     with file_lock(core.paths.lock_file):
