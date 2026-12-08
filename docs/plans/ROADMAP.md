@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 8 декабря.** Проверить «Проверку сети» на `404c053f`. Сверить общий снимок результата и события, откат при ошибке записи, повтор проверки и совместимость Web, Qt и диагностического CLI. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5be59f0ceaf1961f5873fa7159ec0ff12016bc02/docs/handoff/P2-NETCHECK-EVENT-SNAPSHOT-THINKCENTRE-2026-12-08.md)
+**Следующий шаг на 8 декабря.** Проверить вкладку панели и открытие из трея на `42dc4293`. Обычные GET и HEAD должны возвращать состояние без отметки вкладки. Сверить сигналы браузера, закрытие, скрытие и повторный фокус. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/a07a0b3bf05f2a661ebafc984dc3df3664a4c926/docs/handoff/P2-PANEL-TAB-LIFECYCLE-THINKCENTRE-2026-12-08.md)
+
+Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
 Статус и список серверов CLI приняты в VM на `84ad1245`. Прошли 119 проверок статуса, 92 панели и оба входа CLI. Два меньших файла watchdog дали 41/41, повтор полного `test_daemon.py` дал 212/212 в четырёх группах без пропусков. [Первый отчёт](https://github.com/1521572-lang/xgw/blob/82c9e871abc75eb62ddf41af078b533a5281b615/docs/reports/2026-12-08T0515Z_p2-cli-status-readonly.md) · [Отчёт повтора](https://github.com/1521572-lang/xgw/blob/522a2b4e376f1ce9c596e530810f3dbe4c46e100/docs/reports/2026-12-08T0708Z_p2-cli-status-watchdog-r2.md)
 
