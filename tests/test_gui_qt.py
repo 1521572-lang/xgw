@@ -257,6 +257,49 @@ def test_client_polls_one_request_at_a_time_and_acts_once(qapp, demo):
     client.stop()
 
 
+@pytest.mark.parametrize("cookie", ["0" * 64, COOKIE], ids=["expired", "accepted"])
+def test_client_keeps_new_login_when_an_old_action_finishes(qapp, demo, monkeypatch, cookie):
+    entered, release = threading.Event(), threading.Event()
+    post = demo._post
+    requests = []
+
+    def delay_first_post(handler, path, host):
+        requests.append(path)
+        if len(requests) == 1:
+            entered.set()
+            assert release.wait(8)
+        return post(handler, path, host)
+
+    monkeypatch.setattr(demo, "_post", delay_first_post)
+    client = _client(demo.port, cookie)
+    done, links, busy = [], [], []
+    client.actionFinished.connect(lambda *args: done.append(args))
+    client.linkChanged.connect(lambda link, _text: links.append(link))
+    client.busyChanged.connect(lambda *args: busy.append(args))
+    try:
+        assert client.act("scan")
+        wait(qapp, entered.is_set)
+        client.set_session(model.Session(demo.port, COOKIE))
+        client.start()
+        wait(qapp, lambda: client.link == clienting.LINK_OK)
+        assert client.actions.busy("scan") and not client.act("scan")
+
+        release.set()
+        wait(qapp, lambda: not client.actions.busy("scan"))
+        assert links == [clienting.LINK_OK]
+        assert done == [] and requests == ["/api/scan"]
+        assert busy == [("scan", True), ("scan", False)]
+
+        assert client.act("scan")
+        wait(qapp, lambda: done)
+        assert done[0][:2] == ("scan", True)
+        assert requests == ["/api/scan", "/api/scan"]
+        assert client.link == clienting.LINK_OK
+    finally:
+        release.set()
+        client.stop()
+
+
 def test_wrong_cookie_asks_for_login_and_stops_polling(qapp, demo):
     client = _client(demo.port, "0" * 64)
     links = []
@@ -264,6 +307,16 @@ def test_wrong_cookie_asks_for_login_and_stops_polling(qapp, demo):
     client.start()
     wait(qapp, lambda: links)
     assert links == [clienting.LINK_AUTH] and not client.timer.isActive()
+
+
+def test_current_action_with_expired_login_asks_to_sign_in(qapp, demo):
+    client = _client(demo.port, "0" * 64)
+    done = []
+    client.actionFinished.connect(lambda *args: done.append(args))
+    assert client.act("scan")
+    wait(qapp, lambda: done)
+    assert done[0][:2] == ("scan", False)
+    assert client.link == clienting.LINK_AUTH and not client.actions.busy("scan")
 
 
 def test_lost_panel_backs_off_instead_of_storming(qapp):

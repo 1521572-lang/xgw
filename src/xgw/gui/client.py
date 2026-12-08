@@ -53,6 +53,7 @@ class ApiClient(QObject):
                  *, rng: Callable[[], float] | None = None) -> None:
         super().__init__(parent)
         self.session = session
+        self._session_generation = 0
         self.network = QNetworkAccessManager(self)
         self.gate = model.PollGate()
         self.backoff = model.Backoff(rng) if rng is not None else model.Backoff()
@@ -73,6 +74,7 @@ class ApiClient(QObject):
 
     def set_session(self, session: model.Session | None) -> None:
         self.session = session
+        self._session_generation += 1
         self.gate.drop()
         self._poll_after_reply = False
         for gate in self.side.values():
@@ -186,20 +188,25 @@ class ApiClient(QObject):
         key = key or name
         if self.session is None or not self.actions.begin(key):
             return False
-        self.busyChanged.emit(key, True)
+        generation = self._session_generation
         data = QByteArray(json.dumps(body or {}, ensure_ascii=False).encode("utf-8"))
         reply = self.network.post(
             _request(f"{self.session.base}/api/{name}", cookie=self.session.cookie, post=True),
             data)
-        self._send(reply, lambda: self._act_done(reply, key))
+        self._send(reply, lambda: self._act_done(reply, key, generation))
+        self.busyChanged.emit(key, True)
         return True
 
-    def _act_done(self, reply: QNetworkReply, key: str) -> None:
+    def _act_done(self, reply: QNetworkReply, key: str, generation: int) -> None:
         code, data = _status(reply), bytes(reply.readAll())
         network = reply.errorString() if reply.error() != QNetworkReply.NetworkError.NoError else ""
         reply.deleteLater()
         self.actions.end(key)
         self.busyChanged.emit(key, False)
+        # Пока сервер отвечает, повтор той же команды заблокирован и после нового входа.
+        # Ответ прежнего сеанса освобождает кнопку и не влияет на состояние текущего входа.
+        if generation != self._session_generation:
+            return
         result = model.parse_json(data) if code == 200 else None
         if result is not None:
             ok = bool(result.get("ok"))
