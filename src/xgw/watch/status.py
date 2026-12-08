@@ -886,6 +886,16 @@ def _valid_snapshot_quota(quota: object) -> bool:
         return False
 
 
+def _valid_snapshot_subscription(subscription: object) -> bool:
+    return (
+        isinstance(subscription, dict)
+        and isinstance(subscription.get("name"), str)
+        and isinstance(subscription.get("limited"), bool | None)
+        and isinstance(subscription.get("cache_reason"), str | None)
+        and _displayable_timestamp(subscription.get("last_ok_ts"))
+    )
+
+
 def read_status(paths: Paths, max_age: float) -> dict | None:
     """Снимок штатного формата с возрастом от нуля до max_age секунд."""
     snapshot = _load_json_file(paths.status_file)
@@ -914,6 +924,21 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
     if quotas is not None and (
         not isinstance(quotas, dict)
         or not all(_valid_snapshot_quota(quota) for quota in quotas.values())
+    ):
+        return None
+    subscriptions = snapshot.get("subscriptions")
+    if subscriptions is not None and (
+        not isinstance(subscriptions, list)
+        or not all(_valid_snapshot_subscription(row) for row in subscriptions)
+    ):
+        return None
+    errors = snapshot.get("sub_errors")
+    if errors is not None and (
+        not isinstance(errors, dict) or any(
+            error is not None
+            and (not isinstance(error, dict) or not isinstance(error.get("error"), str | None))
+            for error in errors.values()
+        )
     ):
         return None
     events = snapshot.get("events")

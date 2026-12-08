@@ -1149,12 +1149,24 @@ def test_state_exposes_why_a_spare_scan_is_waiting(rig, user):
 @pytest.mark.parametrize("fields", [
     {"updated": None}, {"xray": "bad"}, {"spares": [None]},
     {"capture": "loaded"}, {"singbox": False}, {"quota": ["broken"]},
+    {"sub_errors": {"main": "offline"}},
 ])
 def test_state_stays_readable_when_the_daemon_snapshot_is_invalid(rig, user, fields):
     status.write_status(rig.paths, {**_snapshot(), **fields})
     before = rig.paths.status_file.read_bytes()
     state = user.state()
     assert state["updated"] is None and not state["xray"]["ok"]
+    assert rig.paths.status_file.read_bytes() == before
+
+
+def test_state_reads_a_subscription_error_without_its_timestamp(rig, user):
+    snapshot = {**_snapshot(), "sub_errors": {"main": {"error": "провайдер недоступен"}}}
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"]
+    assert state["subscriptions"][0]["error"] == "провайдер недоступен"
+    assert state["subscriptions"][0]["limited"] is True
     assert rig.paths.status_file.read_bytes() == before
 
 

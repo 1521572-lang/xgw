@@ -314,6 +314,7 @@ def test_status_preserves_valid_events_when_journal_rows_are_damaged(gateway, ca
 @pytest.mark.parametrize("fields", [
     {"updated": "NaN"}, {"members": ["bad row"]},
     {"capture": "busy"}, {"singbox": ["active"]}, {"quota": {"main": {"total": "100"}}},
+    {"subscriptions": [{"name": "main", "cache_reason": "offline", "last_ok_ts": 1e30}]},
 ])
 def test_status_falls_back_when_the_daemon_snapshot_is_invalid(gateway, capsys, fields):
     snapshot = {"updated": time.time(), "daemon": True, "state": "DEGRADED",
@@ -337,6 +338,24 @@ def test_status_reads_a_legacy_partial_quota(gateway, capsys):
     assert gateway.run("status", "--json") == 0
     result = json.loads(capsys.readouterr().out)
     assert result["daemon"] is True and result["quota"] == quota
+    assert gateway.paths.status_file.read_bytes() == before
+
+
+def test_status_reads_legacy_subscription_errors_without_a_saved_set(gateway, capsys):
+    subscriptions = [{"name": "old", "cache_reason": "провайдер недоступен"}]
+    errors = {"old": {"error": "провайдер недоступен"}}
+    cli.status.write_status(gateway.paths, {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY",
+        "subscriptions": subscriptions, "sub_errors": errors,
+    })
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    assert ("Подписка «old»: не обновилась (провайдер недоступен) — сохранённого набора нет"
+            in capsys.readouterr().out)
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["daemon"] is True
+    assert result["subscriptions"] == subscriptions and result["sub_errors"] == errors
     assert gateway.paths.status_file.read_bytes() == before
 
 

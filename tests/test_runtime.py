@@ -827,6 +827,36 @@ def test_read_status_checks_subscription_quota(tmp_path, quota, valid):
     assert paths.status_file.read_bytes() == before
 
 
+@pytest.mark.parametrize(("fields", "valid"), [
+    ({"subscriptions": None, "sub_errors": None}, True),
+    ({"subscriptions": [{"name": "old"}], "sub_errors": {"old": None}}, True),
+    ({"subscriptions": [{"name": ""}]}, True),
+    ({"subscriptions": [{"name": "main", "limited": True, "cache_reason": "offline",
+                         "last_ok_ts": 1_800_000_000}],
+      "sub_errors": {"main": {"error": "offline"}}}, True),
+    ({"subscriptions": {"name": "main"}}, False),
+    ({"subscriptions": [None]}, False),
+    ({"subscriptions": [{"limited": True}]}, False),
+    ({"subscriptions": [{"name": []}]}, False),
+    ({"subscriptions": [{"name": "main", "limited": "no"}]}, False),
+    ({"subscriptions": [{"name": "main", "cache_reason": ["offline"]}]}, False),
+    ({"subscriptions": [{"name": "main", "last_ok_ts": 1e30}]}, False),
+    ({"sub_errors": ["offline"]}, False),
+    ({"sub_errors": {"main": "offline"}}, False),
+    ({"sub_errors": {"main": {"error": True}}}, False),
+])
+def test_read_status_checks_subscription_diagnostics(tmp_path, fields, valid):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    snapshot = {"updated": time.time(), **fields}
+    status.write_status(paths, snapshot)
+    before = paths.status_file.read_bytes()
+    expected = snapshot if valid else None
+    assert status.read_status(paths, max_age=180) == expected
+    assert status.read_status(paths, max_age=float("inf")) == expected
+    assert paths.status_file.read_bytes() == before
+
+
 def test_read_status_keeps_valid_events_in_order(tmp_path):
     paths = Paths(root=tmp_path)
     paths.ensure()
