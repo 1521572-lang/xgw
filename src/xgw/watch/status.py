@@ -845,6 +845,28 @@ def set_watchdog_failure(paths: Paths, failed_at: float | None) -> None:
     write_status(paths, snapshot)
 
 
+def _snapshot_events(value: object) -> list[dict]:
+    """События, которые можно вывести, включая старые записи без времени."""
+    events = []
+    if not isinstance(value, list):
+        return events
+    for event in value:
+        if not isinstance(event, dict) or not all(
+            isinstance(event.get(key), str) for key in ("kind", "detail")
+        ):
+            continue
+        ts = event.get("ts")
+        if ts is not None:
+            if type(ts) not in (int, float):
+                continue
+            try:
+                datetime.datetime.fromtimestamp(ts)
+            except (OSError, OverflowError, ValueError):
+                continue
+        events.append(event)
+    return events
+
+
 def read_status(paths: Paths, max_age: float) -> dict | None:
     """Снимок штатного формата с возрастом от нуля до max_age секунд."""
     snapshot = _load_json_file(paths.status_file)
@@ -869,6 +891,9 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
             for row in rows
         ):
             return None
+    events = snapshot.get("events")
+    if events is not None:
+        snapshot["events"] = _snapshot_events(events)
     return snapshot
 
 
@@ -1365,6 +1390,6 @@ def render_status(status: dict) -> str:
     if events:
         lines.append("Последние события:")
         lines.extend(
-            f"  {_clock(event['ts'])}  {event['kind']}: {event['detail']}" for event in events[:8]
+            f"  {_clock(event.get('ts'))}  {event['kind']}: {event['detail']}" for event in events[:8]
         )
     return "\n".join(lines)

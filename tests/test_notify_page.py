@@ -338,6 +338,29 @@ def test_server_reads_the_next_snapshot_after_a_future_timestamp(served):
         assert served.paths.status_file.read_bytes() == before
 
 
+def test_server_preserves_valid_events_when_journal_rows_are_damaged(served):
+    events = [
+        {"ts": time.time(), "kind": "apply", "detail": "событие <тест>"},
+        {"kind": "rotation", "detail": "старое событие"},
+    ]
+    snapshot = {"updated": time.time(), "daemon": True, "state": "HEALTHY",
+                "events": [None, events[0], {"kind": "bad row"}, events[1]]}
+    status.write_status(served.paths, snapshot)
+    before = served.paths.status_file.read_bytes()
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    code, _, body = _request(served, "/", headers=auth)
+    assert code == 200 and "HEALTHY" in body
+    assert body.index("событие &lt;тест&gt;") < body.index(events[1]["detail"])
+    assert "bad row" not in body
+    code, _, body = _request(served, "/status.json", headers=auth)
+    assert code == 200 and json.loads(body)["status"] == {**snapshot, "events": events}
+    assert served.paths.status_file.read_bytes() == before
+
+
 def test_server_is_read_only(served):
     assert _request(served, "/", method="POST")[0] == 404
     for method in ("PUT", "DELETE"):

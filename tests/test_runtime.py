@@ -772,6 +772,29 @@ def test_read_status_checks_optional_runtime_sections(tmp_path, fields, valid):
     assert paths.status_file.read_bytes() == before
 
 
+def test_read_status_keeps_valid_events_in_order(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    now = time.time()
+    valid = [
+        {"ts": now, "kind": "apply", "detail": "current"},
+        {"kind": "rotation", "detail": "legacy"},
+        {"ts": None, "kind": "probe", "detail": "no timestamp"},
+    ]
+    bad_ts = ("old", True, float("inf"), float("nan"), 1e30)
+    damaged = [
+        {"kind": "apply", "detail": "damaged", "ts": ts} for ts in bad_ts
+    ] + [None, {"kind": "missing detail"}, {"kind": 1, "detail": "invalid kind"}]
+    for rows, expected in ((None, None), ({"bad": "section"}, []),
+                           ([valid[0], *damaged, *valid[1:]], valid)):
+        snapshot = {"updated": now, "state": "HEALTHY", "events": rows}
+        status.write_status(paths, snapshot)
+        before = paths.status_file.read_bytes()
+        for max_age in (180, float("inf")):
+            assert status.read_status(paths, max_age) == {**snapshot, "events": expected}
+        assert paths.status_file.read_bytes() == before
+
+
 def test_status_shows_multipliers_the_reserve_and_the_quota_spent_with_multipliers(
     tmp_path, monkeypatch
 ):

@@ -290,6 +290,27 @@ def test_status_reads_scan_wait_only_from_a_fresh_daemon_snapshot(gateway, capsy
         assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_preserves_valid_events_when_journal_rows_are_damaged(gateway, capsys):
+    events = [
+        {"ts": time.time(), "kind": "apply", "detail": "новое событие"},
+        {"kind": "rotation", "detail": "старое событие"},
+    ]
+    damaged = {"ts": 1e30, "kind": "apply", "detail": "повреждённое событие"}
+    snapshot = {"updated": time.time(), "daemon": True, "state": "HEALTHY",
+                "events": [events[0], damaged, None, events[1]]}
+    cli.status.write_status(gateway.paths, snapshot)
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "Состояние: HEALTHY" in text
+    assert text.index(events[0]["detail"]) < text.index(events[1]["detail"])
+    assert damaged["detail"] not in text
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["daemon"] is True and result["events"] == events
+    assert gateway.paths.status_file.read_bytes() == before
+
+
 @pytest.mark.parametrize("fields", [
     {"updated": "NaN"}, {"members": ["bad row"]},
     {"capture": "busy"}, {"singbox": ["active"]},

@@ -616,6 +616,18 @@ def test_devices_and_events_are_listed(rig, user):
     assert state["events"][0]["kind"] == "apply" and "S3CR3T" not in state["events"][0]["detail"]
 
 
+def test_state_keeps_database_events_when_snapshot_events_are_damaged(rig, user):
+    with actions.open_store(rig.paths) as store:
+        store.add_event("apply", "событие из базы")
+    snapshot = {**_snapshot(), "events": {"kind": "broken snapshot events"}}
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"] and state["xray"]["ok"]
+    assert [event["detail"] for event in state["events"]] == ["событие из базы"]
+    assert rig.paths.status_file.read_bytes() == before
+
+
 # --- устройства: пустить мимо VPN ----------------------------------------------------
 
 PHONE = "aa:bb:cc:00:11:22"
