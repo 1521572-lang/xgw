@@ -1,6 +1,6 @@
 # Следующий шаг · P2 · чтение повреждённого снимка демона
 
-Проверить чтение снимка демона на `505664cb`. Сверить обработку неверной кодировки и метки времени, ответы CLI и панели и сохранение байтов файла. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/6366f78f4d86f08ab43978fbbe04205c47a2f12a/docs/handoff/P2-INVALID-STATUS-SNAPSHOT-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
+Проверить чтение снимка демона на `505664cb`. Сверить обработку неверной кодировки и метки времени, ответы CLI и панели и сохранение байтов файла. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/a2a1f461ef2ae2efca935a071d040c128c1b948a/docs/handoff/P2-INVALID-STATUS-SNAPSHOT-THINKCENTRE-2026-12-08.md) · [План](../plans/ROADMAP.md)
 
 Причина ожидания проверки запасных в CLI принята на `c7a431a9`. В VM прошли 217 тестов без пропусков. Подтверждены текст и JSON со свежим снимком, прежний ответ на устаревший снимок и при остановке службы, сохранение байтов файла. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/63ded2ab9fec9d2e0c42410b9dbb1e0b73478b2e/docs/reports/2026-12-08T1636Z_p2-cli-scan-wait.md)
 
