@@ -3,6 +3,7 @@
 import http.client
 import json
 import time
+from urllib.parse import quote, urlencode
 
 import pytest
 from fakesys import FakeSystem
@@ -10,7 +11,7 @@ from fakesys import FakeSystem
 from xgw import config, fetch
 from xgw.net.cmd import CommandError
 from xgw.paths import Paths
-from xgw.watch import notify, status_page
+from xgw.watch import notify, status, status_page
 from xgw.watch.notify import Notifier
 
 # --- рабочий стол -----------------------------------------------------------------
@@ -236,7 +237,8 @@ def test_page_is_off_without_lan_or_when_disabled(tmp_path):
 @pytest.fixture()
 def served(tmp_path):
     page = status_page.StatusPage(Paths(root=tmp_path), "секрет-123", "127.0.0.1", port=0)
-    page.snapshot = lambda: SNAPSHOT
+    page.paths.ensure()
+    status.write_status(page.paths, SNAPSHOT)
     page.devices = lambda: DEVICES
     page.start()
     try:
@@ -256,8 +258,6 @@ def _request(page, path, method="GET", headers=None, body=None):
 
 
 def test_server_requires_the_token(served):
-    from urllib.parse import quote, urlencode
-
     token = quote("секрет-123")
     code, headers, body = _request(served, "/")
     assert code == 403 and 'action="/login" method="post"' in body
@@ -289,6 +289,32 @@ def test_server_requires_the_token(served):
     code, _, body = _request(served, "/status.json", headers=auth)
     assert code == 200 and json.loads(body)["devices"][0]["name"] == "tv"
     assert _request(served, "/missing", headers=auth)[0] == 404
+
+
+@pytest.mark.parametrize(("fields", "valid"), [
+    ({"capture": ["loaded"]}, False),
+    ({"singbox": "active"}, False),
+    ({"capture": None, "singbox": None}, True),
+])
+def test_server_reads_optional_runtime_sections(served, fields, valid):
+    snapshot = {"updated": time.time(), "daemon": True, "state": "HEALTHY", **fields}
+    status.write_status(served.paths, snapshot)
+    before = served.paths.status_file.read_bytes()
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    code, _, body = _request(served, "/", headers=auth)
+    assert code == 200
+    assert ("HEALTHY" in body) is valid
+    assert ("Демон XGW ещё не записал статус." in body) is not valid
+    code, _, body = _request(served, "/", method="HEAD", headers=auth)
+    assert code == 200 and body == ""
+    code, _, body = _request(served, "/status.json", headers=auth)
+    assert code == 200
+    assert json.loads(body)["status"] == (snapshot if valid else None)
+    assert served.paths.status_file.read_bytes() == before
 
 
 def test_server_is_read_only(served):

@@ -738,6 +738,26 @@ def test_read_status_ignores_invalid_server_sections(tmp_path, fields):
     assert paths.status_file.read_bytes() == before
 
 
+@pytest.mark.parametrize(("fields", "valid"), [
+    ({"capture": []}, False),
+    ({"capture": "loaded"}, False),
+    ({"singbox": False}, False),
+    ({"singbox": ["active"]}, False),
+    ({"capture": None, "singbox": None}, True),
+    ({"capture": {"mode": "off"}, "singbox": {"installed": True}}, True),
+])
+def test_read_status_checks_optional_runtime_sections(tmp_path, fields, valid):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    snapshot = {"updated": time.time(), **fields}
+    status.write_status(paths, snapshot)
+    before = paths.status_file.read_bytes()
+    expected = snapshot if valid else None
+    assert status.read_status(paths, max_age=180) == expected
+    assert status.read_status(paths, max_age=float("inf")) == expected
+    assert paths.status_file.read_bytes() == before
+
+
 def test_status_shows_multipliers_the_reserve_and_the_quota_spent_with_multipliers(
     tmp_path, monkeypatch
 ):

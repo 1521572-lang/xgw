@@ -1134,12 +1134,26 @@ def test_state_exposes_why_a_spare_scan_is_waiting(rig, user):
     assert state["scan_wait"] == "" and state["busy"]["scan"] is True
 
 
-@pytest.mark.parametrize("fields", [{"updated": None}, {"xray": "bad"}, {"spares": [None]}])
+@pytest.mark.parametrize("fields", [
+    {"updated": None}, {"xray": "bad"}, {"spares": [None]},
+    {"capture": "loaded"}, {"singbox": False},
+])
 def test_state_stays_readable_when_the_daemon_snapshot_is_invalid(rig, user, fields):
     status.write_status(rig.paths, {**_snapshot(), **fields})
     before = rig.paths.status_file.read_bytes()
     state = user.state()
     assert state["updated"] is None and not state["xray"]["ok"]
+    assert rig.paths.status_file.read_bytes() == before
+
+
+def test_state_accepts_null_runtime_sections(rig, user):
+    snapshot = {**_snapshot(), "capture": None, "singbox": None}
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"]
+    assert state["capture"]["loaded"] is None
+    assert state["singbox"] == {}
     assert rig.paths.status_file.read_bytes() == before
 
 

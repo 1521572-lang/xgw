@@ -682,7 +682,9 @@ def _snapshot(cfg: config.Config, paths: Paths) -> dict | None:
     from .apply import singbox_process as processes
 
     with contextlib.suppress(PermissionError):
-        snapshot.setdefault("singbox", {})["generations"] = processes.summary(paths)
+        snapshot["singbox"] = {
+            **(snapshot.get("singbox") or {}), "generations": processes.summary(paths),
+        }
     capture = capture_for(cfg, paths)
     if capture.configured:
         written = snapshot.get("capture") or {}

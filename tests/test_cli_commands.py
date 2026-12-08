@@ -288,7 +288,10 @@ def test_status_reads_scan_wait_only_from_a_fresh_daemon_snapshot(gateway, capsy
         assert gateway.paths.status_file.read_bytes() == before
 
 
-@pytest.mark.parametrize("fields", [{"updated": "NaN"}, {"members": ["bad row"]}])
+@pytest.mark.parametrize("fields", [
+    {"updated": "NaN"}, {"members": ["bad row"]},
+    {"capture": "busy"}, {"singbox": ["active"]},
+])
 def test_status_falls_back_when_the_daemon_snapshot_is_invalid(gateway, capsys, fields):
     snapshot = {"updated": time.time(), "daemon": True, "state": "DEGRADED",
                 "xray": {"ok": False}, "scan_wait": "Проверка запасных в очереди.", **fields}
@@ -297,6 +300,27 @@ def test_status_falls_back_when_the_daemon_snapshot_is_invalid(gateway, capsys, 
     assert gateway.run("status", "--json") == 0
     result = json.loads(capsys.readouterr().out)
     assert not result["daemon"] and "scan_wait" not in result
+    assert gateway.paths.status_file.read_bytes() == before
+
+
+@pytest.mark.parametrize("singbox", [None, {"mode": "xray", "version": "1.14.3"}])
+def test_status_reads_singbox_generations_with_optional_runtime_sections(
+    gateway, capsys, monkeypatch, singbox,
+):
+    from xgw.apply import singbox_process
+
+    generations = {"active": "a", "draining": None}
+    monkeypatch.setattr(singbox_process, "summary", lambda paths: generations)
+    snapshot = {"updated": time.time(), "daemon": True, "state": "HEALTHY",
+                "capture": None, "singbox": singbox}
+    cli.status.write_status(gateway.paths, snapshot)
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    assert "Состояние: HEALTHY" in capsys.readouterr().out
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["daemon"] is True
+    assert result["singbox"] == {**(singbox or {}), "generations": generations}
     assert gateway.paths.status_file.read_bytes() == before
 
 

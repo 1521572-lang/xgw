@@ -846,7 +846,7 @@ def set_watchdog_failure(paths: Paths, failed_at: float | None) -> None:
 
 
 def read_status(paths: Paths, max_age: float) -> dict | None:
-    """Свежий снимок демона с данными ядра и списками серверов штатного формата."""
+    """Свежий снимок демона с проверкой формы данных ядер, перехвата и серверов."""
     snapshot = _load_json_file(paths.status_file)
     if snapshot is None:
         return None
@@ -856,9 +856,10 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
         return None
     if not math.isfinite(updated) or time.time() - updated > max_age:
         return None
-    xray = snapshot.get("xray")
-    if xray is not None and not isinstance(xray, dict):
-        return None
+    for key in ("xray", "singbox", "capture"):
+        section = snapshot.get(key)
+        if section is not None and not isinstance(section, dict):
+            return None
     for key in ("members", "spares"):
         rows = snapshot.get(key)
         if rows is None:
