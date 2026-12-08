@@ -2632,7 +2632,7 @@ def _http_403() -> ScanResult:
     return ScanResult("", "CONNECT_FAIL", 0, 0.3, "HTTP 403", "http", 403)
 
 
-def test_dead_probe_url_is_told_apart_from_dead_servers(daemon):
+def test_dead_probe_url_is_told_apart_from_dead_servers(daemon, monkeypatch):
     """Адрес пробы отвечает 403 всем: сквозная проверка не проходит, собственные пробы
     падают у участников и запасных одинаково, напрямую — тот же ответ. Серверы при этом
     живы: менять их и внеочередно обновлять подписку незачем."""
@@ -2699,7 +2699,18 @@ def test_dead_probe_url_is_told_apart_from_dead_servers(daemon):
     daemon.set_alive()
     daemon.applied.clear()
     daemon.scanned.clear()
-    daemon.next_scan = daemon.t + 3600
+    queued_spares = Mock(wraps=daemon._queue_scan)
+    monkeypatch.setattr(daemon, "_queue_scan", queued_spares)
+    queue_members = daemon._queue_members
+    queued_before_members = []
+
+    def remember_spares(view):
+        queued_before_members.append((set(daemon.scan_queue), {
+            item.probe_tag for item in view if item.role == "spare"
+        }))
+        queue_members(view)
+
+    monkeypatch.setattr(daemon, "_queue_members", remember_spares)
     assert daemon.tick() is State.HEALTHY
     assert daemon.status()["probe_target"] == ""
     assert any("probe.url снова отвечает" in event for event in daemon.events())
@@ -2707,8 +2718,18 @@ def test_dead_probe_url_is_told_apart_from_dead_servers(daemon):
     assert len(daemon.applied) == 1 and daemon.applied[0][1] is True
     probes = daemon.applied[0][0]["burstObservatory"]["pingConfig"]["destination"]
     assert probes == daemon.cfg.probe.url
+    assert daemon.scan_pending
+    queued_spares.assert_not_called()
+
     daemon.tick()
-    assert sorted(daemon.scanned) == sorted(daemon.tags("spare")) and not daemon.scan_pending
+    assert not daemon.scan_pending
+    queued_spares.assert_called_once()
+    assert queued_spares.call_args.kwargs == {"everything": True}
+    assert daemon.next_scan > daemon.t
+    queued, expected = queued_before_members[0]
+    assert len(queued_before_members) == 1 and queued == expected
+    # После отказа адреса проб watchdog также заново проверяет участников.
+    assert sorted(daemon.scanned) == sorted([*members, *daemon.tags("spare")])
 
 
 def test_leak_does_not_hide_a_dead_probe_url(tmp_path, monkeypatch):

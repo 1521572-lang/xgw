@@ -1962,7 +1962,8 @@ class Daemon:
         probing = not self.probe_target and not self._diag_partial
         scan_ready = not changed and probing and signals.xray_ok and signals.provider_ok
         scan_requested = self._requests.pending("scan")
-        if scan_requested and scan_ready and self.inventory is not None:
+        manual_scan = scan_requested and scan_ready and self.inventory is not None
+        if manual_scan:
             self._queue_scan(view, now, everything=True)
             self._requests.take("scan")
             self._manual_scan = True
@@ -1984,7 +1985,9 @@ class Daemon:
             # неизвестны, _queue_scan их пропустил бы — круг ждёт её, а не следующего срока.
             if now >= self.next_scan and self.inventory is not None:
                 self.next_scan = now + jitter(self._scan_period(view) * 60.0)
-                self._queue_scan(view, now)
+                # Ручная заявка уже включила все запасные этого такта.
+                if not manual_scan:
+                    self._queue_scan(view, now)
             self._queue_members(view)
             with self._measure_detail("scan_queue"):
                 self._scan_step(view, applied, now)
