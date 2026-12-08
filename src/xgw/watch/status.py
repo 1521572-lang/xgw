@@ -12,6 +12,7 @@ import json
 import math
 import time
 from collections.abc import Mapping
+from contextlib import closing, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -507,28 +508,36 @@ def collect_status(
     rtts: dict = {}
     scores: dict = {}
     try:
-        store = Store(paths.db_file)
-        try:
-            for node in store.all_nodes():
-                names[node["tag"]] = node["name"]
-                origins[node["tag"]] = node["source"]
-            sub_errors = _load_json(store.get_meta("sub_errors")) or {}
-            scans = store.scans()
-            quotas = _load_json(store.get_meta("quota")) or {}
-            pin = pinning.read(store.get_meta(pinning.META), now)
-            main = _load_json(store.get_meta("main")) or None
-            speeds = _load_json(store.get_meta("speed")) or {}
-            summary = _load_json(store.get_meta("nodes_summary")) or {}
-            probe_size = measured_probe_size(store, cfg.probe.url)
-            resolver_check = resolving.loads(store.get_meta(resolving.META))
-            passive = _load_json(store.get_meta(speedguard.META_PASSIVE)) or {}
-            trials = _load_json(store.get_meta(profiling.TRIALS_META)) or {}
-            rtts = _load_json(store.get_meta("rtt")) or {}
-            scores = _load_json(store.get_meta("rating")) or {}
-            events = store.recent_events(10)
-            scan_actual = store.scan_bodies_24h(now)
-        finally:
-            store.close()
+        with closing(Store(paths.db_file, read_only=not daemon)) as store:
+            # Watchdog переносит отложенный расход сканов перед подсчётом журнала.
+            transaction = nullcontext() if daemon else store.read_transaction()
+            with transaction:
+                tables = None if daemon else store.legacy_tables()
+                if tables is None:
+                    tables = {"nodes", "meta", "scans", "events", "scan_bodies"}
+                if "nodes" in tables:
+                    for node in store.all_nodes():
+                        names[node["tag"]] = node["name"]
+                        origins[node["tag"]] = node["source"]
+                if "scans" in tables:
+                    scans = store.scans()
+                if "meta" in tables:
+                    sub_errors = _load_json(store.get_meta("sub_errors")) or {}
+                    quotas = _load_json(store.get_meta("quota")) or {}
+                    pin = pinning.read(store.get_meta(pinning.META), now)
+                    main = _load_json(store.get_meta("main")) or None
+                    speeds = _load_json(store.get_meta("speed")) or {}
+                    summary = _load_json(store.get_meta("nodes_summary")) or {}
+                    probe_size = measured_probe_size(store, cfg.probe.url)
+                    resolver_check = resolving.loads(store.get_meta(resolving.META))
+                    passive = _load_json(store.get_meta(speedguard.META_PASSIVE)) or {}
+                    trials = _load_json(store.get_meta(profiling.TRIALS_META)) or {}
+                    rtts = _load_json(store.get_meta("rtt")) or {}
+                    scores = _load_json(store.get_meta("rating")) or {}
+                if "events" in tables:
+                    events = store.recent_events(10)
+                if "scan_bodies" in tables:
+                    scan_actual = store.scan_bodies_24h(now)
     except Exception:  # статус показываем и без базы
         pass
 

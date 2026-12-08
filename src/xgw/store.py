@@ -328,8 +328,13 @@ class Store:
     def scan_bodies_24h(self, now: float) -> dict:
         if not self._read_only and not self.conn.in_transaction:
             self._replay_scan_bodies(now)
+        purpose_expr = "COALESCE(purpose, 'scan')"
+        if self._read_only and self._schema_version() == 0:
+            columns = {row[1].lower() for row in self.conn.execute("PRAGMA table_info(scan_bodies)")}
+            if "purpose" not in columns:
+                purpose_expr = "'scan'"
         rows = self.conn.execute(
-            "SELECT source, COALESCE(purpose, 'scan'), SUM(bytes), SUM(quota_bytes), COUNT(*) "
+            f"SELECT source, {purpose_expr}, SUM(bytes), SUM(quota_bytes), COUNT(*) "
             "FROM scan_bodies WHERE ts > ? AND ts <= ? GROUP BY 1, 2", (now - SCAN_BODY_WINDOW, now),
         ).fetchall()
         quotas, purposes = {}, {}

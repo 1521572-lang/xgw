@@ -1,7 +1,9 @@
 """Команды этапа 2: apply, status, servers, probe, pin/unpin, run — на подменённом ядре."""
 
 import json
+import sqlite3
 import time
+from contextlib import closing
 
 import links
 import pytest
@@ -10,7 +12,7 @@ from fakenet import FakeKernel
 from xgw import cli, config, engine
 from xgw.apply.applier import ApplyOutcome
 from xgw.cli import main
-from xgw.paths import Paths
+from xgw.paths import Paths, atomic_write_json
 from xgw.store import Store
 from xgw.watch.scan import ScanResult
 from xgw.xraycore.api import ApiError, BalancerInfo
@@ -311,6 +313,99 @@ def test_status_json_and_quota(gateway, monkeypatch, capsys):
     assert status["budget"]["limit_mb"] == 1024
     assert gateway.run("status") == 0
     assert "израсходовано 40.0 ГБ из 100.0 ГБ" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("fresh", [False, True])
+def test_status_and_servers_do_not_create_state(gateway, capsys, fresh):
+    paths = gateway.paths
+    paths.db_file.unlink(missing_ok=True)
+    if fresh:
+        cli.status.write_status(paths, {"updated": time.time(), "daemon": True, "xray": {"ok": False}})
+    for command in ("status", "servers"):
+        assert gateway.run(command, "--json") == 0
+        data = json.loads(capsys.readouterr().out)
+        assert data["daemon"] is fresh and data["pin"] is None
+        assert not paths.db_file.exists()
+
+
+def test_one_shot_status_reads_the_legacy_scan_journal_without_migration(gateway, capsys):
+    path = gateway.paths.db_file
+    tag = gateway.tags("proxy")[0]
+    path.unlink(missing_ok=True)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE meta (key, value)")
+        db.execute("INSERT INTO meta VALUES ('pin', ?)", (json.dumps({"tag": tag}),))
+        db.execute("CREATE TABLE scan_bodies (ts REAL, origin TEXT, bytes INTEGER, "
+                   "source TEXT, quota_bytes INTEGER)")
+        db.execute("INSERT INTO scan_bodies VALUES (?, 'cli', 220, NULL, NULL)", (time.time(),))
+    before = path.read_bytes()
+
+    assert gateway.run("status", "--json") == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["pin"]["tag"] == tag
+    assert data["budget"]["scan_actual_24h"]["by_purpose"] == {"scan": {"bytes": 220, "attempts": 1}}
+    assert path.read_bytes() == before
+    cli.status.write_status(gateway.paths, {**data, "daemon": True, "pin": None})
+    assert gateway.run("status", "--json") == 0
+    fresh = json.loads(capsys.readouterr().out)
+    assert fresh["daemon"] is True and fresh["pin"]["tag"] == tag
+    assert path.read_bytes() == before
+
+
+def test_one_shot_status_reads_pin_and_quota_from_one_snapshot(gateway, monkeypatch, capsys):
+    path = gateway.paths.db_file
+    first, second = gateway.tags("proxy")
+    old_quota = {"main": {"upload": 0, "download": 5, "total": 100}}
+    new_quota = {"main": {"upload": 0, "download": 15, "total": 100}}
+    read_nodes = Store.all_nodes
+    with closing(Store(path)) as writer:
+        assert writer.conn.execute("PRAGMA journal_mode = WAL").fetchone()[0] == "wal"
+        writer.set_meta("pin", json.dumps({"tag": first}))
+        writer.set_meta("quota", json.dumps(old_quota))
+
+        def read_then_update(reader):
+            rows = read_nodes(reader)
+            assert reader.conn.in_transaction
+            with writer.conn:
+                writer.conn.execute("UPDATE meta SET value = ? WHERE key = 'pin'",
+                                    (json.dumps({"tag": second}),))
+                writer.conn.execute("UPDATE meta SET value = ? WHERE key = 'quota'",
+                                    (json.dumps(new_quota),))
+            return rows
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Store, "all_nodes", read_then_update)
+            assert gateway.run("status", "--json") == 0
+        before = json.loads(capsys.readouterr().out)
+        assert gateway.run("status", "--json") == 0
+        after = json.loads(capsys.readouterr().out)
+
+    assert (before["pin"]["tag"], before["quota"]) == (first, old_quota)
+    assert (after["pin"]["tag"], after["quota"]) == (second, new_quota)
+
+
+def test_cli_status_leaves_pending_scan_accounting_for_the_watchdog(gateway, capsys):
+    paths = gateway.paths
+    when = time.time() - 1
+    with closing(Store(paths.db_file)) as writer:
+        writer.record_scan_body("unused", 11, "cli", None, when)
+    pending = paths.db_file.with_name("state.db.scan-pending") / ("a" * 32 + ".json")
+    atomic_write_json(pending, [when, "daemon", 7, None, None, "e2e"])
+    before = paths.db_file.read_bytes()
+
+    assert gateway.run("status", "--json") == 0
+    cli_snapshot = json.loads(capsys.readouterr().out)
+    assert cli_snapshot["budget"]["scan_actual_24h"]["bytes"] == 11
+    assert pending.exists() and paths.db_file.read_bytes() == before
+
+    cfg = config.load(gateway.config)[0]
+    daemon_snapshot = cli.status.collect_status(
+        cfg, paths, [], observatory=None, xray_ok=False, daemon=True)
+    assert daemon_snapshot["budget"]["scan_actual_24h"]["bytes"] == 18
+    assert not pending.exists()
+    assert gateway.run("status", "--json") == 0
+    after = json.loads(capsys.readouterr().out)
+    assert after["budget"]["scan_actual_24h"]["bytes"] == 18
 
 
 def test_servers_lists_members_and_spares(gateway, monkeypatch, capsys):

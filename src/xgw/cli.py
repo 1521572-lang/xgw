@@ -607,7 +607,7 @@ def _store(paths: Paths):
 
 def _active_pin(paths: Paths) -> dict | None:
     try:
-        with _store(paths) as store:
+        with contextlib.closing(Store(paths.db_file, read_only=True)) as store:
             raw = store.get_meta(pinning.META)
     except (OSError, sqlite3.Error):
         return None  # нет доступа к состоянию (запуск без root) — статус покажем и так
@@ -674,10 +674,11 @@ def _snapshot(cfg: config.Config, paths: Paths) -> dict | None:
             observatory=observatory, xray_ok=observatory is not None,
             xray_version=".".join(map(str, version or ())),
         )
+    else:
+        # У готового снимка демона обновить ручной выбор на момент вывода.
+        snapshot["pin"] = _active_pin(paths)
     snapshot["daemon_down"] = down
-    # Закрепление, перехват и текущий выбор балансировщика — на момент вывода, а
-    # не последнего шага демона.
-    snapshot["pin"] = _active_pin(paths)
+    # Перехват и текущий выбор балансировщика — на момент вывода.
     from .apply import singbox_process as processes
 
     with contextlib.suppress(PermissionError):
