@@ -385,6 +385,26 @@ def test_server_recovers_after_a_snapshot_exceeds_json_nesting(served, snapshot_
     assert code == 200 and json.loads(body)["status"] == snapshot
 
 
+def test_server_keeps_the_forecast_when_the_scan_ledger_is_damaged(served):
+    budget = {"total_mb": 10, "probes_mb": 8, "scans_mb": 2, "limit_mb": 20, "e2e_mb": 3}
+    snapshot = {"updated": time.time(), "state": "HEALTHY", "budget": budget}
+    status.write_status(served.paths, {
+        **snapshot, "budget": {**budget, "scan_actual_24h": {"bytes": "bad"}},
+    })
+    before = served.paths.status_file.read_bytes()
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    code, _, body = _request(served, "/", headers=auth)
+    assert code == 200 and "HEALTHY" in body and "~10 МБ в сутки" in body
+    assert "Журнал проверок за 24 ч" not in body
+    code, _, body = _request(served, "/status.json", headers=auth)
+    assert code == 200 and json.loads(body)["status"] == snapshot
+    assert served.paths.status_file.read_bytes() == before
+
+
 def test_server_is_read_only(served):
     assert _request(served, "/", method="POST")[0] == 404
     for method in ("PUT", "DELETE"):

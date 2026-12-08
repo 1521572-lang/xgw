@@ -896,6 +896,68 @@ def _valid_snapshot_subscription(subscription: object) -> bool:
     )
 
 
+DAILY_BUDGET_FIELDS = frozenset(("total_mb", "probes_mb", "scans_mb", "limit_mb", "e2e_mb"))
+MONTHLY_BUDGET_FIELDS = frozenset(("all_mb", "month_gb"))
+_BUDGET_NUMBERS = DAILY_BUDGET_FIELDS | MONTHLY_BUDGET_FIELDS | {
+    "speed_mb", "probe_bytes", "members", "spares", "interval_s", "scan_minutes", "cheap",
+}
+
+
+def _finite_budget_number(value: object) -> bool:
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _valid_budget_amounts(value: object) -> bool:
+    return value is None or (
+        isinstance(value, dict) and all(_finite_budget_number(amount) for amount in value.values())
+    )
+
+
+def _valid_snapshot_ledger(ledger: object) -> bool:
+    if not isinstance(ledger, dict) or not all(
+        _finite_budget_number(ledger.get(key)) for key in ("bytes", "attempts")
+    ):
+        return False
+    purposes = ledger.get("by_purpose")
+    return _valid_budget_amounts(ledger.get("quota_bytes")) and (
+        purposes is None or isinstance(purposes, dict) and all(
+            isinstance(counters, dict) and _finite_budget_number(counters.get("bytes"))
+            for counters in purposes.values()
+        )
+    )
+
+
+def _valid_snapshot_forecast(value: dict) -> bool:
+    warnings = value.get("warnings")
+    valid_warnings = warnings is None or (
+        isinstance(warnings, list) and all(isinstance(warning, str) for warning in warnings)
+    )
+    return (
+        valid_warnings
+        and all(value.get(key) is None or _finite_budget_number(value[key]) for key in _BUDGET_NUMBERS)
+        and all(_valid_budget_amounts(value.get(key)) for key in ("quota_mb", "quota_share"))
+    )
+
+
+def _snapshot_budget(value: object) -> dict:
+    """Keep the forecast and recorded traffic independently when one part is damaged."""
+    if not isinstance(value, dict):
+        return {}
+    budget = dict(value) if _valid_snapshot_forecast(value) else {}
+    actual = value.get("scan_actual_24h")
+    if actual is not None:
+        if _valid_snapshot_ledger(actual):
+            budget["scan_actual_24h"] = actual
+        else:
+            budget.pop("scan_actual_24h", None)
+    return budget
+
+
 def read_status(paths: Paths, max_age: float) -> dict | None:
     """Снимок штатного формата с возрастом от нуля до max_age секунд."""
     snapshot = _load_json_file(paths.status_file)
@@ -944,6 +1006,9 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
     events = snapshot.get("events")
     if events is not None:
         snapshot["events"] = _snapshot_events(events)
+    budget = snapshot.get("budget")
+    if budget is not None:
+        snapshot["budget"] = _snapshot_budget(budget)
     return snapshot
 
 
@@ -1249,14 +1314,16 @@ def size_text(value: float) -> str:
 
 def render_budget(budget: dict) -> list[str]:
     """Трафик проверок: в сутки и в месяц, из чего складывается и какая это доля квоты."""
-    lines = [
-        f"Трафик проверок: ~{budget['total_mb']:.0f} МБ/сут "
-        f"(пробы {budget['probes_mb']:.0f}, сканы {budget['scans_mb']:.0f}; "
-        f"лимит {budget['limit_mb']}); сквозная проверка ещё ~{budget['e2e_mb']:.0f} МБ/сут"
-        + (f", замер скорости — до ~{budget['speed_mb']:.0f} МБ/сут"
-           if budget.get("speed_mb") else "")
-    ]
-    if "month_gb" in budget:
+    lines = []
+    if all(budget.get(key) is not None for key in DAILY_BUDGET_FIELDS):
+        lines.append(
+            f"Трафик проверок: ~{budget['total_mb']:.0f} МБ/сут "
+            f"(пробы {budget['probes_mb']:.0f}, сканы {budget['scans_mb']:.0f}; "
+            f"лимит {budget['limit_mb']}); сквозная проверка ещё ~{budget['e2e_mb']:.0f} МБ/сут"
+            + (f", замер скорости — до ~{budget['speed_mb']:.0f} МБ/сут"
+               if budget.get("speed_mb") else "")
+        )
+    if all(budget.get(key) is not None for key in MONTHLY_BUDGET_FIELDS):
         size = _thousands(int(budget.get("probe_bytes") or 0))
         origin = "измерено" if budget.get("measured") else "по оценке"
         if budget.get("guessed"):
@@ -1280,7 +1347,7 @@ def render_budget(budget: dict) -> list[str]:
         parts = ledger_parts(actual)
         lines.append(f"  Журнал проверок за 24 ч: {size_text(actual['bytes'])} тела, "
                      f"попыток {actual['attempts']}" + (f" ({parts})" if parts else ""))
-        for name, size in actual["quota_bytes"].items():
+        for name, size in (actual.get("quota_bytes") or {}).items():
             lines.append(f"  «{name}»: {size_text(size)} квоты по множителям проверок")
     lines.extend(f"  ! {warning}" for warning in budget.get("warnings") or [])
     return lines

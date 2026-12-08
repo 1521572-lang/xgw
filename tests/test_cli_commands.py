@@ -359,6 +359,22 @@ def test_status_reads_legacy_subscription_errors_without_a_saved_set(gateway, ca
     assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_reads_scan_ledger_without_a_complete_forecast(gateway, capsys):
+    budget = {"total_mb": 10, "scan_actual_24h": {"bytes": 1200, "attempts": 2}}
+    cli.status.write_status(gateway.paths, {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY", "budget": budget,
+    })
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "Состояние: HEALTHY" in text
+    assert "Журнал проверок за 24 ч: 1.2 КБ тела, попыток 2" in text
+    assert "Трафик проверок:" not in text
+    assert gateway.run("status", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["budget"] == budget
+    assert gateway.paths.status_file.read_bytes() == before
+
+
 def test_status_falls_back_when_the_snapshot_exceeds_json_nesting(
     gateway, capsys, snapshot_beyond_json_nesting,
 ):

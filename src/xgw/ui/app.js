@@ -422,12 +422,13 @@
 
     const budget = s.budget || {};
     const note = $("budget-note");
-    const forecast = budget.all_mb && (budget.members || budget.spares);
+    const forecast = budget.all_mb && Number.isFinite(budget.month_gb)
+      && Number.isFinite(budget.probe_bytes) && (budget.members || budget.spares);
     note.hidden = !(forecast || budget.scan_actual_24h?.attempts);
     if (note.hidden) return;
     const perDay = budget.all_mb >= 1000 ? `${decimal(budget.all_mb / 1000, 2)} ГБ` : `${Math.round(budget.all_mb)} МБ`;
-    const parts = [`проба ${decimal(budget.probe_bytes / 1000)} КБ × ${budget.members} в работе каждые ${budget.interval_s} с`];
-    if (budget.spares) parts.push(`${budget.spares} запасных раз в ${budget.scan_minutes} мин`);
+    const parts = [`проба ${decimal(budget.probe_bytes / 1000)} КБ × ${budget.members ?? 0} в работе каждые ${budget.interval_s ?? 30} с`];
+    if (budget.spares) parts.push(`${budget.spares} запасных раз в ${budget.scan_minutes ?? 60} мин`);
     if (budget.speed_mb) parts.push(`замер скорости — до ${Math.round(budget.speed_mb)} МБ в сутки`);
     if (budget.cheap) parts.push(`из них ${budget.cheap} лимитированных — коротким запросом`);
     const lead = el("span", {}, "Проверки серверов расходуют около ", el("b", { text: `${perDay} в сутки` }),

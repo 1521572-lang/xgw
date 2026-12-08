@@ -229,15 +229,16 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
 
     budget = snapshot.get("budget") or {}
     if budget:
-        parts.append("<h2>Трафик проверок</h2>")
-        total, probes, scans = (budget.get(key) for key in ("total_mb", "probes_mb", "scans_mb"))
-        parts.append(
-            f"<p>~{_esc(total)} МБ в сутки: пробы {_esc(probes)}, сканы {_esc(scans)}; "
-            f"лимит {_esc(budget.get('limit_mb'))} МБ. "
-            f"Сквозная проверка — ещё ~{_esc(budget.get('e2e_mb'))} МБ.</p>"
-        )
-        if budget.get("month_gb") is not None:
-            parts.append(
+        traffic = []
+        if all(budget.get(key) is not None for key in status.DAILY_BUDGET_FIELDS):
+            total, probes, scans = (budget[key] for key in ("total_mb", "probes_mb", "scans_mb"))
+            traffic.append(
+                f"<p>~{_esc(total)} МБ в сутки: пробы {_esc(probes)}, сканы {_esc(scans)}; "
+                f"лимит {_esc(budget['limit_mb'])} МБ. "
+                f"Сквозная проверка — ещё ~{_esc(budget['e2e_mb'])} МБ.</p>"
+            )
+        if all(budget.get(key) is not None for key in status.MONTHLY_BUDGET_FIELDS):
+            traffic.append(
                 f"<p>Всего ~{_esc(budget.get('all_mb'))} МБ в сутки, "
                 f"~{_esc(budget.get('month_gb'))} ГБ в месяц.</p>"
             )
@@ -246,13 +247,14 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
             body = status.size_text(actual["bytes"])
             kinds = status.ledger_parts(actual)
             extra = f" ({kinds})" if kinds else ""
-            parts.append(f"<p>Журнал проверок за 24 ч: {_esc(body)} тела, "
-                         f"попыток {_esc(actual['attempts'])}{_esc(extra)}.</p>")
-            for name, size in actual["quota_bytes"].items():
+            traffic.append(f"<p>Журнал проверок за 24 ч: {_esc(body)} тела, "
+                           f"попыток {_esc(actual['attempts'])}{_esc(extra)}.</p>")
+            for name, size in (actual.get("quota_bytes") or {}).items():
                 quota = status.size_text(size)
-                parts.append(f"<p>«{_esc(name)}»: {_esc(quota)} квоты по множителям проверок.</p>")
-        for warning in budget.get("warnings") or []:
-            parts.append(f'<p class="note">{_esc(warning)}</p>')
+                traffic.append(f"<p>«{_esc(name)}»: {_esc(quota)} квоты по множителям проверок.</p>")
+        traffic.extend(f'<p class="note">{_esc(warning)}</p>' for warning in budget.get("warnings") or [])
+        if traffic:
+            parts.extend(("<h2>Трафик проверок</h2>", *traffic))
     for name, quota in (snapshot.get("quota") or {}).items():
         used = (quota.get("upload", 0) + quota.get("download", 0)) / 1e9
         total = quota.get("total", 0) / 1e9

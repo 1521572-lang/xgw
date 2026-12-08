@@ -857,6 +857,32 @@ def test_read_status_checks_subscription_diagnostics(tmp_path, fields, valid):
     assert paths.status_file.read_bytes() == before
 
 
+def test_read_status_keeps_valid_budget_and_ledger_data(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    forecast = {"total_mb": 10, "probes_mb": 8, "scans_mb": 2, "limit_mb": 20, "e2e_mb": 3}
+    ledger = {"bytes": 1200, "attempts": 2, "by_purpose": {"scan": {"bytes": 1200}}}
+    actual = {"scan_actual_24h": ledger}
+    cases = (
+        (None, None),
+        (["broken"], {}),
+        ({**forecast, "speed_mb": None, **actual}, {**forecast, "speed_mb": None, **actual}),
+        ({**forecast, "warnings": "broken", **actual}, actual),
+        ({**forecast, "quota_share": {"paid": float("nan")}, **actual}, actual),
+        ({**forecast, "probe_bytes": 10**400, **actual}, actual),
+        ({**forecast, "scan_actual_24h": {**ledger, "bytes": "bad"}}, forecast),
+        ({**forecast, "scan_actual_24h": {**ledger, "quota_bytes": []}}, forecast),
+        ({**forecast, "scan_actual_24h": {**ledger, "by_purpose": {"scan": None}}}, forecast),
+    )
+    for budget, expected in cases:
+        snapshot = {"updated": time.time(), "daemon": True, "budget": budget}
+        status.write_status(paths, snapshot)
+        before = paths.status_file.read_bytes()
+        for max_age in (180, float("inf")):
+            assert status.read_status(paths, max_age) == {**snapshot, "budget": expected}
+        assert paths.status_file.read_bytes() == before
+
+
 def test_read_status_keeps_valid_events_in_order(tmp_path):
     paths = Paths(root=tmp_path)
     paths.ensure()

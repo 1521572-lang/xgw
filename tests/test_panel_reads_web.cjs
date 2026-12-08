@@ -11,6 +11,7 @@ const startup = "  showTab(tab);\n  load();";
 
 class Element {
   dataset = {};
+  classList = {toggle() {}};
   style = {};
   attrs = {};
   children = [];
@@ -97,12 +98,13 @@ function page(storage = new Map()) {
     render = () => { wantPool(state); renderScanWait(state); };
     globalThis.poll = wantUsage;
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
+    globalThis.showBudget = budget => renderNotes({budget});
     globalThis.poolReport = () => poolList;
     globalThis.currentState = () => state;
   `), context);
   return {
     requests, element, poll: context.poll, reloads: () => reloads,
-    showPool: context.showPool, poolReport: context.poolReport,
+    showPool: context.showPool, poolReport: context.poolReport, showBudget: context.showBudget,
     currentState: context.currentState,
     select: days => element(days).events.click(),
     emit: event => windowEvents.get(event)(),
@@ -226,6 +228,20 @@ test("the scan wait note follows current state and accepts older responses", asy
 
 const poolState = (mode, region, computed_at) => ({mode, summary: {region, computed_at}});
 const poolRows = (mode, region) => ({mode, region, servers: [{name: region}]});
+
+test("the budget note shows recorded traffic when the forecast is incomplete", () => {
+  const ui = page();
+  const note = ui.element("budget-note");
+  ui.showBudget({all_mb: 10, members: 2, scan_actual_24h: {bytes: 1200, attempts: 1}});
+  assert.equal(note.hidden, false);
+  assert.match(note.text(), /Журнал проверок за 24 ч/);
+  assert.doesNotMatch(note.text(), /Проверки серверов расходуют|NaN|undefined/);
+
+  ui.showBudget({all_mb: 10, month_gb: 0.3, probe_bytes: 1200, members: 2});
+  assert.equal(note.hidden, false);
+  assert.match(note.text(), /10 МБ в сутки/);
+  assert.doesNotMatch(note.text(), /Журнал проверок|NaN|undefined/);
+});
 
 test("the server list follows region and mode even when the summary timestamp repeats", async () => {
   const browser = page();
