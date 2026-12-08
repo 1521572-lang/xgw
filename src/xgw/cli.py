@@ -694,7 +694,7 @@ def _snapshot(cfg: config.Config, paths: Paths) -> dict | None:
                 if written.get(key):
                     snapshot["capture"][key] = written[key]
     xray_bin = validate.find_xray(None, paths)
-    if xray_bin is not None and snapshot["xray"]["ok"]:
+    if xray_bin is not None and (snapshot.get("xray") or {}).get("ok"):
         with contextlib.suppress(ApiError):
             info = engine.make_api(paths, xray_bin).balancer_state(BALANCER_TAG)
             snapshot["selecting"] = [info.override] if info.override else list(info.selects)

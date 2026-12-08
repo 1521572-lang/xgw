@@ -724,6 +724,20 @@ def test_read_status_accepts_legacy_timestamps(tmp_path):
     assert status.read_status(paths, max_age=float("inf")) == snapshot
 
 
+@pytest.mark.parametrize("fields", [
+    {"xray": "unavailable"}, {"members": {"tag": "proxy-a"}}, {"spares": [1]},
+    {"members": [{"tag": 1}]}, {"spares": [{"tag": ""}]}, {"spares": [{"name": "A"}]},
+])
+def test_read_status_ignores_invalid_server_sections(tmp_path, fields):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    status.write_status(paths, {"updated": time.time(), **fields})
+    before = paths.status_file.read_bytes()
+    assert status.read_status(paths, max_age=180) is None
+    assert status.read_status(paths, max_age=float("inf")) is None
+    assert paths.status_file.read_bytes() == before
+
+
 def test_status_shows_multipliers_the_reserve_and_the_quota_spent_with_multipliers(
     tmp_path, monkeypatch
 ):

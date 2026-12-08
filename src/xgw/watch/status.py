@@ -846,7 +846,7 @@ def set_watchdog_failure(paths: Paths, failed_at: float | None) -> None:
 
 
 def read_status(paths: Paths, max_age: float) -> dict | None:
-    """Статус, записанный демоном, если он свежий; иначе None (демон не запущен)."""
+    """Свежий снимок демона с данными ядра и списками серверов штатного формата."""
     snapshot = _load_json_file(paths.status_file)
     if snapshot is None:
         return None
@@ -856,6 +856,18 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
         return None
     if not math.isfinite(updated) or time.time() - updated > max_age:
         return None
+    xray = snapshot.get("xray")
+    if xray is not None and not isinstance(xray, dict):
+        return None
+    for key in ("members", "spares"):
+        rows = snapshot.get(key)
+        if rows is None:
+            continue
+        if not isinstance(rows, list) or any(
+            not isinstance(row, dict) or not isinstance(row.get("tag"), str) or not row["tag"]
+            for row in rows
+        ):
+            return None
     return snapshot
 
 
@@ -916,9 +928,10 @@ def render_servers(status: dict) -> str:
                   "в нём — вес:")
     lines.append(header)
     for member in members:
-        if member["alive"] is None:
+        alive = member.get("alive")
+        if alive is None:
             health = "нет данных"
-        elif member["alive"]:
+        elif alive:
             delay = member.get("delay_ms")
             health = "жив" + (f", {delay} мс" if delay is not None else "")
         else:
@@ -935,10 +948,13 @@ def render_servers(status: dict) -> str:
         )
     lines.append(f"Запасные ({len(spares)}):")
     for spare in spares:
-        if spare["verdict"] is None:
+        verdict = spare.get("verdict")
+        if verdict is None:
             scan = "не проверялся"
         else:
-            scan = f"{spare['verdict']}, {spare['bytes']} Б за {spare['seconds']} с"
+            scan = str(verdict)
+            if spare.get("bytes") is not None and spare.get("seconds") is not None:
+                scan += f", {spare['bytes']} Б за {spare['seconds']} с"
             scan += f" ({_clock(spare.get('scanned'))})"
         mark = "  ← резервный выход" if spare.get("reserve") else ""
         lines.append(

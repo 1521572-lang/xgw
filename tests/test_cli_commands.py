@@ -288,14 +288,35 @@ def test_status_reads_scan_wait_only_from_a_fresh_daemon_snapshot(gateway, capsy
         assert gateway.paths.status_file.read_bytes() == before
 
 
-def test_status_falls_back_when_the_daemon_timestamp_is_invalid(gateway, capsys):
-    snapshot = {"updated": "NaN", "daemon": True, "state": "DEGRADED",
-                "xray": {"ok": False}, "scan_wait": "Проверка запасных в очереди."}
+@pytest.mark.parametrize("fields", [{"updated": "NaN"}, {"members": ["bad row"]}])
+def test_status_falls_back_when_the_daemon_snapshot_is_invalid(gateway, capsys, fields):
+    snapshot = {"updated": time.time(), "daemon": True, "state": "DEGRADED",
+                "xray": {"ok": False}, "scan_wait": "Проверка запасных в очереди.", **fields}
     cli.status.write_status(gateway.paths, snapshot)
     before = gateway.paths.status_file.read_bytes()
     assert gateway.run("status", "--json") == 0
     result = json.loads(capsys.readouterr().out)
     assert not result["daemon"] and "scan_wait" not in result
+    assert gateway.paths.status_file.read_bytes() == before
+
+
+def test_status_reads_a_legacy_snapshot_without_kernel_and_health_fields(gateway, capsys):
+    snapshot = {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY",
+        "members": [{"tag": "proxy-old"}],
+        "spares": [{"tag": "spare-old"}, {"tag": "spare-checked", "verdict": "OK"}],
+    }
+    cli.status.write_status(gateway.paths, snapshot)
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    out = capsys.readouterr().out
+    assert "proxy-old" in out and "нет данных" in out
+    assert "spare-old" in out and "не проверялся" in out
+    assert "spare-checked" in out and "OK" in out
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["daemon"] and "xray" not in result
+    assert result["members"] == snapshot["members"] and result["spares"] == snapshot["spares"]
     assert gateway.paths.status_file.read_bytes() == before
 
 
