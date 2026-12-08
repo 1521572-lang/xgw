@@ -176,11 +176,20 @@ class Store:
 
     def set_meta(self, key: str, value: str) -> None:
         with self.conn:
-            self.conn.execute(
-                "INSERT INTO meta (key, value) VALUES (?, ?) "
-                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (key, value),
-            )
+            self._write_meta(key, value)
+
+    def set_meta_with_event(self, key: str, value: str, kind: str, detail: str) -> None:
+        """Зафиксировать значение и соответствующее событие одной транзакцией."""
+        with self.conn:
+            self._write_meta(key, value)
+            self._insert_event(kind, detail)
+
+    def _write_meta(self, key: str, value: str) -> None:
+        self.conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
 
     def get_meta(self, key: str) -> str | None:
         row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
@@ -213,11 +222,14 @@ class Store:
         return [dict(row) for row in rows]
 
     def add_event(self, kind: str, detail: str) -> None:
+        self._insert_event(kind, detail)
+        self.conn.commit()
+
+    def _insert_event(self, kind: str, detail: str) -> None:
         self.conn.execute(
             "INSERT INTO events (ts, kind, detail) VALUES (?, ?, ?)",
             (time.time(), kind, detail),
         )
-        self.conn.commit()
 
     def recent_events(self, limit: int = 20) -> list[dict]:
         rows = self.conn.execute(

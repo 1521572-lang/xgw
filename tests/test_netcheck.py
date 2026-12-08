@@ -4,9 +4,11 @@
 
 import json
 import socket
+import sqlite3
 import struct
 import threading
 import time
+from contextlib import closing
 
 import pytest
 from test_ops import root  # noqa: F401  (фикстура)
@@ -322,6 +324,81 @@ def test_panel_button_runs_the_check_in_the_background(rig, monkeypatch):
     assert any(row["kind"] == "netcheck"
                and row["detail"] == "проверка сети: OK — 1, WARN — 1, FAIL — 0: UDP напрямую"
                for row in events)
+
+
+def test_panel_keeps_the_previous_check_and_event_when_recording_fails(rig, monkeypatch):
+    old = netcheck.dumps([Check("DNS", OK, "прежний результат")], 100.0, 1.0)
+    with closing(Store(rig.paths.db_file)) as writer:
+        writer.set_meta_with_event(netcheck.META, old, "netcheck", "прежнее событие")
+    monkeypatch.setattr(netcheck.Netcheck, "run", lambda _check: [Check("DNS", WARN, "новый итог")])
+    rig.client.login()
+    rejected = threading.Event()
+
+    def reject_event(store, kind, _detail):
+        assert kind == "netcheck"
+        assert netcheck.loads(store.get_meta(netcheck.META))["checks"][0]["text"] == "новый итог"
+        rejected.set()
+        raise sqlite3.OperationalError("фикстура отказа записи")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Store, "_insert_event", reject_event)
+        assert rig.client.act("netcheck", {})["ok"]
+        rig.panel._netcheck.join(5)
+    assert rejected.is_set()
+    snapshot = rig.client.state()
+    assert snapshot["netcheck"]["running"] is False
+    assert snapshot["netcheck"]["checks"][0]["text"] == "прежний результат"
+    assert [row["detail"] for row in snapshot["events"] if row["kind"] == "netcheck"] == [
+        "прежнее событие",
+    ]
+
+    assert rig.client.act("netcheck", {})["ok"]
+    rig.panel._netcheck.join(5)
+    snapshot = rig.client.state()
+    assert snapshot["netcheck"]["checks"][0]["text"] == "новый итог"
+    events = [row for row in snapshot["events"] if row["kind"] == "netcheck"]
+    assert len(events) == 2 and events[1]["detail"] == "прежнее событие"
+
+
+def test_panel_reads_the_netcheck_and_events_from_one_snapshot(rig, monkeypatch):
+    rig.client.login()
+    old = netcheck.dumps([Check("DNS", OK, "прежний")], 100.0, 1.0)
+    new = netcheck.dumps([Check("DNS", WARN, "новый")], 200.0, 1.0)
+    with closing(Store(rig.paths.db_file)) as setup:
+        assert setup.conn.execute("PRAGMA journal_mode = WAL").fetchone()[0] == "wal"
+        setup.set_meta_with_event(netcheck.META, old, "netcheck", "событие-100")
+    read_events = Store.recent_events
+
+    def read_then_update(reader, limit):
+        rows = read_events(reader, limit)
+        assert reader.conn.in_transaction
+        with closing(Store(rig.paths.db_file)) as writer:
+            writer.set_meta_with_event(netcheck.META, new, "netcheck", "событие-200")
+        return rows
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Store, "recent_events", read_then_update)
+        first = rig.client.state()
+    second = rig.client.state()
+    for snapshot, started, detail in ((first, 100, "событие-100"), (second, 200, "событие-200")):
+        assert snapshot["netcheck"]["at"] == started
+        events = [row["detail"] for row in snapshot["events"] if row["kind"] == "netcheck"]
+        assert events[0] == detail
+
+
+@pytest.mark.parametrize("missing_table", ["events", "meta"])
+def test_panel_keeps_the_available_half_of_the_diagnostics_snapshot(rig, missing_table):
+    rig.client.login()
+    previous = netcheck.dumps([Check("DNS", OK, "прежний")], 100.0, 1.0)
+    with closing(Store(rig.paths.db_file)) as writer:
+        writer.set_meta_with_event(netcheck.META, previous, "netcheck", "прежнее событие")
+        writer.conn.execute(f"DROP TABLE {missing_table}")
+    snapshot = rig.client.state()
+    if missing_table == "events":
+        assert snapshot["events"] == [] and snapshot["netcheck"]["at"] == 100
+    else:
+        assert snapshot["netcheck"] == {"running": False}
+        assert any(row["kind"] == "netcheck" for row in snapshot["events"])
 
 
 def test_diag_netcheck_adds_the_network_group(root, monkeypatch, capsys):  # noqa: F811

@@ -73,7 +73,7 @@ from ..net.capture import Capture
 from ..parsers.common import parse_links_text
 from ..paths import Paths, atomic_write_text
 from ..phones import Phones
-from ..store import SubscriptionCache
+from ..store import Store, SubscriptionCache
 from . import httpbound, server_geo, status
 from . import record as recording
 from .appapi import AppApi
@@ -695,12 +695,7 @@ class Panel:
 
         devices = self._devices(info)
         gateway = lan.gateway(cfg)
-        events = [
-            {"ts": row["ts"], "kind": row["kind"], "detail": row["detail"]}
-            for row in self._db(
-                "SELECT ts, kind, detail FROM events ORDER BY id DESC LIMIT ?", (EVENTS,)
-            )
-        ]
+        events, netcheck_card = self._netcheck_snapshot()
         mark("devices_events")
         daemon = self.daemon
         sources = [sub.name for sub in cfg.subscriptions if sub.url]
@@ -795,7 +790,7 @@ class Panel:
             # Прогресс замеров скорости: сколько из скольких (демон пишет в status.json).
             "speed_progress": snapshot.get("speed") or {},
             # Карточка «Проверка сети»: идёт ли проверка и итог последней.
-            "netcheck": self._netcheck_card(),
+            "netcheck": netcheck_card,
         }
         masked = masking.mask_obj(result)
         assert isinstance(masked, dict)
@@ -882,12 +877,23 @@ class Panel:
             },
         }
 
-    def _netcheck_card(self) -> dict:
+    def _netcheck_snapshot(self) -> tuple[list[dict], dict]:
         from .. import netcheck  # он тянет diag → install → эту панель: только здесь
 
-        rows = self._db("SELECT value FROM meta WHERE key = ?", (netcheck.META,))
-        last = netcheck.loads(rows[0]["value"] if rows else None)
-        return {"running": self._netcheck is not None and self._netcheck.is_alive(), **last}
+        events, saved = [], None
+        try:
+            with (
+                contextlib.closing(Store(self.paths.db_file, read_only=True)) as store,
+                store.read_transaction(),
+            ):
+                with contextlib.suppress(sqlite3.Error):
+                    events = store.recent_events(EVENTS)
+                with contextlib.suppress(sqlite3.Error):
+                    saved = store.get_meta(netcheck.META)
+        except (OSError, sqlite3.Error):
+            pass
+        running = self._netcheck is not None and self._netcheck.is_alive()
+        return events, {"running": running, **netcheck.loads(saved)}
 
     def _netcheck_start(self) -> actions.Outcome:
         """Кнопка «Проверить сеть»: проверки идут в своём потоке (до ~15 с), итог — в базе
@@ -911,9 +917,10 @@ class Panel:
             checks = [netcheck.Check("Проверка сети", netcheck.WARN, f"не выполнена: {exc}")]
         try:
             with actions.open_store(self.paths) as store:
-                store.set_meta(netcheck.META,
-                               netcheck.dumps(checks, started, time.time() - started))
-                store.add_event("netcheck", "проверка сети: " + netcheck.summary(checks))
+                store.set_meta_with_event(
+                    netcheck.META, netcheck.dumps(checks, started, time.time() - started),
+                    "netcheck", "проверка сети: " + netcheck.summary(checks),
+                )
         except (OSError, sqlite3.Error) as exc:
             self.log.error("итог проверки сети не записан: %s", exc)
 
