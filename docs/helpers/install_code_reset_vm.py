@@ -7,9 +7,11 @@ import argparse
 import hashlib
 import json
 import os
+import secrets
 import signal
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 from xgw import install
@@ -35,6 +37,8 @@ def snapshot(paths: Paths) -> dict:
 
 
 def arm(work: Path, paths: Paths) -> None:
+    if stat.S_ISREG(os.fstat(sys.stdout.fileno()).st_mode):
+        raise RuntimeError("Stream the cut marker to the host without writing a guest log")
     paths.root.mkdir(mode=0o700)
     paths.etc.mkdir(parents=True, mode=0o700)
     paths.config_file.write_text('[free_pool]\nmode = "observe"\n', encoding="utf-8")
@@ -45,8 +49,9 @@ def arm(work: Path, paths: Paths) -> None:
                  paths.opt / "config.example.toml", paths.launcher):
         with path.open("ab") as stream:
             stream.write(BASELINE_NOTE)
+    witness = secrets.token_hex(16)
     atomic_write_json(work / "baseline.json", {
-        "boot_id": BOOT_ID.read_text().strip(), "files": snapshot(paths),
+        "boot_id": BOOT_ID.read_text().strip(), "files": snapshot(paths), "witness": witness,
     }, mode=0o600, strict_sync=True)
     os.sync()
     publish = install.atomic_write_text
@@ -56,7 +61,7 @@ def arm(work: Path, paths: Paths) -> None:
         if path == paths.launcher:
             if not installer._code_pending().is_file():
                 raise RuntimeError("The installer journal is missing at the cut point")
-            print("CUT_READY launcher_published", flush=True)
+            print(f"CUT_READY launcher_published {witness}", flush=True)
             while True:
                 signal.pause()
 
@@ -65,8 +70,10 @@ def arm(work: Path, paths: Paths) -> None:
     raise RuntimeError("The cut point was not reached")
 
 
-def recover(work: Path, paths: Paths) -> None:
+def recover(work: Path, paths: Paths, witness: str) -> None:
     baseline = json.loads((work / "baseline.json").read_text())
+    if not secrets.compare_digest(witness, baseline["witness"]):
+        raise RuntimeError("The host witness does not match the prepared installation")
     if BOOT_ID.read_text().strip() == baseline["boot_id"]:
         raise RuntimeError("The VM has not rebooted")
     retry = install.Installer(Config(), paths, source_root=work / "unavailable-source")
@@ -96,7 +103,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("arm", "recover"))
     parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--witness", help="cut marker from the host-side log")
     args = parser.parse_args()
+    if (args.phase == "recover") != bool(args.witness):
+        parser.error("--witness is required for recover only")
     work = args.work
     if (os.geteuid() == 0 or not work.is_absolute() or work.is_symlink()
             or not work.name.startswith("xgw-p0-code.")):
@@ -110,7 +120,7 @@ def main() -> None:
     if args.phase == "arm":
         arm(work, paths)
     else:
-        recover(work, paths)
+        recover(work, paths, args.witness)
 
 
 if __name__ == "__main__":

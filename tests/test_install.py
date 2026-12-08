@@ -159,7 +159,15 @@ class Box:
 
 
 @pytest.fixture()
-def box(tmp_path):
+def box(tmp_path, monkeypatch):
+    # FakeSystem проверяет порядок файловых операций. Реальная запись всего дерева
+    # на диск покрывается durability_box и отдельным сценарием в VM.
+    monkeypatch.setattr(install_module.cores, "sync_bundle", lambda _directory: None)
+    return Box(tmp_path)
+
+
+@pytest.fixture()
+def durability_box(tmp_path):
     return Box(tmp_path)
 
 
@@ -856,10 +864,10 @@ def test_retry_recovers_interrupted_code_install_before_new_preparation(
     assert not (paths.opt / "packaging.new").exists()
 
 
-def test_code_asset_sync_failure_stops_before_pausing_daemon(box, monkeypatch):
-    installer = box.installer()
+def test_code_asset_sync_failure_stops_before_pausing_daemon(durability_box, monkeypatch):
+    installer = durability_box.installer()
     installer._code()
-    paths = box.paths
+    paths = durability_box.paths
     before = paths.launcher.read_bytes()
     synced = os.fsync
     paused = []
@@ -879,10 +887,10 @@ def test_code_asset_sync_failure_stops_before_pausing_daemon(box, monkeypatch):
     assert paths.launcher.read_bytes() == before
 
 
-def test_code_requires_durable_journal_before_replacing_files(box, monkeypatch):
-    installer = box.installer()
+def test_code_requires_durable_journal_before_replacing_files(durability_box, monkeypatch):
+    installer = durability_box.installer()
     installer._code()
-    paths = box.paths
+    paths = durability_box.paths
     target = paths.lib_dir / "xgw"
     previous_inode = target.stat().st_ino
     pending = installer._code_pending()
@@ -905,10 +913,10 @@ def test_code_requires_durable_journal_before_replacing_files(box, monkeypatch):
     assert not target.with_name("xgw.old").exists()
 
 
-def test_code_keeps_rollback_files_until_journal_removal_is_durable(box, monkeypatch):
-    installer = box.installer()
+def test_code_keeps_rollback_files_until_journal_removal_is_durable(durability_box, monkeypatch):
+    installer = durability_box.installer()
     installer._code()
-    paths = box.paths
+    paths = durability_box.paths
     pending = installer._code_pending()
     old_launcher = paths.launcher.with_name(".xgw.install.old")
     old_package = paths.lib_dir / "xgw.old"
