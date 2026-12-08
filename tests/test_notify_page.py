@@ -108,6 +108,7 @@ def test_fetch_can_post(monkeypatch):
         def getresponse(self):
             class Response:
                 status = 200
+                chunked = False
 
                 def read(self, _limit):
                     return b"ok"
