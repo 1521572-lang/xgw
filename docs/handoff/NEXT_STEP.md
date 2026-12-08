@@ -1,9 +1,11 @@
 Warning: truncated output (original token count: 88722)
 Total output lines: 947
 
-# Следующий шаг · P2 · квоты в снимке демона
+# Следующий шаг · P2 · ошибки обновления подписок в снимке
 
-Проверить квоты в снимке демона на `b6f8eea6`. Сверить штатные ответы CLI, панели и LAN при повреждении квот и чтение старых неполных записей. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5d3330163d1f925be5e4d549b7f681f61c796fad/docs/handoff/P2-STATUS-QUOTA-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+Проверить ошибки обновления подписок в снимке демона на `7471578a`. Сверить штатные ответы при повреждённых записях и отображение причины в CLI и панели при отсутствии времени. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/086dc198fada8e96e00a10a305d100fb04ba0156/docs/handoff/P2-STATUS-SUBSCRIPTIONS-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+
+Квоты в снимке приняты на `b6f8eea6`. Все 362 теста прошли с первого прогона без пропусков. Подтверждены штатные ответы при повреждённых квотах, чтение старых неполных записей и сохранение байтов. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/a54dcdb7fccbb1e44469660fd75253f723554783/docs/reports/2026-12-08T2249Z_p2-status-quota.md)
 
 Повтор проверки декодирования принят на `facaca67`. Прошли все 266 тестов четырёх наборов без пропусков. Подтверждены отказ самого JSON-декодера, штатные ответы, восстановление чтения и признак watchdog. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/58131ce280abb903a63f1a0aaf205a3b7dcd7a06/docs/reports/2026-12-08T2214Z_p2-status-json-decoder-r2.md)
 
