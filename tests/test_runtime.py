@@ -780,6 +780,24 @@ def test_read_status_ignores_invalid_server_sections(tmp_path, fields):
     assert paths.status_file.read_bytes() == before
 
 
+def test_read_status_preserves_spares_with_missing_or_invalid_measurements(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    now = time.time()
+    old = {"tag": "old", "verdict": "FROZEN", "bytes": 1024}
+    complete = {"tag": "zero", "verdict": "OK", "bytes": 0, "seconds": 0, "scanned": now}
+    empty = {"tag": "empty", "seconds": None, "scanned": None, "verdict": None}
+    damaged = {"tag": "broken", "bytes": "bad", "seconds": float("inf"),
+               "scanned": 1e30, "delay_ms": -1, "verdict": []}
+    snapshot = {"updated": now, "spares": [old, complete, empty, damaged]}
+    status.write_status(paths, snapshot)
+    before = paths.status_file.read_bytes()
+    expected = {**snapshot, "spares": [old, complete, empty, {"tag": "broken"}]}
+    assert status.read_status(paths, max_age=180) == expected
+    assert status.read_status(paths, max_age=float("inf")) == expected
+    assert paths.status_file.read_bytes() == before
+
+
 @pytest.mark.parametrize(("fields", "valid"), [
     ({"capture": []}, False),
     ({"capture": "loaded"}, False),

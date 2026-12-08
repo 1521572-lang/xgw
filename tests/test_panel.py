@@ -1181,6 +1181,19 @@ def test_state_keeps_scan_ledger_when_the_forecast_is_damaged(rig, user):
     assert rig.paths.status_file.read_bytes() == before
 
 
+def test_state_keeps_spare_with_invalid_probe_fields(rig, user):
+    snapshot = _snapshot()
+    snapshot["spares"][0].update(scanned=1e30, delay_ms="bad", verdict=[])
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"]
+    spare = next(row for row in state["servers"] if row.get("tag") == "spare-fi-cccc")
+    assert spare["status"] == "spare"
+    assert spare["scanned"] is None and spare["delay_ms"] is None and spare["verdict"] is None
+    assert rig.paths.status_file.read_bytes() == before
+
+
 def test_state_stays_readable_when_the_snapshot_exceeds_json_nesting(
     rig, user, snapshot_beyond_json_nesting,
 ):

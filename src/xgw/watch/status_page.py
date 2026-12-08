@@ -205,7 +205,7 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
             _esc(spare.get("tag")) + (" (резервный)" if spare.get("reserve") else ""),
             _esc(spare.get("name")),
             _esc(spare.get("verdict") or "не проверялся"),
-            _esc(f"{spare['bytes']} Б за {spare['seconds']} с" if spare.get("verdict") else "—"),
+            _esc((status.scan_transfer_text(spare) if spare.get("verdict") else "") or "—"),
             _esc(_clock(spare.get("scanned"))), _esc(_core(spare)),
         ]
         for spare in snapshot.get("spares") or []

@@ -405,6 +405,28 @@ def test_server_keeps_the_forecast_when_the_scan_ledger_is_damaged(served):
     assert served.paths.status_file.read_bytes() == before
 
 
+def test_server_shows_spares_with_partial_probe_data(served):
+    old = {"tag": "spare-legacy", "verdict": "FROZEN"}
+    zero = {"tag": "spare-zero", "verdict": "OK", "bytes": 0, "seconds": 0}
+    snapshot = {"updated": time.time(), "state": "HEALTHY", "spares": [old, zero]}
+    status.write_status(served.paths, {
+        **snapshot, "spares": [{**old, "scanned": "bad"}, zero],
+    })
+    before = served.paths.status_file.read_bytes()
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    code, _, body = _request(served, "/", headers=auth)
+    assert code == 200 and "HEALTHY" in body
+    assert "<td>spare-legacy</td><td></td><td>FROZEN</td><td>—</td><td>—</td>" in body
+    assert "<td>spare-zero</td><td></td><td>OK</td><td>0 Б за 0 с</td>" in body
+    code, _, body = _request(served, "/status.json", headers=auth)
+    assert code == 200 and json.loads(body)["status"] == snapshot
+    assert served.paths.status_file.read_bytes() == before
+
+
 def test_server_is_read_only(served):
     assert _request(served, "/", method="POST")[0] == 404
     for method in ("PUT", "DELETE"):

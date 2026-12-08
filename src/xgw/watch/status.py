@@ -903,7 +903,7 @@ _BUDGET_NUMBERS = DAILY_BUDGET_FIELDS | MONTHLY_BUDGET_FIELDS | {
 }
 
 
-def _finite_budget_number(value: object) -> bool:
+def _finite_status_number(value: object) -> bool:
     if type(value) not in (int, float):
         return False
     try:
@@ -914,19 +914,19 @@ def _finite_budget_number(value: object) -> bool:
 
 def _valid_budget_amounts(value: object) -> bool:
     return value is None or (
-        isinstance(value, dict) and all(_finite_budget_number(amount) for amount in value.values())
+        isinstance(value, dict) and all(_finite_status_number(amount) for amount in value.values())
     )
 
 
 def _valid_snapshot_ledger(ledger: object) -> bool:
     if not isinstance(ledger, dict) or not all(
-        _finite_budget_number(ledger.get(key)) for key in ("bytes", "attempts")
+        _finite_status_number(ledger.get(key)) for key in ("bytes", "attempts")
     ):
         return False
     purposes = ledger.get("by_purpose")
     return _valid_budget_amounts(ledger.get("quota_bytes")) and (
         purposes is None or isinstance(purposes, dict) and all(
-            isinstance(counters, dict) and _finite_budget_number(counters.get("bytes"))
+            isinstance(counters, dict) and _finite_status_number(counters.get("bytes"))
             for counters in purposes.values()
         )
     )
@@ -939,7 +939,7 @@ def _valid_snapshot_forecast(value: dict) -> bool:
     )
     return (
         valid_warnings
-        and all(value.get(key) is None or _finite_budget_number(value[key]) for key in _BUDGET_NUMBERS)
+        and all(value.get(key) is None or _finite_status_number(value[key]) for key in _BUDGET_NUMBERS)
         and all(_valid_budget_amounts(value.get(key)) for key in ("quota_mb", "quota_share"))
     )
 
@@ -956,6 +956,18 @@ def _snapshot_budget(value: object) -> dict:
         else:
             budget.pop("scan_actual_24h", None)
     return budget
+
+
+def _discard_invalid_spare_measurements(spares: list[dict]) -> None:
+    for spare in spares:
+        for key in ("bytes", "seconds", "delay_ms"):
+            value = spare.get(key)
+            if value is not None and (not _finite_status_number(value) or value < 0):
+                spare.pop(key)
+        if not _displayable_timestamp(spare.get("scanned")):
+            spare.pop("scanned")
+        if not isinstance(spare.get("verdict"), str | None):
+            spare.pop("verdict")
 
 
 def read_status(paths: Paths, max_age: float) -> dict | None:
@@ -982,6 +994,7 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
             for row in rows
         ):
             return None
+    _discard_invalid_spare_measurements(snapshot.get("spares") or [])
     quotas = snapshot.get("quota")
     if quotas is not None and (
         not isinstance(quotas, dict)
@@ -1059,6 +1072,13 @@ def _price(entry: dict) -> str:
     return f" [{cost.label(float(entry.get('multiplier', 1.0)))}]"
 
 
+def scan_transfer_text(spare: dict) -> str:
+    size, elapsed = spare.get("bytes"), spare.get("seconds")
+    if size is None or elapsed is None:
+        return ""
+    return f"{size} Б за {elapsed} с"
+
+
 def render_servers(status: dict) -> str:
     lines: list[str] = []
     members = status.get("members") or []
@@ -1094,8 +1114,9 @@ def render_servers(status: dict) -> str:
             scan = "не проверялся"
         else:
             scan = str(verdict)
-            if spare.get("bytes") is not None and spare.get("seconds") is not None:
-                scan += f", {spare['bytes']} Б за {spare['seconds']} с"
+            transfer = scan_transfer_text(spare)
+            if transfer:
+                scan += f", {transfer}"
             scan += f" ({_clock(spare.get('scanned'))})"
         mark = "  ← резервный выход" if spare.get("reserve") else ""
         lines.append(

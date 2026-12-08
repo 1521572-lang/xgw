@@ -412,7 +412,7 @@ def test_status_reads_a_legacy_snapshot_without_kernel_and_health_fields(gateway
     snapshot = {
         "updated": time.time(), "daemon": True, "state": "HEALTHY",
         "members": [{"tag": "proxy-old"}],
-        "spares": [{"tag": "spare-old"}, {"tag": "spare-checked", "verdict": "OK"}],
+        "spares": [{"tag": "spare-old"}, {"tag": "spare-checked", "verdict": "OK", "bytes": 1024}],
     }
     cli.status.write_status(gateway.paths, snapshot)
     before = gateway.paths.status_file.read_bytes()
@@ -421,10 +421,27 @@ def test_status_reads_a_legacy_snapshot_without_kernel_and_health_fields(gateway
     assert "proxy-old" in out and "нет данных" in out
     assert "spare-old" in out and "не проверялся" in out
     assert "spare-checked" in out and "OK" in out
+    assert "Б за" not in out
     assert gateway.run("status", "--json") == 0
     result = json.loads(capsys.readouterr().out)
     assert result["daemon"] and "xray" not in result
     assert result["members"] == snapshot["members"] and result["spares"] == snapshot["spares"]
+    assert gateway.paths.status_file.read_bytes() == before
+
+
+def test_status_preserves_spare_verdict_when_the_measurement_is_damaged(gateway, capsys):
+    spare = {"tag": "spare-checked", "verdict": "FROZEN"}
+    cli.status.write_status(gateway.paths, {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY",
+        "spares": [{**spare, "bytes": "bad", "seconds": -1, "scanned": 1e30}],
+    })
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "Состояние: HEALTHY" in text and "FROZEN (—)" in text
+    assert "Б за" not in text
+    assert gateway.run("status", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["spares"] == [spare]
     assert gateway.paths.status_file.read_bytes() == before
 
 
