@@ -84,6 +84,7 @@
   const USAGE_REFRESH_MS = 60000;
   const USAGE_RETRY_MS = 10000;
   const READ_TIMEOUT_MS = 10000;
+  const QUEUE_RESPONSE_TIMEOUT_MS = 15000;
   let usageDays = "1";
   try {
     const saved = localStorage.getItem(USAGE_KEY);
@@ -267,11 +268,15 @@
     if (gone || acting) return false;
     acting = true;
     if (busyNode) busyNode.dataset.busy = "1";
+    // Эти команды только ставят задачу в очередь демона. Прерванное ожидание ответа
+    // не отменяет задачу, поэтому повторять POST автоматически нельзя.
+    const request = name === "refresh" || name === "scan" ? new AbortController() : null;
+    const timeout = request ? setTimeout(() => request.abort(), QUEUE_RESPONSE_TIMEOUT_MS) : 0;
     let ok = false;
     try {
       const response = await fetch(`/api/${name}`, {
         method: "POST",
-        credentials: "same-origin",
+        credentials: "same-origin", signal: request?.signal,
         headers: { "Content-Type": "application/json", "X-XGW-Panel": "1" },
         body: JSON.stringify(body || {}),
       });
@@ -287,8 +292,12 @@
       toast(result.text, result.notes, !ok);
     } catch (error) {
       if (gone) return false;
-      toast(`Не получилось: ${error.message}`, [], true);
+      const text = request?.signal.aborted
+        ? "Панель не ответила вовремя. Результат команды неизвестен. Перечитываю состояние."
+        : `Не получилось: ${error.message}`;
+      toast(text, [], true);
     } finally {
+      clearTimeout(timeout);
       acting = false;
       if (busyNode) delete busyNode.dataset.busy;
     }

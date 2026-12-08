@@ -81,9 +81,10 @@ function page(storage = new Map()) {
     },
     clearTimeout: handle => timers.delete(handle),
     fetch: (url, options) => new Promise((resolve, reject) => {
-      assert.equal(options.method ?? "GET", url === "/api/refresh" ? "POST" : "GET");
+      const queuedAction = url === "/api/refresh" || url === "/api/scan";
+      assert.equal(options.method ?? "GET", queuedAction ? "POST" : "GET");
       assert.equal(options.credentials, "same-origin");
-      if (url !== "/api/state" && url !== "/api/refresh") assert.ok(options.signal);
+      if (url !== "/api/state") assert.ok(options.signal);
       options.signal?.addEventListener("abort", () => reject(new Error("aborted")), {once: true});
       requests.push({url, options, respond(status, body) {
         resolve({status, ok: status === 200, json: async () => body});
@@ -351,3 +352,37 @@ test("a completed action starts a new state read while the previous one is pendi
   assert.equal(await action, true);
   assert.equal(browser.currentState().version, "after action");
 });
+
+for (const name of ["refresh", "scan"]) {
+  test(`a stalled ${name} checks state without resending the command`, async () => {
+    const browser = page();
+    const click = browser.element(name).events.click;
+    const action = click();
+    assert.equal(await click(), false);
+
+    browser.advance(14999);
+    assert.equal(browser.requests.length, 1);
+    assert.equal(browser.requests[0].options.signal.aborted, false);
+    browser.advance(1);
+    await settle();
+    assert.equal(browser.requests[0].options.signal.aborted, true);
+    assert.match(browser.element("toasts").text(), /Результат команды неизвестен/);
+    assert.deepEqual(browser.requests.map(request => request.url), [`/api/${name}`, "/api/state"]);
+    browser.requests[1].respond(200, {busy: {[name]: true}});
+    assert.equal(await action, false);
+    assert.equal(browser.currentState().busy[name], true);
+
+    browser.advance(3000);
+    assert.equal(browser.requests[2].url, "/api/state");
+    browser.requests[2].respond(200, {busy: {[name]: false}});
+    await settle();
+    const later = click();
+    browser.requests[3].respond(200, {ok: true, text: "Запрос принят"});
+    await settle();
+    browser.requests[4].respond(200, {busy: {[name]: false}});
+    assert.equal(await later, true);
+    assert.deepEqual(browser.requests.map(request => request.url), [
+      `/api/${name}`, "/api/state", "/api/state", `/api/${name}`, "/api/state",
+    ]);
+  });
+}
