@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import sys
 import time
 from contextlib import closing
 
@@ -324,6 +325,16 @@ def test_status_falls_back_when_the_daemon_snapshot_is_invalid(gateway, capsys, 
     result = json.loads(capsys.readouterr().out)
     assert not result["daemon"] and "scan_wait" not in result
     assert gateway.paths.status_file.read_bytes() == before
+
+
+def test_status_falls_back_when_the_snapshot_exceeds_json_nesting(gateway, capsys):
+    depth = sys.getrecursionlimit() + 1
+    payload = b'{"extra":' + b"[" * depth + b"0" + b"]" * depth + b"}"
+    gateway.paths.status_file.parent.mkdir(parents=True, exist_ok=True)
+    gateway.paths.status_file.write_bytes(payload)
+    assert gateway.run("status", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["daemon"] is False
+    assert gateway.paths.status_file.read_bytes() == payload
 
 
 @pytest.mark.parametrize("singbox", [None, {"mode": "xray", "version": "1.14.3"}])

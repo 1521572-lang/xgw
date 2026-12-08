@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import sys
 import time
 from urllib.parse import quote, urlencode
 
@@ -359,6 +360,27 @@ def test_server_preserves_valid_events_when_journal_rows_are_damaged(served):
     code, _, body = _request(served, "/status.json", headers=auth)
     assert code == 200 and json.loads(body)["status"] == {**snapshot, "events": events}
     assert served.paths.status_file.read_bytes() == before
+
+
+def test_server_recovers_after_a_snapshot_exceeds_json_nesting(served):
+    depth = sys.getrecursionlimit() + 1
+    payload = b'{"extra":' + b"[" * depth + b"0" + b"]" * depth + b"}"
+    served.paths.status_file.write_bytes(payload)
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    code, _, body = _request(served, "/", headers=auth)
+    assert code == 200 and "Демон XGW ещё не записал статус." in body
+    code, _, body = _request(served, "/status.json", headers=auth)
+    assert code == 200 and json.loads(body)["status"] is None
+    assert served.paths.status_file.read_bytes() == payload
+
+    snapshot = {"updated": time.time(), "state": "HEALTHY"}
+    status.write_status(served.paths, snapshot)
+    code, _, body = _request(served, "/status.json", headers=auth)
+    assert code == 200 and json.loads(body)["status"] == snapshot
 
 
 def test_server_is_read_only(served):

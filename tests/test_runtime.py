@@ -711,6 +711,33 @@ def test_read_status_ignores_invalid_snapshots_without_writing(tmp_path, payload
     assert paths.status_file.read_bytes() == payload
 
 
+def test_status_reader_and_watchdog_handle_json_decoder_limits(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    depth = sys.getrecursionlimit() + 1
+    digits = sys.int_info.str_digits_check_threshold
+    payloads = (
+        b'{"value":' + b"[" * depth + b"0" + b"]" * depth + b"}",
+        b'{"value":' + b"9" * (digits + 1) + b"}",
+    )
+    previous_limit = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(digits)
+    try:
+        for payload in payloads:
+            paths.status_file.write_bytes(payload)
+            assert status.read_status(paths, max_age=180) is None
+            assert status.read_status(paths, max_age=float("inf")) is None
+            status.set_watchdog_failure(paths, None)
+            assert paths.status_file.read_bytes() == payload
+
+            status.set_watchdog_failure(paths, 123.0)
+            assert status.read_status(paths, max_age=float("inf")) == {
+                "watchdog": {"tick_failed_at": 123.0},
+            }
+    finally:
+        sys.set_int_max_str_digits(previous_limit)
+
+
 def test_read_status_accepts_legacy_timestamps(tmp_path):
     paths = Paths(root=tmp_path)
     paths.ensure()

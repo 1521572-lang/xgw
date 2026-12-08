@@ -3,6 +3,7 @@
 
 import http.client
 import json
+import sys
 import threading
 import time
 from types import SimpleNamespace
@@ -1156,6 +1157,15 @@ def test_state_stays_readable_when_the_daemon_snapshot_is_invalid(rig, user, fie
     state = user.state()
     assert state["updated"] is None and not state["xray"]["ok"]
     assert rig.paths.status_file.read_bytes() == before
+
+
+def test_state_stays_readable_when_the_snapshot_exceeds_json_nesting(rig, user):
+    depth = sys.getrecursionlimit() + 1
+    payload = b'{"extra":' + b"[" * depth + b"0" + b"]" * depth + b"}"
+    rig.paths.status_file.write_bytes(payload)
+    state = user.state()
+    assert state["updated"] is None and not state["xray"]["ok"]
+    assert rig.paths.status_file.read_bytes() == payload
 
 
 def test_state_reads_the_next_snapshot_after_a_future_timestamp(rig, user):
