@@ -846,7 +846,7 @@ def set_watchdog_failure(paths: Paths, failed_at: float | None) -> None:
 
 
 def read_status(paths: Paths, max_age: float) -> dict | None:
-    """Свежий снимок демона с проверкой формы данных ядер, перехвата и серверов."""
+    """Снимок штатного формата с возрастом от нуля до max_age секунд."""
     snapshot = _load_json_file(paths.status_file)
     if snapshot is None:
         return None
@@ -854,7 +854,7 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
         updated = float(snapshot.get("updated", 0))
     except (TypeError, ValueError, OverflowError):
         return None
-    if not math.isfinite(updated) or time.time() - updated > max_age:
+    if not math.isfinite(updated) or not 0 <= time.time() - updated <= max_age:
         return None
     for key in ("xray", "singbox", "capture"):
         section = snapshot.get(key)

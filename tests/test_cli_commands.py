@@ -276,14 +276,16 @@ def test_status_reads_scan_wait_only_from_a_fresh_daemon_snapshot(gateway, capsy
         "updated": time.time(), "daemon": True, "state": "WAN_DOWN",
         "xray": {"ok": False}, "scan_wait": note,
     }
-    for fresh in (True, False):
-        snapshot["updated"] = time.time() if fresh else time.time() - 3600
+    for offset in (3600, -3600, 0):
+        snapshot["updated"] = time.time() + offset
+        fresh = offset == 0
         cli.status.write_status(gateway.paths, snapshot)
         before = gateway.paths.status_file.read_bytes()
         assert gateway.run("status") == 0
         assert (note in capsys.readouterr().out) is fresh
         assert gateway.run("status", "--json") == 0
         state = json.loads(capsys.readouterr().out)
+        assert state["daemon"] is fresh
         assert state.get("scan_wait") == (note if fresh else None)
         assert gateway.paths.status_file.read_bytes() == before
 

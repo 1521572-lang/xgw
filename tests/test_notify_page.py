@@ -318,6 +318,26 @@ def test_server_reads_optional_runtime_sections(served, fields, valid):
     assert served.paths.status_file.read_bytes() == before
 
 
+def test_server_reads_the_next_snapshot_after_a_future_timestamp(served):
+    snapshot = {"updated": time.time(), "daemon": True, "state": "HEALTHY"}
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    for current, expected in (({**snapshot, "updated": snapshot["updated"] + 3600}, None),
+                              (snapshot, snapshot)):
+        status.write_status(served.paths, current)
+        before = served.paths.status_file.read_bytes()
+        code, _, body = _request(served, "/", headers=auth)
+        assert code == 200
+        assert ("HEALTHY" in body) is (expected is not None)
+        assert ("Демон XGW ещё не записал статус." in body) is (expected is None)
+        code, _, body = _request(served, "/status.json", headers=auth)
+        assert code == 200 and json.loads(body)["status"] == expected
+        assert served.paths.status_file.read_bytes() == before
+
+
 def test_server_is_read_only(served):
     assert _request(served, "/", method="POST")[0] == 404
     for method in ("PUT", "DELETE"):

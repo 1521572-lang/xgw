@@ -1146,6 +1146,21 @@ def test_state_stays_readable_when_the_daemon_snapshot_is_invalid(rig, user, fie
     assert rig.paths.status_file.read_bytes() == before
 
 
+def test_state_reads_the_next_snapshot_after_a_future_timestamp(rig, user):
+    snapshot = _snapshot()
+    status.write_status(rig.paths, {**snapshot, "updated": snapshot["updated"] + 3600})
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] is None and not state["xray"]["ok"]
+    assert rig.paths.status_file.read_bytes() == before
+
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"] and state["xray"]["ok"]
+    assert rig.paths.status_file.read_bytes() == before
+
+
 def test_state_accepts_null_runtime_sections(rig, user):
     snapshot = {**_snapshot(), "capture": None, "singbox": None}
     status.write_status(rig.paths, snapshot)

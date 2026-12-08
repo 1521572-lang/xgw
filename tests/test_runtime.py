@@ -724,6 +724,20 @@ def test_read_status_accepts_legacy_timestamps(tmp_path):
     assert status.read_status(paths, max_age=float("inf")) == snapshot
 
 
+@pytest.mark.parametrize(("offset", "fresh"), [(1, False), (0, True), (-180, True), (-181, False)])
+def test_read_status_checks_both_ends_of_the_timestamp_window(tmp_path, monkeypatch, offset, fresh):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    now = 1_800_000_000.0
+    monkeypatch.setattr(status.time, "time", lambda: now)
+    snapshot = {"updated": now + offset, "state": "HEALTHY"}
+    status.write_status(paths, snapshot)
+    before = paths.status_file.read_bytes()
+    assert status.read_status(paths, max_age=180) == (snapshot if fresh else None)
+    assert status.read_status(paths, max_age=float("inf")) == (snapshot if offset <= 0 else None)
+    assert paths.status_file.read_bytes() == before
+
+
 @pytest.mark.parametrize("fields", [
     {"xray": "unavailable"}, {"members": {"tag": "proxy-a"}}, {"spares": [1]},
     {"members": [{"tag": 1}]}, {"spares": [{"tag": ""}]}, {"spares": [{"name": "A"}]},
