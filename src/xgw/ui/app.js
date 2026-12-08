@@ -62,6 +62,7 @@
   let state = null;
   let acting = false;
   let timer = 0;
+  let stateRequest = null;
   let gone = false; // панель открыли в другой вкладке — эта больше ничего не делает
   const drawn = {};
   const groups = new Map(); // источник → его раскрывающийся блок; живёт между перерисовками
@@ -82,7 +83,7 @@
   const USAGE_KEY = "xgw-usage-days";
   const USAGE_REFRESH_MS = 60000;
   const USAGE_RETRY_MS = 10000;
-  const SIDE_READ_TIMEOUT_MS = 10000;
+  const READ_TIMEOUT_MS = 10000;
   let usageDays = "1";
   try {
     const saved = localStorage.getItem(USAGE_KEY);
@@ -224,39 +225,42 @@
 
   async function load() {
     if (gone) return;
+    clearTimeout(timer);
+    // Возврат фокуса и действие могут запросить состояние до конца прежнего чтения.
+    const request = new AbortController();
+    stateRequest?.abort();
+    stateRequest = request;
+    const timeout = setTimeout(() => request.abort(), READ_TIMEOUT_MS);
     try {
       // Фокус — для ярлыка и значка в трее: вкладку в фокусе они выводят вперёд, а не
       // открывают новую (tray.open_panel).
       const response = await fetch("/api/state", {
-        cache: "no-store", credentials: "same-origin",
+        cache: "no-store", credentials: "same-origin", signal: request.signal,
         headers: { "X-XGW-Focus": document.hasFocus() ? "1" : "0" },
       });
-      if (gone) return;
+      if (gone || stateRequest !== request) return;
       if (response.status === 401) {
         location.reload();
         return;
       }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const current = await response.json();
-      if (gone) return;
+      if (gone || stateRequest !== request) return;
       state = current;
       $("banner").hidden = true;
       render();
     } catch (error) {
-      if (gone) return;
+      if (gone || stateRequest !== request) return;
       $("banner").textContent =
         "Нет связи с демоном XGW — пробую снова. Если так продолжается: sudo systemctl status xgw";
       $("banner").hidden = false;
+    } finally {
+      clearTimeout(timeout);
+      if (stateRequest === request) {
+        stateRequest = null;
+        if (!gone && !document.hidden) timer = setTimeout(load, POLL_MS);
+      }
     }
-  }
-
-  function schedule() {
-    clearTimeout(timer);
-    if (document.hidden || gone) return;
-    timer = setTimeout(async () => {
-      await load();
-      schedule();
-    }, POLL_MS);
   }
 
   async function act(name, body, busyNode) {
@@ -289,7 +293,6 @@
       if (busyNode) delete busyNode.dataset.busy;
     }
     await load();
-    schedule();
     return ok;
   }
 
@@ -1742,7 +1745,7 @@
   async function loadPool(selection) {
     poolLoading = true;
     const request = new AbortController();
-    const timeout = setTimeout(() => request.abort(), SIDE_READ_TIMEOUT_MS);
+    const timeout = setTimeout(() => request.abort(), READ_TIMEOUT_MS);
     let data;
     try {
       const response = await fetch("/api/pool", {
@@ -2062,7 +2065,7 @@
   async function loadUsage(days) {
     usageLoading = true;
     const request = new AbortController();
-    const timeout = setTimeout(() => request.abort(), SIDE_READ_TIMEOUT_MS);
+    const timeout = setTimeout(() => request.abort(), READ_TIMEOUT_MS);
     let data;
     let error = "";
     try {
@@ -2363,12 +2366,12 @@
     if (document.hidden) {
       clearTimeout(timer);
       tell("hidden");
-    } else if (!gone) load().then(schedule);
+    } else if (!gone) load();
   });
   window.addEventListener("pagehide", () => tell("closed"));
   // Окно вывели вперёд (ярлык, значок в трее) — данные сразу свежие, и шлюз узнаёт о фокусе.
   window.addEventListener("focus", () => {
-    if (!gone && !document.hidden) load().then(schedule);
+    if (!gone && !document.hidden) load();
   });
 
   // --- одна вкладка панели ----------------------------------------------------
@@ -2382,6 +2385,7 @@
   function leave() {
     gone = true;
     clearTimeout(timer);
+    stateRequest?.abort();
     window.close();
     setTimeout(() => { // закрыть не дали
       // Не «XGW …» в начале: окно с таким заголовком ярлык выводил бы вперёд (tray.KWIN_SCRIPT).
@@ -2411,5 +2415,5 @@
   }
 
   showTab(tab);
-  load().then(schedule);
+  load();
 })();

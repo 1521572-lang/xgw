@@ -7,7 +7,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/xgw/ui/app.js"), "utf8");
-const startup = "  showTab(tab);\n  load().then(schedule);";
+const startup = "  showTab(tab);\n  load();";
 
 class Element {
   dataset = {};
@@ -41,6 +41,11 @@ function page(storage = new Map()) {
     hasFocus: () => true,
     addEventListener: (event, callback) => documentEvents.set(event, callback),
     createElement: () => new Element(),
+    createTextNode(text) {
+      const node = new Element();
+      node.textContent = text;
+      return node;
+    },
   };
   let now = 0;
   let reloads = 0;
@@ -92,10 +97,12 @@ function page(storage = new Map()) {
     globalThis.poll = wantUsage;
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
     globalThis.poolReport = () => poolList;
+    globalThis.currentState = () => state;
   `), context);
   return {
     requests, element, poll: context.poll, reloads: () => reloads,
     showPool: context.showPool, poolReport: context.poolReport,
+    currentState: context.currentState,
     select: days => element(days).events.click(),
     emit: event => windowEvents.get(event)(),
     hide() {
@@ -279,4 +286,68 @@ test("the active tab keeps sending hide and close signals and prompts for expire
     signals.map(request => request.options.headers["X-XGW-Focus"]), ["hidden", "closed"],
   );
   assert.ok(signals.every(request => request.url === "/api/state" && request.options.keepalive));
+});
+
+test("a focus read replaces the pending body and keeps a single poll timer", async () => {
+  const browser = page();
+  let finishOldBody;
+  const oldBody = new Promise(resolve => { finishOldBody = resolve; });
+  browser.emit("focus");
+  browser.requests[0].respond(200, oldBody);
+  await settle();
+
+  browser.emit("focus");
+  assert.equal(browser.requests[0].options.signal.aborted, true);
+  browser.requests[1].respond(200, {version: "fresh"});
+  await settle();
+  finishOldBody({version: "stale"});
+  await settle();
+  assert.equal(browser.currentState().version, "fresh");
+  assert.equal(browser.element("banner").hidden, true);
+
+  browser.advance(2999);
+  assert.equal(browser.requests.length, 2);
+  browser.advance(1);
+  assert.equal(browser.requests.length, 3);
+});
+
+test("a stalled state read times out, preserves the last state and retries", async () => {
+  const browser = page();
+  browser.emit("focus");
+  browser.requests[0].respond(200, {version: "saved"});
+  await settle();
+
+  browser.advance(3000);
+  const stalled = browser.requests[1];
+  browser.advance(9999);
+  assert.equal(stalled.options.signal.aborted, false);
+  browser.advance(1);
+  await settle();
+  assert.equal(stalled.options.signal.aborted, true);
+  assert.match(browser.element("banner").textContent, /Нет связи с демоном XGW/);
+  assert.equal(browser.element("banner").hidden, false);
+  assert.equal(browser.currentState().version, "saved");
+
+  browser.advance(3000);
+  assert.equal(browser.requests.length, 3);
+  browser.requests[2].respond(200, {version: "restored"});
+  await settle();
+  assert.equal(browser.currentState().version, "restored");
+  assert.equal(browser.element("banner").hidden, true);
+});
+
+test("a completed action starts a new state read while the previous one is pending", async () => {
+  const browser = page();
+  browser.emit("focus");
+  const action = browser.element("refresh").events.click();
+  browser.requests[1].respond(200, {ok: true, text: "Обновлено"});
+  await settle();
+
+  assert.deepEqual(browser.requests.map(request => request.url), [
+    "/api/state", "/api/refresh", "/api/state",
+  ]);
+  assert.equal(browser.requests[0].options.signal.aborted, true);
+  browser.requests[2].respond(200, {version: "after action"});
+  assert.equal(await action, true);
+  assert.equal(browser.currentState().version, "after action");
 });

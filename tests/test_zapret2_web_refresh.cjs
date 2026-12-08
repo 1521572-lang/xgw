@@ -126,7 +126,7 @@ test("gateway-wide mode changes require confirmation and retain the policy revis
 
 test("home panel hides VPN indications until the gateway route is confirmed", () => {
   const app = fs.readFileSync(path.join(__dirname, "../src/xgw/ui/app.js"), "utf8");
-  const start = "  showTab(tab);\n  load().then(schedule);";
+  const start = "  showTab(tab);\n  load();";
   assert.ok(app.includes(start));
   const elements = new Map();
   const element = id => {
