@@ -183,6 +183,34 @@ def test_open_panel_raises_a_visible_tab_instead_of_a_new_one():
     assert run(None) == "opened"  # нет файла значка
 
 
+def test_closed_tab_takes_priority_over_a_recent_poll():
+    opened, asked = [], []
+    closed = {"seen": 1.0, "focused": 1.0, "closed": 0.2}
+    assert tray.open_panel("http://p/", PageClient(closed), launch=opened.append,
+                           raise_it=lambda: asked.append(True), clock=lambda: 10.0) == "opened"
+    assert opened == ["http://p/"] and not asked
+
+    reopened = {"seen": 0.1, "focused": 0.1, "closed": 0.2}
+    assert tray.open_panel("http://p/", PageClient(reopened), launch=opened.append,
+                           raise_it=lambda: True, clock=lambda: 10.0) == "raised"
+    assert opened == ["http://p/"]
+
+
+def test_hidden_tab_does_not_reuse_focus_from_before_it_was_hidden():
+    opened, pauses = [], []
+
+    class HiddenPage:
+        def state(self):
+            elapsed = sum(pauses)
+            return {"page": {"seen": 1.0 + elapsed, "focused": 1.0 + elapsed,
+                             "hidden": 0.2 + elapsed}}
+
+    outcome = tray.open_panel("http://p/", HiddenPage(), raise_it=lambda: True,
+                              launch=opened.append, clock=lambda: sum(pauses), sleep=pauses.append)
+    assert outcome == "opened" and opened == ["http://p/"]
+    assert tray.HIDDEN_WAIT <= sum(pauses) < tray.RAISE_WAIT
+
+
 # --- один значок на человека (испытания 25.10.2026: три установки — три значка) ---------------
 
 
@@ -306,6 +334,26 @@ def rig(tmp_path, monkeypatch):
     instance = Rig(tmp_path, monkeypatch)
     yield instance
     instance.panel.stop()
+
+
+def test_only_authenticated_browser_gets_update_tab_activity(rig):
+    client = tray.Client(rig.panel.port, tray.ensure_token(rig.paths))
+
+    def focus(value):
+        return {"X-XGW-Focus": value}
+
+    assert rig.client.request("GET", "/api/state", headers=focus("1"))[0].status == 401
+    rig.client.login()
+    assert rig.client.request("GET", "/api/state")[0].status == 200
+    assert rig.client.request("GET", "/api/state", headers=focus("unexpected"))[0].status == 200
+    head, body = rig.client.request("HEAD", "/api/state", headers=focus("1"))
+    assert head.status == 200 and body == ""
+    assert client.state()["page"] == dict.fromkeys(("seen", "focused", "hidden", "closed"))
+
+    for signal, timestamp in (("0", "seen"), ("1", "focused"), ("hidden", "hidden"),
+                              ("closed", "closed")):
+        assert rig.client.request("GET", "/api/state", headers=focus(signal))[0].status == 200
+        assert client.state()["page"][timestamp] is not None
 
 
 def test_tray_endpoint_needs_its_own_token_and_does_only_two_things(rig):

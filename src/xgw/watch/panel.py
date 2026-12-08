@@ -2274,8 +2274,8 @@ class Panel:
         elif url.path == "/api/state":
             if not authorized:
                 raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
-            if host != self._tailnet_host():
-                self._page_signal(handler.headers.get("X-XGW-Focus") or "")
+            if method == "GET" and host != self._tailnet_host():
+                self._page_signal(handler.headers.get("X-XGW-Focus"))
             self._json(handler, HTTPStatus.OK, self.state(), body)
         elif url.path == "/api/pool":
             if not authorized:
@@ -2361,8 +2361,10 @@ class Panel:
             },
         }
 
-    def _page_signal(self, how: str) -> None:
+    def _page_signal(self, how: str | None) -> None:
         """Опрос вкладки (X-XGW-Focus: 1 или 0) или её «скрылась» / «закрылась» (app.js)."""
+        if how not in ("0", "1", "hidden", "closed"):
+            return
         now = time.monotonic()
         if how in ("hidden", "closed"):
             self._page[how] = now

@@ -564,7 +564,8 @@ def open_panel(
     seen, focused, hidden, closed = (
         _age(page, name) for name in ("seen", "focused", "hidden", "closed"))
     wait = 0.0  # возраст: меньше — позже
-    if seen is not None and seen <= PAGE_FRESH:
+    if (seen is not None and seen <= PAGE_FRESH
+            and (hidden is None or hidden > seen) and (closed is None or closed > seen)):
         wait = RAISE_WAIT
     elif (hidden is not None and (seen is None or hidden <= seen)
           and (closed is None or closed > hidden + CLOSED_GAP)):
