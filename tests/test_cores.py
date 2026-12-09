@@ -510,7 +510,7 @@ class Gateway:
         self.xray.install("26.10.21")
         self.singbox.install("1.14.3")
         self.out: list[str] = []
-        self.t = 1_800_000_000.0
+        self.t = time.time()
 
     def job(self) -> cores.Job:
         return cores.Job(
@@ -1327,13 +1327,56 @@ def test_core_service_can_take_a_new_request_after_decoder_failure(gw, monkeypat
 def test_direct_core_job_preserves_the_request_accepted_by_the_panel(gw):
     assert cores.start(gw.paths, "xray", "update", version="26.10.30",
                        runner=lambda *_args, **_kwargs: "") == ""
-    gw.t = time.time()
     queued = gw.paths.cores_request_file.read_bytes()
     assert gw.job().run("xray", "update", "26.11.4", reason="cli") == 1
     assert gw.paths.cores_request_file.read_bytes() == queued
     assert cores.run_request(config.Config(), gw.paths, job=gw.job()) == 0
     assert gw.xray.installed() == "26.10.30"
     assert not gw.paths.cores_request_file.exists()
+
+
+@pytest.mark.parametrize("seconds_left", [1, 0, -1])
+def test_core_service_uses_the_same_request_deadline_as_the_card(gw, seconds_left):
+    paths = gw.paths
+    gw.t = 1_800_000_000.0
+    cores.save_state(paths, {"job": {"state": "ok", "text": "Прежний итог"}})
+    before = paths.cores_state_file.read_bytes()
+    request = paths.cores_request_file
+    atomic_write_json(request, {"core": "xray", "action": "update", "version": "26.10.30"})
+    mtime = gw.t - cores.JOB_STALE + seconds_left
+    os.utime(request, (mtime, mtime))
+    fresh = seconds_left > 0
+    card = cores.panel_state(paths, {}, singbox_shown=True, now=gw.t)
+    assert card["active"] is fresh and card["queued"] is fresh
+
+    assert cores.run_request(config.Config(), paths, job=gw.job(), out=gw.out.append) == 0
+    assert not request.exists()
+    if fresh:
+        assert gw.xray.installed() == "26.10.30" and gw.xray.restarts == 1
+    else:
+        assert gw.xray.installed() == "26.10.21" and gw.xray.restarts == 0
+        assert paths.cores_state_file.read_bytes() == before
+        assert "срок ожидания" in gw.out[-1] and "истёк" in gw.out[-1]
+
+
+def test_core_service_recovers_the_journal_even_with_an_expired_request(gw, monkeypatch):
+    paths = gw.paths
+
+    def interrupt(_before):
+        raise SystemExit("interrupted after exchange")
+
+    monkeypatch.setattr(gw.xray, "verify", interrupt)
+    with pytest.raises(SystemExit):
+        gw.job().run("xray", "update", "26.10.30")
+
+    request = paths.cores_request_file
+    atomic_write_json(request, {"core": "sing-box", "action": "update", "version": "1.14.4"})
+    stale = gw.t - cores.JOB_STALE - 5
+    os.utime(request, (stale, stale))
+    assert cores.run_request(config.Config(), paths, job=gw.job()) == 0
+    assert gw.xray.installed() == "26.10.21" and not cores.pending_updates(paths)
+    assert gw.singbox.installed() == "1.14.3" and gw.singbox.restarts == 0
+    assert gw.state()["job"]["action"] == "recover" and not request.exists()
 
 
 def test_core_service_rolls_back_only_to_the_confirmed_version(gw):

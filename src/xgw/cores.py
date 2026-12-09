@@ -55,7 +55,7 @@ BOOT_UNIT = "xgw-core-recover@.service"
 CHECK_EVERY = 24 * 3600.0  # проверка выпусков на GitHub — раз в сутки
 CHECK_RETRY = 3 * 3600.0  # не удалась — повтор через 3 часа
 WATCH_SECONDS = 24 * 3600.0  # сколько демон следит за ядром после обновления
-JOB_STALE = 30 * 60.0  # задание «идёт» дольше — служба оборвана, новое можно начинать
+JOB_STALE = 30 * 60.0  # срок ожидания службы и устаревания оборванного задания
 SERVICE_START_TIMEOUT = 30.0
 JOB_BUSY = "уже идёт обновление или возврат ядра — дождитесь итога"
 ROLLBACK_CHANGED = "прежняя версия ядра изменилась — обновите карточку «Ядра» и повторите возврат"
@@ -868,6 +868,10 @@ class Job:
                     error = "версия ядра в задании должна состоять из трёх чисел через точку"
                 elif reason is not None and not isinstance(reason, str):
                     error = "причина запуска в задании должна быть строкой"
+                elif not _job_queued(self.paths, self.now()):
+                    self.paths.cores_request_file.unlink(missing_ok=True)
+                    out("срок ожидания задания обновления ядра истёк")
+                    return 0
                 else:
                     # Отказ обновления уже записан в состояние и журнал задания.
                     self._run_locked(core, action, version or "", reason or "panel")
