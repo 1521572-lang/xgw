@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 9 декабря.** Проверить выделение модуля снимка демона на `4a711df2`. Сверить прежние входы чтения и записи, восстановление такта watchdog и запуск CLI из распакованного архива. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/bfcad31484621972af9019a5257a7d884a9830c4/docs/handoff/P2-STATUS-SNAPSHOT-MODULE-THINKCENTRE-2026-12-09.md)
+**Следующий шаг на 9 декабря.** Проверить наблюдения проверочных хостов и bootstrap-DNS на `1a2ce1e9`. Сверить сохранение исправных строк и подсчёт известных исходов в CLI и панели. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4dc2c5e17a58d3deca01b02e3e0651721a95d6d9/docs/handoff/P2-STATUS-NETWORK-DIAGNOSTICS-THINKCENTRE-2026-12-09.md)
+
+Модуль снимка принят на `4a711df2`. Все 551 тест прошли без пропусков. Подтверждены прежние входы чтения и записи, восстановление watchdog и загрузка из распакованного архива. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0c3b67b808fbeb58d5fb78c5617270a974b78de5/docs/reports/2026-12-09T0303Z_p2-status-snapshot-module.md)
 
 Перехват и маршруты LAN приняты на `7f12779c`. В зачётном прогоне с dnsmasq прошли 528 тестов без пропусков. Подтверждены отдельное чтение неповреждённых данных и метки маршрутов на LAN-странице. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d6ed8a7012df330c601ad4b857b8570f1c292b8a/docs/reports/2026-12-09T0225Z_p2-status-capture-details.md)
 
