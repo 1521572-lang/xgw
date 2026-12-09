@@ -972,6 +972,60 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         win.close()
 
 
+@pytest.mark.parametrize(("index", "action", "version"), [
+    (0, "cores/update", "26.2.2"), (1, "cores/rollback", "26.1.0"),
+])
+def test_core_confirmation_is_discarded_after_qt_session_changes(
+    qapp, demo, tmp_path, monkeypatch, index, action, version,
+):
+    original_state = demo.state
+    sent = []
+
+    def state():
+        return original_state() | {"cores": {"rows": [{
+            "core": "xray", "installed": "26.1.1",
+            "latest": {"version": "26.2.2"}, "previous": "26.1.0",
+        }]}}
+
+    def act(name, body):
+        sent.append((name, body))
+        return panel_demo.actions.Outcome(0, "Готово")
+
+    monkeypatch.setattr(demo, "state", state)
+    monkeypatch.setattr(demo, "_act", act)
+    client = _client(demo.port)
+    win = _window(client, tmp_path)
+    done = []
+    client.actionFinished.connect(lambda *args: done.append(args))
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        win.nav.setCurrentRow(6)
+        page = win.extra
+        button = page.cores.items["xray"].buttons[index]
+        assert button.isEnabled()
+
+        def renew_session(*_args):
+            # Вход на ту же панель может вернуть тот же cookie.
+            client.set_session(model.Session(demo.port, COOKIE))
+            wait(qapp, lambda: client.state is not None)
+            return True
+
+        page.confirm = renew_session
+        button.click()
+        assert not client.actions.busy("cores") and not sent
+        assert button.isEnabled()
+
+        page.confirm = lambda *_args: True
+        button.click()
+        wait(qapp, lambda: done)
+        assert done[0][:2] == ("cores", True)
+        assert sent == [(action, {"core": "xray", "version": version})]
+    finally:
+        win.close()
+
+
 def test_subscription_labels_preserve_literal_text_on_refresh(qapp):
     from PyQt6.QtCore import Qt
 

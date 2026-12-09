@@ -174,10 +174,14 @@ class Page(QWidget):
         def send():
             if not self.can_act(key):
                 return
+            client = self.main.client
+            generation = client.session_generation
             if question and not self.confirm(text + "?", question, text):
                 return
+            if generation != client.session_generation:
+                return
             if self.can_act(key) and (still_valid is None or still_valid()):
-                self.main.client.act(name, body or {}, key=key)
+                client.act(name, body or {}, key=key)
 
         return Control(text, send, enabled and self.can_act(key))
 

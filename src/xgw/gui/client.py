@@ -72,6 +72,10 @@ class ApiClient(QObject):
 
     # --- опрос ---------------------------------------------------------------------------------
 
+    @property
+    def session_generation(self) -> int:
+        return self._session_generation
+
     def set_session(self, session: model.Session | None) -> None:
         self.session = session
         self._session_generation += 1
