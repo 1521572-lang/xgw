@@ -72,6 +72,10 @@ class JobError(Exception):
     """Задание не выполнено; текст — для события и панели."""
 
 
+class ReleaseCheckBusy(Exception):
+    """Выпуски уже проверяет другой процесс."""
+
+
 # --- версии и каталоги ------------------------------------------------------------
 
 
@@ -457,11 +461,25 @@ def check(
     """Смотрит выпуски на GitHub и пишет cores-check.json. Возвращает запись и события
     (текст, уведомлять ли): о новом выпуске — один раз на версию, об убранной с GitHub
     установленной версии — один раз на версию и с уведомлением."""
+    lock = paths.cores_check_file.with_suffix(".lock")
+    try:
+        with file_lock(lock, timeout=0, mode=0o600):
+            return _check_releases(paths, installed, routes(cfg, mark),
+                                   platform or binary.platform_pair(), now)
+    except LockTimeout as exc:
+        raise ReleaseCheckBusy("проверка выпусков ядер уже идёт — дождитесь результата") from exc
+
+
+def _check_releases(
+    paths: Paths,
+    installed: dict[str, tuple[int, int, int] | None],
+    ways: Sequence[dict],
+    platform: tuple[str, str],
+    now: Callable[[], float],
+) -> tuple[dict, list[tuple[str, bool]]]:
     previous_record = load_check(paths)
     announced = _check_history(previous_record, "announced")
     warned = _check_history(previous_record, "warned")
-    platform = platform or binary.platform_pair()
-    ways = routes(cfg, mark)
     record: dict = {"at": now(), "error": ""}
     events: list[tuple[str, bool]] = []
     errors: list[str] = []

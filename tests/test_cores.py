@@ -236,6 +236,25 @@ def test_release_check_keeps_valid_history_and_replaces_deformed_fields(tmp_path
     assert repeated == []
 
 
+def test_release_check_releases_lock_after_a_failed_write(tmp_path, monkeypatch, github):
+    paths = _paths(tmp_path)
+    atomic_write_json(paths.cores_check_file, {"at": 1000.0, "error": ""})
+    before = paths.cores_check_file.read_bytes()
+    installed = {"xray": (26, 10, 21)}
+
+    def fail_write(*_args, **_kwargs):
+        raise OSError("не удалось записать кеш")
+
+    with monkeypatch.context() as during:
+        during.setattr(cores, "atomic_write_json", fail_write)
+        with pytest.raises(OSError, match="не удалось записать кеш"):
+            cores.check(config.Config(), paths, installed, platform=LINUX64)
+    assert paths.cores_check_file.read_bytes() == before
+    record, events = cores.check(config.Config(), paths, installed, platform=LINUX64)
+    assert record["announced"] == ["xray 26.10.30"] and len(events) == 1
+    assert cores.load_check(paths) == record
+
+
 # --- задание службе xgw-core ---------------------------------------------------------
 
 
@@ -1319,6 +1338,45 @@ def _wait(instance) -> None:
     thread = instance._cores_thread
     if thread is not None:
         thread.join(5)
+
+
+def test_cli_and_daemon_do_not_check_core_releases_concurrently(harness, github, monkeypatch, capsys):
+    paths = harness.paths
+    paths.config_file.write_text("", encoding="utf-8")
+    atomic_write_json(paths.cores_check_file, {"at": 1000.0, "error": ""})
+    before = paths.cores_check_file.read_bytes()
+    monkeypatch.setattr(cores.binary, "platform_pair", lambda: LINUX64)
+    monkeypatch.setattr(cores, "read_version", lambda core, _path: (26, 10, 21) if core == "xray" else None)
+    monkeypatch.setattr(cli.engine, "bypass_mark", lambda _cfg, _logger: None)
+    entered = threading.Event()
+    release = threading.Event()
+    installed = {"xray": (26, 10, 21), "sing-box": None}
+    original_fetch = cores.fetch_releases
+
+    def pause_background(core, route):
+        if threading.current_thread() is background:
+            entered.set()
+            assert release.wait(15)
+        return original_fetch(core, route)
+
+    background = threading.Thread(target=harness._check_cores, args=(installed,))
+    monkeypatch.setattr(cores, "fetch_releases", pause_background)
+    background.start()
+    try:
+        assert entered.wait(5)
+        for args in (["cores", "check"], ["cores", "update", "xray"]):
+            assert cli.main(args) == 1
+            assert "проверка выпусков ядер уже идёт" in capsys.readouterr().err
+        assert github.calls == [] and paths.cores_check_file.read_bytes() == before
+    finally:
+        release.set()
+        background.join(10)
+
+    assert len(github.calls) == 1
+    assert cores.load_check(paths)["announced"] == ["xray 26.10.30"]
+    assert cli.main(["cores", "check"]) == 0
+    assert len(github.calls) == 2
+    assert sum("вышел Xray 26.10.30" in event for event in harness.events()) == 1
 
 
 def test_daemon_checks_releases_in_the_background_once_a_day(harness, monkeypatch):

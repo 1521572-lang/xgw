@@ -184,7 +184,7 @@ class Paths:
 
     @property
     def cores_check_file(self) -> Path:
-        """Что нашлось на GitHub при последней проверке выпусков (пишет демон)."""
+        """Что нашлось на GitHub при последней проверке из демона или CLI."""
         return self.var / "cores-check.json"
 
     @property

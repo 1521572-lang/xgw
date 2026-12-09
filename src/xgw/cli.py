@@ -1284,7 +1284,10 @@ def _cmd_cores(args, cfg: config.Config, paths: Paths, logger) -> int:
         core: cores.read_version(core, cores.core_bin(paths, core)) for core in cores.CORES
     }
     if action == "check" or (action == "update" and not args.version):
-        record, events = cores.check(cfg, paths, installed, mark=engine.bypass_mark(cfg, logger))
+        try:
+            record, events = cores.check(cfg, paths, installed, mark=engine.bypass_mark(cfg, logger))
+        except cores.ReleaseCheckBusy as exc:
+            return _fail(str(exc))
         from .watch.notify import Notifier
 
         notifier = Notifier(paths.db_file, cfg.notify.min_interval_min, logger=logger)

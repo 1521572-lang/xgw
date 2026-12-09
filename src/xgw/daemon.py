@@ -6435,6 +6435,8 @@ class Daemon:
     def _check_cores(self, installed: dict) -> None:
         try:
             _record, events = cores.check(self.cfg, self.paths, installed, mark=self.mark)
+        except cores.ReleaseCheckBusy:
+            return  # проверку уже выполняет CLI
         except Exception as exc:  # проверка обновлений не должна ронять демон
             self.log.error("выпуски ядер на GitHub не проверены: %s", exc)
             return
