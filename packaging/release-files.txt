@@ -185,6 +185,7 @@ src/xgw/watch/standalone.py
 src/xgw/watch/states.py
 src/xgw/watch/status.py
 src/xgw/watch/status_page.py
+src/xgw/watch/status_snapshot.py
 src/xgw/watch/target.py
 src/xgw/watch/youtube.py
 src/xgw/watch/zapret2_control.py
