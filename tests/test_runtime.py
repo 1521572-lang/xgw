@@ -798,6 +798,25 @@ def test_read_status_preserves_spares_with_missing_or_invalid_measurements(tmp_p
     assert paths.status_file.read_bytes() == before
 
 
+def test_read_status_keeps_valid_member_measurements_and_selected_tags(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    now = time.time()
+    old = {"tag": "old"}
+    valid = {"tag": "live", "alive": True, "delay_ms": 0, "speed_mbps": "8.5", "speed_ts": now}
+    damaged = {"tag": "bad", "alive": "yes", "delay_ms": -1, "speed_mbps": "NaN",
+               "dead_since": {}, "speed_ts": 1e30}
+    for selected, expected_tags in ((["live", {}, "", None, "old"], ["live", "old"]),
+                                    (True, []), (None, None)):
+        snapshot = {"updated": now, "members": [old, valid, damaged], "selecting": selected}
+        status.write_status(paths, snapshot)
+        before = paths.status_file.read_bytes()
+        expected = {**snapshot, "members": [old, valid, {"tag": "bad"}], "selecting": expected_tags}
+        assert status.read_status(paths, max_age=180) == expected
+        assert status.read_status(paths, max_age=float("inf")) == expected
+        assert paths.status_file.read_bytes() == before
+
+
 @pytest.mark.parametrize(("fields", "valid"), [
     ({"capture": []}, False),
     ({"capture": "loaded"}, False),

@@ -1194,6 +1194,22 @@ def test_state_keeps_spare_with_invalid_probe_fields(rig, user):
     assert rig.paths.status_file.read_bytes() == before
 
 
+def test_state_keeps_member_with_invalid_probe_fields(rig, user):
+    snapshot = _snapshot()
+    snapshot["members"][0].update(
+        alive="bad", dead_since={}, delay_ms="bad", speed_mbps="NaN", speed_ts=1e30,
+    )
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"]
+    member = next(row for row in state["servers"] if row.get("tag") == "proxy-nl-aaaa")
+    assert member["status"] == "member" and member["selected"] is True
+    assert all(member[key] is None for key in ("alive", "dead_since", "delay_ms",
+                                              "speed_mbps", "speed_ts"))
+    assert rig.paths.status_file.read_bytes() == before
+
+
 def test_state_stays_readable_when_the_snapshot_exceeds_json_nesting(
     rig, user, snapshot_beyond_json_nesting,
 ):

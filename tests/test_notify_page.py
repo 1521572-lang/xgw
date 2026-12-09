@@ -427,6 +427,30 @@ def test_server_shows_spares_with_partial_probe_data(served):
     assert served.paths.status_file.read_bytes() == before
 
 
+def test_server_keeps_member_rows_with_invalid_measurements_and_selection(served):
+    old = {"tag": "proxy-old"}
+    up = {"tag": "proxy-up", "alive": True, "delay_ms": 0}
+    snapshot = {"updated": time.time(), "state": "HEALTHY",
+                "members": [old, up], "selecting": ["proxy-up"]}
+    status.write_status(served.paths, {
+        **snapshot, "members": [{**old, "alive": "bad", "delay_ms": "bad"}, up],
+        "selecting": [None, {"tag": "bad"}, "proxy-up"],
+    })
+    before = served.paths.status_file.read_bytes()
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    code, _, body = _request(served, "/", headers=auth)
+    assert code == 200 and "HEALTHY" in body
+    assert "proxy-old" in body and "нет данных" in body
+    assert "proxy-up ←" in body and "0 мс" in body
+    code, _, body = _request(served, "/status.json", headers=auth)
+    assert code == 200 and json.loads(body)["status"] == snapshot
+    assert served.paths.status_file.read_bytes() == before
+
+
 def test_server_is_read_only(served):
     assert _request(served, "/", method="POST")[0] == 404
     for method in ("PUT", "DELETE"):

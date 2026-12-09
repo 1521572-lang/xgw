@@ -958,12 +958,34 @@ def _snapshot_budget(value: object) -> dict:
     return budget
 
 
+def _discard_invalid_measurement_numbers(row: dict, keys: tuple[str, ...]) -> None:
+    for key in keys:
+        value = row.get(key)
+        if value is not None and (not _finite_status_number(value) or value < 0):
+            row.pop(key)
+
+
+def _discard_invalid_member_measurements(members: list[dict]) -> None:
+    for member in members:
+        _discard_invalid_measurement_numbers(member, ("delay_ms",))
+        for key in ("dead_since", "speed_ts"):
+            if not _displayable_timestamp(member.get(key)):
+                member.pop(key)
+        if not isinstance(member.get("alive"), bool | None):
+            member.pop("alive")
+        speed = member.get("speed_mbps")
+        if speed is not None:
+            try:
+                measured = float(speed) if isinstance(speed, str) else speed
+            except ValueError:
+                measured = None
+            if not _finite_status_number(measured) or measured < 0:
+                member.pop("speed_mbps")
+
+
 def _discard_invalid_spare_measurements(spares: list[dict]) -> None:
     for spare in spares:
-        for key in ("bytes", "seconds", "delay_ms"):
-            value = spare.get(key)
-            if value is not None and (not _finite_status_number(value) or value < 0):
-                spare.pop(key)
+        _discard_invalid_measurement_numbers(spare, ("bytes", "seconds", "delay_ms"))
         if not _displayable_timestamp(spare.get("scanned")):
             spare.pop("scanned")
         if not isinstance(spare.get("verdict"), str | None):
@@ -994,7 +1016,14 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
             for row in rows
         ):
             return None
+    _discard_invalid_member_measurements(snapshot.get("members") or [])
     _discard_invalid_spare_measurements(snapshot.get("spares") or [])
+    selecting = snapshot.get("selecting")
+    if selecting is not None:
+        snapshot["selecting"] = (
+            [tag for tag in selecting if isinstance(tag, str) and tag]
+            if isinstance(selecting, list) else []
+        )
     quotas = snapshot.get("quota")
     if quotas is not None and (
         not isinstance(quotas, dict)

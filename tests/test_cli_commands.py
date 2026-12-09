@@ -445,6 +445,25 @@ def test_status_preserves_spare_verdict_when_the_measurement_is_damaged(gateway,
     assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_preserves_member_with_invalid_measurements(gateway, capsys):
+    down = {"tag": "proxy-down", "alive": False}
+    up = {"tag": "proxy-up", "alive": True, "delay_ms": 0, "speed_mbps": "8.5"}
+    cli.status.write_status(gateway.paths, {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY",
+        "members": [{**down, "dead_since": "bad", "speed_mbps": "bad"}, up],
+        "selecting": ["proxy-up", {"tag": "bad"}],
+    })
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "Состояние: HEALTHY" in text and "МЁРТВ" in text and "уже" not in text
+    assert "жив, 0 мс, 8,5 Мбит/с" in text and "← выбран" in text
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["members"] == [down, up] and result["selecting"] == ["proxy-up"]
+    assert gateway.paths.status_file.read_bytes() == before
+
+
 def test_status_says_the_daemon_service_is_stopped(gateway, monkeypatch, capsys):
     """Службу xgw остановили: свежий файл статуса ещё лежит, но наблюдения больше нет —
     `xgw status` говорит это первой строкой и отвечает кодом 3, а не 0."""
