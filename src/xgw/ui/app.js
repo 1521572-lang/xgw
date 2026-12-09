@@ -94,6 +94,7 @@
   let usageAt = null;
   let usageError = "";
   let usageLoading = false;
+  let usageSelectionVersion = 0;
 
   // --- мелочи ---------------------------------------------------------------
 
@@ -2087,10 +2088,10 @@
     const interval = usageError ? USAGE_RETRY_MS : USAGE_REFRESH_MS;
     if (!force && usageAt !== null && performance.now() - usageAt < interval) return;
     if (usageAt === null) renderUsage();
-    loadUsage(usageDays);
+    loadUsage(usageDays, usageSelectionVersion);
   }
 
-  async function loadUsage(days) {
+  async function loadUsage(days, selectionVersion) {
     usageLoading = true;
     const request = new AbortController();
     const timeout = setTimeout(() => request.abort(), READ_TIMEOUT_MS);
@@ -2118,7 +2119,7 @@
       usageLoading = false;
     }
     if (gone) return;
-    if (days !== usageDays) {
+    if (selectionVersion !== usageSelectionVersion) {
       wantUsage();
       return;
     }
@@ -2316,6 +2317,7 @@
     node.addEventListener("click", () => {
       if (usageDays !== node.dataset.days) {
         usageDays = node.dataset.days;
+        usageSelectionVersion += 1;
         usage = null;
         usageAt = null;
         usageError = "";

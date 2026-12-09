@@ -782,14 +782,16 @@ def test_devices_page_only_changes_routes_through_the_panel(qapp, demo, tmp_path
     win.close()
 
 
-def test_traffic_discards_a_late_reply_after_period_changes(qapp, demo, tmp_path, monkeypatch):
+@pytest.mark.parametrize("final_days, heading", [(7, "За 7 дней"), (1, "Сегодня")])
+def test_traffic_discards_a_late_reply_after_period_changes(
+        qapp, demo, tmp_path, monkeypatch, final_days, heading):
     fetched = []
     first, second = threading.Event(), threading.Event()
     original = demo.traffic
 
     def traffic(days):
         fetched.append(days)
-        {"1": first, "7": second}[days].wait(5)
+        (first if len(fetched) == 1 else second).wait(10)
         return original(days)
 
     monkeypatch.setattr(demo, "traffic", traffic)
@@ -804,13 +806,15 @@ def test_traffic_discards_a_late_reply_after_period_changes(qapp, demo, tmp_path
         wait(qapp, lambda: fetched == ["1"])
         page = win.traffic
         page.periods.button(7).click()
+        if final_days == 1:
+            page.periods.button(1).click()
         assert fetched == ["1"]
         first.set()
-        wait(qapp, lambda: fetched == ["1", "7"])
+        wait(qapp, lambda: fetched == ["1", str(final_days)])
         assert page.report is None and page.table.isHidden()
         second.set()
         wait(qapp, lambda: page.report is not None)
-        assert page.report.period.startswith("За 7 дней") and not page.table.isHidden()
+        assert page.report.period.startswith(heading) and not page.table.isHidden()
         assert page.devices.text(1) == "0 КБ"
         assert page.exits.child(0).text(0) == "Напрямую (мимо VPN)"
     finally:

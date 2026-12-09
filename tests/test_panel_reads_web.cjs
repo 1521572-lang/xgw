@@ -160,6 +160,24 @@ test("rapid selection queues only the latest period and ignores the older report
   assert.equal(browser.element("usage-subs").children.length, 0);
 });
 
+test("returning to the first traffic period discards its pending response", async () => {
+  const browser = page();
+  browser.poll();
+  browser.select("7");
+  browser.select("1");
+  assert.equal(browser.requests.length, 1);
+  browser.requests[0].respond(200, report(1, 2000));
+  await settle();
+  assert.equal(browser.element("usage-subs").children.length, 0);
+  assert.deepEqual(browser.requests.map(request => request.url), [
+    "/api/traffic?days=1", "/api/traffic?days=1",
+  ]);
+  browser.requests[1].respond(200, report(1, 9000));
+  await settle();
+  assert.equal(browser.element("1").attrs["aria-pressed"], "true");
+  assert.match(browser.element("usage-subs").text(), /↓ 9 КБ · ↑ 3 КБ/);
+});
+
 test("an HTTP 200 error preserves the same period and retries on a shorter interval", async () => {
   const storage = new Map([["xgw-usage-days", "7"]]);
   const browser = page(storage);

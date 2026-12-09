@@ -34,6 +34,7 @@ class TrafficPage(QWidget):
         self.report: listing.TrafficReport | None = None
         self.last_attempt: float | None = None
         self.error = ""
+        self._selection_version = 0
         self.setObjectName("page")
         box = QVBoxLayout(self)
         box.setContentsMargins(28, 22, 28, 16)
@@ -76,6 +77,7 @@ class TrafficPage(QWidget):
         box.addWidget(self.table, 1)
 
     def _clear(self) -> None:
+        self._selection_version += 1
         self.report = None
         self.last_attempt = None
         self.error = ""
@@ -95,9 +97,10 @@ class TrafficPage(QWidget):
         reachable = self.main.link in (client.LINK_OK, client.LINK_STALE)
         interval = RETRY_SECONDS if self.error else REFRESH_SECONDS
         due = self.last_attempt is None or time.monotonic() - self.last_attempt >= interval
+        days, selection_version = self.days, self._selection_version
         if (self.session is not None and reachable and due and self.isVisible() and api.visible
-                and api.fetch("traffic", f"/api/traffic?days={self.days}",
-                              lambda data, error, days=self.days: self._loaded(days, data, error))):
+                and api.fetch("traffic", f"/api/traffic?days={days}",
+                              lambda data, error: self._loaded(days, selection_version, data, error))):
             self.last_attempt = time.monotonic()
         self._note(reachable)
 
@@ -114,8 +117,8 @@ class TrafficPage(QWidget):
             text += " · " + self.error
         set_text(self.note, text)
 
-    def _loaded(self, days: int, data: dict | None, error: str) -> None:
-        if days != self.days:
+    def _loaded(self, days: int, selection_version: int, data: dict | None, error: str) -> None:
+        if selection_version != self._selection_version:
             self.refresh()
             return
         self.last_attempt = time.monotonic()
