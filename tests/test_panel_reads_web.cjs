@@ -251,7 +251,7 @@ test("network notes ignore damaged rows and keep known resolver and host outcome
     resolvers: {results: [{entry: "unknown"}, null, {entry: "tls://192.0.2.1", ok: false}]},
   });
   assert.equal(note.hidden, false);
-  assert.match(note.textContent, /old\.example, probe\.example — ошибок 2/);
+  assert.match(note.textContent, /old\.example; probe\.example — ошибок 2/);
   assert.match(note.textContent, /bootstrap-DNS: не отвечают 1 из 1 \(tls:\/\/192\.0\.2\.1\)/);
   assert.doesNotMatch(note.textContent, /активный|unknown/);
 

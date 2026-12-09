@@ -1208,7 +1208,8 @@ def test_state_keeps_valid_network_observations(rig, user):
     before = rig.paths.status_file.read_bytes()
     state = user.state()
     assert state["updated"] == snapshot["updated"] and state["xray"]["ok"]
-    assert state["probe_hosts"] == {"current": host["url"], "hosts": [host]}
+    masked_url = "https://probe.example/…"
+    assert state["probe_hosts"] == {"current": masked_url, "hosts": [{**host, "url": masked_url}]}
     assert state["resolvers"] == {"results": [failed]}
     assert rig.paths.status_file.read_bytes() == before
 
