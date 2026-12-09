@@ -984,6 +984,64 @@ def test_subscription_is_added_shown_at_once_and_removed(rig, user):
     assert not user.act("subscription/remove", {"name": "нет такой"})["ok"]
 
 
+def test_subscription_remove_reads_an_addition_from_another_writer(rig, user, monkeypatch):
+    cache = SubscriptionCache(rig.paths.cache_dir)
+    cache.save("external", b"cached body")
+    events = []
+    monkeypatch.setattr(rig.panel, "_event", events.append)
+    assert managed.add_subscription(
+        rig.store_path, "https://example.org/sub", "external", taken={"main"},
+    ) == "external"
+    assert "external" not in rig.panel.cfg.managed.subscriptions
+
+    assert user.act("subscription/remove", {"name": "external"})["ok"]
+    assert rig.saved()["subscriptions"] == [] and cache.load("external") is None
+    assert events == ["подписка «external» убрана из панели"] and rig.daemon.poke.is_set()
+
+
+@pytest.mark.parametrize("from_panel", [False, True])
+@pytest.mark.parametrize("during_request", [False, True])
+def test_subscription_remove_has_no_side_effects_when_another_writer_removed_it(
+    rig, user, monkeypatch, from_panel, during_request,
+):
+    sub = "external" if from_panel else "main"
+    if from_panel:
+        assert user.act("add", {"text": "https://example.org/sub", "name": sub})["ok"]
+        method, args = "remove_subscription", (rig.store_path, sub)
+    else:
+        method, args = "hide_subscription", (rig.store_path, sub, True)
+    cache = SubscriptionCache(rig.paths.cache_dir)
+    cache.save(sub, b"cached body")
+    cached = cache.load(sub)
+    original_config = rig.config_path.read_bytes()
+    rig.daemon.poke.clear()
+    events, stored = [], []
+    monkeypatch.setattr(rig.panel, "_event", events.append)
+    remove = getattr(managed, method)
+
+    def remove_elsewhere():
+        assert remove(*args)
+        stored.append(rig.store_path.read_bytes())
+
+    if during_request:
+        def concurrent_remove(*request_args):
+            remove_elsewhere()
+            return remove(*request_args)
+
+        monkeypatch.setattr(managed, method, concurrent_remove)
+    else:
+        remove_elsewhere()
+
+    result = user.act("subscription/remove", {"name": sub})
+    assert not result["ok"] and "такой подписки нет" in result["text"]
+    state = user.state()
+    assert sub not in [item["name"] for item in state["subscriptions"]]
+    assert [item["name"] for item in state["hidden_subscriptions"]] == ([] if from_panel else [sub])
+    assert not events and not rig.daemon.poke.is_set()
+    assert stored == [rig.store_path.read_bytes()]
+    assert rig.config_path.read_bytes() == original_config and cache.load(sub) == cached
+
+
 def test_http_subscription_consent_is_explicit_and_keeps_saved_set(rig, user):
     url = "http://new.example.org/path?token=PRIVATE_TOKEN"
     refused = user.act("add", {"text": url})

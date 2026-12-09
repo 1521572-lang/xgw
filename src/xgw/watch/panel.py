@@ -1880,18 +1880,31 @@ class Panel:
             return self._core_job(name.removeprefix("cores/"), body)
         if name == "subscription/remove":
             sub = body.get("name")
-            if isinstance(sub, str) and sub in cfg.managed.subscriptions:
-                managed.remove_subscription(store_path, sub)
-                SubscriptionCache(paths.cache_dir).forget(sub)
+            if not isinstance(sub, str) or not sub:
+                return actions.Outcome(2, "такой подписки нет")
+            try:
+                cfg, _warnings = config.load(self.config_path)
+            except config.ConfigError as exc:
+                return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+            self.cfg = cfg
+            from_panel = sub in cfg.managed.subscriptions
+            if from_panel:
+                changed = managed.remove_subscription(store_path, sub)
                 done = f"Подписка «{sub}» убрана"
-            elif isinstance(sub, str) and sub in {item.name for item in cfg.subscriptions}:
+            elif any(item.name == sub for item in cfg.subscriptions):
                 # Вписана в config.toml (п. 337): файл не переписывается — отметка в panel.json.
                 # Кэш ответа остаётся: вернули, а подписка не ответила — серверы всё равно есть.
-                managed.hide_subscription(store_path, sub, True)
+                changed = managed.hide_subscription(store_path, sub, True)
                 done = (f"Подписка «{sub}» убрана; запись в config.toml сохранена — вернуть "
                         "можно в разделе «Подписки»")
             else:
                 return actions.Outcome(2, "такой подписки нет")
+            if not changed:
+                with contextlib.suppress(config.ConfigError):
+                    self.cfg, _warnings = config.load(self.config_path)
+                return actions.Outcome(2, "такой подписки нет")
+            if from_panel:
+                SubscriptionCache(paths.cache_dir).forget(sub)
             self._event(f"подписка «{sub}» убрана из панели")
             self._wake()
             return actions.Outcome(0, done)
