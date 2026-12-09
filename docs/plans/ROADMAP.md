@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 9 декабря.** Проверить подтверждение удаления подписки на `5791f8e2`. Сверить новое предупреждение, когда подписка стала последней во время диалога, и повторное подтверждение после смены сеанса Qt. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/eed92bb410af272351fa7a037a7383aae386dabc/docs/handoff/P2-SUBSCRIPTION-REMOVE-CONFIRMATION-THINKCENTRE-2026-12-09.md)
+**Следующий шаг на 10 декабря.** Проверить удаление отдельной ссылки сервера на `a5dcb323`. Сверить проверку актуального списка, смену сеанса Qt и разные ответы для исчезнувшей ссылки и строки из `config.toml`. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/eb9285a33a51b4f2859c519a8dbe346e8fb950ff/docs/handoff/P2-SERVER-LINK-REMOVE-THINKCENTRE-2026-12-09.md)
+
+Подтверждение удаления подписки принято на `5791f8e2`. Все 153 проверки прошли без пропусков. Подтверждены повторное предупреждение о последней подписке, отказ от отправки после смены сеанса Qt и одиночный запрос из актуального диалога. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/35dec75aaa225af5bcd89ffb224b1d0b7d9df21e/docs/reports/2026-12-09T2106Z_p2-subscription-remove-confirmation.md)
 
 Подтверждение сохранения настроек подписки принято на `b8a9da26`. Все 151 проверка прошла без пропусков. Подтверждены отмена через Esc в веб-панели, отказ от отправки после смены сеанса Qt и одиночный запрос при штатном сохранении. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f13de5f0b5576719b0c4820de1ef778964f853d4/docs/reports/2026-12-09T2046Z_p2-subscription-edit-confirmation.md)
 
