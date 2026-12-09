@@ -102,7 +102,7 @@ function page(storage = new Map()) {
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
     globalThis.showNotes = renderNotes;
     globalThis.showNetcheck = renderNetcheck;
-    globalThis.showCores = renderCores;
+    globalThis.showCores = snapshot => { state = snapshot; renderCores(snapshot); };
     globalThis.poolReport = () => poolList;
     globalThis.currentState = () => state;
   `), context);
@@ -371,6 +371,40 @@ test("the core rollback confirmation submits the version shown when it opened", 
   assert.deepEqual(ui.requests.map(request => request.url), ["/api/cores/rollback", "/api/state"]);
   ui.requests[1].respond(200, {});
   await settle();
+});
+
+test("the core release check refreshes the controls when only the busy flag changes", () => {
+  const ui = page();
+  const now = 1800000000;
+  const cores = {checked: now - 60, error: "Нет ответа", rows: [
+    {core: "xray", title: "Xray", installed: "26.3.27", previous: "26.3.20",
+      latest: {version: "26.10.30"}},
+  ]};
+  const check = ui.element("cores-check");
+  const note = ui.element("cores-checked");
+  const actions = () => ui.element("cores").children[0].children[1].children;
+  ui.showCores({now, cores});
+  assert.equal(check.disabled, false);
+  assert.match(note.textContent, /Нет ответа/);
+  actions()[0].events.click();
+  assert.match(ui.element("confirm-title").textContent, /26\.10\.30/);
+
+  ui.showCores({now, cores, busy: {cores: true}});
+  assert.equal(note.textContent, "Проверяю выпуски на GitHub…");
+  assert.equal(check.disabled, true);
+  assert.equal(check.dataset.busy, "1");
+  assert.ok(actions().every(button => Object.hasOwn(button.attrs, "disabled")));
+  const dialog = ui.element("confirm-dialog");
+  dialog.returnValue = "yes";
+  dialog.events.close();
+  assert.deepEqual(ui.requests, []);
+  assert.match(ui.element("toasts").text(), /Дождитесь окончания операции/);
+
+  ui.showCores({now, cores, busy: {cores: false}});
+  assert.equal(check.disabled, false);
+  assert.equal(check.dataset.busy, undefined);
+  assert.ok(actions().every(button => !Object.hasOwn(button.attrs, "disabled")));
+  assert.match(note.textContent, /Нет ответа/);
 });
 
 test("saved diagnostics stay readable with missing timing and damaged rows", () => {

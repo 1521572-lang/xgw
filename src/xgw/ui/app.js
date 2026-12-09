@@ -341,8 +341,7 @@
     draw("events", s.events, () => renderEvents(s));
     draw("tailscale", s.tailscale, () => renderTailscale(s));
     draw("phones", [s.phones, Math.floor(s.now / 60)], () => renderPhones(s));
-    draw("cores", [s.cores, Math.floor(s.now / 60)], () => renderCores(s));
-    setBusy($("cores-check"), s.busy.cores);
+    renderCores(s);
     draw("netcheck", [s.netcheck, Math.floor(s.now / 60)], () => renderNetcheck(s));
     wantPool(s);
     draw("pool", [s.free_pool, poolAt, tab, Math.floor(s.now / 60)], () => renderPool(s));
@@ -1639,6 +1638,12 @@
   // Ядра Xray и sing-box: новый выпуск на GitHub ставится кнопкой, шлюз проверяет его и при
   // сбое сам возвращает прежний; прежний лежит рядом — для кнопки «Вернуть …».
   function renderCores(s) {
+    const checking = Boolean(s.busy?.cores);
+    draw("cores", [s.cores, checking, Math.floor(s.now / 60)], () => renderCoreCard(s, checking));
+    setBusy($("cores-check"), checking);
+  }
+
+  function renderCoreCard(s, checking) {
     const c = s.cores || { rows: [] };
     const rows = c.rows || [];
     $("cores-card").hidden = !rows.length;
@@ -1660,14 +1665,24 @@
     $("cores-job").hidden = !text;
     $("cores-job").className = bad ? "note bad" : "note";
     $("cores-job").setAttribute("role", bad ? "alert" : "status");
-    fill($("cores"), rows.map((row) => coreRow(row, s, running)), "");
-    $("cores-checked").textContent = c.checked
+    const blocked = running || checking;
+    fill($("cores"), rows.map((row) => coreRow(row, s, blocked)), "");
+    const checked = c.checked
       ? `Выпуски на GitHub проверены ${stamp(c.checked, s.now)}` + (c.error ? ` — не всё удалось: ${c.error}` : "") + ". Шлюз проверяет их раз в сутки."
       : "Выпуски на GitHub ещё не проверялись — шлюз проверяет их раз в сутки.";
-    $("cores-check").disabled = running;
+    $("cores-checked").textContent = checking ? "Проверяю выпуски на GitHub…" : checked;
+    $("cores-check").disabled = blocked;
   }
 
-  function coreRow(row, s, running) {
+  function coreChange(name, body) {
+    if (state?.cores?.active || state?.busy?.cores) {
+      toast("Дождитесь окончания операции с ядрами и повторите команду", [], true);
+      return;
+    }
+    return act(name, body);
+  }
+
+  function coreRow(row, s, blocked) {
     const title = el("div", { class: "row-title" }, el("span", { text: row.title }));
     if (row.withdrawn) title.append(el("span", { class: "tag rec", text: "убрана с GitHub" }));
     if (row.watch_until) title.append(el("span", { class: "tag warn", text: `наблюдение до ${stamp(row.watch_until, s.now)}` }));
@@ -1697,22 +1712,22 @@
     if (latest) {
       const again = rejected && rejected.version === latest.version && rejected.kind !== "rollback";
       tools.append(el("button", {
-        class: "btn primary small-btn", type: "button", disabled: running,
+        class: "btn primary small-btn", type: "button", disabled: blocked,
         text: again ? "Попробовать снова" : `Обновить до ${latest.version}`,
         onclick: () => confirmRemove(
           `Обновить ${row.title} до ${latest.version}?`,
           `Шлюз скачает ${row.title} ${latest.version} с GitHub, сверит SHA-256 и проверит его на рабочем конфиге. На несколько секунд соединения оборвутся. Если новое ядро не запустится или запрос в интернет через серверы не пройдёт, шлюз сам вернёт ${row.installed}. Ещё сутки он следит за ядром.`,
-          () => act("cores/update", { core: row.core, version: latest.version }), "Обновить", "primary"),
+          () => coreChange("cores/update", { core: row.core, version: latest.version }), "Обновить", "primary"),
       }));
     }
     if (row.previous) {
       tools.append(el("button", {
-        class: "btn ghost small-btn", type: "button", disabled: running,
+        class: "btn ghost small-btn", type: "button", disabled: blocked,
         text: `Вернуть ${row.previous}`,
         onclick: () => confirmRemove(
           `Вернуть ${row.title} ${row.previous}?`,
           `Шлюз поставит прежнюю версию ${row.previous} вместо ${row.installed} и перезапустит ядро — на несколько секунд соединения оборвутся.`,
-          () => act("cores/rollback", { core: row.core, version: row.previous }), "Вернуть", "primary"),
+          () => coreChange("cores/rollback", { core: row.core, version: row.previous }), "Вернуть", "primary"),
       }));
     }
     return el("li", { class: "core-row", "data-core": row.core }, main, tools);
