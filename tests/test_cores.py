@@ -1264,6 +1264,58 @@ def test_panel_card_shows_the_offer_and_the_previous_version(panel_rig):
     assert row["watch_until"] > time.time()
 
 
+def test_core_card_uses_the_same_state_for_the_version_watch_and_job(tmp_path, monkeypatch):
+    paths = _paths(tmp_path)
+    now = time.time()
+    _watched(paths, "xray", "26.3.20", now + 60)
+    saved = cores.load_state(paths)
+    saved["job"] = {"state": "running", "started": now}
+    reads = []
+
+    def read_state(path):
+        reads.append(path)
+        return saved if len(reads) == 1 else {}
+
+    monkeypatch.setattr(cores, "load_state", read_state)
+    card = cores.panel_state(paths, {"xray": "26.10.30"}, singbox_shown=False, now=now)
+    assert reads == [paths]
+    assert card["active"] is True and card["job"]["state"] == "running"
+    assert card["rows"][0]["previous"] == "26.3.20"
+    assert card["rows"][0]["watch_until"] == now + 60
+
+
+def test_panel_core_card_keeps_valid_rows_when_saved_fields_are_damaged(panel_rig):
+    paths = panel_rig.paths
+    now = time.time()
+    _watched(paths, "xray", "26.3.20", now + 60)
+    saved = cores.load_state(paths)
+    saved["xray"].update(watch_until=["broken"], updated=float("nan"))
+    saved["job"] = {"state": "running", "started": "broken", "stage": {"bad": True}}
+    cores.save_state(paths, saved)
+    atomic_write_json(paths.cores_check_file, {
+        "at": 10**400, "error": ["broken"], "xray": {"latest": {"version": "26.10.30"}},
+    })
+    state_bytes = paths.cores_state_file.read_bytes()
+    check_bytes = paths.cores_check_file.read_bytes()
+
+    card = panel_rig.client.state()["cores"]
+    row = card["rows"][0]
+    assert row["installed"] == "26.3.27" and row["previous"] == "26.3.20"
+    assert row["watch_until"] == 0 and row["updated"] is None
+    assert row["latest"]["version"] == "26.10.30"
+    assert card["checked"] is None and card["error"] == ""
+    assert card["job"] == {"state": "running", "started": None}
+    assert card["active"] is True and cores.job_active(paths, now)
+    assert not cores.watching(paths, "xray", now)
+
+    stale = now - cores.JOB_STALE - 5
+    os.utime(paths.cores_state_file, (stale, stale))
+    assert panel_rig.client.state()["cores"]["active"] is False
+    assert not cores.job_active(paths, now)
+    assert paths.cores_state_file.read_bytes() == state_bytes
+    assert paths.cores_check_file.read_bytes() == check_bytes
+
+
 def test_panel_update_starts_the_job_only_for_the_offered_release(panel_rig):
     user = panel_rig.client
     result = user.act("cores/update", {"core": "xray", "version": "26.10.30"})

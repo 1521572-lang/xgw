@@ -32,6 +32,7 @@ import time
 import urllib.parse
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 
 from . import engine, fetch, log
@@ -42,6 +43,7 @@ from .paths import LockTimeout, Paths, atomic_write_json, file_lock, sync_direct
 from .sbcore import binary as sbbinary
 from .store import Store
 from .watch import checks, scan
+from .watch.status_snapshot import load_json_object
 from .xraycore import binary
 from .xraycore.binary import BinaryError
 
@@ -78,7 +80,10 @@ def parse(text: str) -> tuple[int, int, int] | None:
     """Версия из «26.10.21» или тега «v26.10.21»; None — не три числа через точку."""
     if not isinstance(text, str) or not _TAG.fullmatch(text.strip()):
         return None
-    return binary.parse_version(text)
+    try:
+        return binary.parse_version(text)
+    except ValueError:
+        return None
 
 
 def baseline(core: str) -> str:
@@ -125,11 +130,7 @@ def read_version(core: str, path: Path) -> tuple[int, int, int] | None:
 
 
 def _read(path: Path) -> dict:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return load_json_object(path) or {}
 
 
 def load_state(paths: Paths) -> dict:
@@ -183,29 +184,55 @@ def forget(paths: Paths, core: str) -> None:
 
 def previous(paths: Paths, core: str) -> str:
     """Прежняя рабочая версия, к которой можно вернуться; пусто — её нет."""
+    return _previous(paths, core, _core_state(load_state(paths), core))
+
+
+def _previous(paths: Paths, core: str, entry: dict) -> str:
     if _pending_update(paths, core).exists():
         return ""
-    entry = _core_state(load_state(paths), core)
-    text = str(entry.get("previous") or "")
+    text = entry.get("previous")
     binary_name = core_bin(paths, core).name
-    return text if text and (prev_dir(paths, core) / binary_name).exists() else ""
+    return text if parse(text) is not None and (prev_dir(paths, core) / binary_name).exists() else ""
+
+
+def _core_time(value: object) -> float | None:
+    if type(value) not in (int, float, str):
+        return None
+    try:
+        timestamp = float(value)
+        datetime.fromtimestamp(timestamp)
+    except (ValueError, OverflowError, OSError):
+        return None
+    return timestamp if timestamp > 0 else None
 
 
 def watching(paths: Paths, core: str, now: float) -> bool:
     """Идут ли сутки наблюдения после обновления — и есть ли к чему вернуться."""
     entry = _core_state(load_state(paths), core)
-    return float(entry.get("watch_until") or 0) > now and bool(previous(paths, core))
+    return (_core_time(entry.get("watch_until")) or 0) > now and bool(_previous(paths, core, entry))
 
 
 def job_active(paths: Paths, now: float) -> bool:
     """Задание ждёт службу или выполняется: ядро сейчас перезапускается — демон не трогает его."""
+    return _job_queued(paths, now) or _job_running(paths, load_state(paths).get("job"), now)
+
+
+def _job_queued(paths: Paths, now: float) -> bool:
     with contextlib.suppress(OSError):
-        if now - paths.cores_request_file.stat().st_mtime < JOB_STALE:
-            return True
-    job = load_state(paths).get("job")
+        return now - paths.cores_request_file.stat().st_mtime < JOB_STALE
+    return False
+
+
+def _job_running(paths: Paths, job: object, now: float) -> bool:
     if not isinstance(job, dict) or job.get("state") != "running":
         return False
-    return now - float(job.get("started") or 0) < JOB_STALE
+    started = _core_time(job.get("started"))
+    if started is None:
+        # A recent state file can still belong to an updating service.
+        with contextlib.suppress(OSError):
+            return now - paths.cores_state_file.stat().st_mtime < JOB_STALE
+        return False
+    return now - started < JOB_STALE
 
 
 # --- задание для службы xgw-core -------------------------------------------------
@@ -435,6 +462,16 @@ def check(
 # --- для панели ----------------------------------------------------------------------
 
 
+def _panel_details(
+    item: object, text_fields: tuple[str, ...], time_fields: tuple[str, ...],
+) -> dict | None:
+    if not isinstance(item, dict):
+        return None
+    result = {key: item[key] for key in text_fields if isinstance(item.get(key), str)}
+    result.update({key: _core_time(item[key]) for key in time_fields if key in item})
+    return result or None
+
+
 def panel_state(
     paths: Paths, installed: dict[str, str], *, singbox_shown: bool, now: float,
 ) -> dict:
@@ -448,11 +485,12 @@ def panel_state(
         entry = _core_state(state, core)
         found = record.get(core) if isinstance(record.get(core), dict) else {}
         current = installed.get(core) or ""
-        latest = found.get("latest") if isinstance(found.get("latest"), dict) else None
-        newer = latest is not None and (parse(str(latest.get("version") or "")) or (0, 0, 0)) > (
-            parse(current) or (0, 0, 0)
-        )
-        rejected = entry.get("rejected") if isinstance(entry.get("rejected"), dict) else None
+        latest = _core_state(found, "latest")
+        version = latest.get("version")
+        newer = (parse(version) or (0, 0, 0)) > (parse(current) or (0, 0, 0))
+        published = latest.get("published")
+        old_version = _previous(paths, core, entry)
+        watch_until = _core_time(entry.get("watch_until")) or 0
         rows.append({
             "core": core,
             "title": TITLES[core],
@@ -461,20 +499,26 @@ def panel_state(
             # Стоит версия новее проверенной, принятая шлюзом после обновления из панели.
             "accepted": bool(current) and current == entry.get("accepted")
             and current != baseline(core),
-            "updated": entry.get("updated"),
-            "latest": latest if newer else None,
-            "previous": previous(paths, core),
-            "watch_until": entry.get("watch_until") if watching(paths, core, now) else 0,
-            "withdrawn": bool(found.get("withdrawn")) and found.get("installed") == current,
-            "rejected": rejected,
+            "updated": _core_time(entry.get("updated")),
+            "latest": {
+                "version": version,
+                "prerelease": latest.get("prerelease") is True,
+                "published": published if isinstance(published, str) else "",
+            } if newer else None,
+            "previous": old_version,
+            "watch_until": watch_until if old_version and watch_until > now else 0,
+            "withdrawn": found.get("withdrawn") is True and found.get("installed") == current,
+            "rejected": _panel_details(entry.get("rejected"), ("version", "reason", "kind"), ("at",)),
         })
-    job = state.get("job") if isinstance(state.get("job"), dict) else None
+    job = state.get("job")
+    error = record.get("error")
     return {
         "rows": rows,
-        "checked": record.get("at"),
-        "error": record.get("error") or "",
-        "job": job,
-        "active": job_active(paths, now),
+        "checked": _core_time(record.get("at")),
+        "error": error if isinstance(error, str) else "",
+        "job": _panel_details(job, ("core", "action", "version", "reason", "state", "stage", "text"),
+                              ("started", "finished")),
+        "active": _job_queued(paths, now) or _job_running(paths, job, now),
     }
 
 
