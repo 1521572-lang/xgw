@@ -704,11 +704,16 @@ def test_boot_recovers_only_its_core_without_restarting_a_service(gw, core):
         })
         cores._exchange_core_dirs(target, staging)
 
-    assert not gw.paths.cores_request_file.exists()
+    other_core = next(name for name in cores.CORES if name != core)
+    request = gw.paths.cores_request_file
+    atomic_write_json(request, {"core": other_core, "action": "update",
+                                "version": cores.baseline(other_core)}, mode=0o600)
+    queued = request.read_bytes()
     assert job.recover(core, before_start=True) == 0
     assert cores.core_dir(gw.paths, core).stat().st_ino == original_inodes[core]
     assert job.cores[core].installed() == original_version
-    assert cores.pending_updates(gw.paths) == tuple(name for name in cores.CORES if name != core)
+    assert cores.pending_updates(gw.paths) == (other_core,)
+    assert request.read_bytes() == queued
     assert gw.state()["job"]["reason"] == "boot"
     assert gw.xray.restarts == gw.singbox.restarts == 0
 
@@ -780,6 +785,13 @@ def test_boot_recovery_with_restricted_systemd_unit(tmp_path, monkeypatch, core,
         "phase": phase, "from": old, "to": new, "old_inode": staging.stat().st_ino,
         "new_inode": target.stat().st_ino, "watch": False,
     }, mode=0o600)
+    request = paths.cores_request_file
+    queued = None
+    if phase == "verified":
+        other_core = next(name for name in cores.CORES if name != core)
+        atomic_write_json(request, {"core": other_core, "action": "update",
+                                    "version": cores.baseline(other_core)}, mode=0o600)
+        queued = request.read_bytes()
     check = validator.validate_config
     verdicts = []
 
@@ -794,11 +806,15 @@ def test_boot_recovery_with_restricted_systemd_unit(tmp_path, monkeypatch, core,
     assert target.stat().st_ino == real_inode
     assert not pending.exists() and not staging.exists()
     assert config_path.read_bytes() == before
+    assert cores._job_lock(paths).stat().st_mode & 0o777 == 0o600
     state = cores.load_state(paths)
     assert state["job"]["state"] == "ok" and state[core]["accepted"] == real
     assert any(event.startswith("cores: ") for event in _events(paths))
     if phase == "verified":
         assert adapter.version(cores.prev_dir(paths, core) / name) == cores.parse(old)
+        assert request.read_bytes() == queued
+    else:
+        assert not request.exists()
 
 
 @pytest.mark.parametrize("previous_published", [False, True])
