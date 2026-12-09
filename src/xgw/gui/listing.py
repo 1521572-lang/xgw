@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import math
 import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
@@ -723,11 +724,18 @@ def traffic_report(data: dict, days: int) -> TrafficReport:
     """Данные /api/traffic, в единицах браузерной панели и команды xgw traffic."""
     if data.get("days") != days:
         raise ValueError("другой период")
+    if not isinstance(data.get("devices"), list) or not isinstance(data.get("subscriptions"), list):
+        raise ValueError("неполный список трафика")
     since = datetime.date.fromisoformat(data["since"]).strftime("%d.%m.%Y")
     period = f"Сегодня, {since}" if days == 1 else f"За {days} дней, с {since}"
 
+    def format_bytes(value: object) -> str:
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            raise ValueError("недопустимый счётчик трафика")
+        return size(value)
+
     def row(name: str, item: dict, detail: str = "") -> TrafficRow:
-        return TrafficRow(str(name), size(item["down"]), size(item["up"]), str(detail))
+        return TrafficRow(str(name), format_bytes(item["down"]), format_bytes(item["up"]), str(detail))
 
     devices = tuple(row(item.get("name") or "Без имени", item, item.get("ip") or "")
                     for item in data["devices"])
@@ -735,9 +743,9 @@ def traffic_report(data: dict, days: int) -> TrafficReport:
     for item in data["subscriptions"]:
         quota = item.get("quota")
         detail = ""
-        if quota:
-            detail = (f"Учтено ≈ {size(item['billed'])} · по данным подписки "
-                      f"{size(quota['used'])} из {size(quota['total'])}")
+        if quota is not None:
+            detail = (f"Учтено ≈ {format_bytes(item['billed'])} · по данным подписки "
+                      f"{format_bytes(quota['used'])} из {format_bytes(quota['total'])}")
             if quota.get("expire"):
                 detail += " · до " + time.strftime("%d.%m.%Y", time.localtime(quota["expire"]))
         exits.append(row(source_name(item["name"]), item, detail))

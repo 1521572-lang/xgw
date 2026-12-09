@@ -823,7 +823,9 @@ def test_traffic_discards_a_late_reply_after_period_changes(
         win.close()
 
 
-def test_traffic_retries_the_selected_period_after_a_panel_error(qapp, demo, tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure", ["error", "incomplete"])
+def test_traffic_retries_the_selected_period_after_a_panel_error(
+        qapp, demo, tmp_path, monkeypatch, failure):
     day = usage.today()
     with closing(Store(demo.paths.db_file)) as writer:
         writer.add_usage(day, [(usage.WAN, usage.WAN, 3000, 9000, 0)])
@@ -832,6 +834,8 @@ def test_traffic_retries_the_selected_period_after_a_panel_error(qapp, demo, tmp
 
     def traffic(days):
         if fail.is_set():
+            if failure == "incomplete":
+                return original(days) | {"wan": {"down": True, "up": 3000}}
             return {"days": int(days), "error": "учёт трафика не прочитан"}
         return original(days)
 
@@ -858,6 +862,8 @@ def test_traffic_retries_the_selected_period_after_a_panel_error(qapp, demo, tmp
         wait(qapp, lambda: bool(page.error))
         assert page.report is previous and not page.table.isHidden()
         assert "последние полученные данные" in page.note.text()
+        if failure == "incomplete":
+            assert page.error == "Панель вернула неполный отчёт"
 
         demo.stop()
         with closing(Store(demo.paths.db_file)) as writer:

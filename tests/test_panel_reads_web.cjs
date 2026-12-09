@@ -214,6 +214,33 @@ test("an HTTP 200 error preserves the same period and retries on a shorter inter
   assert.equal(reopened.requests[0].url, "/api/traffic?days=30");
 });
 
+test("incomplete traffic data keeps the last report and retries the selected period", async () => {
+  const browser = page(new Map([["xgw-usage-days", "7"]]));
+  browser.poll();
+  browser.requests[0].respond(200, report(7));
+  await settle();
+  const invalid = [
+    {...report(7), devices: {}},
+    {...report(7), gateway: null},
+    {...report(7), subscriptions: [{name: "main", up: 0, down: "broken"}]},
+  ];
+  browser.advance(60000);
+  for (const [index, response] of invalid.entries()) {
+    browser.poll();
+    browser.requests[index + 1].respond(200, response);
+    await settle();
+    assert.match(browser.element("usage-text").textContent, /Последние полученные данные.*неполный отчёт/);
+    assert.match(browser.element("usage-subs").text(), /↓ 9 КБ · ↑ 3 КБ/);
+    browser.advance(10000);
+  }
+  browser.poll();
+  browser.requests[4].respond(200, report(7, 12000));
+  await settle();
+  assert.match(browser.element("usage-subs").text(), /↓ 12 КБ · ↑ 3 КБ/);
+  assert.doesNotMatch(browser.element("usage-text").textContent, /неполный отчёт/);
+  assert.ok(browser.requests.every(request => request.url === "/api/traffic?days=7"));
+});
+
 test("timeout releases the outstanding request so the chosen period can load", async () => {
   const browser = page();
   browser.poll();

@@ -2091,6 +2091,30 @@
     loadUsage(usageDays, usageSelectionVersion);
   }
 
+  function usageAmount(value) {
+    return Number.isFinite(value) && value >= 0;
+  }
+
+  function usageCounters(item) {
+    return usageAmount(item?.up) && usageAmount(item?.down) && Number.isFinite(item.up + item.down);
+  }
+
+  function validUsageReport(data, days) {
+    if (data?.days !== Number(days) || typeof data.since !== "string"
+        || !Array.isArray(data.devices) || !Array.isArray(data.subscriptions)) return false;
+    const subscriptions = data.subscriptions.every((item) => {
+      if (!usageCounters(item)) return false;
+      const quota = item.quota;
+      if (quota == null) return true;
+      const expiry = quota.expire;
+      return usageAmount(item.billed) && usageAmount(quota.used) && usageAmount(quota.total)
+        && (expiry == null || (usageAmount(expiry) && Number.isFinite(new Date(expiry * 1000).getTime())));
+    });
+    return data.devices.every(usageCounters) && subscriptions
+      && [data.pool, data.direct].every((item) => item == null || usageCounters(item))
+      && (data.wan == null || (usageCounters(data.wan) && usageCounters(data.gateway)));
+  }
+
   async function loadUsage(days, selectionVersion) {
     usageLoading = true;
     const request = new AbortController();
@@ -2109,7 +2133,7 @@
       data = await response.json();
       if (typeof data?.error === "string" && data.error) {
         error = data.error;
-      } else if (data?.days !== Number(days) || typeof data.since !== "string") {
+      } else if (!validUsageReport(data, days)) {
         error = "панель вернула неполный отчёт";
       }
     } catch {
@@ -2141,7 +2165,7 @@
   function usageRow(name, tag, item, max, extra = "") {
     const total = item.up + item.down;
     const bar = el("span", {});
-    bar.style.width = `${max ? Math.max(1, Math.round((total * 100) / max)) : 0}%`;
+    bar.style.width = `${max ? Math.max(1, Math.round((total / max) * 100)) : 0}%`;
     const title = el("div", { class: "row-title" }, el("span", { text: name, title: name }));
     if (tag) title.append(el("span", { class: "tag", text: tag }));
     return el("li", {}, el("div", { class: "row-main" }, title,
