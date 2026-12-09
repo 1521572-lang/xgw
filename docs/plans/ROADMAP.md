@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 9 декабря.** Проверить быстрый возврат к прежнему периоду трафика на `f698d17b`. Сверить отбрасывание первого ответа и новый запрос для последнего выбора в Web и Qt. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/39186e98d821a1b6ad2a20555a03dd27d82edaeb/docs/handoff/P2-TRAFFIC-PERIOD-REQUESTS-THINKCENTRE-2026-12-09.md)
+**Следующий шаг на 9 декабря.** Проверить неполный ответ с отчётом о трафике на `037fc4df`. Сверить прежние цифры, предупреждение и повтор запроса в Web и Qt. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/1e202dffe2cfdd860ef232b6caf7f4036c860d06/docs/handoff/P2-TRAFFIC-RESPONSE-VALIDATION-THINKCENTRE-2026-12-09.md)
+
+Быстрый возврат к прежнему периоду трафика принят на `f698d17b`. Все 89 проверок прошли без пропусков. Подтверждены отбрасывание запоздавшего ответа, новый запрос для последнего выбора и сохранение периода при повторе. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/aaf677afe9c4171a073f59e037c07947ab141d32/docs/reports/2026-12-09T1027Z_p2-traffic-period-requests.md)
 
 Отчёт о трафике при повреждённых подписях и квотах принят на `a1a06375`. Все 268 проверок прошли без пропусков. Подтверждены сохранность счётчиков, независимость подписей и квот и чтение из одной транзакции. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ae691fafdc7f31508eb208f6fb986862cec08fa8/docs/reports/2026-12-09T0949Z_p2-traffic-report-metadata.md)
 
