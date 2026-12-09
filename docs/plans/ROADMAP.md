@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 9 декабря.** Проверить чтение LAN-устройств на `b875c6d8`. Сверить список при повреждённых строках аренды и смене конфигурации внутри запроса. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/3c3ec794e8cda83f533dfa478f2b0c85c56c87be/docs/handoff/P2-PANEL-DEVICE-READ-THINKCENTRE-2026-12-09.md)
+**Следующий шаг на 9 декабря.** Проверить ошибки чтения каталога FreePool на `d12818df`. Сверить HTTP 503 при повреждении кеша, повтор запроса Web и Qt и сохранение строк с повреждёнными замерами. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5fa94b6dc94156818a23fcb84a56c3c783e30c5c/docs/handoff/P2-POOL-CATALOG-READ-THINKCENTRE-2026-12-09.md)
+
+Чтение LAN-устройств принято на `b875c6d8`. Все 392 проверки прошли без пропусков. Подтверждены чтение действительных аренд при повреждении соседних строк и согласованность LAN и маршрута устройства во время смены конфигурации. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e0c3a85a61cefd6c9c7cb0d6590471fe1d5f746d/docs/reports/2026-12-09T0523Z_p2-panel-device-read.md)
 
 Метка активного проверочного хоста принята на `7df8be7b`. Все 356 проверок прошли без пропусков. Подтверждены одна метка после маскирования, совместимость со старым снимком и сохранение его байтов при чтении. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ffbfeda3576b7eb258eca164c2815fd250181e74/docs/reports/2026-12-09T0454Z_p2-status-active-probe-host.md)
 

@@ -1,9 +1,11 @@
 Warning: truncated output (original token count: 88722)
 Total output lines: 947
 
-# Следующий шаг · P2 · чтение списка LAN-устройств
+# Следующий шаг · P2 · ошибки чтения каталога FreePool
 
-Проверить чтение LAN-устройств на `b875c6d8`. Сверить список при повреждённых строках аренды и смене конфигурации внутри запроса. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/3c3ec794e8cda83f533dfa478f2b0c85c56c87be/docs/handoff/P2-PANEL-DEVICE-READ-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+Проверить ошибки чтения каталога FreePool на `d12818df`. Сверить HTTP 503 при повреждении кеша, повтор запроса Web и Qt и сохранение строк с повреждёнными замерами. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5fa94b6dc94156818a23fcb84a56c3c783e30c5c/docs/handoff/P2-POOL-CATALOG-READ-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+
+Чтение LAN-устройств принято на `b875c6d8`. Все 392 проверки прошли без пропусков. Подтверждены чтение действительных аренд при повреждении соседних строк и согласованность LAN и маршрута устройства во время смены конфигурации. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e0c3a85a61cefd6c9c7cb0d6590471fe1d5f746d/docs/reports/2026-12-09T0523Z_p2-panel-device-read.md)
 
 Метка активного проверочного хоста принята на `7df8be7b`. Все 356 проверок прошли без пропусков. Подтверждены одна метка после маскирования, совместимость со старым снимком и сохранение его байтов при чтении. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ffbfeda3576b7eb258eca164c2815fd250181e74/docs/reports/2026-12-09T0454Z_p2-status-active-probe-host.md)
 
