@@ -1236,3 +1236,64 @@ def test_subscription_editor_discards_confirmation_from_an_old_session(
         })]
     finally:
         win.close()
+
+
+def test_subscription_removal_confirms_the_latest_warning_in_the_same_session(
+    qapp, demo, tmp_path, monkeypatch,
+):
+    original_state = demo.state
+    subscriptions = [{"name": "fixture", "managed": True}, {"name": "other"}]
+    sent = []
+
+    def state():
+        return original_state() | {"subscriptions": list(subscriptions), "links": []}
+
+    def act(name, body):
+        sent.append((name, body))
+        return panel_demo.actions.Outcome(0, "Готово")
+
+    monkeypatch.setattr(demo, "state", state)
+    monkeypatch.setattr(demo, "_act", act)
+    client = _client(demo.port)
+    win = _window(client, tmp_path)
+    done = []
+    warnings = []
+    client.actionFinished.connect(lambda *args: done.append(args))
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        win.nav.setCurrentRow(2)
+        page = win.subscriptions
+        remove = page.cards[0][1]["remove"]
+
+        def drop_other(_title, text, _label):
+            warnings.append(text)
+            subscriptions.pop()
+            win.on_state(state())
+            return True
+
+        page.confirm = drop_other
+        remove.click()
+        assert "единственная подписка" not in warnings[-1]
+        assert not client.actions.busy("subscription/remove") and not sent
+        assert "Список подписок изменился" in win.statusBar().currentMessage()
+
+        def renew_session(_title, text, _label):
+            warnings.append(text)
+            client.set_session(model.Session(demo.port, COOKIE))
+            wait(qapp, lambda: client.state is not None)
+            return True
+
+        page.confirm = renew_session
+        remove.click()
+        assert "единственная подписка" in warnings[-1]
+        assert not client.actions.busy("subscription/remove") and not sent
+
+        page.confirm = lambda *_args: True
+        remove.click()
+        wait(qapp, lambda: done)
+        assert done[0][:2] == ("subscription/remove", True)
+        assert sent == [("subscription/remove", {"name": "fixture"})]
+    finally:
+        win.close()

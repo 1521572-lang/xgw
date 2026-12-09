@@ -44,6 +44,7 @@ function page(storage = new Map(), clipboard) {
     hasFocus: () => true,
     addEventListener: (event, callback) => documentEvents.set(event, callback),
     createElement: () => new Element(),
+    createElementNS: () => new Element(),
     createTextNode(text) {
       const node = new Element();
       node.textContent = text;
@@ -85,7 +86,8 @@ function page(storage = new Map(), clipboard) {
     clearTimeout: handle => timers.delete(handle),
     fetch: (url, options) => new Promise((resolve, reject) => {
       const queuedAction = url === "/api/refresh" || url === "/api/scan";
-      const directAction = ["/api/cores/rollback", "/api/add", "/api/subscription/edit"].includes(url);
+      const directAction = ["/api/cores/rollback", "/api/add", "/api/subscription/edit",
+        "/api/subscription/remove"].includes(url);
       assert.equal(options.method ?? "GET", queuedAction || directAction ? "POST" : "GET");
       assert.equal(options.credentials, "same-origin");
       if (url !== "/api/state" && !directAction) assert.ok(options.signal);
@@ -105,6 +107,7 @@ function page(storage = new Map(), clipboard) {
     globalThis.showNetcheck = renderNetcheck;
     globalThis.showCores = snapshot => { state = snapshot; renderCores(snapshot); };
     globalThis.openSubscriptionEdit = editSubscription;
+    globalThis.showSubscriptions = snapshot => { state = snapshot; renderSubs(snapshot); };
     globalThis.poolReport = () => poolList;
     globalThis.currentState = () => state;
   `), context);
@@ -113,6 +116,7 @@ function page(storage = new Map(), clipboard) {
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
     showCores: context.showCores, openSubscriptionEdit: context.openSubscriptionEdit,
+    showSubscriptions: context.showSubscriptions,
     select: days => element(days).events.click(),
     emit: event => windowEvents.get(event)(),
     hide() {
@@ -244,6 +248,36 @@ test("escaping a reopened subscription editor does not reuse Save", async () => 
   const escape = dialog.events.close(); // Esc does not set returnValue
   assert.equal(browser.requests.length, 2);
   await escape;
+});
+
+test("removing the last subscription requires confirming the updated warning", async () => {
+  const browser = page();
+  const dialog = browser.element("confirm-dialog");
+  const note = browser.element("confirm-text");
+  const selected = {name: "fixture", managed: true};
+  const open = () => browser.element("subs").children[0].children[1].children.at(-1).events.click();
+  const confirm = () => {
+    dialog.returnValue = "yes";
+    dialog.events.close();
+  };
+  browser.showSubscriptions({subscriptions: [selected, {name: "other"}], links: []});
+  open();
+  assert.doesNotMatch(note.textContent, /единственная подписка/);
+  browser.showSubscriptions({subscriptions: [selected], links: []});
+  confirm();
+  assert.equal(browser.requests.length, 0);
+  assert.match(browser.element("toasts").text(), /Список подписок изменился/);
+
+  open();
+  assert.match(note.textContent, /единственная подписка/);
+  confirm();
+  assert.equal(browser.requests[0].url, "/api/subscription/remove");
+  assert.deepEqual(JSON.parse(browser.requests[0].options.body), {name: "fixture"});
+  browser.requests[0].respond(200, {ok: true, text: "Готово"});
+  await settle();
+  browser.requests[1].respond(200, {});
+  await settle();
+  assert.equal(browser.requests.length, 2);
 });
 
 test("rapid selection queues only the latest period and ignores the older report", async () => {

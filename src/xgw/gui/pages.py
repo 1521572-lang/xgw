@@ -1018,15 +1018,28 @@ class SubscriptionsPage(QWidget):
         client.act("subscription/edit", body, key="subscription/edit")
 
     def _remove(self, sub: listing.SubItem) -> None:
+        client = self.main.client
+        generation = client.session_generation
+        only_source = len(listing.subscriptions(self.state)) == 1 and not listing.links(self.state)
         text = "Её серверы пропадут из списка при следующем обновлении."
         if not sub.managed:
             text += (" Запись в config.toml останется: вернуть подписку можно здесь же, "
                      "в списке убранных.")
-        if len(listing.subscriptions(self.state)) == 1 and not listing.links(self.state):
+        if only_source:
             text += " Это единственная подписка: без неё у шлюза не останется серверов."
-        if self.confirm(f"Убрать подписку «{sub.name}»?", text, "Убрать"):
-            self.main.client.act("subscription/remove", {"name": sub.name},
-                                 key="subscription/remove")
+        if not self.confirm(f"Убрать подписку «{sub.name}»?", text, "Убрать"):
+            return
+        if generation != client.session_generation:
+            return
+        subscriptions = listing.subscriptions(self.state)
+        current = next((item for item in subscriptions if item.name == sub.name), None)
+        now_only_source = len(subscriptions) == 1 and not listing.links(self.state)
+        if current is None or current.managed != sub.managed or (not only_source and now_only_source):
+            self.main.statusBar().showMessage(
+                "Список подписок изменился. Откройте подтверждение снова.", 8000,
+            )
+            return
+        client.act("subscription/remove", {"name": sub.name}, key="subscription/remove")
 
     def _remove_link(self, identifier: str, text: str) -> None:
         if self.confirm("Убрать ссылку сервера?", text, "Убрать"):

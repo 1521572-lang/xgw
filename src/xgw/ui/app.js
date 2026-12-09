@@ -1172,12 +1172,7 @@
       const actions = el("div", { class: "row-actions" });
       if (sub.managed) actions.append(iconButton("edit", `Изменить подписку ${sub.name}`, () => editSubscription(sub)));
       // Убрать можно и подписку из config.toml (п. 337): файл цел, вернуть — в списке убранных.
-      actions.append(iconButton("remove", `Убрать подписку ${sub.name}`, () => confirmRemove(
-        `Убрать подписку «${sub.name}»?`,
-        "Её серверы пропадут из списка при следующем обновлении." +
-          (sub.managed ? "" : " Запись в config.toml останется: вернуть подписку можно здесь же, в списке убранных.") +
-          (s.subscriptions.length === 1 && !s.links.length ? " Это единственная подписка: без неё у шлюза не останется серверов." : ""),
-        () => act("subscription/remove", { name: sub.name }))));
+      actions.append(iconButton("remove", `Убрать подписку ${sub.name}`, () => removeSubscription(sub)));
       return el("li", {}, main, actions);
     });
     for (const gone of s.hidden_subscriptions || []) {
@@ -1189,6 +1184,23 @@
         el("button", { class: "btn ghost", type: "button", text: "Вернуть", onclick: () => act("subscription/restore", { name: gone.name }) })));
     }
     fill($("subs"), rows, s.links.length ? "" : "Подписок пока нет. Вставьте адрес подписки в поле выше и нажмите «Добавить».");
+  }
+
+  function removeSubscription(sub) {
+    const onlySource = state.subscriptions.length === 1 && !state.links.length;
+    confirmRemove(`Убрать подписку «${sub.name}»?`,
+      "Её серверы пропадут из списка при следующем обновлении." +
+        (sub.managed ? "" : " Запись в config.toml останется: вернуть подписку можно здесь же, в списке убранных.") +
+        (onlySource ? " Это единственная подписка: без неё у шлюза не останется серверов." : ""), () => {
+        if (gone) return;
+        const current = state.subscriptions.find(item => item.name === sub.name);
+        const nowOnlySource = state.subscriptions.length === 1 && !state.links.length;
+        if (!current || current.managed !== sub.managed || (!onlySource && nowOnlySource)) {
+          toast("Список подписок изменился. Откройте подтверждение снова.", [], true);
+          return;
+        }
+        act("subscription/remove", { name: sub.name });
+      });
   }
 
   function editSubscription(sub) {
