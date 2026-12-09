@@ -1,9 +1,11 @@
 Warning: truncated output (original token count: 88722)
 Total output lines: 947
 
-# Следующий шаг · P2 · неполный ответ с отчётом о трафике
+# Следующий шаг · P2 · отчёт CLI о трафике в JSON
 
-Проверить неполный ответ с отчётом о трафике на `037fc4df`. Сверить прежние цифры, предупреждение и повтор запроса в Web и Qt. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/1e202dffe2cfdd860ef232b6caf7f4036c860d06/docs/handoff/P2-TRAFFIC-RESPONSE-VALIDATION-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+Проверить `xgw traffic --json` на `e90f2299`. Сверить сводки CLI и панели за 1, 7 и 30 дней и коды возврата при ошибках чтения и периода. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/acac266c6a8ec3b3694177eae6d53003caae5e26/docs/handoff/P2-TRAFFIC-JSON-CLI-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+
+Обработка неполного отчёта о трафике принята на `037fc4df`. Все 91 проверка прошла без пропусков. Подтверждены сохранение последних цифр, предупреждение и обновление после повтора в Web и Qt. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1e1e174816ab057212eb4ea258b92187c1e28889/docs/reports/2026-12-09T1044Z_p2-traffic-response-validation.md)
 
 Быстрый возврат к прежнему периоду трафика принят на `f698d17b`. Все 89 проверок прошли без пропусков. Подтверждены отбрасывание запоздавшего ответа, новый запрос для последнего выбора и сохранение периода при повторе. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/aaf677afe9c4171a073f59e037c07947ab141d32/docs/reports/2026-12-09T1027Z_p2-traffic-period-requests.md)
 
