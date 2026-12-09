@@ -2271,7 +2271,9 @@
     $("confirm-yes").textContent = yes;
     $("confirm-yes").className = `btn ${tone === "primary" ? "primary" : "danger"}`;
     confirmed = action;
-    $("confirm-dialog").showModal();
+    const dialog = $("confirm-dialog");
+    dialog.returnValue = "";
+    dialog.showModal();
   }
 
   // --- события страницы -----------------------------------------------------
@@ -2407,15 +2409,24 @@
     act("sticky", { on }, $("sticky"));
   });
 
+  const addText = $("add-text");
+  let addDraftRevision = 0;
+  addText.addEventListener("input", () => { addDraftRevision += 1; });
   $("add").addEventListener("submit", async (event) => {
     event.preventDefault();
-    const text = $("add-text").value.trim();
+    const draft = addText.value;
+    const text = draft.trim();
     if (!text) {
-      $("add-text").focus();
+      addText.focus();
       return;
     }
+    const revision = addDraftRevision;
+    const isCurrentDraft = () => !gone && addDraftRevision === revision && addText.value === draft;
     const add = async (allow_http = false) => {
-      if (await act("add", { text, allow_http }, $("add-submit"))) $("add-text").value = "";
+      if (!isCurrentDraft()) return;
+      if (await act("add", { text, allow_http }, $("add-submit")) && isCurrentDraft()) {
+        addText.value = "";
+      }
     };
     if (/^http:\/\//i.test(text) && text.split(/\r?\n/).filter((line) => line.trim()).length === 1) {
       confirmRemove("Разрешить HTTP для этой подписки?",
@@ -2429,8 +2440,9 @@
     $("paste").hidden = false;
     $("paste").addEventListener("click", async () => {
       try {
-        $("add-text").value = (await navigator.clipboard.readText()).trim();
-        $("add-text").focus();
+        addText.value = (await navigator.clipboard.readText()).trim();
+        addDraftRevision += 1;
+        addText.focus();
       } catch (error) {
         toast("Браузер не дал прочитать буфер — вставьте адрес сочетанием Ctrl+V", [], true);
       }

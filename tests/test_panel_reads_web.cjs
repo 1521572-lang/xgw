@@ -22,11 +22,12 @@ class Element {
   setAttribute(key, value) { this.attrs[key] = value; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
+  focus() {}
   showModal() {}
   text() { return [this.textContent, ...this.children.map(child => child.text())].join(" "); }
 }
 
-function page(storage = new Map()) {
+function page(storage = new Map(), clipboard) {
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, new Element());
@@ -60,7 +61,7 @@ function page(storage = new Map()) {
   const requests = [];
   const timers = new Map();
   const context = {
-    AbortController, Node: Element, document, navigator: {},
+    AbortController, Node: Element, document, navigator: {clipboard},
     BroadcastChannel,
     window: {
       BroadcastChannel,
@@ -84,10 +85,10 @@ function page(storage = new Map()) {
     clearTimeout: handle => timers.delete(handle),
     fetch: (url, options) => new Promise((resolve, reject) => {
       const queuedAction = url === "/api/refresh" || url === "/api/scan";
-      const rollback = url === "/api/cores/rollback";
-      assert.equal(options.method ?? "GET", queuedAction || rollback ? "POST" : "GET");
+      const directAction = url === "/api/cores/rollback" || url === "/api/add";
+      assert.equal(options.method ?? "GET", queuedAction || directAction ? "POST" : "GET");
       assert.equal(options.credentials, "same-origin");
-      if (url !== "/api/state" && !rollback) assert.ok(options.signal);
+      if (url !== "/api/state" && !directAction) assert.ok(options.signal);
       options.signal?.addEventListener("abort", () => reject(new Error("aborted")), {once: true});
       requests.push({url, options, respond(status, body) {
         resolve({status, ok: status === 200, json: async () => body});
@@ -133,9 +134,86 @@ function page(storage = new Map()) {
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
+const submitDraft = browser => browser.element("add").events.submit({preventDefault() {}});
+const typeDraft = (browser, value) => {
+  const field = browser.element("add-text");
+  field.value = value;
+  field.events.input();
+};
 const report = (days, down = 9000) => ({
   days, since: "2026-12-01", devices: [], subscriptions: [],
   wan: {up: 3000, down}, gateway: {up: 3000, down},
+});
+
+test("the web form preserves a new draft while the previous add completes", async () => {
+  const browser = page(new Map(), {readText: async () => " https://example.org/second "});
+  const field = browser.element("add-text");
+  typeDraft(browser, "https://example.org/first");
+  const first = submitDraft(browser);
+  assert.equal(browser.element("add-submit").dataset.busy, "1");
+  assert.deepEqual(JSON.parse(browser.requests[0].options.body), {
+    text: "https://example.org/first", allow_http: false,
+  });
+
+  await browser.element("paste").events.click();
+  assert.equal(field.value, "https://example.org/second");
+  browser.requests[0].respond(200, {ok: true, text: "Готово"});
+  await settle();
+  assert.equal(browser.requests[1].url, "/api/state");
+  browser.requests[1].respond(200, {});
+  await first;
+  assert.equal(field.value, "https://example.org/second");
+  assert.equal(browser.element("add-submit").dataset.busy, undefined);
+
+  const second = submitDraft(browser);
+  assert.deepEqual(JSON.parse(browser.requests[2].options.body), {
+    text: "https://example.org/second", allow_http: false,
+  });
+  browser.requests[2].respond(200, {ok: true, text: "Готово"});
+  await settle();
+  browser.requests[3].respond(200, {});
+  await second;
+  assert.equal(field.value, "");
+});
+
+test("the HTTP subscription confirmation belongs to the draft that opened it", async () => {
+  const browser = page();
+  const dialog = browser.element("confirm-dialog");
+  typeDraft(browser, "http://example.org/first");
+  await submitDraft(browser);
+  typeDraft(browser, "http://example.org/second");
+  typeDraft(browser, "http://example.org/first");
+  dialog.returnValue = "yes";
+  dialog.events.close();
+  assert.equal(browser.requests.length, 0);
+
+  await submitDraft(browser);
+  dialog.returnValue = "yes";
+  dialog.events.close();
+  assert.equal(browser.requests[0].url, "/api/add");
+  assert.deepEqual(JSON.parse(browser.requests[0].options.body), {
+    text: "http://example.org/first", allow_http: true,
+  });
+  browser.requests[0].respond(200, {ok: false, text: "Подписка не добавлена"});
+  await settle();
+  browser.requests[1].respond(200, {});
+  await settle();
+  assert.equal(browser.element("add-text").value, "http://example.org/first");
+
+  await submitDraft(browser);
+  dialog.events.close(); // закрытие клавишей Esc не задаёт новое значение
+  assert.equal(browser.requests.length, 2);
+});
+
+test("a rejected subscription POST reloads for sign-in and keeps the draft until navigation", async () => {
+  const browser = page();
+  typeDraft(browser, "https://example.org/subscription");
+  const result = submitDraft(browser);
+  browser.requests[0].respond(401);
+  await result;
+  assert.equal(browser.reloads(), 1);
+  assert.equal(browser.element("add-text").value, "https://example.org/subscription");
+  assert.equal(browser.requests.length, 1);
 });
 
 test("rapid selection queues only the latest period and ignores the older report", async () => {
