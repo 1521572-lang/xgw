@@ -1148,6 +1148,30 @@ def test_direct_core_job_preserves_the_request_accepted_by_the_panel(gw):
     assert not gw.paths.cores_request_file.exists()
 
 
+def test_core_service_rolls_back_only_to_the_confirmed_version(gw):
+    paths = gw.paths
+    previous = cores.prev_dir(paths, "xray")
+    gw.xray.install("26.10.20", where=previous)
+    cores.save_state(paths, {"xray": {"previous": "26.10.20"}})
+    assert cores.start(paths, "xray", "rollback", version="26.10.20",
+                       runner=lambda *_args, **_kwargs: "") == ""
+    gw.xray.install("26.10.19", where=previous)
+
+    assert cores.run_request(config.Config(), paths, job=gw.job()) == 0
+    job = gw.state()["job"]
+    assert job["state"] == "failed" and job["text"] == cores.ROLLBACK_CHANGED
+    assert gw.xray.installed() == "26.10.21" and gw.xray.restarts == 0
+    assert (previous / "xray").read_text(encoding="utf-8") == "26.10.19"
+    assert not paths.cores_request_file.exists()
+
+    cores.save_state(paths, {"xray": {"previous": "26.10.19"}})
+    assert cores.start(paths, "xray", "rollback", version="26.10.19",
+                       runner=lambda *_args, **_kwargs: "") == ""
+    assert cores.run_request(config.Config(), paths, job=gw.job()) == 0
+    assert gw.state()["job"]["state"] == "ok"
+    assert gw.xray.installed() == "26.10.19" and gw.xray.restarts == 1
+
+
 def test_core_service_waits_for_the_request_to_be_published(gw, monkeypatch):
     entered_lock = threading.Event()
     results = []
@@ -1501,7 +1525,27 @@ def test_panel_rollback_needs_a_previous_version_and_root(panel_rig):
     panel_rig.root_problem = None
     result = user.act("cores/rollback", {"core": "xray"})
     assert result["ok"] and "Возвращаю Xray 26.3.20" in result["text"]
+    assert cores.take_request(panel_rig.paths)["version"] == "26.3.20"
     assert not user.act("cores/rollback", {"core": "v2ray"})["ok"]
+
+
+def test_panel_rollback_refuses_a_version_from_an_old_confirmation(panel_rig):
+    paths = panel_rig.paths
+    user = panel_rig.client
+    _watched(paths, "xray", "26.3.20", time.time() + 3600)
+    offered = user.state()["cores"]["rows"][0]["previous"]
+    _watched(paths, "xray", "26.3.24", time.time() + 3600)
+
+    result = user.act("cores/rollback", {"core": "xray", "version": offered})
+    assert not result["ok"] and cores.ROLLBACK_CHANGED in result["text"]
+    invalid = user.act("cores/rollback", {"core": "xray", "version": ""})
+    assert not invalid["ok"] and "подтверждённая версия" in invalid["text"]
+    assert not paths.cores_request_file.exists()
+    assert ("systemctl", "start", "--no-block", "xgw-core.service") not in panel_rig.system_calls
+
+    result = user.act("cores/rollback", {"core": "xray", "version": "26.3.24"})
+    assert result["ok"] and "Возвращаю Xray 26.3.24" in result["text"]
+    assert cores.take_request(paths)["version"] == "26.3.24"
 
 
 def test_panel_check_button_asks_the_daemon(panel_rig):

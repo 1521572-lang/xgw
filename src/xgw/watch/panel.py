@@ -946,11 +946,14 @@ class Panel:
         previous = cores.previous(self.paths, core)
         if not previous:
             return actions.Outcome(2, f"прежней версии {title} нет — возвращаться не к чему")
-        error = cores.start(self.paths, core, "rollback", runner=self.runner)
+        version = body.get("version", previous)
+        if not isinstance(version, str) or cores.parse(version) is None:
+            return actions.Outcome(2, "ожидается подтверждённая версия ядра")
+        error = cores.start(self.paths, core, "rollback", version=version, runner=self.runner)
         if error:
             return actions.Outcome(1, error)
-        self._event(f"возврат прежнего {title} {previous} запущен из панели")
-        return actions.Outcome(0, f"Возвращаю {title} {previous}…")
+        self._event(f"возврат прежнего {title} {version} запущен из панели")
+        return actions.Outcome(0, f"Возвращаю {title} {version}…")
 
     def _devices(self, cfg: Config, info: dict) -> list[dict]:
         """Устройства сети: аренды dnsmasq плюс пущенные мимо VPN в панели, которых

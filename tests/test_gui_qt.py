@@ -934,6 +934,7 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         ssh = extra.tailscale.items["ssh"].buttons[0]
         pair = extra.phones.items["pair"].buttons[0]
         update = extra.cores.items["xray"].buttons[0]
+        rollback = extra.cores.items["xray"].buttons[1]
         core_card = win.state["cores"]
         for update_status, expected in (
             ({"active": True, "queued": True, "job": {"state": "ok", "text": "Прежний итог"}},
@@ -948,16 +949,17 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         extra.show_state(win.state)
         assert update.isEnabled()
         extra.confirm = lambda *_args: False
-        for button in (ssh, pair, update):
+        for button in (ssh, pair, update, rollback):
             button.click()
         assert not client.actions.running
         extra.confirm = lambda *_args: True
-        for number, button in enumerate((ssh, pair, update), 2):
+        for number, button in enumerate((ssh, pair, update, rollback), 2):
             button.click()
             wait(qapp, lambda target=number: len(done) == target)
         assert sent[1:] == [
             ("tailscale/ssh", {"on": True}), ("phones/pair", {}),
             ("cores/update", {"core": "xray", "version": "26.2.2"}),
+            ("cores/rollback", {"core": "xray", "version": "26.1.0"}),
         ]
         client.stop()
         fixture = state()

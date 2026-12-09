@@ -1712,7 +1712,7 @@
         onclick: () => confirmRemove(
           `Вернуть ${row.title} ${row.previous}?`,
           `Шлюз поставит прежнюю версию ${row.previous} вместо ${row.installed} и перезапустит ядро — на несколько секунд соединения оборвутся.`,
-          () => act("cores/rollback", { core: row.core }), "Вернуть", "primary"),
+          () => act("cores/rollback", { core: row.core, version: row.previous }), "Вернуть", "primary"),
       }));
     }
     return el("li", { class: "core-row", "data-core": row.core }, main, tools);

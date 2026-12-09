@@ -507,6 +507,8 @@ class DemoPanel(Panel):
         target = body.get("version") if action == "update" else cores.previous(paths, core)
         if not target:
             return actions.Outcome(2, f"прежней версии {title} нет — возвращаться не к чему")
+        if action == "rollback" and cores.parse(body.get("version", target)) != cores.parse(target):
+            return actions.Outcome(1, cores.ROLLBACK_CHANGED)
 
         def stage(step: str, **job) -> None:
             state = cores.load_state(paths)

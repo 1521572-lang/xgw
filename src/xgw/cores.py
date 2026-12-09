@@ -58,6 +58,7 @@ WATCH_SECONDS = 24 * 3600.0  # сколько демон следит за яд�
 JOB_STALE = 30 * 60.0  # задание «идёт» дольше — служба оборвана, новое можно начинать
 SERVICE_START_TIMEOUT = 30.0
 JOB_BUSY = "уже идёт обновление или возврат ядра — дождитесь итога"
+ROLLBACK_CHANGED = "прежняя версия ядра изменилась — обновите карточку «Ядра» и повторите возврат"
 E2E_WAIT = 45.0  # сколько ждать, пока запрос через серверы пройдёт с новым ядром
 E2E_PAUSE = 5.0
 PER_PAGE = 30  # выпусков в одном ответе GitHub: новейшие идут первыми
@@ -257,13 +258,16 @@ def start(
     """Кладёт задание и запускает службу xgw-core. Пусто — запущено, иначе почему нет."""
     if core not in CORES or action not in ACTIONS:
         return "ожидается ядро xray или sing-box и действие update или rollback"
-    if action == "update" and parse(version) is None:
+    requested_version = parse(version)
+    if (action == "update" or version) and requested_version is None:
         return f"версия {TITLES[core]} — три числа через точку, а не «{version}»"
     try:
         with file_lock(_job_lock(paths), timeout=0, mode=0o600):
             requested_at = now()
             if job_active(paths, requested_at):
                 return JOB_BUSY
+            if action == "rollback" and version and parse(previous(paths, core)) != requested_version:
+                return ROLLBACK_CHANGED
             request = {
                 "core": core, "action": action, "version": version,
                 "reason": reason, "at": requested_at,
@@ -883,7 +887,7 @@ class Job:
             if action == "update":
                 text = self.update(core, version, reason)
             elif action == "rollback":
-                text = self.rollback(core, reason)
+                text = self.rollback(core, reason, expected_version=version)
             else:
                 text = self._recover_update(core, before_start=reason == "boot")
             ok = True
@@ -1143,7 +1147,7 @@ class Job:
         state[core] = entry
         self._save(state)
 
-    def rollback(self, core: str, reason: str) -> str:
+    def rollback(self, core: str, reason: str, *, expected_version: str = "") -> str:
         adapter, title = self.cores[core], TITLES[core]
         target = core_dir(self.paths, core)
         prev = prev_dir(self.paths, core)
@@ -1155,9 +1159,11 @@ class Job:
             if not (prev / name).exists():
                 raise JobError(f"прежней версии {title} нет — возвращаться не к чему")
             back = adapter.version(prev / name)
-            current = adapter.version(target / name)
             if back is None:
                 raise JobError(f"прежний {title} в {prev} не запускается — оставлен текущий")
+            if expected_version and parse(expected_version) != back:
+                raise JobError(ROLLBACK_CHANGED)
+            current = adapter.version(target / name)
             old, now_text = version_text(back), version_text(current) or "?"
             self._stage(f"проверяю прежний {title} {old} на рабочем конфиге")
             problem = adapter.precheck(prev / name, back)

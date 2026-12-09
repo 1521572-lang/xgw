@@ -22,6 +22,7 @@ class Element {
   setAttribute(key, value) { this.attrs[key] = value; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
+  showModal() {}
   text() { return [this.textContent, ...this.children.map(child => child.text())].join(" "); }
 }
 
@@ -83,9 +84,10 @@ function page(storage = new Map()) {
     clearTimeout: handle => timers.delete(handle),
     fetch: (url, options) => new Promise((resolve, reject) => {
       const queuedAction = url === "/api/refresh" || url === "/api/scan";
-      assert.equal(options.method ?? "GET", queuedAction ? "POST" : "GET");
+      const rollback = url === "/api/cores/rollback";
+      assert.equal(options.method ?? "GET", queuedAction || rollback ? "POST" : "GET");
       assert.equal(options.credentials, "same-origin");
-      if (url !== "/api/state") assert.ok(options.signal);
+      if (url !== "/api/state" && !rollback) assert.ok(options.signal);
       options.signal?.addEventListener("abort", () => reject(new Error("aborted")), {once: true});
       requests.push({url, options, respond(status, body) {
         resolve({status, ok: status === 200, json: async () => body});
@@ -345,6 +347,30 @@ test("the core card shows the queue before the running stage and releases contro
     assert.equal(check.disabled, status.active);
     assert.equal(Object.hasOwn(update.attrs, "disabled"), status.active);
   }
+});
+
+test("the core rollback confirmation submits the version shown when it opened", async () => {
+  const ui = page();
+  const now = 1800000000;
+  const row = {core: "xray", title: "Xray", installed: "26.3.27", previous: "26.3.20"};
+  ui.showCores({now, cores: {rows: [row]}});
+  ui.element("cores").children[0].children[1].children[0].events.click();
+  assert.match(ui.element("confirm-title").textContent, /26\.3\.20/);
+  ui.showCores({now, cores: {rows: [{...row, previous: "26.3.24"}]}});
+  const dialog = ui.element("confirm-dialog");
+  dialog.returnValue = "yes";
+  dialog.events.close();
+
+  assert.equal(ui.requests.length, 1);
+  const request = ui.requests[0];
+  assert.equal(request.url, "/api/cores/rollback");
+  assert.deepEqual(JSON.parse(request.options.body), {core: "xray", version: "26.3.20"});
+  request.respond(200, {ok: false, text: "прежняя версия ядра изменилась"});
+  await settle();
+  assert.match(ui.element("toasts").text(), /Прежняя версия ядра изменилась/);
+  assert.deepEqual(ui.requests.map(request => request.url), ["/api/cores/rollback", "/api/state"]);
+  ui.requests[1].respond(200, {});
+  await settle();
 });
 
 test("saved diagnostics stay readable with missing timing and damaged rows", () => {
