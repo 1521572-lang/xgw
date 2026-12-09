@@ -1348,7 +1348,9 @@ def _cores_text(paths: Paths) -> str:
     else:
         lines.append("Выпуски на GitHub ещё не проверялись: sudo xgw cores check")
     job = card["job"]
-    if job:
+    if card["queued"]:
+        lines.append("Задание ждёт запуска службы")
+    elif job:
         words = {"running": "идёт", "ok": "готово", "failed": "не удалось"}
         state = words.get(job.get("state"), "")
         lines.append(f"Последнее задание ({state}): {job.get('text') or job.get('stage') or ''}")

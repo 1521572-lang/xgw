@@ -431,7 +431,9 @@ class ExtraPage(Page):
             self.cores.update_rows([])
             return
         note = "Выпуски ещё не проверялись"
-        if active:
+        if active and data.get("queued"):
+            note = "Задание ждёт запуска службы"
+        elif active:
             note = str(job.get("stage") or "Выполняется задание для ядра")
         elif checking:
             note = "Проверяю выпуски…"

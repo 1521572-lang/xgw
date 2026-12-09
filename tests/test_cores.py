@@ -1394,6 +1394,30 @@ def test_core_card_uses_the_same_state_for_the_version_watch_and_job(tmp_path, m
     assert card["rows"][0]["watch_until"] == now + 60
 
 
+def test_core_card_stays_active_when_the_service_takes_the_request(tmp_path, monkeypatch):
+    paths = _paths(tmp_path)
+    now = time.time()
+    cores.save_state(paths, {"job": {"state": "ok", "text": "Прежний итог"}})
+    atomic_write_json(paths.cores_request_file, {"core": "xray", "action": "rollback"})
+    read_state = cores.load_state
+
+    def read_during_handoff(paths):
+        state = read_state(paths)
+        cores.save_state(paths, {"job": {"state": "running", "started": now, "stage": "Проверяю"}})
+        paths.cores_request_file.unlink()
+        return state
+
+    with monkeypatch.context() as during:
+        during.setattr(cores, "load_state", read_during_handoff)
+        waiting = cores.panel_state(paths, {}, singbox_shown=False, now=now)
+    assert waiting["active"] is True and waiting["queued"] is True
+    assert waiting["job"]["text"] == "Прежний итог"
+
+    working = cores.panel_state(paths, {}, singbox_shown=False, now=now)
+    assert working["active"] is True and working["queued"] is False
+    assert working["job"]["stage"] == "Проверяю"
+
+
 def test_panel_core_card_keeps_valid_rows_when_saved_fields_are_damaged(panel_rig):
     paths = panel_rig.paths
     now = time.time()
@@ -1436,11 +1460,16 @@ def test_panel_update_starts_the_job_only_for_the_offered_release(panel_rig):
     assert ("systemctl", "start", "--no-block", "xgw-core.service") in panel_rig.system_calls
     request = json.loads(panel_rig.paths.cores_request_file.read_text(encoding="utf-8"))
     assert request == {**request, "core": "xray", "action": "update", "version": "26.10.30"}
-    assert user.state()["cores"]["active"] is True
+    card = user.state()["cores"]
+    assert card["active"] is True and card["queued"] is True
     again = user.act("cores/update", {"core": "xray", "version": "26.10.30"})
     assert not again["ok"] and "уже идёт" in again["text"]
     events = _events(panel_rig.paths)
     assert any("обновление Xray до 26.10.30 запущено из панели" in e for e in events)
+    stale = time.time() - cores.JOB_STALE - 5
+    os.utime(panel_rig.paths.cores_request_file, (stale, stale))
+    card = user.state()["cores"]
+    assert card["active"] is False and card["queued"] is False
 
 
 def test_panel_refuses_broken_release_cache_and_accepts_a_fresh_offer(panel_rig):
@@ -1507,7 +1536,11 @@ def test_cores_command_prints_the_card_and_runs_the_job(tmp_path, monkeypatch, c
     xray.install("26.10.30")
     xray.install("26.10.21", where=cores.prev_dir(paths, "xray"))
     monkeypatch.setattr(cores, "adapters", lambda _cfg, _paths: {"xray": xray})
+    cores.save_state(paths, {"job": {"state": "ok", "text": "Прежний итог"}})
     atomic_write_json(paths.cores_request_file, {"core": "xray", "action": "rollback"})
+    assert cli.main(["cores"]) == 0
+    waiting = capsys.readouterr().out
+    assert "Задание ждёт запуска службы" in waiting and "Прежний итог" not in waiting
     assert cli.main(["cores", "run-job"]) == 0
     job = cores.load_state(paths)["job"]
     assert (job["core"], job["action"], job["version"], job["reason"], job["state"]) == (
@@ -1516,6 +1549,10 @@ def test_cores_command_prints_the_card_and_runs_the_job(tmp_path, monkeypatch, c
     assert xray.installed() == "26.10.21" and not paths.cores_request_file.exists()
     assert cli.main(["cores", "run-job"]) == 0
     assert xray.restarts == 1 and cores.load_state(paths)["job"] == job
+    capsys.readouterr()
+    assert cli.main(["cores"]) == 0
+    done = capsys.readouterr().out
+    assert job["text"] in done and "Задание ждёт запуска службы" not in done
 
     def recover(self, core, *, before_start):
         calls.append((core, before_start))

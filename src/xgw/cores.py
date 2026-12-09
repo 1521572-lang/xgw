@@ -523,6 +523,9 @@ def panel_state(
 ) -> dict:
     """Карточка «Ядра»: что стоит, что есть на GitHub, к чему можно вернуться, идёт ли
     задание и чем кончилось последнее."""
+    # Служба пишет «идёт» перед удалением запроса. Читаем в обратном порядке,
+    # чтобы во время передачи задания не показать кнопки доступными.
+    request_waiting = _job_queued(paths, now)
     state, record = load_state(paths), load_check(paths)
     rows = []
     for core in CORES:
@@ -553,13 +556,15 @@ def panel_state(
             "rejected": _panel_details(entry.get("rejected"), ("version", "reason", "kind"), ("at",)),
         })
     job = state.get("job")
+    running = _job_running(paths, job, now)
     return {
         "rows": rows,
         "checked": _checked_at(record, now),
         "error": _check_error(record),
         "job": _panel_details(job, ("core", "action", "version", "reason", "state", "stage", "text"),
                               ("started", "finished")),
-        "active": _job_queued(paths, now) or _job_running(paths, job, now),
+        "active": request_waiting or running,
+        "queued": request_waiting and not running,
     }
 
 

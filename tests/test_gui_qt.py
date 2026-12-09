@@ -934,6 +934,19 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         ssh = extra.tailscale.items["ssh"].buttons[0]
         pair = extra.phones.items["pair"].buttons[0]
         update = extra.cores.items["xray"].buttons[0]
+        core_card = win.state["cores"]
+        for update_status, expected in (
+            ({"active": True, "queued": True, "job": {"state": "ok", "text": "Прежний итог"}},
+             "Задание ждёт запуска службы"),
+            ({"active": True, "queued": False, "job": {"state": "running", "stage": "Проверяю"}},
+             "Проверяю"),
+            ({"active": True}, "Выполняется задание для ядра"),
+        ):
+            extra.show_state(win.state | {"cores": core_card | update_status})
+            assert extra.core_note.text() == expected
+            assert not update.isEnabled()
+        extra.show_state(win.state)
+        assert update.isEnabled()
         extra.confirm = lambda *_args: False
         for button in (ssh, pair, update):
             button.click()

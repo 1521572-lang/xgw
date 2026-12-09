@@ -100,6 +100,7 @@ function page(storage = new Map()) {
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
     globalThis.showNotes = renderNotes;
     globalThis.showNetcheck = renderNetcheck;
+    globalThis.showCores = renderCores;
     globalThis.poolReport = () => poolList;
     globalThis.currentState = () => state;
   `), context);
@@ -107,6 +108,7 @@ function page(storage = new Map()) {
     requests, element, poll: context.poll, reloads: () => reloads,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
+    showCores: context.showCores,
     select: days => element(days).events.click(),
     emit: event => windowEvents.get(event)(),
     hide() {
@@ -322,6 +324,27 @@ test("the network check shows a save failure with the last saved rows", () => {
   assert.doesNotMatch(note.textContent, /Проверено|Ещё не проверялась/);
   ui.showNetcheck({now, netcheck: saved});
   assert.doesNotMatch(note.textContent, /не сохранён/);
+});
+
+test("the core card shows the queue before the running stage and releases controls after completion", () => {
+  const ui = page();
+  const now = 1800000000;
+  const rows = [{core: "xray", title: "Xray", installed: "26.3.27", latest: {version: "26.10.30"}}];
+  const note = ui.element("cores-job");
+  const check = ui.element("cores-check");
+  for (const [status, message] of [
+    [{active: true, queued: true, job: {state: "ok", text: "Прежний итог", finished: now - 60}},
+      "Задание ждёт запуска службы"],
+    [{active: true, queued: false, job: {state: "running", stage: "проверяю"}}, "Проверяю…"],
+    [{active: true}, "Ядро сейчас обновляется — подождите…"],
+    [{active: false, job: {state: "ok", text: "готово", finished: now}}, "Готово"],
+  ]) {
+    ui.showCores({now, cores: {rows, ...status}});
+    const update = ui.element("cores").children[0].children[1].children[0];
+    assert.equal(note.textContent, message);
+    assert.equal(check.disabled, status.active);
+    assert.equal(Object.hasOwn(update.attrs, "disabled"), status.active);
+  }
 });
 
 test("saved diagnostics stay readable with missing timing and damaged rows", () => {

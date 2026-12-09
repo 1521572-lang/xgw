@@ -1648,7 +1648,9 @@
     const sentence = (value) => (value.startsWith("sing-box") ? value : capital(value));
     let text = "";
     let bad = false;
-    if (running) {
+    if (running && c.queued) {
+      text = "Задание ждёт запуска службы";
+    } else if (running) {
       text = job && job.state === "running" && job.stage ? sentence(job.stage) + "…" : "Ядро сейчас обновляется — подождите…";
     } else if (job && job.finished && s.now - job.finished < 86400) {
       text = sentence(job.text || "");
