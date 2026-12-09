@@ -230,6 +230,60 @@ def test_withdrawn_installed_version_is_a_warning_with_a_notification(tmp_path, 
     assert record["xray"]["withdrawn"] is False
 
 
+@pytest.mark.parametrize(("list_through_proxy", "status"), [(False, 200), (False, 404), (True, 200)])
+def test_core_check_tries_the_alternate_route_for_the_installed_tag(
+    tmp_path, github, monkeypatch, list_through_proxy, status,
+):
+    paths = _paths(tmp_path)
+    github.xray = [_xray_release("v26.10.30")]
+    github.direct_fails = list_through_proxy
+    probes = []
+
+    def fetch_fixture(url, *, proxy=None, **kwargs):
+        if "/tags/" not in url:
+            return github(url, proxy=proxy, **kwargs)
+        probes.append(proxy is not None)
+        return FetchResult(429 if len(probes) == 1 else status, {}, b"{}")
+
+    monkeypatch.setattr(cores.fetch, "fetch_url", fetch_fixture)
+    record, events = cores.check(config.Config(), paths, {"xray": (26, 10, 21)}, platform=LINUX64)
+    assert probes == [list_through_proxy, not list_through_proxy]
+    assert record["error"] == "" and record["xray"]["latest"]["version"] == "26.10.30"
+    assert record["xray"]["withdrawn"] is (status == 404)
+    assert sum(notify for _, notify in events) == (1 if status == 404 else 0)
+
+
+def test_core_check_keeps_offers_and_retries_when_tag_cannot_be_checked(tmp_path, github, monkeypatch):
+    paths = _paths(tmp_path)
+    github.xray = [_xray_release("v26.10.30")]
+    github.singbox.insert(0, _singbox_release("v1.14.4"))
+    installed = {"xray": (26, 10, 21), "sing-box": (1, 14, 3)}
+
+    def fetch_fixture(url, *, proxy=None, **kwargs):
+        if "/tags/" not in url:
+            return github(url, proxy=proxy, **kwargs)
+        if proxy is None:
+            return FetchResult(503, {}, b"{}")
+        raise FetchError("нет ответа на проверку тега")
+
+    with monkeypatch.context() as during:
+        during.setattr(cores.fetch, "fetch_url", fetch_fixture)
+        record, events = cores.check(config.Config(), paths, installed, platform=LINUX64,
+                                    now=lambda: 1000.0)
+    assert record["xray"]["latest"]["version"] == "26.10.30"
+    assert record["sing-box"]["latest"]["version"] == "1.14.4"
+    assert not record["xray"]["withdrawn"] and record["warned"] == []
+    assert len(events) == 2 and not any(notify for _, notify in events)
+    assert "проверка тега v26.10.21" in record["xray"]["error"]
+    assert "HTTP 503" in record["error"] and "нет ответа" in record["error"]
+    assert not cores.check_due(paths, 1000.0 + cores.CHECK_RETRY - 1)
+    assert cores.check_due(paths, 1000.0 + cores.CHECK_RETRY)
+
+    confirmed, repeated = cores.check(config.Config(), paths, installed, platform=LINUX64)
+    assert confirmed["xray"]["withdrawn"] and confirmed["error"] == ""
+    assert len(repeated) == 1 and repeated[0][1] is True
+
+
 def test_check_goes_through_xray_when_github_is_unreachable_directly(tmp_path, github):
     paths = _paths(tmp_path)
     github.direct_fails = True

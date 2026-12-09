@@ -363,18 +363,16 @@ def fetch_releases(core: str, route: dict, *, timeout: float = 20.0) -> list[dic
     return [item for item in data if isinstance(item, dict)]
 
 
-def tag_present(core: str, version: str, route: dict) -> bool | None:
-    """Есть ли выпуск с этим тегом: True, False (404 — разработчики его убрали) или None
-    (не узнать: сеть, лимит запросов)."""
-    try:
-        result = fetch.fetch_url(
-            f"{_api(core)}/tags/v{version}", headers=HEADERS, timeout=20.0, retries=1, **route,
-        )
-    except fetch.FetchError:
-        return None
+def tag_present(core: str, version: str, route: dict) -> bool:
+    """Запросить наличие опубликованного выпуска. Остальные ответы требуют другого маршрута."""
+    result = fetch.fetch_url(
+        f"{_api(core)}/tags/v{version}", headers=HEADERS, timeout=20.0, retries=1, **route,
+    )
     if result.status == 200:
         return True
-    return False if result.status == 404 else None
+    if result.status == 404:
+        return False
+    raise BinaryError(f"GitHub API вернул HTTP {result.status}")
 
 
 def _downloadable(core: str, item: dict, platform: tuple[str, str]) -> bool:
@@ -482,7 +480,6 @@ def _check_releases(
     warned = _check_history(previous_record, "warned")
     record: dict = {"at": now(), "error": ""}
     events: list[tuple[str, bool]] = []
-    errors: list[str] = []
     for core in CORES:
         current = installed.get(core)
         entry: dict = {
@@ -495,7 +492,6 @@ def _check_releases(
             releases, way = try_routes(lambda route, core=core: fetch_releases(core, route), ways)
         except BinaryError as exc:
             entry["error"] = str(exc)
-            errors.append(f"{TITLES[core]}: {exc}")
             continue
         offer = pick_offer(core, releases, current, platform)
         entry["latest"] = asdict(offer) if offer else None
@@ -504,7 +500,12 @@ def _check_releases(
         if not listed:
             # В последних выпусках установленной версии нет: старая — или убрана с GitHub,
             # как 26.10.10 (корневые сертификаты со взломанными ключами, п. 226).
-            entry["withdrawn"] = tag_present(core, text, way) is False
+            tag_ways = [way, *(candidate for candidate in ways if candidate != way)]
+            try:
+                present, _ = try_routes(lambda route: tag_present(core, text, route), tag_ways)
+                entry["withdrawn"] = not present
+            except BinaryError as exc:
+                entry["error"] = f"проверка тега v{text}: {exc}"
         title = TITLES[core]
         if offer and f"{core} {offer.version}" not in announced:
             announced.append(f"{core} {offer.version}")
@@ -520,7 +521,9 @@ def _check_releases(
                 "когда в выпуске находят опасную ошибку. Обновите ядро в панели, карточка "
                 "«Ядра»", True,
             ))
-    record["error"] = "; ".join(errors)
+    record["error"] = "; ".join(
+        f"{TITLES[core]}: {record[core]['error']}" for core in CORES if record[core]["error"]
+    )
     record["announced"] = announced[-REMEMBER:]
     record["warned"] = warned[-REMEMBER:]
     atomic_write_json(paths.cores_check_file, record, mode=0o644)
