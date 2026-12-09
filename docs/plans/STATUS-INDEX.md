@@ -9,9 +9,11 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Повторить фазы WEB и PANEL на `447fc74`. Сверить маскированный URL хоста в API и разделитель имён хостов в Web. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/264ed992e88762bc4d2b5b9572b03cf1a7d8d88b/docs/handoff/P2-STATUS-NETWORK-DIAGNOSTICS-R2-THINKCENTRE-2026-12-09.md)
+Проверить активный проверочный хост на `7df8be7b`. Сверить CLI, API и Web при одинаковых масках URL и при чтении старого снимка. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/f901d380731cc5ebb1346407a381977f8359e4ae/docs/handoff/P2-STATUS-ACTIVE-PROBE-HOST-THINKCENTRE-2026-12-09.md)
 
-Приёмка `1a2ce1e9` требует повтора. `PANEL` дал 99/100 из-за ожидания полного URL, `WEB` дал 27/28 из-за ожидания запятой между хостами. Остальные фазы пройдены. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6127b0434cf782905536d7458ad0b4def7912f37/docs/reports/2026-12-09T0349Z_p2-status-network-diagnostics.md)
+Наблюдения хостов и bootstrap-DNS приняты после повтора на `447fc74`. Прошли все 128 проверок, WEB 28/28 и PANEL 100/100. [Отчёт повторной приёмки](https://github.com/1521572-lang/xgw/blob/5ec2ed86ef469d57a9e300e5c29c8d26df138e08/docs/reports/2026-12-09T0430Z_p2-status-network-diagnostics-r2.md)
+
+Первый прогон на `1a2ce1e9` потребовал повтора. `PANEL` дал 99/100 из-за ожидания полного URL, `WEB` дал 27/28 из-за ожидания запятой между хостами. Остальные фазы пройдены. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6127b0434cf782905536d7458ad0b4def7912f37/docs/reports/2026-12-09T0349Z_p2-status-network-diagnostics.md)
 
 Модуль снимка принят на `4a711df2`. Все 551 тест прошли без пропусков. Подтверждены прежние входы чтения и записи, восстановление watchdog и загрузка из распакованного архива. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0c3b67b808fbeb58d5fb78c5617270a974b78de5/docs/reports/2026-12-09T0303Z_p2-status-snapshot-module.md)
 
