@@ -98,13 +98,13 @@ function page(storage = new Map()) {
     render = () => { wantPool(state); renderScanWait(state); };
     globalThis.poll = wantUsage;
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
-    globalThis.showBudget = budget => renderNotes({budget});
+    globalThis.showNotes = renderNotes;
     globalThis.poolReport = () => poolList;
     globalThis.currentState = () => state;
   `), context);
   return {
     requests, element, poll: context.poll, reloads: () => reloads,
-    showPool: context.showPool, poolReport: context.poolReport, showBudget: context.showBudget,
+    showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState,
     select: days => element(days).events.click(),
     emit: event => windowEvents.get(event)(),
@@ -232,15 +232,32 @@ const poolRows = (mode, region) => ({mode, region, servers: [{name: region}]});
 test("the budget note shows recorded traffic when the forecast is incomplete", () => {
   const ui = page();
   const note = ui.element("budget-note");
-  ui.showBudget({all_mb: 10, members: 2, scan_actual_24h: {bytes: 1200, attempts: 1}});
+  ui.showNotes({budget: {all_mb: 10, members: 2, scan_actual_24h: {bytes: 1200, attempts: 1}}});
   assert.equal(note.hidden, false);
   assert.match(note.text(), /Журнал проверок за 24 ч/);
   assert.doesNotMatch(note.text(), /Проверки серверов расходуют|NaN|undefined/);
 
-  ui.showBudget({all_mb: 10, month_gb: 0.3, probe_bytes: 1200, members: 2});
+  ui.showNotes({budget: {all_mb: 10, month_gb: 0.3, probe_bytes: 1200, members: 2}});
   assert.equal(note.hidden, false);
   assert.match(note.text(), /10 МБ в сутки/);
   assert.doesNotMatch(note.text(), /Журнал проверок|NaN|undefined/);
+});
+
+test("network notes ignore damaged rows and keep known resolver and host outcomes", () => {
+  const ui = page();
+  const note = ui.element("network-note");
+  ui.showNotes({
+    probe_hosts: {hosts: [null, {host: "old.example"}, {host: "probe.example", errors: 2}]},
+    resolvers: {results: [{entry: "unknown"}, null, {entry: "tls://192.0.2.1", ok: false}]},
+  });
+  assert.equal(note.hidden, false);
+  assert.match(note.textContent, /old\.example, probe\.example — ошибок 2/);
+  assert.match(note.textContent, /bootstrap-DNS: не отвечают 1 из 1 \(tls:\/\/192\.0\.2\.1\)/);
+  assert.doesNotMatch(note.textContent, /активный|unknown/);
+
+  ui.showNotes({probe_hosts: {hosts: {}}, resolvers: {results: "unavailable"}});
+  assert.equal(note.hidden, true);
+  assert.equal(note.textContent, "");
 });
 
 test("the server list follows region and mode even when the summary timestamp repeats", async () => {

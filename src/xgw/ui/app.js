@@ -395,15 +395,19 @@
     // Проверочные хосты (ТЗ R3), bootstrap-DNS (R4a), Tailscale через VPN (R4b).
     const net = $("network-note");
     const netLines = [];
-    const hosts = (s.probe_hosts || {}).hosts || [];
+    const hosts = Array.isArray(s.probe_hosts?.hosts)
+      ? s.probe_hosts.hosts.filter((host) => typeof host?.host === "string")
+      : [];
     if (hosts.length > 1) {
       const current = (s.probe_hosts || {}).current;
       netLines.push("Проверочные хосты: " + hosts.map((host) => host.host
-        + (host.url === current ? " (активный)" : "")
+        + (current && host.url === current ? " (активный)" : "")
         + (host.errors ? ` — ошибок ${host.errors}` : "")
         + (host.paused_until && host.paused_until > s.now ? `, пропускается до ${clock(host.paused_until)}` : "")).join("; ") + ".");
     }
-    const resolvers = (s.resolvers || {}).results || [];
+    const resolvers = Array.isArray(s.resolvers?.results)
+      ? s.resolvers.results.filter((item) => typeof item?.entry === "string" && typeof item.ok === "boolean")
+      : [];
     const dead = resolvers.filter((item) => !item.ok);
     if (dead.length) {
       netLines.push(`bootstrap-DNS: не отвечают ${dead.length} из ${resolvers.length} (${dead.map((item) => item.entry).join(", ")}) — резолвер пробует их последними.`);

@@ -190,9 +190,10 @@ def describe(snapshot: dict | None) -> list[str]:
     if not snapshot:
         return []
     now = time.time()
+    current = snapshot.get("current")
     lines = []
     for item in snapshot.get("hosts") or []:
-        mark = " (активный)" if item.get("url") == snapshot.get("current") else ""
+        mark = " (активный)" if current and item.get("url") == current else ""
         text = (f"{item.get('host')}{mark}: удачно {item.get('ok', 0)}, "
                 f"ошибок {item.get('errors', 0)}")
         paused = item.get("paused_until")

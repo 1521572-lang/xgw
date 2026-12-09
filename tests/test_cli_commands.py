@@ -375,6 +375,41 @@ def test_status_reads_scan_ledger_without_a_complete_forecast(gateway, capsys):
     assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_preserves_valid_network_observations(gateway, capsys):
+    host = {"host": "old.example", "errors": 1}
+    good = {"entry": "tls://192.0.2.1", "ok": True}
+    down = {"entry": "tls://192.0.2.2", "ok": False}
+    cli.status.write_status(gateway.paths, {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY",
+        "probe_hosts": {"hosts": [host, {"host": "broken", "paused_until": "bad"}]},
+        "resolvers": {"results": [good, None, {"entry": "unknown"}, down]},
+    })
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "Состояние: HEALTHY" in text
+    assert "bootstrap-DNS: не отвечают 1 из 2: tls://192.0.2.2" in text
+    assert "old.example: удачно 0, ошибок 1" in text and "(активный)" not in text
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["probe_hosts"] == {"hosts": [host]}
+    assert result["resolvers"] == {"results": [good, down]}
+    assert gateway.paths.status_file.read_bytes() == before
+
+
+def test_one_shot_status_keeps_valid_bootstrap_dns_results(gateway, capsys):
+    from xgw.watch.resolvers import META
+
+    failed = {"entry": "tls://192.0.2.2", "ok": False}
+    with closing(Store(gateway.paths.db_file)) as store:
+        store.set_meta(META, json.dumps({"results": [None, failed, {"entry": "unknown"}]}))
+    assert gateway.run("status") == 0
+    assert "bootstrap-DNS: не отвечают 1 из 1: tls://192.0.2.2" in capsys.readouterr().out
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["daemon"] is False and result["resolvers"] == {"results": [failed]}
+
+
 def test_status_falls_back_when_the_snapshot_exceeds_json_nesting(
     gateway, capsys, snapshot_beyond_json_nesting,
 ):

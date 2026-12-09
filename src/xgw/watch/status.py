@@ -28,7 +28,12 @@ from . import hosts as probehosts
 from . import resolvers as resolving
 from .scan import CHEAP_SCAN_BYTES, DEVICE_CHECK, RESERVE_CANDIDATES, RESERVE_RECHECK, RTT_EVERY
 from .speed import SKIP_PRICE, every_hours, size_mb
-from .status_snapshot import DAILY_BUDGET_FIELDS, MONTHLY_BUDGET_FIELDS, load_json_object
+from .status_snapshot import (
+    DAILY_BUDGET_FIELDS,
+    MONTHLY_BUDGET_FIELDS,
+    load_json_object,
+    normalize_network_diagnostics,
+)
 from .status_snapshot import read_status as read_status
 from .status_snapshot import set_watchdog_failure as set_watchdog_failure
 from .status_snapshot import write_status as write_status
@@ -769,6 +774,7 @@ def collect_status(
         "singbox_pending": paths.singbox_pending_file.exists(),
         "events": events,
     }
+    normalize_network_diagnostics(status)
     masked = masking.mask_obj(status)
     assert isinstance(masked, dict)
     return masked

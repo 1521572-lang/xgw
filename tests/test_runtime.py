@@ -964,6 +964,38 @@ def test_read_status_keeps_valid_budget_and_ledger_data(tmp_path):
         assert paths.status_file.read_bytes() == before
 
 
+def test_read_status_keeps_valid_network_observations(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    now = time.time()
+    active = {"host": "probe.example", "url": "https://probe.example/a", "ok": 2}
+    old = {"host": "old.example", "errors": 1}
+    responder = {"entry": "tls://192.0.2.1", "ok": True}
+    failed = {"entry": "tls://192.0.2.2", "ok": False, "ms": 0}
+    cases = (
+        (
+            {"probe_hosts": {"current": active["url"], "hosts": [
+                active, None, old, {"host": "broken", "paused_until": "tomorrow"},
+            ]}, "resolvers": {"ts": now, "results": [
+                responder, {"entry": "unknown"}, failed, {"entry": "broken", "ok": "no"},
+            ]}},
+            {"probe_hosts": {"current": active["url"], "hosts": [active, old]},
+             "resolvers": {"ts": now, "results": [responder, failed]}},
+        ),
+        (
+            {"probe_hosts": {"current": [], "hosts": "broken"}, "resolvers": ["broken"]},
+            {"probe_hosts": {"hosts": []}, "resolvers": {}},
+        ),
+    )
+    for fields, expected in cases:
+        snapshot = {"updated": now, "state": "HEALTHY", **fields}
+        status.write_status(paths, snapshot)
+        before = paths.status_file.read_bytes()
+        assert status.read_status(paths, max_age=180) == {**snapshot, **expected}
+        assert status.read_status(paths, max_age=float("inf")) == {**snapshot, **expected}
+        assert paths.status_file.read_bytes() == before
+
+
 def test_read_status_keeps_valid_events_in_order(tmp_path):
     paths = Paths(root=tmp_path)
     paths.ensure()

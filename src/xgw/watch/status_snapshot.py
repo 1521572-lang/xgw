@@ -165,6 +165,54 @@ def _valid_nonnegative_measurement(value: object) -> bool:
     return _finite_status_number(measured) and measured >= 0
 
 
+def _valid_probe_host(row: object) -> bool:
+    return (
+        isinstance(row, dict)
+        and isinstance(row.get("host"), str)
+        and isinstance(row.get("url"), str | None)
+        and isinstance(row.get("last_error"), str | None)
+        and all(_finite_status_number(row.get(key, 0)) and row.get(key, 0) >= 0
+                for key in ("ok", "errors"))
+        and _displayable_timestamp(row.get("paused_until"))
+        and _displayable_timestamp(row.get("last_ok"))
+    )
+
+
+def _valid_resolver_result(row: object) -> bool:
+    return (
+        isinstance(row, dict)
+        and isinstance(row.get("entry"), str)
+        and isinstance(row.get("ok"), bool)
+        and isinstance(row.get("error"), str | None)
+        and (row.get("ms") is None or _finite_status_number(row["ms"]) and row["ms"] >= 0)
+    )
+
+
+def normalize_network_diagnostics(snapshot: dict) -> None:
+    """Keep the observations that can be shown without inferring the outcome of missing checks."""
+    for key, rows_key, valid_row in (
+        ("probe_hosts", "hosts", _valid_probe_host),
+        ("resolvers", "results", _valid_resolver_result),
+    ):
+        section = snapshot.get(key)
+        if section is None:
+            continue
+        if not isinstance(section, dict):
+            snapshot[key] = {}
+            continue
+        public = dict(section)
+        rows = public.get(rows_key)
+        if rows is not None:
+            public[rows_key] = [row for row in rows if valid_row(row)] if isinstance(rows, list) else []
+        snapshot[key] = public
+    hosts = snapshot.get("probe_hosts")
+    if hosts is not None and not isinstance(hosts.get("current"), str | None):
+        hosts.pop("current")
+    resolvers = snapshot.get("resolvers")
+    if resolvers is not None and not _displayable_timestamp(resolvers.get("ts")):
+        resolvers.pop("ts")
+
+
 def _discard_invalid_member_measurements(members: list[dict]) -> None:
     for member in members:
         _discard_invalid_measurement_numbers(member, ("delay_ms",))
@@ -292,4 +340,5 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
     budget = snapshot.get("budget")
     if budget is not None:
         snapshot["budget"] = _snapshot_budget(budget)
+    normalize_network_diagnostics(snapshot)
     return snapshot

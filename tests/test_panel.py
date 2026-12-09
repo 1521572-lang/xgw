@@ -1196,6 +1196,23 @@ def test_state_keeps_scan_ledger_when_the_forecast_is_damaged(rig, user):
     assert rig.paths.status_file.read_bytes() == before
 
 
+def test_state_keeps_valid_network_observations(rig, user):
+    host = {"host": "probe.example", "url": "https://probe.example/a", "errors": 2}
+    failed = {"entry": "tls://192.0.2.1", "ok": False}
+    snapshot = {
+        **_snapshot(),
+        "probe_hosts": {"current": host["url"], "hosts": [host, None]},
+        "resolvers": {"results": [{"entry": "unknown", "ok": None}, failed]},
+    }
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"] and state["xray"]["ok"]
+    assert state["probe_hosts"] == {"current": host["url"], "hosts": [host]}
+    assert state["resolvers"] == {"results": [failed]}
+    assert rig.paths.status_file.read_bytes() == before
+
+
 def test_state_keeps_spare_with_invalid_probe_fields(rig, user):
     snapshot = _snapshot()
     snapshot["spares"][0].update(scanned=1e30, delay_ms="bad", verdict=[])
