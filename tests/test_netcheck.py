@@ -315,7 +315,7 @@ def test_panel_button_runs_the_check_in_the_background(rig, monkeypatch):
     assert rig.client.state()["netcheck"]["running"] is True
     assert "уже идёт" in rig.client.act("netcheck", {})["text"]  # второй раз не запускается
     gate.set()
-    rig.panel._netcheck.join(5)
+    rig.panel._netcheck._thread.join(5)
     card = rig.client.state()["netcheck"]
     assert card["running"] is False and card["at"] and len(card["checks"]) == 2
     assert card["checks"][0] == {"name": "UDP напрямую", "level": WARN,
@@ -344,7 +344,7 @@ def test_panel_keeps_the_previous_check_and_event_when_recording_fails(rig, monk
     with monkeypatch.context() as patch:
         patch.setattr(Store, "_insert_event", reject_event)
         assert rig.client.act("netcheck", {})["ok"]
-        rig.panel._netcheck.join(5)
+        rig.panel._netcheck._thread.join(5)
     assert rejected.is_set()
     snapshot = rig.client.state()
     assert snapshot["netcheck"]["running"] is False
@@ -368,12 +368,52 @@ def test_panel_keeps_the_previous_check_and_event_when_recording_fails(rig, monk
         assert card["running"] is True and "save_failed" not in card
     finally:
         retry.set()
-    rig.panel._netcheck.join(5)
+    rig.panel._netcheck._thread.join(5)
     snapshot = rig.client.state()
     assert snapshot["netcheck"]["running"] is False and "save_failed" not in snapshot["netcheck"]
     assert snapshot["netcheck"]["checks"][0]["text"] == "новый итог"
     events = [row for row in snapshot["events"] if row["kind"] == "netcheck"]
     assert len(events) == 2 and events[1]["detail"] == "прежнее событие"
+
+
+def test_stopped_panel_cannot_overwrite_the_result_after_restart(rig, monkeypatch):
+    entered = threading.Event()
+    release = threading.Event()
+
+    def old_check(_check):
+        entered.set()
+        release.wait(20)
+        return [Check("DNS", WARN, "результат прежнего процесса")]
+
+    monkeypatch.setattr(netcheck.Netcheck, "run", old_check)
+    rig.client.login()
+    assert rig.client.act("netcheck", {})["ok"]
+    old_thread = rig.panel._netcheck._thread
+    try:
+        assert entered.wait(5)
+        rig.panel.stop()
+        assert old_thread.is_alive()
+        assert not rig.panel.act("netcheck", {})["ok"]
+
+        monkeypatch.setattr(
+            netcheck.Netcheck, "run", lambda _check: [Check("DNS", OK, "результат после запуска")],
+        )
+        rig.panel.start()
+        rig.client.login()
+        assert rig.client.act("netcheck", {})["ok"]
+        rig.panel._netcheck._thread.join(5)
+        card = rig.client.state()["netcheck"]
+        assert card["running"] is False
+        assert card["checks"][0]["text"] == "результат после запуска"
+    finally:
+        release.set()
+        old_thread.join(5)
+
+    assert not old_thread.is_alive()
+    state = rig.client.state()
+    assert state["netcheck"] == card
+    events = [row["detail"] for row in state["events"] if row["kind"] == "netcheck"]
+    assert events == ["проверка сети: OK — 1, WARN — 0, FAIL — 0"]
 
 
 def test_panel_reads_the_netcheck_and_events_from_one_snapshot(rig, monkeypatch):

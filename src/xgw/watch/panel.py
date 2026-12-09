@@ -74,10 +74,11 @@ from ..net.capture import Capture
 from ..parsers.common import parse_links_text
 from ..paths import Paths, atomic_write_text
 from ..phones import Phones
-from ..store import Store, SubscriptionCache
+from ..store import SubscriptionCache
 from . import httpbound, server_geo, status
 from . import record as recording
 from .appapi import AppApi
+from .panel_netcheck import PanelNetcheck
 from .record import MAX_SECONDS, Recorder, RecordError
 from .speed import SKIP_PRICE
 
@@ -313,9 +314,7 @@ class Panel:
         self.app_api: AppApi | None = None
         # Запись трафика устройства: кнопка в строке устройства (record.py).
         self.recorder = Recorder(paths.records_dir, on_done=self._event)
-        self._netcheck: threading.Thread | None = None  # кнопка «Проверить сеть»
-        self._netcheck_lock = threading.Lock()
-        self._netcheck_save_failed = False
+        self._netcheck = PanelNetcheck(paths, runner, self.log)
         # Вкладка панели на этой машине (time.monotonic, 0 — не было): seen — опрашивала шлюз
         # (она на экране), focused — опрашивала, будучи в фокусе, hidden — скрылась (окно
         # свёрнуто или открыта другая вкладка), closed — закрылась. Ярлык и значок по ним
@@ -349,6 +348,8 @@ class Panel:
     # --- запуск ------------------------------------------------------------------
 
     def start(self) -> None:
+        if self._netcheck.closed:
+            self._netcheck = PanelNetcheck(self.paths, self.runner, self.log)
         if self._owns_desync_jobs:
             self.desync_jobs.recover()
         panel = self
@@ -402,6 +403,7 @@ class Panel:
                 self.app_api = api
 
     def stop(self) -> None:
+        self._netcheck.close()
         if self._owns_desync_jobs:
             self.desync_jobs.stop()
         self.recorder.stop()
@@ -698,7 +700,7 @@ class Panel:
 
         devices = self._devices(cfg, info)
         gateway = lan.gateway(cfg)
-        events, netcheck_card = self._netcheck_snapshot()
+        events, netcheck_card = self._netcheck.snapshot(EVENTS)
         mark("devices_events")
         daemon = self.daemon
         scan_wait = getattr(daemon, "scan_wait", "")
@@ -879,63 +881,6 @@ class Panel:
                 ],
             },
         }
-
-    def _netcheck_snapshot(self) -> tuple[list[dict], dict]:
-        from .. import netcheck  # он тянет diag → install → эту панель: только здесь
-
-        # A check may finish while reading SQLite. Keep that poll marked as running.
-        with self._netcheck_lock:
-            running = self._netcheck is not None and self._netcheck.is_alive()
-            save_failed = not running and self._netcheck_save_failed
-        events, saved = [], None
-        try:
-            with (
-                contextlib.closing(Store(self.paths.db_file, read_only=True)) as store,
-                store.read_transaction(),
-            ):
-                with contextlib.suppress(sqlite3.Error):
-                    events = store.recent_events(EVENTS)
-                with contextlib.suppress(sqlite3.Error):
-                    saved = store.get_meta(netcheck.META)
-        except (OSError, sqlite3.Error):
-            pass
-        card = {**netcheck.loads(saved), "running": running}
-        if save_failed:
-            card["save_failed"] = True
-        return events, card
-
-    def _netcheck_start(self) -> actions.Outcome:
-        """Кнопка «Проверить сеть»: проверки идут в своём потоке (до ~15 с), итог — в базе
-        состояния и событием; страница видит его в очередном опросе."""
-        with self._netcheck_lock:
-            if self._netcheck is not None and self._netcheck.is_alive():
-                return actions.Outcome(0, "Проверка сети уже идёт…")
-            job = threading.Thread(target=self._netcheck_run, name="xgw-netcheck", daemon=True)
-            job.start()
-            self._netcheck = job
-            self._netcheck_save_failed = False
-        return actions.Outcome(0, "Проверяю сеть — это займёт до 15 секунд…")
-
-    def _netcheck_run(self) -> None:
-        from .. import netcheck
-
-        started = time.time()
-        try:
-            checks = netcheck.Netcheck(self.cfg, self.paths, runner=self.runner, logger=self.log,
-                                       capture=self._capture()).run()
-        except Exception as exc:  # итог должен появиться и тогда
-            self.log.error("проверка сети: %s", exc)
-            checks = [netcheck.Check("Проверка сети", netcheck.WARN, f"не выполнена: {exc}")]
-        try:
-            with actions.open_store(self.paths) as store:
-                store.set_meta_with_event(
-                    netcheck.META, netcheck.dumps(checks, started, time.time() - started),
-                    "netcheck", "проверка сети: " + netcheck.summary(checks),
-                )
-        except (OSError, sqlite3.Error) as exc:
-            with self._netcheck_lock:
-                self._netcheck_save_failed = True
-            self.log.error("итог проверки сети не записан: %s", exc)
 
     def pool_servers(self) -> dict:
         """Вкладка «Бесплатные серверы»: строки серверов пула (freepool.pool.server_rows).
@@ -2070,7 +2015,7 @@ class Panel:
         if name == "speed/one":
             return self._speed_one(body)
         if name == "netcheck":
-            return self._netcheck_start()
+            return self._netcheck.start(cfg, self.capture_factory)
         if name in ("refresh", "scan", "speed"):
             daemon = self.daemon
             if daemon is None:

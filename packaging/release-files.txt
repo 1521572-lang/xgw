@@ -173,6 +173,7 @@ src/xgw/watch/httpbound.py
 src/xgw/watch/notify.py
 src/xgw/watch/panel.py
 src/xgw/watch/panel_ipc.py
+src/xgw/watch/panel_netcheck.py
 src/xgw/watch/panel_read_http.py
 src/xgw/watch/panel_status_runtime.py
 src/xgw/watch/record.py
