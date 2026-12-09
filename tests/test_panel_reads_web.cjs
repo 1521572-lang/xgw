@@ -85,7 +85,7 @@ function page(storage = new Map(), clipboard) {
     clearTimeout: handle => timers.delete(handle),
     fetch: (url, options) => new Promise((resolve, reject) => {
       const queuedAction = url === "/api/refresh" || url === "/api/scan";
-      const directAction = url === "/api/cores/rollback" || url === "/api/add";
+      const directAction = ["/api/cores/rollback", "/api/add", "/api/subscription/edit"].includes(url);
       assert.equal(options.method ?? "GET", queuedAction || directAction ? "POST" : "GET");
       assert.equal(options.credentials, "same-origin");
       if (url !== "/api/state" && !directAction) assert.ok(options.signal);
@@ -104,6 +104,7 @@ function page(storage = new Map(), clipboard) {
     globalThis.showNotes = renderNotes;
     globalThis.showNetcheck = renderNetcheck;
     globalThis.showCores = snapshot => { state = snapshot; renderCores(snapshot); };
+    globalThis.openSubscriptionEdit = editSubscription;
     globalThis.poolReport = () => poolList;
     globalThis.currentState = () => state;
   `), context);
@@ -111,7 +112,7 @@ function page(storage = new Map(), clipboard) {
     requests, element, poll: context.poll, reloads: () => reloads,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
-    showCores: context.showCores,
+    showCores: context.showCores, openSubscriptionEdit: context.openSubscriptionEdit,
     select: days => element(days).events.click(),
     emit: event => windowEvents.get(event)(),
     hide() {
@@ -214,6 +215,35 @@ test("a rejected subscription POST reloads for sign-in and keeps the draft until
   assert.equal(browser.reloads(), 1);
   assert.equal(browser.element("add-text").value, "https://example.org/subscription");
   assert.equal(browser.requests.length, 1);
+});
+
+test("escaping a reopened subscription editor does not reuse Save", async () => {
+  const browser = page();
+  const dialog = browser.element("edit-sub-dialog");
+  const editor = browser.element("edit-sub-body");
+  const subscription = {name: "fixture", http: true, allow_http: false};
+  browser.openSubscriptionEdit(subscription);
+  const [, agent, , headers, allowHttp] = editor.children[0].children;
+  agent.value = " Fixture/1.0 ";
+  headers.value = "X-Fixture: first:second\nunusable line";
+  allowHttp.children[0].checked = true;
+  dialog.returnValue = "save";
+  const save = dialog.events.close();
+  assert.equal(browser.requests[0].url, "/api/subscription/edit");
+  assert.deepEqual(JSON.parse(browser.requests[0].options.body), {
+    name: "fixture", user_agent: "Fixture/1.0", headers: {"X-Fixture": "first:second"},
+    allow_http: true,
+  });
+  browser.requests[0].respond(200, {ok: true, text: "Готово"});
+  await settle();
+  browser.requests[1].respond(200, {});
+  await save;
+
+  browser.openSubscriptionEdit(subscription);
+  editor.children[0].children[1].value = "Unsubmitted/1.0";
+  const escape = dialog.events.close(); // Esc does not set returnValue
+  assert.equal(browser.requests.length, 2);
+  await escape;
 });
 
 test("rapid selection queues only the latest period and ignores the older report", async () => {

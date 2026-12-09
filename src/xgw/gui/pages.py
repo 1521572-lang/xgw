@@ -1002,17 +1002,20 @@ class SubscriptionsPage(QWidget):
             self.happ.setChecked(False)
 
     def _edit(self, sub: listing.SubItem) -> None:
+        client = self.main.client
+        generation = client.session_generation
         dialog = EditDialog(self, sub)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            body = {
-                "name": sub.name, "user_agent": dialog.agent.text().strip(),
-                "headers": listing.parse_headers(dialog.headers.toPlainText()),
-            }
-            if dialog.preset:
-                body["preset"] = "happ"
-            if sub.http:
-                body["allow_http"] = dialog.allow_http.isChecked()
-            self.main.client.act("subscription/edit", body, key="subscription/edit")
+        if dialog.exec() != QDialog.DialogCode.Accepted or generation != client.session_generation:
+            return
+        body = {
+            "name": sub.name, "user_agent": dialog.agent.text().strip(),
+            "headers": listing.parse_headers(dialog.headers.toPlainText()),
+        }
+        if dialog.preset:
+            body["preset"] = "happ"
+        if sub.http:
+            body["allow_http"] = dialog.allow_http.isChecked()
+        client.act("subscription/edit", body, key="subscription/edit")
 
     def _remove(self, sub: listing.SubItem) -> None:
         text = "Её серверы пропадут из списка при следующем обновлении."

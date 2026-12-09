@@ -1242,7 +1242,9 @@
         ...(sub.http ? { allow_http: allowHttp.checked } : {}),
       });
     };
-    $("edit-sub-dialog").showModal();
+    const dialog = $("edit-sub-dialog");
+    dialog.returnValue = "";
+    dialog.showModal();
   }
 
   function renderLinks(s) {

@@ -1178,3 +1178,61 @@ def test_subscription_form_keeps_a_new_draft_after_success(qapp, demo, tmp_path,
     finally:
         release.set()
         win.close()
+
+
+def test_subscription_editor_discards_confirmation_from_an_old_session(
+    qapp, demo, tmp_path, monkeypatch,
+):
+    from xgw.gui import pages
+
+    original_state = demo.state
+    sent = []
+
+    def state():
+        return original_state() | {"subscriptions": [{"name": "fixture", "managed": True,
+                                                      "http": True, "allow_http": False}]}
+
+    def act(name, body):
+        sent.append((name, body))
+        return panel_demo.actions.Outcome(0, "Готово")
+
+    client = _client(demo.port)
+    answers = iter(("cancel", "relogin", "save"))
+
+    class FixtureDialog(pages.EditDialog):
+        def exec(self):
+            self.agent.setText(" Fixture/1.0 ")
+            self.headers.setPlainText("X-Fixture: first:second\nunusable line")
+            self.allow_http.setChecked(True)
+            answer = next(answers)
+            if answer == "cancel":
+                return QtWidgets.QDialog.DialogCode.Rejected
+            if answer == "relogin":
+                client.set_session(model.Session(demo.port, COOKIE))
+                wait(qapp, lambda: client.state is not None)
+            return QtWidgets.QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(pages, "EditDialog", FixtureDialog)
+    monkeypatch.setattr(demo, "state", state)
+    monkeypatch.setattr(demo, "_act", act)
+    win = _window(client, tmp_path)
+    done = []
+    client.actionFinished.connect(lambda *args: done.append(args))
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        win.nav.setCurrentRow(2)
+        button = win.subscriptions.cards[0][1]["edit"]
+        button.click()
+        button.click()
+        assert not client.actions.busy("subscription/edit") and not sent
+        button.click()
+        wait(qapp, lambda: done)
+        assert done[0][:2] == ("subscription/edit", True)
+        assert sent == [("subscription/edit", {
+            "name": "fixture", "user_agent": "Fixture/1.0",
+            "headers": {"X-Fixture": "first:second"}, "allow_http": True,
+        })]
+    finally:
+        win.close()
