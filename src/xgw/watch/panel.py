@@ -2115,7 +2115,17 @@ class Panel:
         if not isinstance(text, str) or not isinstance(name, str) or not text.strip():
             return actions.Outcome(2, "вставьте адрес подписки или ссылку сервера")
         lines = [line.strip() for line in text.splitlines() if line.strip()]
-        if len(lines) == 1 and lines[0].lower().startswith(("http://", "https://")):
+        is_subscription = len(lines) == 1 and lines[0].lower().startswith(("http://", "https://"))
+        if not is_subscription and not any(line.lower().startswith(_LINK_SCHEMES) for line in lines):
+            return actions.Outcome(
+                2, "не похоже ни на адрес подписки (https://…), ни на ссылку сервера "
+                   "(vless://, vmess://, trojan://, ss://)",
+            )
+        try:
+            self.cfg, _warnings = config.load(self.config_path)
+        except config.ConfigError as exc:
+            return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+        if is_subscription:
             allow_http = body.get("allow_http", False)
             if not isinstance(allow_http, bool):
                 return actions.Outcome(2, "allow_http должен быть логическим значением")
@@ -2130,19 +2140,14 @@ class Panel:
             self._event(f"подписка «{added}» добавлена из панели")
             self._wake()
             return actions.Outcome(0, f"Подписка «{added}» добавлена — получаю серверы…")
-        if any(line.lower().startswith(_LINK_SCHEMES) for line in lines):
-            mine = set(self.cfg.managed.links)
-            taken = {link for link in self.cfg.manual.links if link not in mine}
-            count = managed.add_links(store_path, "\n".join(lines), taken=taken)
-            if not count:
-                return actions.Outcome(2, "эти ссылки уже добавлены")
-            self._event(f"ссылок серверов добавлено из панели: {count}")
-            self._wake()
-            return actions.Outcome(0, f"Добавлено серверов: {count}")
-        return actions.Outcome(
-            2, "не похоже ни на адрес подписки (https://…), ни на ссылку сервера "
-               "(vless://, vmess://, trojan://, ss://)",
-        )
+        mine = set(self.cfg.managed.links)
+        taken = {link for link in self.cfg.manual.links if link not in mine}
+        count = managed.add_links(store_path, "\n".join(lines), taken=taken)
+        if not count:
+            return actions.Outcome(2, "эти ссылки уже добавлены")
+        self._event(f"ссылок серверов добавлено из панели: {count}")
+        self._wake()
+        return actions.Outcome(0, f"Добавлено серверов: {count}")
 
     def _event(self, text: str) -> None:
         if getattr(self._acting, "origin", ""):

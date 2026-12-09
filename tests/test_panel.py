@@ -984,6 +984,58 @@ def test_subscription_is_added_shown_at_once_and_removed(rig, user):
     assert not user.act("subscription/remove", {"name": "нет такой"})["ok"]
 
 
+@pytest.mark.parametrize("hidden", [False, True])
+def test_subscription_add_respects_new_config_names_before_the_daemon_reloads(
+    rig, user, monkeypatch, hidden,
+):
+    name = "fresh.example.org"
+    original_config = CONFIG + f'\n[[subscriptions]]\nname = "{name}"\nurl = "https://example.org/base"\n'
+    rig.config_path.write_text(original_config, encoding="utf-8")
+    if hidden:
+        assert managed.hide_subscription(rig.store_path, name, True)
+    before = rig.store_path.read_bytes() if rig.store_path.exists() else None
+    events = []
+    monkeypatch.setattr(rig.panel, "_event", events.append)
+    assert name not in {sub.name for sub in rig.panel.cfg.subscriptions}
+
+    url = f"https://{name}/new"
+    duplicate = user.act("add", {"text": url, "name": name})
+    assert not duplicate["ok"] and "уже есть" in duplicate["text"]
+    assert (rig.store_path.read_bytes() if rig.store_path.exists() else None) == before
+    assert not events and not rig.daemon.poke.is_set()
+
+    assert user.act("add", {"text": url})["ok"]
+    assert [sub["name"] for sub in rig.saved()["subscriptions"]] == [f"{name}-2"]
+    assert events == [f"подписка «{name}-2» добавлена из панели"] and rig.daemon.poke.is_set()
+    assert rig.config_path.read_text(encoding="utf-8") == original_config
+
+
+def test_server_link_add_skips_a_link_recently_added_to_config(rig, user, monkeypatch):
+    manual = json.dumps([links.TROJAN, links.VMESS])
+    original_config = CONFIG.replace(f'links = ["{links.TROJAN}"]', f"links = {manual}")
+    rig.config_path.write_text(original_config, encoding="utf-8")
+    events = []
+    monkeypatch.setattr(rig.panel, "_event", events.append)
+    assert links.VMESS not in rig.panel.cfg.manual.links
+
+    duplicate = user.act("add", {"text": links.VMESS})
+    assert not duplicate["ok"] and "уже добавлены" in duplicate["text"]
+    assert not rig.store_path.exists() and not events and not rig.daemon.poke.is_set()
+
+    result = user.act("add", {"text": f"{links.VMESS}\n{links.VLESS_REALITY}"})
+    assert result["ok"] and result["text"] == "Добавлено серверов: 1"
+    assert rig.saved()["links"] == [links.VLESS_REALITY]
+    assert rig.config_path.read_text(encoding="utf-8") == original_config
+
+
+@pytest.mark.parametrize("text", ["https://example.org/sub", links.VMESS])
+def test_add_rejects_unreadable_config_without_writing_settings(rig, user, text):
+    rig.config_path.write_text("[broken\n", encoding="utf-8")
+    result = user.act("add", {"text": text})
+    assert not result["ok"] and "не удалось прочитать настройки" in result["text"]
+    assert not rig.store_path.exists() and not rig.daemon.poke.is_set()
+
+
 def test_subscription_remove_reads_an_addition_from_another_writer(rig, user, monkeypatch):
     cache = SubscriptionCache(rig.paths.cache_dir)
     cache.save("external", b"cached body")
