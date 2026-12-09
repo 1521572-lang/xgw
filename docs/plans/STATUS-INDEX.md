@@ -9,7 +9,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить ошибки чтения каталога FreePool на `d12818df`. Сверить HTTP 503 при повреждении кеша, повтор запроса Web и Qt и сохранение строк с повреждёнными замерами. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5fa94b6dc94156818a23fcb84a56c3c783e30c5c/docs/handoff/P2-POOL-CATALOG-READ-THINKCENTRE-2026-12-09.md)
+Проверить сигнал отказа записи проверки сети на `aff51284`. Сверить прежний результат после отката, предупреждение Web и Qt и успешный повтор. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/8cf0778d4597bb006cd6c7a9dab323be7b9c9a0b/docs/handoff/P2-NETCHECK-SAVE-STATUS-THINKCENTRE-2026-12-09.md)
+
+Чтение каталога FreePool принято на `d12818df`. Все 282 проверки прошли без пропусков. Подтверждены HTTP 503 при повреждении кеша, повтор Web и Qt и сохранение строк при неверных длительностях. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b1941b2a6b2329a7d62d81076cd46f1e737f717c/docs/reports/2026-12-09T0555Z_p2-pool-catalog-read.md)
 
 Чтение LAN-устройств принято на `b875c6d8`. Все 392 проверки прошли без пропусков. Подтверждены чтение действительных аренд при повреждении соседних строк и согласованность LAN и маршрута устройства во время смены конфигурации. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e0c3a85a61cefd6c9c7cb0d6590471fe1d5f746d/docs/reports/2026-12-09T0523Z_p2-panel-device-read.md)
 
