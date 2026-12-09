@@ -9,7 +9,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить сохранённую диагностику в CLI на `be0b15ce`. Сверить текст и JSON команды `xgw diag --saved-netcheck` с сохранённым результатом панели, включая отсутствие записи и отказ чтения. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/d7ed8ef98e3a4a2e691e4adcc521a7f411e71d2f/docs/handoff/P2-NETCHECK-SAVED-CLI-THINKCENTRE-2026-12-09.md)
+Проверить отчёт о трафике на `a1a06375`. Сверить счётчики при повреждённых подписях и квотах в CLI и панели. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/458e6f1d84df84f4bbfe866a703b8b212b860455/docs/handoff/P2-TRAFFIC-REPORT-METADATA-THINKCENTRE-2026-12-09.md)
+
+Сохранённая диагностика в CLI принята на `be0b15ce`. В итоговом прогоне прошли все 335 проверок. Подтверждены совпадение с панелью, чтение старой базы и отсутствие записи в базу. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/04732f8484dd93920bec46bcec0023f9c8c03861/docs/reports/2026-12-09T0906Z_p2-netcheck-saved-cli.md)
 
 Проверка сети при перезапуске панели принята на `e574dd03`. Все 277 проверок прошли без пропусков. Подтверждены сохранность нового результата после завершения прежней проверки и наличие модуля в архиве. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/bc978894dddc5eadc9ce99affc0919341407cc88/docs/reports/2026-12-09T0756Z_p2-panel-netcheck-lifecycle.md)
 
