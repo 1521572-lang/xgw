@@ -1123,6 +1123,21 @@ def test_pin_from_the_store_is_shown(rig, user):
     assert "pin_ttls" not in user.state()
 
 
+def test_state_keeps_current_pin_and_valid_main_when_snapshot_reserve_is_damaged(rig, user):
+    with actions.open_store(rig.paths) as store:
+        store.set_meta("pin", json.dumps({"tag": "proxy-nl-aaaa"}))
+    main = {"tag": "proxy-fr-bbbb", "name": "Основной"}
+    snapshot = {**_snapshot(), "pin": "bad", "main": {**main, "since": {}, "mbps": "bad"},
+                "reserve": {"tag": ["spare"], "cost": 2}}
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"]
+    assert state["pin"]["tag"] == "proxy-nl-aaaa" and state["pin"]["until"] is None
+    assert state["main"] == main and state["reserve"] is None
+    assert rig.paths.status_file.read_bytes() == before
+
+
 def test_refresh_and_scan_are_passed_to_the_daemon(rig, user):
     assert user.act("refresh", {})["ok"] and user.act("scan", {})["ok"]
     assert rig.daemon.asked == ["refresh", "scan"]

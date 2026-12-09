@@ -817,6 +817,32 @@ def test_read_status_keeps_valid_member_measurements_and_selected_tags(tmp_path)
         assert paths.status_file.read_bytes() == before
 
 
+def test_read_status_preserves_independent_route_summaries(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    now = time.time()
+    pin = {"tag": "proxy-pinned", "until": now + 600, "down": now}
+    main = {"tag": "proxy-main", "mbps": "8.5", "since": now}
+    reserve = {"tag": "spare-reserve", "cost": "2.5"}
+    cases = (
+        ({"pin": pin, "main": main, "reserve": reserve}, {}),
+        ({"pin": {**pin, "until": 1e30}, "main": main, "reserve": [reserve]},
+         {"pin": None, "reserve": None}),
+        ({"pin": pin, "main": {**main, "mbps": "bad", "since": "bad", "name": []},
+          "reserve": {**reserve, "cost": "NaN"}},
+         {"main": {"tag": "proxy-main"}, "reserve": None}),
+        ({"pin": {"tag": "proxy-pinned"}, "main": {"name": "untagged"}, "reserve": reserve},
+         {"main": None}),
+    )
+    for fields, changes in cases:
+        snapshot = {"updated": now, "state": "HEALTHY", **fields}
+        status.write_status(paths, snapshot)
+        before = paths.status_file.read_bytes()
+        assert status.read_status(paths, max_age=180) == {**snapshot, **changes}
+        assert status.read_status(paths, max_age=float("inf")) == {**snapshot, **changes}
+        assert paths.status_file.read_bytes() == before
+
+
 @pytest.mark.parametrize(("fields", "valid"), [
     ({"capture": []}, False),
     ({"capture": "loaded"}, False),

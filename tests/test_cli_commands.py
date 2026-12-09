@@ -464,6 +464,31 @@ def test_status_preserves_member_with_invalid_measurements(gateway, capsys):
     assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_preserves_main_and_current_pin_when_snapshot_route_summaries_are_damaged(
+    gateway, capsys,
+):
+    cli.status.write_status(gateway.paths, {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY",
+        "pin": {"tag": "proxy-old", "until": 1e30},
+        "main": {"tag": "proxy-main", "mbps": "bad", "since": "bad"},
+        "reserve": {"name": "резерв без тега"},
+    })
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "Состояние: HEALTHY" in text and "Основной сервер: proxy-main" in text
+    assert "Резервный выход:" not in text and "proxy-old" not in text
+
+    pin = {"tag": "proxy-current", "until": None}
+    with closing(Store(gateway.paths.db_file)) as store:
+        store.set_meta("pin", json.dumps(pin))
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["daemon"] is True and result["pin"] == pin
+    assert result["main"] == {"tag": "proxy-main"} and result["reserve"] is None
+    assert gateway.paths.status_file.read_bytes() == before
+
+
 def test_status_says_the_daemon_service_is_stopped(gateway, monkeypatch, capsys):
     """Службу xgw остановили: свежий файл статуса ещё лежит, но наблюдения больше нет —
     `xgw status` говорит это первой строкой и отвечает кодом 3, а не 0."""

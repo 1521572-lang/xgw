@@ -965,6 +965,14 @@ def _discard_invalid_measurement_numbers(row: dict, keys: tuple[str, ...]) -> No
             row.pop(key)
 
 
+def _valid_nonnegative_measurement(value: object) -> bool:
+    try:
+        measured = float(value) if isinstance(value, str) else value
+    except ValueError:
+        return False
+    return _finite_status_number(measured) and measured >= 0
+
+
 def _discard_invalid_member_measurements(members: list[dict]) -> None:
     for member in members:
         _discard_invalid_measurement_numbers(member, ("delay_ms",))
@@ -974,13 +982,8 @@ def _discard_invalid_member_measurements(members: list[dict]) -> None:
         if not isinstance(member.get("alive"), bool | None):
             member.pop("alive")
         speed = member.get("speed_mbps")
-        if speed is not None:
-            try:
-                measured = float(speed) if isinstance(speed, str) else speed
-            except ValueError:
-                measured = None
-            if not _finite_status_number(measured) or measured < 0:
-                member.pop("speed_mbps")
+        if speed is not None and not _valid_nonnegative_measurement(speed):
+            member.pop("speed_mbps")
 
 
 def _discard_invalid_spare_measurements(spares: list[dict]) -> None:
@@ -990,6 +993,37 @@ def _discard_invalid_spare_measurements(spares: list[dict]) -> None:
             spare.pop("scanned")
         if not isinstance(spare.get("verdict"), str | None):
             spare.pop("verdict")
+
+
+def _has_server_tag(row: object) -> bool:
+    return isinstance(row, dict) and isinstance(row.get("tag"), str) and bool(row["tag"])
+
+
+def _discard_invalid_route_summaries(snapshot: dict) -> None:
+    for key in ("pin", "main", "reserve"):
+        row = snapshot.get(key)
+        if row is None:
+            continue
+        if not _has_server_tag(row):
+            snapshot[key] = None
+        elif not isinstance(row.get("name"), str | None):
+            row.pop("name")
+
+    pin = snapshot.get("pin")
+    if pin and (
+        not _displayable_timestamp(pin.get("until"))
+        or not (isinstance(pin.get("down"), bool) or _displayable_timestamp(pin.get("down")))
+    ):
+        snapshot["pin"] = None
+    reserve = snapshot.get("reserve")
+    if reserve and not _valid_nonnegative_measurement(reserve.get("cost", 0)):
+        snapshot["reserve"] = None
+    main = snapshot.get("main")
+    if main:
+        if not _displayable_timestamp(main.get("since")):
+            main.pop("since")
+        if main.get("mbps") is not None and not _valid_nonnegative_measurement(main["mbps"]):
+            main.pop("mbps")
 
 
 def read_status(paths: Paths, max_age: float) -> dict | None:
@@ -1011,10 +1045,7 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
         rows = snapshot.get(key)
         if rows is None:
             continue
-        if not isinstance(rows, list) or any(
-            not isinstance(row, dict) or not isinstance(row.get("tag"), str) or not row["tag"]
-            for row in rows
-        ):
+        if not isinstance(rows, list) or not all(_has_server_tag(row) for row in rows):
             return None
     _discard_invalid_member_measurements(snapshot.get("members") or [])
     _discard_invalid_spare_measurements(snapshot.get("spares") or [])
@@ -1024,6 +1055,7 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
             [tag for tag in selecting if isinstance(tag, str) and tag]
             if isinstance(selecting, list) else []
         )
+    _discard_invalid_route_summaries(snapshot)
     quotas = snapshot.get("quota")
     if quotas is not None and (
         not isinstance(quotas, dict)

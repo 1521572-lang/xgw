@@ -451,6 +451,34 @@ def test_server_keeps_member_rows_with_invalid_measurements_and_selection(served
     assert served.paths.status_file.read_bytes() == before
 
 
+def test_server_reports_pin_availability_with_preserved_reserve(served):
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    pin = {"tag": "proxy-pinned", "until": None}
+    reserve = {"tag": "spare-reserve", "name": "Резерв", "cost": 2}
+    for saved, expected, message in (
+        (pin, pin, "proxy-pinned бессрочно — автопереключение отключено"),
+        ({**pin, "down": 123.0}, {**pin, "down": 123.0},
+         "proxy-pinned — не отвечает, трафик ведёт автовыбор"),
+        ({**pin, "until": 1e30}, None, ""),
+    ):
+        snapshot = {"updated": time.time(), "state": "RESERVE", "pin": saved, "reserve": reserve}
+        status.write_status(served.paths, snapshot)
+        before = served.paths.status_file.read_bytes()
+        code, _, body = _request(served, "/", headers=auth)
+        assert code == 200 and "Резервный выход: Резерв" in body
+        if message:
+            assert message in body
+        assert ("Закреплён вручную" in body) is (expected is not None)
+        assert ("автопереключение отключено" in body) is (expected == pin)
+        code, _, body = _request(served, "/status.json", headers=auth)
+        assert code == 200 and json.loads(body)["status"] == {**snapshot, "pin": expected}
+        assert served.paths.status_file.read_bytes() == before
+
+
 def test_server_is_read_only(served):
     assert _request(served, "/", method="POST")[0] == 404
     for method in ("PUT", "DELETE"):

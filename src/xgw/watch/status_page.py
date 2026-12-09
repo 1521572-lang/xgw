@@ -162,10 +162,14 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
         parts.append(f"<p>{_esc(nodes)}</p>")
     if snapshot.get("pin"):
         pin = snapshot["pin"]
-        parts.append(
-            f'<p class="note">Закреплён вручную: {_esc(pin.get("tag"))} до '
-            f'{_esc(_clock(pin.get("until")))} — автопереключение отключено</p>'
-        )
+        tag = _esc(pin.get("tag"))
+        if pin.get("down"):
+            note = f"Закреплён вручную: {tag} — не отвечает, трафик ведёт автовыбор"
+        else:
+            deadline = pin.get("until")
+            until = f" до {_esc(_clock(deadline))}" if deadline is not None else " бессрочно"
+            note = f"Закреплён вручную: {tag}{until} — автопереключение отключено"
+        parts.append(f'<p class="note">{note}</p>')
     if (snapshot.get("watchdog") or {}).get("tick_failed_at") is not None:
         note = ("Показан последний снимок статуса." if snapshot.get("updated")
                 else "Снимок статуса ещё не записан.")
