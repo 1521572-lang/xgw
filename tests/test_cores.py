@@ -1441,14 +1441,31 @@ def test_cores_command_prints_the_card_and_runs_the_job(tmp_path, monkeypatch, c
     out = capsys.readouterr().out
     assert "Xray: не установлен" in out and "ещё не проверялись" in out
     calls = []
-    monkeypatch.setattr(cores.Job, "run", lambda self, core, action, version="", reason="":
-                        calls.append((core, action, version, reason)) or 0)
-    assert cli.main(["cores", "rollback", "sing-box"]) == 0
-    assert cli.main(["cores", "update", "xray", "--version", "26.10.30"]) == 0
+
+    def run(self, core, action, version="", reason=""):
+        calls.append((core, action, version, reason))
+        return 0
+
+    with monkeypatch.context() as direct:
+        direct.setattr(cores.Job, "run", run)
+        assert cli.main(["cores", "rollback", "sing-box"]) == 0
+        assert cli.main(["cores", "update", "xray", "--version", "26.10.30"]) == 0
     assert calls == [("sing-box", "rollback", "", "cli"), ("xray", "update", "26.10.30", "cli")]
+
+    xray = FakeCore(paths)
+    xray.install("26.10.30")
+    xray.install("26.10.21", where=cores.prev_dir(paths, "xray"))
+    monkeypatch.setattr(cores, "adapters", lambda _cfg, _paths: {"xray": xray})
     atomic_write_json(paths.cores_request_file, {"core": "xray", "action": "rollback"})
     assert cli.main(["cores", "run-job"]) == 0
-    assert calls[-1] == ("xray", "rollback", "", "panel")
+    job = cores.load_state(paths)["job"]
+    assert (job["core"], job["action"], job["version"], job["reason"], job["state"]) == (
+        "xray", "rollback", "", "panel", "ok",
+    )
+    assert xray.installed() == "26.10.21" and not paths.cores_request_file.exists()
+    assert cli.main(["cores", "run-job"]) == 0
+    assert xray.restarts == 1 and cores.load_state(paths)["job"] == job
+
     def recover(self, core, *, before_start):
         calls.append((core, before_start))
         return 1
