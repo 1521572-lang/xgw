@@ -929,9 +929,8 @@ class Panel:
         title = cores.TITLES[core]
         if action == "update":
             version = body.get("version")
-            found = cores.load_check(self.paths).get(core)
-            latest = (found.get("latest") if isinstance(found, dict) else None) or {}
-            if not isinstance(version, str) or not version or version != latest.get("version"):
+            latest = cores.saved_offer(self.paths, core)
+            if latest is None or not isinstance(version, str) or version != latest.version:
                 # Ставится только выпуск, найденный проверкой: его тег, файлы и хеш смотрели.
                 return actions.Outcome(
                     2, f"на GitHub не найден {title} {version} — нажмите «Проверить сейчас»",

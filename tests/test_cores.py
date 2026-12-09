@@ -205,6 +205,37 @@ def test_cores_that_are_not_installed_are_not_checked(tmp_path, github):
     assert cores.check_due(paths, 5.0 + cores.CHECK_EVERY)
 
 
+@pytest.mark.parametrize("checked", [None, "broken", {}, True, float("nan"), 10**400, 2000.0])
+def test_invalid_release_check_time_is_due_and_hidden(tmp_path, checked):
+    paths = _paths(tmp_path)
+    atomic_write_json(paths.cores_check_file, {"at": checked, "error": ""})
+    before = paths.cores_check_file.read_bytes()
+    now = 1000.0
+    assert cores.check_due(paths, now)
+    assert cores.panel_state(paths, {}, singbox_shown=True, now=now)["checked"] is None
+    assert paths.cores_check_file.read_bytes() == before
+
+
+def test_release_check_keeps_valid_history_and_replaces_deformed_fields(tmp_path, github):
+    paths = _paths(tmp_path)
+    atomic_write_json(paths.cores_check_file, {
+        "at": "1000", "error": {}, "announced": [None, "xray 26.10.30", {"bad": 1}],
+        "warned": 3,
+    })
+    assert not cores.check_due(paths, 1000.0 + cores.CHECK_EVERY - 1)
+    github.xray = [_xray_release("v26.10.30", prerelease=True)]
+    installed = {"xray": (26, 10, 21)}
+
+    record, events = cores.check(config.Config(), paths, installed, platform=LINUX64, now=lambda: 2000.0)
+    assert record["announced"] == ["xray 26.10.30"]
+    assert record["warned"] == ["xray 26.10.21"]
+    assert record["xray"]["latest"]["version"] == "26.10.30"
+    assert len(events) == 1 and events[0][1] is True and "убран с GitHub" in events[0][0]
+    assert cores.load_check(paths) == record
+    _, repeated = cores.check(config.Config(), paths, installed, platform=LINUX64)
+    assert repeated == []
+
+
 # --- задание службе xgw-core ---------------------------------------------------------
 
 
@@ -1231,6 +1262,7 @@ def test_daemon_checks_releases_in_the_background_once_a_day(harness, monkeypatc
         return {}, [("на GitHub вышел Xray 26.10.30 — обновить можно в панели", False)]
 
     monkeypatch.setattr(daemon.cores, "check", fake_check)
+    atomic_write_json(harness.paths.cores_check_file, {"at": ["broken"], "error": ""})
     _started(harness)
     assert seen == []  # первые 5 минут после запуска — не сразу
     harness.t += 301
@@ -1409,6 +1441,25 @@ def test_panel_update_starts_the_job_only_for_the_offered_release(panel_rig):
     assert not again["ok"] and "уже идёт" in again["text"]
     events = _events(panel_rig.paths)
     assert any("обновление Xray до 26.10.30 запущено из панели" in e for e in events)
+
+
+def test_panel_refuses_broken_release_cache_and_accepts_a_fresh_offer(panel_rig):
+    paths = panel_rig.paths
+    user = panel_rig.client
+    for latest, requested in ((["26.10.30"], "26.10.30"), ({"version": "broken"}, "broken")):
+        atomic_write_json(paths.cores_check_file, {"xray": {"latest": latest}})
+        before = paths.cores_check_file.read_bytes()
+        assert user.state()["cores"]["rows"][0]["latest"] is None
+        result = user.act("cores/update", {"core": "xray", "version": requested})
+        assert not result["ok"] and "Проверить сейчас" in result["text"]
+        assert not paths.cores_request_file.exists()
+        assert paths.cores_check_file.read_bytes() == before
+    assert ("systemctl", "start", "--no-block", "xgw-core.service") not in panel_rig.system_calls
+
+    _offer(paths)
+    assert user.state()["cores"]["rows"][0]["latest"]["version"] == "26.10.30"
+    assert user.act("cores/update", {"core": "xray", "version": "26.10.30"})["ok"]
+    assert ("systemctl", "start", "--no-block", "xgw-core.service") in panel_rig.system_calls
 
 
 def test_panel_rollback_needs_a_previous_version_and_root(panel_rig):

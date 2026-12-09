@@ -303,6 +303,21 @@ class Offer:
     published: str  # дата выпуска, как её отдаёт GitHub (ISO 8601)
 
 
+def _saved_offer(entry: dict) -> Offer | None:
+    latest = _core_state(entry, "latest")
+    version = latest.get("version")
+    if parse(version) is None:
+        return None
+    published = latest.get("published")
+    return Offer(version, latest.get("prerelease") is True,
+                 published if isinstance(published, str) else "")
+
+
+def saved_offer(paths: Paths, core: str) -> Offer | None:
+    """Последний выпуск из сохранённой проверки для команды панели."""
+    return _saved_offer(_core_state(load_check(paths), core))
+
+
 def _api(core: str) -> str:
     return binary.RELEASES_API if core == "xray" else sbbinary.RELEASES_API
 
@@ -402,10 +417,28 @@ def pick_offer(
     return best[1] if best else None
 
 
+def _checked_at(record: dict, now: float) -> float | None:
+    checked = _core_time(record.get("at"))
+    return checked if checked is not None and checked <= now else None
+
+
+def _check_error(record: dict) -> str:
+    error = record.get("error")
+    return error if isinstance(error, str) else ""
+
+
 def check_due(paths: Paths, now: float) -> bool:
     record = load_check(paths)
-    wait = CHECK_RETRY if record.get("error") else CHECK_EVERY
-    return now - float(record.get("at") or 0) >= wait
+    checked = _checked_at(record, now)
+    wait = CHECK_RETRY if _check_error(record) else CHECK_EVERY
+    return checked is None or now - checked >= wait
+
+
+def _check_history(record: dict, key: str) -> list[str]:
+    values = record.get(key)
+    if not isinstance(values, list):
+        return []
+    return [value for value in values if isinstance(value, str) and value]
 
 
 def check(
@@ -421,8 +454,8 @@ def check(
     (текст, уведомлять ли): о новом выпуске — один раз на версию, об убранной с GitHub
     установленной версии — один раз на версию и с уведомлением."""
     previous_record = load_check(paths)
-    announced = list(previous_record.get("announced") or [])
-    warned = list(previous_record.get("warned") or [])
+    announced = _check_history(previous_record, "announced")
+    warned = _check_history(previous_record, "warned")
     platform = platform or binary.platform_pair()
     ways = routes(cfg, mark)
     record: dict = {"at": now(), "error": ""}
@@ -496,12 +529,12 @@ def panel_state(
         if core == "sing-box" and not singbox_shown:
             continue
         entry = _core_state(state, core)
-        found = record.get(core) if isinstance(record.get(core), dict) else {}
+        found = _core_state(record, core)
         current = installed.get(core) or ""
-        latest = _core_state(found, "latest")
-        version = latest.get("version")
-        newer = (parse(version) or (0, 0, 0)) > (parse(current) or (0, 0, 0))
-        published = latest.get("published")
+        latest = _saved_offer(found)
+        latest_version = parse(latest.version) if latest is not None else None
+        if latest_version is not None and latest_version <= (parse(current) or (0, 0, 0)):
+            latest = None
         old_version = _previous(paths, core, entry)
         watch_until = _core_time(entry.get("watch_until")) or 0
         rows.append({
@@ -513,22 +546,17 @@ def panel_state(
             "accepted": bool(current) and current == entry.get("accepted")
             and current != baseline(core),
             "updated": _core_time(entry.get("updated")),
-            "latest": {
-                "version": version,
-                "prerelease": latest.get("prerelease") is True,
-                "published": published if isinstance(published, str) else "",
-            } if newer else None,
+            "latest": asdict(latest) if latest is not None else None,
             "previous": old_version,
             "watch_until": watch_until if old_version and watch_until > now else 0,
             "withdrawn": found.get("withdrawn") is True and found.get("installed") == current,
             "rejected": _panel_details(entry.get("rejected"), ("version", "reason", "kind"), ("at",)),
         })
     job = state.get("job")
-    error = record.get("error")
     return {
         "rows": rows,
-        "checked": _core_time(record.get("at")),
-        "error": error if isinstance(error, str) else "",
+        "checked": _checked_at(record, now),
+        "error": _check_error(record),
         "job": _panel_details(job, ("core", "action", "version", "reason", "state", "stage", "text"),
                               ("started", "finished")),
         "active": _job_queued(paths, now) or _job_running(paths, job, now),
