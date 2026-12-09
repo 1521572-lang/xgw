@@ -330,7 +330,8 @@ def test_panel_keeps_the_previous_check_and_event_when_recording_fails(rig, monk
     old = netcheck.dumps([Check("DNS", OK, "прежний результат")], 100.0, 1.0)
     with closing(Store(rig.paths.db_file)) as writer:
         writer.set_meta_with_event(netcheck.META, old, "netcheck", "прежнее событие")
-    monkeypatch.setattr(netcheck.Netcheck, "run", lambda _check: [Check("DNS", WARN, "новый итог")])
+    checks = [Check("DNS", WARN, "новый итог")]
+    monkeypatch.setattr(netcheck.Netcheck, "run", lambda _check: checks)
     rig.client.login()
     rejected = threading.Event()
 
@@ -347,14 +348,29 @@ def test_panel_keeps_the_previous_check_and_event_when_recording_fails(rig, monk
     assert rejected.is_set()
     snapshot = rig.client.state()
     assert snapshot["netcheck"]["running"] is False
+    assert snapshot["netcheck"]["save_failed"] is True
+    assert snapshot["netcheck"]["at"] == 100.0
     assert snapshot["netcheck"]["checks"][0]["text"] == "прежний результат"
     assert [row["detail"] for row in snapshot["events"] if row["kind"] == "netcheck"] == [
         "прежнее событие",
     ]
 
-    assert rig.client.act("netcheck", {})["ok"]
+    retry = threading.Event()
+
+    def wait_for_retry(_check):
+        retry.wait(10)
+        return checks
+
+    monkeypatch.setattr(netcheck.Netcheck, "run", wait_for_retry)
+    try:
+        assert rig.client.act("netcheck", {})["ok"]
+        card = rig.client.state()["netcheck"]
+        assert card["running"] is True and "save_failed" not in card
+    finally:
+        retry.set()
     rig.panel._netcheck.join(5)
     snapshot = rig.client.state()
+    assert snapshot["netcheck"]["running"] is False and "save_failed" not in snapshot["netcheck"]
     assert snapshot["netcheck"]["checks"][0]["text"] == "новый итог"
     events = [row for row in snapshot["events"] if row["kind"] == "netcheck"]
     assert len(events) == 2 and events[1]["detail"] == "прежнее событие"

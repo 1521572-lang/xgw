@@ -214,9 +214,17 @@ class DiagnosticsPage(Page):
         check = data.get("netcheck") or {}
         running = bool(check.get("running"))
         self.run.setEnabled(not running and self.can_act("netcheck"))
-        note = "Проверяю сеть…" if running else (
-            f"Проверено {listing.stamp(check['at'], now)}" if check.get("at")
-            else "Сеть ещё не проверялась")
+        if running:
+            note = "Проверяю сеть…"
+        else:
+            at = check.get("at")
+            saved = f"Проверено {listing.stamp(at, now)}" if at else ""
+            if check.get("save_failed") is True:
+                note = "Результат проверки сети не сохранён. Повторите проверку."
+                if saved:
+                    note += f" {saved}."
+            else:
+                note = saved or "Сеть ещё не проверялась"
         set_text(self.check_note, note)
         self.checks.update_text(listing.network_checks(data))
         events = listing.recent_events(data, now)

@@ -314,6 +314,8 @@ class Panel:
         # Запись трафика устройства: кнопка в строке устройства (record.py).
         self.recorder = Recorder(paths.records_dir, on_done=self._event)
         self._netcheck: threading.Thread | None = None  # кнопка «Проверить сеть»
+        self._netcheck_lock = threading.Lock()
+        self._netcheck_save_failed = False
         # Вкладка панели на этой машине (time.monotonic, 0 — не было): seen — опрашивала шлюз
         # (она на экране), focused — опрашивала, будучи в фокусе, hidden — скрылась (окно
         # свёрнуто или открыта другая вкладка), closed — закрылась. Ярлык и значок по ним
@@ -881,6 +883,10 @@ class Panel:
     def _netcheck_snapshot(self) -> tuple[list[dict], dict]:
         from .. import netcheck  # он тянет diag → install → эту панель: только здесь
 
+        # A check may finish while reading SQLite. Keep that poll marked as running.
+        with self._netcheck_lock:
+            running = self._netcheck is not None and self._netcheck.is_alive()
+            save_failed = not running and self._netcheck_save_failed
         events, saved = [], None
         try:
             with (
@@ -893,17 +899,22 @@ class Panel:
                     saved = store.get_meta(netcheck.META)
         except (OSError, sqlite3.Error):
             pass
-        running = self._netcheck is not None and self._netcheck.is_alive()
-        return events, {"running": running, **netcheck.loads(saved)}
+        card = {**netcheck.loads(saved), "running": running}
+        card.pop("save_failed", None)
+        if save_failed:
+            card["save_failed"] = True
+        return events, card
 
     def _netcheck_start(self) -> actions.Outcome:
         """Кнопка «Проверить сеть»: проверки идут в своём потоке (до ~15 с), итог — в базе
         состояния и событием; страница видит его в очередном опросе."""
-        if self._netcheck is not None and self._netcheck.is_alive():
-            return actions.Outcome(0, "Проверка сети уже идёт…")
-        self._netcheck = threading.Thread(target=self._netcheck_run, name="xgw-netcheck",
-                                          daemon=True)
-        self._netcheck.start()
+        with self._netcheck_lock:
+            if self._netcheck is not None and self._netcheck.is_alive():
+                return actions.Outcome(0, "Проверка сети уже идёт…")
+            job = threading.Thread(target=self._netcheck_run, name="xgw-netcheck", daemon=True)
+            job.start()
+            self._netcheck = job
+            self._netcheck_save_failed = False
         return actions.Outcome(0, "Проверяю сеть — это займёт до 15 секунд…")
 
     def _netcheck_run(self) -> None:
@@ -923,6 +934,8 @@ class Panel:
                     "netcheck", "проверка сети: " + netcheck.summary(checks),
                 )
         except (OSError, sqlite3.Error) as exc:
+            with self._netcheck_lock:
+                self._netcheck_save_failed = True
             self.log.error("итог проверки сети не записан: %s", exc)
 
     def pool_servers(self) -> dict:

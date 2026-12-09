@@ -903,6 +903,16 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         page = win.diagnostics
         assert page.checks.items["0"].title.text() == "DNS · Внимание"
         assert page.events.items
+        saved = win.state["netcheck"]
+        page.show_state(win.state | {"netcheck": saved | {"save_failed": True}})
+        assert "Результат проверки сети не сохранён" in page.check_note.text()
+        assert "Проверено" in page.check_note.text()
+        assert page.checks.items["0"].title.text() == "DNS · Внимание"
+        assert page.run.isEnabled()
+        page.show_state(win.state | {"netcheck": saved | {"running": True}})
+        assert page.check_note.text() == "Проверяю сеть…" and not page.run.isEnabled()
+        page.show_state(win.state)
+        assert "не сохранён" not in page.check_note.text()
         page.run.click()
         wait(qapp, lambda: len(done) == 1)
         assert sent == [("netcheck", {})]

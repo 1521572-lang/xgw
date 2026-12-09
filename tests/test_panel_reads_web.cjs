@@ -99,13 +99,14 @@ function page(storage = new Map()) {
     globalThis.poll = wantUsage;
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
     globalThis.showNotes = renderNotes;
+    globalThis.showNetcheck = renderNetcheck;
     globalThis.poolReport = () => poolList;
     globalThis.currentState = () => state;
   `), context);
   return {
     requests, element, poll: context.poll, reloads: () => reloads,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
-    currentState: context.currentState,
+    currentState: context.currentState, showNetcheck: context.showNetcheck,
     select: days => element(days).events.click(),
     emit: event => windowEvents.get(event)(),
     hide() {
@@ -258,6 +259,24 @@ test("network notes ignore damaged rows and keep known resolver and host outcome
   ui.showNotes({probe_hosts: {hosts: {}}, resolvers: {results: "unavailable"}});
   assert.equal(note.hidden, true);
   assert.equal(note.textContent, "");
+});
+
+test("the network check shows a save failure with the last saved rows", () => {
+  const ui = page();
+  const now = 1800000000;
+  const saved = {at: now - 60, took: 1, checks: [{name: "DNS", level: "OK", text: "прежний итог"}]};
+  const note = ui.element("netcheck-when");
+  ui.showNetcheck({now, netcheck: {...saved, save_failed: true}});
+  assert.match(note.textContent, /Результат проверки сети не сохранён\. Повторите проверку\./);
+  assert.match(note.textContent, /Проверено/);
+  assert.match(ui.element("netcheck").text(), /Прежний итог/);
+
+  ui.showNetcheck({now, netcheck: {...saved, running: true}});
+  assert.match(note.textContent, /^Проверяю сеть/);
+  ui.showNetcheck({now, netcheck: {...saved, save_failed: true, at: null, checks: []}});
+  assert.doesNotMatch(note.textContent, /Проверено|Ещё не проверялась/);
+  ui.showNetcheck({now, netcheck: saved});
+  assert.doesNotMatch(note.textContent, /не сохранён/);
 });
 
 test("the active probe stays identifiable after masking and legacy ambiguity is hidden", () => {

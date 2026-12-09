@@ -2190,9 +2190,15 @@
       if (check.advice) main.append(el("div", { class: "row-sub", text: "→ " + check.advice }));
       return el("li", { class: "check-row", "data-level": check.level }, main);
     }), "");
-    $("netcheck-when").textContent = n.running ? "Проверяю сеть — это займёт до 15 секунд…"
-      : n.at ? `Проверено ${stamp(n.at, s.now)} за ${Math.max(1, Math.round(n.took || 0))} с.`
-        : "Ещё не проверялась. Проверка займёт до 15 секунд: размер пакетов до сервера, пропускает ли провайдер UDP, идёт ли UDP через сервер, не уходят ли DNS и IPv6 мимо VPN, чужие правила фаервола.";
+    let text;
+    if (n.running) text = "Проверяю сеть — это займёт до 15 секунд…";
+    else {
+      const saved = n.at ? `Проверено ${stamp(n.at, s.now)} за ${Math.max(1, Math.round(n.took || 0))} с.` : "";
+      text = n.save_failed === true
+        ? "Результат проверки сети не сохранён. Повторите проверку." + (saved ? ` ${saved}` : "")
+        : saved || "Ещё не проверялась. Проверка займёт до 15 секунд: размер пакетов до сервера, пропускает ли провайдер UDP, идёт ли UDP через сервер, не уходят ли DNS и IPv6 мимо VPN, чужие правила фаервола.";
+    }
+    $("netcheck-when").textContent = text;
   }
 
   function renderEvents(s) {
