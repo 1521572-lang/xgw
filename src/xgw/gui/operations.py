@@ -213,20 +213,24 @@ class DiagnosticsPage(Page):
         now = data.get("now") or time.time()
         check = data.get("netcheck") or {}
         running = bool(check.get("running"))
+        rows = listing.network_checks(data)
         self.run.setEnabled(not running and self.can_act("netcheck"))
         if running:
             note = "Проверяю сеть…"
         else:
             at = check.get("at")
-            saved = f"Проверено {listing.stamp(at, now)}" if at else ""
+            if at:
+                saved = f"Проверено {listing.stamp(at, now)}."
+            else:
+                saved = "Время сохранённой проверки неизвестно." if rows else ""
             if check.get("save_failed") is True:
                 note = "Результат проверки сети не сохранён. Повторите проверку."
                 if saved:
-                    note += f" {saved}."
+                    note += f" {saved}"
             else:
                 note = saved or "Сеть ещё не проверялась"
         set_text(self.check_note, note)
-        self.checks.update_text(listing.network_checks(data))
+        self.checks.update_text(rows)
         events = listing.recent_events(data, now)
         set_text(self.events_note, "" if events else "Событий пока нет")
         self.events_note.setVisible(not events)

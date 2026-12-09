@@ -27,6 +27,8 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from datetime import datetime
+from sys import float_info
 
 from . import engine, fetch, log, marknet, masking
 from .config import Config
@@ -449,8 +451,38 @@ def dumps(checks: Sequence[Check], started: float, took: float) -> str:
 
 
 def loads(text: str | None) -> dict:
+    """Keep the saved diagnostic rows and timing fields the clients can display."""
     try:
         value = json.loads(text or "{}")
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
-    return value if isinstance(value, dict) else {}
+    if not isinstance(value, dict):
+        return {}
+    saved = {}
+    at = value.get("at")
+    if type(at) in (int, float) and at > 0:
+        try:
+            datetime.fromtimestamp(at)
+        except (OverflowError, OSError, ValueError):
+            pass
+        else:
+            saved["at"] = at
+    took = value.get("took")
+    if type(took) in (int, float) and 0 <= took <= float_info.max:
+        saved["took"] = took
+    if isinstance(value.get("checks"), list):
+        checks = []
+        for row in value["checks"]:
+            if not isinstance(row, dict):
+                continue
+            name, level, detail = row.get("name"), row.get("level"), row.get("text")
+            if not isinstance(name, str) or not name.strip() or level not in (OK, WARN, FAIL):
+                continue
+            if not isinstance(detail, str):
+                continue
+            check = {"name": name, "level": level, "text": detail}
+            if isinstance(row.get("advice"), str):
+                check["advice"] = row["advice"]
+            checks.append(check)
+        saved["checks"] = checks
+    return saved

@@ -900,7 +900,6 @@ class Panel:
         except (OSError, sqlite3.Error):
             pass
         card = {**netcheck.loads(saved), "running": running}
-        card.pop("save_failed", None)
         if save_failed:
             card["save_failed"] = True
         return events, card

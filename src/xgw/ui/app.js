@@ -2181,19 +2181,28 @@
 
   function renderNetcheck(s) {
     const n = s.netcheck || {};
-    fill($("netcheck"), (n.checks || []).map((check) => {
-      const [kind, label] = CHECK_LEVELS[check.level] || ["", check.level];
+    const checks = Array.isArray(n.checks) ? n.checks.filter((check) =>
+      typeof check?.name === "string" && check.name.trim() && typeof check.text === "string"
+      && typeof check.level === "string" && Object.hasOwn(CHECK_LEVELS, check.level)) : [];
+    fill($("netcheck"), checks.map((check) => {
+      const [kind, label] = CHECK_LEVELS[check.level];
       const main = el("div", { class: "row-main" },
         el("div", { class: "row-title" }, el("span", { text: check.name }), el("span", { class: `tag ${kind}`, text: label })),
         // «ufw …», «nftables.service …» — имена программ пишутся со строчной и в начале фразы.
         el("div", { class: "row-sub", text: /^[a-z]/.test(check.text) ? check.text : capital(check.text) }));
-      if (check.advice) main.append(el("div", { class: "row-sub", text: "→ " + check.advice }));
+      if (typeof check.advice === "string" && check.advice) {
+        main.append(el("div", { class: "row-sub", text: "→ " + check.advice }));
+      }
       return el("li", { class: "check-row", "data-level": check.level }, main);
     }), "");
     let text;
     if (n.running) text = "Проверяю сеть — это займёт до 15 секунд…";
     else {
-      const saved = n.at ? `Проверено ${stamp(n.at, s.now)} за ${Math.max(1, Math.round(n.took || 0))} с.` : "";
+      const duration = Number.isFinite(n.took) && n.took >= 0
+        ? ` за ${Math.max(1, Math.round(n.took))} с` : "";
+      const saved = Number.isFinite(n.at) && n.at > 0 && Number.isFinite(new Date(n.at * 1000).getTime())
+        ? `Проверено ${stamp(n.at, s.now)}${duration}.`
+        : checks.length ? "Время сохранённой проверки неизвестно." : "";
       text = n.save_failed === true
         ? "Результат проверки сети не сохранён. Повторите проверку." + (saved ? ` ${saved}` : "")
         : saved || "Ещё не проверялась. Проверка займёт до 15 секунд: размер пакетов до сервера, пропускает ли провайдер UDP, идёт ли UDP через сервер, не уходят ли DNS и IPv6 мимо VPN, чужие правила фаервола.";

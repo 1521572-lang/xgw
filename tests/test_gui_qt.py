@@ -904,6 +904,9 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         assert page.checks.items["0"].title.text() == "DNS · Внимание"
         assert page.events.items
         saved = win.state["netcheck"]
+        page.show_state(win.state | {"netcheck": {"checks": saved["checks"]}})
+        assert page.check_note.text() == "Время сохранённой проверки неизвестно."
+        assert page.checks.items["0"].title.text() == "DNS · Внимание"
         page.show_state(win.state | {"netcheck": saved | {"save_failed": True}})
         assert "Результат проверки сети не сохранён" in page.check_note.text()
         assert "Проверено" in page.check_note.text()

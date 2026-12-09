@@ -279,6 +279,21 @@ test("the network check shows a save failure with the last saved rows", () => {
   assert.doesNotMatch(note.textContent, /не сохранён/);
 });
 
+test("saved diagnostics stay readable with missing timing and damaged rows", () => {
+  const ui = page();
+  const now = 1800000000;
+  const check = {name: "DNS", level: "OK", text: "прежний итог"};
+  const note = ui.element("netcheck-when");
+  ui.showNetcheck({now, netcheck: {checks: [null, {level: "__proto__", name: "extra", text: "bad"}, check]}});
+  assert.equal(note.textContent, "Время сохранённой проверки неизвестно.");
+  assert.match(ui.element("netcheck").text(), /Прежний итог/);
+  assert.equal(ui.element("netcheck").children.length, 1);
+  ui.showNetcheck({now, netcheck: {at: now, took: "unknown", checks: {length: 1}}});
+  assert.match(note.textContent, /^Проверено/);
+  assert.doesNotMatch(note.textContent, / за /);
+  assert.equal(ui.element("netcheck").children.length, 0);
+});
+
 test("the active probe stays identifiable after masking and legacy ambiguity is hidden", () => {
   const ui = page();
   const note = ui.element("network-note");

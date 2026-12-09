@@ -417,6 +417,34 @@ def test_panel_keeps_the_available_half_of_the_diagnostics_snapshot(rig, missing
         assert any(row["kind"] == "netcheck" for row in snapshot["events"])
 
 
+def test_panel_keeps_valid_saved_checks_when_netcheck_data_is_damaged(rig):
+    rig.client.login()
+    dns = {"name": "DNS", "level": OK, "text": "прежняя проверка"}
+    mtu = {"name": "MTU", "level": WARN, "text": "размер пакета", "advice": "совет"}
+    mixed = json.dumps({
+        "at": 10**400,
+        "took": float("nan"),
+        "running": True,
+        "save_failed": True,
+        "checks": [None, {**dns, "advice": 5}, {**dns, "level": "__proto__"},
+                   {**dns, "text": 1}, mtu],
+    })
+    wrong_shape = json.dumps({"at": 100.0, "took": -1, "checks": {"DNS": dns}})
+    too_deep = '{"other":' + "[" * 10000 + "]" * 10000 + "}"
+    with closing(Store(rig.paths.db_file)) as writer:
+        writer.add_event("netcheck", "событие сохранено")
+        for raw, expected in (
+            (mixed, {"checks": [dns, mtu]}),
+            (wrong_shape, {"at": 100.0}),
+            (too_deep, {}),
+        ):
+            writer.set_meta(netcheck.META, raw)
+            snapshot = rig.client.state()
+            assert snapshot["netcheck"] == {"running": False, **expected}
+            assert any(row["detail"] == "событие сохранено" for row in snapshot["events"])
+            assert writer.get_meta(netcheck.META) == raw
+
+
 def test_diag_netcheck_adds_the_network_group(root, monkeypatch, capsys):  # noqa: F811
     taken: dict = {}
 
