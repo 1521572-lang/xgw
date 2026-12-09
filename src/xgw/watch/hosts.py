@@ -185,15 +185,35 @@ def host_specific(kind: str, status: int) -> bool:
     return (kind == "http" and status >= 400) or (kind == "reset" and not status)
 
 
+def _active_host(snapshot: dict, rows: list[dict]) -> dict | None:
+    if any(isinstance(row.get("active"), bool) for row in rows):
+        matching = [row for row in rows if row.get("active") is True]
+    else:
+        current = snapshot.get("current")
+        # A legacy snapshot can contain several URLs with the same masked value.
+        matching = [row for row in rows if current and row.get("url") == current]
+    return matching[0] if len(matching) == 1 else None
+
+
+def mark_active_host(snapshot: dict) -> dict:
+    """Keep the chosen row identifiable after the snapshot URLs are masked."""
+    rows = snapshot.get("hosts")
+    if not rows:
+        return snapshot
+    active = _active_host(snapshot, rows)
+    return {**snapshot, "hosts": [{**row, "active": row is active} for row in rows]}
+
+
 def describe(snapshot: dict | None) -> list[str]:
     """Строки для `xgw status` и diag: активный хост и ошибки по каждому."""
     if not snapshot:
         return []
     now = time.time()
-    current = snapshot.get("current")
+    rows = snapshot.get("hosts") or []
+    active = _active_host(snapshot, rows)
     lines = []
-    for item in snapshot.get("hosts") or []:
-        mark = " (активный)" if current and item.get("url") == current else ""
+    for item in rows:
+        mark = " (активный)" if item is active else ""
         text = (f"{item.get('host')}{mark}: удачно {item.get('ok', 0)}, "
                 f"ошибок {item.get('errors', 0)}")
         paused = item.get("paused_until")

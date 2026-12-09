@@ -260,6 +260,24 @@ test("network notes ignore damaged rows and keep known resolver and host outcome
   assert.equal(note.textContent, "");
 });
 
+test("the active probe stays identifiable after masking and legacy ambiguity is hidden", () => {
+  const ui = page();
+  const note = ui.element("network-note");
+  const current = "https://probe.example/…";
+  const first = {host: "probe.example", url: current, errors: 2};
+  const second = {host: "probe.example", url: current};
+
+  ui.showNotes({probe_hosts: {current, hosts: [{...first, active: false}, {...second, active: true}]}});
+  assert.equal(note.textContent, "Проверочные хосты: probe.example — ошибок 2; probe.example (активный).");
+
+  ui.showNotes({probe_hosts: {current, hosts: [first, second]}});
+  assert.equal(note.textContent, "Проверочные хосты: probe.example — ошибок 2; probe.example.");
+
+  const other = {host: "other.example", url: "https://other.example/…"};
+  ui.showNotes({probe_hosts: {current, hosts: [first, other]}});
+  assert.equal(note.textContent, "Проверочные хосты: probe.example (активный) — ошибок 2; other.example.");
+});
+
 test("the server list follows region and mode even when the summary timestamp repeats", async () => {
   const browser = page();
   browser.showPool(poolState("observe", "EU", 42));

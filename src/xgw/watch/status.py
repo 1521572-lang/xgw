@@ -775,6 +775,7 @@ def collect_status(
         "events": events,
     }
     normalize_network_diagnostics(status)
+    status["probe_hosts"] = probehosts.mark_active_host(status["probe_hosts"])
     masked = masking.mask_obj(status)
     assert isinstance(masked, dict)
     return masked

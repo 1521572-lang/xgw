@@ -1214,6 +1214,17 @@ def test_state_keeps_valid_network_observations(rig, user):
     assert rig.paths.status_file.read_bytes() == before
 
 
+def test_state_keeps_probe_activity_when_urls_share_a_mask(rig, user):
+    first = {"host": "probe.example", "url": "https://probe.example/first", "active": False}
+    second = {"host": "probe.example", "url": "https://probe.example/second", "active": True}
+    snapshot = {**_snapshot(), "probe_hosts": {"current": second["url"], "hosts": [first, second]}}
+    status.write_status(rig.paths, snapshot)
+    masked_url = "https://probe.example/…"
+    assert user.state()["probe_hosts"] == {"current": masked_url, "hosts": [
+        {**first, "url": masked_url}, {**second, "url": masked_url},
+    ]}
+
+
 def test_state_keeps_spare_with_invalid_probe_fields(rig, user):
     snapshot = _snapshot()
     snapshot["spares"][0].update(scanned=1e30, delay_ms="bad", verdict=[])

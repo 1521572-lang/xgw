@@ -399,9 +399,13 @@
       ? s.probe_hosts.hosts.filter((host) => typeof host?.host === "string")
       : [];
     if (hosts.length > 1) {
-      const current = (s.probe_hosts || {}).current;
+      const current = s.probe_hosts.current;
+      const matching = hosts.some((host) => typeof host.active === "boolean")
+        ? hosts.filter((host) => host.active === true)
+        : hosts.filter((host) => current && host.url === current);
+      const active = matching.length === 1 ? matching[0] : null;
       netLines.push("Проверочные хосты: " + hosts.map((host) => host.host
-        + (current && host.url === current ? " (активный)" : "")
+        + (host === active ? " (активный)" : "")
         + (host.errors ? ` — ошибок ${host.errors}` : "")
         + (host.paused_until && host.paused_until > s.now ? `, пропускается до ${clock(host.paused_until)}` : "")).join("; ") + ".");
     }

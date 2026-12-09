@@ -397,6 +397,41 @@ def test_status_preserves_valid_network_observations(gateway, capsys):
     assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_identifies_the_active_probe_before_masking_urls(gateway, capsys):
+    cfg, _ = config.load(gateway.config)
+    first = {"host": "probe.example", "url": "https://probe.example/first", "errors": 2}
+    second = {"host": "probe.example", "url": "https://probe.example/second"}
+    snapshot = cli.status.collect_status(
+        cfg, gateway.paths, [], observatory=None, xray_ok=True, daemon=True,
+        state="HEALTHY", probe_hosts={"current": second["url"], "hosts": [first, second]},
+    )
+    cli.status.write_status(gateway.paths, snapshot)
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "probe.example: удачно 0, ошибок 2" in text
+    assert "probe.example (активный): удачно 0, ошибок 0" in text
+    assert text.count("(активный)") == 1
+    assert gateway.run("status", "--json") == 0
+    probe_hosts = json.loads(capsys.readouterr().out)["probe_hosts"]
+    masked_url = "https://probe.example/…"
+    assert probe_hosts == {"current": masked_url, "hosts": [
+        {**first, "url": masked_url, "active": False},
+        {**second, "url": masked_url, "active": True},
+    ]}
+    assert gateway.paths.status_file.read_bytes() == before
+
+    snapshot["probe_hosts"] = {
+        "current": masked_url, "hosts": [
+            {**first, "url": masked_url}, {**second, "url": masked_url},
+        ],
+    }
+    cli.status.write_status(gateway.paths, snapshot)
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "ошибок 2" in text and "(активный)" not in text
+
+
 def test_one_shot_status_keeps_valid_bootstrap_dns_results(gateway, capsys):
     from xgw.watch.resolvers import META
 
