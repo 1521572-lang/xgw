@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 9 декабря.** Проверить чтение сохранённого результата сети на `16a26fcf`. Сверить действительные строки при повреждении записи и вывод в Web и Qt при отсутствии времени. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c343239c107d58ce2b2f8c621c3ead951aff0d06/docs/handoff/P2-NETCHECK-SAVED-RESULT-THINKCENTRE-2026-12-09.md)
+**Следующий шаг на 9 декабря.** Проверить фоновую проверку сети при перезапуске панели на `e574dd03`. Сверить, что прежняя проверка не заменяет новый результат и что модуль включён в архив. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/8d52184fd188e43db4b7457a525a07a90d16e011/docs/handoff/P2-PANEL-NETCHECK-LIFECYCLE-THINKCENTRE-2026-12-09.md)
+
+Чтение сохранённой диагностики принято на `16a26fcf`. Все 254 проверки прошли без пропусков. Подтверждены сохранение исправных строк при повреждении записи, прежнее событие и вывод в Web и Qt при отсутствии времени. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/fd3f7f765c856ca277141520a4c81f21d94adba1/docs/reports/2026-12-09T0709Z_p2-netcheck-saved-result.md)
 
 Предупреждение об отказе сохранения проверки сети принято на `aff51284`. Все 252 проверки прошли без пропусков. Подтверждены откат, прежний результат, предупреждение в Web и Qt и успешный повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/63d9716a45a5c262d6abd06abbb3ca5395cdbb27/docs/reports/2026-12-09T0628Z_p2-netcheck-save-status.md)
 
