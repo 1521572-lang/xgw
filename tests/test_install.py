@@ -12,7 +12,7 @@ import fakexray
 import pytest
 from fakesys import FakeSystem
 
-from xgw import config, managed, paths as path_io
+from xgw import config, cores, managed, paths as path_io
 from xgw import install as install_module
 from xgw.generator import builder
 from xgw.gui import bundle as gui_bundle
@@ -1741,6 +1741,67 @@ def test_install_refuses_to_replace_cores_with_an_open_update(box):
     assert box.install() == 1, box.text()
     assert "сначала восстановите обновление xray" in box.text()
     assert pending.read_text(encoding="utf-8") == "{}"
+
+
+@pytest.mark.parametrize("appeared", ["queued", "journal"])
+def test_install_rechecks_core_updates_after_confirmation(box, appeared):
+    paths = box.paths
+    queued = paths.cores_request_file
+    pending = paths.opt / "xray.pending.json"
+
+    def confirm(_question):
+        if appeared == "queued":
+            path_io.atomic_write_json(queued, {"core": "xray", "action": "rollback"})
+        else:
+            path_io.atomic_write_json(pending, {"phase": "activating"})
+        return True
+
+    installer = box.installer()
+    installer.ask = confirm
+    assert installer.run() == 1, box.text()
+    assert "Установка не начата" in box.text()
+    assert not paths.journal_file.exists() and not paths.launcher.exists()
+    assert not paths.xray_bin.exists() and not paths.singbox_bin.exists()
+    if appeared == "queued":
+        assert json.loads(queued.read_text()) == {"core": "xray", "action": "rollback"}
+        assert "уже идёт обновление" in box.text()
+    else:
+        assert json.loads(pending.read_text()) == {"phase": "activating"}
+        assert "сначала восстановите обновление xray" in box.text()
+
+
+def test_install_reads_core_versions_under_lock_and_releases_it_before_network(box, monkeypatch):
+    paths = box.paths
+    installer = box.installer()
+    accepted = (99, 0, 0)
+    steps = []
+
+    def confirm(_question):
+        box.download(paths.xray_dir, "99.0.0")
+        cores.save_state(paths, {"xray": {"accepted": "99.0.0"}})
+        return True
+
+    def versions(core, path):
+        return accepted if core == "xray" and path.is_file() else None
+
+    def system(facts):
+        assert facts.xray_version == accepted and installer._xray_fits(facts.xray_version)
+        assert "уже идёт" in cores.start(paths, "xray", "rollback",
+                                         runner=lambda *_args, **_kwargs: pytest.fail("unexpected start"))
+        steps.append("system")
+
+    def network(_facts, _assume_yes):
+        with cores.core_changes(paths):
+            steps.append("network")
+        return True
+
+    monkeypatch.setattr(cores, "read_version", versions)
+    installer.ask = confirm
+    monkeypatch.setattr(installer, "_system", system)
+    monkeypatch.setattr(installer, "_network", network)
+    monkeypatch.setattr(installer, "_summary", lambda *_args: None)
+    assert installer.run() == 0, box.text()
+    assert steps == ["system", "network"]
 
 
 def test_boot_recovery_unit_orders_each_core_and_is_not_enabled(box):

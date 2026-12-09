@@ -29,7 +29,6 @@ from pathlib import Path
 from . import cores, desktop, engine, fetch, log, managed, tray, zapret2_bundle
 from .apply.singbox import SingboxService
 from .config import SINGBOX_VERSION, XRAY_VERSION, Config, retire_obsolete
-from .generator import singbox as singboxing
 from .generator.builder import BALANCER_TAG
 from .gui import bundle as gui_bundle
 from .net import cmd, dnsmasq, lan, nm, sleep, sysctl, ufw
@@ -415,10 +414,7 @@ class Installer:
             name for name in FP_USERS
             if not self.runner(["getent", "passwd", name], check=False).strip()
         ]
-        if self.paths.xray_bin.exists():
-            facts.xray_version = binary.installed_version(self.paths.xray_bin)
-        if self.paths.singbox_bin.exists():
-            facts.singbox_version = singboxing.installed_version(self.paths.singbox_bin)
+        self._read_core_versions(facts)
         facts.nm_running = self.which("nmcli") is not None and self.nm.running()
         if facts.lan_if and facts.nm_running:
             facts.lan_profiles = [
@@ -428,6 +424,10 @@ class Installer:
             ]
         facts.ufw_active = self.which("ufw") is not None and ufw.active(self.runner)
         return facts
+
+    def _read_core_versions(self, facts: Facts) -> None:
+        facts.xray_version = cores.read_version("xray", self.paths.xray_bin)
+        facts.singbox_version = cores.read_version("sing-box", self.paths.singbox_bin)
 
     def _xray_fits(self, version: tuple[int, int, int] | None) -> bool:
         """Подходит ли уже лежащий Xray: проверенная XGW версия (XRAY_VERSION, config.py) либо
@@ -622,10 +622,14 @@ class Installer:
 
     # --- запуск -----------------------------------------------------------------
 
-    def run(self, *, assume_yes: bool = False, force: bool = False) -> int:
+    def _cores_ready(self) -> bool:
         pending = cores.pending_updates(self.paths)
         if pending:
             self.out("Установка не начата: сначала восстановите обновление " + ", ".join(pending))
+        return not pending
+
+    def run(self, *, assume_yes: bool = False, force: bool = False) -> int:
+        if not self._cores_ready():
             return 1
         packaged = self.source_root / zapret2_bundle.RELATIVE
         if packaged.exists() or packaged.is_symlink():
@@ -687,17 +691,24 @@ class Installer:
             self._capture_initial_on and self.capture.effective_mode() == "blocked"
             and self.capture.loaded() is True
         )
-        self.paths.ensure()
-        self.journal.setdefault("started", time.time())
-        # Метки и таблица — чтобы удаление нашло правила и без config.toml.
-        self.journal.set("capture", {
-            "mark_proxy": self.cfg.capture.mark_proxy,
-            "route_table": self.cfg.capture.route_table,
-            "tun_route_table": self.cfg.capture.tun_route_table,
-            "tun_name": self.cfg.capture.tun_name,
-        })
         try:
-            self._system(facts)
+            with cores.core_changes(self.paths):
+                if not self._cores_ready():
+                    return 1
+                self._read_core_versions(facts)
+                self.paths.ensure()
+                self.journal.setdefault("started", time.time())
+                # Метки и таблица нужны удалению без config.toml.
+                self.journal.set("capture", {
+                    "mark_proxy": self.cfg.capture.mark_proxy,
+                    "route_table": self.cfg.capture.route_table,
+                    "tun_route_table": self.cfg.capture.tun_route_table,
+                    "tun_name": self.cfg.capture.tun_name,
+                })
+                self._system(facts)
+        except cores.CoreUpdateBusy as exc:
+            self.out(f"Установка не начата: {exc}")
+            return 1
         except (InstallError, cmd.CommandError, binary.BinaryError, OSError) as exc:
             self._resume_paused_daemon()
             self.out(f"✗ установка остановлена: {exc}")

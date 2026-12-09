@@ -30,7 +30,7 @@ import re
 import shutil
 import time
 import urllib.parse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -74,6 +74,10 @@ class JobError(Exception):
 
 class ReleaseCheckBusy(Exception):
     """Выпуски уже проверяет другой процесс."""
+
+
+class CoreUpdateBusy(Exception):
+    """Общая очередь или блокировка обновления ядер занята."""
 
 
 # --- версии и каталоги ------------------------------------------------------------
@@ -249,18 +253,27 @@ def _job_lock(paths: Paths) -> Path:
     return paths.cores_state_file.with_suffix(".lock")
 
 
-def run_pinned_update(paths: Paths, update: Callable[[], int], *, out: Callable[[str], None]) -> int:
-    """Защитить каталоги ядер при `update-xray` и `update-singbox` общей блокировкой заданий."""
+@contextlib.contextmanager
+def core_changes(paths: Paths) -> Iterator[None]:
+    """Защитить каталоги ядер общей блокировкой и пропустить уже принятое задание."""
     with contextlib.ExitStack() as locks:
         try:
             locks.enter_context(file_lock(_job_lock(paths), timeout=0, mode=0o600))
-        except LockTimeout:
-            pass
-        else:
-            if not _job_queued(paths, time.time()):
-                return update()
-    out(f"ошибка: {JOB_BUSY}")
-    return 1
+        except LockTimeout as exc:
+            raise CoreUpdateBusy(JOB_BUSY) from exc
+        if _job_queued(paths, time.time()):
+            raise CoreUpdateBusy(JOB_BUSY)
+        yield
+
+
+def run_pinned_update(paths: Paths, update: Callable[[], int], *, out: Callable[[str], None]) -> int:
+    """Защитить каталоги ядер при `update-xray` и `update-singbox`."""
+    try:
+        with core_changes(paths):
+            return update()
+    except CoreUpdateBusy as exc:
+        out(f"ошибка: {exc}")
+        return 1
 
 
 def start(
