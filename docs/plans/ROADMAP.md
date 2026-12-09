@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 9 декабря.** Проверить `xgw traffic --json` на `e90f2299`. Сверить сводки CLI и панели за 1, 7 и 30 дней и коды возврата при ошибках чтения и периода. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/acac266c6a8ec3b3694177eae6d53003caae5e26/docs/handoff/P2-TRAFFIC-JSON-CLI-THINKCENTRE-2026-12-09.md)
+**Следующий шаг на 9 декабря.** Проверить карточку обновлений ядер на `102e16fd`. Сверить согласованное чтение версии, окна наблюдения и задания при повреждении полей состояния. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/aa7aa4b6cca20d5476fad7cf9e81ff93f26658c2/docs/handoff/P2-CORES-CARD-READ-THINKCENTRE-2026-12-09.md)
+
+Отчёт CLI о трафике в JSON принят на `e90f2299`. Все 172 проверки прошли без пропусков. Подтверждены совпадение данных JSON с панелью за 1, 7 и 30 дней и коды возврата при ошибках. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/45725a840369b23d2592461ecb29540908d4fa66/docs/reports/2026-12-09T1109Z_p2-traffic-json-cli.md)
 
 Обработка неполного отчёта о трафике принята на `037fc4df`. Все 91 проверка прошла без пропусков. Подтверждены сохранение последних цифр, предупреждение и обновление после повтора в Web и Qt. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1e1e174816ab057212eb4ea258b92187c1e28889/docs/reports/2026-12-09T1044Z_p2-traffic-response-validation.md)
 

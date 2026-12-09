@@ -9,7 +9,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить `xgw traffic --json` на `e90f2299`. Сверить сводки CLI и панели за 1, 7 и 30 дней и коды возврата при ошибках чтения и периода. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/acac266c6a8ec3b3694177eae6d53003caae5e26/docs/handoff/P2-TRAFFIC-JSON-CLI-THINKCENTRE-2026-12-09.md)
+Проверить карточку обновлений ядер на `102e16fd`. Сверить согласованное чтение версии, окна наблюдения и задания при повреждении полей состояния. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/aa7aa4b6cca20d5476fad7cf9e81ff93f26658c2/docs/handoff/P2-CORES-CARD-READ-THINKCENTRE-2026-12-09.md)
+
+Отчёт CLI о трафике в JSON принят на `e90f2299`. Все 172 проверки прошли без пропусков. Подтверждены совпадение данных JSON с панелью за 1, 7 и 30 дней и коды возврата при ошибках. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/45725a840369b23d2592461ecb29540908d4fa66/docs/reports/2026-12-09T1109Z_p2-traffic-json-cli.md)
 
 Обработка неполного отчёта о трафике принята на `037fc4df`. Все 91 проверка прошла без пропусков. Подтверждены сохранение последних цифр, предупреждение и обновление после повтора в Web и Qt. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1e1e174816ab057212eb4ea258b92187c1e28889/docs/reports/2026-12-09T1044Z_p2-traffic-response-validation.md)
 
