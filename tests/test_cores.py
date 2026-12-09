@@ -236,6 +236,43 @@ def test_start_refuses_bad_input_and_cleans_up_when_systemctl_fails(tmp_path):
     assert "не запустилась" in error and not paths.cores_request_file.exists()
 
 
+def test_parallel_core_requests_only_publish_the_first_one(tmp_path, monkeypatch):
+    paths = _paths(tmp_path)
+    writing = threading.Event()
+    release = threading.Event()
+    first_result = []
+    starts = []
+    original_write = cores.atomic_write_json
+
+    def delay_first_write(path, data, **kwargs):
+        if path == paths.cores_request_file and data["core"] == "xray":
+            writing.set()
+            assert release.wait(10)
+        original_write(path, data, **kwargs)
+
+    def systemctl(argv, **kwargs):
+        starts.append(argv)
+        return ""
+
+    monkeypatch.setattr(cores, "atomic_write_json", delay_first_write)
+    first = threading.Thread(target=lambda: first_result.append(
+        cores.start(paths, "xray", "update", version="26.10.30", runner=systemctl)))
+    first.start()
+    try:
+        assert writing.wait(5)
+        conflict = cores.start(paths, "sing-box", "rollback", runner=systemctl)
+        assert "уже идёт" in conflict
+        assert not paths.cores_request_file.exists()
+    finally:
+        release.set()
+        first.join(10)
+
+    assert first_result == [""]
+    assert starts == [["systemctl", "start", "--no-block", "xgw-core.service"]]
+    request = cores.take_request(paths)
+    assert request["core"] == "xray" and request["version"] == "26.10.30"
+
+
 def test_a_stale_running_job_does_not_block_a_new_one(tmp_path):
     paths = _paths(tmp_path)
     cores.save_state(paths, {"job": {"state": "running", "started": 1000.0}})
@@ -1066,6 +1103,47 @@ def test_run_request_takes_the_job_from_the_request_file(gw):
     atomic_write_json(gw.paths.cores_request_file, {"core": "v2ray", "action": "update"})
     assert cores.run_request(config.Config(), gw.paths, job=gw.job()) == 2
     assert not cores.job_active(gw.paths, time.time())  # неверное задание не держит очередь
+
+
+def test_direct_core_job_preserves_the_request_accepted_by_the_panel(gw):
+    assert cores.start(gw.paths, "xray", "update", version="26.10.30",
+                       runner=lambda *_args, **_kwargs: "") == ""
+    gw.t = time.time()
+    queued = gw.paths.cores_request_file.read_bytes()
+    assert gw.job().run("xray", "update", "26.11.4", reason="cli") == 1
+    assert gw.paths.cores_request_file.read_bytes() == queued
+    assert cores.run_request(config.Config(), gw.paths, job=gw.job()) == 0
+    assert gw.xray.installed() == "26.10.30"
+    assert not gw.paths.cores_request_file.exists()
+
+
+def test_core_service_waits_for_the_request_to_be_published(gw, monkeypatch):
+    entered_lock = threading.Event()
+    results = []
+    original_lock = cores.file_lock
+
+    def observe_lock(path, **kwargs):
+        if path == cores._job_lock(gw.paths) and threading.current_thread() is worker:
+            entered_lock.set()
+        return original_lock(path, **kwargs)
+
+    worker = threading.Thread(target=lambda: results.append(
+        cores.run_request(config.Config(), gw.paths, job=gw.job())))
+    monkeypatch.setattr(cores, "file_lock", observe_lock)
+
+    def systemctl(_argv, **_kwargs):
+        worker.start()
+        assert entered_lock.wait(5)
+        assert gw.paths.cores_request_file.exists()
+        return ""
+
+    try:
+        assert cores.start(gw.paths, "xray", "update", version="26.10.30", runner=systemctl) == ""
+    finally:
+        if worker.ident is not None:
+            worker.join(10)
+    assert results == [0] and gw.xray.installed() == "26.10.30"
+    assert not gw.paths.cores_request_file.exists()
 
 
 # --- принятая версия: установка, diag, update-xray ----------------------------------

@@ -56,6 +56,8 @@ CHECK_EVERY = 24 * 3600.0  # проверка выпусков на GitHub — �
 CHECK_RETRY = 3 * 3600.0  # не удалась — повтор через 3 часа
 WATCH_SECONDS = 24 * 3600.0  # сколько демон следит за ядром после обновления
 JOB_STALE = 30 * 60.0  # задание «идёт» дольше — служба оборвана, новое можно начинать
+SERVICE_START_TIMEOUT = 30.0
+JOB_BUSY = "уже идёт обновление или возврат ядра — дождитесь итога"
 E2E_WAIT = 45.0  # сколько ждать, пока запрос через серверы пройдёт с новым ядром
 E2E_PAUSE = 5.0
 PER_PAGE = 30  # выпусков в одном ответе GitHub: новейшие идут первыми
@@ -238,6 +240,10 @@ def _job_running(paths: Paths, job: object, now: float) -> bool:
 # --- задание для службы xgw-core -------------------------------------------------
 
 
+def _job_lock(paths: Paths) -> Path:
+    return paths.cores_state_file.with_suffix(".lock")
+
+
 def start(
     paths: Paths,
     core: str,
@@ -253,21 +259,28 @@ def start(
         return "ожидается ядро xray или sing-box и действие update или rollback"
     if action == "update" and parse(version) is None:
         return f"версия {TITLES[core]} — три числа через точку, а не «{version}»"
-    if job_active(paths, now()):
-        return "уже идёт обновление или возврат ядра — дождитесь итога"
-    request = {"core": core, "action": action, "version": version, "reason": reason, "at": now()}
-    atomic_write_json(paths.cores_request_file, request, mode=0o600)
     try:
-        runner(["systemctl", "start", "--no-block", UNIT], timeout=30.0)
-    except (cmd.CommandError, OSError) as exc:
-        paths.cores_request_file.unlink(missing_ok=True)
-        return f"служба {UNIT} не запустилась: {exc}"
+        with file_lock(_job_lock(paths), timeout=0, mode=0o600):
+            requested_at = now()
+            if job_active(paths, requested_at):
+                return JOB_BUSY
+            request = {
+                "core": core, "action": action, "version": version,
+                "reason": reason, "at": requested_at,
+            }
+            atomic_write_json(paths.cores_request_file, request, mode=0o600)
+            try:
+                runner(["systemctl", "start", "--no-block", UNIT], timeout=SERVICE_START_TIMEOUT)
+            except (cmd.CommandError, OSError) as exc:
+                paths.cores_request_file.unlink(missing_ok=True)
+                return f"служба {UNIT} не запустилась: {exc}"
+    except LockTimeout:
+        return JOB_BUSY
     return ""
 
 
 def take_request(paths: Paths) -> dict | None:
-    """Задание из /run/xgw/core-request.json. Файл убирает само задание (Job.run), когда уже
-    записало «идёт»: иначе между ними панель на миг видела бы итог прошлого задания."""
+    """Прочитать очередь. Job удаляет корректный запрос после записи состояния «идёт»."""
     try:
         request = json.loads(paths.cores_request_file.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -762,12 +775,42 @@ class Job:
         if core not in self.cores or action not in ACTIONS:
             self.out("ошибка: ожидается ядро xray или sing-box и действие update или rollback")
             return 2
-        lock = self.paths.cores_state_file.with_suffix(".lock")
         try:
-            with file_lock(lock, timeout=0, mode=0o600):
+            with file_lock(_job_lock(self.paths), timeout=0, mode=0o600):
+                # Прямой вызов мог пройти предварительную проверку CLI до постановки запроса.
+                if _job_queued(self.paths, self.now()):
+                    self.out(f"ошибка: {JOB_BUSY}")
+                    return 1
                 return self._run_locked(core, action, version, reason)
         except LockTimeout:
-            self.out("ошибка: уже идёт обновление или возврат ядра")
+            self.out(f"ошибка: {JOB_BUSY}")
+            return 1
+
+    def run_request(self, out=print) -> int:
+        """Принять задание службы после завершения его постановки."""
+        try:
+            with file_lock(_job_lock(self.paths), timeout=SERVICE_START_TIMEOUT, mode=0o600):
+                request = take_request(self.paths)
+                pending = pending_updates(self.paths)
+                if pending:
+                    result = self._recover_locked(pending, before_start=False)
+                    if result or request is None:
+                        return result
+                if request is None:
+                    out("заданий нет")
+                    return 0
+                core, action = str(request.get("core") or ""), str(request.get("action") or "")
+                if core not in self.cores or action not in ACTIONS:
+                    self.paths.cores_request_file.unlink(missing_ok=True)
+                    self.out("ошибка: ожидается ядро xray или sing-box и действие update или rollback")
+                    return 2
+                version = str(request.get("version") or "")
+                reason = str(request.get("reason") or "panel")
+                # Отказ обновления уже записан в состояние и журнал задания.
+                self._run_locked(core, action, version, reason)
+                return 0
+        except LockTimeout:
+            self.out(f"ошибка: {JOB_BUSY}")
             return 1
 
     def recover(self, core: str | None = None, *, before_start: bool = False) -> int:
@@ -777,19 +820,21 @@ class Job:
             return 2
         if not any(_pending_update(self.paths, name).exists() for name in selected):
             return 0
-        lock = self.paths.cores_state_file.with_suffix(".lock")
         try:
             # Загрузочные юниты обоих ядер могут стартовать одновременно.
-            with file_lock(lock, timeout=60 if before_start else 0, mode=0o600):
-                result = 0
-                for name in selected:
-                    if _pending_update(self.paths, name).exists():
-                        reason = "boot" if before_start else "recovery"
-                        result |= self._run_locked(name, "recover", "", reason)
-                return result
+            with file_lock(_job_lock(self.paths), timeout=60 if before_start else 0, mode=0o600):
+                return self._recover_locked(selected, before_start=before_start)
         except LockTimeout:
-            self.out("ошибка: уже идёт обновление или возврат ядра")
+            self.out(f"ошибка: {JOB_BUSY}")
             return 1
+
+    def _recover_locked(self, selected: Sequence[str], *, before_start: bool) -> int:
+        result = 0
+        reason = "boot" if before_start else "recovery"
+        for name in selected:
+            if _pending_update(self.paths, name).exists():
+                result |= self._run_locked(name, "recover", "", reason)
+        return result
 
     def _run_locked(self, core: str, action: str, version: str, reason: str) -> int:
         state = load_state(self.paths)
@@ -1182,24 +1227,5 @@ def run_request(
     cfg: Config, paths: Paths, *, logger=None, out=print, job: Job | None = None,
 ) -> int:
     """`xgw cores run-job` — то, что выполняет служба xgw-core по заданию демона."""
-    request = take_request(paths)
-    if pending_updates(paths):
-        job = job or Job(cfg, paths, logger=logger, out=out)
-        result = job.recover()
-        if result or request is None:
-            return result
-    if request is None:
-        out("заданий нет")
-        return 0
-    job = job or Job(cfg, paths, logger=logger, out=out)
-    code = job.run(
-        str(request.get("core") or ""), str(request.get("action") or ""),
-        str(request.get("version") or ""), str(request.get("reason") or "panel"),
-    )
-    # Неудача задания — обычный итог (выпуск не прошёл проверку): он записан в cores.json и в
-    # события, а служба не остаётся в systemd «failed». Ненулевой код — только у неверного задания.
-    if code == 2:
-        paths.cores_request_file.unlink(missing_ok=True)  # неверное задание не ждёт 30 минут
-        return 2
-    return 0
+    return (job or Job(cfg, paths, logger=logger, out=out)).run_request(out)
 
