@@ -34,6 +34,7 @@ import json
 import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
+from sys import float_info
 
 from . import cost
 from .config import Config
@@ -298,7 +299,47 @@ class Meter:
             store.set_meta(LABELS_META, json.dumps(merged, ensure_ascii=False, sort_keys=True))
 
 
-def summary(rows: Sequence[Mapping], labels: Mapping[str, Mapping], quotas: Mapping,
+def _report_metadata(raw: str | None) -> dict:
+    try:
+        value = json.loads(raw or "{}")
+    except (ValueError, RecursionError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _quota_number(value: object) -> int | None:
+    if value is None:
+        return 0
+    if type(value) not in (int, float, str):
+        return None
+    try:
+        number = int(value)
+    except (ValueError, OverflowError):
+        return None
+    return number if 0 <= number <= float_info.max else None
+
+
+def _report_quota(value: object) -> dict | None:
+    if not isinstance(value, Mapping):
+        return None
+    total = _quota_number(value.get("total"))
+    upload = _quota_number(value.get("upload"))
+    download = _quota_number(value.get("download"))
+    if not total or upload is None or download is None:
+        return None
+    used = upload + download
+    if used > float_info.max:
+        return None
+    expiry = _quota_number(value.get("expire")) or 0
+    if expiry:
+        try:
+            datetime.date.fromtimestamp(expiry)
+        except (OverflowError, OSError, ValueError):
+            expiry = 0
+    return {"used": used, "total": total, "expire": expiry}
+
+
+def summary(rows: Sequence[Mapping], labels: Mapping[str, object], quotas: Mapping,
             devices: Sequence[Mapping], *, days: int, since: str) -> dict:
     """Сводка для панели и `xgw traffic` из сумм usage_since. Подписи устройств — из аренд
     сейчас, иначе из последнего отсчёта. «Шлюз и служебное» — WAN минус устройства (не меньше
@@ -314,22 +355,22 @@ def summary(rows: Sequence[Mapping], labels: Mapping[str, Mapping], quotas: Mapp
     device_rows = []
     for row in by_kind.get(DEVICE, []):
         key = str(row["key"])
-        label = labels.get(key) or {}
+        label = labels.get(key)
+        label = label if isinstance(label, Mapping) else {}
+        name, ip = label.get("name"), label.get("ip")
         lease = names.get(key) or {}
-        device_rows.append({"key": key, "name": lease.get("name") or label.get("name") or "",
-                            "ip": lease.get("ip") or label.get("ip") or key.removeprefix("ip:"),
-                            **pair(row)})
+        device_rows.append({
+            "key": key,
+            "name": lease.get("name") or (name if isinstance(name, str) else ""),
+            "ip": lease.get("ip") or (ip if isinstance(ip, str) else "") or key.removeprefix("ip:"),
+            **pair(row),
+        })
     device_rows.sort(key=lambda item: -(item["up"] + item["down"]))
     subs = []
     for row in by_kind.get(SUB, []):
         name = str(row["key"])
-        quota = quotas.get(name) if isinstance(quotas.get(name), Mapping) else {}
-        total = int(quota.get("total") or 0)
         subs.append({"name": name, **pair(row), "billed": int(row.get("billed") or 0),
-                     "quota": {"used": int(quota.get("upload") or 0)
-                               + int(quota.get("download") or 0),
-                               "total": total, "expire": int(quota.get("expire") or 0)}
-                     if total else None})
+                     "quota": _report_quota(quotas.get(name))})
     subs.sort(key=lambda item: -(item["up"] + item["down"]))
     total = {"up": sum(item["up"] for item in device_rows),
              "down": sum(item["down"] for item in device_rows)}
@@ -356,13 +397,8 @@ def report(cfg: Config, paths: Paths, days: int, *, clock: Callable[[], float] =
         else:
             with closing(Store(paths.db_file, read_only=True)) as reader:
                 rows, saved_labels, saved_quotas = reader.usage_snapshot(since, LABELS_META)
-    try:
-        labels = json.loads(saved_labels or "{}")
-        quotas = json.loads(saved_quotas or "{}")
-    except ValueError:
-        labels, quotas = {}, {}
-    return summary(rows, labels if isinstance(labels, dict) else {},
-                   quotas if isinstance(quotas, dict) else {}, dnsmasq.read_leases(paths),
+    return summary(rows, _report_metadata(saved_labels), _report_metadata(saved_quotas),
+                   dnsmasq.read_leases(paths),
                    days=days, since=since)
 
 

@@ -9,7 +9,7 @@ import links
 import pytest
 from fakenet import FakeKernel
 
-from xgw import cli, config, engine
+from xgw import cli, config, engine, usage
 from xgw.apply.applier import ApplyOutcome
 from xgw.cli import main
 from xgw.paths import Paths, atomic_write_json
@@ -220,6 +220,18 @@ def test_lock_timeout_is_reported(gateway, monkeypatch, capsys):
 
 
 # --- status / servers ----------------------------------------------------------
+
+
+def test_traffic_prints_counters_with_a_damaged_subscription_quota(gateway, capsys):
+    with closing(Store(gateway.paths.db_file)) as writer:
+        writer.add_usage(usage.today(), [(usage.SUB, "main", 3000, 5000, 8000)])
+        writer.set_meta("quota", json.dumps({"main": {"total": 10000, "upload": "broken"}}))
+    before = gateway.paths.db_file.read_bytes()
+    assert gateway.run("traffic") == 0
+    text = capsys.readouterr().out
+    assert "main: ↓ 5 КБ, ↑ 3 КБ" in text
+    assert "по данным подписки" not in text
+    assert gateway.paths.db_file.read_bytes() == before
 
 
 def test_status_without_applied_config(tmp_path, monkeypatch, capsys):

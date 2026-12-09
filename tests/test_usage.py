@@ -213,6 +213,28 @@ def test_report_reads_traffic_and_quota_from_one_snapshot(paths, monkeypatch):
     assert (after["down"], after["quota"]["used"]) == (30, 35)
 
 
+def test_report_reads_labels_and_quotas_independently(paths):
+    day = usage.today(lambda: NOW)
+    labels = json.dumps({PHONE: {"name": "телефон", "ip": "192.168.50.20"}})
+    quotas = json.dumps({"main": {"upload": "8", "download": "4", "total": "100"}})
+    with closing(Store(paths.db_file)) as writer:
+        writer.add_usage(day, [(usage.DEVICE, PHONE, 5, 15, 0), (usage.SUB, "main", 5, 15, 20)])
+        writer.set_meta(usage.LABELS_META, "[" * 10000 + "]" * 10000)
+        writer.set_meta("quota", quotas)
+        no_label = usage.report(Config(), paths, 1, clock=lambda: NOW)
+        assert no_label["devices"][0]["name"] == ""
+        assert no_label["subscriptions"][0]["quota"] == {"used": 12, "total": 100, "expire": 0}
+
+        writer.set_meta(usage.LABELS_META, labels)
+        writer.set_meta("quota", "{")
+        no_quota = usage.report(Config(), paths, 1, clock=lambda: NOW)
+        assert no_quota["devices"][0]["name"] == "телефон"
+        assert no_quota["subscriptions"][0]["quota"] is None
+        assert no_quota["devices_total"] == no_label["devices_total"] == {"up": 5, "down": 15}
+        assert writer.get_meta(usage.LABELS_META) == labels
+        assert writer.get_meta("quota") == "{"
+
+
 def test_meter_keeps_traffic_of_an_outbound_removed_between_writes(paths):
     """Отчёт usage: 26,8 МБ из 30 у подписки. Сервер пересобрали между записями — его outbound и
     счётчик пропали; отсчёт на каждом шаге демона успел взять его трафик."""

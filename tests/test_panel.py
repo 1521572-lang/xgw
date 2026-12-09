@@ -12,7 +12,7 @@ import links
 import pytest
 from fakenet import FakeKernel
 
-from xgw import actions, config, engine, managed, zapret2
+from xgw import actions, config, engine, managed, usage, zapret2
 from xgw.freepool.models import ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
 from xgw.net import dnsmasq
@@ -242,6 +242,36 @@ def test_traffic_reader_keeps_the_http_contract_after_database_failure(rig):
     response, restored = rig.client.request("GET", route)
     assert response.status == 200 and json.loads(restored)["days"] == 7
     assert "error" not in json.loads(restored)
+
+
+def test_traffic_keeps_counters_when_individual_label_and_quota_fields_are_damaged(rig, user):
+    first = "ip:192.168.50.20"
+    second = "ip:192.168.50.21"
+    with actions.open_store(rig.paths) as writer:
+        writer.add_usage(usage.today(), [
+            (usage.DEVICE, first, 3, 5, 0),
+            (usage.DEVICE, second, 2, 4, 0),
+            (usage.SUB, "main", 3, 5, 8),
+            (usage.SUB, "other", 2, 4, 6),
+        ])
+        writer.set_meta(usage.LABELS_META, json.dumps({
+            first: ["broken"], second: {"name": "телефон", "ip": False},
+        }))
+        writer.set_meta("quota", json.dumps({
+            "main": {"total": "broken"},
+            "other": {"upload": 2, "download": 4, "total": 100, "expire": 10**400},
+        }))
+
+    response, text = user.request("GET", "/api/traffic")
+    assert response.status == 200
+    result = json.loads(text)
+    assert result["devices"] == [
+        {"key": first, "name": "", "ip": "192.168.50.20", "up": 3, "down": 5},
+        {"key": second, "name": "телефон", "ip": "192.168.50.21", "up": 2, "down": 4},
+    ]
+    assert result["subscriptions"][0]["quota"] is None
+    assert result["subscriptions"][1]["quota"] == {"used": 6, "total": 100, "expire": 0}
+    assert result["devices_total"] == {"up": 5, "down": 9}
 
 
 def test_configured_panel_revokes_sessions_after_token_replacement_or_removal(tmp_path):
