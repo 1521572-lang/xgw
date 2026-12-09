@@ -234,6 +234,18 @@ def test_traffic_prints_counters_with_a_damaged_subscription_quota(gateway, caps
     assert gateway.paths.db_file.read_bytes() == before
 
 
+def test_traffic_json_reports_invalid_period_and_database_errors(gateway, capsys):
+    assert gateway.run("traffic", "--days", "1000000000000", "--json") == 2
+    bad_period = capsys.readouterr()
+    assert bad_period.out == "" and "выходит за пределы календаря" in bad_period.err
+
+    gateway.paths.db_file.write_bytes(b"damaged sqlite")
+    assert gateway.run("traffic", "--json") == 1
+    bad_database = capsys.readouterr()
+    assert bad_database.out == "" and "учёт трафика не прочитан" in bad_database.err
+    assert gateway.paths.db_file.read_bytes() == b"damaged sqlite"
+
+
 def test_status_without_applied_config(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("XGW_ROOT", str(tmp_path / "root"))
     config = tmp_path / "config.toml"

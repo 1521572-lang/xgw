@@ -386,7 +386,10 @@ def summary(rows: Sequence[Mapping], labels: Mapping[str, object], quotas: Mappi
 def report(cfg: Config, paths: Paths, days: int, *, clock: Callable[[], float] = time.time,
            store: Store | None = None) -> dict:
     """Сводка за последние days дней, включая сегодня (1 — только сегодня)."""
-    since = (datetime.date.fromtimestamp(clock()) - datetime.timedelta(days=days - 1)).isoformat()
+    current_day = datetime.date.fromtimestamp(clock())
+    if not 1 <= days <= current_day.toordinal():
+        raise ValueError("период отчёта о трафике выходит за пределы календаря")
+    since = (current_day - datetime.timedelta(days=days - 1)).isoformat()
     if store is not None:
         rows, saved_labels, saved_quotas = store.usage_snapshot(since, LABELS_META)
     else:

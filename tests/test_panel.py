@@ -1,6 +1,7 @@
 """Панель управления: вход по одноразовому коду, защита запросов и что
 делают её кнопки. Сервер настоящий (127.0.0.1, свободный порт), система подменена."""
 
+import datetime
 import http.client
 import json
 import threading
@@ -12,7 +13,7 @@ import links
 import pytest
 from fakenet import FakeKernel
 
-from xgw import actions, config, engine, managed, usage, zapret2
+from xgw import actions, cli, config, engine, managed, usage, zapret2
 from xgw.freepool.models import ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
 from xgw.net import dnsmasq
@@ -272,6 +273,32 @@ def test_traffic_keeps_counters_when_individual_label_and_quota_fields_are_damag
     assert result["subscriptions"][0]["quota"] is None
     assert result["subscriptions"][1]["quota"] == {"used": 6, "total": 100, "expire": 0}
     assert result["devices_total"] == {"up": 5, "down": 9}
+
+
+def test_traffic_json_cli_matches_the_panel_for_each_period(rig, user, monkeypatch, capsys):
+    monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
+    fixed_time = 1_800_000_000.0
+    today = datetime.date.fromtimestamp(fixed_time)
+    original_report = usage.report
+
+    def report_at_fixed_time(cfg, paths, days):
+        return original_report(cfg, paths, days, clock=lambda: fixed_time)
+
+    monkeypatch.setattr(usage, "report", report_at_fixed_time)
+    with actions.open_store(rig.paths) as writer:
+        for offset, received in [(0, 9000), (6, 1000), (29, 3000)]:
+            day = (today - datetime.timedelta(days=offset)).isoformat()
+            writer.add_usage(day, [(usage.WAN, usage.WAN, 1000, received, 0)])
+    before = rig.paths.db_file.read_bytes()
+
+    for days, received in [(1, 9000), (7, 10000), (30, 13000)]:
+        response, text = user.request("GET", f"/api/traffic?days={days}")
+        assert response.status == 200
+        assert cli.main(["traffic", "--days", str(days), "--json"]) == 0
+        report = json.loads(capsys.readouterr().out)
+        assert report == json.loads(text)
+        assert report["wan"]["down"] == received
+    assert rig.paths.db_file.read_bytes() == before
 
 
 def test_configured_panel_revokes_sessions_after_token_replacement_or_removal(tmp_path):

@@ -297,6 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     traffic_parser.add_argument(
         "--days", type=int, default=1, help="за сколько дней, включая сегодня (1 — сегодня)",
     )
+    traffic_parser.add_argument("--json", action="store_true", help="вывести сводку трафика в JSON")
     tray_parser = subparsers.add_parser(
         "tray", help="значок XGW в трее рабочего стола (запускается при входе в сеанс)",
     )
@@ -1681,7 +1682,12 @@ def _cmd_traffic(args, cfg: config.Config, paths: Paths, logger) -> int:
         found = usage.report(cfg, paths, max(1, args.days))
     except (OSError, sqlite3.Error) as exc:
         return _fail(f"учёт трафика не прочитан: {exc} — нужен sudo")
-    print(usage.text(found))
+    except ValueError as exc:
+        return _fail(str(exc), 2)
+    if args.json:
+        print(json.dumps(found, ensure_ascii=False, indent=2))
+    else:
+        print(usage.text(found))
     return 0
 
 
