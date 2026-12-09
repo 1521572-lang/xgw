@@ -139,27 +139,29 @@ def read_leases(paths: Paths) -> list[dict]:
         text = leases_path(paths).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return []
-    devices: list[dict] = []
+    devices: list[tuple[int, dict]] = []
     for line in text.splitlines():
         fields = line.split()
-        if len(fields) < 4 or not fields[0].isdigit() or lan.normalize_mac(fields[1]) is None:
-            continue  # строка «duid …» и всё, что не аренда IPv4
+        if len(fields) < 4 or not fields[0].isascii() or not fields[0].isdecimal():
+            continue
+        mac = lan.normalize_mac(fields[1])
+        if mac is None:
+            continue
+        try:
+            expires = int(fields[0])
+            address = ipaddress.IPv4Address(fields[2])
+        except ValueError:
+            continue
         devices.append(
-            {
-                "expires": int(fields[0]),
-                "mac": fields[1].lower(),
-                "ip": fields[2],
+            (int(address), {
+                "expires": expires,
+                "mac": mac,
+                "ip": str(address),
                 "name": "" if fields[3] == "*" else fields[3],
-            }
+            })
         )
-    return sorted(devices, key=_ip_order)
-
-
-def _ip_order(device: dict) -> int:
-    try:
-        return int(ipaddress.IPv4Address(device["ip"]))
-    except ValueError:
-        return 0
+    devices.sort(key=lambda row: row[0])
+    return [device for _, device in devices]
 
 
 def _range(cfg: Config, network: ipaddress.IPv4Network) -> tuple[str, str, str] | None:

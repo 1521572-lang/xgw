@@ -447,15 +447,20 @@ def test_leases_are_read_and_sorted_by_address(tmp_path):
     path.parent.mkdir(parents=True)
     path.write_text(
         "1791628983 e2:1a:01:92:72:d5 192.168.50.139 * *\n"
-        "1791628983 02:00:00:00:00:20 192.168.50.20 tv 01:02:00:00:00:00:20\n"
+        "² 02:00:00:00:00:31 192.168.50.31 bad-time *\n"
+        "1791628983 02:00:00:00:00:32 192.168.50.999 bad-ip *\n"
+        "1791628983 02:00:00:00:00:33 2001:db8::33 ipv6 *\n"
+        "0 02-00-00-00-00-2A 192.168.50.20 tv 01:02:00:00:00:00:2a\n"
         "duid 00:01:00:01:2a:3b\n"
         "мусор\n",
         encoding="utf-8",
     )
+    before = path.read_bytes()
     assert dnsmasq.read_leases(paths) == [
-        {"expires": 1791628983, "mac": "02:00:00:00:00:20", "ip": "192.168.50.20", "name": "tv"},
+        {"expires": 0, "mac": "02:00:00:00:00:2a", "ip": "192.168.50.20", "name": "tv"},
         {"expires": 1791628983, "mac": "e2:1a:01:92:72:d5", "ip": "192.168.50.139", "name": ""},
     ]
+    assert path.read_bytes() == before
 
 
 def test_wan_is_the_default_route_interface_unless_configured():

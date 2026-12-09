@@ -605,7 +605,13 @@ def test_devices_and_events_are_listed(rig, user):
 
     leases = dnsmasq.leases_path(rig.paths)
     leases.parent.mkdir(parents=True, exist_ok=True)
-    leases.write_text("1791600000 aa:bb:cc:00:11:22 192.168.50.101 phone *\n", encoding="utf-8")
+    leases.write_text(
+        "² aa:bb:cc:00:11:21 192.168.50.100 bad-time *\n"
+        "1791600000 aa:bb:cc:00:11:22 192.168.50.101 phone *\n"
+        "1791600000 aa:bb:cc:00:11:23 192.168.50.999 bad-ip *\n",
+        encoding="utf-8",
+    )
+    before = leases.read_bytes()
     with actions.open_store(rig.paths) as store:
         store.add_event("apply", f"подписка {SUB_URL} применена")
     state = user.state()
@@ -614,6 +620,29 @@ def test_devices_and_events_are_listed(rig, user):
                                  "managed": False, "route": "", "kernel": False,
                                  "route_down": False}]
     assert state["events"][0]["kind"] == "apply" and "S3CR3T" not in state["events"][0]["detail"]
+    assert leases.read_bytes() == before
+
+
+def test_state_uses_one_device_config_during_reload(rig, user, monkeypatch):
+    rig.lease()
+    rig.panel.cfg.managed.routes["192.168.50.101"] = "aaaa1111"
+    reloaded, _ = config.load(rig.config_path)
+    reloaded.network.lan_if = ""
+    read_core = rig.panel._core
+
+    def core_then_reload(now):
+        snapshot = read_core(now)
+        rig.panel.configure(reloaded, rig.daemon)
+        return snapshot
+
+    monkeypatch.setattr(rig.panel, "_core", core_then_reload)
+    before = user.state()
+    assert before["lan"]["interface"] == "lan0"
+    (device,) = before["devices"]
+    assert device["route"] == "aaaa1111"
+
+    after = user.state()
+    assert after["lan"]["interface"] == "" and after["devices"] == []
 
 
 def test_state_keeps_database_events_when_snapshot_events_are_damaged(rig, user):

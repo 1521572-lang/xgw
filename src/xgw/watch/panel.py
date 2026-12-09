@@ -629,7 +629,7 @@ class Panel:
         snapshot, xray_ok, members, spares = self._core(now)
         mark("core")
         xray = snapshot.get("xray") or {}
-        capture = self._capture()
+        capture = self.capture_factory(cfg, self.paths, logger=self.log)
         info = capture.describe(check=False)
         mark("capture")
         written = snapshot.get("capture") or {}
@@ -694,7 +694,7 @@ class Panel:
         ]
         mark("catalog")
 
-        devices = self._devices(info)
+        devices = self._devices(cfg, info)
         gateway = lan.gateway(cfg)
         events, netcheck_card = self._netcheck_snapshot()
         mark("devices_events")
@@ -992,16 +992,16 @@ class Panel:
         self._event(f"возврат прежнего {title} {previous} запущен из панели")
         return actions.Outcome(0, f"Возвращаю {title} {previous}…")
 
-    def _devices(self, info: dict) -> list[dict]:
+    def _devices(self, cfg: Config, info: dict) -> list[dict]:
         """Устройства сети: аренды dnsmasq плюс пущенные мимо VPN в панели, которых
         сейчас нет в сети (аренда истекла). managed — переключатель работает;
         иначе устройство задано в config.toml, и панель его не меняет."""
         if not info["lan_if"]:
             return []
         bypass = set(info["bypass"])
-        mine = set(self.cfg.managed.devices)
-        routes = self.cfg.managed.routes  # свой сервер устройства (Ф4): адрес → отпечаток
-        kernel = set(self.cfg.managed.kernel_devices)  # российские адреса мимо Xray (Ф6)
+        mine = set(cfg.managed.devices)
+        routes = cfg.managed.routes  # свой сервер устройства (Ф4): адрес → отпечаток
+        kernel = set(cfg.managed.kernel_devices)  # российские адреса мимо Xray (Ф6)
         down = engine.devices_down(self.paths)  # свой сервер не отвечает — идёт основной
         devices = [
             {**device, "bypass": device.get("ip") in bypass, "managed": device["mac"] in mine,
@@ -1010,7 +1010,7 @@ class Panel:
             for device in dnsmasq.read_leases(self.paths)
         ]
         online = {device["mac"] for device in devices}
-        leases, _warnings = lan.parse_leases(self.cfg)
+        leases, _warnings = lan.parse_leases(cfg)
         for lease in leases:
             if (lease.mac in mine or lease.ip in routes or lease.ip in kernel) and (
                     lease.mac not in online):
