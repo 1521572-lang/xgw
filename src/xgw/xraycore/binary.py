@@ -20,7 +20,7 @@ import sys
 import tempfile
 import zipfile
 import zlib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -184,25 +184,37 @@ def get_release(
         raise BinaryError(f"GitHub API вернул HTTP {result.status}")
     try:
         data = json.loads(result.body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise BinaryError("GitHub API вернул не JSON") from exc
     if not isinstance(data, dict):
         raise BinaryError("GitHub API вернул неожиданный ответ")
     return release_from_api(data)
 
 
-def release_from_api(data: dict) -> Release:
-    """Release из одного выпуска в ответе API GitHub (и /tags/…, и списка /releases)."""
-    tag = str(data.get("tag_name") or "")
-    assets = {}
-    digests = {}
-    for asset in data.get("assets") or []:
+def release_assets(data: dict) -> Iterator[tuple[str, str, str]]:
+    """Вернуть имя, адрес и digest для файлов из ответа GitHub."""
+    assets = data.get("assets")
+    if not isinstance(assets, list):
+        return
+    for asset in assets:
         if not isinstance(asset, dict):
             continue
-        name = str(asset.get("name"))
-        assets[name] = str(asset.get("browser_download_url"))
-        digests[name] = str(asset.get("digest") or "")
-    if not tag or not assets:
+        name, url, digest = asset.get("name"), asset.get("browser_download_url"), asset.get("digest")
+        if not isinstance(name, str) or not name.strip() or not isinstance(url, str) or not url.strip():
+            continue
+        if digest is not None and not isinstance(digest, str):
+            continue
+        yield name, url, digest or ""
+
+
+def release_from_api(data: dict) -> Release:
+    """Release из одного выпуска в ответе API GitHub (и /tags/…, и списка /releases)."""
+    tag = data.get("tag_name")
+    assets, digests = {}, {}
+    for name, url, digest in release_assets(data):
+        assets[name] = url
+        digests[name] = digest
+    if not isinstance(tag, str) or not tag.strip() or not assets:
         raise BinaryError("в релизе нет тега или файлов")
     return Release(tag=tag, assets=assets, digests=digests)
 

@@ -98,6 +98,9 @@ def test_the_pinned_singbox_hash_belongs_to_its_own_version_only():
     name = sbbinary.asset_name("v1.14.4", *LINUX64)
     newer = sbbinary.Release("v1.14.4", {name: ("https://s/a", "b" * 64)})
     assert sbbinary.expected_sha256(newer, name, *LINUX64) == "b" * 64
+    reviewed = sbbinary.release_from_api(_singbox_release(f"v{config.SINGBOX_VERSION}", digest=False))
+    name = sbbinary.asset_name(reviewed.tag, *LINUX64)
+    assert sbbinary.expected_sha256(reviewed, name, *LINUX64) == sbbinary.PINNED_SHA256[LINUX64]
     for version in (config.SINGBOX_VERSION, "1.14.3"):
         name = sbbinary.asset_name(f"v{version}", *LINUX64)
         pinned = sbbinary.Release(f"v{version}", {name: ("https://s/a", "b" * 64)})
@@ -159,6 +162,58 @@ def test_check_finds_a_new_release_and_tells_about_it_once(tmp_path, github):
     assert json.loads(paths.cores_check_file.read_text(encoding="utf-8"))["xray"]["latest"]
     _record, again = cores.check(config.Config(), paths, installed, platform=LINUX64)
     assert again == []  # о той же версии второй раз не сообщается
+
+
+def test_core_check_ignores_damaged_assets_and_keeps_valid_releases(tmp_path, github):
+    paths = _paths(tmp_path)
+    no_url = _xray_release("v26.11.3")
+    no_url["assets"][0]["browser_download_url"] = None
+    good_xray = _xray_release("v26.11.2")
+    good_xray["assets"].append({"name": ["other"], "browser_download_url": "https://example.invalid"})
+    github.xray = [
+        {"tag_name": "v26.11.4", "assets": 12}, no_url, good_xray, _xray_release("v26.10.21"),
+    ]
+    bad_sha = _singbox_release("v1.14.6")
+    bad_sha["assets"][0]["digest"] = "sha256:0123"
+    github.singbox = [bad_sha, _singbox_release("v1.14.4"), _singbox_release("v1.14.3")]
+
+    record, events = cores.check(config.Config(), paths, {"xray": (26, 10, 21), "sing-box": (1, 14, 3)},
+                                platform=LINUX64)
+    assert record["error"] == "" and len(events) == 2
+    assert record["xray"]["latest"]["version"] == "26.11.2"
+    assert record["sing-box"]["latest"]["version"] == "1.14.4"
+    assert cores.load_check(paths) == record
+
+
+@pytest.mark.parametrize("driver", [cores.binary, sbbinary])
+def test_release_by_tag_reports_unusable_file_metadata(driver, monkeypatch):
+    def fake_fetch(_url, **_kwargs):
+        return FetchResult(200, {}, b'{"tag_name":"v1.2.3","assets":7}')
+
+    monkeypatch.setattr(cores.fetch, "fetch_url", fake_fetch)
+    with pytest.raises(BinaryError, match="нет тега или файлов"):
+        driver.get_release("1.2.3")
+
+
+def test_release_list_decoder_failure_leaves_other_core_checkable(tmp_path, github, monkeypatch):
+    paths = _paths(tmp_path)
+    github.singbox.insert(0, _singbox_release("v1.14.4"))
+    damaged = json.dumps(github.xray)
+    decode = cores.json.loads
+
+    def decode_fixture(text, *args, **kwargs):
+        if text == damaged:
+            raise RecursionError("decoder fixture")
+        return decode(text, *args, **kwargs)
+
+    with monkeypatch.context() as during:
+        during.setattr(cores.json, "loads", decode_fixture)
+        record, events = cores.check(config.Config(), paths, {"xray": (26, 10, 21), "sing-box": (1, 14, 3)},
+                                    platform=LINUX64)
+    assert record["xray"]["latest"] is None and "не JSON" in record["xray"]["error"]
+    assert record["sing-box"]["latest"]["version"] == "1.14.4"
+    assert len(events) == 1 and "sing-box 1.14.4" in events[0][0]
+    assert cores.load_check(paths) == record
 
 
 def test_withdrawn_installed_version_is_a_warning_with_a_notification(tmp_path, github):

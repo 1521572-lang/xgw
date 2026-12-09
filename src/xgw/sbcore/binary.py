@@ -21,7 +21,7 @@ from pathlib import Path
 
 from .. import fetch
 from ..config import SINGBOX_VERSION as PINNED_VERSION
-from ..xraycore.binary import BinaryError, platform_pair, require_release_version
+from ..xraycore.binary import BinaryError, platform_pair, release_assets, require_release_version
 
 RELEASES_API = "https://api.github.com/repos/SagerNet/sing-box/releases"
 PINNED_SHA256 = {
@@ -79,7 +79,7 @@ def get_release(
         raise BinaryError(f"GitHub API вернул HTTP {result.status}")
     try:
         data = json.loads(result.body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise BinaryError("GitHub API вернул не JSON") from exc
     if not isinstance(data, dict):
         raise BinaryError("GitHub API вернул неожиданный ответ")
@@ -88,15 +88,13 @@ def get_release(
 
 def release_from_api(data: dict) -> Release:
     """Release из одного выпуска в ответе API GitHub (и /tags/…, и списка /releases)."""
-    tag = str(data.get("tag_name") or "")
+    tag = data.get("tag_name")
     assets: dict[str, tuple[str, str]] = {}
-    for asset in data.get("assets") or []:
-        if not isinstance(asset, dict):
+    for name, url, digest in release_assets(data):
+        if digest and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest) is None:
             continue
-        digest = str(asset.get("digest") or "")
-        sha = digest.partition(":")[2].lower() if digest.startswith("sha256:") else ""
-        assets[str(asset.get("name"))] = (str(asset.get("browser_download_url")), sha)
-    if not tag or not assets:
+        assets[name] = (url, digest.partition(":")[2].lower())
+    if not isinstance(tag, str) or not tag.strip() or not assets:
         raise BinaryError("в релизе нет тега или файлов")
     return Release(tag=tag, assets=assets)
 

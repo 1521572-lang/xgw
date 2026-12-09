@@ -356,7 +356,7 @@ def fetch_releases(core: str, route: dict, *, timeout: float = 20.0) -> list[dic
         raise BinaryError(f"GitHub API вернул HTTP {result.status}")
     try:
         data = json.loads(result.body.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise BinaryError("GitHub API вернул не JSON") from exc
     if not isinstance(data, list):
         raise BinaryError("GitHub API вернул неожиданный ответ")
@@ -412,7 +412,7 @@ def pick_offer(
         prerelease = bool(item.get("prerelease"))
         if item.get("draft") or (core == "sing-box" and prerelease):
             continue
-        version = parse(str(item.get("tag_name") or ""))
+        version = parse(item.get("tag_name"))
         if version is None or (core == "xray" and version < binary.MIN_VERSION):
             continue
         if installed is not None and version <= installed:
@@ -500,7 +500,7 @@ def _check_releases(
         offer = pick_offer(core, releases, current, platform)
         entry["latest"] = asdict(offer) if offer else None
         text = version_text(current)
-        listed = any(parse(str(item.get("tag_name") or "")) == current for item in releases)
+        listed = any(parse(item.get("tag_name")) == current for item in releases)
         if not listed:
             # В последних выпусках установленной версии нет: старая — или убрана с GitHub,
             # как 26.10.10 (корневые сертификаты со взломанными ключами, п. 226).
