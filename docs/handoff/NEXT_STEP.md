@@ -1,9 +1,11 @@
 Warning: truncated output (original token count: 88722)
 Total output lines: 947
 
-# Следующий шаг · P2 · перехват и маршруты устройств на LAN-странице
+# Следующий шаг · P2 · модуль снимка демона
 
-Проверить данные перехвата и маршруты устройств на LAN-странице на `7f12779c`. Сверить сохранение статуса при повреждении полей и метки для подтверждённого, неизвестного и заблокированного маршрута. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/db3469dc7c8873083354cd57340d78c176485b6d/docs/handoff/P2-STATUS-CAPTURE-DETAILS-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+Проверить выделение модуля снимка демона на `4a711df2`. Сверить прежние входы чтения и записи, восстановление такта watchdog и запуск CLI из распакованного архива. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/bfcad31484621972af9019a5257a7d884a9830c4/docs/handoff/P2-STATUS-SNAPSHOT-MODULE-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+
+Перехват и маршруты LAN приняты на `7f12779c`. В зачётном прогоне с dnsmasq прошли 528 тестов без пропусков. Подтверждены отдельное чтение неповреждённых данных и метки маршрутов на LAN-странице. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d6ed8a7012df330c601ad4b857b8570f1c292b8a/docs/reports/2026-12-09T0225Z_p2-status-capture-details.md)
 
 Выбор сервера в снимке принят на `93b8ed03`. Все 412 тестов прошли с первого прогона без пропусков. Подтверждены отдельное чтение сводок, текущее закрепление из базы и показ автовыбора на LAN-странице. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0d9a2a22c46c22953f1ca7af3f1780960bcebea8/docs/reports/2026-12-09T0122Z_p2-status-route-summaries.md)
 
