@@ -148,9 +148,14 @@ def main(argv: list[str] | None = None) -> int:
     diag.add_argument(
         "--no-net", action="store_true", help="без запросов наружу (probe.url, bootstrap DNS)"
     )
-    diag.add_argument(
+    netcheck_mode = diag.add_mutually_exclusive_group()
+    netcheck_mode.add_argument(
         "--netcheck", action="store_true",
         help="и проверка сети: размер пакетов до сервера, UDP, утечки DNS и IPv6",
+    )
+    netcheck_mode.add_argument(
+        "--saved-netcheck", action="store_true",
+        help="показать сохранённую панелью проверку без новых сетевых запросов",
     )
     subparsers.add_parser(
         "update-xray", parents=[common],
@@ -349,6 +354,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.json or args.since is not None or args.invocation_id is not None:
             return _fail("--json, --since и --invocation-id используются с --shutdown", 2)
     paths = Paths.from_env()
+    if args.command == "diag" and args.saved_netcheck:
+        return _cmd_saved_netcheck(paths, args.json)
     if args.command == "pool" and args.pool_action == "rollback-check":
         return _cmd_pool_rollback_check(Path(args.config or paths.config_file), args.json)
     if args.command == "pool" and args.pool_action == "stats":
@@ -1128,6 +1135,29 @@ def _run_diag(
         config_error=args.config_error, config_warnings=args.config_warnings,
         preinstall=preinstall,
     ).run()
+
+
+def _cmd_saved_netcheck(paths: Paths, json_output: bool) -> int:
+    from . import diag, masking, netcheck
+
+    try:
+        saved = masking.mask_obj(netcheck.read_saved(paths))
+    except (OSError, sqlite3.Error):
+        return _fail("не удалось прочитать сохранённую проверку сети")
+    assert isinstance(saved, dict)
+    if json_output:
+        print(json.dumps(saved, ensure_ascii=False, indent=2))
+    elif not saved:
+        print("Сохранённой проверки сети нет.")
+    else:
+        print("Сохранённая проверка сети")
+        if at := saved.get("at"):
+            print("Проверено " + time.strftime("%d.%m.%Y %H:%M", time.localtime(at)))
+        if "took" in saved:
+            print(f"Длительность {saved['took']:g} с")
+        if checks := saved.get("checks"):
+            print(diag.render([diag.Check(**check) for check in checks]))
+    return 0
 
 
 def _cmd_diag(args, cfg: config.Config, paths: Paths, logger) -> int:

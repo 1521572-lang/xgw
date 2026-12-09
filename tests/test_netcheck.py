@@ -485,6 +485,55 @@ def test_panel_keeps_valid_saved_checks_when_netcheck_data_is_damaged(rig):
             assert writer.get_meta(netcheck.META) == raw
 
 
+def test_diag_reads_the_same_saved_checks_as_the_panel(rig, monkeypatch, capsys):
+    monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
+
+    def forbidden(*_args, **_kwargs):
+        pytest.fail("чтение сохранённого результата запустило диагностику")
+
+    monkeypatch.setattr(cli, "_run_diag", forbidden)
+    monkeypatch.setattr(netcheck.Netcheck, "run", forbidden)
+    saved = netcheck.dumps([Check("DNS", FAIL, "проверка https://probe.example/private")],
+                           100.0, 1.0)
+    with closing(Store(rig.paths.db_file)) as writer:
+        writer.set_meta(netcheck.META, saved)
+    rig.client.login()
+    card = rig.client.state()["netcheck"]
+    card.pop("running")
+    before = rig.paths.db_file.read_bytes()
+
+    assert cli.main(["diag", "--saved-netcheck", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result == card
+    assert result["checks"][0]["text"] == "проверка https://probe.example/…"
+    assert cli.main(["diag", "--saved-netcheck"]) == 0
+    text = capsys.readouterr().out
+    assert "Сохранённая проверка сети" in text and "FAIL  DNS" in text
+    assert "Длительность 1 с" in text and "/private" not in text
+    assert rig.paths.db_file.read_bytes() == before
+
+
+def test_diag_handles_missing_legacy_and_unreadable_saved_checks(root, capsys):  # noqa: F811
+    command = ["diag", "--saved-netcheck", "--json"]
+    assert cli.main(command) == 0
+    assert json.loads(capsys.readouterr().out) == {}
+    assert not root.db_file.exists()
+
+    root.ensure()
+    with closing(sqlite3.connect(root.db_file)) as connection, connection:
+        connection.execute("CREATE TABLE legacy (id INTEGER)")
+    before = root.db_file.read_bytes()
+    assert cli.main(command) == 0
+    assert json.loads(capsys.readouterr().out) == {}
+    assert root.db_file.read_bytes() == before
+
+    root.db_file.write_bytes(b"damaged database")
+    assert cli.main(command) == 1
+    output = capsys.readouterr()
+    assert output.out == "" and "не удалось прочитать сохранённую проверку сети" in output.err
+    assert root.db_file.read_bytes() == b"damaged database"
+
+
 def test_diag_netcheck_adds_the_network_group(root, monkeypatch, capsys):  # noqa: F811
     taken: dict = {}
 

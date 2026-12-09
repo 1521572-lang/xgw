@@ -486,3 +486,16 @@ def loads(text: str | None) -> dict:
             checks.append(check)
         saved["checks"] = checks
     return saved
+
+
+def read_saved(paths: Paths) -> dict:
+    """Read the panel's saved result without creating or migrating the database."""
+    try:
+        paths.db_file.stat()
+    except FileNotFoundError:
+        return {}
+    with contextlib.closing(Store(paths.db_file, read_only=True)) as store, store.read_transaction():
+        legacy = store.legacy_tables()
+        if legacy is not None and "meta" not in legacy:
+            return {}
+        return loads(store.get_meta(META))
