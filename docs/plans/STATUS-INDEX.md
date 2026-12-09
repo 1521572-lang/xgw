@@ -9,7 +9,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить отчёт о трафике на `a1a06375`. Сверить счётчики при повреждённых подписях и квотах в CLI и панели. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/458e6f1d84df84f4bbfe866a703b8b212b860455/docs/handoff/P2-TRAFFIC-REPORT-METADATA-THINKCENTRE-2026-12-09.md)
+Проверить быстрый возврат к прежнему периоду трафика на `f698d17b`. Сверить отбрасывание первого ответа и новый запрос для последнего выбора в Web и Qt. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/39186e98d821a1b6ad2a20555a03dd27d82edaeb/docs/handoff/P2-TRAFFIC-PERIOD-REQUESTS-THINKCENTRE-2026-12-09.md)
+
+Отчёт о трафике при повреждённых подписях и квотах принят на `a1a06375`. Все 268 проверок прошли без пропусков. Подтверждены сохранность счётчиков, независимость подписей и квот и чтение из одной транзакции. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ae691fafdc7f31508eb208f6fb986862cec08fa8/docs/reports/2026-12-09T0949Z_p2-traffic-report-metadata.md)
 
 Сохранённая диагностика в CLI принята на `be0b15ce`. В итоговом прогоне прошли все 335 проверок. Подтверждены совпадение с панелью, чтение старой базы и отсутствие записи в базу. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/04732f8484dd93920bec46bcec0023f9c8c03861/docs/reports/2026-12-09T0906Z_p2-netcheck-saved-cli.md)
 
