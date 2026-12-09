@@ -1989,6 +1989,59 @@ def _second(daemon: Harness, change) -> Harness:
     return second
 
 
+@pytest.mark.parametrize("reload", ["settings", "sources", "standalone"])
+def test_started_manual_scan_survives_reload(daemon, monkeypatch, reload):
+    from xgw.daemon import SCAN_BUDGET
+
+    _started(daemon)
+    daemon.tick()
+    original_scan = daemon._scan
+
+    def slow_scan(info, password, url=None):
+        daemon.t += SCAN_BUDGET + 1
+        return original_scan(info, password, url)
+
+    daemon.request_scan()
+    with monkeypatch.context() as during:
+        during.setattr(daemon, "_scan", slow_scan)
+        daemon.tick()
+    remaining_queue = list(daemon.scan_queue)
+    remaining_spares = set(daemon.tags("spare")) - set(daemon.scanned)
+    assert remaining_queue and remaining_spares and len(daemon.scanned) == 1
+    assert daemon.scan_pending and not daemon._requests.pending("scan")
+
+    def change(cfg):
+        if reload == "sources":
+            cfg.manual.links.append(links.SS_PLAIN)
+        elif reload == "standalone":
+            cfg.zapret2.mode = "standalone"
+        else:
+            cfg.notify.min_interval_min += 1
+
+    successor = _second(daemon, change)
+    try:
+        assert successor.scan_pending
+        if reload != "settings":
+            assert not successor.scan_queue and successor._requests.pending("scan")
+            if reload == "standalone":
+                assert "возврата VPN" in successor.scan_wait
+            return
+
+        assert list(successor.scan_queue) == remaining_queue
+        assert not successor._requests.pending("scan")
+        assert successor.next_scan == daemon.next_scan
+        successor.set_alive()
+        for _ in range(4):
+            successor.tick()
+            if not successor.scan_pending:
+                break
+        checked = [tag for tag in successor.scanned if tag in daemon.tags("spare")]
+        assert sorted(checked) == sorted(remaining_spares) and not successor.scan_pending
+        assert list(daemon.scan_queue) == remaining_queue
+    finally:
+        successor.store.close()
+
+
 def test_manual_requests_are_kept_when_the_panel_still_calls_the_previous_daemon(daemon):
     daemon.request_scan()
     successor = _second(daemon, lambda cfg: None)

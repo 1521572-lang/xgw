@@ -1490,6 +1490,16 @@ class Daemon:
             self.next_refresh = previous.next_refresh
         elif previous._fetch is not None:
             previous._fetch.cancel.dropped.set()
+        if previous._manual_scan and previous.scan_queue:
+            if same and self.cfg.zapret2.mode != "standalone":
+                # Продолжаем ручной круг со следующей пробы, сохраняя порядок и сроки.
+                self.scan_queue = deque(previous.scan_queue)
+                self._scan_urgent = previous._scan_urgent.intersection(self.scan_queue)
+                self._manual_scan = True
+                self.next_scan, self.next_rescan = previous.next_scan, previous.next_rescan
+            else:
+                # Состав или режим меняется: ручная проверка ждёт актуального VPN-пути.
+                self._request("scan")
         if previous.inventory is None or not same:
             return
         self.inventory = previous.inventory
