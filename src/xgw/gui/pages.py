@@ -1042,5 +1042,15 @@ class SubscriptionsPage(QWidget):
         client.act("subscription/remove", {"name": sub.name}, key="subscription/remove")
 
     def _remove_link(self, identifier: str, text: str) -> None:
-        if self.confirm("Убрать ссылку сервера?", text, "Убрать"):
-            self.main.client.act("link/remove", {"id": identifier}, key="link/remove")
+        client = self.main.client
+        generation = client.session_generation
+        if not self.confirm("Убрать ссылку сервера?", text, "Убрать"):
+            return
+        if generation != client.session_generation:
+            return
+        if not any(key == identifier and managed for key, _label, managed in listing.links(self.state)):
+            self.main.statusBar().showMessage(
+                "Список ссылок изменился. Откройте подтверждение снова.", 8000,
+            )
+            return
+        client.act("link/remove", {"id": identifier}, key="link/remove")

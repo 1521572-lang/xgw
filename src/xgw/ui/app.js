@@ -1266,7 +1266,14 @@
       return el("li", {},
         el("div", { class: "row-main" }, title, el("div", { class: "row-sub", text: "отдельная ссылка сервера" })),
         link.managed ? iconButton("remove", "Убрать ссылку сервера", () => confirmRemove(
-          "Убрать ссылку сервера?", link.label, () => act("link/remove", { id: link.id }))) : null);
+          "Убрать ссылку сервера?", link.label, () => {
+            if (gone) return;
+            if (state.links.some(item => item.id === link.id && item.managed)) {
+              act("link/remove", { id: link.id });
+            } else {
+              toast("Список ссылок изменился. Откройте подтверждение снова.", [], true);
+            }
+          })) : null);
     }));
   }
 

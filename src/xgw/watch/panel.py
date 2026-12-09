@@ -1933,10 +1933,15 @@ class Panel:
             return actions.Outcome(0, f"Подписка «{sub}» изменена — получаю серверы…")
         if name == "link/remove":
             identifier = body.get("id")
-            if not isinstance(identifier, str) or not managed.remove_link(store_path, identifier):
+            if not isinstance(identifier, str) or not identifier:
+                return actions.Outcome(2, "ожидается идентификатор ссылки сервера")
+            if any(managed.link_id(link) == identifier and link not in cfg.managed.links
+                   for link in cfg.manual.links):
                 return actions.Outcome(
                     2, "эту ссылку панель убрать не может: она вписана в config.toml"
                 )
+            if not managed.remove_link(store_path, identifier):
+                return actions.Outcome(2, "этой ссылки больше нет в списке")
             self._event("ссылка сервера убрана из панели")
             self._wake()
             return actions.Outcome(0, "Ссылка сервера убрана")

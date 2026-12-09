@@ -87,7 +87,7 @@ function page(storage = new Map(), clipboard) {
     fetch: (url, options) => new Promise((resolve, reject) => {
       const queuedAction = url === "/api/refresh" || url === "/api/scan";
       const directAction = ["/api/cores/rollback", "/api/add", "/api/subscription/edit",
-        "/api/subscription/remove"].includes(url);
+        "/api/subscription/remove", "/api/link/remove"].includes(url);
       assert.equal(options.method ?? "GET", queuedAction || directAction ? "POST" : "GET");
       assert.equal(options.credentials, "same-origin");
       if (url !== "/api/state" && !directAction) assert.ok(options.signal);
@@ -108,6 +108,7 @@ function page(storage = new Map(), clipboard) {
     globalThis.showCores = snapshot => { state = snapshot; renderCores(snapshot); };
     globalThis.openSubscriptionEdit = editSubscription;
     globalThis.showSubscriptions = snapshot => { state = snapshot; renderSubs(snapshot); };
+    globalThis.showLinks = snapshot => { state = snapshot; renderLinks(snapshot); };
     globalThis.poolReport = () => poolList;
     globalThis.currentState = () => state;
   `), context);
@@ -116,7 +117,7 @@ function page(storage = new Map(), clipboard) {
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
     showCores: context.showCores, openSubscriptionEdit: context.openSubscriptionEdit,
-    showSubscriptions: context.showSubscriptions,
+    showSubscriptions: context.showSubscriptions, showLinks: context.showLinks,
     select: days => element(days).events.click(),
     emit: event => windowEvents.get(event)(),
     hide() {
@@ -273,6 +274,34 @@ test("removing the last subscription requires confirming the updated warning", a
   confirm();
   assert.equal(browser.requests[0].url, "/api/subscription/remove");
   assert.deepEqual(JSON.parse(browser.requests[0].options.body), {name: "fixture"});
+  browser.requests[0].respond(200, {ok: true, text: "Готово"});
+  await settle();
+  browser.requests[1].respond(200, {});
+  await settle();
+  assert.equal(browser.requests.length, 2);
+});
+
+test("the web panel rechecks a removable server link when its dialog closes", async () => {
+  const browser = page();
+  const dialog = browser.element("confirm-dialog");
+  const link = {id: "0123456789ab", label: "Fixture", managed: true};
+  const open = () => browser.element("links").children[0].children[1].events.click();
+  const confirm = () => {
+    dialog.returnValue = "yes";
+    dialog.events.close();
+  };
+  browser.showLinks({links: [link]});
+  open();
+  browser.showLinks({links: [{...link, managed: false}]});
+  confirm();
+  assert.equal(browser.requests.length, 0);
+  assert.match(browser.element("toasts").text(), /Список ссылок изменился/);
+
+  browser.showLinks({links: [link]});
+  open();
+  confirm();
+  assert.equal(browser.requests[0].url, "/api/link/remove");
+  assert.deepEqual(JSON.parse(browser.requests[0].options.body), {id: link.id});
   browser.requests[0].respond(200, {ok: true, text: "Готово"});
   await settle();
   browser.requests[1].respond(200, {});

@@ -1297,3 +1297,59 @@ def test_subscription_removal_confirms_the_latest_warning_in_the_same_session(
         assert sent == [("subscription/remove", {"name": "fixture"})]
     finally:
         win.close()
+
+
+def test_subscription_page_rechecks_server_link_and_session_before_removal(
+    qapp, demo, tmp_path, monkeypatch,
+):
+    original_state = demo.state
+    link = {"id": "0123456789ab", "label": "Fixture", "managed": True}
+    sent = []
+
+    def state():
+        return original_state() | {"links": [link]}
+
+    def act(name, body):
+        sent.append((name, body))
+        return panel_demo.actions.Outcome(0, "Готово")
+
+    monkeypatch.setattr(demo, "state", state)
+    monkeypatch.setattr(demo, "_act", act)
+    client = _client(demo.port)
+    win = _window(client, tmp_path)
+    done = []
+    client.actionFinished.connect(lambda *args: done.append(args))
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        win.nav.setCurrentRow(2)
+        page = win.subscriptions
+        remove = page.link_rows[0][3]
+
+        def drop_link(*_args):
+            win.on_state(state() | {"links": []})
+            return True
+
+        page.confirm = drop_link
+        remove.click()
+        assert not client.actions.busy("link/remove") and not sent
+        assert "Список ссылок изменился" in win.statusBar().currentMessage()
+        win.on_state(state())
+
+        def renew_session(*_args):
+            client.set_session(model.Session(demo.port, COOKIE))
+            wait(qapp, lambda: client.state is not None)
+            return True
+
+        page.confirm = renew_session
+        remove.click()
+        assert not client.actions.busy("link/remove") and not sent
+
+        page.confirm = lambda *_args: True
+        remove.click()
+        wait(qapp, lambda: done)
+        assert done[0][:2] == ("link/remove", True)
+        assert sent == [("link/remove", {"id": link["id"]})]
+    finally:
+        win.close()

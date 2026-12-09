@@ -1107,7 +1107,15 @@ def test_server_links_are_added_and_removed(rig, user):
     assert not user.act("add", {"text": links.TROJAN})["ok"]  # уже есть в config.toml
     ours, theirs = state["links"][1]["id"], state["links"][0]["id"]
     assert user.act("link/remove", {"id": ours})["ok"] and len(rig.saved()["links"]) == 1
-    assert not user.act("link/remove", {"id": theirs})["ok"]
+    settings = rig.store_path.read_bytes()
+    config_before = rig.config_path.read_bytes()
+    absent = user.act("link/remove", {"id": ours})
+    assert not absent["ok"] and "больше нет" in absent["text"]
+    configured = user.act("link/remove", {"id": theirs})
+    assert not configured["ok"] and "config.toml" in configured["text"]
+    invalid = user.act("link/remove", {"id": False})
+    assert not invalid["ok"] and "идентификатор" in invalid["text"]
+    assert rig.store_path.read_bytes() == settings and rig.config_path.read_bytes() == config_before
 
 
 # --- список серверов -----------------------------------------------------------------
