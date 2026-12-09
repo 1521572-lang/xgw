@@ -1136,6 +1136,50 @@ def test_run_request_takes_the_job_from_the_request_file(gw):
     assert not cores.job_active(gw.paths, time.time())  # неверное задание не держит очередь
 
 
+@pytest.mark.parametrize(("payload", "error"), [
+    (b"\xff", "не удалось прочитать задание"),
+    (b"{", "не удалось прочитать задание"),
+    (b"[]", "не удалось прочитать задание"),
+    (b'{"core": {}, "action": "rollback"}', "ожидается ядро"),
+    (b'{"core": "xray", "action": "update"}', "версия ядра в задании"),
+    (b'{"core": "xray", "action": "rollback", "version": false}', "версия ядра в задании"),
+    (b'{"core": "xray", "action": "update", "version": "broken"}', "версия ядра в задании"),
+    (b'{"core": "xray", "action": "update", "version": "26.10.30", "reason": []}',
+     "причина запуска в задании"),
+])
+def test_core_service_discards_invalid_requests_without_replacing_the_last_result(gw, payload, error):
+    paths = gw.paths
+    cores.save_state(paths, {"job": {"state": "ok", "text": "Прежний итог"}})
+    before = paths.cores_state_file.read_bytes()
+    paths.cores_request_file.write_bytes(payload)
+    assert cores.run_request(config.Config(), paths, job=gw.job()) == 2
+    assert error in gw.out[-1] and not paths.cores_request_file.exists()
+    assert paths.cores_state_file.read_bytes() == before
+    assert gw.xray.installed() == "26.10.21" and gw.xray.restarts == 0
+
+
+def test_core_service_can_take_a_new_request_after_decoder_failure(gw, monkeypatch):
+    paths = gw.paths
+    broken = '{"decoder": "fixture"}'
+    paths.cores_request_file.write_text(broken, encoding="utf-8")
+    decode = cores.json.loads
+
+    def fail_on_request(text, *args, **kwargs):
+        if text == broken:
+            raise RecursionError("decoder fixture")
+        return decode(text, *args, **kwargs)
+
+    with monkeypatch.context() as during:
+        during.setattr(cores.json, "loads", fail_on_request)
+        assert cores.run_request(config.Config(), paths, job=gw.job()) == 2
+    assert "не удалось прочитать" in gw.out[-1]
+    assert not cores.job_active(paths, time.time())
+    assert cores.start(paths, "xray", "update", version="26.10.30",
+                       runner=lambda *_args, **_kwargs: "") == ""
+    assert cores.run_request(config.Config(), paths, job=gw.job()) == 0
+    assert gw.state()["job"]["state"] == "ok" and gw.xray.installed() == "26.10.30"
+
+
 def test_direct_core_job_preserves_the_request_accepted_by_the_panel(gw):
     assert cores.start(gw.paths, "xray", "update", version="26.10.30",
                        runner=lambda *_args, **_kwargs: "") == ""

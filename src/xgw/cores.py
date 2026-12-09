@@ -79,7 +79,7 @@ def version_text(version: tuple[int, int, int] | None) -> str:
     return ".".join(map(str, version)) if version else ""
 
 
-def parse(text: str) -> tuple[int, int, int] | None:
+def parse(text: object) -> tuple[int, int, int] | None:
     """Версия из «26.10.21» или тега «v26.10.21»; None — не три числа через точку."""
     if not isinstance(text, str) or not _TAG.fullmatch(text.strip()):
         return None
@@ -289,7 +289,7 @@ def take_request(paths: Paths) -> dict | None:
         request = json.loads(paths.cores_request_file.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         request = None
     if not isinstance(request, dict):
         paths.cores_request_file.unlink(missing_ok=True)
@@ -836,16 +836,24 @@ class Job:
                 if request is None:
                     out("заданий нет")
                     return 0
-                core, action = str(request.get("core") or ""), str(request.get("action") or "")
-                if core not in self.cores or action not in ACTIONS:
-                    self.paths.cores_request_file.unlink(missing_ok=True)
-                    self.out("ошибка: ожидается ядро xray или sing-box и действие update или rollback")
-                    return 2
-                version = str(request.get("version") or "")
-                reason = str(request.get("reason") or "panel")
-                # Отказ обновления уже записан в состояние и журнал задания.
-                self._run_locked(core, action, version, reason)
-                return 0
+                core, action = request.get("core"), request.get("action")
+                version, reason = request.get("version"), request.get("reason")
+                if not request:
+                    error = "не удалось прочитать задание обновления ядра"
+                elif not isinstance(core, str) or core not in self.cores or action not in ACTIONS:
+                    error = "ожидается ядро xray или sing-box и действие update или rollback"
+                elif ((version is not None and not isinstance(version, str))
+                      or ((action == "update" or version) and parse(version) is None)):
+                    error = "версия ядра в задании должна состоять из трёх чисел через точку"
+                elif reason is not None and not isinstance(reason, str):
+                    error = "причина запуска в задании должна быть строкой"
+                else:
+                    # Отказ обновления уже записан в состояние и журнал задания.
+                    self._run_locked(core, action, version or "", reason or "panel")
+                    return 0
+                self.paths.cores_request_file.unlink(missing_ok=True)
+                self.out(f"ошибка: {error}")
+                return 2
         except LockTimeout:
             self.out(f"ошибка: {JOB_BUSY}")
             return 1
