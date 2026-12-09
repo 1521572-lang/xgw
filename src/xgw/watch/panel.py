@@ -1897,9 +1897,19 @@ class Panel:
             return actions.Outcome(0, done)
         if name == "subscription/restore":
             sub = body.get("name")
-            if not isinstance(sub, str) or sub not in cfg.managed.hidden:
+            if not isinstance(sub, str) or not sub:
                 return actions.Outcome(2, "такой убранной подписки нет")
-            managed.hide_subscription(store_path, sub, False)
+            try:
+                self.cfg, _warnings = config.load(self.config_path)
+            except config.ConfigError as exc:
+                return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+            if sub not in self.cfg.managed.hidden:
+                return actions.Outcome(2, "такой убранной подписки нет")
+            if not managed.hide_subscription(store_path, sub, False):
+                # Другой писатель уже вернул подписку после чтения настроек.
+                with contextlib.suppress(config.ConfigError):
+                    self.cfg, _warnings = config.load(self.config_path)
+                return actions.Outcome(2, "такой убранной подписки нет")
             self._event(f"подписка «{sub}» возвращена из панели")
             self._wake()
             return actions.Outcome(0, f"Подписка «{sub}» возвращена — получаю серверы…")

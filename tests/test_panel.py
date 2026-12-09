@@ -1040,6 +1040,72 @@ def test_config_subscription_is_removed_without_rewriting_and_restored(rig, user
     assert not user.act("subscription/restore", {"name": "main"})["ok"]
 
 
+def test_subscription_restore_reads_a_hide_from_another_writer(rig, user, monkeypatch):
+    cache = SubscriptionCache(rig.paths.cache_dir)
+    cache.save("main", b"cached body")
+    cached = cache.load("main")
+    original_config = rig.config_path.read_bytes()
+    events = []
+    monkeypatch.setattr(rig.panel, "_event", events.append)
+    assert managed.hide_subscription(rig.store_path, "main", True)
+    assert "main" not in rig.panel.cfg.managed.hidden
+
+    assert user.act("subscription/restore", {"name": "main"})["ok"]
+    assert rig.saved()["hidden_subscriptions"] == []
+    assert [sub["name"] for sub in user.state()["subscriptions"]] == ["main"]
+    assert events == ["подписка «main» возвращена из панели"] and rig.daemon.poke.is_set()
+    assert rig.config_path.read_bytes() == original_config and cache.load("main") == cached
+
+
+@pytest.mark.parametrize("during_request", [False, True])
+def test_subscription_restore_has_no_side_effects_when_another_writer_restored_it(
+    rig, user, monkeypatch, during_request,
+):
+    cache = SubscriptionCache(rig.paths.cache_dir)
+    cache.save("main", b"cached body")
+    cached = cache.load("main")
+    original_config = rig.config_path.read_bytes()
+    assert user.act("subscription/remove", {"name": "main"})["ok"]
+    rig.daemon.poke.clear()
+    events, stored = [], []
+    monkeypatch.setattr(rig.panel, "_event", events.append)
+    hide_subscription = managed.hide_subscription
+
+    def restore_elsewhere():
+        assert hide_subscription(rig.store_path, "main", False)
+        stored.append(rig.store_path.read_bytes())
+
+    if during_request:
+        def concurrent_restore(path, name, hidden):
+            restore_elsewhere()
+            return hide_subscription(path, name, hidden)
+
+        monkeypatch.setattr(managed, "hide_subscription", concurrent_restore)
+    else:
+        restore_elsewhere()
+
+    result = user.act("subscription/restore", {"name": "main"})
+    assert not result["ok"] and "такой убранной подписки нет" in result["text"]
+    state = user.state()
+    assert state["hidden_subscriptions"] == []
+    assert [sub["name"] for sub in state["subscriptions"]] == ["main"]
+    assert not events and not rig.daemon.poke.is_set()
+    assert stored == [rig.store_path.read_bytes()]
+    assert rig.config_path.read_bytes() == original_config and cache.load("main") == cached
+
+
+def test_subscription_restore_keeps_the_hidden_marker_if_settings_are_unreadable(rig, user):
+    assert user.act("subscription/remove", {"name": "main"})["ok"]
+    stored = rig.store_path.read_bytes()
+    rig.config_path.write_text("[broken\n", encoding="utf-8")
+    rig.daemon.poke.clear()
+
+    result = user.act("subscription/restore", {"name": "main"})
+    assert not result["ok"] and "не удалось прочитать настройки" in result["text"]
+    assert rig.store_path.read_bytes() == stored
+    assert "main" in rig.panel.cfg.managed.hidden and not rig.daemon.poke.is_set()
+
+
 def test_happ_preset_keeps_one_gateway_id_and_other_headers(rig, user):
     etc = rig.paths.root / "etc"
     etc.mkdir(parents=True, exist_ok=True)
