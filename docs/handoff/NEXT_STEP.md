@@ -1,9 +1,11 @@
 Warning: truncated output (original token count: 88722)
 Total output lines: 947
 
-# Следующий шаг · P2 · активный проверочный хост
+# Следующий шаг · P2 · чтение списка LAN-устройств
 
-Проверить активный проверочный хост на `7df8be7b`. Сверить CLI, API и Web при одинаковых масках URL и при чтении старого снимка. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/f901d380731cc5ebb1346407a381977f8359e4ae/docs/handoff/P2-STATUS-ACTIVE-PROBE-HOST-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+Проверить чтение LAN-устройств на `b875c6d8`. Сверить список при повреждённых строках аренды и смене конфигурации внутри запроса. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/3c3ec794e8cda83f533dfa478f2b0c85c56c87be/docs/handoff/P2-PANEL-DEVICE-READ-THINKCENTRE-2026-12-09.md) · [План](../plans/ROADMAP.md)
+
+Метка активного проверочного хоста принята на `7df8be7b`. Все 356 проверок прошли без пропусков. Подтверждены одна метка после маскирования, совместимость со старым снимком и сохранение его байтов при чтении. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ffbfeda3576b7eb258eca164c2815fd250181e74/docs/reports/2026-12-09T0454Z_p2-status-active-probe-host.md)
 
 Наблюдения хостов и bootstrap-DNS приняты после повтора на `447fc74`. Прошли все 128 проверок, WEB 28/28 и PANEL 100/100. [Отчёт повторной приёмки](https://github.com/1521572-lang/xgw/blob/5ec2ed86ef469d57a9e300e5c29c8d26df138e08/docs/reports/2026-12-09T0430Z_p2-status-network-diagnostics-r2.md)
 
