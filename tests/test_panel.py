@@ -1195,6 +1195,8 @@ def test_happ_preset_without_machine_id_adds_nothing(rig, user):
 def test_subscription_user_agent_and_headers_are_editable(rig, user):
     url = "https://new.example.org/sub/ANOTHER-S3CR3T"
     user.act("add", {"text": url})
+    cache = SubscriptionCache(rig.paths.cache_dir)
+    cache.save("new.example.org", b"old cached body")
     result = user.act("subscription/edit", {
         "name": "new.example.org",
         "user_agent": "Happ/1.0",
@@ -1203,12 +1205,60 @@ def test_subscription_user_agent_and_headers_are_editable(rig, user):
     assert result["ok"] and "изменена" in result["text"]
     assert rig.saved()["subscriptions"][0]["user_agent"] == "Happ/1.0"
     assert rig.saved()["subscriptions"][0]["headers"] == {"X-Custom": "value"}
-    assert SubscriptionCache(rig.paths.cache_dir).load("new.example.org") is None
+    assert cache.load("new.example.org") is None
     added = user.state()["subscriptions"][1]
     assert added["user_agent"] == "Happ/1.0"
     assert added["headers"] == {"X-Custom": "value"}
     result = user.act("subscription/edit", {"name": "main", "user_agent": "x"})
     assert not result["ok"] and "config.toml" in result["text"]
+
+
+def test_subscription_edit_keeps_cache_for_unchanged_effective_settings(rig, user, monkeypatch):
+    sub = "fixture"
+    assert user.act("add", {
+        "text": "https://example.org/sub", "name": sub,
+        "user_agent": "Fixture/1.0", "headers": {"X-Fixture": "value"},
+    })["ok"]
+    cache = SubscriptionCache(rig.paths.cache_dir)
+    cache.save(sub, b"cached body")
+    cached = cache.load(sub)
+    before = rig.store_path.read_bytes(), rig.store_path.stat().st_ino
+    rig.daemon.poke.clear()
+    events = []
+    monkeypatch.setattr(rig.panel, "_event", events.append)
+
+    result = user.act("subscription/edit", {
+        "name": sub, "user_agent": " Fixture/1.0 ", "headers": {" X-Fixture ": " value "},
+        "allow_http": True,
+    })
+    assert result["ok"] and "не изменились" in result["text"]
+    assert (rig.store_path.read_bytes(), rig.store_path.stat().st_ino) == before
+    assert cache.load(sub) == cached and not events and not rig.daemon.poke.is_set()
+
+
+def test_subscription_edit_detects_an_equivalent_concurrent_write(rig, user, monkeypatch):
+    sub = "fixture"
+    assert user.act("add", {"text": "https://example.org/sub", "name": sub})["ok"]
+    edit = managed.edit_subscription
+    cache = SubscriptionCache(rig.paths.cache_dir)
+    rig.daemon.poke.clear()
+    written, events = [], []
+    monkeypatch.setattr(rig.panel, "_event", events.append)
+
+    def concurrent_edit(path, name, **values):
+        assert edit(path, name, **values) is managed.SubscriptionEdit.HEADERS_CHANGED
+        cache.save(name, b"cached for new headers")
+        written.append((path.read_bytes(), path.stat().st_ino))
+        return edit(path, name, **values)
+
+    monkeypatch.setattr(managed, "edit_subscription", concurrent_edit)
+    result = user.act("subscription/edit", {"name": sub, "user_agent": "Fixture/2.0"})
+    assert result["ok"] and "не изменились" in result["text"]
+    saved = next(item for item in user.state()["subscriptions"] if item["name"] == sub)
+    assert saved["user_agent"] == "Fixture/2.0"
+    assert written == [(rig.store_path.read_bytes(), rig.store_path.stat().st_ino)]
+    assert cache.load(sub).body == b"cached for new headers"
+    assert not events and not rig.daemon.poke.is_set()
 
 
 @pytest.mark.parametrize(

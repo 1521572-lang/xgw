@@ -1928,10 +1928,18 @@ class Panel:
             return actions.Outcome(0, f"Подписка «{sub}» возвращена — получаю серверы…")
         if name == "subscription/edit":
             sub = body.get("name")
-            if not isinstance(sub, str) or sub not in cfg.managed.subscriptions:
+            if not isinstance(sub, str) or not sub:
+                return actions.Outcome(2, "такой подписки нет")
+            try:
+                self.cfg, _warnings = config.load(self.config_path)
+            except config.ConfigError as exc:
+                return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+            if sub in self._config_names():
                 return actions.Outcome(
                     2, "эту подписку панель изменить не может: она вписана в config.toml"
                 )
+            if sub not in self.cfg.managed.subscriptions:
+                return actions.Outcome(2, "такой подписки нет")
             user_agent = body.get("user_agent")
             headers = body.get("headers")
             allow_http = body.get("allow_http")
@@ -1943,13 +1951,16 @@ class Panel:
                 return actions.Outcome(2, "headers должен быть объектом")
             if body.get("preset") == "happ":
                 user_agent, headers = managed.happ_preset(self.paths.root, headers)
-            current = next(item for item in cfg.subscriptions if item.name == sub)
-            if not managed.update_subscription(
+            edit = managed.edit_subscription(
                 store_path, sub, user_agent=user_agent, headers=headers, allow_http=allow_http,
-            ):
-                return actions.Outcome(2, "такой подписки нет")
-            if ((user_agent is not None and user_agent != current.user_agent) or
-                    (headers is not None and headers != current.headers)):
+            )
+            if edit in (managed.SubscriptionEdit.MISSING, managed.SubscriptionEdit.UNCHANGED):
+                with contextlib.suppress(config.ConfigError):
+                    self.cfg, _warnings = config.load(self.config_path)
+                if edit is managed.SubscriptionEdit.MISSING:
+                    return actions.Outcome(2, "такой подписки нет")
+                return actions.Outcome(0, f"Настройки подписки «{sub}» не изменились")
+            if edit is managed.SubscriptionEdit.HEADERS_CHANGED:
                 SubscriptionCache(paths.cache_dir).forget(sub)
             self._event(f"подписка «{sub}» изменена в панели")
             self._wake()

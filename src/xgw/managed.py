@@ -13,6 +13,7 @@ import ipaddress
 import json
 import re
 from collections.abc import Callable
+from enum import Enum, auto
 from pathlib import Path
 from typing import TypeVar
 from urllib.parse import urlsplit
@@ -882,6 +883,51 @@ def add_subscription(
     return _update(path, change)
 
 
+class SubscriptionEdit(Enum):
+    MISSING = auto()
+    UNCHANGED = auto()
+    TRANSPORT_CHANGED = auto()
+    HEADERS_CHANGED = auto()
+
+
+def edit_subscription(
+    path: Path,
+    name: str,
+    *,
+    user_agent: str | None = None,
+    headers: dict[str, str] | None = None,
+    allow_http: bool | None = None,
+) -> SubscriptionEdit:
+    """Сравнивает нормализованные параметры с записью под блокировкой panel.json."""
+    result = SubscriptionEdit.MISSING
+
+    def change(data: dict) -> bool:
+        nonlocal result
+        for item in data["subscriptions"]:
+            if item["name"] != name:
+                continue
+            updated = item.copy()
+            if user_agent is not None:
+                updated["user_agent"] = _clean_header_value(user_agent)
+            if headers is not None:
+                updated["headers"] = _clean_headers(headers)
+            if allow_http is not None:
+                updated["allow_http"] = allow_http is True and item["url"].lower().startswith("http://")
+            if updated == item:
+                result = SubscriptionEdit.UNCHANGED
+                return False
+            if updated["user_agent"] != item["user_agent"] or updated["headers"] != item["headers"]:
+                result = SubscriptionEdit.HEADERS_CHANGED
+            else:
+                result = SubscriptionEdit.TRANSPORT_CHANGED
+            item.update(updated)
+            return True
+        return False
+
+    _update(path, change)
+    return result
+
+
 def update_subscription(
     path: Path,
     name: str,
@@ -891,20 +937,9 @@ def update_subscription(
     allow_http: bool | None = None,
 ) -> bool:
     """Обновляет параметры управляемой подписки. False — нет такой подписки."""
-
-    def change(data: dict) -> bool:
-        for item in data["subscriptions"]:
-            if item["name"] == name:
-                if user_agent is not None:
-                    item["user_agent"] = _clean_header_value(user_agent)
-                if headers is not None:
-                    item["headers"] = _clean_headers(headers)
-                if allow_http is not None:
-                    item["allow_http"] = allow_http is True and item["url"].lower().startswith("http://")
-                return True
-        return False
-
-    return _update(path, change)
+    return edit_subscription(
+        path, name, user_agent=user_agent, headers=headers, allow_http=allow_http,
+    ) is not SubscriptionEdit.MISSING
 
 
 def remove_subscription(path: Path, name: str) -> bool:

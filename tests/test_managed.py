@@ -176,6 +176,9 @@ def test_subscription_user_agent_and_headers(conf):
     assert managed.update_subscription(path, name, headers={"A": "b"}) is True
     data = managed.load(path)[0]
     assert data["subscriptions"][0]["headers"] == {"A": "b"}
+    before = path.read_bytes(), path.stat().st_ino
+    assert managed.update_subscription(path, name, headers={" A ": " b "}) is True
+    assert (path.read_bytes(), path.stat().st_ino) == before
 
 
 def test_subscription_headers_are_loaded_by_config(conf):
