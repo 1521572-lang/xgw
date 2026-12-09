@@ -904,8 +904,8 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
                 record = {}
             verdict = str(record.get("verdict") or "") if checked else ""
             egress, _ = trafficking.egress_evidence(cfg, record, now)
-            seconds = float(record.get("seconds") or 0.0)
-            connect = float(record.get("connect_seconds") or 0.0)
+            delay_ms = trafficking.evidence_time(record.get("seconds")) * 1000
+            connect = trafficking.evidence_time(record.get("connect_seconds"))
             recovery = _recovery(record, wanted)
             rows.append({
                 "id": key, "source": provider,
@@ -917,7 +917,7 @@ def server_rows(cfg: Config, paths: Paths, now: float, *,
                 "next_at": (recovery[1] if recovery else
                             _regular_check_at(cfg, record, checked, every) if checked else None),
                 # Проба целиком (рукопожатия и файл), как задержка запасных серверов подписки.
-                "delay_ms": round(seconds * 1000) if verdict in ("OK", "SLOW") and seconds
+                "delay_ms": round(delay_ms) if verdict in ("OK", "SLOW") and 0 < delay_ms < math.inf
                 else None,
                 "tunnel_up": bool(record.get("tunnel_up")),
                 "connect_s": round(connect, 1) if connect else None,

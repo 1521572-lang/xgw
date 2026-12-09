@@ -931,10 +931,14 @@ class Panel:
         сводку пула (summary.computed_at): сотни строк в /api/state каждые 3 с были бы лишними."""
         cfg = self.cfg
         try:
-            rows = pooling.server_rows(cfg, self.paths, time.time())
-        except (OSError, ValueError) as exc:
+            rows = pooling.server_rows(
+                cfg, self.paths, time.time(), store=PoolStore(self.paths, strict_reads=True),
+            )
+        except (OSError, ValueError, RecursionError) as exc:
             self.log.error("серверы бесплатного пула не прочитаны: %s", exc)
-            rows = []
+            raise Refused(
+                HTTPStatus.SERVICE_UNAVAILABLE, "Список серверов бесплатного пула недоступен",
+            ) from None
         return {"mode": cfg.free_pool.mode, "region": cfg.free_pool.region, "servers": rows}
 
     def traffic(self, days: str) -> dict:

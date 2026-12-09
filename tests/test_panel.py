@@ -13,6 +13,8 @@ import pytest
 from fakenet import FakeKernel
 
 from xgw import actions, config, engine, managed, zapret2
+from xgw.freepool.models import ProviderResult, Status, Variant
+from xgw.freepool.store import PoolStore
 from xgw.net import dnsmasq
 from xgw.net.capture import Capture
 from xgw.net.cmd import CommandError
@@ -302,6 +304,37 @@ def test_pool_servers_come_separately_and_only_after_login(rig):
     head, body = rig.client.request("HEAD", "/api/pool")
     assert head.status == 200 and body == ""
     assert head.getheader("Content-Length") == response.getheader("Content-Length")
+
+
+def test_pool_read_distinguishes_a_missing_cache_from_a_damaged_one(rig, user):
+    source = "mahdibland"
+    rig.panel.cfg.free_pool.mode = "observe"
+    rig.panel.cfg.free_pool.providers = [source]
+    store = PoolStore(rig.paths)
+    response, text = user.request("GET", "/api/pool")
+    assert response.status == 200 and json.loads(text)["servers"] == []
+
+    variant = Variant(source, "xray", "vless", "198.51.100.21", "198.51.100.21",
+                      443, "tcp", "учебный сервер", "DE")
+    store.commit(ProviderResult(source, Status.SUCCESS, [variant], time.time()))
+    catalog = store.snapshot_path(source)
+    healthy = catalog.read_text(encoding="utf-8")
+    for path in (catalog, store.dir / "candidates.json"):
+        atomic_write_text(path, '["повреждённый кеш"]')
+        before = path.read_bytes()
+        response, text = user.request("GET", "/api/pool")
+        assert response.status == 503
+        assert text.strip() == "Список серверов бесплатного пула недоступен"
+        head, body = user.request("HEAD", "/api/pool")
+        assert head.status == 503 and body == ""
+        assert head.getheader("Content-Length") == response.getheader("Content-Length")
+        assert path.read_bytes() == before
+        atomic_write_text(path, healthy if path == catalog else "{}")
+
+    response, text = user.request("GET", "/api/pool")
+    assert response.status == 200
+    (row,) = json.loads(text)["servers"]
+    assert row["id"] == variant.variant_id
 
 
 def test_one_time_login_code_works_once_and_only_for_a_minute(rig, monkeypatch):

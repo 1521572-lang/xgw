@@ -113,6 +113,21 @@ def test_panel_rows_tell_why_a_pool_server_is_not_admitted(paths):
     assert pool.server_rows(_cfg("off"), paths, NOW) == []
 
 
+def test_panel_rows_keep_servers_with_invalid_measurements(paths):
+    ids = _pool(paths)
+    store = PoolStore(paths)
+    records = store.candidates()
+    records[ids["fast"]].update(seconds="1e308", connect_seconds="NaN")
+    records[ids["ok"]].update(seconds={"old": 1}, connect_seconds="0.4")
+    store.save_candidates(records)
+    rows = {row["id"]: row for row in pool.server_rows(_cfg(), paths, NOW)}
+    assert set(rows) == set(ids.values())
+    assert rows[ids["fast"]]["verdict"] == "OK"
+    assert rows[ids["fast"]]["delay_ms"] is None and rows[ids["fast"]]["connect_s"] is None
+    assert rows[ids["ok"]]["delay_ms"] is None and rows[ids["ok"]]["connect_s"] == 0.4
+    assert rows[ids["slow"]]["delay_ms"] == 1000
+
+
 def test_pool_member_keeps_its_place_with_an_old_check(paths):
     """Восстановление (М3): сервер, уже стоящий в «pool», допущен со старой удачной проверкой до
     traffic.KEEP — после сна шлюза устройства не закрываются, пока проверки догоняют; новый

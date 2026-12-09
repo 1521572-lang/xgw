@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 from contextlib import closing
+from http import HTTPStatus
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -687,6 +688,57 @@ def test_pool_list_discards_the_old_region_and_keeps_the_search(qapp, demo, tmp_
     finally:
         for event in release.values():
             event.set()
+        win.close()
+
+
+def test_pool_list_retries_a_service_unavailable_response(qapp, demo, tmp_path, monkeypatch):
+    generation = 1
+    failing = False
+    attempts = []
+    original = demo.state
+
+    def state():
+        return original() | {"free_pool": {"mode": "observe", "summary": {
+            "region": "EU", "computed_at": generation,
+        }}}
+
+    def pool_servers():
+        attempts.append(generation)
+        if failing:
+            raise paneling.Refused(
+                HTTPStatus.SERVICE_UNAVAILABLE, "Список серверов бесплатного пула недоступен",
+            )
+        return {"mode": "observe", "region": "EU", "servers": [
+            {"id": str(generation), "source": "mahdibland", "name": f"учебный {generation}"},
+        ]}
+
+    monkeypatch.setattr(demo, "state", state)
+    monkeypatch.setattr(demo, "pool_servers", pool_servers)
+    client = _client(demo.port)
+    win = _window(client, tmp_path)
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        win.nav.setCurrentRow(1)
+        page = win.servers
+        page.search.setText("учебный")
+        page.tab_buttons[1].click()
+        wait(qapp, lambda: page.pool_key == ("observe", "EU", 1))
+
+        failing = True
+        generation = 2
+        client.poll_soon(0)
+        wait(qapp, lambda: 2 in attempts and not client.side["pool"].busy)
+        assert page.pool["servers"][0]["name"] == "учебный 1"
+        assert page.pool_key == ("observe", "EU", 1)
+
+        failing = False
+        page.show_state(win.state)
+        wait(qapp, lambda: page.pool_key == ("observe", "EU", 2))
+        assert page.pool["servers"][0]["name"] == "учебный 2"
+        assert page.search.text() == "учебный"
+    finally:
         win.close()
 
 

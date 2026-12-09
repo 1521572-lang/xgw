@@ -322,6 +322,25 @@ test("a list without a summary timestamp retries after a timeout", async () => {
   assert.equal(browser.requests.length, 2);
 });
 
+test("a pool read failure keeps the last list and retries the same summary", async () => {
+  const browser = page();
+  browser.showPool(poolState("observe", "EU", 41));
+  browser.requests[0].respond(200, {
+    ...poolRows("observe", "EU"), servers: [{name: "previous"}],
+  });
+  await settle();
+  const summary = poolState("observe", "EU", 42);
+  browser.showPool(summary);
+  browser.requests[1].respond(503);
+  await settle();
+  assert.equal(browser.poolReport().servers[0].name, "previous");
+  browser.showPool(summary);
+  assert.equal(browser.requests.length, 3);
+  browser.requests[2].respond(200, poolRows("observe", "EU"));
+  await settle();
+  assert.equal(browser.poolReport().servers[0].name, "EU");
+});
+
 test("the yielding tab stays quiet while old requests finish", async () => {
   const browser = page();
   browser.emit("focus");
