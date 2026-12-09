@@ -1724,6 +1724,40 @@ def test_refresh_without_subscriptions_is_refused(rig, user):
     assert not result["ok"] and rig.daemon.asked == []
 
 
+@pytest.mark.parametrize("manual_links", [False, True])
+def test_refresh_accepts_a_saved_source_before_the_daemon_reloads(rig, user, manual_links):
+    rig.config_path.write_text("", encoding="utf-8")
+    initial, _warnings = config.load(rig.config_path)
+    rig.panel.configure(initial, rig.daemon)
+    if manual_links:
+        assert managed.add_links(rig.store_path, links.VMESS, taken=set()) == 1
+    else:
+        assert managed.add_subscription(rig.store_path, "https://example.org/sub", taken=set())
+    assert not engine.has_sources(rig.panel.cfg)
+    before = rig.store_path.read_bytes()
+
+    result = user.act("refresh", {})
+    assert result["ok"] and "Обновляю подписки" in result["text"]
+    assert rig.daemon.asked == ["refresh"]
+    assert rig.store_path.read_bytes() == before and rig.panel.cfg is initial
+
+
+@pytest.mark.parametrize(("saved", "reason"), [
+    ("", "обновлять нечего"),
+    (CONFIG + '\n[zapret2]\nmode = "standalone"\n', "после возврата VPN"),
+    ("[broken\n", "не удалось прочитать настройки"),
+])
+def test_refresh_rechecks_saved_sources_and_mode(rig, user, saved, reason):
+    initial = rig.panel.cfg
+    assert engine.has_sources(initial) and initial.zapret2.mode != "standalone"
+    rig.config_path.write_text(saved, encoding="utf-8")
+
+    result = user.act("refresh", {})
+    assert not result["ok"] and reason in result["text"]
+    assert rig.daemon.asked == [] and rig.panel.cfg is initial
+    assert rig.config_path.read_text(encoding="utf-8") == saved and not rig.store_path.exists()
+
+
 # --- токен и запуск вместе с демоном --------------------------------------------------
 
 

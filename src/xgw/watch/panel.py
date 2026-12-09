@@ -2070,11 +2070,18 @@ class Panel:
                 return actions.Outcome(
                     0, "Замеряю скорость всех живых серверов — в работе и запасных…"
                 )
+            vpn_wait = "обновление и проверка серверов доступны после возврата VPN"
             if (cfg.zapret2.mode == "standalone"
                     or zapret2.standalone(engine.read_json(paths.xray_config_file))):
-                return actions.Outcome(2, "обновление и проверка серверов доступны после возврата VPN")
+                return actions.Outcome(2, vpn_wait)
             if name == "refresh":
-                if not engine.has_sources(cfg):
+                try:
+                    saved, _warnings = config.load(self.config_path)
+                except config.ConfigError as exc:
+                    return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+                if saved.zapret2.mode == "standalone":
+                    return actions.Outcome(2, vpn_wait)
+                if not engine.has_sources(saved):
                     return actions.Outcome(2, "обновлять нечего: подписок нет")
                 daemon.request_refresh()
                 return actions.Outcome(0, "Обновляю подписки…")
