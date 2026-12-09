@@ -43,6 +43,24 @@ def update_xray(
     download=None,
     wait: float = WAIT_SECONDS,
 ) -> int:
+    return cores.run_pinned_update(
+        paths,
+        lambda: _update_xray(cfg, paths, out=out, logger=logger, get_release=get_release,
+                             download=download, wait=wait),
+        out=out,
+    )
+
+
+def _update_xray(
+    cfg: Config,
+    paths: Paths,
+    *,
+    out: Callable[[str], None],
+    logger,
+    get_release,
+    download,
+    wait: float,
+) -> int:
     if "xray" in cores.pending_updates(paths):
         out("ошибка: сначала восстановите прерванное обновление xray")
         return 1

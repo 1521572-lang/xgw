@@ -10,6 +10,7 @@ import shutil
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
@@ -23,8 +24,10 @@ from xgw.generator import validate as xray_validate
 from xgw.net.cmd import CommandError
 from xgw.paths import Paths, atomic_write_json
 from xgw.sbcore import binary as sbbinary
+from xgw.sbcore import update as sbupdate
 from xgw.store import Store
 from xgw.watch.states import State
+from xgw.xraycore import update as xrayupdate
 from xgw.xraycore.binary import BinaryError
 
 REPO = Path(__file__).resolve().parents[1]
@@ -1333,6 +1336,65 @@ def test_direct_core_job_preserves_the_request_accepted_by_the_panel(gw):
     assert cores.run_request(config.Config(), gw.paths, job=gw.job()) == 0
     assert gw.xray.installed() == "26.10.30"
     assert not gw.paths.cores_request_file.exists()
+
+
+@pytest.mark.parametrize("command", ["update-xray", "update-singbox"])
+def test_pinned_core_update_preserves_the_request_accepted_by_the_panel(tmp_path, monkeypatch,
+                                                                      capsys, command):
+    paths = _paths(tmp_path)
+    paths.config_file.write_text("", encoding="utf-8")
+    monkeypatch.setenv("XGW_ROOT", str(tmp_path))
+
+    def unexpected_release(*_args, **_kwargs):
+        pytest.fail("a queued panel job must be processed before checking the pinned version")
+
+    monkeypatch.setattr(cores.binary, "get_release", unexpected_release)
+    monkeypatch.setattr(sbbinary, "get_release", unexpected_release)
+    assert cores.start(paths, "xray", "update", version="26.10.30",
+                       runner=lambda *_args, **_kwargs: "") == ""
+    queued = paths.cores_request_file.read_bytes()
+    assert cli.main([command]) == 1
+    assert "уже идёт" in capsys.readouterr().out
+    assert paths.cores_request_file.read_bytes() == queued
+
+
+@pytest.mark.parametrize("update", [xrayupdate.update_xray, sbupdate.update_singbox])
+def test_panel_waits_for_pinned_core_update_to_release_its_lock(tmp_path, monkeypatch, update):
+    paths = _paths(tmp_path)
+    monkeypatch.setattr(cores.engine, "bypass_mark", lambda *_args: None)
+    downloading = threading.Event()
+    release = threading.Event()
+    results = []
+
+    def download(*_args, **_kwargs):
+        downloading.set()
+        assert release.wait(10)
+        raise FetchError("имитация отказа загрузки")
+
+    def run():
+        results.append(update(config.Config(), paths, download=download,
+                              get_release=lambda version, **_kwargs: SimpleNamespace(tag=f"v{version}")))
+
+    worker = threading.Thread(target=run)
+    starts = []
+
+    def systemctl(argv, **_kwargs):
+        starts.append(argv)
+        return ""
+
+    worker.start()
+    try:
+        assert downloading.wait(5)
+        error = cores.start(paths, "xray", "update", version="26.10.30", runner=systemctl)
+        assert "уже идёт" in error
+        assert not starts and not paths.cores_request_file.exists()
+    finally:
+        release.set()
+        worker.join(10)
+
+    assert results == [1]
+    assert cores.start(paths, "xray", "update", version="26.10.30", runner=systemctl) == ""
+    assert len(starts) == 1 and paths.cores_request_file.exists()
 
 
 @pytest.mark.parametrize("seconds_left", [1, 0, -1])

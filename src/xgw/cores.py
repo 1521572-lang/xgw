@@ -249,6 +249,20 @@ def _job_lock(paths: Paths) -> Path:
     return paths.cores_state_file.with_suffix(".lock")
 
 
+def run_pinned_update(paths: Paths, update: Callable[[], int], *, out: Callable[[str], None]) -> int:
+    """Защитить каталоги ядер при `update-xray` и `update-singbox` общей блокировкой заданий."""
+    with contextlib.ExitStack() as locks:
+        try:
+            locks.enter_context(file_lock(_job_lock(paths), timeout=0, mode=0o600))
+        except LockTimeout:
+            pass
+        else:
+            if not _job_queued(paths, time.time()):
+                return update()
+    out(f"ошибка: {JOB_BUSY}")
+    return 1
+
+
 def start(
     paths: Paths,
     core: str,

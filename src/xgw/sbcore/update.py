@@ -36,6 +36,23 @@ def update_singbox(
     get_release=None,
     download=None,
 ) -> int:
+    return cores.run_pinned_update(
+        paths,
+        lambda: _update_singbox(cfg, paths, out=out, logger=logger, get_release=get_release,
+                                download=download),
+        out=out,
+    )
+
+
+def _update_singbox(
+    cfg: Config,
+    paths: Paths,
+    *,
+    out: Callable[[str], None],
+    logger,
+    get_release,
+    download,
+) -> int:
     if "sing-box" in cores.pending_updates(paths):
         out("ошибка: сначала восстановите прерванное обновление sing-box")
         return 1
