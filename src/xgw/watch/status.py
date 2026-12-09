@@ -999,6 +999,20 @@ def _has_server_tag(row: object) -> bool:
     return isinstance(row, dict) and isinstance(row.get("tag"), str) and bool(row["tag"])
 
 
+def _valid_snapshot_capture(capture: dict) -> bool:
+    mode, bypass = capture.get("mode"), capture.get("bypass")
+    flags = ("lan", "local", "ipv6", "tun", "containers", "docker", "loaded", "blocked",
+             "capture_failed")
+    labels = ("lan_if", "inbound_missing", "failure_reason", "lifecycle", "lifecycle_reason",
+              "tun_problem", "routes_unknown", "lan_problem")
+    return (
+        mode in (None, "none", "off", "open", "on")
+        and (bypass is None or isinstance(bypass, list) and all(isinstance(ip, str) for ip in bypass))
+        and all(isinstance(capture.get(key), bool | None) for key in flags)
+        and all(isinstance(capture.get(key), str | None) for key in labels)
+    )
+
+
 def _discard_invalid_route_summaries(snapshot: dict) -> None:
     for key in ("pin", "main", "reserve"):
         row = snapshot.get(key)
@@ -1041,6 +1055,9 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
         section = snapshot.get(key)
         if section is not None and not isinstance(section, dict):
             return None
+    capture = snapshot.get("capture")
+    if capture is not None and not _valid_snapshot_capture(capture):
+        snapshot["capture"] = None
     for key in ("members", "spares"):
         rows = snapshot.get(key)
         if rows is None:
@@ -1280,7 +1297,8 @@ def render_capture(capture: dict) -> str:
             "трафик идёт напрямую, мимо VPN"
         )
     if capture.get("capture_failed"):
-        return f"Перехват: ошибка восстановления правил; {capture['failure_reason']}"
+        reason = capture.get("failure_reason")
+        return "Перехват: ошибка восстановления правил" + (f"; {reason}" if reason else "")
     if capture.get("inbound_missing"):
         # Перехват включён, но Xray работает без нужного inbound'а: правила перехвата
         # не загружены (иначе трафик ушёл бы в никуда) — он заблокирован или идёт напрямую.
@@ -1293,7 +1311,10 @@ def render_capture(capture: dict) -> str:
             f"{capture['inbound_missing']}; {held}, перехват включится сам "
             "после перезапуска Xray (сразу: sudo xgw apply --now)"
         )
-    scope = [f"сеть {capture['lan_if']}"] if capture.get("lan") else []
+    scope = []
+    if capture.get("lan"):
+        interface = capture.get("lan_if")
+        scope.append(f"сеть {interface}" if interface else "сеть")
     if capture.get("local"):
         scope.append(
             "эта машина" + (" через TUN" if capture.get("tun") else "")

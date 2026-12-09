@@ -863,6 +863,24 @@ def test_read_status_checks_optional_runtime_sections(tmp_path, fields, valid):
     assert paths.status_file.read_bytes() == before
 
 
+@pytest.mark.parametrize("capture", [
+    {"mode": "bad"},
+    {"mode": "on", "loaded": "true"},
+    {"mode": "on", "bypass": "192.168.50.20"},
+    {"mode": "on", "bypass": ["192.168.50.20", {}]},
+    {"mode": "on", "lifecycle_reason": []},
+])
+def test_read_status_keeps_status_when_capture_details_are_damaged(tmp_path, capture):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    snapshot = {"updated": time.time(), "state": "HEALTHY", "capture": capture}
+    status.write_status(paths, snapshot)
+    before = paths.status_file.read_bytes()
+    assert status.read_status(paths, max_age=180) == {**snapshot, "capture": None}
+    assert status.read_status(paths, max_age=float("inf")) == {**snapshot, "capture": None}
+    assert paths.status_file.read_bytes() == before
+
+
 @pytest.mark.parametrize(("quota", "valid"), [
     (None, True),
     ({"old": {"download": 1.5e9, "expire": None}, "free": {}}, True),
@@ -1077,6 +1095,13 @@ def test_status_line_says_capture_waits_for_the_inbound():
     assert "СНЯТ (xgw disable)" in status.render_capture({**capture, "mode": "off"})
     assert status.render_capture({**capture, "inbound_missing": ""}) == (
         "Перехват: включён — эта машина через TUN")
+
+
+def test_status_renders_capture_without_legacy_details():
+    assert status.render_capture({"mode": "on", "lan": True}) == "Перехват: включён — сеть"
+    assert status.render_capture({"mode": "on", "capture_failed": True}) == (
+        "Перехват: ошибка восстановления правил"
+    )
 
 
 def test_status_shows_the_node_summary_and_the_probe_url_warning():

@@ -489,6 +489,25 @@ def test_status_preserves_main_and_current_pin_when_snapshot_route_summaries_are
     assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_preserves_daemon_state_when_capture_details_are_damaged(gateway, capsys):
+    config_text = gateway.config.read_text(encoding="utf-8")
+    gateway.config.write_text(
+        config_text + "[capture]\nlan = false\nlocal = false\n", encoding="utf-8",
+    )
+    cli.status.write_status(gateway.paths, {
+        "updated": time.time(), "daemon": True, "state": "HEALTHY",
+        "capture": {"mode": "on", "lan": True, "bypass": [{}, "bad"]},
+    })
+    before = gateway.paths.status_file.read_bytes()
+    assert gateway.run("status") == 0
+    text = capsys.readouterr().out
+    assert "Состояние: HEALTHY" in text and "bad" not in text
+    assert gateway.run("status", "--json") == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["daemon"] is True and result["capture"] is None
+    assert gateway.paths.status_file.read_bytes() == before
+
+
 def test_status_says_the_daemon_service_is_stopped(gateway, monkeypatch, capsys):
     """Службу xgw остановили: свежий файл статуса ещё лежит, но наблюдения больше нет —
     `xgw status` говорит это первой строкой и отвечает кодом 3, а не 0."""

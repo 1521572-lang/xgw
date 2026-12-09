@@ -1266,6 +1266,17 @@ def test_state_accepts_null_runtime_sections(rig, user):
     assert rig.paths.status_file.read_bytes() == before
 
 
+def test_state_does_not_show_damaged_capture_as_confirmed(rig, user):
+    snapshot = {**_snapshot(), "capture": {"mode": "on", "loaded": "true",
+                                         "lifecycle": "connected"}}
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    state = user.state()
+    assert state["updated"] == snapshot["updated"] and state["xray"]["ok"]
+    assert state["capture"]["loaded"] is None and state["capture"]["lifecycle"] == ""
+    assert rig.paths.status_file.read_bytes() == before
+
+
 def test_refresh_and_scan_are_refused_until_the_vpn_config_returns(rig, user):
     cfg = rig.panel.cfg
     config_file = rig.paths.xray_config_file

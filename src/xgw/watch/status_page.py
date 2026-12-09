@@ -110,6 +110,23 @@ def _table(headers: list[str], rows: list[list[str]], empty: str) -> str:
     return f"<table><tr>{head}</tr>{body}</table>"
 
 
+def _lan_device_routes(capture: dict, captured_route: str) -> tuple[str, set[str]]:
+    if capture.get("capture_failed") or capture.get("routes_unknown") or capture.get("cleanup_errors"):
+        return "нет данных", set()
+    mode, lan = capture.get("mode"), capture.get("lan")
+    if mode in ("none", "off", "open") or lan is False:
+        return "мимо VPN", set()
+    if mode != "on" or lan is not True:
+        return "нет данных", set()
+    if capture.get("blocked") is True or capture.get("lifecycle") == "blocked":
+        return "заблокирован", set()
+    bypass = capture.get("bypass")
+    if (capture.get("loaded") is not True or capture.get("inbound_missing")
+            or capture.get("lifecycle") == "connecting" or bypass is None):
+        return "нет данных", set()
+    return captured_route, set(bypass)
+
+
 def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None = None) -> str:
     """HTML страницы. Ячейки таблиц — уже экранированный текст."""
     now = time.time() if now is None else now
@@ -142,7 +159,9 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
     route = snapshot.get("standalone_path")
     zapret = snapshot.get("zapret2")
     zapret = zapret if isinstance(zapret, dict) else {}
+    captured_route = "через VPN"
     if route == "vpn_restoring" or zapret.get("reason") == "vpn_requested":
+        captured_route = "нет данных"
         parts.append('<p class="note">Возврат к VPN: ожидается подтверждение маршрута.</p>')
     elif route == "standalone" or zapret.get("without_vpn") is True:
         until = zapret.get("valid_until")
@@ -150,7 +169,11 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
         ready = (0 <= age <= FRESH_SECONDS and isinstance(until, int | float) and until > now
                  and zapret.get("state") == "active" and zapret.get("without_vpn") is True
                  and observed_capture.get("mode") == "on" and observed_capture.get("loaded") is True
-                 and not observed_capture.get("blocked") and not observed_capture.get("inbound_missing"))
+                 and observed_capture.get("lifecycle") not in ("connecting", "blocked")
+                 and not any(observed_capture.get(key) for key in (
+                     "blocked", "inbound_missing", "capture_failed", "routes_unknown", "cleanup_errors",
+                 )))
+        captured_route = "мимо VPN" if ready else "нет данных"
         detail = ("Шлюз работает без VPN. Выбранные домены обслуживает zapret2."
                   if ready else "Режим без VPN не подтверждён.")
         parts.append(f'<p class="note">{detail}</p>')
@@ -218,11 +241,13 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
     parts.append(_table(["Тег", "Сервер", "Проверка", "Загрузка", "Когда", "Ядро"], spares,
                         "запасных нет"))
 
-    bypass = set((capture or {}).get("bypass") or [])
+    device_route, bypass = (
+        _lan_device_routes(capture or {}, captured_route) if 0 <= age <= 180 else ("нет данных", set())
+    )
     rows = [
         [
             _esc(device.get("ip")), _esc(device.get("name") or "—"), _esc(device.get("mac")),
-            _esc("мимо VPN" if device.get("ip") in bypass else "через VPN"),
+            _esc("мимо VPN" if device.get("ip") in bypass else device_route),
             _esc(_clock(device.get("expires")) if device.get("expires") else "бессрочно"),
         ]
         for device in devices

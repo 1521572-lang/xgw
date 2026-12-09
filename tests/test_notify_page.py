@@ -205,12 +205,32 @@ def test_lan_page_distinguishes_confirmed_standalone_and_return_to_vpn():
     snapshot = dict(SNAPSHOT, standalone_path="standalone", zapret2={
         "state": "active", "without_vpn": True, "valid_until": now + 30,
     })
-    assert "Шлюз работает без VPN" in status_page.render_page(snapshot, [], now=now)
-    assert "Режим без VPN не подтверждён" in status_page.render_page(snapshot, [], now=now + 31)
+    confirmed = status_page.render_page(snapshot, DEVICES, now=now)
+    assert "Шлюз работает без VPN" in confirmed
+    mac_cell = "<td>e2:1a:01:92:72:d5</td>"
+    assert mac_cell + "<td>мимо VPN</td>" in confirmed
+    expired = status_page.render_page(snapshot, DEVICES, now=now + 31)
+    assert "Режим без VPN не подтверждён" in expired
+    assert mac_cell + "<td>нет данных</td>" in expired
     snapshot["standalone_path"] = "vpn_restoring"
-    page = status_page.render_page(snapshot, [], now=now)
+    page = status_page.render_page(snapshot, DEVICES, now=now)
     assert "Возврат к VPN: ожидается подтверждение" in page
     assert "Шлюз работает без VPN" not in page
+    assert mac_cell + "<td>нет данных</td>" in page
+
+
+@pytest.mark.parametrize(("changes", "age", "expected"), [
+    ({}, 0, "через VPN"),
+    ({}, 181, "нет данных"),
+    ({"loaded": None}, 0, "нет данных"),
+    ({"bypass": None}, 0, "нет данных"),
+    ({"mode": "off"}, 0, "мимо VPN"),
+    ({"blocked": True}, 0, "заблокирован"),
+])
+def test_lan_page_labels_device_route_from_confirmed_capture(changes, age, expected):
+    snapshot = {**SNAPSHOT, "capture": {**SNAPSHOT["capture"], **changes}}
+    body = status_page.render_page(snapshot, DEVICES, now=SNAPSHOT["updated"] + age)
+    assert f"<td>e2:1a:01:92:72:d5</td><td>{expected}</td>" in body
 
 
 def test_token_comes_from_config_or_is_generated_once(tmp_path):
@@ -477,6 +497,24 @@ def test_server_reports_pin_availability_with_preserved_reserve(served):
         code, _, body = _request(served, "/status.json", headers=auth)
         assert code == 200 and json.loads(body)["status"] == {**snapshot, "pin": expected}
         assert served.paths.status_file.read_bytes() == before
+
+
+def test_server_keeps_status_but_hides_unconfirmed_capture(served):
+    snapshot = {"updated": time.time(), "state": "HEALTHY",
+                "capture": {"mode": "on", "lan": True, "loaded": True, "bypass": [{}]}}
+    status.write_status(served.paths, snapshot)
+    before = served.paths.status_file.read_bytes()
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    code, headers, _ = _request(served, "/login", method="POST", headers=form,
+                                body=urlencode({"token": "секрет-123"}))
+    assert code == 303
+    auth = {"Cookie": headers["Set-Cookie"].split(";")[0]}
+    code, _, body = _request(served, "/", headers=auth)
+    assert code == 200 and "HEALTHY" in body
+    assert "<td>02:00:00:00:00:20</td><td>нет данных</td>" in body
+    code, _, body = _request(served, "/status.json", headers=auth)
+    assert code == 200 and json.loads(body)["status"] == {**snapshot, "capture": None}
+    assert served.paths.status_file.read_bytes() == before
 
 
 def test_server_is_read_only(served):
