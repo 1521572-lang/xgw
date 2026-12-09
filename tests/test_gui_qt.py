@@ -1085,7 +1085,12 @@ def test_subscription_form_sends_user_agent_or_the_happ_preset(qapp, demo, tmp_p
     win = _window(client, tmp_path)
     page = win.subscriptions
     sent = []
-    client.act = lambda name, body, key=None: sent.append((name, body))
+
+    def send(name, body, key=None):
+        sent.append((name, body))
+        return True
+
+    client.act = send
     page.text.setPlainText("https://example.org/s")
     page.agent.setText("Clash")
     page._add()
@@ -1098,9 +1103,78 @@ def test_subscription_form_sends_user_agent_or_the_happ_preset(qapp, demo, tmp_p
     page.confirm = lambda *_args: False
     page._add()
     assert len(sent) == 2
+
+    def renew_session(*_args):
+        client.set_session(model.Session(demo.port, COOKIE))
+        return True
+
+    page.confirm = renew_session
+    page._add()
+    assert len(sent) == 2 and page.text.toPlainText() == "http://example.org/s"
+
+    def change_draft(*_args):
+        page.text.setPlainText("http://example.org/new")
+        return True
+
+    page.confirm = change_draft
+    page._add()
+    assert len(sent) == 2 and page.text.toPlainText() == "http://example.org/new"
+
     page.confirm = lambda *_args: True
     page._add()
-    assert sent[-1][1]["allow_http"] is True
+    assert sent[-1] == ("add", {"text": "http://example.org/new", "name": "",
+                                "allow_http": True, "preset": "happ"})
     page.action_done("add", True)
     assert page.agent.text() == "" and not page.happ.isChecked() and page.agent.isEnabled()
     win.close()
+
+
+def test_subscription_form_keeps_a_new_draft_after_success(qapp, demo, tmp_path, monkeypatch):
+    entered, release = threading.Event(), threading.Event()
+    sent = []
+
+    def act(name, body):
+        sent.append((name, body))
+        if len(sent) == 1:
+            entered.set()
+            assert release.wait(8)
+        return panel_demo.actions.Outcome(0, "Готово")
+
+    monkeypatch.setattr(demo, "_act", act)
+    client = _client(demo.port)
+    win = _window(client, tmp_path)
+    done = []
+    client.actionFinished.connect(lambda *args: done.append(args))
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        win.nav.setCurrentRow(2)
+        page = win.subscriptions
+        page.text.setPlainText("https://example.org/first")
+        page.name.setText("Первая")
+        page.add.click()
+        wait(qapp, entered.is_set)
+        assert not page.add.isEnabled()
+
+        page.text.setPlainText("https://example.org/second")
+        page.name.setText("Вторая")
+        page.agent.setText("Clash")
+        page.happ.setChecked(True)
+        release.set()
+        wait(qapp, lambda: len(done) == 1)
+        assert done[0][:2] == ("add", True) and page.add.isEnabled()
+        assert page.text.toPlainText() == "https://example.org/second"
+        assert page.name.text() == "Вторая" and page.agent.text() == "Clash" and page.happ.isChecked()
+
+        page.add.click()
+        wait(qapp, lambda: len(done) == 2)
+        assert sent == [
+            ("add", {"text": "https://example.org/first", "name": "Первая"}),
+            ("add", {"text": "https://example.org/second", "name": "Вторая", "preset": "happ"}),
+        ]
+        assert not page.text.toPlainText() and not page.name.text() and not page.agent.text()
+        assert not page.happ.isChecked()
+    finally:
+        release.set()
+        win.close()

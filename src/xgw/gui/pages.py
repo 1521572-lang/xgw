@@ -764,6 +764,8 @@ class SubscriptionsPage(QWidget):
         super().__init__()
         self.main = main
         self.state: dict | None = None
+        self._draft_revision = 0
+        self._submitted_add_revision: int | None = None
         self.confirm = lambda title, text, yes: confirm(self, title, text, yes)
         self.edit = lambda sub: self._edit(sub)
         self.setObjectName("page")
@@ -805,6 +807,10 @@ class SubscriptionsPage(QWidget):
         self.happ = QCheckBox("Как Happ")
         self.happ.setToolTip(HAPP_TIP)
         self.happ.toggled.connect(self.agent.setDisabled)
+        self.text.textChanged.connect(self._draft_changed)
+        self.name.textChanged.connect(self._draft_changed)
+        self.agent.textChanged.connect(self._draft_changed)
+        self.happ.toggled.connect(self._draft_changed)
         options.addWidget(self.happ)
         card.addLayout(options)
         box.addWidget(frame)
@@ -955,29 +961,41 @@ class SubscriptionsPage(QWidget):
         for frame, *_rest in self.hidden_rows[len(gone):]:
             frame.hide()
 
+    def _draft_changed(self) -> None:
+        self._draft_revision += 1
+
     def _add(self) -> None:
         text = self.text.toPlainText().strip()
         if not text:
             self.main.statusBar().showMessage("Вставьте адрес подписки или ссылку сервера", 8000)
             return
+        client = self.main.client
+        revision = self._draft_revision
         body = {"text": text, "name": self.name.text().strip()}
         lines = [line for line in text.splitlines() if line.strip()]
         if len(lines) == 1 and text.lower().startswith("http://"):
+            generation = client.session_generation
             if not self.confirm("Разрешить HTTP для этой подписки?",
                                 "HTTP передаёт адрес и данные подписки без шифрования.",
                                 "Разрешить HTTP"):
+                return
+            if generation != client.session_generation or revision != self._draft_revision:
                 return
             body["allow_http"] = True
         if self.happ.isChecked():
             body["preset"] = "happ"
         elif self.agent.text().strip():
             body["user_agent"] = self.agent.text().strip()
-        self.main.client.act("add", body, key="add")
+        if client.act("add", body, key="add"):
+            self._submitted_add_revision = revision
 
     def action_done(self, key: str, ok: bool) -> None:
-        """Добавлено — поле очищается (адрес подписки — секрет, держать его незачем); не вышло —
-        текст остаётся, чтобы поправить и нажать снова."""
-        if key == "add" and ok:
+        """После успешного добавления очищается только отправленный черновик."""
+        if key != "add":
+            return
+        revision = self._submitted_add_revision
+        self._submitted_add_revision = None
+        if ok and revision == self._draft_revision:
             self.text.clear()
             self.name.clear()
             self.agent.clear()
