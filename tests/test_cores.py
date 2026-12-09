@@ -1641,6 +1641,52 @@ def test_daemon_checks_releases_in_the_background_once_a_day(harness, monkeypatc
     assert len(seen) == 3
 
 
+@pytest.mark.parametrize("first_check_fails", [False, True])
+@pytest.mark.parametrize("manual", [False, True])
+def test_core_check_requests_during_an_active_check_do_not_start_a_second_poll(
+    harness, monkeypatch, first_check_fails, manual,
+):
+    entered = threading.Event()
+    release = threading.Event()
+    checks = []
+
+    def controlled_check(_cfg, paths, installed, **_kwargs):
+        checks.append(installed)
+        if len(checks) == 1:
+            entered.set()
+            assert release.wait(10)
+            if first_check_fails:
+                raise FetchError("имитация отказа опроса")
+        atomic_write_json(paths.cores_check_file, {"at": harness.t, "error": ""})
+        return {}, []
+
+    monkeypatch.setattr(cores, "check", controlled_check)
+    if manual:
+        harness.request_core_check()
+    else:
+        harness.t += daemon.CORES_FIRST_CHECK + 1
+    harness._cores_step()
+    first_thread = harness._cores_thread
+    try:
+        assert entered.wait(5)
+        assert harness.cores_pending
+        for _ in range(3):
+            harness.request_core_check()
+            harness._cores_step()
+        assert harness.cores_pending and len(checks) == 1
+    finally:
+        release.set()
+        _wait(harness)
+
+    assert not harness.cores_pending
+    harness._cores_step()
+    assert harness._cores_thread is first_thread and len(checks) == 1
+    harness.request_core_check()
+    harness._cores_step()
+    _wait(harness)
+    assert len(checks) == 2 and not harness.cores_pending
+
+
 def test_daemon_leaves_xray_alone_while_the_core_job_runs(harness):
     _started(harness)
     harness.observatory = None

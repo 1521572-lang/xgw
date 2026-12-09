@@ -6417,7 +6417,7 @@ class Daemon:
         thread = self._cores_thread
         if thread is not None and thread.is_alive():
             return
-        asked = self._requests.take("cores")
+        asked = self._requests.pending("cores")
         now = self.clock()
         if not asked and (now < self._cores_next or not cores.check_due(self.paths, self.wall())):
             return
@@ -6436,12 +6436,15 @@ class Daemon:
         try:
             _record, events = cores.check(self.cfg, self.paths, installed, mark=self.mark)
         except cores.ReleaseCheckBusy:
-            return  # проверку уже выполняет CLI
+            pass  # проверку уже выполняет CLI
         except Exception as exc:  # проверка обновлений не должна ронять демон
             self.log.error("выпуски ядер на GitHub не проверены: %s", exc)
-            return
-        for text, notify in events:
-            self.notifier.event("cores", text, notify=notify)
+        else:
+            for text, notify in events:
+                self.notifier.event("cores", text, notify=notify)
+        finally:
+            # Запросы панели, поступившие до завершения, относятся к текущему опросу.
+            self._requests.take("cores")
 
     # --- фоновые проверки сети (ТЗ R4) ---------------------------------------------
 
