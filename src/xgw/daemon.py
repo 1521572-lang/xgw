@@ -31,6 +31,7 @@ import sqlite3
 import threading
 import time
 from collections import deque
+from collections.abc import Iterator
 from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -550,6 +551,7 @@ class _UserRequests:
         self._lock = threading.Lock()
         self._actions: set[str] = set()
         self._speed_targets: set[str] = set()
+        self._active_speed: tuple[str, str] | None = None
 
     def add(self, action: str) -> None:
         with self._lock:
@@ -565,18 +567,36 @@ class _UserRequests:
             self._actions.difference_update(ready)
             return ready
 
-    def add_speed(self, key: str) -> None:
+    def add_speed(self, key: str) -> bool:
         with self._lock:
+            if self._active_speed is not None and key in self._active_speed:
+                return False
             self._speed_targets.add(key)
+            return True
 
     def speed_targets(self) -> set[str]:
         with self._lock:
-            return self._speed_targets.copy()
+            targets = self._speed_targets.copy()
+            if self._active_speed is not None:
+                tag, fingerprint = self._active_speed
+                targets.add(fingerprint or tag)
+            return targets
 
     def take_speed(self) -> set[str]:
         with self._lock:
             ready, self._speed_targets = self._speed_targets, set()
             return ready
+
+    @contextlib.contextmanager
+    def measuring_speed(self, tag: str, fingerprint: str) -> Iterator[None]:
+        with self._lock:
+            self._active_speed = (tag, fingerprint)
+            self._speed_targets.difference_update(self._active_speed)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._active_speed = None
 
 
 @dataclasses.dataclass
@@ -1706,8 +1726,8 @@ class Daemon:
     def request_speed_one(self, key: str) -> None:
         """Панель, приложение: замерить скорость одного сервера сейчас (тег или отпечаток),
         без общего замера всех. Сервер встаёт первым в очередь замеров."""
-        self._requests.add_speed(key)
-        self.poke.set()
+        if self._requests.add_speed(key):
+            self.poke.set()
 
     def request_core_check(self) -> None:
         """Панель: проверить выпуски ядер на GitHub сейчас."""
@@ -1725,9 +1745,9 @@ class Daemon:
         return self._requests.pending("speed") or bool(set(self.speed_queue) - self._speed_any)
 
     def speed_one_pending(self) -> list[str]:
-        """Кнопки у серверов: что ещё ждёт замера (теги и отпечатки из запроса и probe-теги
-        в очереди)."""
-        return sorted(self._requests.speed_targets() | (set(self.speed_queue) & self._speed_any))
+        """Кнопки у серверов: цели в очереди и текущий отдельный замер."""
+        queued = set(self.speed_queue) & self._speed_any
+        return sorted(queued | self._requests.speed_targets())
 
     @property
     def speed_wait(self) -> str:
@@ -7612,60 +7632,78 @@ class Daemon:
                 or time.monotonic() - started >= SPEED_STEP_SECONDS
             ):
                 break
-            probe_tag = self.speed_queue.popleft()
-            self._speed_forced.discard(probe_tag)
+            probe_tag = self.speed_queue[0]
             info = by_probe.get(probe_tag)
-            if info is None or not password:
-                continue
-            small = probe_tag in self._speed_small
-            self._speed_small.discard(probe_tag)
-            before = self._traffic_now(info.tag) if info.role == "proxy" else None
-            clock = time.monotonic()
-            result = self._speed(info, password, small=small)
-            elapsed = time.monotonic() - clock
-            self._own_traffic += result.bytes_read
-            self._own_by_tag[info.tag] = self._own_by_tag.get(info.tag, 0) + result.bytes_read
-            if small:
-                self.guard.spend(result.bytes_read)
-            if result.mbps is None and self.stopping:
-                # Замер прервала остановка демона: это не неудача сервера.
-                self.speed_queue.appendleft(probe_tag)
-                break
-            if info.role == "spare" and probe_tag in self._speed_any:
-                self._ping_spare(info, password)
-            background = 0.0
-            span = max(elapsed, result.seconds)
-            if before is not None and result.mbps is not None and span > 0:
-                after = self._traffic_now(info.tag)
-                if after is not None and after >= before:
-                    # Трафик клиентов через этот же сервер за время замера (ТЗ R5.3).
-                    extra = max(0, after - before - result.bytes_read)
-                    background = round(extra * 8 / span / speedguard.MB, 3)
-            total = result.mbps if result.mbps is None else round(result.mbps + background, 3)
-            records = self._speeds()
-            records[self._speed_key(info)] = {
-                "mbps": total, "bytes": result.bytes_read, "seconds": result.seconds,
-                "error": result.error, "ts": self.wall(),
-                # Замер при занятом канале (фоновый ждал дольше SPEED_FORCE_AFTER либо по
-                # кнопке): цифра может быть занижена чужой загрузкой.
-                **({"busy": True} if busy else {}),
-                # Сумма (ТЗ R5.3): сам замер и трафик клиентов через сервер за это время.
-                **({"test_mbps": result.mbps, "bg_mbps": background} if background else {}),
-            }
-            self._save_speeds(records)
-            if info.role == "proxy" and self.cfg.speed.guard:
-                self.guard.note_total(self._speed_key(info), total)
-            self.speed_done += 1
+            manual = probe_tag in self._speed_any
+            measurement = (
+                self._requests.measuring_speed(info.tag, info.fingerprint)
+                if manual and info is not None and password
+                else contextlib.nullcontext()
+            )
+            with measurement:
+                self.speed_queue.popleft()
+                forced = probe_tag in self._speed_forced
+                self._speed_forced.discard(probe_tag)
+                if info is None or not password:
+                    continue
+                if not self._measure_speed(info, password, busy=busy, manual=manual):
+                    self.speed_queue.appendleft(probe_tag)
+                    if forced:
+                        self._speed_forced.add(probe_tag)
+                    break
             count += 1
-            self._speed_ran = True
-            if result.mbps is None:
-                self.log.info("замер скорости %s не удался: %s", info.tag, result.error)
-            else:
-                self.log.info(
-                    "замер скорости %s: %s, %d байт за %.1f с", info.tag,
-                    speed.mbps_text(result.mbps), result.bytes_read, result.seconds,
-                )
         return count
+
+    def _measure_speed(self, info: NodeInfo, password: str, *, busy: bool, manual: bool) -> bool:
+        """Записывает результат одного замера. False — замер прервала остановка."""
+        probe_tag = info.probe_tag
+        small = probe_tag in self._speed_small
+        self._speed_small.discard(probe_tag)
+        before = self._traffic_now(info.tag) if info.role == "proxy" else None
+        clock = time.monotonic()
+        result = self._speed(info, password, small=small)
+        elapsed = time.monotonic() - clock
+        self._own_traffic += result.bytes_read
+        self._own_by_tag[info.tag] = self._own_by_tag.get(info.tag, 0) + result.bytes_read
+        if small:
+            self.guard.spend(result.bytes_read)
+        if result.mbps is None and self.stopping:
+            # Замер прервала остановка демона: это не неудача сервера.
+            return False
+        if info.role == "spare" and manual:
+            self._ping_spare(info, password)
+        background = 0.0
+        span = max(elapsed, result.seconds)
+        if before is not None and result.mbps is not None and span > 0:
+            after = self._traffic_now(info.tag)
+            if after is not None and after >= before:
+                # Трафик клиентов через этот же сервер за время замера (ТЗ R5.3).
+                extra = max(0, after - before - result.bytes_read)
+                background = round(extra * 8 / span / speedguard.MB, 3)
+        total = result.mbps if result.mbps is None else round(result.mbps + background, 3)
+        records = self._speeds()
+        records[self._speed_key(info)] = {
+            "mbps": total, "bytes": result.bytes_read, "seconds": result.seconds,
+            "error": result.error, "ts": self.wall(),
+            # Замер при занятом канале (фоновый ждал дольше SPEED_FORCE_AFTER либо по
+            # кнопке): цифра может быть занижена чужой загрузкой.
+            **({"busy": True} if busy else {}),
+            # Сумма (ТЗ R5.3): сам замер и трафик клиентов через сервер за это время.
+            **({"test_mbps": result.mbps, "bg_mbps": background} if background else {}),
+        }
+        self._save_speeds(records)
+        if info.role == "proxy" and self.cfg.speed.guard:
+            self.guard.note_total(self._speed_key(info), total)
+        self.speed_done += 1
+        self._speed_ran = True
+        if result.mbps is None:
+            self.log.info("замер скорости %s не удался: %s", info.tag, result.error)
+        else:
+            self.log.info(
+                "замер скорости %s: %s, %d байт за %.1f с", info.tag,
+                speed.mbps_text(result.mbps), result.bytes_read, result.seconds,
+            )
+        return True
 
     def _ping_spare(self, info: NodeInfo, password: str) -> None:
         """Кнопка замера у запасного: заодно его проверка. Задержку участника панель берёт у

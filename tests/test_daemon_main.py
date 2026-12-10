@@ -548,7 +548,8 @@ def test_failed_measurement_is_shown_and_not_repeated_until_the_round(daemon):
     assert member["speed_mbps"] is None and "тишина" in member["speed_error"]
 
 
-def test_measurement_cut_by_a_stop_is_not_recorded(daemon):
+@pytest.mark.parametrize("manual", [False, True])
+def test_measurement_cut_by_a_stop_is_not_recorded(daemon, manual):
     """Отчёт 0.1.15, Д2: остановка демона прерывает замер скорости. Прерванный замер — не
     неудача сервера: в базу он не попадает, сервер снова в очереди."""
     first, _second = _start(daemon)
@@ -561,12 +562,17 @@ def test_measurement_cut_by_a_stop_is_not_recorded(daemon):
         return SpeedResult(None, 4096, 0.4, "проверка прервана: демон останавливается")
 
     daemon._speed = cut
+    if manual:
+        daemon.request_speed_one(first)
     daemon.t += 20
     daemon.run(stop)
     daemon.store = Store(daemon.paths.db_file)
     assert daemon.measured == [first]
     assert json.loads(daemon.store.get_meta("speed") or "{}") == before
-    assert next(i.probe_tag for i in daemon.view() if i.tag == first) in daemon.speed_queue
+    queued = next(i.probe_tag for i in daemon.view() if i.tag == first)
+    assert queued in daemon.speed_queue
+    if manual:
+        assert queued in daemon._speed_forced and daemon.speed_one_pending() == [queued]
 
 
 def test_sticky_off_removes_a_leftover_main_pin(paths):
@@ -734,6 +740,71 @@ def test_one_server_is_measured_by_its_own_button(daemon):
         if second in daemon.measured:
             break
     assert daemon.measured == [spare, second]
+
+
+@pytest.mark.parametrize("scheduled", [False, True])
+def test_one_server_speed_repeats_join_the_running_measurement(daemon, monkeypatch, scheduled):
+    first, second = _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    if not scheduled:
+        daemon.cfg.speed.unlimited_hours = daemon.cfg.speed.limited_hours = 0
+    before_queue = daemon._measure_queue
+    save = daemon._save_speeds
+    fingerprint = next(info.fingerprint for info in daemon.view() if info.tag == first)
+
+    def repeat_after_transfer(*args, **kwargs):
+        daemon.request_speed_one(first)
+        return before_queue(*args, **kwargs)
+
+    def repeat_before_saving(records):
+        assert daemon.speed_one_pending() == [fingerprint]
+        assert not daemon.speed_pending
+        daemon.request_speed_one(first)
+        daemon.request_speed_one(fingerprint)
+        daemon.request_speed_one(second)
+        assert daemon.speed_one_pending() == sorted([fingerprint, second])
+        save(records)
+
+    daemon.request_speed_one(fingerprint)
+    with monkeypatch.context() as patch:
+        patch.setattr(daemon, "_measure_queue", repeat_after_transfer)
+        patch.setattr(daemon, "_save_speeds", repeat_before_saving)
+        _step(daemon)
+    assert daemon.measured == [first]
+    assert daemon.speed_one_pending() == [second]
+
+    for _ in range(2):
+        _step(daemon)
+    assert daemon.measured == [first, second]
+    assert not daemon.speed_one_pending()
+
+    daemon.request_speed_one(fingerprint)
+    _step(daemon)
+    assert daemon.measured == [first, second, first]
+
+
+def test_one_server_speed_can_be_requested_after_a_result_write_error(daemon, monkeypatch):
+    first, _second = _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    fingerprint = next(info.fingerprint for info in daemon.view() if info.tag == first)
+    before = daemon._speeds()
+
+    def fail(_records):
+        assert daemon.speed_one_pending() == [fingerprint]
+        raise OSError("test result write error")
+
+    daemon.request_speed_one(fingerprint)
+    with monkeypatch.context() as patch:
+        patch.setattr(daemon, "_save_speeds", fail)
+        with pytest.raises(OSError, match="test result write error"):
+            _step(daemon)
+    assert daemon._speeds() == before and not daemon.speed_one_pending()
+    daemon.request_speed_one(fingerprint)
+    _step(daemon)
+    assert daemon.measured == [first, first] and not daemon.speed_one_pending()
+    assert daemon._speeds()[fingerprint]["ts"] == daemon.t
 
 
 def _scan_every_step(daemon: Harness, spare: str) -> None:
