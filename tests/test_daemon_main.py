@@ -439,6 +439,46 @@ def test_free_channel_is_measured_at_once(daemon):
     assert daemon.measured[0] == first
 
 
+@pytest.mark.parametrize("started", [False, True])
+def test_speed_requests_wait_for_wan_and_resume_after_recovery(daemon, started):
+    _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    view = daemon.view()
+    observatory = daemon.observatory
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    targets = [info.tag for info in daemon._speed_targets(view, observatory)]
+    assert len(targets) > 1
+
+    if started:
+        daemon.request_speed()
+        daemon._scanned = True
+        assert daemon._speed_step(view, applied, observatory, daemon.t)
+        assert len(daemon.measured) == 1 and daemon.speed_pending
+
+    completed = list(daemon.measured)
+    progress = daemon.speed_progress()
+    before = daemon._speeds()
+    priority = next(tag for tag in reversed(targets) if tag not in completed)
+    daemon.provider = False
+    daemon.request_speed()
+    daemon.request_speed_one(priority)
+    for _ in range(2):
+        assert _step(daemon) is State.WAN_DOWN
+        assert daemon.speed_pending and daemon.speed_one_pending() == [priority]
+        assert daemon.measured == completed and daemon._speeds() == before
+        assert daemon.speed_progress() == progress
+        assert daemon.status()["speed"]["done"] == progress["done"]
+        assert daemon.status()["speed"]["total"] == progress["total"]
+
+    daemon.provider = True
+    assert _step(daemon) is State.HEALTHY
+    assert daemon.measured[len(completed)] == priority
+    _settle(daemon)
+    assert sorted(daemon.measured) == sorted(targets)
+    assert not daemon.speed_pending and daemon.speed_one_pending() == []
+
+
 def test_main_survives_a_daemon_restart(paths):
     daemon = _make(paths)
     first, second = _start(daemon)

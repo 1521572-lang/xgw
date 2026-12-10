@@ -7108,7 +7108,8 @@ class Daemon:
             if ready:
                 # Основной выключен: только замеры, без выбора и контроля основного.
                 self._speed_step(view, applied, observatory, now)
-            elif members:
+            elif members and state is not State.WAN_DOWN:
+                # При обрыве WAN сохраняем очередь и результаты до возврата связи.
                 self._speed_manual(view, applied)
             return
         # Весь дом через пул (М2б.2): подписка — только несущий канал, трафика клиентов через
