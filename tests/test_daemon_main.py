@@ -674,6 +674,57 @@ def test_bulk_speed_starts_before_xray_has_observed_members(
     assert not daemon.speed_pending and "speed_wait" not in daemon.status()
 
 
+@pytest.mark.parametrize("sticky", [False, True])
+@pytest.mark.parametrize("kind", ["new", "active", "single"])
+def test_speed_requests_wait_for_the_tick_after_xray_config_applies(
+    daemon, monkeypatch, sticky, kind,
+):
+    first, _second = _start(daemon)
+    _settle(daemon)
+    daemon.cfg.speed.sticky = sticky
+    daemon.measured.clear()
+    daemon.next_scan = daemon.t + 3600
+    view = daemon.view()
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    targets, _unknown = daemon._speed_targets(view, daemon.observatory)
+    assert len(targets) > 1
+
+    if kind == "single":
+        daemon.request_speed_one(first)
+    else:
+        daemon.request_speed()
+        if kind == "active":
+            daemon._scanned = True
+            assert daemon._speed_step(view, applied, daemon.observatory, daemon.t)
+            assert len(daemon.measured) == 1 and daemon.speed_pending
+
+    before = list(daemon.measured)
+    progress = daemon.speed_progress()
+    records = daemon._speeds()
+
+    def apply_after_signals():
+        daemon.observatory = {}
+        return True
+
+    with monkeypatch.context() as change:
+        change.setattr(daemon, "_finish_build", apply_after_signals)
+        assert _step(daemon) is State.HEALTHY
+
+    assert daemon.measured == before and daemon._speeds() == records
+    assert daemon.speed_progress() == progress
+    if kind == "single":
+        assert daemon.speed_one_pending() == [first]
+        expected = [first]
+    else:
+        assert daemon.speed_pending
+        expected = [info.tag for info in targets]
+
+    daemon.set_alive()
+    _settle(daemon)
+    assert sorted(daemon.measured) == sorted(expected)
+    assert not daemon.speed_pending and not daemon.speed_one_pending()
+
+
 def test_main_survives_a_daemon_restart(paths):
     daemon = _make(paths)
     first, second = _start(daemon)

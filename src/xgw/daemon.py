@@ -2149,7 +2149,8 @@ class Daemon:
             self._write_status(view, observatory, signals.xray_ok)
             return state
         self._manual_step(view, applied, observatory or {}, signals)
-        self._main_step(view, applied, observatory or {}, state, signals, now)
+        # Наблюдения сняты до применения; замеры продолжатся со следующим снимком.
+        self._main_step(view, applied, observatory or {}, state, signals, now, measure=not changed)
         at = self._spent("основной сервер и замеры подписки", at)
         if signals.xray_ok and not changed:  # после перезапуска Xray пробы ядра устарели
             self._pool_speed_step(applied, observatory or {}, now)
@@ -7135,7 +7136,7 @@ class Daemon:
 
     def _main_step(
         self, view: list[NodeInfo], applied: dict | None, observatory: dict,
-        state: State, signals: Signals, now: float,
+        state: State, signals: Signals, now: float, *, measure: bool,
     ) -> None:
         """Основной сервер: выбрать, закрепить в ядре, при отказе сразу сменить, после
         очередного замера — сменить на заметно более быстрый, в том числе запасной (его
@@ -7160,25 +7161,27 @@ class Daemon:
         ready = not self.probe_target and state in (State.HEALTHY, State.DEGRADED) and members
         if not (self.cfg.speed.sticky and ready):
             self._release_main()
-            if ready:
+            if measure and ready:
                 # Основной выключен: только замеры, без выбора и контроля основного.
                 self._speed_step(view, applied, observatory, now)
-            elif members and state is not State.WAN_DOWN:
+            elif measure and members and state is not State.WAN_DOWN:
                 # При обрыве WAN сохраняем очередь и результаты до возврата связи.
                 self._speed_manual(view, applied)
             return
         # Весь дом через пул (М2б.2): подписка — только несущий канал, трафика клиентов через
         # неё нет — ни пассивной оценки, ни контроля скорости; плановых замеров тоже (_speed_step).
-        carrier = traffic.whole_house(self.cfg)
-        if self.cfg.speed.guard and not carrier:
-            # Пассивная оценка — до замеров: участнику, через которого и так качают, замер не
-            # нужен (ТЗ R5.2).
-            self._passive_step(view)
-        measured = self._speed_step(view, applied, observatory, now)
-        if carrier:
-            self.guard.episode = None
-        else:
-            self._guard_step(view, applied, observatory)
+        measured = False
+        if measure:
+            carrier = traffic.whole_house(self.cfg)
+            if self.cfg.speed.guard and not carrier:
+                # Пассивная оценка — до замеров: участнику, через которого и так качают, замер не
+                # нужен (ТЗ R5.2).
+                self._passive_step(view)
+            measured = self._speed_step(view, applied, observatory, now)
+            if carrier:
+                self.guard.episode = None
+            else:
+                self._guard_step(view, applied, observatory)
         alive = [
             info for info in members if (observatory.get(info.tag) or {}).get("alive")
         ]
