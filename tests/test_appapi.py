@@ -466,6 +466,24 @@ def test_phone_server_selection_repeat_leaves_no_event_and_does_not_wake(api):
         assert store.recent_events() == before
 
 
+def test_phone_sticky_repeat_leaves_no_event_and_does_not_wake(api):
+    phone = _pair(api)
+    payload = {"name": "sticky", "on": False}
+    api.daemon.poke.clear()
+    status, result = phone.signed("POST", "/api/act", payload)
+    assert status == 200 and result["ok"] and api.daemon.poke.is_set()
+    assert api.saved()["sticky"] is False
+
+    api.daemon.poke.clear()
+    with actions.open_store(api.paths) as store:
+        before = store.recent_events()
+    status, repeated = phone.signed("POST", "/api/act", payload)
+    assert status == 200 and repeated == result
+    assert not api.daemon.poke.is_set()
+    with actions.open_store(api.paths) as store:
+        assert store.recent_events() == before
+
+
 def test_big_state_goes_gzipped_when_the_phone_asks(api):
     phone = _pair(api)
     status, plain = phone.signed("GET", "/api/state")

@@ -2059,19 +2059,21 @@ class Panel:
                 self._wake()
             return outcome
         if name == "sticky":
-            if not isinstance(body.get("on"), bool):
+            on = body.get("on")
+            if not isinstance(on, bool):
                 return actions.Outcome(2, "ожидается on: true или false")
-            if managed.set_sticky(store_path, body["on"]):
+            changed = managed.set_sticky(store_path, on)
+            if changed:
                 self._event(
-                    "основной сервер включён в панели" if body["on"]
+                    "основной сервер включён в панели" if on
                     else "основной сервер выключен в панели: сервер выбирает ядро по задержке"
                 )
-                self._wake()
-            if body["on"]:
-                return actions.Outcome(
-                    0, "Основной сервер включён: весь трафик пойдёт через самый быстрый"
-                )
-            return actions.Outcome(0, "Основной сервер выключен: сервер выбирает ядро")
+            self._wake(notify=changed)
+            text = (
+                "Основной сервер включён: весь трафик пойдёт через самый быстрый" if on
+                else "Основной сервер выключен: сервер выбирает ядро"
+            )
+            return actions.Outcome(0, text, changed=changed)
         if name == "netcheck":
             return self._netcheck.start(cfg, self.capture_factory)
         if name in ("refresh", "scan", "speed", "speed/one"):

@@ -2051,6 +2051,49 @@ def test_sticky_switch_and_speed_button(rig, user):
     assert not user.act("sticky", {"on": "да"})["ok"]
 
 
+@pytest.mark.parametrize("on", [False, True])
+def test_sticky_repeat_reads_saved_mode_without_waking(rig, user, on):
+    if on:
+        assert user.act("sticky", {"on": False})["ok"]
+    rig.daemon.poke.clear()
+    assert managed.set_sticky(rig.store_path, on)
+    assert rig.panel.cfg.speed.sticky is not on
+    before = rig.store_path.read_bytes()
+    inode = rig.store_path.stat().st_ino
+    with actions.open_store(rig.paths) as store:
+        events = store.recent_events()
+
+    result = user.act("sticky", {"on": on})
+    assert result["ok"] and user.state()["sticky"]["on"] is on
+    assert not rig.daemon.poke.is_set()
+
+    rig.panel.stop()
+    cfg, _warnings = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    rig.panel.start()
+    user.port = rig.panel.port
+    assert user.act("sticky", {"on": on}) == result
+    assert not rig.daemon.poke.is_set()
+    assert rig.store_path.read_bytes() == before and rig.store_path.stat().st_ino == inode
+    with actions.open_store(rig.paths) as store:
+        assert store.recent_events() == events
+
+
+def test_sticky_repeat_can_retry_after_unreadable_saved_settings(rig, user):
+    damaged = b"{"
+    rig.store_path.write_bytes(damaged)
+    result = user.act("sticky", {"on": False})
+    assert not result["ok"] and "не читается" in result["text"]
+    assert user.state()["sticky"]["on"] is True
+    assert rig.store_path.read_bytes() == damaged and not rig.daemon.poke.is_set()
+    with actions.open_store(rig.paths) as store:
+        assert not store.recent_events()
+
+    rig.store_path.write_bytes(b"{}")
+    assert user.act("sticky", {"on": False})["ok"] and rig.daemon.poke.is_set()
+    assert user.state()["sticky"]["on"] is False
+
+
 _SPEED_DISABLED = CONFIG + "\n[speed]\nunlimited_hours = 0\nlimited_hours = 0\n"
 
 
