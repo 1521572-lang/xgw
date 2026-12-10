@@ -15,6 +15,7 @@ from xgw.daemon import MAIN_COOLDOWN, PROMOTE_WAIT
 from xgw.paths import Paths, atomic_write_json
 from xgw.store import Store
 from xgw.watch import standalone
+from xgw.watch.scan import ScanResult
 from xgw.watch.speed import SpeedResult
 from xgw.watch.states import State
 from xgw.xraycore.api import BalancerInfo
@@ -834,6 +835,56 @@ def test_one_server_is_measured_by_its_own_button(daemon):
         if second in daemon.measured:
             break
     assert daemon.measured == [spare, second]
+
+
+@pytest.mark.parametrize("diagnosis", ["unreachable", "partial"])
+def test_spare_speed_preserves_the_scan_until_probe_target_recovers(daemon, monkeypatch, diagnosis):
+    _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    daemon.cfg.speed.unlimited_hours = daemon.cfg.speed.limited_hours = 0
+    daemon.next_scan = float("inf")
+    spare = next(info for info in daemon.view() if info.role == "spare")
+    daemon.store.save_scan(spare.probe_tag, "OK", 65536, 0.8, ts=daemon.t - 30)
+    daemon._note_rtt(spare, ScanResult(spare.tag, "OK", 65536, 0.8, rtt_ms=120))
+    saved = daemon.store.scans()[spare.probe_tag]
+    samples = []
+
+    def probe(info, _password):
+        samples.append(info.tag)
+        if daemon.probe_target or daemon._diag_partial:
+            return ScanResult(info.tag, "TIMEOUT", 0, 0.9, rtt_ms=900)
+        return ScanResult(info.tag, "OK", 65536, 0.3, rtt_ms=50)
+
+    if diagnosis == "unreachable":
+        daemon.probe_target = "пробный адрес недоступен"
+    else:
+        result = ScanResult(spare.tag, "TIMEOUT", 0, 0.2, kind="connect")
+        daemon._diag_partial = {spare.tag: (result, daemon.t)}
+
+    monkeypatch.setattr(daemon, "_probe_scan", probe)
+    daemon.request_speed_one(spare.fingerprint)
+    with monkeypatch.context() as outage:
+        outage.setattr(
+            daemon, "_probe_target",
+            lambda _view, _applied, signals, _now: replace(
+                signals, probe_target_ok=diagnosis != "unreachable",
+            ),
+        )
+        _step(daemon)
+    assert daemon.measured == [spare.tag] and samples == []
+    assert daemon._speeds()[spare.fingerprint]["ts"] == daemon.t
+    assert not daemon.speed_one_pending()
+    assert daemon.store.scans()[spare.probe_tag] == saved
+    assert daemon.rtt_ms(spare.fingerprint) == 120
+
+    daemon.probe_target = ""
+    daemon._diag_partial.clear()
+    daemon.request_speed_one(spare.fingerprint)
+    _step(daemon)
+    assert daemon.measured == [spare.tag, spare.tag] and samples == [spare.tag]
+    assert daemon.store.scans()[spare.probe_tag]["ts"] == daemon.t
+    assert daemon.rtt_ms(spare.fingerprint) == 50
 
 
 @pytest.mark.parametrize("scheduled", [False, True])
