@@ -227,7 +227,8 @@ class Sidebar(QtWidgets.QFrame):
         self.auto.setToolTip("Вернуть выбор серверов демону. "
                              "Фильтр подписки не ограничивает автовыбор.")
         self.auto.clicked.connect(lambda: bridge.automatic(self._source))
-        actions = QtWidgets.QHBoxLayout()
+        # Both labels need the full sidebar width when the pane is narrow.
+        actions = QtWidgets.QVBoxLayout()
         actions.addWidget(self.choose)
         actions.addWidget(self.auto)
         column.addLayout(actions)

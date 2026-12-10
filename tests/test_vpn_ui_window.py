@@ -14,6 +14,9 @@ os.environ["XGW_UI_QT"] = "PyQt6"
 QtWidgets = pytest.importorskip("PyQt6.QtWidgets")
 pytest.importorskip("PyQt6.QtSvg")
 
+from PyQt6.QtTest import QTest  # noqa: E402
+
+from vpn_ui.qt import Qt  # noqa: E402
 from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, login  # noqa: E402
@@ -117,19 +120,68 @@ def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path):
         assert window.tools.nav_buttons["zapret2"].isChecked()
         assert window.widgets._by_key["zapret2"].property("active") is True
 
-        window.open_section("devices")
+        for key in ("devices", "traffic", "diagnostics", "subscriptions", "servers", "extra"):
+            button = window.tools.nav_buttons[key]
+            QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+            app.processEvents()
+            assert window.tools.key == key and button.isChecked()
+            assert window.tools.pages[key].isVisible()
+
+        width = window.tools.rail.width()
+        window.resize(720, 700)
         app.processEvents()
-        assert window.tools.key == "devices"
-        assert window.tools.nav_buttons["devices"].isChecked()
+        assert window.tools.rail.width() < width
+        assert window.tools.nav_buttons["extra"].text() == ""
+        assert window.tools.nav_buttons["extra"].accessibleName() == "Ещё"
+        window.resize(1000, 700)
+        app.processEvents()
+        assert window.tools.rail.width() == width
+        assert window.tools.nav_buttons["extra"].text() == "Ещё"
 
         window.apply_theme("light")
         assert app.property("xgw_colors")["bg"] == "#ffffff"
         window.apply_theme("dark")
         assert app.property("xgw_colors")["bg"] == "#16141c"
 
-        window._escape()
+        QTest.mouseClick(window.tools.back_button, Qt.MouseButton.LeftButton)
         assert not window.tools.isVisible()
-        assert window.widgets._by_key["devices"].property("active") is False
+        assert window.widgets._by_key["zapret2"].property("active") is False
+        window.open_section("devices")
+        QTest.keyClick(window.tools, Qt.Key.Key_Escape)
+        assert not window.tools.isVisible()
+    finally:
+        window.close()
+
+
+def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    api = GuardedApiClient(None)
+    bridge = XgwBridge(api)
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
+    window.resize(1000, 700)
+    window.show()
+    screenshots = os.environ.get("XGW_SIDEBAR_SCREENSHOTS")
+    try:
+        sidebar = window.sidebar
+        for theme_name in ("dark", "light"):
+            window.apply_theme(theme_name)
+            for width in (280, 200):
+                window.sidebar_width = width
+                window._place()
+                app.processEvents()
+                assert sidebar.width() == width
+                assert sidebar.choose.geometry().bottom() < sidebar.auto.geometry().top()
+                for button in (sidebar.choose, sidebar.auto):
+                    assert button.isVisible()
+                    option = QtWidgets.QStyleOptionButton()
+                    button.initStyleOption(option)
+                    contents = button.style().subElementRect(
+                        QtWidgets.QStyle.SubElement.SE_PushButtonContents, option, button,
+                    )
+                    assert contents.width() >= button.fontMetrics().horizontalAdvance(button.text())
+                if screenshots:
+                    path = Path(screenshots) / f"sidebar-{theme_name}-{width}.png"
+                    assert sidebar.grab().save(str(path))
     finally:
         window.close()
 
