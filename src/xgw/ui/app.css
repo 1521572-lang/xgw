@@ -1,22 +1,28 @@
-/* Панель XGW. Без внешних шрифтов и картинок: всё лежит рядом и отдаётся самим шлюзом. */
+/* Панель XGW в стиле Proton VPN для Windows (WinUI 3). Без внешних шрифтов и картинок. */
 
 :root {
   color-scheme: dark;
-  --bg: #0b1017;
-  --card: #131a24;
-  --card-2: #18212d;
-  --line: #243040;
-  --text: #e8eef6;
-  --muted: #8d9aac;
-  --accent: #2fd39a;
-  --accent-ink: #04271b;
-  --warn: #f2b544;
-  --bad: #ff6f6f;
-  --info: #62adff;
-  --shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 12px 32px rgb(0 0 0 / 22%);
-  --radius: 18px;
+  --bg: #16141c;
+  --card: #1f1d29;
+  --card-2: #292733;
+  --card-3: #343140;
+  --line: rgba(255, 255, 255, 0.10);
+  --text: #ffffff;
+  --muted: rgba(255, 255, 255, 0.68);
+  --primary: #6d4aff;
+  --primary-hover: #7c5cff;
+  --primary-active: #8a6eff;
+  --link: #9880ff;
+  --accent: #2cffcc;
+  --accent-soft: #4bb99d;
+  --accent-ink: #16141c;
+  --warn: #ffad33;
+  --bad: #f7607b;
+  --info: #9880ff;
+  --shadow: 0 2px 6px rgb(0 0 0 / 35%), 0 12px 32px rgb(0 0 0 / 28%);
+  --radius: 12px;
   --page: 1120px;
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Ubuntu, Cantarell, "Noto Sans", sans-serif;
+  font: 15px/1.5 "Segoe UI Variable Display", "Segoe UI", "Inter", "Ubuntu Sans", "Ubuntu", system-ui, sans-serif;
 }
 
 /* На широком мониторе страница шире: при 1120px по бокам оставались огромные поля, а длинные
@@ -28,18 +34,24 @@
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --bg: #eef1f5;
+    --bg: #f5f4f2;
     --card: #ffffff;
-    --card-2: #f4f6f9;
-    --line: #dde3ea;
-    --text: #17202b;
-    --muted: #5d6a7a;
-    --accent: #10a271;
+    --card-2: #f1f0ee;
+    --card-3: #e5e4e1;
+    --line: rgba(12, 12, 20, 0.10);
+    --text: #0c0c14;
+    --muted: rgba(12, 12, 20, 0.65);
+    --primary: #6d4aff;
+    --primary-hover: #6243e6;
+    --primary-active: #573bcc;
+    --link: #6d4aff;
+    --accent: #1ea885;
+    --accent-soft: #1ea885;
     --accent-ink: #ffffff;
-    --warn: #b17208;
-    --bad: #cf3d3d;
-    --info: #1f6fd0;
-    --shadow: 0 1px 2px rgb(20 30 45 / 8%), 0 10px 28px rgb(20 30 45 / 8%);
+    --warn: #c77700;
+    --bad: #b71432;
+    --info: #6d4aff;
+    --shadow: 0 1px 3px rgb(12 12 20 / 8%), 0 10px 26px rgb(12 12 20 / 7%);
   }
 }
 
@@ -186,12 +198,19 @@ button, textarea, input { font: inherit; color: inherit; }
 /* --- главная кнопка ------------------------------------------------------- */
 
 .hero {
+  --hero-glow: var(--bad);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 2rem 1.2rem 1.3rem;
   text-align: center;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--hero-glow) 22%, transparent) 0%, transparent 62%),
+    var(--card);
 }
+.hero[data-tone="ok"] { --hero-glow: var(--accent); }
+.hero[data-tone="warn"] { --hero-glow: var(--warn); }
+.hero[data-tone="bad"], .hero[data-tone="off"] { --hero-glow: var(--bad); }
 
 .hero h1 { margin-top: 1.4rem; font-size: 1.45rem; font-weight: 700; }
 .hero > .muted { margin-top: .3rem; max-width: 30ch; }
@@ -201,12 +220,12 @@ button, textarea, input { font: inherit; color: inherit; }
 .lifecycle[data-tone="bad"] { color: var(--bad); }
 
 .power {
-  --tone: var(--muted);
+  --tone: var(--primary);
   display: grid;
   place-items: center;
   width: 9.6rem;
   height: 9.6rem;
-  border: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border: 2px solid color-mix(in srgb, var(--tone) 65%, transparent);
   border-radius: 50%;
   background: var(--card-2);
   color: var(--tone);
@@ -223,7 +242,10 @@ button, textarea, input { font: inherit; color: inherit; }
   stroke-linecap: round;
 }
 
-.power:hover:not(:disabled) { transform: scale(1.03); }
+.power:hover:not(:disabled) {
+  transform: scale(1.03);
+  background: color-mix(in srgb, var(--tone) 12%, var(--card-2));
+}
 .power:active:not(:disabled) { transform: scale(.97); }
 .power:disabled { cursor: not-allowed; opacity: .55; }
 
@@ -233,8 +255,8 @@ button, textarea, input { font: inherit; color: inherit; }
   background: var(--tone);
   color: var(--accent-ink);
   box-shadow:
-    0 0 0 .55rem color-mix(in srgb, var(--tone) 16%, transparent),
-    0 0 3.2rem color-mix(in srgb, var(--tone) 42%, transparent);
+    0 0 0 .55rem color-mix(in srgb, var(--tone) 18%, transparent),
+    0 0 3.2rem color-mix(in srgb, var(--tone) 44%, transparent);
 }
 
 .hero[data-tone="warn"] .power[aria-pressed="true"] { --tone: var(--warn); color: #2b1d00; }
@@ -280,17 +302,27 @@ button, textarea, input { font: inherit; color: inherit; }
   gap: .4rem;
   padding: .5rem .95rem;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--card-2);
   cursor: pointer;
   white-space: nowrap;
   transition: background .15s ease, border-color .15s ease, opacity .15s ease;
 }
 
-.btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 35%, var(--line)); }
+.btn:hover:not(:disabled) {
+  background: var(--card-3);
+  border-color: color-mix(in srgb, var(--text) 25%, var(--line));
+}
 .btn:disabled { cursor: not-allowed; opacity: .55; }
-.btn.primary { border-color: transparent; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.btn.danger { border-color: transparent; background: var(--bad); color: #2b0606; font-weight: 600; }
+.btn.primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+.btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn.primary:active:not(:disabled) { background: var(--primary-active); }
+.btn.danger { border-color: transparent; background: var(--bad); color: #ffffff; font-weight: 600; }
 .btn.ghost { background: transparent; }
 .btn.small-btn, .btn.ghost { padding: .32rem .7rem; font-size: .9rem; }
 .btn[data-busy="1"]::before {
@@ -323,7 +355,7 @@ button, textarea, input { font: inherit; color: inherit; }
 .icon-btn:hover { border-color: var(--line); color: var(--text); }
 .icon-btn svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* --- добавление подписки -------------------------------------------------- */
 
@@ -388,7 +420,7 @@ button, textarea, input { font: inherit; color: inherit; }
 .house-note { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .8rem 0 0; }
 .house-note > span { flex: 1 1 14rem; }
 a.btn { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
-a.btn.primary { color: var(--accent-ink); }
+a.btn.primary { color: #ffffff; }
 /* QR-код — тёмные модули на белом в любой теме: так его читает камера телефона. */
 .qr {
   display: block;
@@ -481,8 +513,8 @@ a.icon-btn { text-decoration: none; }
   padding-right: .6rem;
   padding-left: .6rem;
   border-top-color: transparent;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
 }
 
 .servers > li.selected + li { border-top-color: transparent; }
@@ -657,8 +689,11 @@ a.icon-btn { text-decoration: none; }
   cursor: pointer;
 }
 .mode-tab:hover { color: var(--text); }
-.mode-tab[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
-.mode-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mode-tab[aria-selected="true"] {
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+  color: var(--link);
+}
+.mode-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .head-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
 
 /* Бесплатные серверы — по источникам, как серверы подписок; в шапке источника — итог опроса. */
@@ -695,7 +730,7 @@ a.icon-btn { text-decoration: none; }
   transition: transform .15s ease;
 }
 
-.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"] { background: var(--primary); }
 .switch[aria-checked="true"]::after { transform: translateX(1rem); }
 .switch:disabled { cursor: not-allowed; opacity: .4; }
 
@@ -766,7 +801,16 @@ a.icon-btn { text-decoration: none; }
 /* --- страница входа ------------------------------------------------------- */
 
 body.login { display: grid; place-items: center; padding: 1.5rem; }
-.login-card { display: flex; flex-direction: column; gap: .8rem; width: min(27rem, 100%); padding: 2rem 1.7rem; }
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: .8rem;
+  width: min(27rem, 100%);
+  padding: 2rem 1.7rem;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 45%),
+    var(--card);
+}
 .login-card h1 { font-size: 1.35rem; }
 .login-card img { border-radius: 14px; }
 .command { margin: 0; padding: .6rem .8rem; border-radius: 10px; background: var(--card-2); font-family: ui-monospace, "Ubuntu Mono", Menlo, Consolas, monospace; }

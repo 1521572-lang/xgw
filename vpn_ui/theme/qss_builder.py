@@ -90,17 +90,33 @@ QPushButton#ConnectButton {{ background: {c.primary.qss}; color: {c.text_on_prim
 QPushButton#ConnectButton:hover {{ background: {c.primary_hover.qss}; }}
 QPushButton#ConnectButton:pressed {{ background: {c.primary_active.qss}; }}
 QPushButton#ConnectButton:focus {{ border: 2px solid {c.text.qss}; }}
-QPushButton#CancelButton, QPushButton#DisconnectButton {{ background: {c.weak.qss};
-    color: {c.text.qss}; }}
+QPushButton#ConnectButton[variant="disconnect"],
+QPushButton#ConnectButton[variant="cancel"],
+QPushButton#CancelButton, QPushButton#DisconnectButton {{
+    background: {c.weak.qss}; color: {c.text.qss}; }}
+QPushButton#ConnectButton[variant="disconnect"]:hover,
+QPushButton#ConnectButton[variant="cancel"]:hover,
 QPushButton#CancelButton:hover, QPushButton#DisconnectButton:hover {{
     background: {c.weak_danger_hover.qss}; }}
+QPushButton#ConnectButton[variant="disconnect"]:pressed,
+QPushButton#ConnectButton[variant="cancel"]:pressed,
 QPushButton#CancelButton:pressed, QPushButton#DisconnectButton:pressed {{
     background: {c.weak_danger_active.qss}; }}
+QPushButton#ConnectButton[variant="disconnect"]:focus,
+QPushButton#ConnectButton[variant="cancel"]:focus,
 QPushButton#CancelButton:focus, QPushButton#DisconnectButton:focus {{
     border: 2px solid {c.border_focus.qss}; }}
+QPushButton#ConnectButton:disabled {{
+    background: {c.bg_weak.qss}; color: {c.text_disabled.qss};
+    border-color: {c.border_weak.qss}; }}
 QFrame#ErrorBar {{ background: {c.bg_weak.qss}; border: 1px solid {c.border_weak.qss};
     border-radius: {Metrics.ROW_RADIUS}px; }}
 QLabel#ErrorText {{ {_font(BODY)} }}
+QFrame#GatewayDetails {{ background: transparent; border: none; }}
+QFrame#GatewayMetric {{ background: {c.fill.qss}; border: 1px solid {c.border_weak.qss};
+    border-radius: {Metrics.ROW_RADIUS}px; }}
+QFrame#GatewayMetric:hover {{ background: {c.fill_hover.qss};
+    border-color: {c.border_norm.qss}; }}
 
 QLabel#StatusTitle {{ {_font(BODY_STRONG)} }}
 QLabel#StatusDescription {{ color: {c.text_weak.qss}; {_font(BODY)} }}

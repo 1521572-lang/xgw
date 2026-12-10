@@ -1,12 +1,9 @@
-"""Светлая тема окна XGW (единственная): палитра Qt и одна таблица стилей (QSS) по токенам цвета.
+"""Темы окна XGW (тёмная и светлая): палитра Qt и одна таблица стилей (QSS) по токенам цвета.
 
-Вид следует Proton VPN для Windows: спокойные строки, крупная кнопка подключения,
-карта с отметкой страны, боковая панель быстрых действий и карточки сведений о серверах.
-
-Палитра — Proton Light (веб-интерфейс Proton): белые поверхности, пурпурный акцент
-#6D4AFF, сигнальные цвета с затемнением под контраст на белом. Выбор «системная/тёмная»
-убран вместе с переключателем в навигации. Состояние окно всегда пишет и словом, и значком —
-цвет только подсказка.
+Вид следует Proton VPN для Windows: глубокий графитовый фон в тёмной теме (#16141C),
+чистый светлый фон (#FFFFFF / #F5F4F2) в светлой, фирменный пурпурный акцент #6D4AFF,
+спокойные карточки и чёткие сигнальные цвета. Состояние окно всегда пишет и словом,
+и значком — цвет только подсказка.
 """
 
 from __future__ import annotations
@@ -14,19 +11,23 @@ from __future__ import annotations
 from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication
 
-THEMES = ("light",)
-THEME_NAMES = {"light": "Светлая"}
+THEMES = ("dark", "light")
+THEME_NAMES = {"dark": "Тёмная", "light": "Светлая"}
 
+DARK = {
+    "bg": "#16141c", "panel": "#1d1b26", "surface": "#292733", "surface2": "#343140",
+    "border": "#3f3b4c", "text": "#ffffff", "muted": "#b3b0bf", "accent": "#6d4aff",
+    "accent_hover": "#7c5cff", "accent_active": "#8a6eff",
+    "accent_text": "#ffffff", "ok": "#4bb99d", "warn": "#ffad33", "bad": "#f7607b",
+    "off": "#7b778a", "busy": "#9880ff", "focus": "#6d4aff", "nav": "#1b1924",
+    "selected": "#352b59",
+}
 LIGHT = {
-    # Proton Light: bg/surface=background-norm (#FFFFFF), surface2=background-weak (#F1F1F4),
-    # border=border-weak, text=text-norm, muted=text-hint, accent=interaction-norm (#6D4AFF,
-    # текст на нём белый), ok/warn/bad=signal-* (warn и bad затемнены ради контраста на белом),
-    # off=text-disabled, busy=interaction-norm-active, focus=акцент, nav=рейка background-weak,
-    # selected=акцент ~14% на белом. Палитра одна: тёмной темы в окне больше нет.
-    "bg": "#ffffff", "panel": "#fbfbfd", "surface": "#ffffff", "surface2": "#f1f1f4",
-    "border": "#e3e2e9", "text": "#1c1b24", "muted": "#716f7f", "accent": "#6d4aff",
-    "accent_text": "#ffffff", "ok": "#1ea885", "warn": "#c77700", "bad": "#d93757",
-    "off": "#a7a4b5", "busy": "#8a6eff", "focus": "#6d4aff", "nav": "#f1f1f4",
+    "bg": "#ffffff", "panel": "#f5f4f2", "surface": "#ffffff", "surface2": "#f1f0ee",
+    "border": "#e5e4e1", "text": "#0c0c14", "muted": "#615f6c", "accent": "#6d4aff",
+    "accent_hover": "#6243e6", "accent_active": "#573bcc",
+    "accent_text": "#ffffff", "ok": "#1ea885", "warn": "#c77700", "bad": "#b71432",
+    "off": "#9c99aa", "busy": "#6d4aff", "focus": "#6d4aff", "nav": "#f5f4f2",
     "selected": "#ebe6ff",
 }
 TONES = ("ok", "warn", "bad", "off", "busy")
@@ -42,8 +43,8 @@ def mix(one: str, two: str, share: float) -> str:
 
 
 def tokens(app: QApplication, choice: str) -> dict[str, str]:
-    """Токены темы. Тема одна — светлая; аргументы сохранены ради прежних вызовов."""
-    return LIGHT
+    """Токены темы: `dark` даёт тёмную палитру Proton Windows, иначе светлую."""
+    return DARK if choice == "dark" else LIGHT
 
 
 def current(app: QApplication | None = None) -> dict[str, str]:
@@ -89,14 +90,18 @@ def _tones(c: dict[str, str]) -> str:
 
 
 def stylesheet(c: dict[str, str]) -> str:
-    """Таблица стилей. Шрифты — в pt: при масштабе 100–200 % Qt пересчитывает их сам."""
+    """Таблица стилей WinUI 3 / Proton Windows. Шрифты — в pt для системного DPI."""
+    accent_hover = c.get("accent_hover", c["accent"])
+    accent_active = c.get("accent_active", c["accent"])
+    hover_surface = mix(c["surface2"], c["text"], 0.92)
     return f"""
 QMainWindow, QWidget#page, QScrollArea {{ background: {c['bg']}; }}
+QScrollArea > QWidget > QWidget {{ background: {c['bg']}; }}
 QWidget {{ color: {c['text']}; }}
 QWidget#rail {{ background: {c['nav']}; border-right: 1px solid {c['border']}; }}
 QLabel#brand {{ color: {c['accent']}; font-size: 18pt; font-weight: 700; }}
 QToolButton#navButton {{
-    color: {c['muted']}; background: transparent; border: none; border-radius: 8px;
+    color: {c['muted']}; background: transparent; border: none; border-radius: 6px;
     padding: 8px 12px; font-size: 10.5pt; text-align: left;
 }}
 QToolButton#navButton:hover {{ background: {c['surface2']}; color: {c['text']}; }}
@@ -110,18 +115,19 @@ QFrame#quick {{ background: {c['panel']}; }}
 QLabel#quickTitle {{ color: {c['muted']}; font-size: 7.5pt; font-weight: 700;
     qproperty-alignment: AlignCenter; }}
 QToolButton#quickButton {{ color: {c['muted']}; background: transparent;
-    border: 1px solid transparent; border-radius: 12px; padding: 10px 2px; font-size: 9pt; }}
+    border: 1px solid transparent; border-radius: 8px; padding: 10px 2px; font-size: 9pt; }}
 QToolButton#quickButton:hover {{ background: {c['surface2']}; color: {c['text']};
     border-color: {c['border']}; }}
 QToolButton#quickButton:focus {{ border: 2px solid {c['focus']}; }}
 QFrame#card, QFrame#alert {{
-    background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 14px;
+    background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 8px;
 }}
-QFrame#alert {{ border-radius: 12px; }}
+QFrame#alert {{ border-radius: 8px; }}
 QFrame#metric {{
-    background: {mix(c['surface2'], c['panel'], 0.7)}; border: none; border-radius: 8px;
+    background: {mix(c['surface2'], c['panel'], 0.7)};
+    border: 1px solid {c['border']}; border-radius: 8px;
 }}
-QFrame#row {{ background: transparent; border: 1px solid transparent; border-radius: 8px; }}
+QFrame#row {{ background: transparent; border: 1px solid transparent; border-radius: 6px; }}
 QFrame#row:hover {{ background: {c['surface2']}; border-color: transparent; }}
 QFrame#row[main="true"] {{ border: 1px solid {c['accent']}; background: {c['selected']}; }}
 QLabel#shieldWord {{ font-size: 10pt; font-weight: 700; }}
@@ -148,17 +154,26 @@ QLabel#chip {{
 {_tones(c)}
 QPushButton {{
     background: {c['surface2']}; color: {c['text']}; border: 1px solid {c['border']};
-    border-radius: 10px; padding: 7px 16px;
+    border-radius: 6px; padding: 7px 16px;
 }}
-QPushButton:hover {{ border-color: {c['accent']}; }}
+QPushButton:hover {{ background: {hover_surface}; border-color: {c['accent']}; }}
+QPushButton:pressed {{ background: {c['selected']}; }}
 QPushButton:focus {{ border: 2px solid {c['focus']}; }}
-QPushButton:disabled {{ color: {c['muted']}; }}
+QPushButton:disabled {{
+    background: {c['panel']}; color: {c['muted']}; border-color: {c['border']};
+}}
 QPushButton#primary, QPushButton#connect[tone="off"] {{
     background: {c['accent']}; color: {c['accent_text']}; border: 1px solid {c['accent']};
     font-weight: 700;
 }}
+QPushButton#primary:hover, QPushButton#connect[tone="off"]:hover {{
+    background: {accent_hover}; border-color: {accent_hover};
+}}
+QPushButton#primary:pressed, QPushButton#connect[tone="off"]:pressed {{
+    background: {accent_active}; border-color: {accent_active};
+}}
 QPushButton#connect {{
-    font-size: 12pt; font-weight: 700; padding: 12px 22px; border-radius: 8px;
+    font-size: 12pt; font-weight: 700; padding: 12px 22px; border-radius: 6px;
     min-height: 24px;
 }}
 QPushButton#connect[tone="on"] {{
@@ -169,37 +184,91 @@ QPushButton#connect:disabled, QPushButton#connect[tone="off"]:disabled,
 QPushButton#connect[tone="on"]:disabled {{
     background: transparent; color: {c['muted']}; border: 2px dashed {c['border']}; }}
 QPushButton#connect:focus {{ border: 3px solid {c['focus']}; }}
-QPushButton#seg {{ border-radius: 16px; padding: 6px 16px; background: transparent; }}
-QPushButton#seg:checked {{ background: {c['selected']}; border-color: {c['accent']}; }}
+QPushButton#seg {{ border-radius: 6px; padding: 6px 14px; background: transparent; }}
+QPushButton#seg:checked {{ background: {c['selected']}; border-color: {c['accent']};
+    font-weight: 600; }}
 QToolButton#iconButton {{ background: transparent; border: 1px solid transparent;
-    border-radius: 8px; padding: 4px; }}
+    border-radius: 6px; padding: 4px; }}
 QToolButton#iconButton:hover {{ border-color: {c['border']}; background: {c['surface2']}; }}
 QToolButton#iconButton:disabled {{ background: {c['surface2']}; }}
 QToolButton#iconButton::menu-indicator {{ image: none; width: 0; }}
-QLineEdit, QPlainTextEdit {{ background: {c['surface']}; color: {c['text']};
-    border: 1px solid {c['border']}; border-radius: 10px; padding: 6px 10px;
-    selection-background-color: {c['accent']}; }}
+QLineEdit, QPlainTextEdit {{ background: {c['surface2']}; color: {c['text']};
+    border: 1px solid {c['border']}; border-radius: 6px; padding: 6px 10px;
+    selection-background-color: {c['accent']}; selection-color: {c['accent_text']}; }}
 QLineEdit:focus, QPlainTextEdit:focus {{ border: 2px solid {c['focus']}; }}
+QComboBox {{
+    background: {c['surface2']}; color: {c['text']};
+    border: 1px solid {c['border']}; border-radius: 6px; padding: 5px 10px; min-height: 20px;
+}}
+QComboBox:hover {{ background: {hover_surface}; border-color: {c['accent']}; }}
+QComboBox:focus {{ border: 2px solid {c['focus']}; }}
+QComboBox:disabled {{ color: {c['muted']}; background: {c['panel']}; }}
+QComboBox QAbstractItemView {{
+    background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']};
+    selection-background-color: {c['selected']}; selection-color: {c['text']}; padding: 4px;
+}}
+QCheckBox {{ color: {c['text']}; spacing: 8px; background: transparent; }}
+QCheckBox::indicator {{
+    width: 16px; height: 16px; border-radius: 4px;
+    border: 1px solid {c['muted']}; background: {c['surface2']};
+}}
+QCheckBox::indicator:hover {{ border-color: {c['accent']}; }}
+QCheckBox::indicator:checked {{
+    border-color: {c['accent']}; background: {c['accent']};
+}}
+QTreeWidget {{
+    background: {c['surface']}; alternate-background-color: {c['panel']};
+    color: {c['text']}; border: 1px solid {c['border']}; border-radius: 8px;
+}}
+QTreeWidget::item {{ padding: 6px 8px; border: none; }}
+QTreeWidget::item:hover {{ background: {c['surface2']}; }}
+QTreeWidget::item:selected {{ background: {c['selected']}; color: {c['text']}; }}
+QHeaderView::section {{
+    background: {c['panel']}; color: {c['muted']};
+    border: none; border-bottom: 1px solid {c['border']};
+    padding: 6px 8px; font-weight: 600;
+}}
+QGroupBox {{
+    background: {c['surface']}; color: {c['text']};
+    border: 1px solid {c['border']}; border-radius: 8px;
+    margin-top: 12px; padding-top: 14px; font-weight: 600;
+}}
+QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; }}
+QTabWidget::pane {{
+    border: 1px solid {c['border']}; border-radius: 8px; background: {c['surface']};
+}}
+QTabBar::tab {{
+    background: transparent; color: {c['muted']};
+    padding: 7px 14px; border-bottom: 2px solid transparent;
+}}
+QTabBar::tab:selected {{
+    color: {c['text']}; border-bottom-color: {c['accent']}; font-weight: 600;
+}}
+QTabBar::tab:hover {{ background: {c['surface2']}; color: {c['text']}; }}
 QProgressBar {{ background: {c['surface2']}; border: none; border-radius: 3px; }}
 QProgressBar::chunk {{ background: {c['ok']}; border-radius: 3px; }}
 QProgressBar[tone="warn"]::chunk {{ background: {c['warn']}; }}
 QProgressBar[tone="bad"]::chunk {{ background: {c['bad']}; }}
-QDialog, QMessageBox {{ background: {c['surface']}; }}
-QMenu {{ background: {c['surface']}; border: 1px solid {c['border']}; padding: 6px; }}
+QDialog, QMessageBox {{ background: {c['bg']}; color: {c['text']}; }}
+QDialog QLabel, QMessageBox QLabel {{ color: {c['text']}; background: transparent; }}
+QMenu {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']};
+    padding: 6px; border-radius: 8px; }}
 QMenu::item {{ padding: 6px 18px; border-radius: 6px; }}
 QMenu::item:selected {{ background: {c['selected']}; }}
-QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
-QScrollBar::handle:vertical {{ background: {c['border']}; border-radius: 4px; min-height: 30px; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+QScrollBar:vertical {{ background: transparent; width: 8px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {c['border']}; border-radius: 3px; min-height: 28px; }}
+QScrollBar::handle:vertical:hover {{ background: {c['muted']}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; border: none; }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
 QStatusBar {{ background: {c['bg']}; color: {c['muted']}; border-top: 1px solid {c['border']}; }}
 QToolTip {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']};
-    border-radius: 12px; padding: 12px 14px; font-size: 10pt; }}
+    border-radius: 8px; padding: 8px 12px; font-size: 10pt; }}
 """
 
 
 def apply(app: QApplication, choice: str) -> dict[str, str]:
     """Применить тему ко всему приложению; вернуть её токены (для значков)."""
-    colors = tokens(app, choice)  # тема одна: любой выбор даёт светлую
+    colors = tokens(app, choice)
     app.setStyle("Fusion")  # одинаковые элементы в GNOME и KDE; цвета — из палитры
     app.setPalette(palette(colors))
     app.setProperty("xgw_colors", dict(colors))

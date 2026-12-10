@@ -65,12 +65,16 @@ class ServerDetails(QtWidgets.QFrame):
 
     def retint(self):
         c = theme.palette()
+        bg = c.bg_weak.qss if c.name == 'dark' else c.bg_norm.qss
         self.setStyleSheet(f"""
-            QFrame#ServerDetails {{ background: {c.bg_norm.qss};
-                border: 1px solid {c.border_norm.qss}; border-radius: {Metrics.PANE_RADIUS}px; }}
+            QFrame#ServerDetails {{ background: {bg};
+                border: 1px solid {c.border_norm.qss}; border-radius: 10px; }}
             QFrame#ServerDetails QLabel {{ color: {c.text.qss}; background: transparent; }}
-            QLabel#ServerDetailsTitle {{ font-weight: 600; }}
-            QLabel#ServerDetailsMetrics {{ color: {c.text_weak.qss}; }}
+            QLabel#ServerDetailsTitle {{ font-size: 14px; font-weight: 600; }}
+            QLabel#ServerDetailsMetrics {{
+                color: {c.link.qss}; font-size: 12px; font-weight: 600;
+            }}
+            QLabel#ServerDetailsBody {{ color: {c.text_weak.qss}; font-size: 12px; }}
         """)
 
     def place(self, item, anchor, animate):
@@ -153,6 +157,8 @@ class Sidebar(QtWidgets.QFrame):
         head.addWidget(title)
         head.addStretch()
         manage = QtWidgets.QPushButton("Изменить")
+        manage.setObjectName("SidebarLink")
+        manage.setCursor(Qt.CursorShape.PointingHandCursor)
         manage.setAccessibleName("Изменить подписки")
         manage.clicked.connect(lambda: bridge.section_requested.emit("subscriptions"))
         head.addWidget(manage)
@@ -212,8 +218,12 @@ class Sidebar(QtWidgets.QFrame):
         self.empty.setWordWrap(True)
         column.addWidget(self.empty)
         self.choose = QtWidgets.QPushButton("Выбрать сервер")
+        self.choose.setObjectName("SidebarPrimary")
+        self.choose.setCursor(Qt.CursorShape.PointingHandCursor)
         self.choose.clicked.connect(self.choose_current)
         self.auto = QtWidgets.QPushButton("Автовыбор XGW")
+        self.auto.setObjectName("SidebarSecondary")
+        self.auto.setCursor(Qt.CursorShape.PointingHandCursor)
         self.auto.setToolTip("Вернуть выбор серверов демону. "
                              "Фильтр подписки не ограничивает автовыбор.")
         self.auto.clicked.connect(lambda: bridge.automatic(self._source))
@@ -224,10 +234,15 @@ class Sidebar(QtWidgets.QFrame):
         self.stack.addWidget(page)
         compact = QtWidgets.QWidget()
         buttons = QtWidgets.QVBoxLayout(compact)
-        show = QtWidgets.QPushButton("☰")
-        show.setAccessibleName("Показать подписки и серверы")
-        show.clicked.connect(self.expand_requested)
-        buttons.addWidget(show)
+        buttons.setContentsMargins(6, 12, 6, 6)
+        self.expand_button = QtWidgets.QPushButton()
+        self.expand_button.setObjectName("CompactExpand")
+        self.expand_button.setFixedSize(36, 36)
+        self.expand_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.expand_button.setAccessibleName("Показать подписки и серверы")
+        self.expand_button.setToolTip("Показать подписки и серверы")
+        self.expand_button.clicked.connect(self.expand_requested)
+        buttons.addWidget(self.expand_button, 0, Qt.AlignmentFlag.AlignHCenter)
         buttons.addStretch(1)
         self.stack.addWidget(compact)
         bridge.gateway_changed.connect(self.render)
@@ -253,18 +268,29 @@ class Sidebar(QtWidgets.QFrame):
                 border: 1px solid {c.border_weak.qss}; border-radius: {Metrics.PANE_RADIUS}px; }}
             QFrame#SidebarPane[overlay="true"] {{ background: {c.bg_norm.qss}; }}
             QTabBar#ServerFilter::tab {{ background: transparent; color: {c.text_weak.qss};
-                padding: 6px 7px; border-bottom: 2px solid transparent; }}
-            QTabBar#ServerFilter::tab:selected {{ color: {c.text.qss};
-                border-color: {c.text.qss}; }}
-            QTabBar#ServerFilter::tab:hover {{ background: {c.fill_hover.qss}; }}
+                padding: 6px 8px; border-bottom: 2px solid transparent; font-size: 13px; }}
+            QTabBar#ServerFilter::tab:selected {{ color: {c.text.qss}; font-weight: 600;
+                border-color: {c.primary.qss}; }}
+            QTabBar#ServerFilter::tab:hover {{ background: {c.fill_hover.qss};
+                color: {c.text.qss}; }}
             QTabBar#ServerFilter:focus {{ border: 1px solid {c.border_focus.qss}; }}
-            QFrame#SidebarPane QTreeWidget::item {{ padding: 3px 4px; }}
+            QFrame#SidebarPane QTreeWidget::item {{ padding: 4px 4px; border-radius: 6px; }}
             QFrame#SidebarPane QTreeWidget::item:hover {{ background: {c.fill_hover.qss}; }}
-            QFrame#SidebarPane QTreeWidget::item:selected {{ background: {c.fill_selected.qss}; }}
-            QFrame#SidebarPane QHeaderView::section {{ background: {c.bg_weak.qss};
-                color: {c.text_weak.qss}; border: none; padding: 6px 3px; font-size: 12px; }}
-            QFrame#SidebarPane QHeaderView::section:hover {{ background: {c.bg_weak_hover.qss}; }}
+            QFrame#SidebarPane QTreeWidget::item:selected {{ background: {c.fill_selected.qss};
+                color: {c.text.qss}; }}
+            QFrame#SidebarPane QHeaderView::section {{ background: transparent;
+                color: {c.text_hint.qss}; border: none;
+                border-bottom: 1px solid {c.border_weak.qss};
+                padding: 6px 3px; font-size: 12px; font-weight: 600; }}
+            QFrame#SidebarPane QHeaderView::section:hover {{ background: {c.fill_hover.qss};
+                color: {c.text.qss}; }}
+            QPushButton#CompactExpand {{ background: {c.fill.qss}; border: none;
+                border-radius: 6px; padding: 0; }}
+            QPushButton#CompactExpand:hover {{ background: {c.fill_hover.qss}; }}
         """)
+        self.expand_button.setIcon(svg_loader.load_svg_icon(
+            "Hamburger", c.text_weak.hex, QtCore.QSize(16, 16)))
+        self.expand_button.setIconSize(QtCore.QSize(16, 16))
         self.size_metric_columns()
         self.update_headings(self.servers.topLevelItemCount())
 
@@ -355,7 +381,17 @@ class Sidebar(QtWidgets.QFrame):
         box.setDefaultButton(cancel)
         box.setEscapeButton(cancel)
         c = theme.palette()
-        box.setStyleSheet(f"QMessageBox {{ background: {c.bg_norm.qss}; }}")
+        box.setStyleSheet(f"""
+            QMessageBox {{ background: {c.bg_weak.qss if c.name == 'dark' else c.bg_norm.qss};
+                color: {c.text.qss}; }}
+            QMessageBox QLabel {{ color: {c.text.qss}; background: transparent; }}
+            QMessageBox QPushButton {{ background: {c.fill.qss}; color: {c.text.qss};
+                border: 1px solid {c.border_weak.qss}; border-radius: 6px;
+                padding: 6px 14px; min-width: 84px; }}
+            QMessageBox QPushButton:hover {{ background: {c.fill_hover.qss};
+                border-color: {c.border_norm.qss}; }}
+            QMessageBox QPushButton:focus {{ border: 2px solid {c.border_focus.qss}; }}
+        """)
         box.exec()
         button = box.clickedButton()
         temporary = timed is not None and button is timed
@@ -484,6 +520,10 @@ class Sidebar(QtWidgets.QFrame):
             font = row.font(0)
             font.setWeight(QtGui.QFont.Weight.DemiBold if active else QtGui.QFont.Weight.Normal)
             row.setFont(0, font)
+            palette = theme.palette()
+            row.setForeground(0, QtGui.QBrush(theme.qcolor(
+                palette.vpn_green if item.active else (
+                    palette.link if item.chosen else palette.text))))
             row.setIcon(0, QtGui.QIcon(svg_loader.flag_pixmap(item.country, 24, 16)))
         if self._id(self.servers.currentItem()) != current:
             self.servers.setCurrentItem(rows.get(current))
