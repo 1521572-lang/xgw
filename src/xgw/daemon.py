@@ -1730,6 +1730,14 @@ class Daemon:
         return sorted(self._requests.speed_targets() | (set(self.speed_queue) & self._speed_any))
 
     @property
+    def speed_wait(self) -> str:
+        if self.machine.state is State.WAN_DOWN and (
+            self._requests.pending("speed") or self.speed_one_pending()
+        ):
+            return "Замер скорости ждёт подключения к интернету."
+        return ""
+
+    @property
     def refresh_pending(self) -> bool:
         return self._requests.pending("refresh") or self._fetch is not None
 
@@ -8179,6 +8187,8 @@ class Daemon:
             snapshot["scan_wait"] = scan_wait
         if refresh_wait := self.refresh_wait_reason:
             snapshot["refresh_wait"] = refresh_wait
+        if speed_wait := self.speed_wait:
+            snapshot["speed_wait"] = speed_wait
         snapshot["selection"] = self._selection_status(view)  # разные пути запаса (п. 341)
         snapshot["media"] = self._media_status()  # выход для видео YouTube (п. 348, 353)
         snapshot["zapret2"] = self._zapret2_status(xray_ok)

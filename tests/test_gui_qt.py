@@ -609,6 +609,28 @@ def test_status_word_hint_covers_the_row_and_closing_quits(qapp, demo, tmp_path)
     assert quits == [1]
 
 
+def test_servers_page_reports_why_speed_measurement_is_waiting(qapp):
+    from xgw.gui.pages import ServersPage
+
+    actions = SimpleNamespace(busy=lambda _key: False)
+    client = SimpleNamespace(actions=actions, session=object())
+    page = ServersPage(SimpleNamespace(client=client))
+    reason = "Замер скорости ждёт подключения к интернету."
+    try:
+        page.show_state({"busy": {"speed": True}})
+        assert page.speed_note.isHidden() and not page.speed_all.isEnabled()
+        page.show_state({"busy": {"speed": True}, "speed_wait": reason})
+        assert not page.speed_note.isHidden() and page.speed_note.text() == reason
+        page.show_state({"busy": {"speed_one": ["aaa"]}, "speed_wait": reason})
+        assert not page.speed_note.isHidden() and page.speed_all.isEnabled()
+        page.show_state({"busy": {"speed_one": ["aaa"]}})
+        assert page.speed_note.isHidden() and page.speed_note.text() == ""
+        page.show_state({"busy": {"speed_one": []}, "speed_wait": reason})
+        assert page.speed_note.isHidden()
+    finally:
+        page.close()
+
+
 def test_servers_page_acts_through_the_panel(qapp, demo, tmp_path):
     client = _client(demo.port)
     win = _window(client, tmp_path)

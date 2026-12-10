@@ -353,6 +353,7 @@
     renderRequestWait(s, "scan");
     renderRequestWait(s, "refresh");
     setBusy($("speed"), s.busy.speed);
+    renderRequestWait(s, "speed");
     // Прогресс замеров: «Замер скорости 12 из 74» — пока идёт заход.
     const progress = s.speed_progress || {};
     $("speed").textContent = s.busy.speed && progress.total
@@ -373,7 +374,9 @@
 
   function renderRequestWait(s, request) {
     const reason = s[`${request}_wait`];
-    const text = s.busy?.[request] && typeof reason === "string" ? reason : "";
+    const single = s.busy?.speed_one;
+    const busy = s.busy?.[request] || (request === "speed" && Array.isArray(single) && single.length);
+    const text = busy && typeof reason === "string" ? reason : "";
     const id = `${request}-wait`;
     draw(id, text, () => {
       const note = $(id);

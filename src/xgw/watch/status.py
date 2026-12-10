@@ -1243,7 +1243,7 @@ def render_status(status: dict) -> str:
     if status.get("probe_target"):
         lines.append(status["probe_target"])
     if status.get("daemon") and not status.get("daemon_down"):
-        for key in ("scan_wait", "refresh_wait"):
+        for key in ("scan_wait", "refresh_wait", "speed_wait"):
             wait = status.get(key)
             if isinstance(wait, str) and wait:
                 lines.append(wait)

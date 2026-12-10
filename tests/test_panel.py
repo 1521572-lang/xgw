@@ -1527,6 +1527,15 @@ def test_state_exposes_why_a_subscription_refresh_is_waiting(rig, user):
     assert state["refresh_wait"] == "" and state["busy"]["refresh"] is True
 
 
+def test_state_exposes_speed_wait_for_one_server_without_marking_bulk_busy(rig, user):
+    assert user.state()["speed_wait"] == ""
+    rig.daemon.request_speed_one("aaaa1111")
+    rig.daemon.speed_wait = "Замер скорости ждёт подключения к интернету."
+    state = user.state()
+    assert state["speed_wait"] == rig.daemon.speed_wait
+    assert state["busy"]["speed_one"] == ["aaaa1111"] and state["busy"]["speed"] is False
+
+
 @pytest.mark.parametrize("fields", [
     {"updated": None}, {"xray": "bad"}, {"spares": [None]},
     {"capture": "loaded"}, {"singbox": False}, {"quota": ["broken"]},

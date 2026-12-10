@@ -208,8 +208,9 @@
           <span id="sticky-title" class="main-title">Один основной сервер</span>
           <span id="main-note" class="muted small"></span>
         </div>
-        <button id="speed" class="btn ghost" type="button">Замерить скорость</button>
+        <button id="speed" class="btn ghost" type="button" aria-describedby="speed-wait">Замерить скорость</button>
       </div>
+      <p id="speed-wait" class="muted small" role="status" hidden></p>
       <p id="carrier-note" class="note" role="status" hidden></p>
       <p id="nodes-note" class="muted small nodes-note" hidden></p>
       <p id="tier-note" class="muted small" hidden></p>

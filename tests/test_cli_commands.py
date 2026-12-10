@@ -297,6 +297,7 @@ def test_status_prefers_fresh_daemon_snapshot(gateway, capsys):
 @pytest.mark.parametrize(("key", "note"), [
     ("scan_wait", "Проверка запасных ждёт подключения к интернету."),
     ("refresh_wait", "Обновление подписок ждёт подключения к интернету."),
+    ("speed_wait", "Замер скорости ждёт подключения к интернету."),
 ])
 def test_status_reads_wait_only_from_a_fresh_daemon_snapshot(gateway, capsys, key, note):
     snapshot = {

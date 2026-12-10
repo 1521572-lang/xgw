@@ -468,15 +468,32 @@ def test_speed_requests_wait_for_wan_and_resume_after_recovery(daemon, started):
         assert daemon.speed_pending and daemon.speed_one_pending() == [priority]
         assert daemon.measured == completed and daemon._speeds() == before
         assert daemon.speed_progress() == progress
-        assert daemon.status()["speed"]["done"] == progress["done"]
-        assert daemon.status()["speed"]["total"] == progress["total"]
+        snapshot = daemon.status()
+        assert snapshot["speed"]["done"] == progress["done"]
+        assert snapshot["speed"]["total"] == progress["total"]
+        assert snapshot["speed_wait"] == "Замер скорости ждёт подключения к интернету."
 
     daemon.provider = True
     assert _step(daemon) is State.HEALTHY
     assert daemon.measured[len(completed)] == priority
+    assert "speed_wait" not in daemon.status()
     _settle(daemon)
     assert sorted(daemon.measured) == sorted(targets)
     assert not daemon.speed_pending and daemon.speed_one_pending() == []
+
+
+@pytest.mark.parametrize("kind", ["background", "bulk", "single"])
+def test_speed_wait_reports_manual_requests_only_during_wan_loss(daemon, kind):
+    if kind == "background":
+        daemon.speed_queue.append("probe-1")
+    elif kind == "bulk":
+        daemon.request_speed()
+    else:
+        daemon.request_speed_one("proxy-1")
+
+    assert not daemon.speed_wait
+    daemon.machine.state = State.WAN_DOWN
+    assert bool(daemon.speed_wait) is (kind != "background")
 
 
 def test_main_survives_a_daemon_restart(paths):

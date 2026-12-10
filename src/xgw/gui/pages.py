@@ -444,6 +444,9 @@ class ServersPage(QWidget):
             tools.addWidget(widget)
         tools.addStretch(1)
         card.addLayout(tools)
+        self.speed_note = label(name="muted")
+        self.speed_note.hide()
+        card.addWidget(self.speed_note)
         box.addWidget(frame)
         self.notes = label("")
         tone(self.notes, "warn")
@@ -522,10 +525,16 @@ class ServersPage(QWidget):
         self.pin_note.setVisible(bool(pin_note))
         self.unpin.setVisible(bool((state or {}).get("pin")))
         self.speed_all.setVisible(measuring)
+        busy = (state or {}).get("busy") or {}
         for name, button in (("speed", self.speed_all), ("scan", self.scan),
                              ("refresh", self.refresh)):
-            busy = bool(((state or {}).get("busy") or {}).get(name))
-            button.setEnabled(not busy and not self.main.client.actions.busy(name))
+            button.setEnabled(not busy.get(name) and not self.main.client.actions.busy(name))
+        single = busy.get("speed_one")
+        waiting = busy.get("speed") or (isinstance(single, list) and single)
+        reason = (state or {}).get("speed_wait")
+        text = reason if waiting and isinstance(reason, str) else ""
+        set_text(self.speed_note, text)
+        self.speed_note.setVisible(bool(text))
         found = listing.notes(state)
         set_text(self.notes, " ".join(found))
         self.notes.setVisible(bool(found))

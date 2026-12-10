@@ -104,6 +104,7 @@ function page(storage = new Map(), clipboard) {
       wantPool(state);
       renderRequestWait(state, "scan");
       renderRequestWait(state, "refresh");
+      renderRequestWait(state, "speed");
     };
     globalThis.poll = wantUsage;
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
@@ -437,6 +438,7 @@ test("timeout releases the outstanding request so the chosen period can load", a
 for (const [action, message] of [
   ["scan", "Проверка запасных ждёт возврата VPN."],
   ["refresh", "Обновление подписок ждёт подключения к интернету."],
+  ["speed", "Замер скорости ждёт подключения к интернету."],
 ]) {
   test(`the ${action} wait note follows current state and accepts older responses`, async () => {
     const browser = page();
@@ -456,6 +458,23 @@ for (const [action, message] of [
     }
   });
 }
+
+test("the speed wait note covers a single queued server and clears after recovery", async () => {
+  const browser = page();
+  const note = browser.element("speed-wait");
+  const message = "Замер скорости ждёт подключения к интернету.";
+  for (const [response, expected] of [
+    [{busy: {speed: false, speed_one: ["aaa"]}, speed_wait: message}, message],
+    [{busy: {speed: false, speed_one: ["aaa"]}}, ""],
+    [{busy: {speed: false, speed_one: []}, speed_wait: message}, ""],
+  ]) {
+    browser.emit("focus");
+    browser.requests.at(-1).respond(200, response);
+    await settle();
+    assert.equal(note.textContent, expected);
+    assert.equal(note.hidden, !expected);
+  }
+});
 
 const poolState = (mode, region, computed_at) => ({mode, summary: {region, computed_at}});
 const poolRows = (mode, region) => ({mode, region, servers: [{name: region}]});

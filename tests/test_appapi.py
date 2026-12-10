@@ -277,12 +277,16 @@ def test_hello_answers_only_on_the_funnel_name(api):
 
 def test_paired_phone_reads_the_state_without_secrets(api):
     phone = _pair(api)
+    api.daemon.request_speed_one("aaaa1111")
+    api.daemon.speed_wait = "Замер скорости ждёт подключения к интернету."
     status, state = phone.signed("GET", "/api/state")
     assert status == 200 and state["state"] == "HEALTHY"
     assert [member["tag"] for member in state["members"]] == ["proxy-nl-aaaa", "proxy-de-bbbb"]
     assert state["power"]["can_off"] is True and len(state["spares"]) == 1
     # Приложение показывает «нет интернета в сети» и прогресс замеров, как панель.
     assert "lan_problem" in state["capture"] and "speed_progress" in state
+    assert state["speed_wait"] == api.daemon.speed_wait
+    assert state["busy"]["speed_one"] == ["aaaa1111"] and state["busy"]["speed"] is False
     # Пульт — как панель (ASSUMPTIONS п. 232): серверы по подпискам, подписки, ссылки, события.
     panel = api.panel.state()
     for key in ("servers", "removed", "sources", "subscriptions", "links", "events", "sticky",

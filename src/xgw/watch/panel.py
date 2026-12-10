@@ -784,6 +784,7 @@ class Panel:
             "singbox_pending": bool(snapshot.get("singbox_pending")),
             "scan_wait": scan_wait,
             "refresh_wait": refresh_wait,
+            "speed_wait": getattr(daemon, "speed_wait", ""),
             "busy": {
                 "refresh": bool(daemon is not None and daemon.refresh_pending),
                 "scan": bool(scan_wait or (daemon is not None and daemon.scan_pending)),
