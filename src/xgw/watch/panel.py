@@ -1794,6 +1794,20 @@ class Panel:
             lambda: managed.set_kernel_direct(store_path, on), revert, done, notes,
         )
 
+    def _apply_saved_network(self) -> tuple[Config | None, list[str]]:
+        try:
+            cfg, _warnings = config.load(self.config_path)
+        except config.ConfigError as exc:
+            return None, [f"не удалось прочитать настройки: {exc}"]
+        try:
+            _done, problems = actions.apply_network(
+                cfg, self.paths, self.capture_factory(cfg, self.paths, logger=self.log),
+                logger=self.log, runner=self.runner,
+            )
+        except OSError as exc:
+            problems = [f"не удалось применить сетевые настройки: {exc}"]
+        return cfg, problems
+
     def _apply_network(
         self, change: Callable[[], bool], revert: Callable[[], bool | None], done: str,
         notes: tuple[str, ...],
@@ -1801,32 +1815,27 @@ class Panel:
         """Применить правку к nftables и DHCP; при сбое откатить её и перечитать настройки."""
         if not change():
             return actions.Outcome(0, "Ничего не изменилось", changed=False)
-        problems: list[str] = []
-        try:
-            new_cfg, _warnings = config.load(self.config_path)
-        except config.ConfigError as exc:
-            new_cfg, problems = None, [str(exc)]
-        if new_cfg is not None:
-            _done, problems = actions.apply_network(
-                new_cfg, self.paths, self.capture_factory(new_cfg, self.paths, logger=self.log),
-                logger=self.log, runner=self.runner,
-            )
+        _cfg, problems = self._apply_saved_network()
         if problems:
-            restored = revert()
-            with contextlib.suppress(config.ConfigError):
-                saved, _warnings = config.load(self.config_path)
-                self.cfg = saved
-                actions.apply_network(
-                    saved, self.paths, self.capture_factory(saved, self.paths, logger=self.log),
-                    logger=self.log, runner=self.runner,
+            original_error = "; ".join(problems)
+            try:
+                restored = revert()
+            except (managed.ManagedError, OSError) as exc:
+                return actions.Outcome(
+                    1, f"Сеть не приняла изменение: {original_error}. "
+                       f"Откат сохранённых настроек не выполнен: {exc}",
                 )
+            saved, recovery_problems = self._apply_saved_network()
+            if saved is not None:
+                self.cfg = saved
             rollback_text = (
                 "сохранены настройки из параллельной правки" if restored is False
                 else "прежние настройки возвращены"
             )
-            return actions.Outcome(
-                1, f"Сеть не приняла изменение, {rollback_text}: " + "; ".join(problems)
-            )
+            text = f"Сеть не приняла изменение, {rollback_text}: {original_error}"
+            if recovery_problems:
+                text += ". Повторное применение не удалось: " + "; ".join(recovery_problems)
+            return actions.Outcome(1, text)
         self._event(done)
         self._wake()
         return actions.Outcome(0, done, notes)

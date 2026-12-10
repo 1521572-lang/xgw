@@ -1016,6 +1016,79 @@ def test_device_network_rollback_preserves_a_newer_route_for_the_same_device(rig
     assert user.state()["devices"][0]["route"] == "cccc3333"
 
 
+@pytest.mark.parametrize(("recovery_failure", "reason"), [
+    ("network", "отказ повторного применения"),
+    ("io", "ошибка записи при восстановлении"),
+    ("config", "не удалось прочитать настройки"),
+])
+def test_device_network_recovery_reports_second_failure(
+    rig, user, monkeypatch, recovery_failure, reason,
+):
+    rig.lease()
+    applied = []
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(list(cfg.managed.devices))
+        if len(applied) == 1:
+            if recovery_failure == "config":
+                rig.config_path.write_text("[broken\n", encoding="utf-8")
+            return [], ["первичный отказ"]
+        if recovery_failure == "io":
+            raise OSError("ошибка записи при восстановлении")
+        return [], ["отказ повторного применения"]
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    result = user.act("device", {"mac": PHONE, "bypass": True})
+
+    assert not result["ok"] and "первичный отказ" in result["text"]
+    assert "прежние настройки возвращены" in result["text"]
+    assert "Повторное применение не удалось" in result["text"] and reason in result["text"]
+    assert applied == ([[PHONE]] if recovery_failure == "config" else [[PHONE], []])
+    assert rig.saved()["devices"] == [] and not rig.daemon.poke.is_set()
+    with actions.open_store(rig.paths) as store:
+        assert not store.recent_events()
+
+
+def test_device_network_recovery_rolls_back_after_initial_io_error(rig, user, monkeypatch):
+    rig.lease()
+    applied = []
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(list(cfg.managed.devices))
+        if len(applied) == 1:
+            raise OSError("сбой записи DHCP")
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    result = user.act("device", {"mac": PHONE, "bypass": True})
+    assert not result["ok"] and "сбой записи DHCP" in result["text"]
+    assert "прежние настройки возвращены" in result["text"]
+    assert "Повторное применение не удалось" not in result["text"]
+    assert applied == [[PHONE], []] and rig.saved()["devices"] == []
+
+
+def test_device_network_recovery_reports_failed_settings_rollback(rig, user, monkeypatch):
+    rig.lease()
+    applied = []
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(list(cfg.managed.devices))
+        return [], ["первичный отказ"]
+
+    def revert(*_args):
+        raise OSError("сбой записи отката")
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    monkeypatch.setattr(managed, "rollback_device", revert)
+    result = user.act("device", {"mac": PHONE, "bypass": True})
+
+    assert not result["ok"] and "первичный отказ" in result["text"]
+    assert "Откат сохранённых настроек не выполнен" in result["text"]
+    assert "сбой записи отката" in result["text"]
+    assert applied == [[PHONE]] and rig.saved()["devices"][0]["mac"] == PHONE
+    assert not rig.daemon.poke.is_set()
+
+
 def test_device_requests_are_checked(rig, user):
     rig.lease()
     for body in ({}, {"mac": PHONE}, {"mac": "не mac", "bypass": True},
