@@ -6,7 +6,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить выключение FreePool и маршруты устройств на `a187b89e`. Сверить оба порядка параллельной записи, сохранность маршрута и повтор. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5a50f38013155202ae1c63a71ada5d004a8b91fa/docs/handoff/P2-POOL-MODE-ROUTE-LOCK-THINKCENTRE-2026-12-10.md)
+Проверить допуск режима «Весь дом» FreePool на `3fa5af1b`. Сверить сохранённые регион и режим, отказ при нечитаемых настройках и успешный повтор. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/34761896dc146426be5bfcaf61285cc89aa40356/docs/handoff/P2-POOL-HOUSE-ADMISSION-THINKCENTRE-2026-12-10.md)
+
+Выключение FreePool и маршруты устройств приняты на `a187b89e`. Прошли 217 уникальных проверок без пропусков. Подтверждены оба порядка параллельной записи, сохранность маршрута и повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/9a53aabf9c13a2acbc5623b56ff041723dd07612/docs/reports/2026-12-10T1856Z_p2-pool-mode-route-lock.md)
 
 Включение VPN по сохранённой конфигурации принято на `fcd65031`. Прошли 228 уникальных проверок без пропусков. Подтверждены отказ при непригодных настройках, успешный повтор после восстановления и доступность выключения. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/eb87b9ed46572a9bb07898aef5894a55c6e28ff4/docs/reports/2026-12-10T1837Z_p2-power-saved-config.md)
 
