@@ -294,11 +294,14 @@ def test_status_prefers_fresh_daemon_snapshot(gateway, capsys):
     assert "демон XGW не запущен" in capsys.readouterr().out
 
 
-def test_status_reads_scan_wait_only_from_a_fresh_daemon_snapshot(gateway, capsys):
-    note = "Проверка запасных ждёт подключения к интернету."
+@pytest.mark.parametrize(("key", "note"), [
+    ("scan_wait", "Проверка запасных ждёт подключения к интернету."),
+    ("refresh_wait", "Обновление подписок ждёт подключения к интернету."),
+])
+def test_status_reads_wait_only_from_a_fresh_daemon_snapshot(gateway, capsys, key, note):
     snapshot = {
         "updated": time.time(), "daemon": True, "state": "WAN_DOWN",
-        "xray": {"ok": False}, "scan_wait": note,
+        "xray": {"ok": False}, key: note,
     }
     for offset in (3600, -3600, 0):
         snapshot["updated"] = time.time() + offset
@@ -310,7 +313,7 @@ def test_status_reads_scan_wait_only_from_a_fresh_daemon_snapshot(gateway, capsy
         assert gateway.run("status", "--json") == 0
         state = json.loads(capsys.readouterr().out)
         assert state["daemon"] is fresh
-        assert state.get("scan_wait") == (note if fresh else None)
+        assert state.get(key) == (note if fresh else None)
         assert gateway.paths.status_file.read_bytes() == before
 
 

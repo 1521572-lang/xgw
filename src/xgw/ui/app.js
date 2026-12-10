@@ -350,7 +350,8 @@
     draw("notes", [s.nodes, s.budget, s.probe_target, s.subscriptions.map((sub) => sub.name), s.probe_hosts, s.resolvers, s.tailscale_via_vpn, Math.floor(s.now / 60)], () => renderNotes(s));
     setBusy($("refresh"), s.busy.refresh);
     setBusy($("scan"), s.busy.scan);
-    renderScanWait(s);
+    renderRequestWait(s, "scan");
+    renderRequestWait(s, "refresh");
     setBusy($("speed"), s.busy.speed);
     // Прогресс замеров: «Замер скорости 12 из 74» — пока идёт заход.
     const progress = s.speed_progress || {};
@@ -370,10 +371,12 @@
   const decimal = (value, digits = 1) => Number(value).toFixed(digits).replace(".", ",");
   const size = (bytes) => (bytes >= 1e6 ? `${decimal(bytes / 1e6)} МБ` : `${decimal(bytes / 1e3)} КБ`);
 
-  function renderScanWait(s) {
-    const text = s.busy?.scan && typeof s.scan_wait === "string" ? s.scan_wait : "";
-    draw("scan-wait", text, () => {
-      const note = $("scan-wait");
+  function renderRequestWait(s, request) {
+    const reason = s[`${request}_wait`];
+    const text = s.busy?.[request] && typeof reason === "string" ? reason : "";
+    const id = `${request}-wait`;
+    draw(id, text, () => {
+      const note = $(id);
       note.textContent = text;
       note.hidden = !text;
     });

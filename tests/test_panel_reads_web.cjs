@@ -100,7 +100,11 @@ function page(storage = new Map(), clipboard) {
   assert.ok(source.includes(startup));
   vm.runInNewContext(source.replace(startup, `
     state = {};
-    render = () => { wantPool(state); renderScanWait(state); };
+    render = () => {
+      wantPool(state);
+      renderRequestWait(state, "scan");
+      renderRequestWait(state, "refresh");
+    };
     globalThis.poll = wantUsage;
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
     globalThis.showNotes = renderNotes;
@@ -430,22 +434,28 @@ test("timeout releases the outstanding request so the chosen period can load", a
   assert.match(browser.element("usage-text").textContent, /^За 7 дней/);
 });
 
-test("the scan wait note follows current state and accepts older responses", async () => {
-  const browser = page();
-  const note = browser.element("scan-wait");
-  for (const [response, expected] of [
-    [{busy: {scan: true}}, ""],
-    [{busy: {scan: true}, scan_wait: "Проверка запасных ждёт возврата VPN."},
-      "Проверка запасных ждёт возврата VPN."],
-    [{busy: {scan: false}, scan_wait: "Устаревший текст"}, ""],
-  ]) {
-    browser.emit("focus");
-    browser.requests.at(-1).respond(200, response);
-    await settle();
-    assert.equal(note.textContent, expected);
-    assert.equal(note.hidden, !expected);
-  }
-});
+for (const [action, message] of [
+  ["scan", "Проверка запасных ждёт возврата VPN."],
+  ["refresh", "Обновление подписок ждёт подключения к интернету."],
+]) {
+  test(`the ${action} wait note follows current state and accepts older responses`, async () => {
+    const browser = page();
+    const note = browser.element(`${action}-wait`);
+    const field = `${action}_wait`;
+    for (const [response, expected] of [
+      [{busy: {[action]: true}}, ""],
+      [{busy: {[action]: true}, [field]: message}, message],
+      [{busy: {[action]: true}, [field]: 1}, ""],
+      [{busy: {[action]: false}, [field]: message}, ""],
+    ]) {
+      browser.emit("focus");
+      browser.requests.at(-1).respond(200, response);
+      await settle();
+      assert.equal(note.textContent, expected);
+      assert.equal(note.hidden, !expected);
+    }
+  });
+}
 
 const poolState = (mode, region, computed_at) => ({mode, summary: {region, computed_at}});
 const poolRows = (mode, region) => ({mode, region, servers: [{name: region}]});

@@ -1428,6 +1428,28 @@ def test_refresh_request_is_served_on_the_next_tick(daemon):
     assert daemon.collected == [True] and not daemon.refresh_pending
 
 
+def test_manual_refresh_waits_for_wan_and_runs_on_recovery(daemon):
+    _started(daemon)
+    daemon.refresh_wait = None
+    daemon.provider = False
+    reason = "Обновление подписок ждёт подключения к интернету."
+
+    for _ in range(2):
+        daemon.request_refresh()
+        assert daemon.tick() is State.WAN_DOWN
+        assert daemon.refresh_pending and daemon._fetch is None
+        assert daemon.collected == [] and daemon.t < daemon.next_refresh
+        assert daemon.status()["refresh_wait"] == reason
+
+    daemon.provider = True
+    assert daemon.tick() is State.HEALTHY
+    assert daemon.collected == [True]
+    assert not daemon.refresh_pending and daemon.refresh_wait_reason == ""
+    assert "refresh_wait" not in daemon.status()
+    daemon.tick()
+    assert daemon.collected == [True]
+
+
 def test_refresh_waits_through_a_tick_that_applies_a_config(daemon, monkeypatch):
     _started(daemon)
     daemon.tick()
@@ -1715,6 +1737,8 @@ def test_queued_server_request_waits_for_the_vpn_path(daemon, monkeypatch, actio
     daemon.cfg.zapret2.mode = "standalone"
     assert daemon.tick() is State.DEGRADED
     assert getattr(daemon, f"{action}_pending")
+    if action == "refresh":
+        assert daemon.refresh_wait_reason == "Обновление подписок ждёт возврата VPN."
 
     daemon.cfg.zapret2.mode = "off"
     atomic_write_json(config_file, {"outbounds": [{"tag": zapret2.DIRECT}]})
@@ -1727,6 +1751,7 @@ def test_queued_server_request_waits_for_the_vpn_path(daemon, monkeypatch, actio
     assert not getattr(daemon, f"{action}_pending")
     if action == "refresh":
         assert daemon.collected == [True]
+        assert daemon.refresh_wait_reason == ""
     else:
         assert sorted(daemon.scanned) == sorted(daemon.tags("spare"))
 

@@ -1053,6 +1053,24 @@ def test_subscription_labels_preserve_literal_text_on_refresh(qapp):
         page.close()
 
 
+def test_subscription_refresh_wait_note_follows_current_state(qapp):
+    from xgw.gui.pages import SubscriptionsPage
+
+    actions = SimpleNamespace(busy=lambda _key: False)
+    page = SubscriptionsPage(SimpleNamespace(client=SimpleNamespace(actions=actions)))
+    reason = "Обновление подписок ждёт подключения к интернету."
+    try:
+        page.show_state({"busy": {"refresh": True}})
+        assert page.refresh_note.isHidden() and not page.refresh.isEnabled()
+        page.show_state({"busy": {"refresh": True}, "refresh_wait": reason})
+        assert not page.refresh_note.isHidden() and page.refresh_note.text() == reason
+        page.show_state({"busy": {"refresh": False}, "refresh_wait": reason})
+        assert page.refresh_note.isHidden() and page.refresh_note.text() == ""
+        assert page.refresh.isEnabled()
+    finally:
+        page.close()
+
+
 def test_subscriptions_page_adds_a_link_and_clears_the_field_only_on_success(qapp, demo,
                                                                              tmp_path):
     client = _client(demo.port)

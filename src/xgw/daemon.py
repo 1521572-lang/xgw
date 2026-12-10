@@ -1731,6 +1731,16 @@ class Daemon:
         return self._requests.pending("refresh") or self._fetch is not None
 
     @property
+    def refresh_wait_reason(self) -> str:
+        if not self._requests.pending("refresh"):
+            return ""
+        if self.cfg.zapret2.mode == "standalone" or self._standalone_exiting:
+            return "Обновление подписок ждёт возврата VPN."
+        if self.machine.state is State.WAN_DOWN:
+            return "Обновление подписок ждёт подключения к интернету."
+        return ""
+
+    @property
     def scan_pending(self) -> bool:
         return self._requests.pending("scan") or self._manual_scan
 
@@ -1959,9 +1969,8 @@ class Daemon:
             self.next_all_dead = now + RESERVE_RETRY
             changed = self._refresh(now, via_xray=False, urgent=False, accept_request=True)
             self._queue_scan(view, now)
-        elif not changed and (
-            self._requests.pending("refresh")
-            or (state is not State.WAN_DOWN and now >= self.next_refresh)
+        elif not changed and state is not State.WAN_DOWN and (
+            self._requests.pending("refresh") or now >= self.next_refresh
         ):
             changed = self._refresh(now, via_xray=signals.xray_ok, urgent=urgent,
                                     accept_request=True)
@@ -8147,6 +8156,8 @@ class Daemon:
         snapshot["scan_pacing"] = self._pacing()  # PR-4: паузы плановых проб (п. 330)
         if scan_wait := self.scan_wait:
             snapshot["scan_wait"] = scan_wait
+        if refresh_wait := self.refresh_wait_reason:
+            snapshot["refresh_wait"] = refresh_wait
         snapshot["selection"] = self._selection_status(view)  # разные пути запаса (п. 341)
         snapshot["media"] = self._media_status()  # выход для видео YouTube (п. 348, 353)
         snapshot["zapret2"] = self._zapret2_status(xray_ok)

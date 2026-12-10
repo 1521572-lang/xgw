@@ -704,6 +704,7 @@ class Panel:
         mark("devices_events")
         daemon = self.daemon
         scan_wait = getattr(daemon, "scan_wait", "")
+        refresh_wait = getattr(daemon, "refresh_wait_reason", "")
         sources = [sub.name for sub in cfg.subscriptions if sub.url]
         if cfg.manual.links or any(row["source"] == MANUAL for row in servers):
             sources.append(MANUAL)
@@ -782,6 +783,7 @@ class Panel:
             "singbox": snapshot.get("singbox") or {},
             "singbox_pending": bool(snapshot.get("singbox_pending")),
             "scan_wait": scan_wait,
+            "refresh_wait": refresh_wait,
             "busy": {
                 "refresh": bool(daemon is not None and daemon.refresh_pending),
                 "scan": bool(scan_wait or (daemon is not None and daemon.scan_pending)),

@@ -1514,6 +1514,19 @@ def test_state_exposes_why_a_spare_scan_is_waiting(rig, user):
     assert state["scan_wait"] == "" and state["busy"]["scan"] is True
 
 
+def test_state_exposes_why_a_subscription_refresh_is_waiting(rig, user):
+    assert user.state()["refresh_wait"] == ""
+    rig.daemon.refresh_pending = True
+    rig.daemon.refresh_wait_reason = "Обновление подписок ждёт подключения к интернету."
+    state = user.state()
+    assert state["refresh_wait"] == rig.daemon.refresh_wait_reason
+    assert state["busy"]["refresh"] is True
+
+    rig.daemon.refresh_wait_reason = ""
+    state = user.state()
+    assert state["refresh_wait"] == "" and state["busy"]["refresh"] is True
+
+
 @pytest.mark.parametrize("fields", [
     {"updated": None}, {"xray": "bad"}, {"spares": [None]},
     {"capture": "loaded"}, {"singbox": False}, {"quota": ["broken"]},

@@ -1242,10 +1242,11 @@ def render_status(status: dict) -> str:
         lines.append(singbox_line)
     if status.get("probe_target"):
         lines.append(status["probe_target"])
-    scan_wait = status.get("scan_wait")
-    if (status.get("daemon") and not status.get("daemon_down")
-            and isinstance(scan_wait, str) and scan_wait):
-        lines.append(scan_wait)
+    if status.get("daemon") and not status.get("daemon_down"):
+        for key in ("scan_wait", "refresh_wait"):
+            wait = status.get(key)
+            if isinstance(wait, str) and wait:
+                lines.append(wait)
     media_line = render_media(status.get("media") or {})
     zapret = status.get("zapret2") or {}
     if zapret.get("state") not in (None, "off"):

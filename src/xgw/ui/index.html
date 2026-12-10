@@ -53,8 +53,9 @@
     <section class="card subs-card" aria-labelledby="subs-title">
       <div class="card-head">
         <h2 id="subs-title">Подписки</h2>
-        <button id="refresh" class="btn ghost" type="button">Обновить</button>
+        <button id="refresh" class="btn ghost" type="button" aria-describedby="refresh-wait">Обновить</button>
       </div>
+      <p id="refresh-wait" class="muted small" role="status" hidden></p>
       <p id="first-source" class="muted" hidden>Чтобы подключить VPN, добавьте подписку или ссылку сервера.
         Панель доступна и до подключения VPN.</p>
       <form id="add" class="add" autocomplete="off">

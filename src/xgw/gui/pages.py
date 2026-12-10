@@ -780,6 +780,9 @@ class SubscriptionsPage(QWidget):
                                                                               key="refresh"))
         head.addWidget(self.refresh)
         box.addLayout(head)
+        self.refresh_note = label(name="muted")
+        self.refresh_note.hide()
+        box.addWidget(self.refresh_note)
 
         frame, card = _card()
         card.addWidget(label("Добавить", name="cardTitle", wrap=False))
@@ -872,6 +875,10 @@ class SubscriptionsPage(QWidget):
     def show_state(self, state: dict | None) -> None:
         self.state = state
         busy = bool(((state or {}).get("busy") or {}).get("refresh"))
+        reason = (state or {}).get("refresh_wait")
+        text = reason if busy and isinstance(reason, str) else ""
+        set_text(self.refresh_note, text)
+        self.refresh_note.setVisible(bool(text))
         self.refresh.setEnabled(not busy and not self.main.client.actions.busy("refresh"))
         self.add.setEnabled(not self.main.client.actions.busy("add"))
         subs = listing.subscriptions(state)
