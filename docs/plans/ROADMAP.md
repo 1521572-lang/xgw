@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 10 декабря.** Проверить причину ожидания WAN при замерах скорости на `3c486e68`. Сверить показ для общего и отдельного ручного замера в Web, Qt, API и CLI. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c752d65dbd0b5db284770240e15653c5055fcef1/docs/handoff/P2-SPEED-WAN-STATUS-THINKCENTRE-2026-12-10.md)
+**Следующий шаг на 10 декабря.** Проверить приём замера скорости одного сервера на `5b36aea7`. Сверить отказ при Standalone или нечитаемых настройках и успешный повтор после возврата VPN. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c7c753a7490d15cdc022350b87175d8df4ed7ef8/docs/handoff/P2-SPEED-ONE-SAVED-MODE-THINKCENTRE-2026-12-10.md)
+
+Причина ожидания WAN при замерах скорости принята на `3c486e68`. Все 203 проверки прошли без пропусков. Подтверждены показ в Web, Qt, API и CLI для общего и отдельного замера, очистка после восстановления и прежний формат занятости. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/3be6c3a4588a556b136edca832aee91e286ad76f/docs/reports/2026-12-10T0824Z_p2-speed-wan-status.md)
 
 Ожидание WAN при замерах скорости принято на `22ef65f6`. Все 189 проверок прошли без пропусков. Подтверждены сохранение заявок и прогресса при обрыве, продолжение общего круга и приоритет отдельного замера после восстановления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f646d819f4fa8061796bf9b80fc4aa556e4e49d3/docs/reports/2026-12-10T0809Z_p2-speed-wan-pause.md)
 
