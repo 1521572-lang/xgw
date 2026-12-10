@@ -173,6 +173,8 @@ class Sidebar(QtWidgets.QFrame):
         self.source_note.setObjectName("GatewayCaption")
         self.source_note.setWordWrap(True)
         self.source_note.setTextFormat(Qt.TextFormat.PlainText)
+        self.source_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.source_note.installEventFilter(self)
         column.addWidget(self.source_note)
         self.filter = QtWidgets.QTabBar()
         self.filter.setObjectName("ServerFilter")
@@ -256,11 +258,24 @@ class Sidebar(QtWidgets.QFrame):
             self.hide_details()
         self.compact = compact
         self.stack.setCurrentIndex(1 if compact else 0)
+        self._fit_source_note()
         overlay = not compact and self.window().width() < Metrics.SIDEBAR_BREAK
         if self.property("overlay") != overlay:
             self.setProperty("overlay", overlay)
             self.style().unpolish(self)
             self.style().polish(self)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_source_note()
+
+    def _fit_source_note(self):
+        if self.compact:
+            return
+        margins = self.stack.widget(0).layout().contentsMargins()
+        width = self.contentsRect().width() - margins.left() - margins.right()
+        if width > 0:
+            self.source_note.setMinimumHeight(self.source_note.heightForWidth(width))
 
     def retint(self):
         c = theme.palette()
@@ -294,6 +309,7 @@ class Sidebar(QtWidgets.QFrame):
         self.expand_button.setIconSize(QtCore.QSize(16, 16))
         self.size_metric_columns()
         self.update_headings(self.servers.topLevelItemCount())
+        self._fit_source_note()
 
     def size_metric_columns(self):
         header = self.servers.header()
@@ -429,6 +445,10 @@ class Sidebar(QtWidgets.QFrame):
 
     def eventFilter(self, watched, event):
         kind = event.type()
+        if watched is getattr(self, "source_note", None) and self.stack.count() and kind in (
+            QtCore.QEvent.Type.FontChange, QtCore.QEvent.Type.StyleChange,
+        ):
+            self._fit_source_note()
         if watched is self.info and kind == QtCore.QEvent.Type.Hide:
             self._preview = ""
         if watched is self.info or watched is getattr(self, "_server_viewport", None):
@@ -559,6 +579,7 @@ class Sidebar(QtWidgets.QFrame):
         source = next((item for item in sources if item.id == self._source), None)
         self.source_note.setText(source.detail if source else
                                  "Добавьте подписку или ссылку сервера")
+        self._fit_source_note()
         order = ("name", "speed", "rating")[self._sort_column]
         pool_source = self._source == POOL
         self.filter.setTabText(1, "Допущенные" if pool_source else "Доступные")

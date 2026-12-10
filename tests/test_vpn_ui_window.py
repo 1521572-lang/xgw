@@ -18,8 +18,9 @@ from PyQt6.QtTest import QTest  # noqa: E402
 
 from vpn_ui.qt import Qt  # noqa: E402
 from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
+from vpn_ui.xgw.catalog import POOL, Source  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
-from xgw.gui import client, login  # noqa: E402
+from xgw.gui import client, listing, login  # noqa: E402
 
 
 def test_theme_belongs_to_current_qapplication():
@@ -182,6 +183,43 @@ def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path):
                 if screenshots:
                     path = Path(screenshots) / f"sidebar-{theme_name}-{width}.png"
                     assert sidebar.grab().save(str(path))
+    finally:
+        window.close()
+
+
+def test_sidebar_source_note_reserves_wrapped_height(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    api = GuardedApiClient(None)
+    bridge = XgwBridge(api)
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
+    window.resize(1000, 700)
+    label_text = listing.pool_summary({"free_pool": {"mode": "off"}})[1]
+    bridge.sources = [Source(POOL, "Бесплатный пул", label_text), Source("sub:a", "Подписка", "Готово")]
+    window.sidebar.render()
+    window.show()
+    screenshots = os.environ.get("XGW_SIDEBAR_SCREENSHOTS")
+    try:
+        sidebar = window.sidebar
+        note = sidebar.source_note
+        for theme_name in ("dark", "light"):
+            window.apply_theme(theme_name)
+            heights = []
+            for width in (280, 200):
+                window.sidebar_width = width
+                window._place()
+                app.processEvents()
+                assert note.text() == label_text
+                assert note.height() >= note.minimumHeight() >= note.heightForWidth(note.width())
+                assert note.geometry().bottom() < sidebar.filter.geometry().top()
+                heights.append(note.minimumHeight())
+                if screenshots:
+                    path = Path(screenshots) / f"sidebar-note-{theme_name}-{width}.png"
+                    assert sidebar.grab().save(str(path))
+            assert heights[1] > heights[0]
+            sidebar.sources.setCurrentRow(1)
+            app.processEvents()
+            assert note.text() == "Готово" and note.minimumHeight() < heights[0]
+            sidebar.sources.setCurrentRow(0)
     finally:
         window.close()
 
