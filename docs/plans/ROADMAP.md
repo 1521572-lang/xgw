@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 10 декабря.** Проверить повтор выбора ядра сервера на `ea72860d`. Сверить ответ после перезапуска, обновление сохранённого выбора без лишних событий, отказ и повтор после восстановления. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/0ff9adc711ad3a2c67d4d2bbe74cc0a751de2a07/docs/handoff/P2-CORE-SELECTION-REPEAT-THINKCENTRE-2026-12-10.md)
+**Следующий шаг на 10 декабря.** Повторить проверку выбора ядра сервера на `54f383ef`. Перезапустить FOCUSED, PANEL и APP с исправленным чтением событий SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/9d97f6a16bf9d08ac5cb7b4c40b652a4c44e8732/docs/handoff/P2-CORE-SELECTION-REPEAT-R2-THINKCENTRE-2026-12-10.md)
+
+Первый прогон повтора выбора ядра на `ea72860d` дал 214 из 217 уникальных проверок. Три целевых сценария остановились из-за использования `Store` в контекстном менеджере. CLI и MANAGED прошли. [Первый отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b4229fd86e595f81bf0799e01b7f3536effbcdd3/docs/reports/2026-12-10T1418Z_p2-core-selection-repeat.md)
 
 Замеры после применения конфигурации Xray приняты на `e5029ad9`. Прошли 223 уникальные проверки без пропусков. Подтверждены сохранение заявок, прогресса и замер после свежего снимка. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/30e12afcbb488965e7c9ffb849c5f2745744a830/docs/reports/2026-12-10T1355Z_p2-speed-config-generation.md)
 

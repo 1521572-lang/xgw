@@ -6,7 +6,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить повтор выбора ядра сервера на `ea72860d`. Сверить ответ после перезапуска, обновление сохранённого выбора без лишних событий, отказ и повтор после восстановления. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/0ff9adc711ad3a2c67d4d2bbe74cc0a751de2a07/docs/handoff/P2-CORE-SELECTION-REPEAT-THINKCENTRE-2026-12-10.md)
+Повторить проверку выбора ядра сервера на `54f383ef`. Перезапустить FOCUSED, PANEL и APP с исправленным чтением событий SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/9d97f6a16bf9d08ac5cb7b4c40b652a4c44e8732/docs/handoff/P2-CORE-SELECTION-REPEAT-R2-THINKCENTRE-2026-12-10.md)
+
+Первый прогон повтора выбора ядра на `ea72860d` дал 214 из 217 уникальных проверок. Три целевых сценария остановились из-за использования `Store` в контекстном менеджере. CLI и MANAGED прошли. [Первый отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b4229fd86e595f81bf0799e01b7f3536effbcdd3/docs/reports/2026-12-10T1418Z_p2-core-selection-repeat.md)
 
 Замеры после применения конфигурации Xray приняты на `e5029ad9`. Прошли 223 уникальные проверки без пропусков. Подтверждены сохранение заявок, прогресса и замер после свежего снимка. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/30e12afcbb488965e7c9ffb849c5f2745744a830/docs/reports/2026-12-10T1355Z_p2-speed-config-generation.md)
 
