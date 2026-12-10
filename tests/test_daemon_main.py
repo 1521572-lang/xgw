@@ -843,7 +843,7 @@ def test_spare_speed_preserves_the_scan_until_probe_target_recovers(daemon, monk
     _settle(daemon)
     daemon.measured.clear()
     daemon.cfg.speed.unlimited_hours = daemon.cfg.speed.limited_hours = 0
-    daemon.next_scan = float("inf")
+    daemon.next_scan = daemon.t + 3600
     spare = next(info for info in daemon.view() if info.role == "spare")
     daemon.store.save_scan(spare.probe_tag, "OK", 65536, 0.8, ts=daemon.t - 30)
     daemon._note_rtt(spare, ScanResult(spare.tag, "OK", 65536, 0.8, rtt_ms=120))
