@@ -6,7 +6,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить допуск режима «Весь дом» FreePool на `3fa5af1b`. Сверить сохранённые регион и режим, отказ при нечитаемых настройках и успешный повтор. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/34761896dc146426be5bfcaf61285cc89aa40356/docs/handoff/P2-POOL-HOUSE-ADMISSION-THINKCENTRE-2026-12-10.md)
+Проверить закрепление выхода FreePool на `d93ca804`. Сверить допуск по сохранённому региону, отказ после смены региона и возврат к автовыбору. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/66b31e5d80e478bf43c9f02233aa2482a70b1615/docs/handoff/P2-POOL-PIN-ADMISSION-THINKCENTRE-2026-12-10.md)
+
+Допуск режима «Весь дом» FreePool принят на `3fa5af1b`. Прошла 221 уникальная проверка без пропусков. Подтверждены проверка сохранённых региона и режима, отказ при нечитаемых настройках и успешный повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f9cb7c58aa7efa6acebe3c39470666a3db3e04c3/docs/reports/2026-12-10T1916Z_p2-pool-house-admission.md)
 
 Выключение FreePool и маршруты устройств приняты на `a187b89e`. Прошли 217 уникальных проверок без пропусков. Подтверждены оба порядка параллельной записи, сохранность маршрута и повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/9a53aabf9c13a2acbc5623b56ff041723dd07612/docs/reports/2026-12-10T1856Z_p2-pool-mode-route-lock.md)
 

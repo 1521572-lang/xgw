@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 10 декабря.** Проверить допуск режима «Весь дом» FreePool на `3fa5af1b`. Сверить сохранённые регион и режим, отказ при нечитаемых настройках и успешный повтор. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/34761896dc146426be5bfcaf61285cc89aa40356/docs/handoff/P2-POOL-HOUSE-ADMISSION-THINKCENTRE-2026-12-10.md)
+**Следующий шаг на 10 декабря.** Проверить закрепление выхода FreePool на `d93ca804`. Сверить допуск по сохранённому региону, отказ после смены региона и возврат к автовыбору. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/66b31e5d80e478bf43c9f02233aa2482a70b1615/docs/handoff/P2-POOL-PIN-ADMISSION-THINKCENTRE-2026-12-10.md)
+
+Допуск режима «Весь дом» FreePool принят на `3fa5af1b`. Прошла 221 уникальная проверка без пропусков. Подтверждены проверка сохранённых региона и режима, отказ при нечитаемых настройках и успешный повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f9cb7c58aa7efa6acebe3c39470666a3db3e04c3/docs/reports/2026-12-10T1916Z_p2-pool-house-admission.md)
 
 Выключение FreePool и маршруты устройств приняты на `a187b89e`. Прошли 217 уникальных проверок без пропусков. Подтверждены оба порядка параллельной записи, сохранность маршрута и повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/9a53aabf9c13a2acbc5623b56ff041723dd07612/docs/reports/2026-12-10T1856Z_p2-pool-mode-route-lock.md)
 
