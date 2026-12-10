@@ -354,6 +354,23 @@ def test_device_with_its_own_server_gets_a_lease_and_never_goes_with_bypass(conf
     assert config.load(conf)[0].managed.routes == {}
 
 
+@pytest.mark.parametrize("mode", ["disabled", "removed"])
+def test_device_route_can_return_to_auto_after_server_is_excluded(conf, mode):
+    path = managed.path_for(conf)
+    mac, ip, fingerprint = "aa:bb:cc:00:11:22", "192.168.50.120", "ab12cd34"
+    assert managed.set_route(path, mac, ip, "tv", fingerprint)
+    assert managed.set_servers(path, [fingerprint], mode)
+    before = path.read_bytes()
+
+    with pytest.raises(managed.ServerSelectionChanged, match="нет среди включённых"):
+        managed.set_route(path, mac, ip, "tv", fingerprint)
+    assert path.read_bytes() == before
+    assert config.load(conf)[0].managed.routes == {ip: fingerprint}
+
+    assert managed.set_route(path, mac, "", "", "")
+    assert config.load(conf)[0].managed.routes == {}
+
+
 def test_russian_addresses_past_xray_are_chosen_per_device(conf):
     """Ф6 по устройству (пожелание заказчика): аренда и managed.kernel_devices, вместе со своим
     сервером тоже; адрес другого устройства не занять. Прежний общий переключатель, включённый

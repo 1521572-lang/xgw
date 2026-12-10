@@ -792,6 +792,49 @@ def test_device_goes_around_the_vpn_and_back(rig, user):
     assert user.state()["devices"][0]["bypass"] is False
 
 
+@pytest.mark.parametrize("mode", ["disabled", "removed"])
+@pytest.mark.parametrize("during_request", [False, True])
+def test_device_route_rejects_an_excluded_server(rig, user, monkeypatch, mode, during_request):
+    rig.lease()
+    fingerprint = "bbbb2222"
+    payload = {"mac": PHONE, "server": fingerprint}
+    set_route = managed.set_route
+    written = []
+    applied = []
+
+    def exclude_server():
+        assert managed.set_servers(rig.store_path, [fingerprint], mode)
+        written.append(rig.store_path.read_bytes())
+
+    def concurrent_write(path, mac, ip, name, server):
+        exclude_server()
+        return set_route(path, mac, ip, name, server)
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(cfg.managed.routes)
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    with monkeypatch.context() as change:
+        if during_request:
+            change.setattr(managed, "set_route", concurrent_write)
+        else:
+            exclude_server()
+        result = user.act("device/route", payload)
+
+    assert not result["ok"] and result["text"] == managed.SERVER_NOT_ENABLED
+    assert written == [rig.store_path.read_bytes()] and rig.saved()["routes"] == []
+    assert not applied and not rig.daemon.poke.is_set()
+    assert fingerprint in getattr(rig.panel.cfg.managed, mode)
+    with actions.open_store(rig.paths) as store:
+        assert not store.recent_events()
+
+    assert managed.set_servers(rig.store_path, [fingerprint], "enabled")
+    assert user.act("device/route", payload)["ok"] and rig.daemon.poke.is_set()
+    assert applied == [{"192.168.50.101": fingerprint}]
+    assert user.state()["devices"][0]["route"] == fingerprint
+
+
 def test_russian_addresses_of_one_device_go_past_xray(rig, user):
     """Ф6 по устройству (пожелание заказчика из отчёта): адрес закрепляется арендой, правила
     загружаются сразу; машина — своим переключателем. При proxy_domains — отказ."""

@@ -37,6 +37,7 @@ MAX_URL = 2048
 MAX_NAME = 40
 DEFAULT_REFRESH = 60
 SERVER_MODES = ("enabled", "disabled", "removed")
+SERVER_NOT_ENABLED = "этого сервера нет среди включённых — обновите страницу"
 # Ядро, закреплённое за сервером вручную (`xgw core`, переключатель в панели); «auto» не хранится.
 CORE_PINS = ("xray", "sing-box")
 _FINGERPRINT_RE = re.compile(r"[0-9a-f]{8}")
@@ -61,7 +62,7 @@ class ManagedError(Exception):
 
 
 class ServerSelectionChanged(ManagedError):
-    """Сохранённый список изменился после проверки выбора панелью."""
+    """Сохранённый список не позволяет записать выбранный сервер."""
 
 
 def path_for(config_path: Path) -> Path:
@@ -564,6 +565,8 @@ def set_route(path: Path, mac: str, ip: str, name: str, server: str) -> bool:
     def change(data: dict) -> bool:
         routes = [item for item in data["routes"] if item["mac"] != mac_ok]
         if server:
+            if server in data["disabled"] or server in data["removed"]:
+                raise ServerSelectionChanged(SERVER_NOT_ENABLED)
             if any(item["mac"] == mac_ok for item in data["devices"]):
                 raise ManagedError("устройство идёт мимо VPN — сначала верните его в VPN")
             try:

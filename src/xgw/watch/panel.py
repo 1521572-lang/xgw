@@ -1454,11 +1454,7 @@ class Panel:
                 "Включите нужные — и отключите его отдельно",
             )
         exclusions = (set(cfg.managed.disabled), set(cfg.managed.removed))
-        try:
-            changed = managed.set_servers(store_path, chosen, mode, expected_exclusions=exclusions)
-        except managed.ServerSelectionChanged:
-            self._wake(notify=False)
-            raise
+        changed = managed.set_servers(store_path, chosen, mode, expected_exclusions=exclusions)
         if not changed:
             return actions.Outcome(0, "Ничего не изменилось", changed=False)
         one, many = _SERVER_WORDS[mode]
@@ -1612,7 +1608,11 @@ class Panel:
         problem = self.root_problem()
         if problem:
             return actions.Outcome(1, problem)
-        cfg = self.cfg
+        try:
+            cfg, _warnings = config.load(self.config_path)
+        except config.ConfigError as exc:
+            return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+        self.cfg = cfg
         gateway = lan.gateway(cfg)
         if not lan.lan_interface(cfg) or gateway is None:
             return actions.Outcome(2, "сеть для устройств не настроена (network.lan_if)")
@@ -1652,11 +1652,11 @@ class Panel:
                 (POOL_ROUTE_NOTE, POOL_ROUTE_CLOSED, ROUTE_RESTART),
             )
         _snapshot, _xray_ok, members, spares = self._core(time.time())
-        rows, _gone = self._servers(members, spares)
+        rows, _gone = self._servers(members, spares, cfg=cfg)
         row = next((row for row in rows if row["fingerprint"] == server
                     and row["status"] in ("member", "spare", "waiting")), None)
         if row is None:
-            return actions.Outcome(2, "этого сервера нет среди включённых — обновите страницу")
+            return actions.Outcome(2, managed.SERVER_NOT_ENABLED)
         return self._apply_devices(
             store_path,
             lambda: managed.set_route(
@@ -1825,6 +1825,9 @@ class Panel:
                                 self.cfg, _warnings = config.load(self.config_path)
                         return result
                     outcome = self._act(name, body)
+                except managed.ServerSelectionChanged as exc:
+                    self._wake(notify=False)
+                    outcome = actions.Outcome(2, str(exc))
                 except managed.ManagedError as exc:
                     outcome = actions.Outcome(2, str(exc))
                 except OSError as exc:
