@@ -21,12 +21,11 @@ from phone_client import PhoneClient
 from phone_client import signed_text as client_signed_text
 from test_panel import Rig
 
-from xgw import config, managed, phones, qr, tailscale
+from xgw import actions, config, managed, phones, qr, tailscale
 from xgw.config import Config
 from xgw.generator import phone as phoning
 from xgw.generator import validate
 from xgw.paths import Paths
-from xgw.store import Store
 from xgw.uninstall import Uninstaller
 from xgw.watch import appapi
 from xgw.watch.appapi import AppApi
@@ -422,12 +421,12 @@ def test_phone_core_repeat_leaves_no_event_and_does_not_wake(api):
     assert api.saved()["core"] == {"bbbb2222": "sing-box"}
 
     api.daemon.poke.clear()
-    with Store(api.paths.db_file) as store:
+    with actions.open_store(api.paths) as store:
         before = store.recent_events(20)
     status, result = phone.signed("POST", "/api/act", body)
     assert status == 200 and result["ok"] and "уже" in result["text"]
     assert not api.daemon.poke.is_set()
-    with Store(api.paths.db_file) as store:
+    with actions.open_store(api.paths) as store:
         assert store.recent_events(20) == before
 
 

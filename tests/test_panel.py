@@ -2030,7 +2030,7 @@ def test_server_core_repeat_refreshes_a_saved_cli_choice_without_waking(rig, use
     assert rig.panel.cfg.managed.core == {}
     saved = rig.store_path.read_bytes()
     inode = rig.store_path.stat().st_ino
-    with Store(rig.paths.db_file) as store:
+    with actions.open_store(rig.paths) as store:
         events = store.recent_events(20)
 
     result = user.act("core", payload)
@@ -2046,7 +2046,7 @@ def test_server_core_repeat_refreshes_a_saved_cli_choice_without_waking(rig, use
     assert user.act("core", payload) == result
     assert not rig.daemon.poke.is_set()
     assert rig.store_path.read_bytes() == saved and rig.store_path.stat().st_ino == inode
-    with Store(rig.paths.db_file) as store:
+    with actions.open_store(rig.paths) as store:
         assert store.recent_events(20) == events
 
 
@@ -2058,7 +2058,7 @@ def test_server_core_can_retry_after_unreadable_saved_settings(rig, user):
     result = user.act("core", payload)
     assert not result["ok"] and rig.store_path.read_bytes() == damaged
     assert not rig.daemon.poke.is_set()
-    with Store(rig.paths.db_file) as store:
+    with actions.open_store(rig.paths) as store:
         assert not store.recent_events(20)
 
     rig.store_path.write_bytes(b"{}")
