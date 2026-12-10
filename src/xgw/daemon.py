@@ -1492,16 +1492,13 @@ class Daemon:
             self.next_refresh = previous.next_refresh
         elif previous._fetch is not None:
             previous._fetch.cancel.dropped.set()
-        if previous._manual_scan and previous.scan_queue:
-            if same and self.cfg.zapret2.mode != "standalone":
-                # Продолжаем ручной круг со следующей пробы, сохраняя порядок и сроки.
-                self.scan_queue = deque(previous.scan_queue)
-                self._scan_urgent = previous._scan_urgent.intersection(self.scan_queue)
-                self._manual_scan = True
-                self.next_scan, self.next_rescan = previous.next_scan, previous.next_rescan
-            else:
-                # Состав или режим меняется: ручная проверка ждёт актуального VPN-пути.
-                self._request("scan")
+        # При смене источников или режима заявка остаётся в общей очереди до нового круга.
+        if (previous._manual_scan and previous.scan_queue and same
+                and self.cfg.zapret2.mode != "standalone"):
+            self.scan_queue = deque(previous.scan_queue)
+            self._scan_urgent = previous._scan_urgent.intersection(self.scan_queue)
+            self._manual_scan = True
+            self.next_scan, self.next_rescan = previous.next_scan, previous.next_rescan
         if previous.inventory is None or not same:
             return
         self.inventory = previous.inventory
@@ -1737,8 +1734,7 @@ class Daemon:
     @property
     def scan_wait(self) -> str:
         """Что мешает начать или продолжить ручную проверку."""
-        queued = self._requests.pending("scan")
-        if not queued and not self._manual_scan:
+        if not self.scan_pending:
             return ""
         if self.cfg.zapret2.mode == "standalone" or self._standalone_exiting:
             return "Проверка запасных ждёт возврата VPN."
@@ -1750,7 +1746,7 @@ class Daemon:
             return "Проверка запасных ждёт восстановления адреса проб."
         if self._diag_partial:
             return "Проверка запасных ждёт завершения диагностики адреса проб."
-        return "Проверка запасных в очереди." if queued else ""
+        return "" if self._manual_scan else "Проверка запасных в очереди."
 
     def tick(self) -> State:
         """Один шаг watchdog. За шаг применяется не больше одного изменения конфига."""
@@ -1991,12 +1987,11 @@ class Daemon:
         # итога отказ серверов не доказан.
         probing = not self.probe_target and not self._diag_partial
         scan_ready = not changed and probing and signals.xray_ok and signals.provider_ok
-        scan_requested = self._requests.pending("scan")
+        scan_requested = not self._manual_scan and self._requests.pending("scan")
         manual_scan = scan_requested and scan_ready and self.inventory is not None
         if manual_scan:
             self._queue_scan(view, now, everything=True)
             self._manual_scan = True
-            self._requests.take("scan")
             self._scan_deferred_reason = ""
         elif resumed and probing:
             # После сна вердикты запасных устарели: проверить их сейчас, не дожидаясь
@@ -2021,6 +2016,10 @@ class Daemon:
             self._queue_members(view)
             with self._measure_detail("scan_queue"):
                 self._scan_step(view, applied, now)
+            if self._manual_scan and not self.scan_queue:
+                # Повторы, поступившие во время проверки, относятся к этому кругу.
+                self._requests.take("scan")
+                self._manual_scan = False
             if self.stopping:
                 # Остановка пришла во время сканов: замены и смены класса не начинаем.
                 self._write_status(view, observatory, signals.xray_ok)
@@ -2046,8 +2045,6 @@ class Daemon:
                     self._member_profiles(view, observatory or {})
                     changed = self._profile_step(view)
 
-        if not self.scan_queue:
-            self._manual_scan = False
         at = self._spent("сканы и замены", at)
         if (not changed and signals.xray_ok and not self.stopping and not self.core_job
                 and not self._desync_retired):

@@ -1565,6 +1565,42 @@ def test_scan_request_checks_the_spares_now(daemon):
     assert sorted(daemon.scanned) == sorted(daemon.tags("spare")) and not daemon.scan_pending
 
 
+def test_scan_request_repeats_are_coalesced_until_the_last_probe_finishes(daemon, monkeypatch):
+    from xgw.daemon import SCAN_BUDGET
+
+    _started(daemon)
+    daemon.tick()
+    spares = sorted(daemon.tags("spare"))
+    original_scan = daemon._scan
+    last_probe = []
+
+    def request_during_probe(info, password, url=None):
+        if info.tag in spares:
+            assert daemon.scan_pending and not daemon.scan_wait
+            daemon.request_scan()
+            if not daemon.scan_queue:
+                last_probe.append(info.tag)
+            if not daemon.scanned:
+                daemon.t += SCAN_BUDGET + 1
+        return original_scan(info, password, url)
+
+    daemon.request_scan()
+    with monkeypatch.context() as during:
+        during.setattr(daemon, "_scan", request_during_probe)
+        daemon.tick()
+        assert len(daemon.scanned) == 1 and daemon.scan_pending
+        daemon.request_scan()
+        daemon.tick()
+    assert sorted(daemon.scanned) == spares and len(last_probe) == 1
+    assert not daemon.scan_pending
+
+    daemon.tick()
+    assert sorted(daemon.scanned) == spares
+    daemon.request_scan()
+    daemon.tick()
+    assert sorted(daemon.scanned) == sorted(spares * 2) and not daemon.scan_pending
+
+
 def test_scan_request_waits_for_wan_and_runs_on_recovery(daemon):
     _started(daemon)
     spares = sorted(daemon.tags("spare"))
@@ -1613,7 +1649,7 @@ def test_started_manual_scan_waits_for_probe_target_and_continues(daemon, monkey
         outage.setattr(daemon, "_probe_target", lambda _view, _applied, signals, _now: signals)
         daemon.tick()
     assert list(daemon.scan_queue) == remaining and len(daemon.scanned) == 1
-    assert daemon.scan_pending and not daemon._requests.pending("scan")
+    assert daemon.scan_pending and daemon._manual_scan
     assert daemon.scan_wait == "Проверка запасных ждёт восстановления адреса проб."
     assert daemon.status()["scan_wait"] == daemon.scan_wait
 
@@ -2046,7 +2082,7 @@ def test_started_manual_scan_survives_reload(daemon, monkeypatch, reload):
     remaining_queue = list(daemon.scan_queue)
     remaining_spares = set(daemon.tags("spare")) - set(daemon.scanned)
     assert remaining_queue and remaining_spares and len(daemon.scanned) == 1
-    assert daemon.scan_pending and not daemon._requests.pending("scan")
+    assert daemon.scan_pending and daemon._manual_scan
 
     def change(cfg):
         if reload == "sources":
@@ -2066,7 +2102,7 @@ def test_started_manual_scan_survives_reload(daemon, monkeypatch, reload):
             return
 
         assert list(successor.scan_queue) == remaining_queue
-        assert not successor._requests.pending("scan")
+        assert successor._manual_scan and not successor.scan_wait
         assert successor.next_scan == daemon.next_scan
         successor.set_alive()
         for _ in range(4):
