@@ -1487,7 +1487,8 @@ class Panel:
         if any(item not in names for item in chosen):
             return actions.Outcome(2, "такого сервера в списке нет — обновите страницу")
         if not managed.set_priority(store_path, chosen, level):
-            return actions.Outcome(0, "Ничего не изменилось")
+            self._wake(notify=False)
+            return actions.Outcome(0, "Ничего не изменилось", changed=False)
         word = priority.NAMES[level]
         if len(chosen) == 1:
             text = f"приоритет сервера «{names[chosen[0]]}»: {word}"
@@ -1498,7 +1499,7 @@ class Panel:
         return actions.Outcome(0, text[:1].upper() + text[1:], (
             "В работе — серверы самого высокого уровня, на котором есть живые; "
             "уровнем ниже шлюз пользуется, только когда живых выше нет",
-        ))
+        ), changed=True)
 
     def _record(self, what: str, body: dict) -> actions.Outcome:
         """Запись трафика устройства: start {mac, seconds}, stop, remove {name}."""

@@ -1398,6 +1398,52 @@ def test_server_priority_is_set_from_the_panel(rig, user):
     assert rig.saved()["priority"] == {"bbbb2222": "low"}
 
 
+@pytest.mark.parametrize(("initial", "level"), [("medium", "high"), ("high", "medium")])
+def test_server_priority_repeat_refreshes_a_saved_choice_without_waking(rig, user, initial, level):
+    fingerprint = "bbbb2222"
+    payload = {"fingerprints": [fingerprint], "level": level}
+    assert user.act("priority", {**payload, "level": initial})["ok"]
+    rig.daemon.poke.clear()
+    assert managed.set_priority(rig.store_path, [fingerprint], level)
+    assert rig.panel.cfg.managed.priority.get(fingerprint, "medium") == initial
+    before = rig.store_path.read_bytes()
+    inode = rig.store_path.stat().st_ino
+    with actions.open_store(rig.paths) as store:
+        events = store.recent_events()
+
+    result = user.act("priority", payload)
+    assert result == {"ok": True, "text": "Ничего не изменилось", "notes": []}
+    row = next(row for row in user.state()["servers"] if row["fingerprint"] == fingerprint)
+    assert row["priority"] == level
+    assert not rig.daemon.poke.is_set()
+
+    rig.panel.stop()
+    cfg, _warnings = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    rig.panel.start()
+    user.port = rig.panel.port
+    assert user.act("priority", payload) == result
+    assert not rig.daemon.poke.is_set()
+    assert rig.store_path.read_bytes() == before and rig.store_path.stat().st_ino == inode
+    with actions.open_store(rig.paths) as store:
+        assert store.recent_events() == events
+
+
+def test_server_priority_can_retry_after_unreadable_saved_settings(rig, user):
+    damaged = b"{"
+    rig.store_path.write_bytes(damaged)
+    payload = {"fingerprints": ["bbbb2222"], "level": "high"}
+    result = user.act("priority", payload)
+    assert not result["ok"] and "не читается" in result["text"]
+    assert rig.store_path.read_bytes() == damaged and not rig.daemon.poke.is_set()
+    with actions.open_store(rig.paths) as store:
+        assert not store.recent_events()
+
+    rig.store_path.write_bytes(b"{}")
+    assert user.act("priority", payload)["ok"] and rig.daemon.poke.is_set()
+    assert rig.saved()["priority"] == {"bbbb2222": "high"}
+
+
 def test_last_enabled_server_cannot_be_switched_off(rig, user):
     others = ["aaaa1111", "bbbb2222", "dddd4444"]
     assert user.act("servers", {"fingerprints": others, "mode": "disabled"})["ok"]

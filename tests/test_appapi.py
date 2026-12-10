@@ -430,6 +430,24 @@ def test_phone_core_repeat_leaves_no_event_and_does_not_wake(api):
         assert store.recent_events(20) == before
 
 
+def test_phone_priority_repeat_leaves_no_event_and_does_not_wake(api):
+    phone = _pair(api)
+    body = {"name": "priority", "fingerprints": ["bbbb2222"], "level": "high"}
+    api.daemon.poke.clear()
+    status, result = phone.signed("POST", "/api/act", body)
+    assert status == 200 and result["ok"] and api.daemon.poke.is_set()
+    assert api.saved()["priority"] == {"bbbb2222": "high"}
+
+    api.daemon.poke.clear()
+    with actions.open_store(api.paths) as store:
+        before = store.recent_events()
+    status, result = phone.signed("POST", "/api/act", body)
+    assert status == 200 and result == {"ok": True, "text": "Ничего не изменилось", "notes": []}
+    assert not api.daemon.poke.is_set()
+    with actions.open_store(api.paths) as store:
+        assert store.recent_events() == before
+
+
 def test_big_state_goes_gzipped_when_the_phone_asks(api):
     phone = _pair(api)
     status, plain = phone.signed("GET", "/api/state")
