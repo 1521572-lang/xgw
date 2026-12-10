@@ -1024,6 +1024,7 @@ class Daemon:
         self._speed_forced: set[str] = set()
         # Остаток общего замера по кнопке. Запрос хранится до завершения этого круга.
         self._speed_round: set[str] = set()
+        self._speed_observatory_until: float | None = None
         # Кнопка у одного сервера (пожелание заказчика 24.10.2026): теги или отпечатки,
         # ждущие шага watchdog, и probe-теги, которые замеряются, даже если сервер в фоновый
         # замер не попал бы (запасной без свежего скана, участник, которого ядро сочло мёртвым).
@@ -1653,6 +1654,7 @@ class Daemon:
         self.speed_queue = deque(previous.speed_queue)
         self._speed_forced = set(previous._speed_forced)
         self._speed_round = set(previous._speed_round)
+        self._speed_observatory_until = previous._speed_observatory_until
         self._speed_any = set(previous._speed_any)
         self.speed_total, self.speed_done = previous.speed_total, previous.speed_done
         self._speed_deferred_since = previous._speed_deferred_since
@@ -1761,6 +1763,9 @@ class Daemon:
             reason = "Замер скорости ждёт подключения к интернету."
         elif self._speed_waits_for_probe:
             return "Общий замер скорости ждёт восстановления адреса проб."
+        elif (self._speed_round and self._speed_observatory_until is not None
+              and self.clock() < self._speed_observatory_until):
+            return "Общий замер скорости ждёт результатов проб Xray."
         else:
             return ""
         return reason if self._requests.pending("speed") or self.speed_one_pending() else ""
@@ -7453,13 +7458,17 @@ class Daemon:
 
     # --- замеры скорости ---------------------------------------------------------------
 
-    def _speed_targets(self, view: list[NodeInfo], observatory: dict) -> list[NodeInfo]:
+    def _speed_targets(
+        self, view: list[NodeInfo], observatory: dict,
+    ) -> tuple[list[NodeInfo], set[str]]:
         """Кого замерять: живые участники и запасные, прошедшие последний скан (OK, SLOW),
         сначала участники. Не замеряются x100 и дороже, серверы с неизвестной ценой (не
-        из чего выбрать размер загрузки) и выходящие в домашнюю страну."""
+        из чего выбрать размер загрузки) и выходящие в домашнюю страну. Второй результат —
+        участники начатого круга, для которых ядро ещё не сообщило исход пробы."""
         prices = self._prices()
         scans = self._fresh_scans()
         targets = []
+        unknown = set()
         for info in view:
             price = prices.get(info.fingerprint)
             if price is None or not speed.every_hours(self.cfg, price):
@@ -7467,12 +7476,15 @@ class Daemon:
             if info.fingerprint in self.home_exits:
                 continue
             if info.role == "proxy":
-                if not (observatory.get(info.tag) or {}).get("alive"):
+                alive = (observatory.get(info.tag) or {}).get("alive")
+                if alive is None and info.probe_tag in self._speed_round:
+                    unknown.add(info.probe_tag)
+                if not alive:
                     continue
             elif (scans.get(info.probe_tag) or {}).get("verdict") not in REPLACEABLE_VERDICTS:
                 continue
             targets.append(info)
-        return sorted(targets, key=lambda info: info.role != "proxy")
+        return sorted(targets, key=lambda info: info.role != "proxy"), unknown
 
     def _speed_due(self, info: NodeInfo, prices: dict[str, float]) -> bool:
         """Замер сервера устарел: старше срока его класса (speed.every_hours). Участник, через
@@ -7502,13 +7514,23 @@ class Daemon:
         if not (self.cfg.speed.unlimited_hours or self.cfg.speed.limited_hours):
             # Плановых замеров нет; по кнопке у сервера — как обычно (_speed_manual).
             self._speed_round.clear()
+            self._speed_observatory_until = None
             self._requests.take("speed")
             return self._speed_manual(view, applied)
-        targets = self._speed_targets(view, observatory)
+        targets, waiting = self._speed_targets(view, observatory)
         self._speed_one_step(view, targets)
         live = {info.probe_tag for info in targets}
-        # Сервер перестал отвечать или ушёл из списка, пока ждал замера.
-        self.speed_queue = deque(tag for tag in self.speed_queue if tag in live)
+        waiting.difference_update(live)
+        if not waiting:
+            self._speed_observatory_until = None
+        elif self._speed_observatory_until is None:
+            # Ядро успеет опубликовать первые пробы после восстановления.
+            self._speed_observatory_until = now + 2 * checks_interval(self.cfg)
+        elif now >= self._speed_observatory_until:
+            waiting.clear()
+        keep = live | waiting
+        self.speed_total -= len(self._speed_round - keep)
+        self.speed_queue = deque(tag for tag in self.speed_queue if tag in keep)
         self._speed_forced &= set(self.speed_queue)
         self._speed_any &= set(self.speed_queue)
         self._finish_speed_round()
@@ -7544,7 +7566,8 @@ class Daemon:
         self.speed_queue = deque(sorted(
             self.speed_queue,
             key=lambda tag: (
-                tag not in self._speed_any, tag not in self._speed_small, tag not in members,
+                tag in waiting, tag not in self._speed_any,
+                tag not in self._speed_small, tag not in members,
             ),
         ))
         if self.stopping:
@@ -7569,7 +7592,9 @@ class Daemon:
                 self._speed_waiting = True
                 return False
         self._speed_scanned_since = None
-        measured = self._measure_queue(targets, applied, busy=self._busy, single=single)
+        measured = self._measure_queue(
+            targets, applied, busy=self._busy, single=single, waiting=waiting,
+        )
         self._finish_speed_round()
         return measured > 0
 
@@ -7577,6 +7602,7 @@ class Daemon:
         if self._speed_round:
             self._speed_round.intersection_update(self.speed_queue)
             if not self._speed_round:
+                self._speed_observatory_until = None
                 # Повторы общего запроса до конца круга относятся к этому кругу.
                 self._requests.take("speed")
 
@@ -7586,6 +7612,7 @@ class Daemon:
         заказанные серверы, по одному запросу; True — появился новый замер."""
         if self._speed_round and not self._speed_waits_for_probe:
             self._speed_round.clear()
+            self._speed_observatory_until = None
             self._requests.take("speed")
         if not (self._requests.speed_targets() or self._speed_any):
             if self._speed_round:
@@ -7648,11 +7675,12 @@ class Daemon:
 
     def _measure_queue(
         self, targets: list[NodeInfo], applied: dict | None, *, busy: bool, single: bool = False,
-        manual_only: bool = False,
+        manual_only: bool = False, waiting: set[str] | None = None,
     ) -> int:
         """Замеры из очереди: фоновый — один за шаг, по кнопке — подряд, пока шаг не занял
         SPEED_STEP_SECONDS (single — один: в шаге уже шёл скан); сколько серверов замерено.
-        При manual_only останавливается после отдельных заявок в начале очереди."""
+        При manual_only останавливается после отдельных заявок в начале очереди.
+        Цели в waiting упорядочены в конце очереди."""
         password, _ports = builder.probe_state(applied or {})
         by_probe = {info.probe_tag: info for info in targets}
         started = time.monotonic()
@@ -7664,6 +7692,8 @@ class Daemon:
             ):
                 break
             probe_tag = self.speed_queue[0]
+            if waiting and probe_tag in waiting:
+                break
             info = by_probe.get(probe_tag)
             manual = probe_tag in self._speed_any
             if manual_only and not manual:

@@ -11,7 +11,7 @@ from test_daemon import FakeApi, Harness, _inventory
 from xgw import engine, zapret2
 from xgw.apply.rotation import PendingPromotion
 from xgw.config import Config
-from xgw.daemon import MAIN_COOLDOWN, PROMOTE_WAIT
+from xgw.daemon import MAIN_COOLDOWN, PROMOTE_WAIT, checks_interval
 from xgw.paths import Paths, atomic_write_json
 from xgw.store import Store
 from xgw.watch import standalone
@@ -387,7 +387,8 @@ def test_bulk_speed_repeats_join_the_active_round(daemon, monkeypatch, request, 
     view = daemon.view()
     observatory = daemon.observatory
     applied = engine.read_json(daemon.paths.xray_config_file)
-    targets = [info.tag for info in daemon._speed_targets(view, observatory)]
+    targets, _unknown = daemon._speed_targets(view, observatory)
+    targets = [info.tag for info in targets]
     assert len(targets) > 1
 
     daemon._scanned = True
@@ -450,7 +451,8 @@ def test_speed_requests_wait_for_wan_and_resume_after_recovery(daemon, started):
     view = daemon.view()
     observatory = daemon.observatory
     applied = engine.read_json(daemon.paths.xray_config_file)
-    targets = [info.tag for info in daemon._speed_targets(view, observatory)]
+    targets, _unknown = daemon._speed_targets(view, observatory)
+    targets = [info.tag for info in targets]
     assert len(targets) > 1
 
     if started:
@@ -554,7 +556,8 @@ def test_bulk_speed_resumes_after_probe_target_failure(daemon, monkeypatch, sepa
     daemon.measured.clear()
     view = daemon.view()
     applied = engine.read_json(daemon.paths.xray_config_file)
-    targets = [info.tag for info in daemon._speed_targets(view, daemon.observatory)]
+    targets, _unknown = daemon._speed_targets(view, daemon.observatory)
+    targets = [info.tag for info in targets]
     assert len(targets) > 2
 
     daemon.request_speed()
@@ -589,6 +592,49 @@ def test_bulk_speed_resumes_after_probe_target_failure(daemon, monkeypatch, sepa
     assert "speed_wait" not in daemon.status()
     _settle(daemon)
     assert sorted(daemon.measured) == sorted(targets) and not daemon.speed_pending
+
+
+@pytest.mark.parametrize("outcome", ["answered", "failed", "expired"])
+def test_bulk_speed_keeps_unknown_member_until_observatory_updates(daemon, outcome):
+    _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    view = daemon.view()
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    targets, _unknown = daemon._speed_targets(view, daemon.observatory)
+    expected = {info.tag for info in targets}
+
+    daemon.request_speed()
+    daemon._scanned = True
+    assert daemon._speed_step(view, applied, daemon.observatory, daemon.t)
+    assert len(daemon.measured) == 1
+    waiting = next(info for info in targets
+                   if info.role == "proxy" and info.tag not in daemon.measured)
+
+    # При возврате WAN ядро ещё не сообщило исход пробы по одному участнику.
+    daemon.provider = False
+    assert _step(daemon) is State.WAN_DOWN
+    result = daemon.observatory.pop(waiting.tag)
+    daemon.provider = True
+    _step(daemon)
+    assert waiting.probe_tag in daemon.speed_queue and waiting.tag not in daemon.measured
+    assert daemon.speed_total == len(expected) and daemon.speed_pending
+    assert daemon.status()["speed_wait"] == "Общий замер скорости ждёт результатов проб Xray."
+
+    if outcome == "answered":
+        daemon.observatory[waiting.tag] = result
+        _step(daemon)
+    elif outcome == "failed":
+        daemon.observatory[waiting.tag] = {**result, "alive": False}
+        _step(daemon)
+    else:
+        _step(daemon, 2 * checks_interval(daemon.cfg))
+    _settle(daemon)
+
+    if outcome != "answered":
+        expected.remove(waiting.tag)
+    assert sorted(daemon.measured) == sorted(expected)
+    assert not daemon.speed_pending and "speed_wait" not in daemon.status()
 
 
 def test_main_survives_a_daemon_restart(paths):
