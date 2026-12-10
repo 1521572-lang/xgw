@@ -508,7 +508,7 @@ class Panel:
 
     def _servers(
         self, members: list[dict], spares: list[dict], quotas: dict | None = None,
-        *, countries: dict[str, str] | None = None,
+        *, countries: dict[str, str] | None = None, cfg: Config | None = None,
     ) -> tuple[list[dict], list[dict]]:
         """Все серверы подписок и отдельно — убранные из списка.
 
@@ -517,7 +517,8 @@ class Panel:
         quotas — квоты подписок (subscription-userinfo): у серверов подписок с лимитом
         трафика показывается множитель расхода (cost.py).
         """
-        disabled, removed = set(self.cfg.managed.disabled), set(self.cfg.managed.removed)
+        cfg = self.cfg if cfg is None else cfg
+        disabled, removed = set(cfg.managed.disabled), set(cfg.managed.removed)
         limited = cost.limited_sources(quotas or {})
         listing = engine.load_inventory(self.paths)
         listed = {item.get("fingerprint") for item in listing}
@@ -554,15 +555,15 @@ class Panel:
                 "name": item.get("name") or entry.get("name") or entry.get("tag") or fingerprint,
                 "source": source,
                 "protocol": item.get("protocol") or "",
-                "priority": priority.level_of(self.cfg.managed.priority, fingerprint),
+                "priority": priority.level_of(cfg.managed.priority, fingerprint),
                 # Какое ядро умеет сервер (dual, xray, singbox) и что закреплено вручную.
                 "capability": item.get("core") or "dual",
-                "core_pin": self.cfg.managed.core.get(fingerprint, "auto"),
+                "core_pin": cfg.managed.core.get(fingerprint, "auto"),
             }
             if source in limited and not item.get("skip"):
                 # Подписка с лимитом трафика: столько байт квоты уходит на байт трафика.
                 # У служебных записей («Осталось 5 ГБ») множителя нет — это не серверы.
-                row["multiplier"] = cost.multiplier(row["name"], self.cfg.filters.multiplier_regex)
+                row["multiplier"] = cost.multiplier(row["name"], cfg.filters.multiplier_regex)
             if fingerprint in removed:
                 gone.append(row)
                 continue
@@ -1426,8 +1427,14 @@ class Panel:
             or not all(isinstance(item, str) for item in chosen)
         ):
             return actions.Outcome(2, "ожидается список серверов и действие")
+        chosen = list(dict.fromkeys(chosen))
+        try:
+            cfg, _warnings = config.load(self.config_path)
+        except config.ConfigError as exc:
+            return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+        self.cfg = cfg
         _snapshot, _xray_ok, members, spares = self._core(time.time())
-        rows, gone = self._servers(members, spares)
+        rows, gone = self._servers(members, spares, cfg=cfg)
         names = {row["fingerprint"]: row["name"] for row in [*rows, *gone]}
         if any(item not in names for item in chosen):
             return actions.Outcome(2, "такого сервера в списке нет — обновите страницу")
@@ -1446,8 +1453,14 @@ class Panel:
                 f"«{kept['name']}» оставлен включённым, чтобы VPN не остался без серверов. "
                 "Включите нужные — и отключите его отдельно",
             )
-        if not managed.set_servers(store_path, chosen, mode):
-            return actions.Outcome(0, "Ничего не изменилось")
+        exclusions = (set(cfg.managed.disabled), set(cfg.managed.removed))
+        try:
+            changed = managed.set_servers(store_path, chosen, mode, expected_exclusions=exclusions)
+        except managed.ServerSelectionChanged:
+            self._wake(notify=False)
+            raise
+        if not changed:
+            return actions.Outcome(0, "Ничего не изменилось", changed=False)
         one, many = _SERVER_WORDS[mode]
         returned = {row["fingerprint"] for row in gone}
         if mode == "enabled" and all(item in returned for item in chosen):
@@ -1458,7 +1471,7 @@ class Panel:
             text = f"серверов {many}: {len(chosen)}"
         self._event(text)
         self._wake()
-        return actions.Outcome(0, text, notes)
+        return actions.Outcome(0, text, notes, changed=True)
 
     def _set_core(self, body: dict, store_path: Path) -> actions.Outcome:
         """Ядро сервера: Авто, только Xray или только sing-box — по отпечатку."""

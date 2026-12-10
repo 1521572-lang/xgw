@@ -60,6 +60,10 @@ class ManagedError(Exception):
     """Добавить или убрать не удалось; текст — для пользователя панели."""
 
 
+class ServerSelectionChanged(ManagedError):
+    """Сохранённый список изменился после проверки выбора панелью."""
+
+
 def path_for(config_path: Path) -> Path:
     return Path(config_path).with_name(FILE_NAME)
 
@@ -580,12 +584,16 @@ def set_route(path: Path, mac: str, ip: str, name: str, server: str) -> bool:
     return _update(path, change)
 
 
-def set_servers(path: Path, fingerprints: list[str], mode: str) -> bool:
+def set_servers(
+    path: Path, fingerprints: list[str], mode: str, *,
+    expected_exclusions: tuple[set[str], set[str]] | None = None,
+) -> bool:
     """Включает, отключает или убирает серверы; True — что-то изменилось.
 
     Сервер опознаётся по отпечатку (протокол, адрес, порт, ключ, транспорт):
     запись переживает обновление подписки и смену имени сервера. Если владелец
-    подписки сменит адрес или ключ, это будет уже другой сервер.
+    подписки сменит адрес или ключ, это будет уже другой сервер. Панель передаёт
+    наборы отключённых и убранных серверов, по которым проверила доступность.
     """
     if mode not in SERVER_MODES or not fingerprints or not all(
         isinstance(item, str) and _FINGERPRINT_RE.fullmatch(item) for item in fingerprints
@@ -595,6 +603,8 @@ def set_servers(path: Path, fingerprints: list[str], mode: str) -> bool:
 
     def change(data: dict) -> bool:
         before = (set(data["disabled"]), set(data["removed"]))
+        if expected_exclusions is not None and before != expected_exclusions:
+            raise ServerSelectionChanged("список серверов изменился — повторите действие")
         for key in ("disabled", "removed"):
             data[key] = [item for item in data[key] if item not in chosen]
         if mode != "enabled":

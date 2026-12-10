@@ -1452,6 +1452,58 @@ def test_last_enabled_server_cannot_be_switched_off(rig, user):
     assert rig.saved()["removed"] == []
 
 
+@pytest.mark.parametrize("during_request", [False, True])
+def test_last_enabled_server_uses_saved_exclusions(rig, user, monkeypatch, during_request):
+    fingerprint = "cccc3333"
+    payload = {"fingerprints": [fingerprint, fingerprint], "mode": "removed"}
+    others = ["aaaa1111", "bbbb2222", "dddd4444"]
+    set_servers = managed.set_servers
+    written = []
+
+    def exclude_others():
+        assert set_servers(rig.store_path, others, "disabled")
+        written.append(rig.store_path.read_bytes())
+
+    def concurrent_write(path, fingerprints, mode, **kwargs):
+        exclude_others()
+        return set_servers(path, fingerprints, mode, **kwargs)
+
+    with monkeypatch.context() as change:
+        if during_request:
+            change.setattr(managed, "set_servers", concurrent_write)
+        else:
+            exclude_others()
+        result = user.act("servers", payload)
+
+    assert not result["ok"]
+    expected = "список серверов изменился" if during_request else "ни одного включённого сервера"
+    assert expected in result["text"]
+    assert written == [rig.store_path.read_bytes()]
+    assert rig.saved()["removed"] == [] and not rig.daemon.poke.is_set()
+    rows = {row["fingerprint"]: row["status"] for row in user.state()["servers"]}
+    assert all(rows[item] == "disabled" for item in others)
+    with actions.open_store(rig.paths) as store:
+        assert not store.recent_events()
+
+    if during_request:
+        retry = user.act("servers", payload)
+        assert not retry["ok"] and "ни одного включённого сервера" in retry["text"]
+    assert user.act("servers", {"fingerprints": [others[0]], "mode": "enabled"})["ok"]
+    result = user.act("servers", payload)
+    assert result["ok"] and result["text"] == "сервер «FI-1» убран из списка"
+    assert rig.saved()["removed"] == [fingerprint]
+
+    rig.daemon.poke.clear()
+    rig.panel.stop()
+    cfg, _warnings = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    rig.panel.start()
+    user.port = rig.panel.port
+    result = user.act("servers", payload)
+    assert result["ok"] and result["text"] == "Ничего не изменилось"
+    assert rig.saved()["removed"] == [fingerprint] and not rig.daemon.poke.is_set()
+
+
 def test_switching_everything_off_keeps_one_server(rig, user):
     everyone = ["aaaa1111", "bbbb2222", "cccc3333", "dddd4444"]
     result = user.act("servers", {"fingerprints": everyone, "mode": "disabled"})
