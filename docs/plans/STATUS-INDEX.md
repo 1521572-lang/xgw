@@ -6,7 +6,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить интерфейс Proton на `5861a2db` в VM Ubuntu 24.04. Выполнить проверку Qt и веб-панели, собрать архив и пройти визуальный чек-лист. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/72822e9c0cda8d95c8241e9e0989dba0f686a97e/docs/handoff/PROTON-UI-ROLLOUT-THINKCENTRE-2026-12-10.md)
+Повторить приёмку Proton на `0d6a39f0` в Ubuntu 24.04 с графическим сеансом. Проверить исправленную фикстуру, WEB, архив и визуальные сценарии Qt и браузера. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5eccd6ed524d5e01db676e8be0cf8d9e5b747458/docs/handoff/PROTON-UI-ROLLOUT-R2-THINKCENTRE-2026-12-10.md)
+
+Первый прогон Proton на `5861a2db`: 344 из 345 автоматических проверок прошли. ThinkCentre воспроизвёл единственный сбой веб-фикстуры на родителе. Qt и архив прошли, визуальные сценарии остались `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1d84bd983a95ea450dba009a9b3ca9480f41846e/docs/reports/2026-12-10T2011Z_proton-ui-rollout.md)
 
 Закрепление выхода FreePool принято на `d93ca804`. Прошли 224 уникальные проверки без пропусков. Подтверждены смена региона, отказ для неоднозначного префикса, отсутствие повторной записи и возврат к автовыбору через панель при нечитаемом TOML. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b5a6f2be8e8d3993da18c71961d1ba233942a209/docs/reports/2026-12-10T1937Z_p2-pool-pin-admission.md)
 
@@ -291,7 +293,7 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 ## Пользовательские интерфейсы, поставка и прежние планы
 
-**Обновление интерфейса Proton.** UI-коммит `bf7e71a7` перенесён на принятую рабочую линию в `5861a2db`. Изолированная приёмка Qt, Web и архива ожидает отчёта. Рабочая установка и откат учитываются отдельными этапами. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/72822e9c0cda8d95c8241e9e0989dba0f686a97e/docs/handoff/PROTON-UI-ROLLOUT-THINKCENTRE-2026-12-10.md)
+**Обновление интерфейса Proton.** На `5861a2db` подтверждены Qt и сборка архива. Веб-фикстура падает и на родителе, визуальные сценарии требуют графической среды. Кандидат `0d6a39f0` исправляет фикстуру и ждёт повторной приёмки. Рабочая установка и откат остаются открытыми. [Первый отчёт](https://github.com/1521572-lang/xgw/blob/1d84bd983a95ea450dba009a9b3ca9480f41846e/docs/reports/2026-12-10T2011Z_proton-ui-rollout.md) · [ТЗ повторной приёмки](https://github.com/1521572-lang/xgw/blob/5eccd6ed524d5e01db676e8be0cf8d9e5b747458/docs/handoff/PROTON-UI-ROLLOUT-R2-THINKCENTRE-2026-12-10.md)
 
 На `9205314` в WSL Ubuntu 26.04 с PyQt6 6.12 прошли 230 профильных тестов и `compileall`. Нативная сборка с закрытым временным каталогом дала 709 файлов, включая 430 файлов GUI. Flash проверила установку и обновление в тестовых префиксах Ubuntu 24.04. На `c9a8534` обе рамки закрылись через Alt+F4 за одну секунду в KDE/X11, переключение через трей сохранило сессию. [Первый отчёт](https://github.com/1521572-lang/xgw/blob/2cd896e242170b7743be5daf077d2ffa375a1bfb/docs/reports/2026-11-26T050041Z_proton-ui-manifest.md) · [Повторная приёмка](https://github.com/1521572-lang/xgw/blob/2cd896e242170b7743be5daf077d2ffa375a1bfb/docs/reports/2026-11-26T070351Z_proton-ui-followup.md)
 
