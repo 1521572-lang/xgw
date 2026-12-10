@@ -153,10 +153,18 @@ def test_connection_card_variants_and_protocol_pill(tmp_path):
         bridge.on_state(data)
         assert window.card.connect_button.property("variant") == "disconnect"
         assert window.card.pill.isVisible()
+        assert not window.details.ring.isVisible()
 
         bridge.waiting["power"] = time.monotonic() + 10
         bridge.render()
         assert window.card.connect_button.property("variant") == "cancel"
+        assert window.details.ring.isVisible()
+        assert not window.details.icon.isVisible()
+
+        bridge.waiting.clear()
+        bridge.render()
+        assert not window.details.ring.isVisible()
+        assert window.details.icon.isVisible()
     finally:
         bridge.waiting.clear()
         window.close()

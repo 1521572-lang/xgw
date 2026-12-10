@@ -5,6 +5,7 @@ from xgw.gui import model
 from .. import theme
 from ..components.custom_titlebar import IconLabel
 from ..components.status_badge import ProgressRing
+from ..core.state import ConnectionState
 from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme import svg_loader
 from ..theme.tokens import Metrics
@@ -227,7 +228,7 @@ class Details(QtWidgets.QFrame):
         self.status.style().unpolish(self.status)
         self.status.style().polish(self.status)
         power = model.power(b.state or None, b.stale, acting=b.busy)
-        busy = view.tone == "busy"
+        busy = b.connection.state is ConnectionState.CONNECTING
         self.icon.setVisible(not busy)
         self.ring.setVisible(busy)
         icon, ink = ("LockFilled", "vpn_green") if view.tone == "ok" and not direct else (
