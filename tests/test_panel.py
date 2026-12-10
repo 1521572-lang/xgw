@@ -1944,6 +1944,59 @@ def test_sticky_switch_and_speed_button(rig, user):
     assert not user.act("sticky", {"on": "да"})["ok"]
 
 
+_SPEED_DISABLED = CONFIG + "\n[speed]\nunlimited_hours = 0\nlimited_hours = 0\n"
+
+
+@pytest.mark.parametrize(("saved", "reason"), [
+    (_SPEED_DISABLED, "замер скорости выключен"),
+    (CONFIG + '\n[zapret2]\nmode = "standalone"\n', "после возврата VPN"),
+    ("[broken\n", "не удалось прочитать настройки"),
+])
+def test_speed_rechecks_saved_settings_and_accepts_a_retry(rig, user, saved, reason):
+    initial = rig.panel.cfg
+    rig.config_path.write_text(saved, encoding="utf-8")
+    applied = rig.paths.xray_config_file.read_bytes()
+
+    result = user.act("speed", {})
+    assert not result["ok"] and reason in result["text"]
+    assert not rig.daemon.asked and not rig.daemon.poke.is_set()
+    assert rig.config_path.read_text(encoding="utf-8") == saved and rig.panel.cfg is initial
+
+    rig.config_path.write_text(CONFIG, encoding="utf-8")
+    assert user.act("speed", {})["ok"]
+    assert rig.daemon.asked == ["speed"]
+    assert rig.paths.xray_config_file.read_bytes() == applied and not rig.store_path.exists()
+
+
+def test_speed_requires_the_vpn_path_and_applied_speed_settings(rig, user):
+    applied = rig.paths.xray_config_file.read_bytes()
+    atomic_write_json(rig.paths.xray_config_file, {"outbounds": [{"tag": zapret2.DIRECT}]})
+    result = user.act("speed", {})
+    assert not result["ok"] and "после возврата VPN" in result["text"]
+    assert not rig.daemon.asked
+    rig.paths.xray_config_file.write_bytes(applied)
+
+    rig.daemon.cfg = config.load(rig.config_path)[0]
+    rig.daemon.cfg.zapret2.mode = "standalone"
+    result = user.act("speed", {})
+    assert not result["ok"] and "после возврата VPN" in result["text"]
+    assert not rig.daemon.asked
+
+    rig.config_path.write_text(_SPEED_DISABLED, encoding="utf-8")
+    rig.daemon.cfg = config.load(rig.config_path)[0]
+    rig.config_path.write_text(
+        CONFIG + "\n[speed]\nunlimited_hours = 0\nlimited_hours = 6\n", encoding="utf-8",
+    )
+    rig.panel._wake()
+    result = user.act("speed", {})
+    assert not result["ok"] and "после применения настроек" in result["text"]
+    assert not rig.daemon.asked
+
+    rig.daemon.cfg = rig.panel.cfg
+    assert user.act("speed", {})["ok"]
+    assert rig.daemon.asked == ["speed"]
+
+
 def test_server_core_is_set_from_the_panel(rig, user):
     result = user.act("core", {"fingerprint": "bbbb2222", "core": "sing-box"})
     assert result["ok"], result
@@ -1981,6 +2034,8 @@ def test_one_server_speed_button(rig, user):
     reply = user.act("speed/one", {"tag": "spare-fi-cccc"})
     assert not reply["ok"] and "x100" in reply["text"]
     assert user.act("sticky", {"on": False})["ok"]
+    rig.config_path.write_text(_SPEED_DISABLED, encoding="utf-8")
+    rig.panel.configure(config.load(rig.config_path)[0], rig.daemon)
     assert user.act("speed/one", {"tag": "proxy-de-bbbb"})["ok"]
 
 

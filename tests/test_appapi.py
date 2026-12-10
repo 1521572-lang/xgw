@@ -315,6 +315,20 @@ def test_actions_are_the_panel_buttons_without_gateway_access(api):
     assert api.panel.state()["capture"]["mode"] == "off"
 
 
+def test_phone_speed_uses_saved_measurement_settings(api):
+    phone = _pair(api)
+    initial = api.config_path.read_bytes()
+    api.config_path.write_bytes(initial + b"\n[speed]\nunlimited_hours = 0\nlimited_hours = 0\n")
+
+    status, result = phone.signed("POST", "/api/act", {"name": "speed"})
+    assert status == 200 and not result["ok"] and "замер скорости выключен" in result["text"]
+    assert api.daemon.asked == []
+
+    api.config_path.write_bytes(initial)
+    status, result = phone.signed("POST", "/api/act", {"name": "speed", "body": {}})
+    assert status == 200 and result["ok"] and api.daemon.asked == ["speed"]
+
+
 def test_phone_manages_subscriptions_and_servers_like_the_panel(api):
     phone = _pair(api)
     url = "https://phone.example.org/sub/T0KENT0KENT0KEN"
