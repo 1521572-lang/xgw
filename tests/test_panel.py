@@ -2346,6 +2346,112 @@ def test_pool_house_admission_refuses_unreadable_saved_config(rig, user, monkeyp
     assert checked == ["observe"] and rig.saved()["free_pool_mode"] == "on"
 
 
+@pytest.mark.parametrize("when", ["before_request", "before_write"])
+def test_pool_pin_uses_saved_region(rig, user, monkeypatch, when):
+    assert user.act("freepool/mode", {"mode": "observe"})["ok"]
+    previous_pin, target = "b" * 32, "a" * 32
+    assert managed.set_free_pool_pin(rig.store_path, previous_pin)
+    rig.daemon.poke.clear()
+    candidate = SimpleNamespace(node=SimpleNamespace(fingerprint=target, name="pool-exit", country="DE"))
+    checked = []
+    written = []
+
+    def admitted(cfg, _paths, _now):
+        checked.append(cfg.free_pool.region)
+        return [candidate] if cfg.free_pool.region == "EU" else []
+
+    def change_region():
+        assert managed.set_free_pool_selection(rig.store_path, "US", "strict", preflight=lambda: None)
+        written.append(rig.store_path.read_bytes())
+
+    set_pin = managed.set_free_pool_pin
+
+    def write_after_region_change(path, variant_id, **kwargs):
+        change_region()
+        return set_pin(path, variant_id, **kwargs)
+
+    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    with actions.open_store(rig.paths) as store:
+        events = store.recent_events()
+    with monkeypatch.context() as change:
+        if when == "before_request":
+            change_region()
+        else:
+            change.setattr(managed, "set_free_pool_pin", write_after_region_change)
+        result = user.act("freepool/pin", {"id": target[:8]})
+
+    assert not result["ok"] and "среди допущенных" in result["text"]
+    assert checked == ["US"] and not rig.daemon.poke.is_set()
+    assert written == [rig.store_path.read_bytes()]
+    assert rig.saved()["free_pool_pin"] == previous_pin
+    with actions.open_store(rig.paths) as store:
+        assert store.recent_events() == events
+
+    assert managed.set_free_pool_selection(rig.store_path, "EU", "strict", preflight=lambda: None)
+    result = user.act("freepool/pin", {"id": target[:8]})
+    assert result["ok"] and "pool-exit" in result["text"]
+    assert checked == ["US", "EU"] and rig.daemon.poke.is_set()
+    assert rig.saved()["free_pool_pin"] == target
+    with actions.open_store(rig.paths) as store:
+        after = store.recent_events()
+    assert len(after) == len(events) + 1 and "pool-exit" in after[0]["detail"]
+
+    rig.daemon.poke.clear()
+    saved = rig.store_path.read_bytes()
+    assert user.act("freepool/pin", {"id": target})["ok"]
+    assert rig.store_path.read_bytes() == saved and not rig.daemon.poke.is_set()
+    with actions.open_store(rig.paths) as store:
+        assert store.recent_events() == after
+
+
+def test_pool_pin_can_return_to_auto_with_unreadable_toml(rig, user, monkeypatch):
+    previous_pin = "b" * 32
+    assert managed.set_free_pool_pin(rig.store_path, previous_pin)
+    before = rig.store_path.read_bytes()
+    rig.config_path.write_text("[broken\n", encoding="utf-8")
+
+    def admitted(_cfg, _paths, _now):
+        pytest.fail("допуск запрошен без читаемых настроек")
+
+    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    result = user.act("freepool/pin", {"id": "a" * 32})
+    assert not result["ok"] and "не удалось прочитать настройки" in result["text"]
+    assert rig.store_path.read_bytes() == before and not rig.daemon.poke.is_set()
+
+    assert user.act("freepool/pin", {"id": "auto"})["ok"]
+    assert rig.saved()["free_pool_pin"] == "" and rig.daemon.poke.is_set()
+    rig.daemon.poke.clear()
+    assert user.act("freepool/pin", {"id": ""})["ok"]
+    assert not rig.daemon.poke.is_set()
+
+
+def test_pool_pin_cli_uses_saved_region_and_requires_a_unique_prefix(rig, monkeypatch):
+    monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
+    target, other = "a" * 32, "a" * 31 + "b"
+    assert managed.set_free_pool_mode(rig.store_path, "observe")
+    set_pin = managed.set_free_pool_pin
+
+    def write_after_region_change(path, variant_id, **kwargs):
+        assert managed.set_free_pool_selection(path, "US", "strict", preflight=lambda: None)
+        return set_pin(path, variant_id, **kwargs)
+
+    def admitted(cfg, _paths, _now):
+        ids = [target] if cfg.free_pool.region == "EU" else [target, other]
+        return [
+            SimpleNamespace(node=SimpleNamespace(fingerprint=variant_id, name="pool-exit", country="US"))
+            for variant_id in ids
+        ]
+
+    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    command = ["pool", "--config", str(rig.config_path), "pin"]
+    with monkeypatch.context() as change:
+        change.setattr(managed, "set_free_pool_pin", write_after_region_change)
+        assert cli.main([*command, target[:8]]) == 2
+    assert rig.saved()["free_pool_pin"] == ""
+    assert cli.main([*command, target]) == 0 and rig.saved()["free_pool_pin"] == target
+    assert cli.main([*command, "auto"]) == 0 and rig.saved()["free_pool_pin"] == ""
+
+
 def test_free_pool_region_expiry_is_visible_in_panel_state(rig, user):
     flow = {"all": True, "closed": True, "members": 0, "alive": 0,
             "closed_reason": "region_evidence_expired"}

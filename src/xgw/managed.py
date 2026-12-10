@@ -328,15 +328,17 @@ def set_free_pool_selection(
     return _update(path, change)
 
 
-def set_free_pool_pin(path: Path, variant_id: str) -> bool:
-    """Сервер пула, выбранный вручную (id варианта; пусто — выбирает шлюз); True — изменилось."""
-    if variant_id and not _VARIANT_RE.fullmatch(variant_id):
-        raise ManagedError("ожидается id сервера пула — 32 шестнадцатеричных знака")
-
+def set_free_pool_pin(
+    path: Path, variant_id: str, *, resolve: Callable[[str], str] | None = None,
+) -> bool:
+    """Записать выбор сервера. Если нужно разрешить сокращённый id, сделать это под блокировкой."""
     def change(data: dict) -> bool:
-        if data["free_pool_pin"] == variant_id:
+        selected = variant_id if resolve is None else resolve(variant_id)
+        if selected and not _VARIANT_RE.fullmatch(selected):
+            raise ManagedError("ожидается id сервера пула — 32 шестнадцатеричных знака")
+        if data["free_pool_pin"] == selected:
             return False
-        data["free_pool_pin"] = variant_id
+        data["free_pool_pin"] = selected
         return True
 
     return _update(path, change)

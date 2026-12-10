@@ -2069,9 +2069,11 @@ class Panel:
             wanted = body.get("id")
             if not isinstance(wanted, str):
                 return actions.Outcome(2, "ожидается id сервера пула или пусто")
-            outcome = actions.set_pool_pin(self.paths, store_path, cfg, wanted)
+            outcome = actions.set_pool_pin(
+                self.paths, store_path, cfg, wanted, config_path=self.config_path,
+            )
             if outcome.ok:
-                self._wake()
+                self._wake(notify=bool(outcome.changed))
             return outcome
         if name == "freepool/refresh":
             if self.daemon is None or cfg.free_pool.mode == "off":

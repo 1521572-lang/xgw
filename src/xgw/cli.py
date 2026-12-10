@@ -1417,8 +1417,9 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         print(outcome.text)
         return 0
     if args.pool_action == "pin":
-        outcome = actions.set_pool_pin(paths, managed.path_for(args.config_path), cfg,
-                                       args.server)
+        outcome = actions.set_pool_pin(
+            paths, managed.path_for(args.config_path), cfg, args.server, config_path=args.config_path,
+        )
         if not outcome.ok:
             return _fail(outcome.text, outcome.code)
         logger.info("%s", outcome.text)
