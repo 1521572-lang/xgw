@@ -1526,6 +1526,7 @@ def test_settings_change_during_a_subscription_poll(daemon):
         third = _second(second, lambda cfg: cfg.manual.links.append(links.SS_PLAIN))
         try:
             assert dropped.cancel.is_set() and third._fetch is None
+            assert not third.refresh_pending  # плановый опрос не становится ручным
             third.tick()
             assert third.collected == [True]  # источники изменились — опрос сразу
         finally:
@@ -1533,6 +1534,44 @@ def test_settings_change_during_a_subscription_poll(daemon):
             third.store.close()
     finally:
         second.store.close()
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_manual_refresh_survives_a_source_change_during_a_subscription_poll(
+    daemon, monkeypatch, finished,
+):
+    _started(daemon)
+    gate = _slow_collect(daemon)
+    daemon.source = _inventory(links.FULL_LINKS)
+    daemon.request_refresh()
+    daemon.tick()
+    old_poll = daemon._fetch
+    assert old_poll is not None and old_poll.asked and not daemon._requests.pending("refresh")
+    try:
+        if finished:
+            gate.set()
+            assert old_poll.done.wait(5)
+        successor = _second(daemon, lambda cfg: cfg.manual.links.append(links.SS_PLAIN))
+        try:
+            assert old_poll.cancel.is_set() and successor._fetch is None
+            assert successor.refresh_pending
+            if not finished:
+                gate.set()
+                assert old_poll.done.wait(5)
+
+            successor.set_alive()
+            successor.refresh_wait = None
+            successor.next_refresh = successor.t + 3600
+            hold = Mock(wraps=successor._hold_new)
+            monkeypatch.setattr(successor, "_hold_new", hold)
+            successor.tick()
+            assert successor.collected == [True] and not successor.refresh_pending
+            assert successor.inventory is successor.source and successor.inventory is not old_poll.inventory
+            hold.assert_called_once_with(successor.source, admit=True)
+        finally:
+            successor.store.close()
+    finally:
+        gate.set()
 
 
 def test_spares_are_scanned_once_the_subscription_arrives_after_a_restart(daemon):

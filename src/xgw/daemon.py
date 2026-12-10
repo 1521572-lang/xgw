@@ -1492,6 +1492,9 @@ class Daemon:
             self.next_refresh = previous.next_refresh
         elif previous._fetch is not None:
             previous._fetch.cancel.dropped.set()
+            if previous._fetch.asked:
+                # Ручная заявка относится к текущим источникам и переживает отмену опроса.
+                self._request("refresh")
         # При смене источников или режима заявка остаётся в общей очереди до нового круга.
         if (previous._manual_scan and previous.scan_queue and same
                 and self.cfg.zapret2.mode != "standalone"):
