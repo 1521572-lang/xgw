@@ -46,13 +46,11 @@
    `docs/helpers/install_code_readiness.py … --root /`): **state `DRIFT`**, `expected 631`,
    `changed 9`, `drift 87`, `missing 3`, `extra 0`, `matched_baseline 541`, `matched_candidate 533`;
    юниты: 3 из 4 совпали, `xgw.service` изменён.
-2. **Контрольные хэши и службы.** `/etc/xgw/config.toml` — `89bf2a67f0c34268f04dabf0d4a8b03ebb2de9d2a0d8cadab87363b0e4163a44`,
-   `/etc/xgw/panel.json` — `b42cd972e3a1cb917077505debb4ab4b1846dd9636f3b5e51e42cc587ab2c0d2`
-   (не менялись весь сеанс). Службы: `xgw` — loaded/active/running (MainPID 2120, InvocationID
-   `8e79909e…`), `xgw-xray` — loaded/active/running (MainPID 1906, InvocationID `32d1dbd5…`),
-   `xgw-singbox` — loaded/inactive/dead (InvocationID `cdeaa77d…`), юнит `sing-box` — not-found
-   (sing-box работает через `xgw-singbox`). `state.db`: `PRAGMA quick_check` — `ok`,
-   `user_version = 1`. ПИДы, InvocationID, файлы сеансов и приватные детали сохранены локально.
+2. **Контрольные хэши и службы.** Контрольные хэши `/etc/xgw/config.toml` и `/etc/xgw/panel.json`
+   сохранены локально и совпали до и после чтения. Службы `xgw` и `xgw-xray`
+   были активны; `xgw-singbox` в момент проверки был неактивен, отдельный юнит
+   `sing-box` отсутствовал. `state.db`: `PRAGMA quick_check` — `ok`, `user_version = 1`.
+   Идентификаторы процессов и запусков сохранены локально.
 3. **Готовность интерфейса.** `/usr/local/bin/xgw` присутствует, подкоманда `gui` доступна;
    PyQt6 **6.4.2** и QtSvg импортируются для `/usr/bin/python3`; локальная консоль X11 есть
    (`/tmp/.X11-unix/X0`, сессия `seat0/tty2`, `active`).
