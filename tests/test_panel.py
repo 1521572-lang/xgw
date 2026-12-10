@@ -806,9 +806,9 @@ def test_device_route_rejects_an_excluded_server(rig, user, monkeypatch, mode, d
         assert managed.set_servers(rig.store_path, [fingerprint], mode)
         written.append(rig.store_path.read_bytes())
 
-    def concurrent_write(path, mac, ip, name, server):
+    def concurrent_write(path, mac, ip, name, server, *, record=None):
         exclude_server()
-        return set_route(path, mac, ip, name, server)
+        return set_route(path, mac, ip, name, server, record=record)
 
     def apply(cfg, *_args, **_kwargs):
         applied.append(cfg.managed.routes)
@@ -896,10 +896,10 @@ def test_device_kernel_direct_refuses_concurrent_full_bypass(rig, user, monkeypa
     written = []
     applied = []
 
-    def concurrent_write(path, mac, ip, name, *, on):
+    def concurrent_write(path, mac, ip, name, *, on, record=None):
         assert managed.set_device(path, mac, ip, name, bypass=True)
         written.append(path.read_bytes())
-        return set_kernel_device(path, mac, ip, name, on=on)
+        return set_kernel_device(path, mac, ip, name, on=on, record=record)
 
     def apply(cfg, *_args, **_kwargs):
         applied.append(list(cfg.managed.kernel_devices))
@@ -950,6 +950,70 @@ def test_network_failure_rolls_the_device_back(rig, user):
     result = user.act("device", {"mac": PHONE, "bypass": True})
     assert not result["ok"] and "правила сети не обновлены" in result["text"]
     assert rig.saved()["devices"] == []
+
+
+@pytest.mark.parametrize(("action", "options", "field"), [
+    ("device", {"bypass": True}, "devices"),
+    ("device/route", {"server": "bbbb2222"}, "routes"),
+    ("device/direct", {"on": True}, "kernel_devices"),
+])
+def test_device_network_rollback_preserves_other_devices(
+    rig, user, monkeypatch, action, options, field,
+):
+    rig.lease()
+    applied = []
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(cfg)
+        if len(applied) == 1:
+            assert rig.saved()[field][0]["mac"] == PHONE
+            assert managed.set_device(
+                rig.store_path, "aa:bb:cc:00:11:33", "192.168.50.103", "tv", bypass=True,
+            )
+            assert managed.set_route(
+                rig.store_path, "aa:bb:cc:00:11:44", "192.168.50.104", "pc", "aaaa1111",
+            )
+            assert managed.set_kernel_device(
+                rig.store_path, "aa:bb:cc:00:11:55", "192.168.50.105", "tablet", on=True,
+            )
+            return [], ["тестовый отказ сети"]
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    result = user.act(action, {"mac": PHONE, **options})
+    assert not result["ok"] and "прежние настройки возвращены" in result["text"]
+    assert len(applied) == 2 and not rig.daemon.poke.is_set()
+    assert [row["mac"] for row in rig.saved()["devices"]] == ["aa:bb:cc:00:11:33"]
+    assert [row["mac"] for row in rig.saved()["routes"]] == ["aa:bb:cc:00:11:44"]
+    assert [row["mac"] for row in rig.saved()["kernel_devices"]] == ["aa:bb:cc:00:11:55"]
+    assert applied[1].managed.devices == ["aa:bb:cc:00:11:33"]
+    assert applied[1].managed.routes == {"192.168.50.104": "aaaa1111"}
+    assert applied[1].managed.kernel_devices == ["192.168.50.105"]
+    with actions.open_store(rig.paths) as store:
+        assert not store.recent_events()
+
+
+def test_device_network_rollback_preserves_a_newer_route_for_the_same_device(rig, user, monkeypatch):
+    rig.lease()
+    ip = "192.168.50.101"
+    assert managed.set_route(rig.store_path, PHONE, ip, "phone", "aaaa1111")
+    applied = []
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(cfg.managed.routes)
+        if len(applied) == 1:
+            assert managed.set_route(rig.store_path, PHONE, ip, "phone", "cccc3333")
+            return [], ["тестовый отказ сети"]
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    result = user.act("device/route", {"mac": PHONE, "server": "bbbb2222"})
+    assert not result["ok"] and "сохранены настройки из параллельной правки" in result["text"]
+    assert applied == [{ip: "bbbb2222"}, {ip: "cccc3333"}]
+    assert rig.saved()["routes"] == [
+        {"mac": PHONE, "ip": ip, "name": "phone", "server": "cccc3333"},
+    ]
+    assert user.state()["devices"][0]["route"] == "cccc3333"
 
 
 def test_device_requests_are_checked(rig, user):

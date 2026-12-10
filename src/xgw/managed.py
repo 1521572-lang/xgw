@@ -13,6 +13,7 @@ import ipaddress
 import json
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
 from typing import TypeVar
@@ -438,7 +439,82 @@ def _devices(value: object) -> list[dict]:
     return result[:MAX_DEVICES]
 
 
-def set_device(path: Path, mac: str, ip: str, name: str = "", *, bypass: bool) -> bool:
+@dataclass(frozen=True)
+class DeviceChange:
+    field: str
+    mac: str
+    before: tuple[int, dict] | None
+    after: dict | None
+
+
+DeviceChangeRecorder = Callable[[DeviceChange], None]
+
+
+def _update_device(
+    path: Path, field: str, mac: str, change: Callable[[dict], bool],
+    record: DeviceChangeRecorder | None,
+) -> bool:
+    """Снять запись до и после правки под той же блокировкой, что держит запись."""
+    if record is None:
+        return _update(path, change)
+
+    def edit(data: dict) -> bool:
+        before = next(
+            ((index, dict(item)) for index, item in enumerate(data[field]) if item["mac"] == mac),
+            None,
+        )
+        if not change(data):
+            return False
+        after = next((dict(item) for item in data[field] if item["mac"] == mac), None)
+        record(DeviceChange(field, mac, before, after))
+        return True
+
+    return _update(path, edit)
+
+
+def rollback_device(path: Path, mutation: DeviceChange) -> bool:
+    """Вернуть запись одного устройства, если это совместимо с последующими правками."""
+    restored = False
+
+    def revert(data: dict) -> bool:
+        nonlocal restored
+        entries = data[mutation.field]
+        current = next((item for item in entries if item["mac"] == mutation.mac), None)
+        previous = mutation.before[1] if mutation.before is not None else None
+        if current == previous:
+            restored = True
+            return False
+        if current != mutation.after:
+            return False
+
+        updated = [item for item in entries if item["mac"] != mutation.mac]
+        if mutation.before is not None:
+            index, previous = mutation.before
+            if len(updated) >= MAX_DEVICES:
+                return False
+            for field in ("devices", "routes", "kernel_devices"):
+                for item in data[field]:
+                    if item["mac"] != mutation.mac:
+                        if item["ip"] == previous["ip"]:
+                            return False
+                    elif field != mutation.field and (
+                        item["ip"] != previous["ip"]
+                        or {field, mutation.field} == {"devices", "routes"}
+                    ):
+                        return False
+            updated.insert(index, previous)
+        data[mutation.field] = updated
+        restored = True
+        return True
+
+    _update(path, revert)
+    return restored
+
+
+def set_device(
+    path: Path, mac: str, ip: str, name: str = "", *, bypass: bool,
+    record: DeviceChangeRecorder | None = None,
+) -> bool:
     """Ставит устройство «мимо VPN» (bypass) либо возвращает его в VPN; True — что-то
     изменилось. Адрес запоминается: шлюз узнаёт устройство по адресу, поэтому запись
     превращается в статическую аренду DHCP — иначе адрес достался бы другому."""
@@ -466,15 +542,14 @@ def set_device(path: Path, mac: str, ip: str, name: str = "", *, bypass: bool) -
         data["devices"] = devices
         return True
 
-    return _update(path, change)
+    return _update_device(path, "devices", mac_ok, change, record)
 
 
 def replace_devices(
     path: Path, devices: list[dict], routes: list[dict] | None = None,
     kernel: list[dict] | None = None,
 ) -> None:
-    """Возвращает прежние списки устройств (мимо VPN, со своим сервером и с российскими
-    адресами мимо Xray) — откат, если сеть изменение не приняла."""
+    """Заменяет переданные списки устройств целиком."""
 
     def change(data: dict) -> bool:
         data["devices"] = _devices(devices)
@@ -487,7 +562,10 @@ def replace_devices(
     _update(path, change)
 
 
-def set_kernel_device(path: Path, mac: str, ip: str, name: str = "", *, on: bool) -> bool:
+def set_kernel_device(
+    path: Path, mac: str, ip: str, name: str = "", *, on: bool,
+    record: DeviceChangeRecorder | None = None,
+) -> bool:
     """Российские адреса устройства — ядром мимо Xray (on) либо снова через Xray; True —
     что-то изменилось. Правило ядра узнаёт устройство по адресу: он закрепляется арендой."""
     mac_ok = normalize_mac(mac)
@@ -515,7 +593,7 @@ def set_kernel_device(path: Path, mac: str, ip: str, name: str = "", *, on: bool
         data["kernel_devices"] = kernel
         return True
 
-    return _update(path, change)
+    return _update_device(path, "kernel_devices", mac_ok, change, record)
 
 
 def split_kernel_direct(path: Path, online: list[dict]) -> bool:
@@ -556,7 +634,10 @@ def _routes(value: object) -> list[dict]:
             if item["mac"] in servers]
 
 
-def set_route(path: Path, mac: str, ip: str, name: str, server: str) -> bool:
+def set_route(
+    path: Path, mac: str, ip: str, name: str, server: str, *,
+    record: DeviceChangeRecorder | None = None,
+) -> bool:
     """Свой сервер устройства (отпечаток) либо «авто» (server пуст); True — что-то изменилось.
     Устройство мимо VPN своего сервера иметь не может: в Xray его трафик не попадает."""
     mac_ok = normalize_mac(mac)
@@ -587,7 +668,7 @@ def set_route(path: Path, mac: str, ip: str, name: str, server: str) -> bool:
         data["routes"] = routes
         return True
 
-    return _update(path, change)
+    return _update_device(path, "routes", mac_ok, change, record)
 
 
 def set_servers(

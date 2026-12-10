@@ -292,6 +292,29 @@ def test_device_bypass_is_stored_and_turned_back(conf):
             managed.set_device(path, mac, ip, "", bypass=True)
 
 
+@pytest.mark.parametrize("reuse_address", [False, True])
+def test_device_network_rollback_respects_new_address_assignments(conf, reuse_address):
+    path = managed.path_for(conf)
+    mac, other, ip = "aa:bb:cc:00:11:22", "aa:bb:cc:00:11:33", "192.168.50.101"
+    assert managed.set_device(path, mac, ip, "tv", bypass=True)
+    changes = []
+    assert managed.set_device(path, mac, "", bypass=False, record=changes.append)
+    other_ip = ip if reuse_address else "192.168.50.102"
+    assert managed.set_route(path, other, other_ip, "phone", "ab12cd34")
+    before = path.read_bytes()
+
+    assert managed.rollback_device(path, changes[0]) is not reuse_address
+    if reuse_address:
+        assert path.read_bytes() == before
+    else:
+        data, error = managed.load(path)
+        assert not error
+        assert data["devices"] == [{"mac": mac, "ip": ip, "name": "tv"}]
+        assert data["routes"] == [
+            {"mac": other, "ip": other_ip, "name": "phone", "server": "ab12cd34"},
+        ]
+
+
 def test_devices_survive_other_changes_and_junk_is_dropped(conf):
     path = managed.path_for(conf)
     _save(conf, {"devices": [

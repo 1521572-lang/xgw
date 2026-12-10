@@ -1590,7 +1590,7 @@ class Panel:
             label = (lease.name if lease else "") or mac
             return self._apply_devices(
                 store_path,
-                lambda: managed.set_device(store_path, mac, "", "", bypass=False),
+                lambda record: managed.set_device(store_path, mac, "", bypass=False, record=record),
                 f"Устройство «{label}» снова идёт через VPN", (),
             )
         if found is None:
@@ -1608,7 +1608,9 @@ class Panel:
         name = found["name"] if lan.valid_hostname(found["name"]) else ""
         return self._apply_devices(
             store_path,
-            lambda: managed.set_device(store_path, mac, found["ip"], name, bypass=True),
+            lambda record: managed.set_device(
+                store_path, mac, found["ip"], name, bypass=True, record=record,
+            ),
             f"Устройство «{found['name'] or mac}» идёт мимо VPN",
             ("Его трафик не защищён VPN: если Xray остановится, оно по-прежнему выходит в "
              "интернет напрямую",),
@@ -1636,7 +1638,8 @@ class Panel:
         label = (found or {}).get("name") or (lease.name if lease else "") or mac
         if not server:
             return self._apply_devices(
-                store_path, lambda: managed.set_route(store_path, mac, "", "", ""),
+                store_path,
+                lambda record: managed.set_route(store_path, mac, "", "", "", record=record),
                 f"Устройство «{label}» снова идёт через основной сервер", (ROUTE_RESTART,),
             )
         ip = (found or {}).get("ip") or (lease.ip if lease else "")
@@ -1661,9 +1664,10 @@ class Panel:
                        "шлюз не проверяет бесплатные серверы, и устройству идти некуда")
             return self._apply_devices(
                 store_path,
-                lambda: managed.set_route(store_path, mac, str(address),
-                                          name if lan.valid_hostname(name) else "",
-                                          managed.POOL_ROUTE),
+                lambda record: managed.set_route(
+                    store_path, mac, str(address), name if lan.valid_hostname(name) else "",
+                    managed.POOL_ROUTE, record=record,
+                ),
                 f"Устройство «{label}» идёт через бесплатные серверы",
                 (POOL_ROUTE_NOTE, POOL_ROUTE_CLOSED, ROUTE_RESTART),
             )
@@ -1675,8 +1679,10 @@ class Panel:
             return actions.Outcome(2, managed.SERVER_NOT_ENABLED)
         return self._apply_devices(
             store_path,
-            lambda: managed.set_route(
-                store_path, mac, str(address), name if lan.valid_hostname(name) else "", server),
+            lambda record: managed.set_route(
+                store_path, mac, str(address), name if lan.valid_hostname(name) else "", server,
+                record=record,
+            ),
             f"Устройство «{label}» идёт через сервер «{row['name']}»",
             ("Если этот сервер станет недоступен, устройство временно пойдёт через основной. "
              "Российские сайты — напрямую, как у всех. Адрес устройства закрепится за ним",
@@ -1684,13 +1690,14 @@ class Panel:
         )
 
     def _apply_devices(
-        self, store_path: Path, change: Callable[[], bool], done: str, notes: tuple[str, ...]
+        self, store_path: Path, change: Callable[[managed.DeviceChangeRecorder], bool],
+        done: str, notes: tuple[str, ...],
     ) -> actions.Outcome:
-        stored = managed.load(store_path)[0]
-        previous, routes, kernel = stored["devices"], stored["routes"], stored["kernel_devices"]
+        changes: list[managed.DeviceChange] = []
         return self._apply_network(
-            change, lambda: managed.replace_devices(store_path, previous, routes, kernel), done,
-            notes,
+            lambda: change(changes.append),
+            lambda: managed.rollback_device(store_path, changes[0]),
+            done, notes,
         )
 
     @staticmethod
@@ -1725,7 +1732,10 @@ class Panel:
         label = (found or {}).get("name") or (lease.name if lease else "") or mac
         if not on:
             return self._apply_devices(
-                store_path, lambda: managed.set_kernel_device(store_path, mac, "", on=False),
+                store_path,
+                lambda record: managed.set_kernel_device(
+                    store_path, mac, "", on=False, record=record,
+                ),
                 f"У устройства «{label}» российские адреса снова идут через Xray", (),
             )
         refusal = self._kernel_refusal(cfg)
@@ -1745,8 +1755,10 @@ class Panel:
         name = (found or {}).get("name") or (lease.name if lease else "")
         return self._apply_devices(
             store_path,
-            lambda: managed.set_kernel_device(
-                store_path, mac, str(address), name if lan.valid_hostname(name) else "", on=True),
+            lambda record: managed.set_kernel_device(
+                store_path, mac, str(address), name if lan.valid_hostname(name) else "",
+                on=True, record=record,
+            ),
             f"У устройства «{label}» российские адреса идут напрямую, мимо Xray",
             ("Его соединения с ними не зависят от Xray и не рвутся при его перезапуске. DNS — "
              "по-прежнему через Xray. Адрес устройства закрепится за ним",),
@@ -1774,17 +1786,19 @@ class Panel:
         else:
             done = "Российские адреса этого компьютера и контейнеров снова идут через Xray"
             notes = ()
+
+        def revert() -> None:
+            managed.set_kernel_direct(store_path, previous)
+
         return self._apply_network(
-            lambda: managed.set_kernel_direct(store_path, on),
-            lambda: managed.set_kernel_direct(store_path, previous), done, notes,
+            lambda: managed.set_kernel_direct(store_path, on), revert, done, notes,
         )
 
     def _apply_network(
-        self, change: Callable[[], bool], revert: Callable[[], object], done: str,
+        self, change: Callable[[], bool], revert: Callable[[], bool | None], done: str,
         notes: tuple[str, ...],
     ) -> actions.Outcome:
-        """Правка panel.json, которую сеть применяет сразу (правила nftables, DHCP); не
-        приняла — revert возвращает прежнее, и сеть применяет его."""
+        """Применить правку к nftables и DHCP; при сбое откатить её и перечитать настройки."""
         if not change():
             return actions.Outcome(0, "Ничего не изменилось", changed=False)
         problems: list[str] = []
@@ -1798,16 +1812,20 @@ class Panel:
                 logger=self.log, runner=self.runner,
             )
         if problems:
-            revert()
+            restored = revert()
             with contextlib.suppress(config.ConfigError):
-                old_cfg, _warnings = config.load(self.config_path)
+                saved, _warnings = config.load(self.config_path)
+                self.cfg = saved
                 actions.apply_network(
-                    old_cfg, self.paths,
-                    self.capture_factory(old_cfg, self.paths, logger=self.log),
+                    saved, self.paths, self.capture_factory(saved, self.paths, logger=self.log),
                     logger=self.log, runner=self.runner,
                 )
+            rollback_text = (
+                "сохранены настройки из параллельной правки" if restored is False
+                else "прежние настройки возвращены"
+            )
             return actions.Outcome(
-                1, "Сеть не приняла изменение, прежние настройки возвращены: " + "; ".join(problems)
+                1, f"Сеть не приняла изменение, {rollback_text}: " + "; ".join(problems)
             )
         self._event(done)
         self._wake()
