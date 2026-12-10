@@ -2074,13 +2074,13 @@ class Panel:
             if (cfg.zapret2.mode == "standalone"
                     or zapret2.standalone(engine.read_json(paths.xray_config_file))):
                 return actions.Outcome(2, vpn_wait)
+            try:
+                saved, _warnings = config.load(self.config_path)
+            except config.ConfigError as exc:
+                return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+            if saved.zapret2.mode == "standalone":
+                return actions.Outcome(2, vpn_wait)
             if name == "refresh":
-                try:
-                    saved, _warnings = config.load(self.config_path)
-                except config.ConfigError as exc:
-                    return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
-                if saved.zapret2.mode == "standalone":
-                    return actions.Outcome(2, vpn_wait)
                 if not engine.has_sources(saved):
                     return actions.Outcome(2, "обновлять нечего: подписок нет")
                 daemon.request_refresh()

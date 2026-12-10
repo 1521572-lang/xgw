@@ -1758,6 +1758,28 @@ def test_refresh_rechecks_saved_sources_and_mode(rig, user, saved, reason):
     assert rig.config_path.read_text(encoding="utf-8") == saved and not rig.store_path.exists()
 
 
+@pytest.mark.parametrize(("saved", "reason"), [
+    (CONFIG + '\n[zapret2]\nmode = "standalone"\n', "после возврата VPN"),
+    ("[broken\n", "не удалось прочитать настройки"),
+])
+def test_scan_rechecks_saved_mode_and_accepts_a_retry(rig, user, saved, reason):
+    initial = rig.panel.cfg
+    rig.config_path.write_text(saved, encoding="utf-8")
+    applied = rig.paths.xray_config_file.read_bytes()
+
+    result = user.act("scan", {})
+    assert not result["ok"] and reason in result["text"]
+    assert not rig.daemon.asked and rig.panel.cfg is initial
+    assert rig.config_path.read_text(encoding="utf-8") == saved and not rig.store_path.exists()
+
+    # При пустом списке источников проверка ещё может работать с применённым списком.
+    rig.config_path.write_text("", encoding="utf-8")
+    result = user.act("scan", {})
+    assert result["ok"] and "Проверяю запасные" in result["text"]
+    assert rig.daemon.asked == ["scan"] and rig.panel.cfg is initial
+    assert rig.paths.xray_config_file.read_bytes() == applied and not rig.store_path.exists()
+
+
 # --- токен и запуск вместе с демоном --------------------------------------------------
 
 
