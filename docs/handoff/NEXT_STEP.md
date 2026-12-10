@@ -1,6 +1,8 @@
-# Следующий шаг · интерфейс Proton
+# Следующий шаг · повторная приёмка Proton
 
-Проверить интерфейс Proton на `5861a2db` в VM Ubuntu 24.04. Выполнить проверку Qt и веб-панели, собрать архив и пройти визуальный чек-лист. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/72822e9c0cda8d95c8241e9e0989dba0f686a97e/docs/handoff/PROTON-UI-ROLLOUT-THINKCENTRE-2026-12-10.md) · [План](../plans/ROADMAP.md)
+Повторить приёмку Proton на `0d6a39f0` в Ubuntu 24.04 с графическим сеансом. Проверить исправленную фикстуру, WEB, архив и визуальные сценарии Qt и браузера. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5eccd6ed524d5e01db676e8be0cf8d9e5b747458/docs/handoff/PROTON-UI-ROLLOUT-R2-THINKCENTRE-2026-12-10.md) · [План](../plans/ROADMAP.md)
+
+Первый прогон Proton на `5861a2db`: 344 из 345 автоматических проверок прошли. ThinkCentre воспроизвёл единственный сбой веб-фикстуры на родителе. Qt и архив прошли, визуальные сценарии остались `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1d84bd983a95ea450dba009a9b3ca9480f41846e/docs/reports/2026-12-10T2011Z_proton-ui-rollout.md)
 
 Закрепление выхода FreePool принято на `d93ca804`. Прошли 224 уникальные проверки без пропусков. Подтверждены смена региона, отказ для неоднозначного префикса, отсутствие повторной записи и возврат к автовыбору через панель при нечитаемом TOML. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b5a6f2be8e8d3993da18c71961d1ba233942a209/docs/reports/2026-12-10T1937Z_p2-pool-pin-admission.md)
 
