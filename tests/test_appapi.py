@@ -319,6 +319,23 @@ def test_actions_are_the_panel_buttons_without_gateway_access(api):
     assert api.panel.state()["capture"]["mode"] == "off"
 
 
+def test_phone_power_on_uses_saved_capture_settings(api):
+    phone = _pair(api)
+    status, result = phone.signed("POST", "/api/act", {"name": "power", "on": False})
+    assert status == 200 and result["ok"]
+    calls = list(api.kernel.calls)
+    saved = api.config_path.read_bytes()
+    api.config_path.write_bytes(saved + b"\n[capture]\nlocal = false\nlan = false\n")
+
+    status, refusal = phone.signed("POST", "/api/act", {"name": "power", "on": True})
+    assert status == 200 and not refusal["ok"] and "нечего перехватывать" in refusal["text"]
+    assert api.kernel.calls == calls
+
+    api.config_path.write_bytes(saved)
+    status, result = phone.signed("POST", "/api/act", {"name": "power", "on": True})
+    assert status == 200 and result["ok"] and api.panel._capture().wanted()
+
+
 def test_phone_speed_uses_saved_measurement_settings(api):
     phone = _pair(api)
     initial = api.config_path.read_bytes()

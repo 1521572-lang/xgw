@@ -1262,6 +1262,51 @@ def test_power_on_is_refused_while_xray_is_down(rig, user):
     assert len(rig.kernel.calls) == calls and user.state()["capture"]["mode"] == "off"
 
 
+@pytest.mark.parametrize(("saved", "reason"), [
+    ("capture_off", "нечего перехватывать"),
+    ("broken_config", "не удалось прочитать настройки"),
+    ("broken_panel", "не удалось прочитать настройки"),
+])
+def test_power_on_uses_saved_capture_settings(rig, user, saved, reason):
+    assert user.act("power", {"on": False})["ok"]
+    calls = list(rig.kernel.calls)
+    capture = rig.panel._capture()
+    before = capture.state_file.read_bytes()
+    with actions.open_store(rig.paths) as store:
+        events = store.recent_events()
+
+    if saved == "capture_off":
+        rig.config_path.write_text(
+            CONFIG + "[capture]\nlocal = false\nlan = false\n", encoding="utf-8",
+        )
+    elif saved == "broken_config":
+        rig.config_path.write_text("[broken\n", encoding="utf-8")
+    else:
+        rig.store_path.write_bytes(b"{")
+
+    result = user.act("power", {"on": True})
+    assert not result["ok"] and reason in result["text"]
+    assert rig.kernel.calls == calls and capture.state_file.read_bytes() == before
+    with actions.open_store(rig.paths) as store:
+        assert store.recent_events() == events
+
+    rig.config_path.write_text(CONFIG, encoding="utf-8")
+    if saved == "broken_panel":
+        rig.store_path.write_bytes(b"{}")
+    assert user.act("power", {"on": True})["ok"]
+    assert user.state()["capture"]["mode"] == "on"
+
+
+def test_power_off_remains_available_with_unreadable_saved_config(rig, user):
+    assert user.act("power", {"on": True})["ok"]
+    assert "tproxy" in rig.kernel.table
+    rig.config_path.write_text("[broken\n", encoding="utf-8")
+
+    result = user.act("power", {"on": False})
+    assert result["ok"] and "перехват снят" in result["text"]
+    assert "tproxy" not in rig.kernel.table and not rig.panel._capture().wanted()
+
+
 def test_power_needs_root_and_servers(rig, user):
     rig.root_problem = "нужны права root: sudo xgw …"
     assert user.state()["power"]["why"] == rig.root_problem

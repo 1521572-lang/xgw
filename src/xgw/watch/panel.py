@@ -424,8 +424,8 @@ class Panel:
 
     # --- что показать -------------------------------------------------------------
 
-    def _capture(self) -> Capture:
-        return self.capture_factory(self.cfg, self.paths, logger=self.log)
+    def _capture(self, cfg: Config | None = None) -> Capture:
+        return self.capture_factory(self.cfg if cfg is None else cfg, self.paths, logger=self.log)
 
     def _db(self, query: str, args: tuple = ()) -> list[sqlite3.Row]:
         """Чтение состояния отдельным соединением только для чтения."""
@@ -1910,9 +1910,14 @@ class Panel:
             if problem:
                 return actions.Outcome(1, problem)
             if body.get("on") is True:
-                return actions.enable_checked(cfg, paths, self._capture())
+                try:
+                    cfg, _warnings = config.load(self.config_path)
+                except config.ConfigError as exc:
+                    return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+                self.cfg = cfg
+                return actions.enable_checked(cfg, paths, self._capture(cfg))
             if body.get("on") is False:
-                return actions.disable(cfg, paths, self._capture())
+                return actions.disable(cfg, paths, self._capture(cfg))
             return actions.Outcome(2, "ожидается on: true или false")
         if name == "pin":
             # Панель выбирает сервер бессрочно, как клиенты VPN; срок — для совместимости.
