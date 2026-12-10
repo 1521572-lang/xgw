@@ -2022,6 +2022,51 @@ def test_server_core_is_set_from_the_panel(rig, user):
     assert cfg.managed.core == {}
 
 
+def test_server_core_repeat_refreshes_a_saved_cli_choice_without_waking(rig, user):
+    fingerprint = "bbbb2222"
+    payload = {"fingerprint": fingerprint, "core": "sing-box"}
+    outcome = actions.set_core(rig.paths, rig.store_path, fingerprint, "sing-box")
+    assert outcome.ok and outcome.changed
+    assert rig.panel.cfg.managed.core == {}
+    saved = rig.store_path.read_bytes()
+    inode = rig.store_path.stat().st_ino
+    with Store(rig.paths.db_file) as store:
+        events = store.recent_events(20)
+
+    result = user.act("core", payload)
+    assert result == {"ok": True, "text": "ядро сервера «DE-1» уже: только sing-box", "notes": []}
+    assert rig.panel.cfg.managed.core == {fingerprint: "sing-box"}
+    assert not rig.daemon.poke.is_set()
+
+    rig.panel.stop()
+    cfg, _warnings = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    rig.panel.start()
+    user.port = rig.panel.port
+    assert user.act("core", payload) == result
+    assert not rig.daemon.poke.is_set()
+    assert rig.store_path.read_bytes() == saved and rig.store_path.stat().st_ino == inode
+    with Store(rig.paths.db_file) as store:
+        assert store.recent_events(20) == events
+
+
+def test_server_core_can_retry_after_unreadable_saved_settings(rig, user):
+    damaged = b"{"
+    rig.store_path.write_bytes(damaged)
+    payload = {"fingerprint": "bbbb2222", "core": "sing-box"}
+
+    result = user.act("core", payload)
+    assert not result["ok"] and rig.store_path.read_bytes() == damaged
+    assert not rig.daemon.poke.is_set()
+    with Store(rig.paths.db_file) as store:
+        assert not store.recent_events(20)
+
+    rig.store_path.write_bytes(b"{}")
+    result = user.act("core", payload)
+    assert result["ok"] and rig.daemon.poke.is_set()
+    assert rig.saved()["core"] == {"bbbb2222": "sing-box"}
+
+
 def test_one_server_speed_button(rig, user):
     """Иконка у скорости сервера (отчёт cores 24.10.2026): замер одного сервера — участника
     или запасного; демон получает его отпечаток, а пока замер ждёт — сервер в busy.speed_one.

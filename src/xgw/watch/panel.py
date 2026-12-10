@@ -1408,14 +1408,13 @@ class Panel:
 
     # --- действия -----------------------------------------------------------------
 
-    def _wake(self) -> None:
-        """Настройки изменены: панель показывает их сразу, а демон перечитает, как
-        только закончит текущий шаг."""
+    def _wake(self, *, notify: bool = True) -> None:
+        """Перечитать настройки панели. При правке также разбудить демон."""
         try:
             self.cfg, _warnings = config.load(self.config_path)
         except config.ConfigError as exc:
             self.log.error("%s — панель показывает прежние настройки", exc)
-        if self.daemon is not None:
+        if notify and self.daemon is not None:
             self.daemon.poke.set()
 
     def _set_servers(self, body: dict, store_path: Path) -> actions.Outcome:
@@ -1468,8 +1467,9 @@ class Panel:
             return actions.Outcome(2, "ожидается сервер и ядро: auto, xray или sing-box")
         outcome = actions.set_core(self.paths, store_path, fingerprint, core)
         if outcome.ok:
-            self._event(outcome.text.split(". ")[0])
-            self._wake()
+            if outcome.changed:
+                self._event(outcome.text.split(". ")[0])
+            self._wake(notify=bool(outcome.changed))
         return outcome
 
     def _set_priority(self, body: dict, store_path: Path) -> actions.Outcome:
@@ -1825,7 +1825,9 @@ class Panel:
         }
         if origin:
             # Не вышло — события панели о том, что успело случиться (обычно их нет).
-            texts = [result["text"]] if outcome.ok else self._acting.texts
+            texts = self._acting.texts
+            if outcome.ok and outcome.changed is not False:
+                texts = [result["text"]]
             for text in texts:
                 self._event(f"{origin}: {masking.mask_text(text)}")
         return result

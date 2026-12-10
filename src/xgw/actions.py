@@ -13,6 +13,7 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 from . import config, engine
@@ -35,6 +36,7 @@ class Outcome:
     text: str  # что произошло либо почему не получилось
     notes: tuple[str, ...] = ()  # что ещё стоит знать (печатается следом)
     hints: tuple[str, ...] = ()  # подсказки с командами терминала: панель их не показывает
+    changed: bool | None = None  # записана ли правка, если действие сообщает этот исход
 
     @property
     def ok(self) -> bool:
@@ -534,7 +536,7 @@ def pick_server(paths: Paths, wanted: str) -> tuple[dict | None, str]:
 CORE_NAMES = {"auto": "выбирает шлюз", "xray": "только Xray", "sing-box": "только sing-box"}
 
 
-def set_core(paths: Paths, store_path, wanted: str, core: str) -> Outcome:
+def set_core(paths: Paths, store_path: Path, wanted: str, core: str) -> Outcome:
     """Закрепляет за сервером ядро: xray, sing-box или auto (panel.json; демон применит на
     ближайшем шаге). Сервер, который умеет одно ядро, на другое не закрепляется."""
     from . import managed
@@ -559,7 +561,9 @@ def set_core(paths: Paths, store_path, wanted: str, core: str) -> Outcome:
         return Outcome(1, f"ядро не записано: {exc} — запустите команду через sudo")
     word = CORE_NAMES[core]
     if not changed:
-        return Outcome(0, f"ядро сервера «{name}» уже: {word}")
+        return Outcome(0, f"ядро сервера «{name}» уже: {word}", changed=False)
     with open_store(paths) as store:
         store.add_event("core", f"ядро сервера «{name}»: {word}")
-    return Outcome(0, f"ядро сервера «{name}»: {word}. Демон применит его на ближайшем шаге")
+    return Outcome(
+        0, f"ядро сервера «{name}»: {word}. Демон применит его на ближайшем шаге", changed=True,
+    )

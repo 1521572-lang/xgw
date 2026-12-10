@@ -26,6 +26,7 @@ from xgw.config import Config
 from xgw.generator import phone as phoning
 from xgw.generator import validate
 from xgw.paths import Paths
+from xgw.store import Store
 from xgw.uninstall import Uninstaller
 from xgw.watch import appapi
 from xgw.watch.appapi import AppApi
@@ -410,6 +411,24 @@ def test_a_phone_action_leaves_one_event(api):
     assert result["ok"], result
     latest = api.panel.state()["events"][0]["detail"]
     assert latest.startswith("сервер «") and "с телефона" not in latest
+
+
+def test_phone_core_repeat_leaves_no_event_and_does_not_wake(api):
+    phone = _pair(api)
+    body = {"name": "core", "fingerprint": "bbbb2222", "core": "sing-box"}
+    api.daemon.poke.clear()
+    status, result = phone.signed("POST", "/api/act", body)
+    assert status == 200 and result["ok"] and api.daemon.poke.is_set()
+    assert api.saved()["core"] == {"bbbb2222": "sing-box"}
+
+    api.daemon.poke.clear()
+    with Store(api.paths.db_file) as store:
+        before = store.recent_events(20)
+    status, result = phone.signed("POST", "/api/act", body)
+    assert status == 200 and result["ok"] and "уже" in result["text"]
+    assert not api.daemon.poke.is_set()
+    with Store(api.paths.db_file) as store:
+        assert store.recent_events(20) == before
 
 
 def test_big_state_goes_gzipped_when_the_phone_asks(api):
