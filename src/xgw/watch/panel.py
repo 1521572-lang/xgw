@@ -1659,9 +1659,7 @@ class Panel:
         if server == managed.POOL_ROUTE:
             # Устройство через бесплатный пул (веха М2б.1): серверы пула проверяет наблюдение.
             if cfg.free_pool.mode == "off":
-                return actions.Outcome(
-                    2, "Сначала включите наблюдение в карточке «Бесплатные серверы»: без него "
-                       "шлюз не проверяет бесплатные серверы, и устройству идти некуда")
+                return actions.Outcome(2, managed.POOL_OBSERVATION_REQUIRED)
             return self._apply_devices(
                 store_path,
                 lambda record: managed.set_route(

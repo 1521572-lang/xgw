@@ -624,6 +624,10 @@ def test_panel_route_to_the_pool_and_turning_the_pool_off(paths, tmp_path):
     assert refused.code == 2 and "«tv»" in refused.text
     done = actions.set_pool_mode(paths, store, "off")
     assert done.ok and "без зарубежных сайтов" in done.text
+    assert managed.load(store)[0]["routes"][0]["server"] == managed.POOL_ROUTE
+    with pytest.raises(managed.ManagedError, match="Сначала включите наблюдение"):
+        managed.set_route(store, "aa:bb:cc:00:11:33", "192.168.50.130", "", managed.POOL_ROUTE)
+    assert managed.set_route(store, "aa:bb:cc:00:11:22", "", "", "")
 
 
 class _Api:

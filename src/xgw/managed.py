@@ -46,6 +46,10 @@ _FINGERPRINT_RE = re.compile(r"[0-9a-f]{8}")
 _VARIANT_RE = re.compile(r"[0-9a-f]{32}")  # id варианта бесплатного пула (freepool/models.py)
 # Сервер устройства — бесплатный пул (веха М2б.1, freepool/traffic.py), а не сервер подписки.
 POOL_ROUTE = "pool"
+POOL_OBSERVATION_REQUIRED = (
+    "Сначала включите наблюдение в карточке «Бесплатные серверы»: без него "
+    "шлюз не проверяет бесплатные серверы, и устройству идти некуда"
+)
 
 
 def _route_ok(server: str) -> bool:
@@ -65,6 +69,10 @@ class ManagedError(Exception):
 
 class ServerSelectionChanged(ManagedError):
     """Сохранённый список не позволяет записать выбранный сервер."""
+
+
+class PoolRoutesInUse(ManagedError):
+    """Панель не может выключить пул, пока на него направлены устройства."""
 
 
 def path_for(config_path: Path) -> Path:
@@ -252,13 +260,33 @@ def hide_subscription(path: Path, name: str, hidden: bool) -> bool:
 FREE_POOL_MODES = ("off", "observe", "on")
 
 
-def set_free_pool_mode(path: Path, mode: str | None) -> bool:
+@dataclass(frozen=True)
+class PoolModeState:
+    mode: str | None
+    devices: tuple[str, ...]
+
+
+def set_free_pool_mode(
+    path: Path, mode: str | None, *, refuse_closing: bool = False,
+    record_previous: Callable[[PoolModeState], None] | None = None,
+) -> bool:
     """Режим бесплатного пула из панели (None — как в config.toml); True — изменилось."""
     if mode is not None and mode not in FREE_POOL_MODES:
         raise ManagedError("ожидается off, observe или on")
 
     def change(data: dict) -> bool:
-        if data["free_pool_mode"] == mode:
+        previous = PoolModeState(data["free_pool_mode"], tuple(
+            item["name"] or item["ip"] for item in data["routes"] if item["server"] == POOL_ROUTE
+        ))
+        if mode == "off" and refuse_closing and previous.devices:
+            raise PoolRoutesInUse(
+                "Через бесплатные серверы идёт устройство «" + "», «".join(previous.devices)
+                + "»: без пула у него закроются зарубежные сайты. Сначала верните его "
+                  "на подписку в списке устройств (сервер: авто), потом выключайте"
+            )
+        if record_previous is not None:
+            record_previous(previous)
+        if previous.mode == mode:
             return False
         data["free_pool_mode"] = mode
         return True
@@ -649,6 +677,8 @@ def set_route(
     def change(data: dict) -> bool:
         routes = [item for item in data["routes"] if item["mac"] != mac_ok]
         if server:
+            if server == POOL_ROUTE and data["free_pool_mode"] == "off":
+                raise ManagedError(POOL_OBSERVATION_REQUIRED)
             if server in data["disabled"] or server in data["removed"]:
                 raise ServerSelectionChanged(SERVER_NOT_ENABLED)
             if any(item["mac"] == mac_ok for item in data["devices"]):

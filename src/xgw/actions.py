@@ -292,7 +292,7 @@ POOL_MODE_EVENT = {
 }
 
 
-def set_pool_mode(paths: Paths, store_path, mode: str, *, refuse_closing: bool = False,
+def set_pool_mode(paths: Paths, store_path: Path, mode: str, *, refuse_closing: bool = False,
                   ready: int | None = None) -> Outcome:
     """Режим бесплатного пула (panel.json; демон применит на ближайшем шаге): off, observe или
     on — весь дом через пул (веха М2б.2). Устройства «через бесплатные серверы» (М2б.1) при
@@ -303,29 +303,27 @@ def set_pool_mode(paths: Paths, store_path, mode: str, *, refuse_closing: bool =
 
     if mode not in POOL_MODE_TEXT:
         return Outcome(2, "режим — off, observe или on")
-    stored, _problem = managed.load(store_path)
-    via_pool = [item.get("name") or item.get("ip") for item in stored.get("routes") or []
-                if item.get("server") == managed.POOL_ROUTE]
-    if mode == "off" and via_pool and refuse_closing:
-        return Outcome(2, "Через бесплатные серверы идёт устройство «" + "», «".join(via_pool)
-                       + "»: без пула у него закроются зарубежные сайты. Сначала верните его "
-                       "на подписку в списке устройств (сервер: авто), потом выключайте")
     empty = mode == "on" and not ready
     if empty and refuse_closing:
         return Outcome(2, "Допущенных бесплатных серверов сейчас нет (или наблюдение выключено): "
                           "весь дом остался бы без зарубежных сайтов. Включите наблюдение и "
                           "дождитесь допущенных серверов — их видно на вкладке «Бесплатные "
                           "серверы»")
-    previous = stored.get("free_pool_mode")
+    saved: list[managed.PoolModeState] = []
     try:
-        changed = managed.set_free_pool_mode(store_path, mode)
+        changed = managed.set_free_pool_mode(
+            store_path, mode, refuse_closing=refuse_closing, record_previous=saved.append,
+        )
+    except managed.PoolRoutesInUse as exc:
+        return Outcome(2, str(exc))
     except managed.ManagedError as exc:
         return Outcome(1, str(exc))
     except OSError as exc:
         return Outcome(1, f"режим не записан: {exc} — запустите команду через sudo")
+    previous = saved[0]
     if changed:
         event = POOL_MODE_EVENT[mode]
-        if previous == "on" and mode == "observe":
+        if previous.mode == "on" and mode == "observe":
             event = "бесплатный пул: режим подписок возвращён, наблюдение продолжается"
         with open_store(paths) as store:
             store.add_event("freepool", event)
@@ -333,8 +331,8 @@ def set_pool_mode(paths: Paths, store_path, mode: str, *, refuse_closing: bool =
     if empty:
         text += (". Допущенных бесплатных серверов сейчас нет — зарубежные сайты закрыты, пока "
                  "они не появятся")
-    if mode == "off" and via_pool:
-        text += (". Устройства через бесплатные серверы (" + ", ".join(via_pool) + ") остались "
+    if mode == "off" and previous.devices:
+        text += (". Устройства через бесплатные серверы (" + ", ".join(previous.devices) + ") остались "
                  "без зарубежных сайтов — верните их на подписку в списке устройств панели")
     return Outcome(0, text)
 

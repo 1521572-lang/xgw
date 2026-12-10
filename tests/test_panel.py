@@ -2211,6 +2211,67 @@ def test_free_pool_card_switches_observation(rig, user):
     assert rig.saved()["free_pool_mode"] == "off"
 
 
+def test_pool_mode_shutdown_preserves_a_concurrent_device_route(rig, user, monkeypatch):
+    assert user.act("freepool/mode", {"mode": "observe"})["ok"]
+    rig.daemon.poke.clear()
+    set_mode = managed.set_free_pool_mode
+    written = []
+
+    def add_route_before_mode_change(path, mode, **kwargs):
+        assert managed.set_route(path, PHONE, "192.168.50.101", "phone", managed.POOL_ROUTE)
+        written.append(path.read_bytes())
+        return set_mode(path, mode, **kwargs)
+
+    with actions.open_store(rig.paths) as store:
+        events = store.recent_events()
+    with monkeypatch.context() as change:
+        change.setattr(managed, "set_free_pool_mode", add_route_before_mode_change)
+        result = user.act("freepool/mode", {"mode": "off"})
+
+    assert not result["ok"] and "«phone»" in result["text"]
+    assert written == [rig.store_path.read_bytes()] and not rig.daemon.poke.is_set()
+    assert rig.saved()["free_pool_mode"] == "observe"
+    assert rig.saved()["routes"][0]["server"] == managed.POOL_ROUTE
+    with actions.open_store(rig.paths) as store:
+        assert store.recent_events() == events
+
+    assert managed.set_route(rig.store_path, PHONE, "", "", "")
+    assert user.act("freepool/mode", {"mode": "off"})["ok"] and rig.daemon.poke.is_set()
+    assert rig.saved()["free_pool_mode"] == "off"
+
+
+def test_pool_route_respects_a_concurrent_shutdown(rig, user, monkeypatch):
+    rig.lease()
+    assert user.act("freepool/mode", {"mode": "observe"})["ok"]
+    rig.daemon.poke.clear()
+    set_route = managed.set_route
+    written = []
+    applied = []
+
+    def turn_off_before_route(path, mac, ip, name, server, *, record=None):
+        assert managed.set_free_pool_mode(path, "off", refuse_closing=True)
+        written.append(path.read_bytes())
+        return set_route(path, mac, ip, name, server, record=record)
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(cfg.managed.routes)
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    request = {"mac": PHONE, "server": managed.POOL_ROUTE}
+    with monkeypatch.context() as change:
+        change.setattr(managed, "set_route", turn_off_before_route)
+        result = user.act("device/route", request)
+
+    assert not result["ok"] and result["text"] == managed.POOL_OBSERVATION_REQUIRED
+    assert written == [rig.store_path.read_bytes()] and not rig.daemon.poke.is_set()
+    assert rig.saved()["routes"] == [] and not applied
+
+    assert user.act("freepool/mode", {"mode": "observe"})["ok"]
+    assert user.act("device/route", request)["ok"]
+    assert applied == [{"192.168.50.101": managed.POOL_ROUTE}]
+
+
 def test_free_pool_region_expiry_is_visible_in_panel_state(rig, user):
     flow = {"all": True, "closed": True, "members": 0, "alive": 0,
             "closed_reason": "region_evidence_expired"}
