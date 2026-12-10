@@ -1,6 +1,8 @@
-# Следующий шаг · P2 · повтор выбора ядра сервера · R2
+# Следующий шаг · P2 · повтор выбора приоритета сервера
 
-Повторить проверку выбора ядра сервера на `54f383ef`. Перезапустить FOCUSED, PANEL и APP с исправленным чтением событий SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/9d97f6a16bf9d08ac5cb7b4c40b652a4c44e8732/docs/handoff/P2-CORE-SELECTION-REPEAT-R2-THINKCENTRE-2026-12-10.md) · [План](../plans/ROADMAP.md)
+Проверить повтор выбора приоритета сервера на `47b0721d`. Сверить актуальный приоритет после внешней записи, повтор после перезапуска, отказ и восстановление. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/822bb83c31561f3aae956233defe891efaea2bbf/docs/handoff/P2-PRIORITY-SELECTION-REPEAT-THINKCENTRE-2026-12-10.md) · [План](../plans/ROADMAP.md)
+
+Повтор выбора ядра принят на `54f383ef`. Прошли 184 уникальные проверки без пропусков. Подтверждены повтор после перезапуска, восстановление после ошибки настроек и запрос старого клиента. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/929a6adce32c81680d2ba687c035b5da781fce60/docs/reports/2026-12-10T1437Z_p2-core-selection-repeat-r2.md)
 
 Первый прогон повтора выбора ядра на `ea72860d` дал 214 из 217 уникальных проверок. Три целевых сценария остановились из-за использования `Store` в контекстном менеджере. CLI и MANAGED прошли. [Первый отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b4229fd86e595f81bf0799e01b7f3536effbcdd3/docs/reports/2026-12-10T1418Z_p2-core-selection-repeat.md)
 
