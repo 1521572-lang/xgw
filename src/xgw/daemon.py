@@ -1759,9 +1759,18 @@ class Daemon:
             reason = "Замер скорости ждёт восстановления Xray."
         elif self.machine.state is State.WAN_DOWN:
             reason = "Замер скорости ждёт подключения к интернету."
+        elif self._speed_waits_for_probe:
+            return "Общий замер скорости ждёт восстановления адреса проб."
         else:
             return ""
         return reason if self._requests.pending("speed") or self.speed_one_pending() else ""
+
+    @property
+    def _speed_waits_for_probe(self) -> bool:
+        return bool(
+            self.probe_target and (self.cfg.speed.unlimited_hours or self.cfg.speed.limited_hours)
+            and self._requests.pending("speed")
+        )
 
     @property
     def _waiting_for_vpn(self) -> bool:
@@ -7575,17 +7584,20 @@ class Daemon:
         """Кнопка у сервера без плановых замеров: сроки замеров 0, нет HEALTHY/DEGRADED или
         идёт проверка цели проб. Замеряются только
         заказанные серверы, по одному запросу; True — появился новый замер."""
-        if self._speed_round:
+        if self._speed_round and not self._speed_waits_for_probe:
             self._speed_round.clear()
             self._requests.take("speed")
         if not (self._requests.speed_targets() or self._speed_any):
+            if self._speed_round:
+                return False
             self.speed_queue.clear()
             self._speed_forced.clear()
             self.speed_total = self.speed_done = 0
             return False
         targets: list[NodeInfo] = []
         self._speed_one_step(view, targets)
-        self.speed_queue = deque(tag for tag in self.speed_queue if tag in self._speed_any)
+        keep = self._speed_any | self._speed_round
+        self.speed_queue = deque(tag for tag in self.speed_queue if tag in keep)
         self._speed_forced &= set(self.speed_queue)
         if not self.speed_queue:
             self._speed_any.clear()
@@ -7593,7 +7605,11 @@ class Daemon:
             return False
         if self.stopping:
             return False
-        measured = self._measure_queue(targets, applied, busy=self._busy) > 0
+        # Отдельные заявки стоят в начале очереди, остальные цели общего круга ждут.
+        measured = self._measure_queue(
+            targets, applied, busy=self._busy, manual_only=bool(self._speed_round),
+        ) > 0
+        self._finish_speed_round()
         self._speed_any &= set(self.speed_queue)
         if not self.speed_queue:
             self.speed_total = self.speed_done = 0
@@ -7632,9 +7648,11 @@ class Daemon:
 
     def _measure_queue(
         self, targets: list[NodeInfo], applied: dict | None, *, busy: bool, single: bool = False,
+        manual_only: bool = False,
     ) -> int:
         """Замеры из очереди: фоновый — один за шаг, по кнопке — подряд, пока шаг не занял
-        SPEED_STEP_SECONDS (single — один: в шаге уже шёл скан); сколько серверов замерено."""
+        SPEED_STEP_SECONDS (single — один: в шаге уже шёл скан); сколько серверов замерено.
+        При manual_only останавливается после отдельных заявок в начале очереди."""
         password, _ports = builder.probe_state(applied or {})
         by_probe = {info.probe_tag: info for info in targets}
         started = time.monotonic()
@@ -7648,6 +7666,8 @@ class Daemon:
             probe_tag = self.speed_queue[0]
             info = by_probe.get(probe_tag)
             manual = probe_tag in self._speed_any
+            if manual_only and not manual:
+                break
             measurement = (
                 self._requests.measuring_speed(info.tag, info.fingerprint)
                 if manual and info is not None and password

@@ -3,6 +3,7 @@
 
 import json
 import threading
+from dataclasses import replace
 
 import pytest
 from test_daemon import FakeApi, Harness, _inventory
@@ -543,6 +544,50 @@ def test_speed_wait_explains_route_recovery(daemon, monkeypatch, single, phase, 
     assert not daemon.speed_wait and "speed_wait" not in daemon.status()
     _settle(daemon)
     assert not daemon.speed_one_pending() and not daemon.speed_pending
+
+
+@pytest.mark.parametrize("separate", [False, True])
+def test_bulk_speed_resumes_after_probe_target_failure(daemon, monkeypatch, separate):
+    _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    view = daemon.view()
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    targets = [info.tag for info in daemon._speed_targets(view, daemon.observatory)]
+    assert len(targets) > 2
+
+    daemon.request_speed()
+    daemon._scanned = True
+    assert daemon._speed_step(view, applied, daemon.observatory, daemon.t)
+    assert len(daemon.measured) == 1
+    progress = daemon.speed_progress()
+    member = next(tag for tag in daemon.tags("proxy") if tag not in daemon.measured)
+
+    daemon.probe_target = "пробный адрес недоступен"
+    reason = "Общий замер скорости ждёт восстановления адреса проб."
+    with monkeypatch.context() as outage:
+        outage.setattr(
+            daemon, "_probe_target",
+            lambda _view, _applied, signals, _now: replace(signals, probe_target_ok=False),
+        )
+        daemon.request_speed()
+        assert _step(daemon) is State.PROBE_TARGET_UNREACHABLE
+        assert daemon.speed_pending and daemon.status()["speed_wait"] == reason
+        assert daemon.speed_progress() == progress and len(daemon.measured) == 1
+
+        if separate:
+            daemon.request_speed_one(member)
+            assert _step(daemon) is State.PROBE_TARGET_UNREACHABLE
+            assert daemon.measured[-1] == member and len(daemon.measured) == 2
+            assert daemon.speed_pending and daemon.status()["speed_wait"] == reason
+            assert daemon.speed_done == 2 and daemon.speed_total == len(targets)
+            assert not daemon.speed_one_pending()
+
+    daemon.probe_target = ""
+    assert _step(daemon) is State.HEALTHY
+    assert "speed_wait" not in daemon.status()
+    _settle(daemon)
+    assert sorted(daemon.measured) == sorted(targets) and not daemon.speed_pending
 
 
 def test_main_survives_a_daemon_restart(paths):
