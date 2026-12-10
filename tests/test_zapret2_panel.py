@@ -672,38 +672,42 @@ def test_private_and_untrusted_fields_are_not_published():
 
 
 def test_panel_state_wires_card_to_real_response(tmp_path, monkeypatch):
+    from xgw import actions, zapret2
+    from xgw.paths import Paths
     from xgw.watch import panel
 
     cfg, snap = fixture(state="fallback", reason="worker_down")
     monkeypatch.setattr(panel.time, "time", lambda: NOW)
-    p = Mock()
-    p.cfg, p.paths.cache_dir = cfg, tmp_path
-    p._core.return_value = snap, True, [], []
-    p._capture.return_value.describe.return_value = {"mode": "on", "lan_if": ""}
-    p._servers.return_value = [], []
-    p._devices.return_value = []
-    p._db.return_value = []
-    p._probe_budget.side_effect = lambda *args: panel.Panel._probe_budget(p, *args)
-    p.desync_jobs.public.return_value = {"state": "idle"}
-    p._zapret2_card.side_effect = lambda *args: panel.Panel._zapret2_card(p, *args)
-    p.daemon.speed_one_pending.return_value = []
-    for field in ("refresh_pending", "scan_pending", "speed_pending", "cores_pending"):
-        setattr(p.daemon, field, False)
-    for method in ("_power", "_pin", "_cores_card", "_netcheck_card", "_tailscale_card",
-                   "_phones_card"):
-        getattr(p, method).return_value = {}
-    p.recorder.state.return_value = {}
-    result = panel.Panel.state(p)
-    assert result["zapret2"]["state"] == "error"
-    assert result["zapret2"]["probe_budget"] is None
-    p._db.side_effect = lambda query, *_args: (
-        [{"value": '{"day": 0, "bytes": 262144}'}] if "FROM meta" in query else []
+    paths = Paths(root=tmp_path)
+    capture = Mock()
+    capture.describe.return_value = {"mode": "on", "lan_if": ""}
+    daemon = SimpleNamespace(refresh_pending=False, scan_pending=False, speed_pending=False,
+                             cores_pending=False, speed_one_pending=lambda: [])
+    p = panel.Panel(
+        paths, paths.config_file, None, port=0, capture_factory=Mock(return_value=capture),
+        desync_jobs=SimpleNamespace(public=lambda: {"state": "idle"}),
     )
-    budget = panel.Panel.state(p)["zapret2"]["probe_budget"]
+    p.configure(cfg, daemon)
+    monkeypatch.setattr(p, "_core", lambda _now: (snap, True, [], []))
+    monkeypatch.setattr(p, "_servers", lambda *_args, **_kwargs: ([], []))
+    monkeypatch.setattr(p, "_devices", lambda *_args: [])
+    for method in ("_power", "_pin", "_cores_card", "_tailscale_card", "_phones_card"):
+        monkeypatch.setattr(p, method, Mock(return_value={}))
+
+    result = p.state()
+    assert result["zapret2"]["state"] == "error"
+    assert result["zapret2"]["source"] == "engine"
+    assert result["zapret2"]["probe_budget"] is None
+    assert result["netcheck"] == {"running": False}
+    json.dumps(result)  # response must be serializable, not a mock or private object
+
+    with actions.open_store(paths) as store:
+        store.set_meta(zapret2.BUDGET, json.dumps({"day": 0, "bytes": 262144}))
+    result = p.state()
+    budget = result["zapret2"]["probe_budget"]
     assert budget["spent_bytes"] == 256 * 1024 and budget["resets_at"] == 86400
     assert budget["remaining_bytes"] == budget["limit_bytes"] - budget["spent_bytes"]
-    assert result["zapret2"]["source"] == "engine"
-    json.dumps(result)  # response must be serializable, not a mock or private object
+    json.dumps(result)
 
 
 def test_overview_renders_new_states_and_expired_daemon():
