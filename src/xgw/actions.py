@@ -292,8 +292,14 @@ POOL_MODE_EVENT = {
 }
 
 
-def set_pool_mode(paths: Paths, store_path: Path, mode: str, *, refuse_closing: bool = False,
-                  ready: int | None = None) -> Outcome:
+class _PoolAdmissionRequired(Exception):
+    """Для включения всего дома через пул нужен допущенный выход."""
+
+
+def set_pool_mode(
+    paths: Paths, store_path: Path, mode: str, *, refuse_closing: bool = False,
+    ready: int | None = None, config_path: Path | None = None,
+) -> Outcome:
     """Режим бесплатного пула (panel.json; демон применит на ближайшем шаге): off, observe или
     on — весь дом через пул (веха М2б.2). Устройства «через бесплатные серверы» (М2б.1) при
     выключенном пуле закрыты, а весь дом без допущенных серверов (ready — их число,
@@ -303,19 +309,31 @@ def set_pool_mode(paths: Paths, store_path: Path, mode: str, *, refuse_closing: 
 
     if mode not in POOL_MODE_TEXT:
         return Outcome(2, "режим — off, observe или on")
-    empty = mode == "on" and not ready
-    if empty and refuse_closing:
-        return Outcome(2, "Допущенных бесплатных серверов сейчас нет (или наблюдение выключено): "
-                          "весь дом остался бы без зарубежных сайтов. Включите наблюдение и "
-                          "дождитесь допущенных серверов — их видно на вкладке «Бесплатные "
-                          "серверы»")
+    def require_admission() -> None:
+        available = ready
+        if config_path is not None:
+            from .freepool import traffic as fptraffic
+
+            cfg, _warnings = config.load(config_path)
+            available = len(fptraffic.admitted(cfg, paths, time.time()))
+        if not available:
+            raise _PoolAdmissionRequired(
+                "Допущенных бесплатных серверов сейчас нет (или наблюдение выключено): "
+                "весь дом остался бы без зарубежных сайтов. Включите наблюдение и "
+                "дождитесь допущенных серверов — их видно на вкладке «Бесплатные серверы»"
+            )
+
+    preflight = require_admission if mode == "on" and refuse_closing else None
     saved: list[managed.PoolModeState] = []
     try:
         changed = managed.set_free_pool_mode(
             store_path, mode, refuse_closing=refuse_closing, record_previous=saved.append,
+            preflight=preflight,
         )
-    except managed.PoolRoutesInUse as exc:
+    except (managed.PoolRoutesInUse, _PoolAdmissionRequired) as exc:
         return Outcome(2, str(exc))
+    except config.ConfigError as exc:
+        return Outcome(1, f"не удалось прочитать настройки: {exc}")
     except managed.ManagedError as exc:
         return Outcome(1, str(exc))
     except OSError as exc:
@@ -328,7 +346,7 @@ def set_pool_mode(paths: Paths, store_path: Path, mode: str, *, refuse_closing: 
         with open_store(paths) as store:
             store.add_event("freepool", event)
     text = POOL_MODE_TEXT[mode]
-    if empty:
+    if mode == "on" and not refuse_closing and not ready:
         text += (". Допущенных бесплатных серверов сейчас нет — зарубежные сайты закрыты, пока "
                  "они не появятся")
     if mode == "off" and previous.devices:

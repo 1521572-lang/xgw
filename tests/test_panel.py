@@ -2272,6 +2272,80 @@ def test_pool_route_respects_a_concurrent_shutdown(rig, user, monkeypatch):
     assert applied == [{"192.168.50.101": managed.POOL_ROUTE}]
 
 
+@pytest.mark.parametrize(("changed", "observed_policy"), [
+    ("region_before", ("observe", "US")),
+    ("region_during", ("observe", "US")),
+    ("mode_during", ("off", "EU")),
+])
+def test_pool_house_admission_uses_saved_policy(rig, user, monkeypatch, changed, observed_policy):
+    assert user.act("freepool/mode", {"mode": "observe"})["ok"]
+    rig.daemon.poke.clear()
+    set_mode = managed.set_free_pool_mode
+    written = []
+    checked = []
+
+    def update_saved_policy():
+        if changed == "mode_during":
+            assert set_mode(rig.store_path, "off")
+        else:
+            assert managed.set_free_pool_selection(
+                rig.store_path, "US", "strict", preflight=lambda: None,
+            )
+        written.append(rig.store_path.read_bytes())
+
+    def write_after_policy_change(path, mode, **kwargs):
+        update_saved_policy()
+        return set_mode(path, mode, **kwargs)
+
+    def admitted(cfg, _paths, _now):
+        policy = (cfg.free_pool.mode, cfg.free_pool.region)
+        checked.append(policy)
+        return [object()] if policy == ("observe", "EU") else []
+
+    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    with actions.open_store(rig.paths) as store:
+        events = store.recent_events()
+    with monkeypatch.context() as change:
+        if changed == "region_before":
+            update_saved_policy()
+        else:
+            change.setattr(managed, "set_free_pool_mode", write_after_policy_change)
+        result = user.act("freepool/mode", {"mode": "on"})
+
+    assert not result["ok"] and "Допущенных бесплатных серверов" in result["text"]
+    assert checked == [observed_policy] and not rig.daemon.poke.is_set()
+    assert written == [rig.store_path.read_bytes()]
+    with actions.open_store(rig.paths) as store:
+        assert store.recent_events() == events
+
+    managed.set_free_pool_mode(rig.store_path, "observe")
+    managed.set_free_pool_selection(rig.store_path, "EU", "strict", preflight=lambda: None)
+    result = user.act("freepool/mode", {"mode": "on"})
+    assert result["ok"] and "сейчас нет" not in result["text"] and rig.daemon.poke.is_set()
+    assert checked[-1] == ("observe", "EU") and rig.saved()["free_pool_mode"] == "on"
+
+
+def test_pool_house_admission_refuses_unreadable_saved_config(rig, user, monkeypatch):
+    assert user.act("freepool/mode", {"mode": "observe"})["ok"]
+    rig.daemon.poke.clear()
+    before = rig.store_path.read_bytes()
+    rig.config_path.write_text("[broken\n", encoding="utf-8")
+    checked = []
+
+    def admitted(cfg, _paths, _now):
+        checked.append(cfg.free_pool.mode)
+        return [object()]
+
+    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    result = user.act("freepool/mode", {"mode": "on"})
+    assert not result["ok"] and "не удалось прочитать настройки" in result["text"]
+    assert not checked and rig.store_path.read_bytes() == before and not rig.daemon.poke.is_set()
+
+    rig.config_path.write_text(CONFIG, encoding="utf-8")
+    assert user.act("freepool/mode", {"mode": "on"})["ok"]
+    assert checked == ["observe"] and rig.saved()["free_pool_mode"] == "on"
+
+
 def test_free_pool_region_expiry_is_visible_in_panel_state(rig, user):
     flow = {"all": True, "closed": True, "members": 0, "alive": 0,
             "closed_reason": "region_evidence_expired"}

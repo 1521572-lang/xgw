@@ -2059,10 +2059,9 @@ class Panel:
             return actions.Outcome(0, "Ссылка сервера убрана")
         if name == "freepool/mode":
             mode = str(body.get("mode") or "")
-            # Весь дом через пул без допущенных серверов — закрыто для всех: панель не включает.
-            ready = len(fptraffic.admitted(cfg, self.paths, time.time())) if mode == "on" else None
-            outcome = actions.set_pool_mode(self.paths, store_path, mode, refuse_closing=True,
-                                            ready=ready)
+            outcome = actions.set_pool_mode(
+                self.paths, store_path, mode, refuse_closing=True, config_path=self.config_path,
+            )
             if outcome.ok:
                 self._wake()
             return outcome

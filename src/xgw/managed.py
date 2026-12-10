@@ -269,8 +269,9 @@ class PoolModeState:
 def set_free_pool_mode(
     path: Path, mode: str | None, *, refuse_closing: bool = False,
     record_previous: Callable[[PoolModeState], None] | None = None,
+    preflight: Callable[[], None] | None = None,
 ) -> bool:
-    """Режим бесплатного пула из панели (None — как в config.toml); True — изменилось."""
+    """Записать режим пула (None — как в TOML). Предпроверка выполняется под блокировкой."""
     if mode is not None and mode not in FREE_POOL_MODES:
         raise ManagedError("ожидается off, observe или on")
 
@@ -284,6 +285,8 @@ def set_free_pool_mode(
                 + "»: без пула у него закроются зарубежные сайты. Сначала верните его "
                   "на подписку в списке устройств (сервер: авто), потом выключайте"
             )
+        if preflight is not None:
+            preflight()
         if record_previous is not None:
             record_previous(previous)
         if previous.mode == mode:
