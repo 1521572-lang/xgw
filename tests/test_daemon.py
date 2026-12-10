@@ -1590,6 +1590,44 @@ def test_scan_request_waits_for_wan_and_runs_on_recovery(daemon):
     assert sorted(daemon.scanned) == spares
 
 
+def test_started_manual_scan_waits_for_probe_target_and_continues(daemon, monkeypatch):
+    from xgw.daemon import SCAN_BUDGET
+
+    _started(daemon)
+    daemon.tick()
+    original_scan = daemon._scan
+
+    def slow_scan(info, password, url=None):
+        daemon.t += SCAN_BUDGET + 1
+        return original_scan(info, password, url)
+
+    daemon.request_scan()
+    with monkeypatch.context() as first:
+        first.setattr(daemon, "_scan", slow_scan)
+        daemon.tick()
+    remaining = list(daemon.scan_queue)
+    assert remaining and len(daemon.scanned) == 1 and daemon.scan_pending
+
+    daemon.probe_target = "пробный адрес недоступен"
+    with monkeypatch.context() as outage:
+        outage.setattr(daemon, "_probe_target", lambda _view, _applied, signals, _now: signals)
+        daemon.tick()
+    assert list(daemon.scan_queue) == remaining and len(daemon.scanned) == 1
+    assert daemon.scan_pending and not daemon._requests.pending("scan")
+    assert daemon.scan_wait == "Проверка запасных ждёт восстановления адреса проб."
+    assert daemon.status()["scan_wait"] == daemon.scan_wait
+
+    def check_while_busy(info, password, url=None):
+        assert daemon.scan_pending
+        return original_scan(info, password, url)
+
+    monkeypatch.setattr(daemon, "_scan", check_while_busy)
+    daemon.tick()
+    assert sorted(daemon.scanned) == sorted(daemon.tags("spare"))
+    assert not daemon.scan_pending and not daemon.scan_wait
+    assert "scan_wait" not in daemon.status()
+
+
 @pytest.mark.parametrize("action", ["refresh", "scan"])
 def test_queued_server_request_waits_for_the_vpn_path(daemon, monkeypatch, action):
     _started(daemon)
@@ -4307,6 +4345,14 @@ def test_watchdog_schedule_manual_scan_keeps_pause_after_work(daemon, monkeypatc
     daemon.scan_queue.append("unused")
     starts, sleeps = _scheduled_run(daemon, monkeypatch, State.HEALTHY, [8, 8])
     assert starts == [0, 8 + MANUAL_SCAN_PAUSE] and sleeps == [MANUAL_SCAN_PAUSE] * 2
+
+
+def test_watchdog_schedule_manual_scan_waiting_for_probe_uses_normal_interval(daemon, monkeypatch):
+    daemon._manual_scan = True
+    daemon.scan_queue.append("unused")
+    daemon.probe_target = "пробный адрес недоступен"
+    starts, sleeps = _scheduled_run(daemon, monkeypatch, State.HEALTHY, [8, 8])
+    assert starts == [0, 20] and sleeps == [12, 12]
 
 
 def test_watchdog_schedule_while_building_keeps_short_period(daemon, monkeypatch):

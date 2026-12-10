@@ -1148,13 +1148,15 @@ class Daemon:
                 pause = min(pause, zapret2.START_POLL)
             if self._build is not None or self._build_next is not None:
                 pause = min(pause, 5)  # сводка продолжает обновляться во время сборки
-            if self._manual_scan and self.scan_queue:
+            manual_scan_ready = (self._manual_scan and bool(self.scan_queue)
+                                 and not self.probe_target and not self._diag_partial)
+            if manual_scan_ready:
                 pause = MANUAL_SCAN_PAUSE
             period = jitter(pause)
             # Нормальный интервал — от начала шага. Иначе работа 8 с + ожидание
             # 20–24 с дают 28–32 с без нового статуса даже без долгой сборки.
             # WAN_DOWN и ручной скан сохраняют прежнюю паузу ПОСЛЕ работы.
-            relative = state is not State.WAN_DOWN and not (self._manual_scan and self.scan_queue)
+            relative = state is not State.WAN_DOWN and not manual_scan_ready
             origin = started if relative else time.monotonic()
             deadline = origin + period
             gate_until = self._zapret2.cdn_gate_until
@@ -1730,12 +1732,13 @@ class Daemon:
 
     @property
     def scan_pending(self) -> bool:
-        return self._requests.pending("scan") or (self._manual_scan and bool(self.scan_queue))
+        return self._requests.pending("scan") or self._manual_scan
 
     @property
     def scan_wait(self) -> str:
-        """Что мешает начать ещё не переданную в работу ручную проверку."""
-        if not self._requests.pending("scan"):
+        """Что мешает начать или продолжить ручную проверку."""
+        queued = self._requests.pending("scan")
+        if not queued and not self._manual_scan:
             return ""
         if self.cfg.zapret2.mode == "standalone" or self._standalone_exiting:
             return "Проверка запасных ждёт возврата VPN."
@@ -1747,7 +1750,7 @@ class Daemon:
             return "Проверка запасных ждёт восстановления адреса проб."
         if self._diag_partial:
             return "Проверка запасных ждёт завершения диагностики адреса проб."
-        return "Проверка запасных в очереди."
+        return "Проверка запасных в очереди." if queued else ""
 
     def tick(self) -> State:
         """Один шаг watchdog. За шаг применяется не больше одного изменения конфига."""
@@ -1992,8 +1995,8 @@ class Daemon:
         manual_scan = scan_requested and scan_ready and self.inventory is not None
         if manual_scan:
             self._queue_scan(view, now, everything=True)
-            self._requests.take("scan")
             self._manual_scan = True
+            self._requests.take("scan")
             self._scan_deferred_reason = ""
         elif resumed and probing:
             # После сна вердикты запасных устарели: проверить их сейчас, не дожидаясь
@@ -2012,8 +2015,8 @@ class Daemon:
             # неизвестны, _queue_scan их пропустил бы — круг ждёт её, а не следующего срока.
             if now >= self.next_scan and self.inventory is not None:
                 self.next_scan = now + jitter(self._scan_period(view) * 60.0)
-                # Ручная заявка уже включила все запасные этого такта.
-                if not manual_scan:
+                # Ручная проверка уже поставила запасных в очередь.
+                if not self._manual_scan:
                     self._queue_scan(view, now)
             self._queue_members(view)
             with self._measure_detail("scan_queue"):
@@ -2043,7 +2046,7 @@ class Daemon:
                     self._member_profiles(view, observatory or {})
                     changed = self._profile_step(view)
 
-        if not self.scan_queue or not probing:
+        if not self.scan_queue:
             self._manual_scan = False
         at = self._spent("сканы и замены", at)
         if (not changed and signals.xray_ok and not self.stopping and not self.core_job
