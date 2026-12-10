@@ -333,6 +333,21 @@ def test_phone_speed_uses_saved_measurement_settings(api):
     assert status == 200 and result["ok"] and api.daemon.asked == ["speed"]
 
 
+def test_phone_speed_one_rechecks_saved_vpn_mode(api):
+    phone = _pair(api)
+    settings = api.config_path.read_bytes()
+    api.config_path.write_bytes(settings + b'\n[zapret2]\nmode = "standalone"\n')
+    payload = {"name": "speed/one", "body": {"tag": "proxy-de-bbbb"}}
+
+    status, result = phone.signed("POST", "/api/act", payload)
+    assert status == 200 and not result["ok"] and "после возврата VPN" in result["text"]
+    assert api.daemon.asked == []
+
+    api.config_path.write_bytes(settings)
+    status, result = phone.signed("POST", "/api/act", payload)
+    assert status == 200 and result["ok"] and api.daemon.asked == ["speed:bbbb2222"]
+
+
 def test_phone_manages_subscriptions_and_servers_like_the_panel(api):
     phone = _pair(api)
     url = "https://phone.example.org/sub/T0KENT0KENT0KEN"

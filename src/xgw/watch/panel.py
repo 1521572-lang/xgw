@@ -2056,18 +2056,22 @@ class Panel:
                     0, "Основной сервер включён: весь трафик пойдёт через самый быстрый"
                 )
             return actions.Outcome(0, "Основной сервер выключен: сервер выбирает ядро")
-        if name == "speed/one":
-            return self._speed_one(body)
         if name == "netcheck":
             return self._netcheck.start(cfg, self.capture_factory)
-        if name in ("refresh", "scan", "speed"):
+        if name in ("refresh", "scan", "speed", "speed/one"):
+            tag = body.get("tag")
+            if name == "speed/one" and (not isinstance(tag, str) or not tag):
+                return actions.Outcome(2, "ожидается тег сервера")
             daemon = self.daemon
             if daemon is None:
                 return actions.Outcome(1, "демон XGW ещё не готов — повторите через минуту")
-            vpn_wait = ("замер скорости всех серверов доступен после возврата VPN"
-                        if name == "speed"
-                        else "обновление и проверка серверов доступны после возврата VPN")
-            active_cfg = getattr(daemon, "cfg", cfg) if name == "speed" else cfg
+            active_cfg = cfg
+            if name in ("speed", "speed/one"):
+                scope = "всех серверов" if name == "speed" else "сервера"
+                vpn_wait = f"замер скорости {scope} доступен после возврата VPN"
+                active_cfg = getattr(daemon, "cfg", cfg)
+            else:
+                vpn_wait = "обновление и проверка серверов доступны после возврата VPN"
             if (active_cfg.zapret2.mode == "standalone"
                     or zapret2.standalone(engine.read_json(paths.xray_config_file))):
                 return actions.Outcome(2, vpn_wait)
@@ -2077,6 +2081,8 @@ class Panel:
                 return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
             if saved.zapret2.mode == "standalone":
                 return actions.Outcome(2, vpn_wait)
+            if name == "speed/one":
+                return self._speed_one(daemon, tag)
             if name == "speed":
                 if not (saved.speed.unlimited_hours or saved.speed.limited_hours):
                     return actions.Outcome(
@@ -2098,14 +2104,9 @@ class Panel:
             return actions.Outcome(0, "Проверяю запасные серверы…")
         return actions.Outcome(2, "нет такого действия")
 
-    def _speed_one(self, body: dict) -> actions.Outcome:
+    def _speed_one(self, daemon, tag: str) -> actions.Outcome:
         """Иконка у скорости сервера (пожелание заказчика 24.10.2026): замер одного этого
         сервера, а не общий замер всех. Тег — из строки сервера (участник или запасной)."""
-        tag = body.get("tag")
-        if not isinstance(tag, str) or not tag:
-            return actions.Outcome(2, "ожидается тег сервера")
-        if self.daemon is None:
-            return actions.Outcome(1, "демон XGW ещё не готов — повторите через минуту")
         # Ручной замер одного сервера не зависит от основного сервера (speed.sticky) и сроков
         # плановых замеров: демон выполняет его и без них (Daemon._speed_manual).
         _snapshot, _xray_ok, members, spares = self._core(time.time())
@@ -2121,7 +2122,7 @@ class Panel:
             return actions.Outcome(
                 2, f"скорость «{name}» не замеряется: серверы x100 — для LTE"
             )
-        self.daemon.request_speed_one(str(entry.get("fingerprint") or entry.get("tag")))
+        daemon.request_speed_one(str(entry.get("fingerprint") or entry.get("tag")))
         return actions.Outcome(0, f"Замеряю скорость «{name}»…")
 
     def _add(self, body: dict, store_path: Path) -> actions.Outcome:

@@ -2048,6 +2048,39 @@ def test_one_server_speed_button(rig, user):
     assert user.act("speed/one", {"tag": "proxy-de-bbbb"})["ok"]
 
 
+@pytest.mark.parametrize(("phase", "reason"), [
+    ("saved", "после возврата VPN"),
+    ("applied", "после возврата VPN"),
+    ("daemon", "после возврата VPN"),
+    ("invalid", "не удалось прочитать настройки"),
+])
+def test_one_server_speed_waits_for_the_vpn_path_before_admission(rig, user, phase, reason):
+    settings = rig.config_path.read_bytes()
+    applied = rig.paths.xray_config_file.read_bytes()
+    if phase == "saved":
+        rig.config_path.write_bytes(settings + b'\n[zapret2]\nmode = "standalone"\n')
+    elif phase == "applied":
+        atomic_write_json(rig.paths.xray_config_file, {"outbounds": [{"tag": zapret2.DIRECT}]})
+    elif phase == "daemon":
+        rig.daemon.cfg = config.load(rig.config_path)[0]
+        rig.daemon.cfg.zapret2.mode = "standalone"
+    else:
+        rig.config_path.write_text("[broken\n", encoding="utf-8")
+
+    before = rig.config_path.read_bytes(), rig.paths.xray_config_file.read_bytes()
+    body = {"tag": "spare-fi-cccc"}
+    result = user.act("speed/one", body)
+    assert not result["ok"] and reason in result["text"]
+    assert rig.daemon.asked == [] and not rig.daemon.poke.is_set()
+    assert (rig.config_path.read_bytes(), rig.paths.xray_config_file.read_bytes()) == before
+
+    rig.config_path.write_text(_SPEED_DISABLED, encoding="utf-8")
+    rig.paths.xray_config_file.write_bytes(applied)
+    rig.daemon.cfg = config.load(rig.config_path)[0]
+    assert user.act("speed/one", body)["ok"]
+    assert rig.daemon.asked == ["speed:cccc3333"] and not rig.store_path.exists()
+
+
 def test_page_has_the_one_server_speed_icon(rig, user):
     response, text = user.request("GET", "/app.js")
     assert response.status == 200
