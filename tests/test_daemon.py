@@ -1744,6 +1744,8 @@ def test_queued_server_request_waits_for_the_vpn_path(daemon, monkeypatch, actio
     atomic_write_json(config_file, {"outbounds": [{"tag": zapret2.DIRECT}]})
     assert daemon.tick() is State.DEGRADED
     assert getattr(daemon, f"{action}_pending")
+    wait = daemon.refresh_wait_reason if action == "refresh" else daemon.scan_wait
+    assert "ждёт возврата VPN" in wait
     assert daemon.collected == [] and daemon.scanned == []
 
     config_file.write_bytes(vpn_config)

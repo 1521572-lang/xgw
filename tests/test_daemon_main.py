@@ -7,12 +7,13 @@ import threading
 import pytest
 from test_daemon import FakeApi, Harness, _inventory
 
-from xgw import engine
+from xgw import engine, zapret2
 from xgw.apply.rotation import PendingPromotion
 from xgw.config import Config
 from xgw.daemon import MAIN_COOLDOWN, PROMOTE_WAIT
-from xgw.paths import Paths
+from xgw.paths import Paths, atomic_write_json
 from xgw.store import Store
+from xgw.watch import standalone
 from xgw.watch.speed import SpeedResult
 from xgw.watch.states import State
 from xgw.xraycore.api import BalancerInfo
@@ -494,6 +495,54 @@ def test_speed_wait_reports_manual_requests_only_during_wan_loss(daemon, kind):
     assert not daemon.speed_wait
     daemon.machine.state = State.WAN_DOWN
     assert bool(daemon.speed_wait) is (kind != "background")
+
+
+@pytest.mark.parametrize("single", [False, True])
+@pytest.mark.parametrize(("phase", "reason"), [
+    ("xray", "Замер скорости ждёт восстановления Xray."),
+    ("vpn", "Замер скорости ждёт возврата VPN."),
+])
+def test_speed_wait_explains_route_recovery(daemon, monkeypatch, single, phase, reason):
+    first, _second = _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    before = daemon._speeds()
+    if single:
+        daemon.request_speed_one(first)
+    else:
+        daemon.request_speed()
+
+    if phase == "xray":
+        daemon.observatory = None
+        daemon.api.down = True
+        assert _step(daemon) is State.XRAY_DOWN
+        daemon.api.down = False
+        daemon.set_alive()
+    else:
+        config_file = daemon.paths.xray_config_file
+        vpn = config_file.read_bytes()
+        applied = engine.read_json(config_file)
+        applied["outbounds"].append({"tag": zapret2.DIRECT, "protocol": "freedom"})
+        atomic_write_json(config_file, applied)
+        with monkeypatch.context() as patch:
+            patch.setattr(standalone, "_stop_selected", lambda _daemon: False)
+            assert _step(daemon) is State.DEGRADED
+        assert daemon.status()["standalone_path"] == "vpn_restoring"
+        assert not daemon._standalone_exiting
+        config_file.write_bytes(vpn)
+
+    assert daemon.speed_wait == reason and daemon.status()["speed_wait"] == reason
+    assert daemon.measured == [] and daemon._speeds() == before
+    if single:
+        assert daemon.speed_one_pending() == [first]
+    else:
+        assert daemon.speed_pending
+
+    assert _step(daemon) is State.HEALTHY
+    assert first in daemon.measured
+    assert not daemon.speed_wait and "speed_wait" not in daemon.status()
+    _settle(daemon)
+    assert not daemon.speed_one_pending() and not daemon.speed_pending
 
 
 def test_main_survives_a_daemon_restart(paths):

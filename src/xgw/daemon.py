@@ -939,6 +939,7 @@ class Daemon:
         self._desync_retired = False
         self._desync_reload_pending = False
         self._standalone_retry_at = 0.0
+        self._standalone_applied = False
         self._standalone_exiting = False
         self._zapret2 = zapret2.Controller(self.store, zapret2.Runtime(slot=self._desync_slot))
         self._nfqws2 = nfqws2.Controller(nfqws2.Runtime(
@@ -1566,6 +1567,7 @@ class Daemon:
         на шаг показывал бы, что всё в порядке, а следующее событие начиналось бы с
         «HEALTHY →», хотя до правки было, например, ALL_DEAD."""
         self.machine.state = previous.machine.state
+        self._standalone_applied = previous._standalone_applied
         self._tick_failed_at = previous._tick_failed_at
         self.state_since = previous.state_since
         self.action = previous.action
@@ -1751,11 +1753,21 @@ class Daemon:
 
     @property
     def speed_wait(self) -> str:
-        if self.machine.state is State.WAN_DOWN and (
-            self._requests.pending("speed") or self.speed_one_pending()
-        ):
-            return "Замер скорости ждёт подключения к интернету."
-        return ""
+        if self._waiting_for_vpn:
+            reason = "Замер скорости ждёт возврата VPN."
+        elif self.machine.state is State.XRAY_DOWN:
+            reason = "Замер скорости ждёт восстановления Xray."
+        elif self.machine.state is State.WAN_DOWN:
+            reason = "Замер скорости ждёт подключения к интернету."
+        else:
+            return ""
+        return reason if self._requests.pending("speed") or self.speed_one_pending() else ""
+
+    @property
+    def _waiting_for_vpn(self) -> bool:
+        """Прямой конфиг ещё действует, пока watchdog восстанавливает VPN."""
+        return (self.cfg.zapret2.mode == "standalone"
+                or self._standalone_applied or self._standalone_exiting)
 
     @property
     def refresh_pending(self) -> bool:
@@ -1765,7 +1777,7 @@ class Daemon:
     def refresh_wait_reason(self) -> str:
         if not self._requests.pending("refresh"):
             return ""
-        if self.cfg.zapret2.mode == "standalone" or self._standalone_exiting:
+        if self._waiting_for_vpn:
             return "Обновление подписок ждёт возврата VPN."
         if self.machine.state is State.WAN_DOWN:
             return "Обновление подписок ждёт подключения к интернету."
@@ -1780,7 +1792,7 @@ class Daemon:
         """Что мешает начать или продолжить ручную проверку."""
         if not self.scan_pending:
             return ""
-        if self.cfg.zapret2.mode == "standalone" or self._standalone_exiting:
+        if self._waiting_for_vpn:
             return "Проверка запасных ждёт возврата VPN."
         if self.machine.state is State.WAN_DOWN:
             return "Проверка запасных ждёт подключения к интернету."
@@ -1830,7 +1842,8 @@ class Daemon:
         self._marks = (now, self.wall())
         self._observe_pool_policy()
         applied = engine.read_json(self.paths.xray_config_file)
-        if self.cfg.zapret2.mode == "standalone" or zapret2.standalone(applied):
+        self._standalone_applied = zapret2.standalone(applied)
+        if self.cfg.zapret2.mode == "standalone" or self._standalone_applied:
             from .watch import standalone
 
             return standalone.tick(self, applied, now)
