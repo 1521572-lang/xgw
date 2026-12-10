@@ -917,10 +917,11 @@ def test_device_requests_are_checked(rig, user):
     assert not rig.store_path.exists()
 
 
-def test_device_set_in_config_toml_is_not_changed_by_the_panel(rig, user):
+@pytest.mark.parametrize("address_rule", ["192.168.50.7", "192.168.50.0/28"])
+def test_device_set_in_config_toml_is_not_changed_by_the_panel(rig, user, address_rule):
     rig.config_path.write_text(
         CONFIG.replace(
-            'lan_if = "lan0"', f'lan_if = "lan0"\nbypass_hosts = ["{PHONE}", "192.168.50.7"]'
+            'lan_if = "lan0"', f'lan_if = "lan0"\nbypass_hosts = ["{PHONE}", "{address_rule}"]'
         ),
         encoding="utf-8",
     )
@@ -934,13 +935,47 @@ def test_device_set_in_config_toml_is_not_changed_by_the_panel(rig, user):
     # MAC без статической аренды адреса не даёт, пока устройство не закреплено: через VPN.
     assert (phone["bypass"], phone["managed"]) == (False, False)
 
-    result = user.act("device", {"mac": PHONE, "bypass": False})
-    assert not result["ok"] and "network.bypass_hosts" in result["text"]
     for mac in (PHONE, other):
+        result = user.act("device", {"mac": mac, "bypass": False})
+        assert not result["ok"] and "network.bypass_hosts" in result["text"]
         result = user.act("device", {"mac": mac, "bypass": True})
         assert result["ok"] and result["text"].endswith("config.toml")
-    assert user.act("device", {"mac": other, "bypass": False})["text"] == "Ничего не изменилось"
+    result = user.act("device/route", {"mac": other, "server": "bbbb2222"})
+    assert not result["ok"] and "идёт мимо VPN" in result["text"]
     assert not rig.store_path.exists() and rig.system_calls == []
+
+
+@pytest.mark.parametrize("bypass", [False, True])
+def test_device_bypass_change_reads_saved_state(rig, user, monkeypatch, bypass):
+    rig.lease()
+    applied = []
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(list(cfg.managed.devices))
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    if bypass:
+        assert user.act("device", {"mac": PHONE, "bypass": True})["ok"]
+        applied.clear()
+    assert managed.set_device(rig.store_path, PHONE, "192.168.50.101", "phone", bypass=not bypass)
+    assert (PHONE in rig.panel.cfg.managed.devices) is bypass
+    rig.daemon.poke.clear()
+
+    result = user.act("device", {"mac": PHONE, "bypass": bypass})
+    assert result["ok"] and rig.daemon.poke.is_set()
+    assert applied == [[PHONE] if bypass else []]
+    assert user.state()["devices"][0]["bypass"] is bypass
+
+    rig.daemon.poke.clear()
+    rig.panel.stop()
+    cfg, _warnings = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    rig.panel.start()
+    user.port = rig.panel.port
+    result = user.act("device", {"mac": PHONE, "bypass": bypass})
+    assert result == {"ok": True, "text": "Ничего не изменилось", "notes": []}
+    assert len(applied) == 1 and not rig.daemon.poke.is_set()
 
 
 # --- кнопка включения ----------------------------------------------------------------

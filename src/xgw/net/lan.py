@@ -10,6 +10,7 @@ import fnmatch
 import ipaddress
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -250,18 +251,21 @@ def parse_leases(cfg: Config) -> tuple[list[Lease], list[str]]:
     return leases, warnings
 
 
-def bypass_addresses(cfg: Config) -> tuple[list[str], list[str]]:
+def bypass_addresses(cfg: Config, *, include_managed: bool = True) -> tuple[list[str], list[str]]:
     """Адреса устройств, которые ходят мимо VPN. MAC переводится в IP через
     статические аренды: шлюз видит устройство по адресу, а адрес без аренды
     может достаться другому."""
     leases, _ = parse_leases(cfg)
     by_mac = {lease.mac: lease.ip for lease in leases}
+    managed = set() if include_managed else set(cfg.managed.devices)
     networks: list[ipaddress.IPv4Network] = []
     warnings: list[str] = []
     for entry in cfg.network.bypass_hosts:
         text = entry.strip()
         mac = normalize_mac(text)
         if mac is not None:
+            if mac in managed:
+                continue
             if mac in by_mac:
                 networks.append(ipaddress.IPv4Network(by_mac[mac]))
             else:
@@ -276,6 +280,15 @@ def bypass_addresses(cfg: Config) -> tuple[list[str], list[str]]:
             warnings.append(f"network.bypass_hosts: «{entry}» — не IPv4-адрес и не MAC; пропущено")
     collapsed = ipaddress.collapse_addresses(networks)
     return [_plain(network) for network in collapsed], warnings
+
+
+def is_bypassed_address(ip: str, networks: Iterable[ipaddress.IPv4Network]) -> bool:
+    """Входит ли адрес устройства в список адресов и сетей обхода."""
+    try:
+        address = ipaddress.IPv4Address(ip)
+    except ValueError:
+        return False
+    return any(address in network for network in networks)
 
 
 def _plain(network: ipaddress.IPv4Network) -> str:

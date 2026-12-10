@@ -965,13 +965,14 @@ class Panel:
         иначе устройство задано в config.toml, и панель его не меняет."""
         if not info["lan_if"]:
             return []
-        bypass = set(info["bypass"])
+        bypass = [ipaddress.IPv4Network(network) for network in info["bypass"]]
         mine = set(cfg.managed.devices)
         routes = cfg.managed.routes  # свой сервер устройства (Ф4): адрес → отпечаток
         kernel = set(cfg.managed.kernel_devices)  # российские адреса мимо Xray (Ф6)
         down = engine.devices_down(self.paths)  # свой сервер не отвечает — идёт основной
         devices = [
-            {**device, "bypass": device.get("ip") in bypass, "managed": device["mac"] in mine,
+            {**device, "bypass": lan.is_bypassed_address(device["ip"], bypass),
+             "managed": device["mac"] in mine,
              "route": routes.get(str(device.get("ip")), ""), "kernel": device.get("ip") in kernel,
              "route_down": device.get("ip") in down}
             for device in dnsmasq.read_leases(self.paths)
@@ -983,7 +984,8 @@ class Panel:
                     lease.mac not in online):
                 devices.append({
                     "mac": lease.mac, "ip": lease.ip, "name": lease.name, "expires": 0,
-                    "bypass": lease.ip in bypass, "managed": lease.mac in mine, "offline": True,
+                    "bypass": lan.is_bypassed_address(lease.ip, bypass),
+                    "managed": lease.mac in mine, "offline": True,
                     "route": routes.get(lease.ip, ""), "kernel": lease.ip in kernel,
                 })
         return devices
@@ -1556,34 +1558,47 @@ class Panel:
         problem = self.root_problem()
         if problem:
             return actions.Outcome(1, problem)
-        cfg = self.cfg
+        try:
+            cfg, _warnings = config.load(self.config_path)
+        except config.ConfigError as exc:
+            return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+        self.cfg = cfg
         gateway = lan.gateway(cfg)
         if not lan.lan_interface(cfg) or gateway is None:
             return actions.Outcome(2, "сеть для устройств не настроена (network.lan_if)")
         mine = mac in cfg.managed.devices
+        if bypass and mine:
+            return actions.Outcome(0, "Ничего не изменилось", changed=False)
+
+        found = {device["mac"]: device for device in dnsmasq.read_leases(self.paths)}.get(mac)
+        lease = next((lease for lease in lan.parse_leases(cfg)[0] if lease.mac == mac), None)
         listed = [host.strip().lower().replace("-", ":") for host in cfg.network.bypass_hosts]
+        fixed_addresses, _warnings = lan.bypass_addresses(cfg, include_managed=False)
+        fixed_networks = [ipaddress.IPv4Network(network) for network in fixed_addresses]
+        fixed = (not mine and mac in listed) or any(
+            lan.is_bypassed_address(ip, fixed_networks)
+            for ip in ((found or {}).get("ip", ""), lease.ip if lease else "")
+        )
         if not bypass:
+            if fixed:
+                return actions.Outcome(
+                    2, "Это устройство мимо VPN по config.toml: уберите его из "
+                       "network.bypass_hosts там",
+                )
             if not mine:
-                if mac in listed:
-                    return actions.Outcome(
-                        2, "Это устройство мимо VPN по config.toml: уберите его из "
-                           "network.bypass_hosts там",
-                    )
-                return actions.Outcome(0, "Ничего не изменилось")
-            leases = {lease.mac: lease for lease in lan.parse_leases(cfg)[0]}
-            label = (leases[mac].name if mac in leases else "") or mac
+                return actions.Outcome(0, "Ничего не изменилось", changed=False)
+            label = (lease.name if lease else "") or mac
             return self._apply_devices(
                 store_path,
                 lambda: managed.set_device(store_path, mac, "", "", bypass=False),
                 f"Устройство «{label}» снова идёт через VPN", (),
             )
-        if mine:
-            return actions.Outcome(0, "Ничего не изменилось")
-        found = {device["mac"]: device for device in dnsmasq.read_leases(self.paths)}.get(mac)
         if found is None:
             return actions.Outcome(2, "такого устройства в сети нет — обновите страницу")
-        if mac in listed or found["ip"] in lan.bypass_addresses(cfg)[0]:
-            return actions.Outcome(0, "Это устройство уже мимо VPN: так задано в config.toml")
+        if fixed:
+            return actions.Outcome(
+                0, "Это устройство уже мимо VPN: так задано в config.toml", changed=False,
+            )
         try:
             address = ipaddress.IPv4Address(found["ip"])
         except ValueError:
@@ -1626,7 +1641,8 @@ class Panel:
             )
         ip = (found or {}).get("ip") or (lease.ip if lease else "")
         listed = [host.strip().lower().replace("-", ":") for host in cfg.network.bypass_hosts]
-        if mac in listed or ip in lan.bypass_addresses(cfg)[0]:
+        bypass = (ipaddress.IPv4Network(network) for network in lan.bypass_addresses(cfg)[0])
+        if mac in listed or lan.is_bypassed_address(ip, bypass):
             return actions.Outcome(
                 2, "Устройство идёт мимо VPN — свой сервер ему не нужен. Сначала верните его в VPN",
             )
@@ -1764,7 +1780,7 @@ class Panel:
         """Правка panel.json, которую сеть применяет сразу (правила nftables, DHCP); не
         приняла — revert возвращает прежнее, и сеть применяет его."""
         if not change():
-            return actions.Outcome(0, "Ничего не изменилось")
+            return actions.Outcome(0, "Ничего не изменилось", changed=False)
         problems: list[str] = []
         try:
             new_cfg, _warnings = config.load(self.config_path)

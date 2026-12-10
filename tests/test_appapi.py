@@ -484,6 +484,26 @@ def test_phone_sticky_repeat_leaves_no_event_and_does_not_wake(api):
         assert store.recent_events() == before
 
 
+def test_phone_device_bypass_repeat_leaves_no_event_and_does_not_wake(api, monkeypatch):
+    phone = _pair(api)
+    api.lease()
+    monkeypatch.setattr(actions, "apply_network", lambda *_args, **_kwargs: ([], []))
+    payload = {"name": "device", "mac": "aa:bb:cc:00:11:22", "bypass": True}
+    api.daemon.poke.clear()
+    status, result = phone.signed("POST", "/api/act", payload)
+    assert status == 200 and result["ok"] and api.daemon.poke.is_set()
+    assert api.saved()["devices"][0]["mac"] == payload["mac"]
+
+    api.daemon.poke.clear()
+    with actions.open_store(api.paths) as store:
+        before = store.recent_events()
+    status, result = phone.signed("POST", "/api/act", payload)
+    assert status == 200 and result == {"ok": True, "text": "Ничего не изменилось", "notes": []}
+    assert not api.daemon.poke.is_set()
+    with actions.open_store(api.paths) as store:
+        assert store.recent_events() == before
+
+
 def test_big_state_goes_gzipped_when_the_phone_asks(api):
     phone = _pair(api)
     status, plain = phone.signed("GET", "/api/state")
