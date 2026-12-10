@@ -1,6 +1,8 @@
-# Следующий шаг · подготовка установки Proton
+# Следующий шаг · повторная подготовка установки Proton
 
-Подготовить установку Proton на `d7a6c071`. Проверить замену файлов и откат в VM, сверить фактическую рабочую ревизию, настройки, службы и SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/ec83119563156bcf7e8ea2636cb3942b8c69e8a1/docs/handoff/PROTON-UI-INSTALL-PREFLIGHT-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+Проверить Proton на `165b8091`. Сверить переносы описания пула, повторить полный набор установки и проверить резервную копию фактически установленного пакета. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4236bd1ddbfd36be7d41e7b2c87746b435f0c3ed/docs/handoff/PROTON-UI-INSTALL-PREFLIGHT-R2-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+
+На `d7a6c071` установка и откат в префиксе VM прошли, архив совпал с R3. Рабочий пакет дал `DRIFT`, полный набор тестов установки завершился по таймауту. На 280 px подтвердилось перекрытие описания, в том числе у родителя. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2561a80aae0421858d83a92409ef59aab5ec54db/docs/reports/2026-12-10T2206Z_proton-ui-install-preflight.md)
 
 Визуальная приёмка Proton в VM прошла на `d7a6c071`. Прошли 346 уникальных проверок без пропусков. Подтверждены подписи при 200 и 280 px, Qt-навигация и обе темы Firefox. Перекрытие строк описания при 280 px перепроверяется перед выпуском. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0b823790d47088a55dd0ae722c4f61b2bba7c374/docs/reports/2026-12-10T2155Z_proton-ui-rollout-r3.md)
 
