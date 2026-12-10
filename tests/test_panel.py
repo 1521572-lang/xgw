@@ -865,6 +865,63 @@ def test_russian_addresses_of_one_device_go_past_xray(rig, user):
     assert user.state()["kernel_direct"]["reason"]
 
 
+@pytest.mark.parametrize(("saved", "reason"), [
+    (CONFIG.replace('lan_if = "lan0"', 'lan_if = "lan0"\nbypass_hosts = ["192.168.50.96/28"]'),
+     managed.DEVICE_BYPASSES_VPN),
+    (CONFIG + '[routing]\nproxy_domains = ["domain:example.org"]\n', "routing.proxy_domains"),
+])
+def test_device_kernel_direct_checks_saved_policy(rig, user, monkeypatch, saved, reason):
+    rig.lease()
+    rig.config_path.write_text(saved, encoding="utf-8")
+    applied = []
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(list(cfg.managed.kernel_devices))
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    request = {"mac": PHONE, "on": True}
+    result = user.act("device/direct", request)
+    assert not result["ok"] and reason in result["text"]
+    assert not rig.store_path.exists() and not applied and not rig.daemon.poke.is_set()
+
+    rig.config_path.write_text(CONFIG, encoding="utf-8")
+    assert user.act("device/direct", request)["ok"] and rig.daemon.poke.is_set()
+    assert applied == [["192.168.50.101"]]
+
+
+def test_device_kernel_direct_refuses_concurrent_full_bypass(rig, user, monkeypatch):
+    rig.lease()
+    set_kernel_device = managed.set_kernel_device
+    written = []
+    applied = []
+
+    def concurrent_write(path, mac, ip, name, *, on):
+        assert managed.set_device(path, mac, ip, name, bypass=True)
+        written.append(path.read_bytes())
+        return set_kernel_device(path, mac, ip, name, on=on)
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(list(cfg.managed.kernel_devices))
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    request = {"mac": PHONE, "on": True}
+    with monkeypatch.context() as change:
+        change.setattr(managed, "set_kernel_device", concurrent_write)
+        result = user.act("device/direct", request)
+
+    assert not result["ok"] and result["text"] == managed.DEVICE_BYPASSES_VPN
+    assert written == [rig.store_path.read_bytes()]
+    assert not applied and not rig.daemon.poke.is_set()
+    with actions.open_store(rig.paths) as store:
+        assert not store.recent_events()
+
+    assert managed.set_device(rig.store_path, PHONE, "", bypass=False)
+    assert user.act("device/direct", request)["ok"] and rig.daemon.poke.is_set()
+    assert applied == [["192.168.50.101"]]
+
+
 def test_bypassed_device_stays_in_the_list_when_it_is_offline(rig, user):
     rig.lease()
     user.act("device", {"mac": PHONE, "bypass": True})

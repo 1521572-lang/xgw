@@ -371,6 +371,23 @@ def test_device_route_can_return_to_auto_after_server_is_excluded(conf, mode):
     assert config.load(conf)[0].managed.routes == {}
 
 
+def test_device_kernel_direct_can_be_removed_during_full_bypass(conf):
+    path = managed.path_for(conf)
+    mac, ip = "aa:bb:cc:00:11:22", "192.168.50.120"
+    assert managed.set_kernel_device(path, mac, ip, "tv", on=True)
+    assert managed.set_device(path, mac, ip, "tv", bypass=True)
+    before = path.read_bytes()
+
+    with pytest.raises(ManagedError, match="и так идёт мимо VPN"):
+        managed.set_kernel_device(path, mac, ip, "tv", on=True)
+    assert path.read_bytes() == before
+
+    assert managed.set_kernel_device(path, mac, "", on=False)
+    data, error = managed.load(path)
+    assert not error and data["kernel_devices"] == []
+    assert data["devices"] == [{"mac": mac, "ip": ip, "name": "tv"}]
+
+
 def test_russian_addresses_past_xray_are_chosen_per_device(conf):
     """Ф6 по устройству (пожелание заказчика): аренда и managed.kernel_devices, вместе со своим
     сервером тоже; адрес другого устройства не занять. Прежний общий переключатель, включённый

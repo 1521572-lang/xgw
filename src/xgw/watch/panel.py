@@ -1693,12 +1693,13 @@ class Panel:
             notes,
         )
 
-    def _kernel_refusal(self) -> str:
+    @staticmethod
+    def _kernel_refusal(cfg: Config) -> str:
         """Почему разгрузку Ф6 не включить (для отказа панели); пусто — можно."""
-        if self.cfg.routing.proxy_domains:
+        if cfg.routing.proxy_domains:
             return ("В routing.proxy_domains есть домены: с российским адресом они ушли бы мимо "
                     "VPN. Уберите их из config.toml или оставьте разгрузку выключенной")
-        blocker = nft.kernel_direct_blocker(self.cfg)
+        blocker = nft.kernel_direct_blocker(cfg)
         return f"Разгрузка не действует: {blocker}" if blocker else ""
 
     def _set_kernel_device(self, body: dict, store_path: Path) -> actions.Outcome:
@@ -1711,7 +1712,11 @@ class Panel:
         problem = self.root_problem()
         if problem:
             return actions.Outcome(1, problem)
-        cfg = self.cfg
+        try:
+            cfg, _warnings = config.load(self.config_path)
+        except config.ConfigError as exc:
+            return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+        self.cfg = cfg
         gateway = lan.gateway(cfg)
         if not lan.lan_interface(cfg) or gateway is None:
             return actions.Outcome(2, "сеть для устройств не настроена (network.lan_if)")
@@ -1723,13 +1728,14 @@ class Panel:
                 store_path, lambda: managed.set_kernel_device(store_path, mac, "", on=False),
                 f"У устройства «{label}» российские адреса снова идут через Xray", (),
             )
-        refusal = self._kernel_refusal()
+        refusal = self._kernel_refusal(cfg)
         if refusal:
             return actions.Outcome(2, refusal)
         ip = (found or {}).get("ip") or (lease.ip if lease else "")
         listed = [host.strip().lower().replace("-", ":") for host in cfg.network.bypass_hosts]
-        if mac in listed or ip in lan.bypass_addresses(cfg)[0]:
-            return actions.Outcome(2, "Устройство и так идёт мимо VPN — разгрузка ему не нужна")
+        bypass = (ipaddress.IPv4Network(network) for network in lan.bypass_addresses(cfg)[0])
+        if mac in listed or lan.is_bypassed_address(ip, bypass):
+            return actions.Outcome(2, managed.DEVICE_BYPASSES_VPN)
         try:
             address = ipaddress.IPv4Address(ip)
         except ValueError:
@@ -1756,7 +1762,7 @@ class Panel:
         problem = self.root_problem()
         if problem:
             return actions.Outcome(1, problem)
-        refusal = self._kernel_refusal() if on else ""
+        refusal = self._kernel_refusal(self.cfg) if on else ""
         if refusal:
             return actions.Outcome(2, refusal)
         previous = managed.load(store_path)[0]["kernel_direct"]

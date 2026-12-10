@@ -38,6 +38,7 @@ MAX_NAME = 40
 DEFAULT_REFRESH = 60
 SERVER_MODES = ("enabled", "disabled", "removed")
 SERVER_NOT_ENABLED = "этого сервера нет среди включённых — обновите страницу"
+DEVICE_BYPASSES_VPN = "Устройство и так идёт мимо VPN — разгрузка ему не нужна"
 # Ядро, закреплённое за сервером вручную (`xgw core`, переключатель в панели); «auto» не хранится.
 CORE_PINS = ("xray", "sing-box")
 _FINGERPRINT_RE = re.compile(r"[0-9a-f]{8}")
@@ -496,6 +497,8 @@ def set_kernel_device(path: Path, mac: str, ip: str, name: str = "", *, on: bool
     def change(data: dict) -> bool:
         kernel = [item for item in data["kernel_devices"] if item["mac"] != mac_ok]
         if on:
+            if any(item["mac"] == mac_ok for item in data["devices"]):
+                raise ManagedError(DEVICE_BYPASSES_VPN)
             try:
                 address = str(ipaddress.IPv4Address(ip))
             except ValueError as exc:
