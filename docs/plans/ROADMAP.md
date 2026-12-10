@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 10 декабря.** Проверить запуск общего замера до первых проб Xray на `2a77816d`. Сверить сохранение заявки при пустом снимке, замер после положительных проб и завершение по сроку. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/342a82da0add9ebc392ba1181510e85d111c4dbb/docs/handoff/P2-SPEED-OBSERVATORY-START-THINKCENTRE-2026-12-10.md)
+**Следующий шаг на 10 декабря.** Проверить замеры после применения конфигурации Xray на `e5029ad9`. Сверить сохранение заявок и прогресса в такте применения и замер после свежего снимка. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/97f3ccc358c299d12c65155fa9ccd20454744ff6/docs/handoff/P2-SPEED-CONFIG-GENERATION-THINKCENTRE-2026-12-10.md)
+
+Запуск общего замера до первых проб Xray принят на `2a77816d`. Прошли 217 уникальных проверок без пропусков. Подтверждены ожидание при пустом снимке, замер готовых запасных и завершение по сроку. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/dc15f7ed781b348314ee4b3e85cda7fc3533b5e4/docs/reports/2026-12-10T1324Z_p2-speed-observatory-start.md)
 
 Ожидание результатов проб Xray при общем замере принято на `da6e8179`. Прошли 214 уникальных проверок без пропусков. Подтверждены сохранение цели, один замер после положительной пробы и завершение ожидания по отказу или сроку. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/46c8aead654d6e1d8aa8a6dbe5484cf2780a5ae1/docs/reports/2026-12-10T1207Z_p2-speed-observatory-wait.md)
 
