@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 10 декабря.** Проверить приём замера скорости одного сервера на `5b36aea7`. Сверить отказ при Standalone или нечитаемых настройках и успешный повтор после возврата VPN. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c7c753a7490d15cdc022350b87175d8df4ed7ef8/docs/handoff/P2-SPEED-ONE-SAVED-MODE-THINKCENTRE-2026-12-10.md)
+**Следующий шаг на 10 декабря.** Проверить повторные запросы замера одного сервера на `c7589c1f`. Сверить один замер до записи результата, сохранение заявки другого сервера и успешный новый запрос после завершения. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/d13f972b939afa735c74ce46f08c76b8c6e2e541/docs/handoff/P2-SPEED-ONE-REPEAT-THINKCENTRE-2026-12-10.md)
+
+Приём замера скорости одного сервера принят на `5b36aea7`. Прошло 189 проверок, один сценарий с настоящим Xray пропущен по условиям VM. Подтверждены отказ при Standalone или нечитаемых настройках и повтор после возврата VPN. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/998678d2df69ed94f61b2d64b10bbfbe2ee70953/docs/reports/2026-12-10T0845Z_p2-speed-one-saved-mode.md)
 
 Причина ожидания WAN при замерах скорости принята на `3c486e68`. Все 203 проверки прошли без пропусков. Подтверждены показ в Web, Qt, API и CLI для общего и отдельного замера, очистка после восстановления и прежний формат занятости. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/3be6c3a4588a556b136edca832aee91e286ad76f/docs/reports/2026-12-10T0824Z_p2-speed-wan-status.md)
 
