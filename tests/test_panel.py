@@ -1089,6 +1089,70 @@ def test_device_network_recovery_reports_failed_settings_rollback(rig, user, mon
     assert not rig.daemon.poke.is_set()
 
 
+def test_gateway_direct_checks_saved_proxy_domains(rig, user, monkeypatch):
+    rig.config_path.write_text(
+        CONFIG + '[routing]\nproxy_domains = ["domain:example.org"]\n', encoding="utf-8",
+    )
+    applied = []
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(cfg.routing.kernel_direct)
+        return [], []
+
+    monkeypatch.setattr(actions, "apply_network", apply)
+    result = user.act("direct", {"on": True})
+    assert not result["ok"] and "routing.proxy_domains" in result["text"]
+    assert not rig.store_path.exists() and not applied and not rig.daemon.poke.is_set()
+
+    rig.config_path.write_text(CONFIG, encoding="utf-8")
+    assert user.act("direct", {"on": True})["ok"] and rig.daemon.poke.is_set()
+    assert rig.saved()["kernel_direct"] is True and applied == [True]
+
+    rig.daemon.poke.clear()
+    rig.panel.stop()
+    cfg, _warnings = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    rig.panel.start()
+    user.port = rig.panel.port
+    result = user.act("direct", {"on": True})
+    assert result == {"ok": True, "text": "Ничего не изменилось", "notes": []}
+    assert applied == [True] and not rig.daemon.poke.is_set()
+
+
+@pytest.mark.parametrize("concurrent", ["none", "before", "during"])
+def test_gateway_direct_rolls_back_only_its_own_write(rig, user, monkeypatch, concurrent):
+    applied = []
+    set_direct = managed.set_kernel_direct
+
+    def write_after_external_edit(path, value, *, record_previous=None):
+        assert set_direct(path, False)
+        return set_direct(path, value, record_previous=record_previous)
+
+    def apply(cfg, *_args, **_kwargs):
+        applied.append(cfg.routing.kernel_direct)
+        if len(applied) == 1:
+            if concurrent == "during":
+                assert set_direct(rig.store_path, False)
+            return [], ["тестовый отказ сети"]
+        return [], []
+
+    if concurrent == "before":
+        monkeypatch.setattr(managed, "set_kernel_direct", write_after_external_edit)
+    monkeypatch.setattr(actions, "apply_network", apply)
+    result = user.act("direct", {"on": True})
+
+    expected = (
+        "сохранены настройки из параллельной правки" if concurrent == "during"
+        else "прежние настройки возвращены"
+    )
+    assert not result["ok"] and expected in result["text"]
+    assert rig.saved()["kernel_direct"] is (None if concurrent == "none" else False)
+    assert applied == [True, False] and not rig.daemon.poke.is_set()
+    assert user.state()["kernel_direct"]["on"] is False
+    with actions.open_store(rig.paths) as store:
+        assert not store.recent_events()
+
+
 def test_device_requests_are_checked(rig, user):
     rig.lease()
     for body in ({}, {"mac": PHONE}, {"mac": "не mac", "bypass": True},

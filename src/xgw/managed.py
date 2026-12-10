@@ -759,19 +759,44 @@ def set_sticky(path: Path, value: bool) -> bool:
     return _update(path, change)
 
 
-def set_kernel_direct(path: Path, value: bool | None) -> bool:
+def set_kernel_direct(
+    path: Path, value: bool | None, *, record_previous: Callable[[bool | None], None] | None = None,
+) -> bool:
     """Российские адреса самой машины и контейнеров мимо Xray (routing.kernel_direct)
     включены, выключены или (None) — как в config.toml; True — что-то изменилось."""
     if value is not None and not isinstance(value, bool):
         raise ManagedError("ожидается true или false")
 
     def change(data: dict) -> bool:
-        if data["kernel_direct"] is value:
+        previous = data["kernel_direct"]
+        if previous is value:
             return False
+        if record_previous is not None:
+            record_previous(previous)
         data["kernel_direct"] = value
         return True
 
     return _update(path, change)
+
+
+def rollback_kernel_direct(path: Path, previous: bool | None, written: bool) -> bool:
+    """Вернуть режим шлюза, если переключатель с тех пор не изменился."""
+    restored = False
+
+    def revert(data: dict) -> bool:
+        nonlocal restored
+        current = data["kernel_direct"]
+        if current is previous:
+            restored = True
+            return False
+        if current is not written:
+            return False
+        data["kernel_direct"] = previous
+        restored = True
+        return True
+
+    _update(path, revert)
+    return restored
 
 
 def set_tailscale_serve(path: Path, name: str) -> bool:

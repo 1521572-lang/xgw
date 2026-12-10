@@ -1774,10 +1774,14 @@ class Panel:
         problem = self.root_problem()
         if problem:
             return actions.Outcome(1, problem)
-        refusal = self._kernel_refusal(self.cfg) if on else ""
+        try:
+            cfg, _warnings = config.load(self.config_path)
+        except config.ConfigError as exc:
+            return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
+        self.cfg = cfg
+        refusal = self._kernel_refusal(cfg) if on else ""
         if refusal:
             return actions.Outcome(2, refusal)
-        previous = managed.load(store_path)[0]["kernel_direct"]
         if on:
             done = "Российские адреса этого компьютера и контейнеров идут напрямую, мимо Xray"
             notes: tuple[str, ...] = (
@@ -1787,11 +1791,11 @@ class Panel:
             done = "Российские адреса этого компьютера и контейнеров снова идут через Xray"
             notes = ()
 
-        def revert() -> None:
-            managed.set_kernel_direct(store_path, previous)
-
+        previous: list[bool | None] = []
         return self._apply_network(
-            lambda: managed.set_kernel_direct(store_path, on), revert, done, notes,
+            lambda: managed.set_kernel_direct(store_path, on, record_previous=previous.append),
+            lambda: managed.rollback_kernel_direct(store_path, previous[0], on),
+            done, notes,
         )
 
     def _apply_saved_network(self) -> tuple[Config | None, list[str]]:
@@ -1809,7 +1813,7 @@ class Panel:
         return cfg, problems
 
     def _apply_network(
-        self, change: Callable[[], bool], revert: Callable[[], bool | None], done: str,
+        self, change: Callable[[], bool], revert: Callable[[], bool], done: str,
         notes: tuple[str, ...],
     ) -> actions.Outcome:
         """Применить правку к nftables и DHCP; при сбое откатить её и перечитать настройки."""
