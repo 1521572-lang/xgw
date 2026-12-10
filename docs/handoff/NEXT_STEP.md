@@ -1,6 +1,8 @@
-# Следующий шаг · P2 · закрепление выхода FreePool
+# Следующий шаг · интерфейс Proton
 
-Проверить закрепление выхода FreePool на `d93ca804`. Сверить допуск по сохранённому региону, отказ после смены региона и возврат к автовыбору. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/66b31e5d80e478bf43c9f02233aa2482a70b1615/docs/handoff/P2-POOL-PIN-ADMISSION-THINKCENTRE-2026-12-10.md) · [План](../plans/ROADMAP.md)
+Проверить интерфейс Proton на `5861a2db` в VM Ubuntu 24.04. Выполнить проверку Qt и веб-панели, собрать архив и пройти визуальный чек-лист. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/72822e9c0cda8d95c8241e9e0989dba0f686a97e/docs/handoff/PROTON-UI-ROLLOUT-THINKCENTRE-2026-12-10.md) · [План](../plans/ROADMAP.md)
+
+Закрепление выхода FreePool принято на `d93ca804`. Прошли 224 уникальные проверки без пропусков. Подтверждены смена региона, отказ для неоднозначного префикса, отсутствие повторной записи и возврат к автовыбору через панель при нечитаемом TOML. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b5a6f2be8e8d3993da18c71961d1ba233942a209/docs/reports/2026-12-10T1937Z_p2-pool-pin-admission.md)
 
 Допуск режима «Весь дом» FreePool принят на `3fa5af1b`. Прошла 221 уникальная проверка без пропусков. Подтверждены проверка сохранённых региона и режима, отказ при нечитаемых настройках и успешный повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f9cb7c58aa7efa6acebe3c39470666a3db3e04c3/docs/reports/2026-12-10T1916Z_p2-pool-house-admission.md)
 

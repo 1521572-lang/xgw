@@ -6,7 +6,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить закрепление выхода FreePool на `d93ca804`. Сверить допуск по сохранённому региону, отказ после смены региона и возврат к автовыбору. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/66b31e5d80e478bf43c9f02233aa2482a70b1615/docs/handoff/P2-POOL-PIN-ADMISSION-THINKCENTRE-2026-12-10.md)
+Проверить интерфейс Proton на `5861a2db` в VM Ubuntu 24.04. Выполнить проверку Qt и веб-панели, собрать архив и пройти визуальный чек-лист. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/72822e9c0cda8d95c8241e9e0989dba0f686a97e/docs/handoff/PROTON-UI-ROLLOUT-THINKCENTRE-2026-12-10.md)
+
+Закрепление выхода FreePool принято на `d93ca804`. Прошли 224 уникальные проверки без пропусков. Подтверждены смена региона, отказ для неоднозначного префикса, отсутствие повторной записи и возврат к автовыбору через панель при нечитаемом TOML. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b5a6f2be8e8d3993da18c71961d1ba233942a209/docs/reports/2026-12-10T1937Z_p2-pool-pin-admission.md)
 
 Допуск режима «Весь дом» FreePool принят на `3fa5af1b`. Прошла 221 уникальная проверка без пропусков. Подтверждены проверка сохранённых региона и режима, отказ при нечитаемых настройках и успешный повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f9cb7c58aa7efa6acebe3c39470666a3db3e04c3/docs/reports/2026-12-10T1916Z_p2-pool-house-admission.md)
 
@@ -288,6 +290,8 @@ R-20 · адрес чтения передан на приёмку. Кандид
 | Watchdog. Независимость проверок перехвата от системного NetworkManager | [тестовая граница](../../tests/conftest.py) · [контракт совместной работы](../../tests/test_daemon.py) | [Отчёт изоляции watchdog](https://github.com/1521572-lang/xgw/blob/1b7bdc6d3df8b159c6d57118c07ecefd39a50407/docs/reports/2026-11-27T084905Z_watchdog-conncheck-isolation.md) | **Подтверждено на ThinkCentre** | Семь симптомов воспроизвелись на контроле. Кандидат прошёл семь целевых, восемь conncheck и 206 тестов полной матрицы. |
 
 ## Пользовательские интерфейсы, поставка и прежние планы
+
+**Обновление интерфейса Proton.** UI-коммит `bf7e71a7` перенесён на принятую рабочую линию в `5861a2db`. Изолированная приёмка Qt, Web и архива ожидает отчёта. Рабочая установка и откат учитываются отдельными этапами. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/72822e9c0cda8d95c8241e9e0989dba0f686a97e/docs/handoff/PROTON-UI-ROLLOUT-THINKCENTRE-2026-12-10.md)
 
 На `9205314` в WSL Ubuntu 26.04 с PyQt6 6.12 прошли 230 профильных тестов и `compileall`. Нативная сборка с закрытым временным каталогом дала 709 файлов, включая 430 файлов GUI. Flash проверила установку и обновление в тестовых префиксах Ubuntu 24.04. На `c9a8534` обе рамки закрылись через Alt+F4 за одну секунду в KDE/X11, переключение через трей сохранило сессию. [Первый отчёт](https://github.com/1521572-lang/xgw/blob/2cd896e242170b7743be5daf077d2ffa375a1bfb/docs/reports/2026-11-26T050041Z_proton-ui-manifest.md) · [Повторная приёмка](https://github.com/1521572-lang/xgw/blob/2cd896e242170b7743be5daf077d2ffa375a1bfb/docs/reports/2026-11-26T070351Z_proton-ui-followup.md)
 
