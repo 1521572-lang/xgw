@@ -1,6 +1,8 @@
-# Следующий шаг · повторная приёмка Proton
+# Следующий шаг · визуальная приёмка Proton
 
-Повторить приёмку Proton на `0d6a39f0` в Ubuntu 24.04 с графическим сеансом. Проверить исправленную фикстуру, WEB, архив и визуальные сценарии Qt и браузера. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5eccd6ed524d5e01db676e8be0cf8d9e5b747458/docs/handoff/PROTON-UI-ROLLOUT-R2-THINKCENTRE-2026-12-10.md) · [План](../plans/ROADMAP.md)
+Проверить Proton на `d7a6c071` в Ubuntu 24.04. Подтвердить целые подписи на боковой панели, клики по встроенным разделам и визуальные сценарии Firefox. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/8f9b235e77b7082474478eacc148e6a62f7e955a/docs/handoff/PROTON-UI-ROLLOUT-R3-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+
+Повтор Proton на `0d6a39f0` прошёл 345 уникальных автоматических проверок, включая WEB 264/264. Подтверждена отрисовка главного окна в двух темах и с системным заголовком. Браузер и интерактивные сценарии остались открытыми, на снимках обрезаны две подписи. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7033d31621277ef4792fd2d1652193af17f645a2/docs/reports/2026-12-10T2051Z_proton-ui-rollout-r2.md)
 
 Первый прогон Proton на `5861a2db`: 344 из 345 автоматических проверок прошли. ThinkCentre воспроизвёл единственный сбой веб-фикстуры на родителе. Qt и архив прошли, визуальные сценарии остались `NOT_RUN`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1d84bd983a95ea450dba009a9b3ca9480f41846e/docs/reports/2026-12-10T2011Z_proton-ui-rollout.md)
 
