@@ -1,10 +1,11 @@
-"""Оформление Proton с каталогом и семантикой XGW."""
+"""Оформление Proton с каталогом, встроенными разделами и семантикой XGW."""
 from xgw.gui import client as api
 from xgw.gui import model
+from xgw.gui import theme as gui_theme
 
 from .. import theme
 from ..qt import QtCore, QtGui, QtWidgets, Signal
-from ..theme import tokens
+from ..theme.tokens import Metrics
 from ..views.main_window import MainWindow
 from .panels import Card, Details, Settings, WidgetBar
 from .sidebar import Sidebar
@@ -22,7 +23,9 @@ class XgwWindow(MainWindow):
     def __init__(self, bridge, login, session_path, **kwargs):
         self.login, self.session_path = login, session_path
         super().__init__(bridge, title="XGW", **kwargs)
-        self.tools = ToolsWindow(bridge, self, arrow_image=self.combo_arrow(tokens.LIGHT))
+        colors = theme.palette()
+        self.tools = ToolsWindow(bridge, self, arrow_image=self.combo_arrow(colors))
+        self.tools.close_requested.connect(self._close_tools)
         bridge.section_requested.connect(self.open_section)
         login.finished.connect(self.on_login)
 
@@ -36,7 +39,13 @@ class XgwWindow(MainWindow):
             self.shortcuts.append(shortcut)
 
     def _escape(self):
-        if not self.sidebar.hide_details():
+        if self.sidebar.hide_details():
+            return
+        if self.drawer.isVisible():
+            self.close_settings()
+        elif hasattr(self, "tools") and self.tools.isVisible():
+            self._close_tools()
+        else:
             super()._escape()
 
     def apply_theme(self, name):
@@ -45,23 +54,57 @@ class XgwWindow(MainWindow):
         self.bridge.settings.theme = c.name
         self.drawer.sync_theme()
         app = QtWidgets.QApplication.instance()
+        app.setProperty("xgw_colors",
+                        dict(gui_theme.DARK if c.name == "dark" else gui_theme.LIGHT))
         app.setStyleSheet(app.styleSheet() + f"""
             #SidebarPane QListWidget, #SidebarPane QTreeWidget {{
                 background: transparent; color: {c.text.qss}; border: 0;
             }}
-            #SidebarPane QTreeWidget::item {{ padding: 8px 4px; }}
-            #SidebarPane QListWidget::item {{ padding: 4px 8px; border-radius: 4px; }}
-            #SidebarPane QAbstractItemView::item:selected {{
-                background: {c.fill_active.qss}; color: {c.text.qss};
+            #SidebarPane QTreeWidget::item {{ padding: 6px 4px; border-radius: 6px; }}
+            #SidebarPane QListWidget::item {{
+                padding: 6px 10px; border-radius: 6px; margin: 1px 0;
+                border-left: 3px solid transparent;
             }}
+            #SidebarPane QListWidget::item:hover {{ background: {c.fill_hover.qss}; }}
+            #SidebarPane QListWidget::item:selected {{
+                background: {c.fill_selected.qss}; color: {c.text.qss};
+                border-left: 3px solid {c.primary.qss}; font-weight: 600;
+            }}
+            #SidebarPane QTreeWidget::item:selected {{
+                background: {c.fill_selected.qss}; color: {c.text.qss};
+            }}
+            #SidebarPane QPushButton#SidebarPrimary {{
+                background: {c.primary.qss}; color: {c.text_on_primary.qss};
+                border: none; border-radius: 6px; padding: 7px 10px;
+                min-height: 20px; font-weight: 600;
+            }}
+            #SidebarPane QPushButton#SidebarPrimary:hover {{ background: {c.primary_hover.qss}; }}
+            #SidebarPane QPushButton#SidebarPrimary:pressed {{
+                background: {c.primary_active.qss};
+            }}
+            #SidebarPane QPushButton#SidebarPrimary:disabled {{
+                background: {c.fill.qss}; color: {c.text_disabled.qss};
+            }}
+            #SidebarPane QPushButton#SidebarSecondary {{
+                background: {c.fill.qss}; color: {c.text.qss};
+                border: 1px solid {c.border_weak.qss}; border-radius: 6px;
+                padding: 7px 10px; min-height: 20px;
+            }}
+            #SidebarPane QPushButton#SidebarSecondary:hover {{ background: {c.fill_hover.qss}; }}
+            #SidebarPane QPushButton#SidebarSecondary:disabled {{ color: {c.text_disabled.qss}; }}
+            #SidebarPane QPushButton#SidebarLink {{
+                background: transparent; color: {c.link.qss}; border: none;
+                border-radius: 4px; padding: 3px 8px; font-size: 12px; font-weight: 600;
+            }}
+            #SidebarPane QPushButton#SidebarLink:hover {{ background: {c.fill_hover.qss}; }}
             #SidebarPane QPushButton, #SettingsDrawer QPushButton {{
                 background: {c.fill.qss}; color: {c.text.qss};
-                border: 1px solid {c.border_weak.qss}; border-radius: 6px; padding: 5px;
+                border: 1px solid {c.border_weak.qss}; border-radius: 6px; padding: 6px 10px;
             }}
             #SidebarPane QComboBox, #SettingsDrawer QComboBox {{
                 background: {c.pane.qss}; color: {c.text.qss};
                 border: 1px solid {c.border_weak.qss}; border-radius: 6px;
-                padding: 5px 7px;
+                padding: 5px 10px; min-height: 20px;
             }}
             #SidebarPane QComboBox:hover, #SidebarPane QComboBox:on,
             #SettingsDrawer QComboBox:hover, #SettingsDrawer QComboBox:on {{
@@ -71,29 +114,49 @@ class XgwWindow(MainWindow):
                 border-color: {c.border_focus.qss};
             }}
             #SidebarPane QPushButton:hover, QToolButton#XgwTool:hover {{
-                background: {c.fill_active.qss};
+                background: {c.fill_hover.qss};
             }}
             #SidebarPane QPushButton:disabled {{ color: {c.text_hint.qss}; }}
-            QFrame#GatewayDetails, QFrame#GatewayMetric {{ background: transparent; border: none; }}
+            QFrame#GatewayDetails {{ background: transparent; border: none; }}
+            QFrame#GatewayMetric {{
+                background: {c.fill.qss}; border: 1px solid {c.border_weak.qss};
+                border-radius: 8px;
+            }}
+            QFrame#GatewayMetric:hover {{
+                background: {c.fill_hover.qss}; border-color: {c.border_norm.qss};
+            }}
             QLabel#GatewayCaption, QLabel#ZapretNote {{
                 color: {c.text_weak.qss}; font-size: 12px; }}
             QLabel#GatewayStatus {{ color: {c.danger.qss}; font-size: 14px; font-weight: 600; }}
-            QLabel#GatewayStatus[tone="ok"] {{ color: {c.success.qss}; }}
-            QLabel#GatewayStatus[tone="direct"] {{ color: {c.text.qss}; }}
-            QLabel#GatewayStatus[tone="warn"], QLabel#GatewayStatus[tone="busy"] {{
-                color: {c.text.qss}; }}
+            QLabel#GatewayStatus[tone="ok"] {{ color: {c.vpn_green.qss}; }}
+            QLabel#GatewayStatus[tone="direct"] {{ color: {c.link.qss}; }}
+            QLabel#GatewayStatus[tone="warn"] {{ color: {c.warning.qss}; }}
+            QLabel#GatewayStatus[tone="busy"] {{ color: {c.text.qss}; }}
             QLabel#GatewayStatus[tone="bad"] {{ color: {c.danger.qss}; }}
             QLabel#GatewayValue {{ color: {c.text.qss}; font-size: 14px; font-weight: 600; }}
-            QToolButton#XgwTool {{ color: {c.text.qss}; font-size: 12px; }}
+            QToolButton#XgwTool {{
+                color: {c.text.qss}; font-size: 11px; border-radius: 6px; padding: 6px 4px;
+            }}
+            QToolButton#XgwTool[active="true"] {{
+                background: {c.fill_selected.qss};
+                border: 1px solid {c.primary.alpha(0.55).qss};
+            }}
             QLabel#ZapretNote[tone="ok"] {{ color: {c.success.qss}; }}
             QLabel#ZapretNote[tone="bad"] {{ color: {c.danger.qss}; }}
-            #SidebarPane QPushButton:focus {{ border-color: {c.border_focus.qss}; }}
-            #SettingsDrawer QPushButton#SettingsLink {{ text-align: left;
-                background: {c.fill.qss}; border: none; padding: 10px 12px; }}
-            #SettingsDrawer QPushButton#SettingsLink:hover {{ background: {c.fill_hover.qss}; }}
+            #SidebarPane QPushButton:focus {{ border: 2px solid {c.border_focus.qss}; }}
+            #SettingsDrawer QPushButton#SettingsLink {{
+                text-align: left; background: {c.fill.qss}; border: 1px solid transparent;
+                border-radius: 6px; padding: 4px;
+            }}
+            #SettingsDrawer QPushButton#SettingsLink:hover {{
+                background: {c.fill_hover.qss}; border-color: {c.border_weak.qss};
+            }}
             #SettingsDrawer QPushButton#SettingsLink:focus {{
-                border: 1px solid {c.border_focus.qss}; }}
+                border: 2px solid {c.border_focus.qss};
+            }}
         """)
+        if hasattr(self, "tools"):
+            self.tools.apply_theme(c.name, self.combo_arrow(c))
 
     def _refocus(self):
         code = self.bridge.map_country()
@@ -102,12 +165,33 @@ class XgwWindow(MainWindow):
         if code != self.map.focus_code:
             self.map.set_focus(code)
 
+    def _tools_rect(self):
+        return QtCore.QRect(0, Metrics.TITLE_BAR, self.width(),
+                            max(1, self.height() - Metrics.TITLE_BAR))
+
+    def _place(self):
+        super()._place()
+        if hasattr(self, "tools") and self.tools.isVisible():
+            self.tools.setGeometry(self._tools_rect())
+            self.tools.raise_()
+            if self.drawer.isVisible():
+                self.backdrop.raise_()
+                self.drawer.raise_()
+
+    def _close_tools(self):
+        self.tools.hide()
+        self.widgets.set_active_section("")
+
     def open_section(self, key):
         self.close_settings()
         if key == "login" or self.bridge.link == api.LINK_AUTH:
             self.login.start()
-        else:
-            self.tools.open_section(key)
+            return
+        self.sidebar.hide_details()
+        self.tools.setGeometry(self._tools_rect())
+        self.tools.open_section(key)
+        self.tools.raise_()
+        self.widgets.set_active_section(key)
 
     def on_login(self, session, text):
         if session is None:

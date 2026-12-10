@@ -25,16 +25,17 @@
   display: flex;
   align-items: center;
   gap: .6rem;
-  border-radius: 9px;
+  border-radius: 8px;
   padding: .6rem .75rem;
   color: var(--text);
   text-decoration: none;
+  transition: background .15s ease;
 }
 .zm-brand { font-weight: 750; }
-.zmw-nav { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.zmw-nav { display: flex; flex: 1; flex-direction: column; gap: 3px; }
 .zmw-nav a:hover, .zm-brand:hover { background: var(--card-2); }
 .zmw-shell a:focus-visible, .zm-theme select:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -97,7 +98,21 @@
 }
 .zm-events time { display: block; font-size: .83rem; color: var(--muted); }
 .zm-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .8rem 0; }
-.zm-actions button { white-space: normal; }
+.zm-actions button {
+  white-space: normal;
+  padding: .5rem .95rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card-2);
+  color: var(--text);
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.zm-actions button:hover:not(:disabled) {
+  background: var(--card-3, var(--card-2));
+  border-color: var(--primary);
+}
+.zm-actions button:disabled { cursor: not-allowed; opacity: .55; }
 #settings-form[hidden] { display: none; }
 #settings-fields { min-width: 0; margin-top: 1rem; border: 1px solid var(--line); border-radius: 10px; }
 #settings-fields label { display: grid; gap: .35rem; margin: .8rem 0; }
@@ -113,25 +128,29 @@
 
 html[data-zm-theme="light"] {
   color-scheme: light;
-  --bg: #eef1f5;
-  --card: #fff;
-  --card-2: #f4f6f9;
-  --line: #dde3ea;
-  --text: #17202b;
-  --muted: #5d6a7a;
-  --accent: #08764e;
-  --warn: #8c500d;
+  --bg: #f5f4f2;
+  --card: #ffffff;
+  --card-2: #f1f0ee;
+  --card-3: #e5e4e1;
+  --line: rgba(12, 12, 20, 0.10);
+  --text: #0c0c14;
+  --muted: #615f6c;
+  --primary: #6d4aff;
+  --accent: #1ea885;
+  --warn: #c77700;
 }
 html[data-zm-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b1017;
-  --card: #131a24;
-  --card-2: #18212d;
-  --line: #243040;
-  --text: #e8eef6;
-  --muted: #a5b3c5;
-  --accent: #2fd39a;
-  --warn: #f2b544;
+  --bg: #16141c;
+  --card: #1f1d29;
+  --card-2: #292733;
+  --card-3: #343140;
+  --line: rgba(255, 255, 255, 0.10);
+  --text: #ffffff;
+  --muted: #b3b0bf;
+  --primary: #6d4aff;
+  --accent: #2cffcc;
+  --warn: #ffad33;
 }
 
 @media (max-width: 680px) {

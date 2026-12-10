@@ -97,3 +97,66 @@ def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path):
         assert window.map.focus_code == "FR"
     finally:
         window.close()
+
+
+def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    api = GuardedApiClient(None)
+    bridge = XgwBridge(api)
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
+    try:
+        window.show()
+        app.processEvents()
+        assert window.tools.parentWidget() is window
+        assert not window.tools.isVisible()
+
+        bridge.link = client.LINK_OK
+        window.open_section("zapret2")
+        app.processEvents()
+        assert window.tools.isVisible() and window.tools.key == "zapret2"
+        assert window.tools.nav_buttons["zapret2"].isChecked()
+        assert window.widgets._by_key["zapret2"].property("active") is True
+
+        window.open_section("devices")
+        app.processEvents()
+        assert window.tools.key == "devices"
+        assert window.tools.nav_buttons["devices"].isChecked()
+
+        window.apply_theme("light")
+        assert app.property("xgw_colors")["bg"] == "#ffffff"
+        window.apply_theme("dark")
+        assert app.property("xgw_colors")["bg"] == "#16141c"
+
+        window._escape()
+        assert not window.tools.isVisible()
+        assert window.widgets._by_key["devices"].property("active") is False
+    finally:
+        window.close()
+
+
+def test_connection_card_variants_and_protocol_pill(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    api = GuardedApiClient(None)
+    bridge = XgwBridge(api)
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
+    try:
+        window.show()
+        app.processEvents()
+        data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())
+        data.update(now=time.time(), updated=time.time())
+        bridge.link = client.LINK_OK
+
+        bridge.on_state({**data, "capture": {**data["capture"], "mode": "off"}})
+        assert window.card.connect_button.property("variant") == "primary"
+        assert not window.card.pill.isVisible()
+
+        bridge.on_state(data)
+        assert window.card.connect_button.property("variant") == "disconnect"
+        assert window.card.pill.isVisible()
+
+        bridge.waiting["power"] = time.monotonic() + 10
+        bridge.render()
+        assert window.card.connect_button.property("variant") == "cancel"
+    finally:
+        bridge.waiting.clear()
+        window.close()

@@ -1,34 +1,147 @@
-"""Существующие функциональные страницы XGW с тем же клиентом и защитами действий."""
-from xgw.gui import theme
+"""Разделы управления XGW, встроенные в главное окно в стиле WinUI 3 NavigationView."""
+from __future__ import annotations
+
+from xgw.gui import theme as gui_theme
 from xgw.gui.devices import DevicesPage
 from xgw.gui.operations import DiagnosticsPage, ExtraPage
 from xgw.gui.pages import ServersPage, SubscriptionsPage
 from xgw.gui.traffic import TrafficPage
 from xgw.gui.zapret2 import Zapret2Page
 
-from ..qt import QtCore, QtGui, QtWidgets
+from .. import theme
+from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
+from ..theme import svg_loader
 from ..theme.qss_builder import combo_controls
+from ..theme.tokens import SUBTITLE
 
-PAGES = {"servers": ("Серверы", ServersPage), "subscriptions": ("Подписки", SubscriptionsPage),
-         "devices": ("Устройства", DevicesPage), "traffic": ("Трафик", TrafficPage),
-         "diagnostics": ("Диагностика", DiagnosticsPage), "extra": ("Ещё", ExtraPage),
-         "zapret2": ("zapret2", Zapret2Page)}
+PAGES = {
+    "zapret2": ("zapret2", Zapret2Page, "Bolt", "Маршруты и стратегии обхода"),
+    "devices": ("Устройства", DevicesPage, "Globe", "Индивидуальные правила клиентов"),
+    "traffic": ("Трафик", TrafficPage, "ArrowsSwitch", "Расход по устройствам и выходам"),
+    "diagnostics": ("Диагностика", DiagnosticsPage, "Sliders", "Проверки сети и журнал"),
+    "subscriptions": ("Подписки", SubscriptionsPage, "Earth", "Источники и отдельные ссылки"),
+    "servers": ("Серверы", ServersPage, "Servers", "Узлы, приоритеты и пул"),
+    "extra": ("Ещё", ExtraPage, "ThreeDotsVertical", "Tailscale, телефоны и ядра"),
+}
+RAIL_WIDE = 220
+RAIL_COMPACT = 56
+COMPACT_BREAK = 760
 
 
-class ToolsWindow(QtWidgets.QMainWindow):
+class ToolsWindow(QtWidgets.QFrame):
+    """Встраиваемая панель разделов XGW с левой рейкой навигации и строкой состояния."""
+
+    close_requested = Signal()
+
     def __init__(self, bridge, parent=None, *, arrow_image=""):
         super().__init__(parent)
         self.bridge = bridge
         self.client = bridge.client
-        self.pages = {}
+        self.pages: dict[str, QtWidgets.QWidget] = {}
         self.key = ""
-        self.stack = QtWidgets.QStackedWidget()
-        self.setCentralWidget(self.stack)
-        self.resize(900, 720)
-        self.setMinimumSize(680, 520)
-        colors = theme.current()
-        self.setPalette(theme.palette(colors))
-        self.setStyleSheet(theme.stylesheet(colors) + combo_controls(arrow_image))
+        self._arrow_image = arrow_image
+        self._compact = False
+        self.setObjectName("ToolsOverlay")
+        self.setAccessibleName("Разделы XGW")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+        root = QtWidgets.QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        self.rail = QtWidgets.QFrame(self)
+        self.rail.setObjectName("ToolsNavRail")
+        self.rail.setFixedWidth(RAIL_WIDE)
+        rail_box = QtWidgets.QVBoxLayout(self.rail)
+        rail_box.setContentsMargins(10, 12, 10, 12)
+        rail_box.setSpacing(4)
+
+        self.back_button = QtWidgets.QPushButton("К карте", self.rail)
+        self.back_button.setObjectName("ToolsBack")
+        self.back_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.back_button.setToolTip("Вернуться на главную (Esc)")
+        self.back_button.setAccessibleName("Вернуться на главную")
+        self.back_button.clicked.connect(self.close_section)
+        rail_box.addWidget(self.back_button)
+        rail_box.addSpacing(8)
+
+        self.nav_group = QtWidgets.QButtonGroup(self)
+        self.nav_group.setExclusive(True)
+        self.nav_buttons: dict[str, QtWidgets.QPushButton] = {}
+        for key, (title, _factory, icon, hint) in PAGES.items():
+            button = QtWidgets.QPushButton(title, self.rail)
+            button.setObjectName("ToolsNavItem")
+            button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setToolTip(f"{title} · {hint}")
+            button.setAccessibleName(title)
+            button.setProperty("icon_name", icon)
+            button.setProperty("full_title", title)
+            button.clicked.connect(lambda _checked=False, k=key: self.open_section(k))
+            self.nav_group.addButton(button)
+            self.nav_buttons[key] = button
+            rail_box.addWidget(button)
+
+        rail_box.addStretch(1)
+        sep = QtWidgets.QFrame(self.rail)
+        sep.setObjectName("ToolsSeparator")
+        sep.setFixedHeight(1)
+        rail_box.addWidget(sep)
+        self.browser_button = QtWidgets.QPushButton("Веб-панель", self.rail)
+        self.browser_button.setObjectName("ToolsBrowser")
+        self.browser_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.browser_button.setToolTip("Открыть панель управления в браузере")
+        self.browser_button.setAccessibleName("Открыть панель в браузере")
+        self.browser_button.clicked.connect(self.open_browser)
+        rail_box.addWidget(self.browser_button)
+        root.addWidget(self.rail)
+
+        content = QtWidgets.QWidget(self)
+        content.setObjectName("ToolsContent")
+        content_box = QtWidgets.QVBoxLayout(content)
+        content_box.setContentsMargins(0, 0, 0, 0)
+        content_box.setSpacing(0)
+
+        header = QtWidgets.QFrame(content)
+        header.setObjectName("ToolsHeader")
+        header.setFixedHeight(56)
+        head_row = QtWidgets.QHBoxLayout(header)
+        head_row.setContentsMargins(24, 8, 16, 8)
+        head_row.setSpacing(12)
+        titles = QtWidgets.QVBoxLayout()
+        titles.setContentsMargins(0, 0, 0, 0)
+        titles.setSpacing(1)
+        self.header_title = QtWidgets.QLabel("Раздел", header)
+        self.header_title.setObjectName("ToolsTitle")
+        self.header_sub = QtWidgets.QLabel("", header)
+        self.header_sub.setObjectName("ToolsSubtitle")
+        titles.addWidget(self.header_title)
+        titles.addWidget(self.header_sub)
+        head_row.addLayout(titles, 1)
+
+        self.close_button = QtWidgets.QToolButton(header)
+        self.close_button.setObjectName("ToolsClose")
+        self.close_button.setFixedSize(32, 32)
+        self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_button.setToolTip("Закрыть раздел (Esc)")
+        self.close_button.setAccessibleName("Закрыть раздел")
+        self.close_button.clicked.connect(self.close_section)
+        head_row.addWidget(self.close_button)
+        content_box.addWidget(header)
+
+        self.stack = QtWidgets.QStackedWidget(content)
+        self.stack.setObjectName("ToolsStack")
+        content_box.addWidget(self.stack, 1)
+
+        self._status_bar = QtWidgets.QStatusBar(content)
+        self._status_bar.setObjectName("ToolsStatusBar")
+        self._status_bar.setSizeGripEnabled(False)
+        self._status_bar.setFixedHeight(26)
+        content_box.addWidget(self._status_bar)
+        root.addWidget(content, 1)
+
+        self.hide()
+        self.apply_theme(theme.palette().name, arrow_image)
         bridge.gateway_changed.connect(self.refresh)
         self.client.actionFinished.connect(self.action_done)
 
@@ -44,29 +157,170 @@ class ToolsWindow(QtWidgets.QMainWindow):
     def link(self):
         return self.bridge.link
 
+    def statusBar(self) -> QtWidgets.QStatusBar:
+        return self._status_bar
+
     def open_browser(self):
         port = self.client.session.port if self.client.session else 8781
         QtGui.QDesktopServices.openUrl(QtCore.QUrl(f"http://127.0.0.1:{port}/"))
+
+    def _retint_nav(self):
+        proton = theme.palette()
+        icon_size = QtCore.QSize(16, 16)
+        for key, button in self.nav_buttons.items():
+            icon = button.property("icon_name")
+            ink = proton.text.hex if key == self.key else proton.text_weak.hex
+            button.setIcon(svg_loader.load_svg_icon(icon, ink, icon_size))
+            button.setIconSize(icon_size)
 
     def open_section(self, key):
         if key not in PAGES:
             return
         self.key = key
-        title, factory = PAGES[key]
+        title, factory, _icon, hint = PAGES[key]
         if key not in self.pages:
             self.pages[key] = factory(self)
             self.stack.addWidget(self.pages[key])
-        self.setWindowTitle("XGW · " + title)
+        self.header_title.setText(title)
+        self.header_sub.setText(hint)
+        if key in self.nav_buttons:
+            self.nav_buttons[key].setChecked(True)
+        self._retint_nav()
         self.stack.setCurrentWidget(self.pages[key])
         self.show()
         self.raise_()
         self.refresh()
 
+    def close_section(self):
+        self.hide()
+        self.close_requested.emit()
+
+    def apply_theme(self, name: str, arrow_image: str = ""):
+        if arrow_image:
+            self._arrow_image = arrow_image
+        colors = gui_theme.DARK if name == "dark" else gui_theme.LIGHT
+        proton = theme.palette()
+        self.setPalette(gui_theme.palette(colors))
+        overlay_qss = f"""
+QFrame#ToolsOverlay {{
+    background: {proton.bg_norm.qss};
+    border-top: 1px solid {proton.border_weak.qss};
+}}
+QFrame#ToolsNavRail {{
+    background: {colors['nav']};
+    border-right: 1px solid {proton.border_weak.qss};
+}}
+QWidget#ToolsContent, QStackedWidget#ToolsStack {{
+    background: {colors['bg']};
+}}
+QFrame#ToolsHeader {{
+    background: {colors['panel']};
+    border-bottom: 1px solid {proton.border_weak.qss};
+}}
+QLabel#ToolsTitle {{
+    color: {proton.text.qss};
+    font-size: {SUBTITLE.size}px;
+    font-weight: {SUBTITLE.weight};
+    background: transparent;
+}}
+QLabel#ToolsSubtitle {{
+    color: {proton.text_hint.qss};
+    font-size: 12px;
+    background: transparent;
+}}
+QFrame#ToolsSeparator {{
+    background: {proton.border_weak.qss};
+    border: none;
+}}
+QPushButton#ToolsBack, QPushButton#ToolsBrowser {{
+    background: {proton.fill.qss};
+    color: {proton.text.qss};
+    border: 1px solid {proton.border_weak.qss};
+    border-radius: 6px;
+    padding: 7px 10px;
+    text-align: left;
+    font-weight: 600;
+}}
+QPushButton#ToolsBack:hover, QPushButton#ToolsBrowser:hover {{
+    background: {proton.fill_hover.qss};
+    border-color: {proton.border_norm.qss};
+}}
+QPushButton#ToolsNavItem {{
+    background: transparent;
+    color: {proton.text_weak.qss};
+    border: none;
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 13px;
+}}
+QPushButton#ToolsNavItem:hover {{
+    background: {proton.fill_hover.qss};
+    color: {proton.text.qss};
+}}
+QPushButton#ToolsNavItem:checked {{
+    background: {proton.fill_selected.qss};
+    color: {proton.text.qss};
+    border-left: 3px solid {proton.primary.qss};
+    font-weight: 600;
+}}
+QPushButton#ToolsNavItem:focus, QPushButton#ToolsBack:focus, QPushButton#ToolsBrowser:focus {{
+    border: 2px solid {proton.border_focus.qss};
+}}
+QToolButton#ToolsClose {{
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}}
+QToolButton#ToolsClose:hover {{
+    background: {proton.fill_hover.qss};
+}}
+QStatusBar#ToolsStatusBar {{
+    background: {colors['panel']};
+    color: {proton.text_weak.qss};
+    border-top: 1px solid {proton.border_weak.qss};
+    font-size: 12px;
+}}
+"""
+        base = gui_theme.stylesheet(colors) + combo_controls(self._arrow_image)
+        self.setStyleSheet(base + overlay_qss)
+        icon_size = QtCore.QSize(16, 16)
+        self.back_button.setIcon(svg_loader.load_svg_icon(
+            "ChevronLeft", proton.text.hex, icon_size))
+        self.back_button.setIconSize(icon_size)
+        self.browser_button.setIcon(svg_loader.load_svg_icon("Globe", proton.text_weak.hex,
+                                                             icon_size))
+        self.browser_button.setIconSize(icon_size)
+        self.close_button.setIcon(svg_loader.load_svg_icon("Cross", proton.text.hex, icon_size))
+        self.close_button.setIconSize(icon_size)
+        self._retint_nav()
+        for page in self.pages.values():
+            recolor = getattr(page, "recolor", None)
+            if callable(recolor):
+                recolor()
+        self.refresh()
+
+    def _sync_compact(self):
+        compact = self.width() < COMPACT_BREAK
+        if compact == self._compact:
+            return
+        self._compact = compact
+        self.rail.setFixedWidth(RAIL_COMPACT if compact else RAIL_WIDE)
+        self.back_button.setText("" if compact else "К карте")
+        self.browser_button.setText("" if compact else "Веб-панель")
+        for button in self.nav_buttons.values():
+            button.setText("" if compact else button.property("full_title"))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._sync_compact()
+
     def refresh(self):
         page = self.pages.get(self.key)
         if page is None or not self.isVisible():
             return
-        # Отключается вся страница, включая прежние обработчики меню, при потере связи.
+        # Отключается вся страница, включая прежние обрабоки меню, при потере связи.
         page.setEnabled(not self.stale and not self.bridge.busy)
         if self.key == "traffic":
             page.refresh()
@@ -83,7 +337,14 @@ class ToolsWindow(QtWidgets.QMainWindow):
         if "subscriptions" in self.pages:
             self.pages["subscriptions"].action_done(key, ok)
 
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self.close_section()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
     def closeEvent(self, event):
-        # Закрытие вспомогательного окна не закрывает общий ApiClient.
+        # Скрытие панели не закрывает общий ApiClient.
         self.hide()
         event.accept()
