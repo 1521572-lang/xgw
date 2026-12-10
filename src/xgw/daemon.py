@@ -7459,12 +7459,12 @@ class Daemon:
     # --- замеры скорости ---------------------------------------------------------------
 
     def _speed_targets(
-        self, view: list[NodeInfo], observatory: dict,
+        self, view: list[NodeInfo], observatory: dict, *, start_round: bool = False,
     ) -> tuple[list[NodeInfo], set[str]]:
         """Кого замерять: живые участники и запасные, прошедшие последний скан (OK, SLOW),
         сначала участники. Не замеряются x100 и дороже, серверы с неизвестной ценой (не
         из чего выбрать размер загрузки) и выходящие в домашнюю страну. Второй результат —
-        участники начатого круга, для которых ядро ещё не сообщило исход пробы."""
+        участники запрошенного круга, для которых ядро ещё не сообщило исход пробы."""
         prices = self._prices()
         scans = self._fresh_scans()
         targets = []
@@ -7477,7 +7477,7 @@ class Daemon:
                 continue
             if info.role == "proxy":
                 alive = (observatory.get(info.tag) or {}).get("alive")
-                if alive is None and info.probe_tag in self._speed_round:
+                if alive is None and (start_round or info.probe_tag in self._speed_round):
                     unknown.add(info.probe_tag)
                 if not alive:
                     continue
@@ -7517,7 +7517,8 @@ class Daemon:
             self._speed_observatory_until = None
             self._requests.take("speed")
             return self._speed_manual(view, applied)
-        targets, waiting = self._speed_targets(view, observatory)
+        start_round = not self._speed_round and self._requests.pending("speed")
+        targets, waiting = self._speed_targets(view, observatory, start_round=start_round)
         self._speed_one_step(view, targets)
         live = {info.probe_tag for info in targets}
         waiting.difference_update(live)
@@ -7535,10 +7536,11 @@ class Daemon:
         self._speed_any &= set(self.speed_queue)
         self._finish_speed_round()
         queued = set(self.speed_queue)
-        if not self._speed_round and self._requests.pending("speed"):
+        if start_round:
             single = [tag for tag in self.speed_queue if tag in self._speed_any]
             self.speed_queue = deque(
                 single + [info.probe_tag for info in targets if info.probe_tag not in single]
+                + [info.probe_tag for info in view if info.probe_tag in waiting]
             )
             self._speed_forced = set(self.speed_queue)
             self._speed_round = self._speed_forced.copy()

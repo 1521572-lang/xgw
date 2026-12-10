@@ -637,6 +637,43 @@ def test_bulk_speed_keeps_unknown_member_until_observatory_updates(daemon, outco
     assert not daemon.speed_pending and "speed_wait" not in daemon.status()
 
 
+@pytest.mark.parametrize(("ready_spares", "answered"), [(False, True), (True, True), (False, False)])
+def test_bulk_speed_starts_before_xray_has_observed_members(
+    daemon, monkeypatch, ready_spares, answered,
+):
+    members = _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    daemon.next_scan = daemon.t + 3600
+    if not ready_spares:
+        monkeypatch.setattr(daemon, "_fresh_scans", lambda: {})
+    confirmed = daemon.observatory.copy()
+    targets, _unknown = daemon._speed_targets(daemon.view(), confirmed)
+    expected = {info.tag for info in targets}
+    waiting = {info.probe_tag for info in targets if info.role == "proxy"}
+    assert len(waiting) == len(members) > 0
+    if ready_spares:
+        assert expected - set(members)
+
+    daemon.observatory.clear()
+    daemon.request_speed()
+    assert _step(daemon) is State.HEALTHY
+    assert waiting <= set(daemon.speed_queue) and daemon.speed_pending
+    assert daemon.speed_total == len(expected)
+    assert not set(members).intersection(daemon.measured)
+    assert daemon.status()["speed_wait"] == "Общий замер скорости ждёт результатов проб Xray."
+
+    if answered:
+        daemon.observatory.update(confirmed)
+        _step(daemon)
+    else:
+        _step(daemon, 2 * checks_interval(daemon.cfg))
+        expected.difference_update(members)
+    _settle(daemon)
+    assert sorted(daemon.measured) == sorted(expected)
+    assert not daemon.speed_pending and "speed_wait" not in daemon.status()
+
+
 def test_main_survives_a_daemon_restart(paths):
     daemon = _make(paths)
     first, second = _start(daemon)
