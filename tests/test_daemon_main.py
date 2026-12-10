@@ -376,6 +376,62 @@ def test_speed_button_does_not_wait_for_the_channel(daemon):
     assert everyone <= set(daemon.measured) and not daemon.speed_pending
 
 
+@pytest.mark.parametrize("reload", [False, True])
+def test_bulk_speed_repeats_join_the_active_round(daemon, monkeypatch, request, reload):
+    _start(daemon)
+    _settle(daemon)
+    daemon.measured.clear()
+    view = daemon.view()
+    observatory = daemon.observatory
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    targets = [info.tag for info in daemon._speed_targets(view, observatory)]
+    assert len(targets) > 1
+
+    daemon._scanned = True
+    daemon.request_speed()
+    assert daemon._speed_step(view, applied, observatory, daemon.t)
+    completed = list(daemon.measured)
+    assert len(completed) == 1 and daemon.speed_pending
+
+    if reload:
+        successor = _make(daemon.paths)
+        request.addfinalizer(successor.store.close)
+        successor.t = daemon.t
+        successor.adopt(daemon)
+        daemon = successor
+        assert daemon.speed_pending and daemon.speed_done == 1
+    else:
+        daemon.measured.clear()
+
+    measure = daemon._speed
+
+    def repeat_during_measurement(info, password, *, small=False):
+        assert daemon.speed_pending
+        daemon.request_speed()
+        return measure(info, password, small=small)
+
+    daemon.request_speed()
+    priority = next(tag for tag in reversed(targets) if tag not in completed)
+    daemon.request_speed_one(priority)
+    daemon._scanned = True
+    with monkeypatch.context() as patch:
+        patch.setattr(daemon, "_speed", repeat_during_measurement)
+        for done in range(2, len(targets) + 1):
+            assert daemon._speed_step(view, applied, observatory, daemon.t)
+            assert daemon.speed_done == done and daemon.speed_total == len(targets)
+    assert daemon.measured[0] == priority and not daemon.speed_one_pending()
+    assert sorted(completed + daemon.measured) == sorted(targets)
+    assert not daemon.speed_pending
+
+    assert not daemon._speed_step(view, applied, observatory, daemon.t)
+    daemon.request_speed()
+    daemon._scanned = False
+    daemon.measured.clear()
+    assert daemon._speed_step(view, applied, observatory, daemon.t)
+    assert sorted(daemon.measured) == sorted(targets)
+    assert not daemon.speed_pending
+
+
 def test_free_channel_is_measured_at_once(daemon):
     daemon.traffic = 0
     first, _second = _start(daemon)

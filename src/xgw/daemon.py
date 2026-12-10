@@ -1001,6 +1001,8 @@ class Daemon:
         # Замер по кнопке: эти probe-теги замеряются и при занятом канале; total/done —
         # сколько серверов в этом заходе и сколько уже замерено (прогресс в панели).
         self._speed_forced: set[str] = set()
+        # Остаток общего замера по кнопке. Запрос хранится до завершения этого круга.
+        self._speed_round: set[str] = set()
         # Кнопка у одного сервера (пожелание заказчика 24.10.2026): теги или отпечатки,
         # ждущие шага watchdog, и probe-теги, которые замеряются, даже если сервер в фоновый
         # замер не попал бы (запасной без свежего скана, участник, которого ядро сочло мёртвым).
@@ -1628,6 +1630,7 @@ class Daemon:
         self.main = previous.main
         self.speed_queue = deque(previous.speed_queue)
         self._speed_forced = set(previous._speed_forced)
+        self._speed_round = set(previous._speed_round)
         self._speed_any = set(previous._speed_any)
         self.speed_total, self.speed_done = previous.speed_total, previous.speed_done
         self._speed_deferred_since = previous._speed_deferred_since
@@ -7447,6 +7450,7 @@ class Daemon:
         не дольше SPEED_FORCE_AFTER. True — появился новый замер (сравнить с основным)."""
         if not (self.cfg.speed.unlimited_hours or self.cfg.speed.limited_hours):
             # Плановых замеров нет; по кнопке у сервера — как обычно (_speed_manual).
+            self._speed_round.clear()
             self._requests.take("speed")
             return self._speed_manual(view, applied)
         targets = self._speed_targets(view, observatory)
@@ -7456,14 +7460,18 @@ class Daemon:
         self.speed_queue = deque(tag for tag in self.speed_queue if tag in live)
         self._speed_forced &= set(self.speed_queue)
         self._speed_any &= set(self.speed_queue)
+        self._finish_speed_round()
         queued = set(self.speed_queue)
-        if self._requests.take("speed"):
+        if not self._speed_round and self._requests.pending("speed"):
             single = [tag for tag in self.speed_queue if tag in self._speed_any]
             self.speed_queue = deque(
                 single + [info.probe_tag for info in targets if info.probe_tag not in single]
             )
             self._speed_forced = set(self.speed_queue)
+            self._speed_round = self._speed_forced.copy()
             self.speed_total, self.speed_done = len(self.speed_queue), 0
+            if not self._speed_round:
+                self._requests.take("speed")
         elif not traffic.whole_house(self.cfg):
             # Весь дом через пул (М2б.2) — плановых замеров серверов подписки нет: она только
             # несущий канал, и квоту тратить незачем. По кнопке — как обычно.
@@ -7510,12 +7518,24 @@ class Daemon:
                 self._speed_waiting = True
                 return False
         self._speed_scanned_since = None
-        return self._measure_queue(targets, applied, busy=self._busy, single=single) > 0
+        measured = self._measure_queue(targets, applied, busy=self._busy, single=single)
+        self._finish_speed_round()
+        return measured > 0
+
+    def _finish_speed_round(self) -> None:
+        if self._speed_round:
+            self._speed_round.intersection_update(self.speed_queue)
+            if not self._speed_round:
+                # Повторы общего запроса до конца круга относятся к этому кругу.
+                self._requests.take("speed")
 
     def _speed_manual(self, view: list[NodeInfo], applied: dict | None) -> bool:
         """Кнопка у сервера без плановых замеров: сроки замеров 0, нет HEALTHY/DEGRADED или
         идёт проверка цели проб. Замеряются только
         заказанные серверы, по одному запросу; True — появился новый замер."""
+        if self._speed_round:
+            self._speed_round.clear()
+            self._requests.take("speed")
         if not (self._requests.speed_targets() or self._speed_any):
             self.speed_queue.clear()
             self._speed_forced.clear()
