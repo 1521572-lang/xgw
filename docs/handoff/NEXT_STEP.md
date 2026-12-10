@@ -1,6 +1,8 @@
-# Следующий шаг · визуальная приёмка Proton
+# Следующий шаг · подготовка установки Proton
 
-Проверить Proton на `d7a6c071` в Ubuntu 24.04. Подтвердить целые подписи на боковой панели, клики по встроенным разделам и визуальные сценарии Firefox. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/8f9b235e77b7082474478eacc148e6a62f7e955a/docs/handoff/PROTON-UI-ROLLOUT-R3-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+Подготовить установку Proton на `d7a6c071`. Проверить замену файлов и откат в VM, сверить фактическую рабочую ревизию, настройки, службы и SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/ec83119563156bcf7e8ea2636cb3942b8c69e8a1/docs/handoff/PROTON-UI-INSTALL-PREFLIGHT-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+
+Визуальная приёмка Proton в VM прошла на `d7a6c071`. Прошли 346 уникальных проверок без пропусков. Подтверждены подписи при 200 и 280 px, Qt-навигация и обе темы Firefox. Перекрытие строк описания при 280 px перепроверяется перед выпуском. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0b823790d47088a55dd0ae722c4f61b2bba7c374/docs/reports/2026-12-10T2155Z_proton-ui-rollout-r3.md)
 
 Повтор Proton на `0d6a39f0` прошёл 345 уникальных автоматических проверок, включая WEB 264/264. Подтверждена отрисовка главного окна в двух темах и с системным заголовком. Браузер и интерактивные сценарии остались открытыми, на снимках обрезаны две подписи. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7033d31621277ef4792fd2d1652193af17f645a2/docs/reports/2026-12-10T2051Z_proton-ui-rollout-r2.md)
 
