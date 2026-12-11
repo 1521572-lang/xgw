@@ -1,6 +1,7 @@
 """Учёт расхода трафика (usage.py): таблица учёта nftables и разбор её счётчиков, разницы
 отсчётов со сбросами, запись по дням, сводка для панели и `xgw traffic`."""
 
+import datetime
 import json
 import sqlite3
 from contextlib import closing
@@ -170,8 +171,11 @@ def test_report_reads_without_creating_or_migrating_state(paths, layout):
     elif layout == "usage_legacy":
         with closing(sqlite3.connect(paths.db_file)) as db, db:
             db.execute("CREATE TABLE usage (day, kind, key, up, down, billed)")
-            db.execute("INSERT INTO usage VALUES (?, ?, ?, ?, ?, ?)",
-                       (day, usage.WAN, usage.WAN, 4, 8, 0))
+            tomorrow = (datetime.date.fromisoformat(day) + datetime.timedelta(days=1)).isoformat()
+            db.executemany("INSERT INTO usage VALUES (?, ?, ?, ?, ?, ?)", [
+                (day, usage.WAN, usage.WAN, 4, 8, 0),
+                (tomorrow, usage.WAN, usage.WAN, 7, 11, 0),
+            ])
     before = paths.db_file.read_bytes() if layout != "missing" else None
     result = usage.report(Config(), paths, 1, clock=lambda: NOW)
     assert result["wan"] == ({"up": 4, "down": 8} if layout == "usage_legacy" else None)
@@ -191,8 +195,9 @@ def test_report_reads_traffic_and_quota_from_one_snapshot(paths, monkeypatch):
         writer.set_meta("quota", json.dumps(quota))
         read_usage = Store.usage_since
 
-        def append_after_read(reader, since):
-            rows = read_usage(reader, since)
+        def append_after_read(reader, since, *, through):
+            assert since == through == day
+            rows = read_usage(reader, since, through=through)
             assert reader.conn.in_transaction
             with pytest.raises(sqlite3.OperationalError, match="readonly"):
                 reader.conn.execute("UPDATE meta SET value = 'unexpected'")

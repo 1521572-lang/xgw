@@ -397,19 +397,27 @@ class Store:
                 [(day, *row) for row in rows],
             )
 
-    def usage_since(self, day: str) -> list[dict]:
-        """Суммы расхода с дня day включительно по виду и ключу."""
+    def usage_since(self, day: str, *, through: str | None = None) -> list[dict]:
+        """Суммы расхода с дня day, при указанном through — до него включительно."""
+        period, bounds = "day >= ?", (day,)
+        if through is not None:
+            period += " AND day <= ?"
+            bounds += (through,)
         rows = self.conn.execute(
             "SELECT kind, key, SUM(up) AS up, SUM(down) AS down, SUM(billed) AS billed "
-            "FROM usage WHERE day >= ? GROUP BY kind, key", (day,)
+            f"FROM usage WHERE {period} GROUP BY kind, key", bounds,
         ).fetchall()
         return [dict(row) for row in rows]
 
-    def usage_snapshot(self, day: str, label_key: str) -> tuple[list[dict], str | None, str | None]:
+    def usage_snapshot(
+        self, day: str, label_key: str, *, through: str | None = None,
+    ) -> tuple[list[dict], str | None, str | None]:
         """Прочитать расход, подписи и квоты из одного снимка базы."""
         with self.read_transaction():
             tables = self.legacy_tables()
-            rows = self.usage_since(day) if tables is None or "usage" in tables else []
+            rows = []
+            if tables is None or "usage" in tables:
+                rows = self.usage_since(day, through=through)
             if tables is not None and "meta" not in tables:
                 return rows, None, None
             return rows, self.get_meta(label_key), self.get_meta("quota")

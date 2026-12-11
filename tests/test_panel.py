@@ -286,7 +286,7 @@ def test_traffic_json_cli_matches_the_panel_for_each_period(rig, user, monkeypat
 
     monkeypatch.setattr(usage, "report", report_at_fixed_time)
     with actions.open_store(rig.paths) as writer:
-        for offset, received in [(0, 9000), (6, 1000), (29, 3000)]:
+        for offset, received in [(-1, 2000), (0, 9000), (6, 1000), (29, 3000), (30, 5000)]:
             day = (today - datetime.timedelta(days=offset)).isoformat()
             writer.add_usage(day, [(usage.WAN, usage.WAN, 1000, received, 0)])
     before = rig.paths.db_file.read_bytes()
@@ -298,6 +298,11 @@ def test_traffic_json_cli_matches_the_panel_for_each_period(rig, user, monkeypat
         report = json.loads(capsys.readouterr().out)
         assert report == json.loads(text)
         assert report["wan"]["down"] == received
+
+    tomorrow = today + datetime.timedelta(days=1)
+    fixed_time = datetime.datetime.combine(tomorrow, datetime.time(12)).timestamp()
+    response, text = user.request("GET", "/api/traffic?days=1")
+    assert response.status == 200 and json.loads(text)["wan"]["down"] == 2000
     assert rig.paths.db_file.read_bytes() == before
 
 

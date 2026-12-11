@@ -390,8 +390,9 @@ def report(cfg: Config, paths: Paths, days: int, *, clock: Callable[[], float] =
     if not 1 <= days <= current_day.toordinal():
         raise ValueError("период отчёта о трафике выходит за пределы календаря")
     since = (current_day - datetime.timedelta(days=days - 1)).isoformat()
+    through = current_day.isoformat()
     if store is not None:
-        rows, saved_labels, saved_quotas = store.usage_snapshot(since, LABELS_META)
+        rows, saved_labels, saved_quotas = store.usage_snapshot(since, LABELS_META, through=through)
     else:
         try:
             paths.db_file.stat()
@@ -399,7 +400,9 @@ def report(cfg: Config, paths: Paths, days: int, *, clock: Callable[[], float] =
             rows, saved_labels, saved_quotas = [], None, None
         else:
             with closing(Store(paths.db_file, read_only=True)) as reader:
-                rows, saved_labels, saved_quotas = reader.usage_snapshot(since, LABELS_META)
+                rows, saved_labels, saved_quotas = reader.usage_snapshot(
+                    since, LABELS_META, through=through,
+                )
     return summary(rows, _report_metadata(saved_labels), _report_metadata(saved_quotas),
                    dnsmasq.read_leases(paths),
                    days=days, since=since)
