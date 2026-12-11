@@ -1325,6 +1325,11 @@ def ts_elements(rules: Rules) -> str:
 CHECKED_SETS = (DIRECT_LAN_SET, TS_EXIT_SET, TS_SET)
 
 
+def table_missing(error: CommandError) -> bool:
+    message = str(error)
+    return "No such file or directory" in message or "does not exist" in message
+
+
 def listing(
     runner: Runner, family: str = "ip", table: str = TABLE, *, terse: bool = False,
     sets: tuple[str, ...] = (),
@@ -1343,10 +1348,7 @@ def listing(
     try:
         text = runner(argv)
     except CommandError as exc:
-        message = str(exc)
-        if "No such file or directory" in message or "does not exist" in message:
-            return ""
-        return None
+        return "" if table_missing(exc) else None
     if not (terse and text):
         return text
     full: list[str] = []

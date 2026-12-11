@@ -13,7 +13,7 @@ from xgw import usage
 from xgw.config import Config
 from xgw.generator import builder
 from xgw.model import raw_to_node
-from xgw.net import dnsmasq
+from xgw.net import cmd, dnsmasq
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths
 from xgw.store import Store
@@ -63,12 +63,15 @@ class _Nft:
     def __init__(self):
         self.loads: list[str] = []
         self.listing = ""
+        self.listing_error: cmd.CommandError | None = None
 
     def __call__(self, argv, *, input=None, timeout=15.0, check=True):
         if argv[:3] == ["nft", "-f", "-"]:
             self.loads.append(input)
             return ""
         if argv[:5] == ["nft", "-j", "list", "table", "ip"]:
+            if self.listing_error is not None:
+                raise self.listing_error
             return self.listing
         raise AssertionError(f"неожиданная команда: {argv}")
 
@@ -96,6 +99,74 @@ def test_accounting_table_counts_devices_and_wan():
     assert usage.parse(json.dumps(bare)) == ({}, {}, {})
     assert [usage.size(value) for value in (850_000, 12_400_000, 3_100_000_000, 250_000_000_000)] \
         == ["850 КБ", "12,4 МБ", "3,1 ГБ", "250 ГБ"]
+
+
+@pytest.mark.parametrize("broken_listing", [
+    None,
+    "{broken",
+    '{}',
+    '{"nftables":[{"counter":{"name":"wan_in","bytes":false}}]}',
+], ids=["read-timeout", "invalid-json", "invalid-shape", "invalid-counter"])
+def test_meter_keeps_nft_baseline_after_an_unavailable_listing(paths, broken_listing):
+    cfg = Config()
+    cfg.network.lan_if, cfg.network.wan_if = "lan0", "wan0"
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    ip = "192.168.50.20"
+    runner = _Nft()
+    meter = usage.Meter(cfg, paths, runner=runner, clock=lambda: now)
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, {}, None, ())
+        runner.listing = _nft_json({ip: 40}, {ip: 80}, 200, 100)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+
+        if broken_listing is None:
+            runner.listing_error = cmd.CommandError("fixture read timeout")
+        else:
+            runner.listing = broken_listing
+        now += usage.USAGE_EVERY
+        assert not meter.step(store, {}, None, ())
+
+        runner.listing_error = None
+        runner.listing = _nft_json({ip: 50}, {ip: 90}, 230, 120)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+        assert len(runner.loads) == 1
+        rows = store.usage_since(usage.today(lambda: now))
+        assert sorted(rows, key=lambda row: row["kind"]) == [
+            {"kind": usage.DEVICE, "key": f"ip:{ip}", "up": 50, "down": 90, "billed": 0},
+            {"kind": usage.WAN, "key": usage.WAN, "up": 120, "down": 230, "billed": 0},
+        ]
+
+
+def test_meter_reinstalls_a_missing_nft_accounting_table(paths):
+    cfg = Config()
+    cfg.network.wan_if = "wan0"
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    runner = _Nft()
+    meter = usage.Meter(cfg, paths, runner=runner, clock=lambda: now)
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, {}, None, ())
+        now += usage.USAGE_EVERY
+        runner.listing = _nft_json({}, {}, 200, 100)
+        assert meter.step(store, {}, None, ())
+
+        now += usage.USAGE_EVERY
+        runner.listing_error = cmd.CommandError("Error: No such file or directory")
+        assert not meter.step(store, {}, None, ())
+        runner.listing_error = None
+        now += usage.USAGE_EVERY
+        assert not meter.step(store, {}, None, ())
+        assert len(runner.loads) == 2
+
+        now += usage.USAGE_EVERY
+        runner.listing = _nft_json({}, {}, 11, 7)
+        assert meter.step(store, {}, None, ())
+        assert store.usage_since(usage.today(lambda: now)) == [
+            {"kind": usage.WAN, "key": usage.WAN, "up": 107, "down": 211, "billed": 0},
+        ]
 
 
 def test_meter_writes_deltas_by_device_subscription_and_exit(paths):

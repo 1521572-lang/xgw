@@ -39,7 +39,7 @@ from sys import float_info
 from . import cost
 from .config import Config
 from .generator import builder
-from .net import cmd, dnsmasq, lan
+from .net import cmd, dnsmasq, lan, nft
 from .paths import Paths
 from .store import Store
 from .xraycore import metrics as xray_metrics
@@ -97,6 +97,13 @@ def remove(runner: cmd.Runner) -> None:
     runner(["nft", "-f", "-"], input=f"table ip {TABLE}\ndelete table ip {TABLE}\n")
 
 
+def _nft_bytes(counter: dict) -> int:
+    value = xray_metrics.byte_counter(counter.get("bytes"))
+    if value is None:
+        raise ValueError("некорректное значение счётчика nftables")
+    return value
+
+
 def parse(listing: str) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
     """`nft -j list table ip xgw_acct` → байт по адресам от устройств, к устройствам и
     именованные счётчики. Элемент набора со счётчиком в JSON nft — {"elem": {"val": адрес,
@@ -105,19 +112,26 @@ def parse(listing: str) -> tuple[dict[str, int], dict[str, int], dict[str, int]]
     named: dict[str, int] = {}
     data = json.loads(listing)
     items = data.get("nftables") if isinstance(data, dict) else None
-    for item in items if isinstance(items, list) else []:
+    if not isinstance(items, list):
+        raise ValueError("нет списка счётчиков nftables")
+    for item in items:
         if not isinstance(item, dict):
             continue
         found = item.get("set")
-        if isinstance(found, dict) and found.get("name") in sets:
-            for elem in found.get("elem") or []:
+        name = found.get("name") if isinstance(found, dict) else None
+        if isinstance(name, str) and name in sets:
+            elements = found.get("elem")
+            if elements is not None and not isinstance(elements, list):
+                raise ValueError("некорректный список элементов nftables")
+            for elem in elements or []:
                 body = elem.get("elem") if isinstance(elem, dict) else None
                 counter = body.get("counter") if isinstance(body, dict) else None
                 if isinstance(counter, dict) and isinstance(body.get("val"), str):
-                    sets[str(found["name"])][body["val"]] = int(counter.get("bytes") or 0)
+                    sets[name][body["val"]] = _nft_bytes(counter)
         counter = item.get("counter")
-        if isinstance(counter, dict) and counter.get("name"):
-            named[str(counter["name"])] = int(counter.get("bytes") or 0)
+        name = counter.get("name") if isinstance(counter, dict) else None
+        if isinstance(name, str) and name:
+            named[name] = _nft_bytes(counter)
     return sets[UP_SET], sets[DOWN_SET], named
 
 
@@ -262,7 +276,7 @@ class Meter:
 
     def _nft(self) -> tuple[dict[str, int], dict[str, int], dict[str, int]] | None:
         """Счётчики таблицы учёта; таблицы нет или она устарела (сменились LAN или WAN) —
-        поставить заново. None — устройств и WAN в этом отсчёте нет."""
+        поставить заново. При временном сбое чтения сохранить таблицу и прошлый отсчёт."""
         if self.runner is None:
             return None
         gateway = lan.gateway(self.cfg)
@@ -282,8 +296,9 @@ class Meter:
                 self._nft_last = {}
                 return None
             return parse(self.runner(["nft", "-j", "list", "table", "ip", TABLE]))
-        except (cmd.CommandError, OSError, ValueError) as exc:
-            self._table = ""  # таблица пропала или не встала — поставить снова в следующий раз
+        except (cmd.CommandError, OSError, ValueError, RecursionError) as exc:
+            if isinstance(exc, cmd.CommandError) and nft.table_missing(exc):
+                self._table = ""
             text = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
             if text != self._warned and self.log is not None:
                 self.log.warning("учёт трафика устройств: %s", text)
