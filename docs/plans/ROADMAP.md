@@ -98,7 +98,11 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 11 декабря.** Повторить проверку точного отката на `01228af2` в VM. После успешного прогона провести ограничённую установку с перезапуском `xgw.service` в согласованное окно. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/eb65bac274f97c1eb19b6b72f2dca4920818af31/docs/handoff/PROTON-CODE-LIVE-R2-THINKCENTRE-2026-12-11.md)
+**Следующий шаг на 11 декабря.** На ThinkCentre проверить установленный Proton через штатный `xgw gui`, обе темы, трей и отрисовку веб-панели после первого ответа API. Помощник закреплён на `b86f316b`, установленный пакет на `1914cda3`. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/b7b9eb0a13f39688d5d919c7b9d5d4f7007cca54/docs/handoff/PROTON-INSTALLED-CLIENTS-THINKCENTRE-2026-12-11.md)
+
+Изменения Windows из `bf7e71a7` перенесены в основной рабочий ряд через `5861a2db`. Ветка интеграции собрана из этого ряда. Поставляемый код совпадает с принятым `1914cda3`. Решение о слиянии в `main` принимает владелец после приёмки клиентов. [Ветка интеграции](https://github.com/1521572-lang/xgw/tree/integration/proton-ui-20261211) · [Исходный план внедрения](https://github.com/1521572-lang/xgw/blob/0fc205fb92afdd62ec47b83016cbc1e36729a255/docs/handoff/PROTON-WINDOWS-UI-ROLLOUT-2026-12-10.md)
+
+Рабочая замена Proton принята на `1914cda3`. Сверены 631 файл, настройки, БД и юнит. Перезапущен только `xgw.service`, прямой и проксированный HTTPS вернули 200, статус `HEALTHY`. В отчёте открыто запасное окно через `--builtin`, а страницы показаны до загрузки данных. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e81a95fcb67672593310fd413269b5e829247f83/docs/reports/2026-12-11T0233Z_proton-code-live-r2.md)
 
 На `171246b4` прошли 28 контрактов и репетиция точного возврата. Новый тест остановился до установки на сравнении временных меток тестового архива. Рабочие фазы остались `NOT_RUN`, шлюз сохранил статус `HEALTHY` и HTTPS 200. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1e7d08bfcce70a5e704835a32b316b52be278792/docs/reports/2026-12-11T0207Z_proton-code-live.md)
 

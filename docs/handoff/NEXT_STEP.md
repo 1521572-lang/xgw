@@ -1,6 +1,8 @@
-# Следующий шаг · повтор проверки рабочего отката Proton
+# Следующий шаг · приёмка установленных клиентов Proton
 
-Повторить проверку точного отката на `01228af2` в VM. После успешного прогона провести ограничённую установку с перезапуском `xgw.service` в согласованное окно. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/eb65bac274f97c1eb19b6b72f2dca4920818af31/docs/handoff/PROTON-CODE-LIVE-R2-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+На ThinkCentre проверить установленный Proton через штатный `xgw gui`, обе темы, трей и отрисовку веб-панели после первого ответа API. Помощник закреплён на `b86f316b`, установленный пакет на `1914cda3`. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/b7b9eb0a13f39688d5d919c7b9d5d4f7007cca54/docs/handoff/PROTON-INSTALLED-CLIENTS-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+
+Рабочая замена Proton принята на `1914cda3`. Сверены 631 файл, настройки, БД и юнит. Перезапущен только `xgw.service`, прямой и проксированный HTTPS вернули 200, статус `HEALTHY`. В отчёте открыто запасное окно через `--builtin`, а страницы показаны до загрузки данных. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e81a95fcb67672593310fd413269b5e829247f83/docs/reports/2026-12-11T0233Z_proton-code-live-r2.md)
 
 На `171246b4` прошли 28 контрактов и репетиция точного возврата. Новый тест остановился до установки на сравнении временных меток тестового архива. Рабочие фазы остались `NOT_RUN`, шлюз сохранил статус `HEALTHY` и HTTPS 200. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1e7d08bfcce70a5e704835a32b316b52be278792/docs/reports/2026-12-11T0207Z_proton-code-live.md)
 
