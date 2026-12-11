@@ -89,13 +89,16 @@ def start(root: Path) -> float:
 
 
 def extract_backup(archive: Path, destination: Path) -> None:
-    def preserve_member(member: tarfile.TarInfo, directory: str) -> tarfile.TarInfo:
-        backup_filter(member, directory)
-        return member
-
     destination.mkdir()
     with tarfile.open(archive, "r:*") as content:
-        content.extractall(destination, filter=preserve_member, numeric_owner=True)
+        for member in content:
+            backup_filter(member, str(destination))
+    # Use the same timestamp handling for extraction and GNU tar --compare.
+    live.run(
+        ["/usr/bin/tar", "--extract", "--numeric-owner", "--same-permissions",
+         "--delay-directory-restore", "--directory", str(destination), "--file", str(archive)],
+        timeout=40,
+    )
 
 
 def recover_pending(source: Path, root: Path) -> None:
@@ -131,6 +134,7 @@ def run_window(root: Path, source: Path, backup: Path, work: Path) -> None:
     compare_backup(root, backup)
     saved = work / "saved"
     extract_backup(backup, saved)
+    compare_backup(saved, backup)
     original = fingerprint(saved, BACKUP_PATHS)
     if fingerprint(root, BACKUP_PATHS) != original:
         raise live.WindowError("INSTALLED_BACKUP_MISMATCH")

@@ -1,6 +1,7 @@
 import json
+import os
 import sqlite3
-import tarfile
+import subprocess
 import time
 from contextlib import closing
 
@@ -29,9 +30,14 @@ def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch):
     database.parent.mkdir(parents=True)
     with closing(sqlite3.connect(database)) as db:
         db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
-    with tarfile.open(backup, "w") as archive:
-        for path in BACKUP_PATHS:
-            archive.add(root / path, arcname=path.as_posix())
+    original_file = root / CODE_PATHS[0] / "old"
+    timestamp = 1_767_016_800_123_456_789
+    os.utime(original_file, ns=(timestamp, timestamp))
+    subprocess.run(
+        ["/usr/bin/tar", "--create", "--format=pax", "--numeric-owner", "--directory", str(root),
+         "--file", str(backup), "--", *(path.as_posix() for path in BACKUP_PATHS)],
+        check=True, timeout=30,
+    )
     original = fingerprint(root, BACKUP_PATHS)
     status = root / "run/xgw/status.json"
     status.parent.mkdir(parents=True)
@@ -85,4 +91,5 @@ def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch):
 
     assert calls == ["start", "stop", "start"]
     assert fingerprint(root, BACKUP_PATHS) == original
+    assert original_file.stat().st_mtime_ns == timestamp
     assert (work / "rejected" / CODE_PATHS[0] / "new").read_bytes() == b"new"
