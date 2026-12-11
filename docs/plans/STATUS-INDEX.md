@@ -347,7 +347,9 @@
 
 В ветке интеграции закреплён принятый `032eecd6`. Слияние в `main` ожидает решения владельца. Текущий `main` на `71ba93b1` входит в историю кандидата, разница составляет 1629 коммитов. [Ветка интеграции](https://github.com/1521572-lang/xgw/tree/integration/proton-ui-20261211) · [Сравнение ревизий](https://github.com/1521572-lang/xgw/compare/71ba93b15a430460f275817ac41dc9cf373cbfef...032eecd6473dcaf3a8c9f004ced4ea00d466d574)
 
-P2 · Flash проверяет чтение счётчиков nftables на `d38eea05`. Временный сбой должен сохранять таблицу и отсчёт, а отсутствие таблицы должно запускать восстановление учёта. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/19f79db96c92e3e29eba445d0cc6b530a89a0caf/docs/handoff/P2-NFT-ACCOUNTING-READ-THINKCENTRE-2026-12-12.md)
+P2 · Flash проверяет учёт WAN при ошибке чтения маршрута на `5cff6b29`. Временный сбой должен сохранять действующую таблицу, а подтверждённая смена WAN должна обновлять её штатно. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/d7fd7985f4fd6b95b5f1f87b3381d311fd266b36/docs/handoff/P2-WAN-ACCOUNTING-ROUTE-THINKCENTRE-2026-12-12.md)
+
+На `d38eea05` принято чтение счётчиков nftables при сбоях. На ThinkCentre прошли 53 проверки без падений и пропусков. Подтверждены сохранение таблицы и отсчёта при временной ошибке, восстановление после исчезновения таблицы и точные суммы устройств и WAN. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ae13ca585f3c1139b2f9b6bbdd5627a497d8ba04/docs/reports/2026-12-11T2308Z_p2-nft-accounting-read.md)
 
 На `d703b2b9` принят учёт неполных счётчиков Xray. На ThinkCentre прошли 75 проверок без падений и пропусков. Подтверждены независимый учёт направлений, сохранение последнего достоверного отсчёта и использование первого корректного значения как базы. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ac7d9732d4612c2f4e2bdc4b57b9d35fad7f3ffc/docs/reports/2026-12-11T2248Z_p2-xray-partial-counters.md)
 
