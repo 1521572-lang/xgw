@@ -158,6 +158,7 @@ class Meter:
         self._xray_last: dict[str, int] | None = None
         self._nft_last: dict[str, int] | None = None
         self._pending: dict[tuple[str, str, str], list[int]] = {}  # (день, вид, ключ) → расход
+        self._pending_labels: dict[str, dict] = {}
         self._next = 0.0
         self._pruned = ""
         self._warned = ""
@@ -178,19 +179,20 @@ class Meter:
         if now < self._next:
             return False
         self._next = now + USAGE_EVERY
-        labels: dict[str, dict] = {}
         counted = self._devices()
         day = today(self.clock)
         if counted is not None:
             readings, owners, labels = counted
             self._add(self._nft_last, readings, owners, day=day)
             self._nft_last = readings
+            self._pending_labels.update(labels)
         rows = [(*identity, *counters) for identity, counters in sorted(self._pending.items())]
         if rows:
             store.add_usage_batch(rows)
             self._pending.clear()
-        if labels:
-            self._save_labels(store, labels)
+        if self._pending_labels:
+            self._save_labels(store, self._pending_labels)
+            self._pending_labels.clear()
         if self._pruned != day:
             self._pruned = day
             before = datetime.date.fromisoformat(day) - datetime.timedelta(days=USAGE_DAYS)
@@ -291,16 +293,13 @@ class Meter:
             return None
 
     def _save_labels(self, store: Store, labels: dict[str, dict]) -> None:
-        try:
-            saved = json.loads(store.get_meta(LABELS_META) or "{}")
-        except ValueError:
-            saved = {}
-        merged = {**(saved if isinstance(saved, dict) else {}), **labels}
+        saved = _load_metadata(store.get_meta(LABELS_META))
+        merged = {**saved, **labels}
         if merged != saved:
             store.set_meta(LABELS_META, json.dumps(merged, ensure_ascii=False, sort_keys=True))
 
 
-def _report_metadata(raw: str | None) -> dict:
+def _load_metadata(raw: str | None) -> dict:
     try:
         value = json.loads(raw or "{}")
     except (ValueError, RecursionError):
@@ -404,7 +403,7 @@ def report(cfg: Config, paths: Paths, days: int, *, clock: Callable[[], float] =
                 rows, saved_labels, saved_quotas = reader.usage_snapshot(
                     since, LABELS_META, through=through,
                 )
-    return summary(rows, _report_metadata(saved_labels), _report_metadata(saved_quotas),
+    return summary(rows, _load_metadata(saved_labels), _load_metadata(saved_quotas),
                    dnsmasq.read_leases(paths),
                    days=days, since=since)
 

@@ -201,6 +201,65 @@ def test_meter_retry_preserves_days_without_duplicate_traffic(paths):
         assert [(row["day"], row["down"]) for row in rows] == [(previous_day, 70), (current_day, 140)]
 
 
+@pytest.mark.parametrize("failed_table", ["usage", "meta"])
+def test_meter_retries_device_labels_after_the_device_goes_offline(paths, failed_table):
+    cfg = Config()
+    cfg.network.lan_if, cfg.network.wan_if = "lan0", "wan0"
+    ip = "192.168.50.20"
+    dnsmasq.leases_path(paths).write_text(f"1900000000 {PHONE} {ip} phone *\n", encoding="utf-8")
+    saved_labels = {"old-device": {"name": "station", "ip": "192.168.50.30"}}
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    day = usage.today(lambda: now)
+    nft = _Nft()
+    meter = usage.Meter(cfg, paths, runner=nft, clock=lambda: now)
+
+    with closing(Store(paths.db_file)) as store:
+        store.set_meta(usage.LABELS_META, json.dumps(saved_labels))
+        assert not meter.step(store, {}, None, ())  # создание таблицы на первом шаге
+        store.conn.execute(
+            f"CREATE TEMP TRIGGER fail_sample BEFORE INSERT ON {failed_table} "
+            "BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END"
+        )
+        nft.listing = _nft_json({ip: 7}, {ip: 11}, 0, 0)
+        now += usage.USAGE_EVERY
+        with pytest.raises(sqlite3.IntegrityError, match="fixture write failure"):
+            meter.step(store, {}, None, ())
+        assert json.loads(store.get_meta(usage.LABELS_META)) == saved_labels
+        assert bool(store.usage_since(day)) == (failed_table == "meta")
+        store.conn.execute("DROP TRIGGER fail_sample")
+
+        nft.listing = _nft_json({}, {}, 0, 0)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ()) == (failed_table == "usage")
+        now += usage.USAGE_EVERY
+        assert not meter.step(store, {}, None, ())
+        assert json.loads(store.get_meta(usage.LABELS_META)) == {
+            **saved_labels, PHONE: {"name": "phone", "ip": ip},
+        }
+        assert usage.report(cfg, paths, 1, clock=lambda: now)["devices"] == [
+            {"key": PHONE, "name": "phone", "ip": ip, "up": 7, "down": 11},
+        ]
+
+
+def test_meter_replaces_device_labels_after_a_decoder_error(paths, monkeypatch):
+    failed_data = '{"sample":"unreadable"}'
+    decode = json.loads
+
+    def decode_labels(raw, *args, **kwargs):
+        if raw == failed_data:
+            raise RecursionError("injected decoder failure")
+        return decode(raw, *args, **kwargs)
+
+    monkeypatch.setattr(json, "loads", decode_labels)
+    labels = {PHONE: {"name": "phone", "ip": "192.168.50.20"}}
+    meter = usage.Meter(Config(), paths, runner=None, clock=lambda: NOW)
+    monkeypatch.setattr(meter, "_devices", lambda: ({}, {}, labels))
+    with closing(Store(paths.db_file)) as store:
+        store.set_meta(usage.LABELS_META, failed_data)
+        assert not meter.step(store, {}, None, ())
+        assert json.loads(store.get_meta(usage.LABELS_META)) == labels
+
+
 @pytest.mark.parametrize("layout", ["missing", "empty_legacy", "usage_legacy"])
 def test_report_reads_without_creating_or_migrating_state(paths, layout):
     day = usage.today(lambda: NOW)
