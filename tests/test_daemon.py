@@ -2641,8 +2641,8 @@ def test_disabled_server_leaves_the_core_without_asking_subscriptions_again(daem
 
 
 def test_device_server_is_applied_at_once(daemon):
-    """Свой сервер устройства (Ф4): сборка срочная и окна перезапуска не ждёт (отчёт Ф4: выбор
-    записан, а конфиг Xray прежний); с 0.2.0 это одно правило routing — через API ядра."""
+    """Свой сервер устройства (Ф4): первый шаг ставит срочную сборку, готовое правило
+    применяется на ближайшем шаге без ожидания окна перезапуска."""
     _started(daemon)
     from xgw.generator import builder
 
@@ -2653,7 +2653,15 @@ def test_device_server_is_applied_at_once(daemon):
     )
     second = _second(
         daemon, lambda cfg: cfg.managed.routes.update({"192.168.50.20": member.fingerprint}))
+    gate, _, _ = _blocked_build(second)
     try:
+        second.tick()
+        job = second._build
+        assert job is not None and job.request.urgent
+        assert not second.applied and engine.read_json(second.paths.xray_config_file) == applied
+
+        gate.set()
+        assert job.done.wait(5)
         second.tick()
         ((config, urgent),) = second.applied
         assert urgent
@@ -2664,6 +2672,9 @@ def test_device_server_is_applied_at_once(daemon):
         second.tick()
         assert len(second.applied) == 1  # второй раз пересобирать нечего
     finally:
+        gate.set()
+        if second._build is not None:
+            second._build.done.wait(5)
         second.store.close()
 
 
