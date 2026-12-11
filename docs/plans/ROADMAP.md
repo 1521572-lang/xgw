@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 11 декабря.** Проверить обновление только файлов XGW в VM на `56cc6013`. Подтвердить точный возврат из архива фактически установленного пакета, сохранность прежнего юнита и запуск CLI. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/b6c28179d2a341668092d56ba58cf01b7070de7d/docs/handoff/PROTON-CODE-REHEARSAL-THINKCENTRE-2026-12-11.md)
+**Следующий шаг на 11 декабря.** Проверить рабочий сценарий обновления Proton на `171246b4` в VM и провести ограничённую установку с перезапуском `xgw.service` в согласованное окно. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/11bbc076f81ec450a4f7a7e578611dd4fcb772c1/docs/handoff/PROTON-CODE-LIVE-THINKCENTRE-2026-12-11.md)
+
+На `56cc6013` прошли 15 контрактов, замена 631 файла и точный возврат из копии фактически установленного пакета. Подтверждены CLI, настройки, SQLite, прежний юнит и его зависимости. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ef29520aac641a2b24fadde72d896a045fe86c36/docs/reports/2026-12-11T0148Z_proton-code-rehearsal.md)
 
 Проверка рабочего окна на `1914cda3` подтвердила исходное состояние, SQLite и контрольный HTTPS 200. Полная установка осталась `NOT_RUN`: возврат системного тома не подтверждён. Фактические файлы XGW и старый юнит доступны в проверенной копии. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/759590de0a3b49ed77ae021691dd3aebce650d0c/docs/reports/2026-12-11T0127Z_proton-ui-live-install.md)
 
