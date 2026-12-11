@@ -18,7 +18,7 @@ from PyQt6.QtTest import QTest  # noqa: E402
 
 from vpn_ui.qt import Qt  # noqa: E402
 from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
-from vpn_ui.xgw.catalog import POOL, Source  # noqa: E402
+from vpn_ui.xgw.catalog import POOL  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, listing, login  # noqa: E402
 
@@ -193,14 +193,21 @@ def test_sidebar_source_note_reserves_wrapped_height(tmp_path):
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
     window.resize(1000, 700)
-    label_text = listing.pool_summary({"free_pool": {"mode": "off"}})[1]
-    bridge.sources = [Source(POOL, "Бесплатный пул", label_text), Source("sub:a", "Подписка", "Готово")]
-    window.sidebar.render()
-    window.show()
+    state = {"free_pool": {"mode": "off"}, "subscriptions": [{"name": "a", "secure": True}]}
+    label_text = listing.pool_summary(state)[1]
     screenshots = os.environ.get("XGW_SIDEBAR_SCREENSHOTS")
     try:
+        window.show()
+        app.processEvents()
+        bridge.on_state(state)
         sidebar = window.sidebar
         note = sidebar.source_note
+        sources = {}
+        for row in range(sidebar.sources.count()):
+            item = sidebar.sources.item(row)
+            sources[item.data(Qt.ItemDataRole.UserRole)] = item
+        assert sources.keys() == {POOL, "sub:a"}
+        sidebar.sources.setCurrentItem(sources[POOL])
         for theme_name in ("dark", "light"):
             window.apply_theme(theme_name)
             heights = {}
@@ -217,10 +224,10 @@ def test_sidebar_source_note_reserves_wrapped_height(tmp_path):
                     path = Path(screenshots) / f"sidebar-note-{theme_name}-{width}.png"
                     assert sidebar.grab().save(str(path))
             assert heights[200] > heights[280]
-            sidebar.sources.setCurrentRow(1)
+            sidebar.sources.setCurrentItem(sources["sub:a"])
             app.processEvents()
-            assert note.text() == "Готово" and note.height() < heights[280]
-            sidebar.sources.setCurrentRow(0)
+            assert note.text() == "Серверов нет" and note.height() < heights[280]
+            sidebar.sources.setCurrentItem(sources[POOL])
             app.processEvents()
             assert note.text() == label_text and note.height() == heights[280]
     finally:
