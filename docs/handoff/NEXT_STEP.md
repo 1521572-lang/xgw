@@ -1,6 +1,8 @@
-# Следующий шаг · рабочая замена файлов Proton
+# Следующий шаг · повтор проверки рабочего отката Proton
 
-Проверить рабочий сценарий обновления Proton на `171246b4` в VM и провести ограничённую установку с перезапуском `xgw.service` в согласованное окно. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/11bbc076f81ec450a4f7a7e578611dd4fcb772c1/docs/handoff/PROTON-CODE-LIVE-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+Повторить проверку точного отката на `01228af2` в VM. После успешного прогона провести ограничённую установку с перезапуском `xgw.service` в согласованное окно. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/eb65bac274f97c1eb19b6b72f2dca4920818af31/docs/handoff/PROTON-CODE-LIVE-R2-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+
+На `171246b4` прошли 28 контрактов и репетиция точного возврата. Новый тест остановился до установки на сравнении временных меток тестового архива. Рабочие фазы остались `NOT_RUN`, шлюз сохранил статус `HEALTHY` и HTTPS 200. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1e7d08bfcce70a5e704835a32b316b52be278792/docs/reports/2026-12-11T0207Z_proton-code-live.md)
 
 На `56cc6013` прошли 15 контрактов, замена 631 файла и точный возврат из копии фактически установленного пакета. Подтверждены CLI, настройки, SQLite, прежний юнит и его зависимости. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/ef29520aac641a2b24fadde72d896a045fe86c36/docs/reports/2026-12-11T0148Z_proton-code-rehearsal.md)
 
