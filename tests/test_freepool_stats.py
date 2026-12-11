@@ -267,6 +267,35 @@ def test_diary_aggregates_only_requested_local_days(store, monkeypatch, output_f
     assert store.path.read_bytes() == before
 
 
+def test_diary_preserves_traffic_after_counter_decode_failure(store, monkeypatch):
+    paths = Paths.from_env()
+    failed_data = '{"sample":"unreadable"}'
+    decode = json.loads
+
+    def decode_counters(raw, *args, **kwargs):
+        if raw == failed_data:
+            raise RecursionError("injected decoder failure")
+        return decode(raw, *args, **kwargs)
+
+    monkeypatch.setattr(json, "loads", decode_counters)
+    store.set_meta(stats.STATS_META, failed_data)
+    store.add_usage(DAY, [("pool", "pool", 3, 9, 0)])
+    before = store.path.read_bytes()
+
+    def read():
+        return stats.read_report(paths, 1, clock=lambda: NOW)[0]
+
+    row = read()
+    assert row == {"day": DAY, "pool_up": 3, "pool_down": 9, "sub_up": 0, "sub_down": 0}
+    assert store.path.read_bytes() == before
+    assert store.get_meta(stats.STATS_META) == failed_data
+
+    diary = stats.Diary(store, clock=lambda: NOW)
+    diary.count("measured")
+    row = read()
+    assert row["measured"] == 1 and row["pool_down"] == 9
+
+
 def test_cli_diary_readiness_uses_status_without_config_or_private_route_details(
     store, monkeypatch, capsys,
 ):

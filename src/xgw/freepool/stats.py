@@ -63,7 +63,7 @@ def day_of(ts: float) -> str:
 def load(store) -> dict[str, dict[str, float]]:
     try:
         loaded = json.loads(store.get_meta(STATS_META) or "{}")
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
     if not isinstance(loaded, dict):
         return {}
@@ -203,7 +203,7 @@ def read_snapshot(paths: Paths, days: int) -> dict:
 def read_status(paths: Paths) -> object:
     try:
         return json.loads(paths.status_file.read_bytes())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 

@@ -54,6 +54,37 @@ def test_require_ready_reports_incomplete_baseline_and_does_not_create_db(tmp_pa
     assert not paths.db_file.exists()
 
 
+def test_collector_keeps_diary_and_recovers_after_status_decoder_failure(tmp_path, monkeypatch):
+    paths = Paths(tmp_path)
+    paths.ensure()
+    with closing(Store(paths.db_file)):
+        pass
+    failed_data = b'{"sample":"unreadable"}'
+    decode = json.loads
+
+    def decode_status(raw, *args, **kwargs):
+        if raw == failed_data:
+            raise RecursionError("injected decoder failure")
+        return decode(raw, *args, **kwargs)
+
+    monkeypatch.setattr(json, "loads", decode_status)
+    paths.status_file.write_bytes(failed_data)
+    before = paths.db_file.read_bytes()
+    rows = []
+    now = 0
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+        write_ready(paths)
+
+    assert diary_collect.collect(paths, 5, 5, require_ready=False, emit=rows.append,
+                                 clock=lambda: now, sleep=advance) == 0
+    assert [row["routing"]["reason"] for row in rows] == ["status_unavailable", "ready"]
+    assert all(row["snapshot"] is not None for row in rows)
+    assert paths.db_file.read_bytes() == before
+
+
 def test_collector_skips_overdue_ticks_and_takes_deadline_sample(tmp_path):
     paths = Paths(tmp_path)
     rows = []
