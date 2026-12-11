@@ -24,35 +24,48 @@ class Origin(threading.Thread):
         super().__init__(daemon=True)
         self.size, self.chunk, self.pause = size, chunk, pause
         self.paths: list[str] = []
+        self.stopped = threading.Event()
         self.sock = socket.socket()
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(8)
+        self.sock.settimeout(0.2)
         self.port = self.sock.getsockname()[1]
         self.start()
 
     def run(self):
-        while True:
+        while not self.stopped.is_set():
             try:
                 conn, _ = self.sock.accept()
+            except TimeoutError:
+                continue
             except OSError:
                 return
-            threading.Thread(target=self._serve, args=(conn,), daemon=True).start()
+            self._serve(conn)
+
+    def close(self):
+        self.stopped.set()
+        self.join(timeout=5)
+        self.sock.close()
+        assert not self.is_alive(), "speed fixture did not stop"
 
     def _serve(self, conn: socket.socket):
         try:
+            conn.settimeout(2)
             request = conn.recv(65536).decode("latin-1")
+            if not request:
+                return
             self.paths.append(request.split(" ")[1])
             if "/forbidden" in request.split("\r\n")[0]:
                 conn.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
                 return
             conn.sendall(f"HTTP/1.1 200 OK\r\nContent-Length: {self.size}\r\n\r\n".encode())
             left = self.size
-            while left > 0:
+            while left > 0 and not self.stopped.is_set():
                 part = min(self.chunk, left)
                 conn.sendall(b"x" * part)
                 left -= part
                 if self.pause:
-                    time.sleep(self.pause)
+                    self.stopped.wait(self.pause)
         except OSError:
             pass
         finally:
@@ -70,7 +83,7 @@ def origin():
 
     yield factory
     for server in servers:
-        server.sock.close()
+        server.close()
 
 
 def _cfg(url: str, fallback: str = "", *, max_mb: int = 2, max_seconds: int = 8) -> Config:

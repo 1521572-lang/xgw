@@ -326,6 +326,7 @@ def _rescan(daemon: Dpi) -> None:
 
 
 def test_spare_that_answers_only_with_fragmenting_gets_it_and_keeps_it(dpi):
+    dpi.refresh_wait = None
     _started(dpi)
     spare = dpi.spare()
     dpi.blocked.add(spare.probe_tag)

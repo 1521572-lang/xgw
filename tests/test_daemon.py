@@ -2623,6 +2623,7 @@ def test_disabled_server_leaves_the_core_without_asking_subscriptions_again(daem
     )
     assert len(member.fingerprint) == 8
     second = _second(daemon, lambda cfg: cfg.managed.disabled.append(member.fingerprint))
+    second.refresh_wait = None
     try:
         second.tick()
         assert second.collected == []  # подписки заново не запрашивались
@@ -2792,6 +2793,7 @@ def test_switched_capture_is_reported_as_turned_on_not_as_lost_rules(guarded):
     перезапущен с новым inbound'ом, правила нового режима загружены. Событие — «перехват
     включён», а не «правила сети не были загружены», будто их кто-то стёр."""
     daemon, capture = guarded
+    daemon.refresh_wait = None
     original_apply = daemon._apply
 
     def apply(config, *, urgent, singbox=None, source=None):
@@ -4010,6 +4012,7 @@ def test_dead_high_member_is_replaced_by_a_medium_spare(daemon):
     """Issue #2, критерий 1: «высоких» двое при max_members = 3 — третий участник «средний»
     (приоритет не фильтр). Мёртвого «высокого» через rotate_after_min меняет «средний»
     запасной, состояние HEALTHY, «заменить некем» нет."""
+    daemon.refresh_wait = None
     high = _rated(daemon)
     _started(daemon)
     daemon.next_refresh = daemon.t + 3600

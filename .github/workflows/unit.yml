@@ -36,5 +36,6 @@ jobs:
           name: xgw-unit-results
           path: |
             ${{ runner.temp }}/xgw-unit-results/junit.xml
+            ${{ runner.temp }}/xgw-unit-results/junit-*.xml
             ${{ runner.temp }}/xgw-unit-results/coverage.xml
           retention-days: 14

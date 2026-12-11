@@ -15,18 +15,20 @@ mkdir -- "$reports"
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 # systemd may set a long TMPDIR. Linux pathname Unix sockets have a 107-byte limit.
-state=$(mktemp -d /tmp/xgwci.XXXXXXXX)
+state=$(mktemp -d /tmp/xgw.XXXXXXXX)
 trap 'rm -rf -- "$state"' EXIT
 mkdir -- "$state/home" "$state/tmp" "$state/runtime"
 
 ci_python() {
-    env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$state/home" TMPDIR="$state/tmp" \
-        XDG_RUNTIME_DIR="$state/runtime" XGW_ROOT="$state/xgw" PYTHONPATH=.:src:tests \
-        PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 QT_QPA_PLATFORM=offscreen COVERAGE_FILE="$state/coverage" \
+    local sandbox=$1 coverage_file=$2
+    shift 2
+    env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$sandbox/home" TMPDIR="$sandbox/tmp" \
+        XDG_RUNTIME_DIR="$sandbox/runtime" XGW_ROOT="$sandbox/xgw" PYTHONPATH=.:src:tests \
+        PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 QT_QPA_PLATFORM=offscreen COVERAGE_FILE="$coverage_file" \
         "$python" -B -P -u "$@"
 }
 
-ci_python - <<'PY'
+ci_python "$state" "$state/coverage" - <<'PY'
 import sqlite3
 import sys
 
@@ -41,23 +43,76 @@ print(f"coverage.py {coverage.__version__}, PyQt {QtCore.PYQT_VERSION_STR}, Qt {
 PY
 
 pytest_rc=0
-ci_python -m coverage run --branch --source=src/xgw,vpn_ui -m pytest \
-    -o addopts= -p no:cacheprovider -v -rfEs --tb=short --durations=10 \
-    --basetemp="$state/pytest" --junitxml="$reports/junit.xml" --ignore=tests/stand tests || pytest_rc=$?
+complete=1
+junit_inputs=()
+coverage_inputs=()
+
+run_suite() {
+    local name=$1 rc=0 sandbox="$state/${#junit_inputs[@]}"
+    local junit="$reports/junit-$name.xml" data="$state/coverage.$name"
+    shift
+    mkdir -p -- "$sandbox/home" "$sandbox/tmp" "$sandbox/runtime"
+    ci_python "$sandbox" "$data" -m coverage run --branch --source=src/xgw,vpn_ui -m pytest \
+        -o addopts= -o "junit_suite_name=$name" -p no:cacheprovider -v -rfEs --tb=short --durations=10 \
+        --basetemp="$sandbox/pytest" --junitxml="$junit" "$@" || rc=$?
+    printf 'CI_SUITE=%s RC=%s\n' "$name" "$rc"
+    if (( pytest_rc == 0 || (pytest_rc == 1 && rc > 1) )); then
+        pytest_rc=$rc
+    fi
+    if (( rc > 1 )) || [[ ! -s "$junit" || ! -s "$data" ]]; then
+        complete=0
+    fi
+    junit_inputs+=("$junit")
+    coverage_inputs+=("$data")
+}
+
+# Each Qt module owns its application lifetime in a clean interpreter.
+qt_tests=(tests/test_gui_poll.py tests/test_gui_qt.py tests/test_vpn_ui_map_visibility.py
+          tests/test_vpn_ui_sidebar.py tests/test_vpn_ui_window.py)
+unit_excludes=(--ignore=tests/stand)
+for path in "${qt_tests[@]}"; do
+    unit_excludes+=("--ignore=$path")
+done
+ulimit -c 0
+run_suite unit "${unit_excludes[@]}" tests
+for path in "${qt_tests[@]}"; do
+    module=${path##*/}
+    run_suite "${module%.py}" "$path"
+done
+
+if (( ! complete )); then
+    echo 'CI suite incomplete; retaining individual JUnit reports' >&2
+    exit "$((pytest_rc == 0 ? 1 : pytest_rc))"
+fi
+
 coverage_rc=0
-ci_python -m coverage xml -o "$reports/coverage.xml" || coverage_rc=$?
+ci_python "$state" "$state/coverage" -m coverage combine "${coverage_inputs[@]}" &&
+    ci_python "$state" "$state/coverage" -m coverage xml -o "$reports/coverage.xml" || coverage_rc=$?
 report_rc=0
-if [[ -s "$reports/junit.xml" && -s "$reports/coverage.xml" ]]; then
-    ci_python - "$reports" <<'PY' || report_rc=$?
+ci_python "$state" "$state/coverage" - "$reports" "${junit_inputs[@]}" <<'PY' || report_rc=$?
 import sys
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
 from docs.helpers.acceptance_test_gate import read, read_coverage
 
 reports = Path(sys.argv[1])
-cases = read(reports / "junit.xml", Path.cwd())
-required_gui = {"test_gui_qt", "test_vpn_ui_map_visibility", "test_vpn_ui_sidebar",
+combined = ET.Element("testsuites")
+for filename in sys.argv[2:]:
+    root = ET.parse(filename).getroot()
+    if root.tag == "testsuite":
+        combined.append(root)
+    elif root.tag == "testsuites":
+        combined.extend(root)
+    else:
+        raise SystemExit(f"Invalid JUnit root in {Path(filename).name}")
+junit = reports / "junit.xml"
+staged = reports / ".junit.xml.tmp"
+ET.ElementTree(combined).write(staged, encoding="utf-8", xml_declaration=True)
+cases = read(staged, Path.cwd())
+staged.replace(junit)
+required_gui = {"test_gui_poll", "test_gui_qt", "test_vpn_ui_map_visibility", "test_vpn_ui_sidebar",
                 "test_vpn_ui_window"}
 executed_gui = Counter()
 for node, case in cases.items():
@@ -73,10 +128,6 @@ for label, metric in (("LINE", "lines"), ("BRANCH", "branches")):
 if missing := required_gui - executed_gui.keys():
     raise SystemExit("GUI suites without passing tests: " + ", ".join(sorted(missing)))
 PY
-else
-    echo 'JUnit or coverage XML is missing' >&2
-    report_rc=1
-fi
 if (( pytest_rc != 0 )); then
     exit "$pytest_rc"
 fi

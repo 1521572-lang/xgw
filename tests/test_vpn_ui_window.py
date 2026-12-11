@@ -23,6 +23,11 @@ from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, listing, login  # noqa: E402
 
 
+@pytest.fixture(scope="module")
+def app():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
 def test_theme_belongs_to_current_qapplication():
     code = """
 from PyQt6 import QtWidgets, sip
@@ -46,8 +51,7 @@ assert second.palette.name == "light"
                    env={**os.environ, "PYTHONPATH": str(root), "XGW_UI_QT": "PyQt6"})
 
 
-def test_standalone_status_tracks_the_confirmed_route(tmp_path):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def test_standalone_status_tracks_the_confirmed_route(tmp_path, app):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -77,8 +81,7 @@ def test_standalone_status_tracks_the_confirmed_route(tmp_path):
         window.close()
 
 
-def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, app):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -103,8 +106,7 @@ def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path):
         window.close()
 
 
-def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, app):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -154,8 +156,7 @@ def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path):
         window.close()
 
 
-def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path, app):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -187,8 +188,7 @@ def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path):
         window.close()
 
 
-def test_sidebar_source_note_reserves_wrapped_height(tmp_path):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def test_sidebar_source_note_reserves_wrapped_height(tmp_path, app):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -234,8 +234,7 @@ def test_sidebar_source_note_reserves_wrapped_height(tmp_path):
         window.close()
 
 
-def test_connection_card_variants_and_protocol_pill(tmp_path):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def test_connection_card_variants_and_protocol_pill(tmp_path, app):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
