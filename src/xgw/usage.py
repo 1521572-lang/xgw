@@ -52,6 +52,8 @@ SET_TIMEOUT = "1d"  # устройство молчит сутки — его э
 USAGE_EVERY = 60.0
 USAGE_DAYS = 400
 LABELS_META = "usage_labels"  # ключ устройства → {"name", "ip"} последнего отсчёта
+NftCounters = tuple[dict[str, int], dict[str, int], dict[str, int]]
+NftSample = tuple[NftCounters, str]
 # Виды строк таблицы usage.
 DEVICE, SUB, POOL, DIRECT, WAN = "device", "sub", "pool", "direct", "wan"
 POOL_PREFIX = "pool-"
@@ -104,7 +106,7 @@ def _nft_bytes(counter: dict) -> int:
     return value
 
 
-def parse(listing: str) -> tuple[dict[str, int], dict[str, int], dict[str, int]]:
+def parse(listing: str) -> NftCounters:
     """`nft -j list table ip xgw_acct` → байт по адресам от устройств, к устройствам и
     именованные счётчики. Элемент набора со счётчиком в JSON nft — {"elem": {"val": адрес,
     "counter": {"packets", "bytes"}, …}}; без счётчика элемент пропускается."""
@@ -185,13 +187,16 @@ class Meter:
         if now < self._next:
             return False
         self._next = now + USAGE_EVERY
-        counted = self._devices()
+        sample, table_replaced = self._nft()
         day = today(self.clock)
-        if counted is not None:
-            readings, owners, labels = counted
-            self._add(self._nft_last, readings, owners, day=day)
+        if sample is not None:
+            counted, sample_day = sample
+            readings, owners, labels = self._devices(counted)
+            self._add(self._nft_last, readings, owners, day=sample_day)
             self._nft_last = readings
             self._pending_labels.update(labels)
+        if table_replaced:
+            self._nft_last = {}  # Следующий отсчёт новой таблицы считается с нуля.
         rows = [(*identity, *counters) for identity, counters in sorted(self._pending.items())]
         if rows:
             store.add_usage_batch(rows)
@@ -250,35 +255,30 @@ class Meter:
                 owners[ident] = kind, key, direction, factor
         return readings, owners
 
-    def _devices(self):
-        """Счётчики nftables: id → байт, id → (вид, ключ, направление, 0), подписи устройств;
-        None — в этом отсчёте их нет."""
+    def _devices(self, counted: NftCounters):
+        """Счётчики nftables с владельцами, направлениями и подписями устройств."""
         readings: dict[str, int] = {}
         owners: dict[str, tuple[str, str, str, float]] = {}
         labels: dict[str, dict] = {}
-        counted = self._nft()
-        if counted is not None:
-            ups, downs, named = counted
-            macs = {device["ip"]: device for device in dnsmasq.read_leases(self.paths)}
-            for direction, found in (("up", ups), ("down", downs)):
-                for ip, value in found.items():
-                    device = macs.get(ip)
-                    key = device["mac"] if device else f"ip:{ip}"
-                    labels[key] = {"name": device["name"] if device else "", "ip": ip}
-                    ident = f"nft:{direction}:{ip}"
-                    readings[ident], owners[ident] = value, (DEVICE, key, direction, 0.0)
-            for name, direction in ((WAN_OUT, "up"), (WAN_IN, "down")):
-                if name in named:
-                    ident = f"nft:{name}"
-                    readings[ident], owners[ident] = named[name], (WAN, WAN, direction, 0.0)
-            return readings, owners, labels
-        return None
+        ups, downs, named = counted
+        macs = {device["ip"]: device for device in dnsmasq.read_leases(self.paths)}
+        for direction, found in (("up", ups), ("down", downs)):
+            for ip, value in found.items():
+                device = macs.get(ip)
+                key = device["mac"] if device else f"ip:{ip}"
+                labels[key] = {"name": device["name"] if device else "", "ip": ip}
+                ident = f"nft:{direction}:{ip}"
+                readings[ident], owners[ident] = value, (DEVICE, key, direction, 0.0)
+        for name, direction in ((WAN_OUT, "up"), (WAN_IN, "down")):
+            if name in named:
+                ident = f"nft:{name}"
+                readings[ident], owners[ident] = named[name], (WAN, WAN, direction, 0.0)
+        return readings, owners, labels
 
-    def _nft(self) -> tuple[dict[str, int], dict[str, int], dict[str, int]] | None:
-        """Счётчики таблицы учёта; таблицы нет или она устарела (сменились LAN или WAN) —
-        поставить заново. При временном сбое чтения сохранить таблицу и прошлый отсчёт."""
+    def _nft(self) -> tuple[NftSample | None, bool]:
+        """Вернуть отсчёт действующей таблицы и признак её замены после чтения."""
         if self.runner is None:
-            return None
+            return None, False
         gateway = lan.gateway(self.cfg)
         lan_net = str(gateway.network) if gateway is not None and self.cfg.network.lan_if else ""
         wan_if = lan.wan_interface(self.cfg) or lan.read_default_route_interface(self.runner)
@@ -287,23 +287,35 @@ class Meter:
         else:
             wanted = render(self.cfg.network.lan_if, lan_net, wan_if or "")
         if not wanted:
-            return None
+            return None, False
+        if wanted == self._table:
+            return self._read_nft(self.runner), False
+
+        sample = self._read_nft(self.runner) if self._table else None
         try:
-            if wanted != self._table:
-                self.runner(["nft", "-f", "-"], input=wanted)
-                self._table = wanted
-                # Таблица новая — её счётчики с нуля: следующий отсчёт считается целиком.
-                self._nft_last = {}
-                return None
-            return parse(self.runner(["nft", "-j", "list", "table", "ip", TABLE]))
+            self.runner(["nft", "-f", "-"], input=wanted)
+        except (cmd.CommandError, OSError, ValueError) as exc:
+            self._warn_nft(exc)
+            return sample, False
+        self._table = wanted
+        return sample, True
+
+    def _read_nft(self, runner: cmd.Runner) -> NftSample | None:
+        try:
+            listing = runner(["nft", "-j", "list", "table", "ip", TABLE])
+            day = today(self.clock)
+            return parse(listing), day
         except (cmd.CommandError, OSError, ValueError, RecursionError) as exc:
             if isinstance(exc, cmd.CommandError) and nft.table_missing(exc):
                 self._table = ""
-            text = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
-            if text != self._warned and self.log is not None:
-                self.log.warning("учёт трафика устройств: %s", text)
-            self._warned = text
+            self._warn_nft(exc)
             return None
+
+    def _warn_nft(self, exc: Exception) -> None:
+        text = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+        if text != self._warned and self.log is not None:
+            self.log.warning("учёт трафика устройств: %s", text)
+        self._warned = text
 
     def _save_labels(self, store: Store, labels: dict[str, dict]) -> None:
         saved = _load_metadata(store.get_meta(LABELS_META))

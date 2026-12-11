@@ -62,8 +62,10 @@ class _Nft:
 
     def __init__(self):
         self.loads: list[str] = []
+        self.accounting_calls: list[str] = []
         self.listing = ""
         self.listing_error: cmd.CommandError | None = None
+        self.install_error: cmd.CommandError | None = None
         self.routes = "[]"
         self.route_error: cmd.CommandError | None = None
 
@@ -73,9 +75,13 @@ class _Nft:
                 raise self.route_error
             return self.routes
         if argv[:3] == ["nft", "-f", "-"]:
+            self.accounting_calls.append("load")
+            if self.install_error is not None:
+                raise self.install_error
             self.loads.append(input)
             return ""
         if argv[:5] == ["nft", "-j", "list", "table", "ip"]:
+            self.accounting_calls.append("read")
             if self.listing_error is not None:
                 raise self.listing_error
             return self.listing
@@ -237,6 +243,86 @@ def test_meter_updates_accounting_after_a_confirmed_wan_route_change(paths):
         assert not meter.step(store, {}, None, ())
         assert len(runner.loads) == 3
         assert 'iifname "ppp0" counter name "wan_in"' in runner.loads[-1]
+
+
+@pytest.mark.parametrize("install_fails", [False, True], ids=["replaced", "retry"])
+def test_meter_records_final_nft_sample_before_replacing_table(paths, install_fails):
+    cfg = Config()
+    cfg.network.lan_if, cfg.network.wan_if = "lan0", "wan0"
+    ip = "192.168.50.20"
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    runner = _Nft()
+    meter = usage.Meter(cfg, paths, runner=runner, clock=lambda: now)
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, {}, None, ())
+        runner.listing = _nft_json({ip: 40}, {ip: 80}, 200, 100)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+
+        cfg.network.wan_if = "ppp0"
+        runner.listing = _nft_json({ip: 50}, {ip: 90}, 230, 120)
+        if install_fails:
+            runner.install_error = cmd.CommandError("fixture install failure")
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+        assert runner.accounting_calls[-2:] == ["read", "load"]
+        assert len(runner.loads) == (1 if install_fails else 2)
+        day = usage.today(lambda: now)
+        assert {row["kind"]: (row["up"], row["down"]) for row in store.usage_since(day)} == {
+            usage.DEVICE: (50, 90), usage.WAN: (120, 230),
+        }
+
+        if install_fails:
+            runner.install_error = None
+            now += usage.USAGE_EVERY
+            assert not meter.step(store, {}, None, ())  # Тот же отсчёт уже записан.
+            assert runner.accounting_calls[-2:] == ["read", "load"]
+
+        assert len(runner.loads) == 2
+        assert 'iifname "ppp0" counter name "wan_in"' in runner.loads[-1]
+        runner.listing = _nft_json({ip: 12}, {ip: 21}, 11, 7)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+        assert {row["kind"]: (row["up"], row["down"]) for row in store.usage_since(day)} == {
+            usage.DEVICE: (62, 111), usage.WAN: (127, 241),
+        }
+
+
+def test_meter_keeps_the_sample_day_when_nft_replacement_crosses_midnight(paths):
+    cfg = Config()
+    cfg.network.wan_if = "wan0"
+    midnight = datetime.datetime(2026, 12, 12).timestamp()
+    now = midnight - 122
+    runner = _Nft()
+
+    def run(argv, *, input=None):
+        nonlocal now
+        output = runner(argv, input=input)
+        if input and 'iifname "ppp0"' in input:
+            now = midnight + 2
+        return output
+
+    meter = usage.Meter(cfg, paths, runner=run, clock=lambda: now)
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, {}, None, ())
+        runner.listing = _nft_json({}, {}, 200, 100)
+        now = midnight - 62
+        assert meter.step(store, {}, None, ())
+
+        cfg.network.wan_if = "ppp0"
+        runner.listing = _nft_json({}, {}, 230, 120)
+        now = midnight - 2
+        assert meter.step(store, {}, None, ())
+        assert now == midnight + 2
+
+        runner.listing = _nft_json({}, {}, 11, 7)
+        now = midnight + 62
+        assert meter.step(store, {}, None, ())
+        rows = store.usage_by_day("2026-12-11", through="2026-12-12")
+        assert sorted((row["day"], row["up"], row["down"]) for row in rows) == [
+            ("2026-12-11", 120, 230), ("2026-12-12", 7, 11),
+        ]
 
 
 def test_meter_writes_deltas_by_device_subscription_and_exit(paths):
@@ -429,10 +515,17 @@ def test_meter_replaces_device_labels_after_a_decoder_error(paths, monkeypatch):
 
     monkeypatch.setattr(json, "loads", decode_labels)
     labels = {PHONE: {"name": "phone", "ip": "192.168.50.20"}}
-    meter = usage.Meter(Config(), paths, runner=None, clock=lambda: NOW)
-    monkeypatch.setattr(meter, "_devices", lambda: ({}, {}, labels))
+    dnsmasq.leases_path(paths).write_text(f"1900000000 {PHONE} 192.168.50.20 phone *\n", encoding="utf-8")
+    cfg = Config()
+    cfg.network.lan_if, cfg.network.wan_if = "lan0", "wan0"
+    now = NOW
+    runner = _Nft()
+    meter = usage.Meter(cfg, paths, runner=runner, clock=lambda: now)
     with closing(Store(paths.db_file)) as store:
         store.set_meta(usage.LABELS_META, failed_data)
+        assert not meter.step(store, {}, None, ())
+        runner.listing = _nft_json({"192.168.50.20": 0}, {}, 0, 0)
+        now += usage.USAGE_EVERY
         assert not meter.step(store, {}, None, ())
         assert json.loads(store.get_meta(usage.LABELS_META)) == labels
 
