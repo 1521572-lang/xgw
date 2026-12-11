@@ -4,6 +4,7 @@
 import datetime
 import json
 import sqlite3
+import time
 from contextlib import closing
 
 import pytest
@@ -64,6 +65,55 @@ def test_diary_keeps_a_month(store):
     diary.count("measured")
     diary.flush(force=True)
     assert list(stats.load(store)) == [DAY]
+
+
+@pytest.mark.parametrize("local_time", [
+    datetime.datetime(2026, 4, 4, 0, 30),
+    datetime.datetime(2026, 11, 2, 23, 30),
+], ids=["spring", "autumn"])
+def test_diary_retention_uses_local_dates_across_dst(store, monkeypatch, local_time):
+    newest = local_time.date()
+    oldest = newest - datetime.timedelta(days=stats.KEEP_DAYS)
+    expired = oldest - datetime.timedelta(days=1)
+    store.set_meta(stats.STATS_META, json.dumps({
+        oldest.isoformat(): {"measured": 2}, expired.isoformat(): {"measured": 3},
+    }))
+
+    try:
+        with monkeypatch.context() as timezone:
+            timezone.setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3")
+            time.tzset()
+            now = local_time.timestamp()
+            boundary = (local_time - datetime.timedelta(days=stats.KEEP_DAYS)).timestamp()
+            assert abs(now - boundary - stats.KEEP_DAYS * 86400) == 3600
+            stats.Diary(store, clock=lambda: now).count("measured")
+    finally:
+        time.tzset()
+
+    assert stats.load(store) == {
+        oldest.isoformat(): {"measured": 2}, newest.isoformat(): {"measured": 1},
+    }
+
+
+def test_diary_rechecks_retention_after_save_failure(store):
+    now = NOW
+    diary = stats.Diary(store, clock=lambda: now)
+    diary.count("measured")
+    now += 1
+    diary.count("closures")  # Значение ещё не сохранено.
+    store.conn.execute(
+        "CREATE TEMP TRIGGER fail_diary_save BEFORE INSERT ON meta "
+        "WHEN NEW.key = 'pool_stats' "
+        "BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END"
+    )
+    now += (stats.KEEP_DAYS + 2) * 86400
+    assert not diary.flush(force=True)
+    assert stats.load(store) == {DAY: {"measured": 1}}
+    store.conn.execute("DROP TRIGGER fail_diary_save")
+
+    now = NOW + stats.SAVE_EVERY
+    assert diary.flush()
+    assert stats.load(store) == {DAY: {"measured": 1, "closures": 1}}
 
 
 @pytest.mark.parametrize("closed", [False, True])

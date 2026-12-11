@@ -194,9 +194,9 @@ class Meter:
             self._save_labels(store, self._pending_labels)
             self._pending_labels.clear()
         if self._pruned != day:
-            self._pruned = day
             before = datetime.date.fromisoformat(day) - datetime.timedelta(days=USAGE_DAYS)
             store.prune_usage(before.isoformat())
+            self._pruned = day
         return bool(rows)
 
     def _add(self, last: dict[str, int] | None, readings: dict[str, int],

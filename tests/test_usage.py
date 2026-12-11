@@ -201,6 +201,42 @@ def test_meter_retry_preserves_days_without_duplicate_traffic(paths):
         assert [(row["day"], row["down"]) for row in rows] == [(previous_day, 70), (current_day, 140)]
 
 
+def test_meter_retries_pruning_without_replaying_written_traffic(paths):
+    current = datetime.datetime(2026, 12, 12, 12)
+    today = current.date().isoformat()
+    oldest = current.date() - datetime.timedelta(days=usage.USAGE_DAYS)
+    expired = (oldest - datetime.timedelta(days=1)).isoformat()
+    now = (current - datetime.timedelta(days=1)).timestamp()
+    meter = usage.Meter(Config(), paths, runner=None, clock=lambda: now)
+
+    def metrics(down):
+        return {"stats": {"outbound": {"pool-test": {"uplink": 0, "downlink": down}}}}
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, metrics(100), None, ())
+        store.add_usage(expired, [(usage.POOL, usage.POOL, 0, 9, 0)])
+        store.add_usage(oldest.isoformat(), [(usage.POOL, usage.POOL, 0, 12, 0)])
+        store.conn.execute(
+            "CREATE TEMP TRIGGER fail_prune BEFORE DELETE ON usage "
+            "BEGIN SELECT RAISE(ABORT, 'fixture prune failure'); END"
+        )
+        now = current.timestamp()
+        with pytest.raises(sqlite3.IntegrityError, match="fixture prune failure"):
+            meter.step(store, metrics(130), None, ())
+
+        rows = store.usage_by_day(expired)
+        assert sorted((row["day"], row["down"]) for row in rows) == [
+            (expired, 9), (oldest.isoformat(), 12), (today, 30),
+        ]
+        store.conn.execute("DROP TRIGGER fail_prune")
+        now += usage.USAGE_EVERY
+        assert not meter.step(store, metrics(130), None, ())
+        rows = store.usage_by_day(expired)
+        assert sorted((row["day"], row["down"]) for row in rows) == [
+            (oldest.isoformat(), 12), (today, 30),
+        ]
+
+
 @pytest.mark.parametrize("failed_table", ["usage", "meta"])
 def test_meter_retries_device_labels_after_the_device_goes_offline(paths, failed_table):
     cfg = Config()

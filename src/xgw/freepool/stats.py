@@ -133,14 +133,15 @@ class Diary:
         now = self.clock()
         if not self._dirty or (not force and now - self._saved_at < SAVE_EVERY):
             return True
-        oldest = day_of(now - KEEP_DAYS * 86400.0)
-        self._days = {day: values for day, values in self.days().items() if day >= oldest}
+        oldest = (datetime.date.fromtimestamp(now) - datetime.timedelta(days=KEEP_DAYS)).isoformat()
+        retained = {day: values for day, values in self.days().items() if day >= oldest}
         data = {day: {key: round(value, 1) for key, value in values.items()}
-                for day, values in self._days.items()}
+                for day, values in retained.items()}
         try:
             self.store.set_meta(STATS_META, json.dumps(data, sort_keys=True))
         except sqlite3.Error:
             return False  # запишется следующим разом
+        self._days = retained
         self._saved_at, self._dirty = now, False
         return True
 
