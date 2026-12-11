@@ -2756,6 +2756,7 @@ def test_new_config_is_applied_before_the_rules_when_capture_waits_for_it(guarde
     Сначала применяется конфиг (Xray перезапускается), и только потом проверяются
     правила: загрузи демон их первым, перехват на это время был бы снят."""
     daemon, capture = guarded
+    daemon.refresh_wait = None  # Проверяем порядок применения готовой сборки.
     order: list[str] = []
     original_apply, original_loaded = daemon._apply, capture.loaded
 
@@ -3419,6 +3420,7 @@ def _reserve_started(daemon: Harness, layout=MIXED) -> Harness:
 
 
 def test_reserve_that_stops_answering_is_replaced_by_the_next_cheapest(daemon):
+    daemon.refresh_wait = None  # Проверяем выбор выхода после применения сборки.
     daemon.source = _priced()
     daemon.tick()
     named = _named(daemon)

@@ -112,6 +112,7 @@ def test_selection_status_explains_an_empty_or_duplicate_reserve(daemon):
 
 
 def test_replacement_says_why_in_status_and_events_without_addresses(daemon):
+    daemon.refresh_wait = None  # Сообщение проверяется после применения замены.
     _started(daemon)
     members = daemon.tags("proxy")
     view = daemon.view()

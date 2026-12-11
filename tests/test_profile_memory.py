@@ -33,13 +33,13 @@ def daemon(tmp_path, monkeypatch):
 
 
 def test_success_first_and_failure_last_cut_the_attempts():
-    worked = {"profile": profiles.SB_FRAGMENT, "ts": 1000.0, "key": "k"}
-    failed = {"key": "k", "steps": {profiles.XRAY_FRAGMENT: 1000.0}}
+    successful, unsuccessful = profiles.SB_FRAGMENT, profiles.XRAY_FRAGMENT
+    worked = {"profile": successful, "ts": 1000.0, "key": "k"}
+    failed = {"key": "k", "steps": {unsuccessful: 1000.0}}
     order = profiles.remembered(LADDER, key="k", now=2000.0, worked=worked, failed=failed)
-    # Помогает только sing-box с дроблением: до запоминания — семь попыток, после — одна.
-    assert LADDER.index(profiles.SB_FRAGMENT) + 1 == 7
-    assert order.index(profiles.SB_FRAGMENT) + 1 == 1
-    assert order[-1] == profiles.XRAY_FRAGMENT and sorted(order) == sorted(LADDER)
+    assert LADDER.index(successful) > 0 and unsuccessful in LADDER
+    assert order[0] == successful and order[-1] == unsuccessful
+    assert order[1:-1] == [step for step in LADDER if step not in (successful, unsuccessful)]
 
 
 def test_new_params_expiry_and_clock_jump_do_not_bind():

@@ -157,7 +157,7 @@ DEVICES = [
 
 
 def test_page_shows_state_servers_and_devices_and_escapes_foreign_text():
-    page = status_page.render_page(SNAPSHOT, DEVICES)
+    page = status_page.render_page(SNAPSHOT, DEVICES, now=SNAPSHOT["updated"])
     for text in ("DEGRADED", "proxy-nl-1 ←", "мёртв", "FROZEN", "16384 Б за 5.2 с",
                  "мимо VPN", "через VPN", "бессрочно", "~379.1 МБ в сутки"):
         assert text in page, text
