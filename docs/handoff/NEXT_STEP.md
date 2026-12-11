@@ -1,6 +1,8 @@
-# Следующий шаг · рабочая установка Proton
+# Следующий шаг · репетиция замены файлов Proton
 
-Провести рабочую установку Proton на `1914cda3` в согласованное окно после проверки полного возврата. Сверить состав, службы, настройки, SQLite, контрольный трафик и интерфейс. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/301fa4041e61593d3b52439a7ac409d95e5559a5/docs/handoff/PROTON-UI-LIVE-INSTALL-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+Проверить обновление только файлов XGW в VM на `56cc6013`. Подтвердить точный возврат из архива фактически установленного пакета, сохранность прежнего юнита и запуск CLI. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/b6c28179d2a341668092d56ba58cf01b7070de7d/docs/handoff/PROTON-CODE-REHEARSAL-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+
+Проверка рабочего окна на `1914cda3` подтвердила исходное состояние, SQLite и контрольный HTTPS 200. Полная установка осталась `NOT_RUN`: возврат системного тома не подтверждён. Фактические файлы XGW и старый юнит доступны в проверенной копии. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/759590de0a3b49ed77ae021691dd3aebce650d0c/docs/reports/2026-12-11T0127Z_proton-ui-live-install.md)
 
 На `1914cda3` прошли 88 уникальных проверок без пропусков. Подтверждены смена источника в обеих темах, зазор до вкладок и побайтовое совпадение архива с R3. Комплект возврата сверён с файлами рабочего шлюза. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d5f1ffcca76716d27e07ed98c249935ba45d5c9b/docs/reports/2026-12-11T0103Z_proton-ui-install-preflight-r4.md)
 
