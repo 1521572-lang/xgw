@@ -1,0 +1,88 @@
+import json
+import sqlite3
+import tarfile
+import time
+from contextlib import closing
+
+import pytest
+
+from docs.helpers import proton_code_live as window
+from docs.helpers.proton_code_rehearsal import BACKUP_PATHS, CODE_PATHS, fingerprint
+from xgw.store import SCHEMA_VERSION
+
+
+def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch):
+    root = tmp_path / "root"
+    candidate = tmp_path / "release"
+    work = tmp_path / "window"
+    backup = work / "current-payload.tar"
+    work.mkdir()
+    for path in CODE_PATHS[:2]:
+        directory = root / path
+        directory.mkdir(parents=True)
+        (directory / "old").write_bytes(b"old")
+    for path in (*BACKUP_PATHS[2:], *window.SHARED_PATHS):
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"{}\n" if path.name == "panel.json" else b"\n")
+    database = root / window.DB
+    database.parent.mkdir(parents=True)
+    with closing(sqlite3.connect(database)) as db:
+        db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+    with tarfile.open(backup, "w") as archive:
+        for path in BACKUP_PATHS:
+            archive.add(root / path, arcname=path.as_posix())
+    original = fingerprint(root, BACKUP_PATHS)
+    status = root / "run/xgw/status.json"
+    status.parent.mkdir(parents=True)
+
+    def healthy():
+        status.write_text(json.dumps({
+            "daemon": True, "state": "HEALTHY", "updated": time.time(),
+            "xray": {"ok": True}, "capture": {"mode": "on"},
+        }))
+
+    healthy()
+    units = {name: "ActiveState=active\nMainPID=20\n" for name in window.live.CORES}
+    units[window.live.DAEMON] = "ActiveState=active\nMainPID=30\n"
+    monkeypatch.setattr(window.live, "units", lambda: units.copy())
+    monkeypatch.setattr(window.live, "entrypoint", lambda: (root / CODE_PATHS[-1]).read_bytes())
+    monkeypatch.setattr(window.attestation, "readiness", lambda *_: {
+        "state": "BASELINE", "expected": 631,
+    })
+
+    def install(_source):
+        directory = root / CODE_PATHS[0]
+        (directory / "old").unlink()
+        (directory / "new").write_bytes(b"new")
+
+    monkeypatch.setattr(window.live, "install", install)
+    starts = iter((31, 32))
+    calls = []
+    command = window.live.run
+
+    def run(argv, *, timeout):
+        if argv[0] != "/usr/bin/systemctl":
+            return command(argv, timeout=timeout)
+        assert argv[2] == window.live.DAEMON
+        calls.append(argv[1])
+        if argv[1] == "start":
+            units[window.live.DAEMON] = f"ActiveState=active\nMainPID={next(starts)}\n"
+            healthy()
+        return ""
+
+    monkeypatch.setattr(window.live, "run", run)
+    responses = iter((True, False, True))
+
+    def https(port):
+        assert port == 10809
+        if not next(responses):
+            raise window.live.WindowError("HTTPS_CONTROL_FAILED")
+
+    monkeypatch.setattr(window.live, "https", https)
+    with pytest.raises(window.live.WindowError, match="CANDIDATE_REJECTED"):
+        window.run_window(root, candidate, backup, work)
+
+    assert calls == ["start", "stop", "start"]
+    assert fingerprint(root, BACKUP_PATHS) == original
+    assert (work / "rejected" / CODE_PATHS[0] / "new").read_bytes() == b"new"

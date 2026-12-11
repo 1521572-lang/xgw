@@ -70,6 +70,23 @@ def cli_version(prefix: Path, cwd: Path) -> str:
     ).strip()
 
 
+def restore_code(prefix: Path, saved: Path, staging: Path) -> None:
+    """Restore the archived code and keep the replaced files in private staging."""
+    for relative in CODE_PATHS:
+        target = prefix / relative
+        replacement = saved / relative
+        previous = staging / relative
+        previous.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            target.rename(previous)
+        try:
+            replacement.rename(target)
+        except OSError:
+            if previous.exists():
+                previous.rename(target)
+            raise
+
+
 def rehearse(backup: Path, source: Path, work: Path) -> None:
     saved = work / "saved"
     saved.mkdir()
@@ -109,20 +126,7 @@ def rehearse(backup: Path, source: Path, work: Path) -> None:
         flush=True,
     )
 
-    for relative in CODE_PATHS:
-        target = prefix / relative
-        replacement = target.with_name(target.name + ".restore")
-        previous = target.with_name(target.name + ".trial")
-        if (saved / relative).is_dir():
-            shutil.copytree(saved / relative, replacement)
-        else:
-            shutil.copy2(saved / relative, replacement)
-        target.rename(previous)
-        try:
-            replacement.rename(target)
-        except OSError:
-            previous.rename(target)
-            raise
+    restore_code(prefix, saved, work / "trial")
 
     if (fingerprint(prefix, CODE_PATHS) != saved_code
             or fingerprint(prefix, untouched_paths) != untouched):

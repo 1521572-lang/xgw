@@ -1,0 +1,214 @@
+"""Install the accepted Proton package in a local window with exact code rollback."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sqlite3
+import stat
+import subprocess
+import tarfile
+import time
+import tomllib
+from contextlib import closing
+from pathlib import Path
+
+from xgw.paths import file_lock, sync_directory
+from xgw.store import SCHEMA_VERSION
+
+from . import install_code_live as live
+from . import install_code_readiness as attestation
+from .proton_code_rehearsal import (
+    BACKUP_PATHS,
+    CODE_PATHS,
+    backup_filter,
+    fingerprint,
+    restore_code,
+)
+
+RELEASE_SHA256 = "bd32e1d2616d861d39afc7e80f40365c9e43dd0a5742c1e430f2041da46eaf9b"
+SHARED_PATHS = (
+    Path("etc/xgw/config.toml"), Path("etc/xgw/panel.json"), BACKUP_PATHS[-1],
+)
+DB = Path("var/lib/xgw/state.db")
+LIB = Path("opt/xgw/lib")
+
+
+def db_version(root: Path) -> int:
+    uri = (root / DB).as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=5)) as db:
+        if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+            raise live.WindowError("DATABASE_QUICK_CHECK_FAILED")
+        return db.execute("PRAGMA user_version").fetchone()[0]
+
+
+def healthy_status(root: Path, *, not_before: float) -> None:
+    status = json.loads((root / "run/xgw/status.json").read_bytes())
+    updated = status.get("updated", 0)
+    if (status.get("daemon") is not True or status.get("state") != "HEALTHY"
+            or type(updated) not in (int, float)
+            or not not_before <= updated <= time.time()
+            or (status.get("xray") or {}).get("ok") is not True
+            or (status.get("capture") or {}).get("mode") != "on"
+            or status.get("pending_restart")):
+        raise live.WindowError("XGW_STATUS_UNREADY")
+
+
+def verify_runtime(root: Path, before: dict[str, str], shared: dict, schema: int, port: int,
+                   *, since: float, restarted: bool) -> None:
+    after = live.units()
+    for service in (live.DAEMON, "xgw-xray.service"):
+        if "ActiveState=active" not in after[service].splitlines():
+            raise live.WindowError("XGW_UNIT_INACTIVE")
+    if any(before[name] != after[name] for name in live.CORES):
+        raise live.WindowError("CORE_PROCESSES_CHANGED")
+    if (before[live.DAEMON] != after[live.DAEMON]) != restarted:
+        raise live.WindowError("UNEXPECTED_DAEMON_IDENTITY")
+    if fingerprint(root, SHARED_PATHS) != shared or db_version(root) != schema:
+        raise live.WindowError("SETTINGS_UNIT_OR_DATABASE_CHANGED")
+    healthy_status(root, not_before=since)
+    live.https(port)
+    if live.units() != after or fingerprint(root, SHARED_PATHS) != shared:
+        raise live.WindowError("POST_CONTROL_DRIFT")
+
+
+def start(root: Path) -> float:
+    since = time.time()
+    live.run(["/usr/bin/systemctl", "start", live.DAEMON], timeout=120)
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        try:
+            healthy_status(root, not_before=since)
+        except (OSError, ValueError, live.WindowError):
+            time.sleep(2)
+        else:
+            return since
+    raise live.WindowError("NO_FRESH_HEALTHY_DAEMON_STATUS")
+
+
+def extract_backup(archive: Path, destination: Path) -> None:
+    def preserve_member(member: tarfile.TarInfo, directory: str) -> tarfile.TarInfo:
+        backup_filter(member, directory)
+        return member
+
+    destination.mkdir()
+    with tarfile.open(archive, "r:*") as content:
+        content.extractall(destination, filter=preserve_member, numeric_owner=True)
+
+
+def recover_pending(source: Path, root: Path) -> None:
+    if (root / attestation.PENDING[0]).exists():
+        script = """
+from pathlib import Path
+from xgw.config import Config
+from xgw.install import Installer
+from xgw.paths import Paths, file_lock
+paths = Paths(root=Path('/'))
+with file_lock(paths.opt / '.install-code.lock', mode=0o600):
+    Installer(Config(), paths)._recover_code_files()
+"""
+        subprocess.run(
+            ["/usr/bin/python3", "-B", "-P", "-c", script], check=True, timeout=120,
+            env={**live.ENV, "PYTHONPATH": str(source / "src")},
+        )
+
+
+def compare_backup(root: Path, backup: Path) -> None:
+    live.run(
+        ["/usr/bin/tar", "--compare", "--numeric-owner", "--directory", str(root),
+         "--file", str(backup)],
+        timeout=40,
+    )
+
+
+def run_window(root: Path, source: Path, backup: Path, work: Path) -> None:
+    if any((root / path).exists() or (root / path).is_symlink() for path in attestation.PENDING):
+        raise live.WindowError("INSTALL_TRANSACTION_ALREADY_PRESENT")
+    if any((root / path).parent.stat().st_dev != work.stat().st_dev for path in CODE_PATHS):
+        raise live.WindowError("ROLLBACK_STAGING_MUST_SHARE_FILESYSTEM")
+    compare_backup(root, backup)
+    saved = work / "saved"
+    extract_backup(backup, saved)
+    original = fingerprint(saved, BACKUP_PATHS)
+    if fingerprint(root, BACKUP_PATHS) != original:
+        raise live.WindowError("INSTALLED_BACKUP_MISMATCH")
+    lib_mode = stat.S_IMODE((root / LIB).stat().st_mode)
+    launcher = live.entrypoint()
+    shared = fingerprint(root, SHARED_PATHS)
+    schema = db_version(root)
+    if schema != SCHEMA_VERSION:
+        raise live.WindowError("DATABASE_MIGRATION_OUTSIDE_WINDOW_SCOPE")
+    cfg = tomllib.loads((root / SHARED_PATHS[0]).read_text(encoding="utf-8"))
+    port = cfg.get("xray", {}).get("http_port", 10809)
+    if type(port) is not int or not 1 <= port <= 65535:
+        raise live.WindowError("XGW_PROXY_PORT_INVALID")
+    before = live.units()
+    verify_runtime(root, before, shared, schema, port, since=time.time() - 180, restarted=False)
+    if live.units() != before or fingerprint(root, BACKUP_PATHS) != original:
+        raise live.WindowError("PRE_UPDATE_DRIFT")
+
+    try:
+        live.install(source)
+        state = attestation.readiness(source, source, root)
+        if state["state"] != "BASELINE" or state["expected"] != 631:
+            raise live.WindowError("INSTALLED_PAYLOAD_MISMATCH")
+        if live.entrypoint() != launcher:
+            raise live.WindowError("ENTRYPOINT_CHANGED")
+        since = start(root)
+        verify_runtime(root, before, shared, schema, port, since=since, restarted=True)
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError, live.WindowError) as exc:
+        print(f"APPLY=FAILED {type(exc).__name__}: {exc}", flush=True)
+        try:
+            rollback(root, source, backup, work, original, lib_mode, before, shared, schema, port)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError, live.WindowError):
+            print("ROLLBACK=FAILED", flush=True)
+            raise
+        print("ROLLBACK=PASS", flush=True)
+        raise live.WindowError("CANDIDATE_REJECTED") from exc
+    print("APPLY=PASS FILES=631 CORES=MATCH SETTINGS=MATCH UNIT=MATCH DB=OK", flush=True)
+
+
+def rollback(root: Path, source: Path, backup: Path, work: Path, original: dict, lib_mode: int,
+             before: dict, shared: dict, schema: int, port: int) -> None:
+    if (not (root / attestation.PENDING[0]).exists() and live.units() == before
+            and fingerprint(root, BACKUP_PATHS) == original):
+        verify_runtime(root, before, shared, schema, port, since=time.time() - 180, restarted=False)
+        return
+    live.run(["/usr/bin/systemctl", "stop", live.DAEMON], timeout=120)
+    recover_pending(source, root)
+    with file_lock(root / "opt/xgw/.install-code.lock", mode=0o600):
+        restore_code(root, work / "saved", work / "rejected")
+        (root / LIB).chmod(lib_mode)
+        for path in CODE_PATHS:
+            sync_directory((root / path).parent)
+        if fingerprint(root, BACKUP_PATHS) != original:
+            raise live.WindowError("RESTORED_PAYLOAD_MISMATCH")
+        compare_backup(root, backup)
+    since = start(root)
+    verify_runtime(root, before, shared, schema, port, since=since, restarted=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--work", type=Path, required=True)
+    args = parser.parse_args()
+    work = args.work.resolve(strict=True)
+    owner = work.stat()
+    if os.geteuid() != 0 or owner.st_uid != 0 or owner.st_mode & 0o077:
+        parser.error("use the private root-owned working directory in the agreed window")
+    archive = work / "release.tar.gz"
+    with archive.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != RELEASE_SHA256:
+            parser.error("release archive SHA-256 mismatch")
+    source = work / "xgw"
+    source.mkdir()
+    with tarfile.open(archive, "r:gz") as release:
+        release.extractall(work, filter="data")
+    with file_lock(Path("/run/xgw-live-code.lock"), timeout=1, mode=0o600):
+        run_window(Path("/"), source, work / "current-payload.tar", work)
+
+
+if __name__ == "__main__":
+    main()
