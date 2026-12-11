@@ -289,6 +289,18 @@ def times(count: int) -> str:
     return f"{count} раз"
 
 
+def _average_speed(row: dict) -> float | None:
+    weighted_sum = row.get("speed_s")
+    measured_seconds = row.get("speed_dt")
+    if weighted_sum is None or weighted_sum < 0 or measured_seconds is None or measured_seconds <= 0:
+        return None
+    try:
+        speed = weighted_sum / measured_seconds
+    except OverflowError:
+        return None
+    return speed if math.isfinite(speed) else None
+
+
 def text(rows: list[dict]) -> str:
     lines = ["Бесплатный пул по дням (трафик через пул — весь дом или устройства):"]
     for row in rows:
@@ -300,7 +312,7 @@ def text(rows: list[dict]) -> str:
             continue
         switches = {reason: int(row.get(f"switch_{reason}", 0)) for reason in REASONS}
         closures = int(row.get("closures", 0))
-        speed = row["speed_s"] / row["speed_dt"] if row.get("speed_dt") else None
+        speed = _average_speed(row)
         lines.append(f"{row['day']}: через пул {duration(active)}, закрыто "
                      f"{duration(row.get('closed_s', 0.0))}"
                      + (f" ({times(closures)})" if closures else ""))

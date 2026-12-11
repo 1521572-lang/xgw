@@ -121,6 +121,43 @@ def test_stats_text_by_day_with_pool_and_subscription_traffic(store):
     assert stats.times(3) == "3 раза" and stats.times(12) == "12 раз"
 
 
+@pytest.mark.parametrize(("speed_counters", "expected"), [
+    ({"speed_dt": 20}, None),
+    ({"speed_s": 1000}, None),
+    ({"speed_s": float("inf"), "speed_dt": 20}, None),
+    ({"speed_s": -1, "speed_dt": 20}, None),
+    ({"speed_s": 1000, "speed_dt": -1}, None),
+    ({"speed_s": 1000, "speed_dt": 0}, None),
+    ({"speed_s": 1e308, "speed_dt": 0.01}, None),
+    ({"speed_s": 10**310, "speed_dt": 1}, None),
+    ({"speed_s": 0, "speed_dt": 20}, "0,0 Мбит/с"),
+    ({"speed_s": 1000, "speed_dt": 20}, "50 Мбит/с"),
+])
+def test_cli_diary_keeps_other_totals_with_partial_speed(
+    store, monkeypatch, capsys, speed_counters, expected,
+):
+    paths = Paths.from_env()
+    paths.config_file.parent.mkdir(parents=True, exist_ok=True)
+    paths.config_file.touch()
+    original = stats.read_report
+    monkeypatch.setattr(stats, "read_report", lambda paths, days: original(
+        paths, days, clock=lambda: NOW
+    ))
+    store.set_meta(stats.STATS_META, json.dumps({DAY: {
+        "active_s": 30, "measured": 1, **speed_counters,
+    }}))
+    store.add_usage(DAY, [("pool", "pool", 3000, 9000, 0)])
+    before = store.path.read_bytes()
+
+    assert cli.main(["pool", "stats", "--days", "1"]) == 0
+    output = capsys.readouterr()
+    speed = expected if expected is not None else "— (не замерялся)"
+    assert f"средняя скорость ведущего {speed}; замеров 1" in output.out
+    assert "через пул 30 с" in output.out and "↓ 9 КБ ↑ 3 КБ" in output.out
+    assert not output.err
+    assert store.path.read_bytes() == before
+
+
 def test_cli_json_reads_existing_diary_without_opening_config(store, monkeypatch, capsys):
     original_snapshot = stats.snapshot
     monkeypatch.setattr(stats, "snapshot", lambda db, days: original_snapshot(
