@@ -228,6 +228,45 @@ def test_diary_reads_counters_and_usage_in_one_transaction(store, monkeypatch, o
     assert (second["active_s"], second["pool_down"]) == (60, 12000)
 
 
+@pytest.mark.parametrize("output_format", ["text", "json"])
+def test_diary_aggregates_only_requested_local_days(store, monkeypatch, output_format):
+    paths = Paths.from_env()
+    today = datetime.date.fromtimestamp(NOW)
+    tomorrow = today + datetime.timedelta(days=1)
+    after_tomorrow = today + datetime.timedelta(days=2)
+    now = NOW
+    original_snapshot = stats.snapshot
+    monkeypatch.setattr(stats, "snapshot", lambda reader, days: original_snapshot(
+        reader, days, clock=lambda: now
+    ))
+
+    store.add_usage(YESTERDAY, [("sub", "older", 4, 9, 9)])
+    store.add_usage(DAY, [("pool", "pool", 13, 30, 0), ("sub", "current", 5, 11, 11)])
+    store.add_usage(tomorrow.isoformat(), [("pool", "pool", 17, 40, 0)])
+    # Each value fits in SQLite. Summing this group outside the window would overflow.
+    store.add_usage(after_tomorrow.isoformat(), [
+        ("sub", "later-a", 0, 2**62, 0), ("sub", "later-b", 0, 2**62, 0),
+    ])
+    before = store.path.read_bytes()
+
+    def read():
+        if output_format == "json":
+            return stats.read_snapshot(paths, 2)["days"]
+        return stats.read_report(paths, 2, clock=lambda: now)
+
+    rows = read()
+    assert [(row["day"], row["pool_down"], row["sub_down"]) for row in rows] == [
+        (YESTERDAY, 0, 9), (DAY, 30, 11),
+    ]
+
+    now = datetime.datetime.combine(tomorrow, datetime.time.min).timestamp()
+    rows = read()
+    assert [(row["day"], row["pool_down"], row["sub_down"]) for row in rows] == [
+        (DAY, 30, 11), (tomorrow.isoformat(), 40, 0),
+    ]
+    assert store.path.read_bytes() == before
+
+
 def test_cli_diary_readiness_uses_status_without_config_or_private_route_details(
     store, monkeypatch, capsys,
 ):

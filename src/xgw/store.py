@@ -422,11 +422,15 @@ class Store:
                 return rows, None, None
             return rows, self.get_meta(label_key), self.get_meta("quota")
 
-    def usage_by_day(self, day: str) -> list[dict]:
-        """Суммы расхода с дня day включительно по дню и виду (дневник пула, freepool/stats.py)."""
+    def usage_by_day(self, day: str, *, through: str | None = None) -> list[dict]:
+        """Суммы расхода по дню и виду в указанных календарных границах включительно."""
+        period, bounds = "day >= ?", (day,)
+        if through is not None:
+            period += " AND day <= ?"
+            bounds += (through,)
         rows = self.conn.execute(
-            "SELECT day, kind, SUM(up) AS up, SUM(down) AS down FROM usage WHERE day >= ? "
-            "GROUP BY day, kind", (day,)
+            "SELECT day, kind, SUM(up) AS up, SUM(down) AS down "
+            f"FROM usage WHERE {period} GROUP BY day, kind", bounds,
         ).fetchall()
         return [dict(row) for row in rows]
 

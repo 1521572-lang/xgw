@@ -156,7 +156,7 @@ def _report(store, days: int, today: datetime.date, *, legacy: bool = False) -> 
               for offset in range(max(1, days) - 1, -1, -1)]
     tables = store.legacy_tables() if store is not None and legacy else None
     found = load(store) if store is not None and (tables is None or "meta" in tables) else {}
-    usage = (store.usage_by_day(wanted[0])
+    usage = (store.usage_by_day(wanted[0], through=wanted[-1])
              if store is not None and (tables is None or "usage" in tables) else [])
     result = []
     for day in wanted:
