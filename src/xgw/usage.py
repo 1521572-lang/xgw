@@ -157,7 +157,7 @@ class Meter:
         # Прошлые отсчёты (id счётчика → байт); None — отсчётов ещё не было (первый — база).
         self._xray_last: dict[str, int] | None = None
         self._nft_last: dict[str, int] | None = None
-        self._pending: dict[tuple[str, str], list[int]] = {}  # (вид, ключ) → вверх, вниз, учтено
+        self._pending: dict[tuple[str, str, str], list[int]] = {}  # (день, вид, ключ) → расход
         self._next = 0.0
         self._pruned = ""
         self._warned = ""
@@ -168,26 +168,27 @@ class Meter:
         пропадает вместе со счётчиком, и чем реже отсчёт, тем больше его трафика теряется (отчёт
         usage: 26,8 МБ из 30 у подписки). nftables и запись накопленного в базу — раз в
         USAGE_EVERY. True — записано."""
+        now = self.clock()
         counters = _outbound_counters(metrics)
         if counters is not None:
             readings, owners = self._xray(counters, applied, nodes)
-            self._add(self._xray_last, readings, owners)
+            xray_day = datetime.date.fromtimestamp(now).isoformat()
+            self._add(self._xray_last, readings, owners, day=xray_day)
             self._xray_last = readings
-        now = self.clock()
         if now < self._next:
             return False
         self._next = now + USAGE_EVERY
         labels: dict[str, dict] = {}
         counted = self._devices()
+        day = today(self.clock)
         if counted is not None:
             readings, owners, labels = counted
-            self._add(self._nft_last, readings, owners)
+            self._add(self._nft_last, readings, owners, day=day)
             self._nft_last = readings
-        day = today(self.clock)
-        rows = [(kind, key, *row) for (kind, key), row in sorted(self._pending.items())]
-        self._pending = {}
+        rows = [(*identity, *counters) for identity, counters in sorted(self._pending.items())]
         if rows:
-            store.add_usage(day, rows)
+            store.add_usage_batch(rows)
+            self._pending.clear()
         if labels:
             self._save_labels(store, labels)
         if self._pruned != day:
@@ -197,8 +198,8 @@ class Meter:
         return bool(rows)
 
     def _add(self, last: dict[str, int] | None, readings: dict[str, int],
-             owners: dict[str, tuple[str, str, str, float]]) -> None:
-        """Разницы с прошлым отсчётом — в накопленное; прошлого нет — это база."""
+             owners: dict[str, tuple[str, str, str, float]], *, day: str) -> None:
+        """Добавить разницы ко дню отсчёта. Первый отсчёт задаёт базу."""
         if last is None:
             return
         for ident, value in readings.items():
@@ -207,7 +208,7 @@ class Meter:
             if delta <= 0:
                 continue
             kind, key, direction, factor = owners[ident]
-            row = self._pending.setdefault((kind, key), [0, 0, 0])
+            row = self._pending.setdefault((day, kind, key), [0, 0, 0])
             row[0 if direction == "up" else 1] += delta
             row[2] += round(delta * factor)
 

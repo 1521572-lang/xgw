@@ -10,7 +10,7 @@ import os
 import re
 import sqlite3
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -387,14 +387,17 @@ class Store:
         return {row["probe_tag"]: dict(row) for row in rows}
 
     def add_usage(self, day: str, rows: list[tuple[str, str, int, int, int]]) -> None:
-        """Расход трафика за день (usage.Meter): (вид, ключ, вверх, вниз, учтено подпиской)
-        прибавляется к уже записанному."""
+        """Прибавить расход к уже записанному за один день."""
+        self.add_usage_batch((day, *row) for row in rows)
+
+    def add_usage_batch(self, rows: Iterable[tuple[str, str, str, int, int, int]]) -> None:
+        """Прибавить расход за все дни пачки в одной транзакции."""
         with self.conn:
             self.conn.executemany(
                 "INSERT INTO usage (day, kind, key, up, down, billed) VALUES (?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(day, kind, key) DO UPDATE SET up = up + excluded.up, "
                 "down = down + excluded.down, billed = billed + excluded.billed",
-                [(day, *row) for row in rows],
+                rows,
             )
 
     def usage_since(self, day: str, *, through: str | None = None) -> list[dict]:

@@ -163,6 +163,44 @@ def test_meter_writes_deltas_by_device_subscription_and_exit(paths):
     store.close()
 
 
+def test_meter_retry_preserves_days_without_duplicate_traffic(paths):
+    midnight = datetime.datetime(2026, 12, 12).timestamp()
+    previous_day, current_day = "2026-12-11", "2026-12-12"
+    now = midnight - 30
+    meter = usage.Meter(Config(), paths, runner=None, clock=lambda: now)
+
+    with closing(Store(paths.db_file)) as store:
+        store.add_usage(previous_day, [(usage.POOL, usage.POOL, 0, 10, 0)])
+        store.conn.execute(
+            "CREATE TEMP TRIGGER fail_second_day BEFORE INSERT ON usage "
+            "WHEN NEW.day = '2026-12-12' "
+            "BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END"
+        )
+
+        def step(offset, down):
+            nonlocal now
+            now = midnight + offset
+            metrics = {"stats": {"outbound": {"pool-test": {"uplink": 0, "downlink": down}}}}
+            return meter.step(store, metrics, None, ())
+
+        assert not step(-30, 100)
+        assert not step(-5, 160)
+        assert not step(5, 230)
+        with pytest.raises(sqlite3.IntegrityError, match="fixture write failure"):
+            step(30, 270)
+
+        assert not store.conn.in_transaction
+        assert store.usage_by_day(previous_day, through=current_day) == [
+            {"day": previous_day, "kind": usage.POOL, "up": 0, "down": 10},
+        ]
+        store.conn.execute("DROP TRIGGER fail_second_day")
+
+        assert step(90, 300)
+        assert not step(150, 300)
+        rows = store.usage_by_day(previous_day, through=current_day)
+        assert [(row["day"], row["down"]) for row in rows] == [(previous_day, 70), (current_day, 140)]
+
+
 @pytest.mark.parametrize("layout", ["missing", "empty_legacy", "usage_legacy"])
 def test_report_reads_without_creating_or_migrating_state(paths, layout):
     day = usage.today(lambda: NOW)
