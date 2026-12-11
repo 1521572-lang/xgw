@@ -127,7 +127,9 @@ def prepare_fixture(tmp_path, monkeypatch):
     for index, name in enumerate(("daemon.py", "watch/status.py")):
         old, new = f"# old {index}".encode(), f"# new {index}".encode()
         files[name] = (helper.sha(old), helper.sha(new))
-        (lib / name).write_bytes(old)
+        installed = lib / name
+        installed.write_bytes(old)
+        installed.chmod(0o644)
         (repo / "src/xgw" / name).write_bytes(new)
     monkeypatch.setattr(helper, "FILES", files)
     unit = tmp_path / "xgw.service"
@@ -146,6 +148,7 @@ def test_failed_baseline_leaves_no_directory_then_degraded_prepares(tmp_path, mo
     baseline["https"] = False
     with pytest.raises(ValueError):
         helper.prepare(repo)
+    assert helper.STAGE == "исходная проверка HTTPS"
     assert not root.exists() and not list(tmp_path.glob("xgw-build-prepare-*"))
     baseline["https"] = True
     helper.prepare(repo)

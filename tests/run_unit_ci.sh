@@ -23,7 +23,7 @@ ci_python() {
     env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$state/home" TMPDIR="$state/tmp" \
         XDG_RUNTIME_DIR="$state/runtime" XGW_ROOT="$state/xgw" PYTHONPATH=.:src:tests \
         PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 QT_QPA_PLATFORM=offscreen COVERAGE_FILE="$state/coverage" \
-        "$python" -B -P "$@"
+        "$python" -B -P -u "$@"
 }
 
 ci_python - <<'PY'
@@ -42,7 +42,7 @@ PY
 
 pytest_rc=0
 ci_python -m coverage run --branch --source=src/xgw,vpn_ui -m pytest \
-    -o addopts= -p no:cacheprovider -q -rfEs --tb=short --durations=10 \
+    -o addopts= -p no:cacheprovider -v -rfEs --tb=short --durations=10 \
     --basetemp="$state/pytest" --junitxml="$reports/junit.xml" --ignore=tests/stand tests || pytest_rc=$?
 coverage_rc=0
 ci_python -m coverage xml -o "$reports/coverage.xml" || coverage_rc=$?
