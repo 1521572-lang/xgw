@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 11 декабря.** Проверить Proton на `165b8091`. Сверить переносы описания пула, повторить полный набор установки и проверить резервную копию фактически установленного пакета. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4236bd1ddbfd36be7d41e7b2c87746b435f0c3ed/docs/handoff/PROTON-UI-INSTALL-PREFLIGHT-R2-THINKCENTRE-2026-12-11.md)
+**Следующий шаг на 11 декабря.** Проверить Proton на `fb0674ca`. Сверить высоту описания и зазор до вкладок при изменении ширины, собрать архив и повторить установку и откат из нового комплекта. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/72a06ad350627e4eb8d22efbb6d942984f040ea8/docs/handoff/PROTON-UI-INSTALL-PREFLIGHT-R3-THINKCENTRE-2026-12-11.md)
+
+На `165b8091` прошли 141 тест установки и 28 тестов упаковки, подтверждена копия фактически установленного пакета и прежнего юнита. Визуально текст читаем, проверка геометрии подписи находит перекрытие с вкладками в X11 и offscreen. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/bab493155839edbe1b79bef9848dca82a69e6e8e/docs/reports/2026-12-10T2356Z_proton-ui-install-preflight-r2.md)
 
 На `d7a6c071` установка и откат в префиксе VM прошли, архив совпал с R3. Рабочий пакет дал `DRIFT`, полный набор тестов установки завершился по таймауту. На 280 px подтвердилось перекрытие описания, в том числе у родителя. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2561a80aae0421858d83a92409ef59aab5ec54db/docs/reports/2026-12-10T2206Z_proton-ui-install-preflight.md)
 
