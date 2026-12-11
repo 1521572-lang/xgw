@@ -1,6 +1,8 @@
-# Следующий шаг · приёмка установленных клиентов Proton
+# Следующий шаг · оставшиеся проверки Qt Proton и трея
 
-На ThinkCentre проверить установленный Proton через штатный `xgw gui`, обе темы, трей и отрисовку веб-панели после первого ответа API. Помощник закреплён на `b86f316b`, установленный пакет на `1914cda3`. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/b7b9eb0a13f39688d5d919c7b9d5d4f7007cca54/docs/handoff/PROTON-INSTALLED-CLIENTS-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+Повторить сверку `b86f316b` с исправленным SHA родителя `a7c9be78`. Проверить семь встроенных разделов после входа, вложенный диалог, сохранение темы после перезапуска окна, системную рамку и трей. [ТЗ R2 для ThinkCentre](https://github.com/1521572-lang/xgw/blob/d465cfe6e9adb83879eb21b168b2a62179bdf1a5/docs/handoff/PROTON-INSTALLED-CLIENTS-R2-THINKCENTRE-2026-12-11.md) · [План](../plans/ROADMAP.md)
+
+На ThinkCentre приняты веб-панель в обеих темах, загрузка данных на `/` и `/zapret2`, штатное окно Proton, одиночный экземпляр и компактная рейка. Переключение тем в окне прошло. В первой карточке сверка остановилась из-за опечатки в полном SHA родителя. Отпечаток установленного пакета совпал, шлюз сохранил `HEALTHY` и HTTPS 200. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/214f1fb00f324f34566f032142a4f020a7de9646/docs/reports/2026-12-11T0600Z_proton-installed-clients.md)
 
 Рабочая замена Proton принята на `1914cda3`. Сверены 631 файл, настройки, БД и юнит. Перезапущен только `xgw.service`, прямой и проксированный HTTPS вернули 200, статус `HEALTHY`. В отчёте открыто запасное окно через `--builtin`, а страницы показаны до загрузки данных. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e81a95fcb67672593310fd413269b5e829247f83/docs/reports/2026-12-11T0233Z_proton-code-live-r2.md)
 
