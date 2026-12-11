@@ -32,6 +32,14 @@ ThinkCentre подтвердил состав дерева, полный наб�
 
 Обновлённый кандидат `0459c7068b020204f4690cca0054ea0e05c31a53` сохраняет историю `3cdb09e` и текущее рабочее дерево. Относительно рабочей ветки добавлены только те же два исторических отчёта, код и конфиги не расходятся. На ThinkCentre прошли проверка дерева, 37 контрактов, сборка и CI. Qt из архива завершился кодом 139, повтор дал 37 из 37. На `5619ad13` прошли два теста остановки и повторного запуска панели. Один прогон Qt из исходников и пять из архива дали по 37 пройденных тестов. Сегментация не повторилась. [Отчёт Qt](https://github.com/1521572-lang/xgw/blob/d93af729be34ab5e78fd45b2ec306e875c794bb2/docs/reports/2026-11-30T170947Z_p1-release-archive-gui-lifecycle.md). [Отчёт](https://github.com/1521572-lang/xgw/blob/b238e22ad9706e0db0adb56b8fc7b624f1aa72b1/docs/reports/2026-11-30T145452Z_p1-release-integration-refresh.md) · [ТЗ](../handoff/P1-RELEASE-ARCHIVE-GUI-LIFECYCLE-THINKCENTRE-2026-11-30.md)
 
+## Интеграционный снимок Proton от 11 декабря
+
+Ревизия `c46a18c3` включает `main` на `71ba93b1`, `integration/zapret2-batch1` на `43ae326c` и принятый ранее снимок `0459c706`. На момент постановки в `main` нет уникальных коммитов, в снимке на 1619 коммитов больше. Дерево вне `docs/` и `tests/` совпадает с установленным и принятым `1914cda3`.
+
+Приёмка Proton на ThinkCentre завершена. Рабочий значок XGW открыл окно Proton и восстановил то же окно после сворачивания. Рабочие процессы сохранились, шлюз остался `HEALTHY` и вернул HTTPS 200. В изолированном стенде область уведомлений оказалась недоступна, его уборка прошла. [Отчёт трея](https://github.com/1521572-lang/xgw/blob/cce0a6fa44b3dc7c57e568c211adf01f53b37f98/docs/reports/2026-12-11T0651Z_proton-installed-tray.md)
+
+Проверить интеграционную ревизию `c46a18c3` перед решением владельца о слиянии в `main`. Сверить историю, собрать архивы `c46a18c3` и `1914cda3` в одном госте, сравнить их и выполнить штатный набор Unit and Qt. [ТЗ P1 для ThinkCentre](https://github.com/1521572-lang/xgw/blob/ffdea87e292a85656a12e78e088487d8e0cc1dde/docs/handoff/P1-PROTON-INTEGRATION-THINKCENTRE-2026-12-11.md)
+
 ## Внешние точки входа
 
 - CLI, конфигурация и службы: [CLI](../../src/xgw/cli.py), [config.example.toml](../../config.example.toml), [инсталлятор](../../packaging/install.sh), [сборщик](../../packaging/build_release.py).
