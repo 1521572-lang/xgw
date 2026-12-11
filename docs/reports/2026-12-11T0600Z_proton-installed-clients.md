@@ -32,7 +32,7 @@
 - Остальное из A — PASS: предок релиза (`git merge-base --is-ancestor 1914cda3 b86f316b`) — OK;
   `git diff --quiet` по `src packaging third_party vpn_ui config.example.toml README.md pyproject.toml`
   между релизом и кандидатом — пусто; извлечены `check.py` и CSS релиза; установленный отпечаток
-  `7482c7c74523aa55` подтверждён запуском из `/opt/xgw/lib` (`PIN=PASS INSTALLED_CODE=PASS`).
+  `7482c7c74523aa55` подтверждён запуском из `/opt/xgw/lib` (`INSTALLED_CODE=PASS`). Итог всей фазы A остаётся `FAIL`.
 - Рекомендация: в R2 карточки указать фактический родитель `a7c9be78…2c0c2eb1f9d9` (или заново
   закрепить кандидата с корректным родителем).
 
@@ -75,10 +75,9 @@ WEB_INSTALLED=PASS
 
 ## Состояние шлюза после проверки
 
-Проверки только читающие: команды установки, рестартов и переключения VPN не выполнялись. Сверка после
-сеанса: `/etc/xgw/config.toml` — `89bf2a67…`, `/etc/xgw/panel.json` — `b42cd972…` (без изменений);
-`xgw.service` — active/running, MainPID `3285992`, InvocationID `e410e79c…` (тот же запуск, что после
-рабочего окна), `NRestarts=0`; `state.db` — `quick_check=ok`; контрольный HTTPS — 200; статус —
+Конфигурация и службы сохранены. После сеанса хеши `/etc/xgw/config.toml` и `/etc/xgw/panel.json`
+совпали с исходными, `xgw.service` остался active/running с тем же запуском, что после рабочего окна,
+`NRestarts=0`; `state.db` — `quick_check=ok`; контрольный HTTPS — 200; статус —
 `HEALTHY с 05:27`. Временный профиль удалён после завершения процессов.
 
 ## Итог
