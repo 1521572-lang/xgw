@@ -95,7 +95,7 @@ def render(lan_if: str, lan_net: str, wan_if: str) -> str:
 
 
 def remove(runner: cmd.Runner) -> None:
-    """Убрать таблицу учёта (`xgw uninstall`); её нет — не ошибка."""
+    """Удалить таблицу учёта, в том числе если она уже отсутствует."""
     runner(["nft", "-f", "-"], input=f"table ip {TABLE}\ndelete table ip {TABLE}\n")
 
 
@@ -187,7 +187,7 @@ class Meter:
         if now < self._next:
             return False
         self._next = now + USAGE_EVERY
-        sample, table_replaced = self._nft()
+        sample, reset_nft_baseline = self._nft()
         day = today(self.clock)
         if sample is not None:
             counted, sample_day = sample
@@ -195,8 +195,8 @@ class Meter:
             self._add(self._nft_last, readings, owners, day=sample_day)
             self._nft_last = readings
             self._pending_labels.update(labels)
-        if table_replaced:
-            self._nft_last = {}  # Следующий отсчёт новой таблицы считается с нуля.
+        if reset_nft_baseline:
+            self._nft_last = {}  # Первый отсчёт следующей таблицы считается с нуля.
         rows = [(*identity, *counters) for identity, counters in sorted(self._pending.items())]
         if rows:
             store.add_usage_batch(rows)
@@ -276,7 +276,7 @@ class Meter:
         return readings, owners, labels
 
     def _nft(self) -> tuple[NftSample | None, bool]:
-        """Вернуть отсчёт действующей таблицы и признак её замены после чтения."""
+        """Вернуть отсчёт действующей таблицы и признак её замены или удаления после чтения."""
         if self.runner is None:
             return None, False
         gateway = lan.gateway(self.cfg)
@@ -286,14 +286,17 @@ class Meter:
             wanted = self._table
         else:
             wanted = render(self.cfg.network.lan_if, lan_net, wan_if or "")
-        if not wanted:
+        if not wanted and not self._table:
             return None, False
         if wanted == self._table:
             return self._read_nft(self.runner), False
 
         sample = self._read_nft(self.runner) if self._table else None
         try:
-            self.runner(["nft", "-f", "-"], input=wanted)
+            if wanted:
+                self.runner(["nft", "-f", "-"], input=wanted)
+            elif self._table:
+                remove(self.runner)
         except (cmd.CommandError, OSError, ValueError) as exc:
             self._warn_nft(exc)
             return sample, False

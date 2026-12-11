@@ -325,6 +325,64 @@ def test_meter_keeps_the_sample_day_when_nft_replacement_crosses_midnight(paths)
         ]
 
 
+@pytest.mark.parametrize("remove_fails", [False, True], ids=["removed", "retry"])
+def test_meter_records_final_sample_when_last_accounting_interface_disappears(paths, remove_fails):
+    cfg = Config()
+    cfg.network.lan_if, cfg.network.wan_if = "", ""
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    runner = _Nft()
+    meter = usage.Meter(cfg, paths, runner=runner, clock=lambda: now)
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, {}, None, ())  # Пустой маршрут при запуске.
+        assert runner.accounting_calls == []
+
+        runner.routes = '[{"dev":"wan0"}]'
+        now += usage.USAGE_EVERY
+        assert not meter.step(store, {}, None, ())
+        assert 'iifname "wan0" counter name "wan_in"' in runner.loads[-1]
+        runner.listing = _nft_json({}, {}, 200, 100)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+
+        runner.routes = "[]"
+        runner.listing = _nft_json({}, {}, 230, 120)
+        if remove_fails:
+            runner.install_error = cmd.CommandError("fixture removal failure")
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+        assert runner.accounting_calls[-2:] == ["read", "load"]
+        assert len(runner.loads) == (1 if remove_fails else 2)
+
+        if remove_fails:
+            runner.install_error = None
+            now += usage.USAGE_EVERY
+            assert not meter.step(store, {}, None, ())
+            assert runner.accounting_calls[-2:] == ["read", "load"]
+
+        assert runner.loads[-1] == f"table ip {usage.TABLE}\ndelete table ip {usage.TABLE}\n"
+        assert len(runner.loads) == 2
+        day = usage.today(lambda: now)
+        assert store.usage_since(day) == [
+            {"kind": usage.WAN, "key": usage.WAN, "up": 120, "down": 230, "billed": 0},
+        ]
+        calls = list(runner.accounting_calls)
+        now += usage.USAGE_EVERY
+        assert not meter.step(store, {}, None, ())
+        assert runner.accounting_calls == calls
+
+        runner.routes = '[{"dev":"ppp0"}]'
+        now += usage.USAGE_EVERY
+        assert not meter.step(store, {}, None, ())
+        assert 'iifname "ppp0" counter name "wan_in"' in runner.loads[-1]
+        runner.listing = _nft_json({}, {}, 11, 7)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+        assert store.usage_since(day) == [
+            {"kind": usage.WAN, "key": usage.WAN, "up": 127, "down": 241, "billed": 0},
+        ]
+
+
 def test_meter_writes_deltas_by_device_subscription_and_exit(paths):
     """Первый отсчёт — база; дальше — разницы. Сброс (перезапуск Xray, пересозданный элемент
     набора) — разница равна самому значению. Устройство — по MAC из аренды; подписка — по
