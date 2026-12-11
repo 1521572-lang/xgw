@@ -6,7 +6,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-Проверить Proton на `1914cda3`. Пройти смену источника и проверку высоты в обеих темах, сверить новый архив побайтно с R3. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c5d64e229fb40db66b248390f2cbc9eef30b415b/docs/handoff/PROTON-UI-INSTALL-PREFLIGHT-R4-THINKCENTRE-2026-12-11.md)
+Провести рабочую установку Proton на `1914cda3` в согласованное окно после проверки полного возврата. Сверить состав, службы, настройки, SQLite, контрольный трафик и интерфейс. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/301fa4041e61593d3b52439a7ac409d95e5559a5/docs/handoff/PROTON-UI-LIVE-INSTALL-THINKCENTRE-2026-12-11.md)
+
+На `1914cda3` прошли 88 уникальных проверок без пропусков. Подтверждены смена источника в обеих темах, зазор до вкладок и побайтовое совпадение архива с R3. Комплект возврата сверён с файлами рабочего шлюза. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d5f1ffcca76716d27e07ed98c249935ba45d5c9b/docs/reports/2026-12-11T0103Z_proton-ui-install-preflight-r4.md)
 
 На `fb0674ca` подтверждены зазор до вкладок, упаковка и установка с откатом в VM. Тест смены источника остановился на пересборке каталога после показа окна. Комплект фактического шлюза повторно совпал с установленными файлами. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/221e85be9a8e70d0e87d30830535dad8b3ca8465/docs/reports/2026-12-11T0029Z_proton-ui-install-preflight-r3.md)
 
@@ -303,7 +305,7 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 ## Пользовательские интерфейсы, поставка и прежние планы
 
-**Обновление интерфейса Proton.** На `fb0674ca` подтверждены геометрия описания, упаковка и откат. Кандидат `1914cda3` исправляет тест смены источника: каталог строится из тестового снимка шлюза. Рабочая установка и интеграция ожидают полного отчёта Qt. [Отчёт R3](https://github.com/1521572-lang/xgw/blob/221e85be9a8e70d0e87d30830535dad8b3ca8465/docs/reports/2026-12-11T0029Z_proton-ui-install-preflight-r3.md) · [ТЗ R4](https://github.com/1521572-lang/xgw/blob/c5d64e229fb40db66b248390f2cbc9eef30b415b/docs/handoff/PROTON-UI-INSTALL-PREFLIGHT-R4-THINKCENTRE-2026-12-11.md)
+**Обновление интерфейса Proton.** На `1914cda3` приняты 88 проверок, оба визуальных режима и сверка архива с R3. Копия рабочего пакета и юнита соответствует установленным файлам. Рабочая установка запланирована с отдельной проверкой полного возврата. [Отчёт R4](https://github.com/1521572-lang/xgw/blob/d5f1ffcca76716d27e07ed98c249935ba45d5c9b/docs/reports/2026-12-11T0103Z_proton-ui-install-preflight-r4.md) · [ТЗ рабочего окна](https://github.com/1521572-lang/xgw/blob/301fa4041e61593d3b52439a7ac409d95e5559a5/docs/handoff/PROTON-UI-LIVE-INSTALL-THINKCENTRE-2026-12-11.md)
 
 На `9205314` в WSL Ubuntu 26.04 с PyQt6 6.12 прошли 230 профильных тестов и `compileall`. Нативная сборка с закрытым временным каталогом дала 709 файлов, включая 430 файлов GUI. Flash проверила установку и обновление в тестовых префиксах Ubuntu 24.04. На `c9a8534` обе рамки закрылись через Alt+F4 за одну секунду в KDE/X11, переключение через трей сохранило сессию. [Первый отчёт](https://github.com/1521572-lang/xgw/blob/2cd896e242170b7743be5daf077d2ffa375a1bfb/docs/reports/2026-11-26T050041Z_proton-ui-manifest.md) · [Повторная приёмка](https://github.com/1521572-lang/xgw/blob/2cd896e242170b7743be5daf077d2ffa375a1bfb/docs/reports/2026-11-26T070351Z_proton-ui-followup.md)
 
