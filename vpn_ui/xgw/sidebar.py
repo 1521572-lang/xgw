@@ -254,11 +254,13 @@ class Sidebar(QtWidgets.QFrame):
         self.render()
 
     def set_compact(self, compact):
-        if compact and not self.compact:
+        changed = compact != self.compact
+        if compact and changed:
             self.hide_details()
         self.compact = compact
         self.stack.setCurrentIndex(1 if compact else 0)
-        self._fit_source_note()
+        if changed:
+            self._fit_source_note()
         overlay = not compact and self.window().width() < Metrics.SIDEBAR_BREAK
         if self.property("overlay") != overlay:
             self.setProperty("overlay", overlay)
@@ -275,7 +277,10 @@ class Sidebar(QtWidgets.QFrame):
         margins = self.stack.widget(0).layout().contentsMargins()
         width = self.contentsRect().width() - margins.left() - margins.right()
         if width > 0:
-            self.source_note.setMinimumHeight(self.source_note.heightForWidth(width))
+            # QLabel includes its current minimum in heightForWidth(). Clear it so a
+            # wider pane or a shorter description can shrink the label again.
+            self.source_note.setMinimumHeight(0)
+            self.source_note.setFixedHeight(self.source_note.heightForWidth(width))
 
     def retint(self):
         c = theme.palette()
@@ -577,9 +582,10 @@ class Sidebar(QtWidgets.QFrame):
             self.bridge.pool_visible = self._source == POOL
             self.sources.blockSignals(False)
         source = next((item for item in sources if item.id == self._source), None)
-        self.source_note.setText(source.detail if source else
-                                 "Добавьте подписку или ссылку сервера")
-        self._fit_source_note()
+        detail = source.detail if source else "Добавьте подписку или ссылку сервера"
+        if self.source_note.text() != detail:
+            self.source_note.setText(detail)
+            self._fit_source_note()
         order = ("name", "speed", "rating")[self._sort_column]
         pool_source = self._source == POOL
         self.filter.setTabText(1, "Допущенные" if pool_source else "Доступные")

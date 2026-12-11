@@ -203,23 +203,26 @@ def test_sidebar_source_note_reserves_wrapped_height(tmp_path):
         note = sidebar.source_note
         for theme_name in ("dark", "light"):
             window.apply_theme(theme_name)
-            heights = []
-            for width in (280, 200):
+            heights = {}
+            for width in (280, 200, 280):
                 window.sidebar_width = width
                 window._place()
                 app.processEvents()
                 assert note.text() == label_text
-                assert note.height() >= note.minimumHeight() >= note.heightForWidth(note.width())
+                assert note.height() == note.minimumHeight() == note.maximumHeight()
+                assert note.height() >= note.heightForWidth(note.width())
                 assert note.geometry().bottom() < sidebar.filter.geometry().top()
-                heights.append(note.minimumHeight())
+                assert heights.setdefault(width, note.height()) == note.height()
                 if screenshots:
                     path = Path(screenshots) / f"sidebar-note-{theme_name}-{width}.png"
                     assert sidebar.grab().save(str(path))
-            assert heights[1] > heights[0]
+            assert heights[200] > heights[280]
             sidebar.sources.setCurrentRow(1)
             app.processEvents()
-            assert note.text() == "Готово" and note.minimumHeight() < heights[0]
+            assert note.text() == "Готово" and note.height() < heights[280]
             sidebar.sources.setCurrentRow(0)
+            app.processEvents()
+            assert note.text() == label_text and note.height() == heights[280]
     finally:
         window.close()
 
