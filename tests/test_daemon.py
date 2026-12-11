@@ -2847,6 +2847,7 @@ def test_dead_probe_url_is_told_apart_from_dead_servers(daemon, monkeypatch):
     """Адрес пробы отвечает 403 всем: сквозная проверка не проходит, собственные пробы
     падают у участников и запасных одинаково, напрямую — тот же ответ. Серверы при этом
     живы: менять их и внеочередно обновлять подписку незачем."""
+    daemon.refresh_wait = None  # Проверяем применённый адрес пробы, а не время сборки.
     daemon.cfg.filters.rotate_after_min = 0
     _started(daemon)
     daemon.next_refresh = daemon.t + 3600
@@ -3484,6 +3485,7 @@ def test_dead_probe_url_is_found_while_the_reserve_carries_the_traffic(daemon):
     уходит на резервный — сквозная проверка (коротким запросом) при этом проходит. Демон
     всё равно опрашивает участников и, узнав, что не отвечает сам адрес пробы, переводит
     ядро на запасной адрес: трафик возвращается на безлимитные."""
+    daemon.refresh_wait = None  # Проверяем применённый адрес пробы, а не время сборки.
     _reserve_started(daemon)
     daemon.failures["*"] = _http_403()
     daemon.direct = "HTTP 403"

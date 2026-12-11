@@ -282,6 +282,7 @@ class Dpi(Harness):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, fragment="auto", **kwargs)
+        self.refresh_wait = None  # Проверки профиля читают итог готовой сборки.
         self.blocked: set[str] = set()
         self.dead: set[str] = set()
         self.modes: list[tuple[str, bool]] = []  # (probe-тег, с дроблением ли) каждого скана
@@ -326,7 +327,6 @@ def _rescan(daemon: Dpi) -> None:
 
 
 def test_spare_that_answers_only_with_fragmenting_gets_it_and_keeps_it(dpi):
-    dpi.refresh_wait = None
     _started(dpi)
     spare = dpi.spare()
     dpi.blocked.add(spare.probe_tag)
