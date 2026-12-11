@@ -18,6 +18,7 @@ import json
 import math
 import re
 import socket
+from collections.abc import Mapping
 from pathlib import Path
 
 from .. import fetch
@@ -160,13 +161,15 @@ def parse_observatory(metrics: dict) -> dict[str, dict]:
     return result
 
 
-def _outbound_stats(metrics: dict) -> dict | None:
-    section = metrics.get("stats") if isinstance(metrics, dict) else None
-    outbound = section.get("outbound") if isinstance(section, dict) else None
-    return outbound if isinstance(outbound, dict) else None
+def outbound_stats(metrics: object) -> Mapping | None:
+    """Вернуть карту счётчиков. Пустая карта — действующий снимок, None — нет данных."""
+    section = metrics.get("stats") if isinstance(metrics, Mapping) else None
+    outbound = section.get("outbound") if isinstance(section, Mapping) else None
+    return outbound if isinstance(outbound, Mapping) else None
 
 
-def _byte_counter(value: object) -> int | None:
+def byte_counter(value: object) -> int | None:
+    """Проверить значение счётчика байтов, сохраняя различие между нулём и пропуском."""
     if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
         return value
     return None
@@ -178,7 +181,7 @@ def proxy_traffic(metrics: dict) -> int | None:
     Формат Xray 26.10.10 (проверено на живом процессе): "stats": {"outbound": {"proxy-a":
     {"downlink": 3000205, "uplink": 102}, …}, "inbound": {…}, "user": {…}} — счётчики есть,
     пока в конфиге включены stats и policy.system.statsOutbound*. None — счётчиков нет."""
-    if _outbound_stats(metrics) is None:
+    if outbound_stats(metrics) is None:
         return None
     return sum(outbound_totals(metrics).values())
 
@@ -187,10 +190,10 @@ def outbound_totals(metrics: dict) -> dict[str, int]:
     """Счётчики серверов в работе (outbound «proxy-*»): тег → байт uplink + downlink с запуска
     Xray. По ним демон считает скорость реального трафика каждого участника (0.1.18, ТЗ R5)."""
     result: dict[str, int] = {}
-    for tag, counters in (_outbound_stats(metrics) or {}).items():
+    for tag, counters in (outbound_stats(metrics) or {}).items():
         if str(tag).startswith("proxy-") and isinstance(counters, dict):
-            uplink = _byte_counter(counters.get("uplink"))
-            downlink = _byte_counter(counters.get("downlink"))
+            uplink = byte_counter(counters.get("uplink"))
+            downlink = byte_counter(counters.get("downlink"))
             if uplink is not None or downlink is not None:
                 result[str(tag)] = (uplink or 0) + (downlink or 0)
     return result
@@ -200,9 +203,9 @@ def outbound_downlinks(metrics: dict) -> dict[str, int]:
     """Счётчики downlink серверов в работе (outbound «proxy-*»): тег → байт с запуска Xray.
     Нет счётчиков — пустой словарь (формат — как у proxy_traffic)."""
     result: dict[str, int] = {}
-    for tag, counters in (_outbound_stats(metrics) or {}).items():
+    for tag, counters in (outbound_stats(metrics) or {}).items():
         if str(tag).startswith("proxy-") and isinstance(counters, dict):
-            downlink = _byte_counter(counters.get("downlink"))
+            downlink = byte_counter(counters.get("downlink"))
             if downlink is not None:
                 result[str(tag)] = downlink
     return result

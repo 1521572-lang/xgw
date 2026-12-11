@@ -420,6 +420,55 @@ def test_meter_distinguishes_a_missing_snapshot_from_an_empty_snapshot(
         store.close()
 
 
+@pytest.mark.parametrize(("partial", "sampled_up"), [
+    ({"uplink": 12}, 2),
+    ({"uplink": 12, "downlink": "invalid"}, 2),
+    ({"uplink": 12, "downlink": -1}, 2),
+    ({"uplink": 12, "downlink": True}, 2),
+    (None, 0),
+], ids=["missing", "invalid", "negative", "boolean", "no-row-data"])
+def test_meter_keeps_last_counter_when_one_reading_is_unavailable(paths, partial, sampled_up):
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    day = usage.today(lambda: now)
+    meter = usage.Meter(Config(), paths, runner=None, clock=lambda: now)
+
+    def snapshot(row):
+        return {"stats": {"outbound": {"direct": row}}}
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, snapshot({"uplink": 10, "downlink": 100}), None, ())
+        now += usage.USAGE_EVERY
+        assert meter.step(store, snapshot(partial), None, ()) == bool(sampled_up)
+        intermediate = store.usage_since(day)
+        assert sum(row["up"] for row in intermediate) == sampled_up
+        assert sum(row["down"] for row in intermediate) == 0
+
+        now += usage.USAGE_EVERY
+        assert meter.step(store, snapshot({"uplink": 15, "downlink": 125}), None, ())
+        assert store.usage_since(day) == [
+            {"kind": usage.DIRECT, "key": usage.DIRECT, "up": 5, "down": 25, "billed": 0},
+        ]
+
+
+def test_meter_uses_first_valid_reading_as_baseline_for_an_unavailable_direction(paths):
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    day = usage.today(lambda: now)
+    meter = usage.Meter(Config(), paths, runner=None, clock=lambda: now)
+
+    def snapshot(row):
+        return {"stats": {"outbound": {"direct": row}}}
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, snapshot({"uplink": 10}), None, ())
+        now += usage.USAGE_EVERY
+        assert not meter.step(store, snapshot({"uplink": 10, "downlink": 100}), None, ())
+        now += usage.USAGE_EVERY
+        assert meter.step(store, snapshot({"uplink": 10, "downlink": 125}), None, ())
+        assert store.usage_since(day) == [
+            {"kind": usage.DIRECT, "key": usage.DIRECT, "up": 0, "down": 25, "billed": 0},
+        ]
+
+
 def test_meter_without_nftables_counts_only_xray(paths):
     """Демон без перехвата (и тесты демона) nft не запускает: только счётчики Xray."""
     cfg = Config()

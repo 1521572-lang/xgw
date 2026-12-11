@@ -42,6 +42,7 @@ from .generator import builder
 from .net import cmd, dnsmasq, lan
 from .paths import Paths
 from .store import Store
+from .xraycore import metrics as xray_metrics
 
 TABLE = "xgw_acct"
 UP_SET, DOWN_SET = "dev_up", "dev_down"
@@ -122,17 +123,8 @@ def parse(listing: str) -> tuple[dict[str, int], dict[str, int], dict[str, int]]
 
 def outbound_counters(metrics: Mapping) -> dict[str, tuple[int, int]]:
     """Счётчики outbound'ов Xray: тег → (uplink, downlink) байт с запуска ядра."""
-    return _outbound_counters(metrics) or {}
-
-
-def _outbound_counters(metrics: Mapping) -> dict[str, tuple[int, int]] | None:
-    """None — снимок счётчиков отсутствует. Пустая карта — действующий снимок."""
-    section = metrics.get("stats") if isinstance(metrics, Mapping) else None
-    outbound = section.get("outbound") if isinstance(section, Mapping) else None
-    if not isinstance(outbound, Mapping):
-        return None
     result: dict[str, tuple[int, int]] = {}
-    for tag, counters in outbound.items():
+    for tag, counters in (xray_metrics.outbound_stats(metrics) or {}).items():
         if isinstance(counters, Mapping):
             up, down = counters.get("uplink"), counters.get("downlink")
             result[str(tag)] = (up if isinstance(up, int) else 0,
@@ -155,7 +147,7 @@ class Meter:
         self.cfg, self.paths, self.runner, self.clock, self.log = cfg, paths, runner, clock, logger
         self._table = ""  # текст таблицы учёта, которую поставил этот демон
         # Прошлые отсчёты (id счётчика → байт); None — отсчётов ещё не было (первый — база).
-        self._xray_last: dict[str, int] | None = None
+        self._xray_last: dict[str, int | None] | None = None
         self._nft_last: dict[str, int] | None = None
         self._pending: dict[tuple[str, str, str], list[int]] = {}  # (день, вид, ключ) → расход
         self._pending_labels: dict[str, dict] = {}
@@ -170,7 +162,7 @@ class Meter:
         usage: 26,8 МБ из 30 у подписки). nftables и запись накопленного в базу — раз в
         USAGE_EVERY. True — записано."""
         now = self.clock()
-        counters = _outbound_counters(metrics)
+        counters = xray_metrics.outbound_stats(metrics)
         if counters is not None:
             readings, owners = self._xray(counters, applied, nodes)
             xray_day = datetime.date.fromtimestamp(now).isoformat()
@@ -199,13 +191,15 @@ class Meter:
             self._pruned = day
         return bool(rows)
 
-    def _add(self, last: dict[str, int] | None, readings: dict[str, int],
+    def _add(self, last: Mapping[str, int | None] | None, readings: Mapping[str, int | None],
              owners: dict[str, tuple[str, str, str, float]], *, day: str) -> None:
         """Добавить разницы ко дню отсчёта. Первый отсчёт задаёт базу."""
         if last is None:
             return
         for ident, value in readings.items():
             before = last.get(ident, 0)
+            if value is None or before is None:
+                continue
             delta = value - before if value >= before else value
             if delta <= 0:
                 continue
@@ -214,15 +208,16 @@ class Meter:
             row[0 if direction == "up" else 1] += delta
             row[2] += round(delta * factor)
 
-    def _xray(self, counters: Mapping[str, tuple[int, int]], applied: Mapping | None,
-              nodes: Sequence):
+    def _xray(self, counters: Mapping, applied: Mapping | None, nodes: Sequence):
         """Счётчики outbound'ов Xray: id → байт, id → (вид, ключ, направление, множитель)."""
-        readings: dict[str, int] = {}
+        readings: dict[str, int | None] = {}
         owners: dict[str, tuple[str, str, str, float]] = {}
         infos = {info.tag: info for info in builder.applied_nodes(applied, nodes)}
         by_fingerprint = {node.fingerprint: node for node in nodes}
         pattern = self.cfg.filters.multiplier_regex
-        for tag, (up, down) in counters.items():
+        previous = self._xray_last or {}
+        for raw_tag, entry in counters.items():
+            tag = str(raw_tag)
             if tag == "direct":
                 kind, key, factor = DIRECT, DIRECT, 0.0
             elif tag.startswith(POOL_PREFIX):
@@ -233,9 +228,12 @@ class Meter:
                 factor = cost.multiplier(node.name, pattern) if node is not None else 1.0
             else:
                 continue  # dns-out, block, api — не трафик пользователей
-            for direction, value in (("up", up), ("down", down)):
+            sample = entry if isinstance(entry, Mapping) else {}
+            for direction in ("up", "down"):
                 ident = f"xray:{tag}:{direction}"
-                readings[ident], owners[ident] = value, (kind, key, direction, factor)
+                value = xray_metrics.byte_counter(sample.get(f"{direction}link"))
+                readings[ident] = value if value is not None else previous.get(ident)
+                owners[ident] = kind, key, direction, factor
         return readings, owners
 
     def _devices(self):
