@@ -281,11 +281,11 @@ class Meter:
             return None
         gateway = lan.gateway(self.cfg)
         lan_net = str(gateway.network) if gateway is not None and self.cfg.network.lan_if else ""
-        try:
-            wan_if = lan.effective_wan(self.cfg, self.runner)
-        except (cmd.CommandError, OSError):
-            wan_if = ""
-        wanted = render(self.cfg.network.lan_if, lan_net, wan_if)
+        wan_if = lan.wan_interface(self.cfg) or lan.read_default_route_interface(self.runner)
+        if wan_if is None and self._table:
+            wanted = self._table
+        else:
+            wanted = render(self.cfg.network.lan_if, lan_net, wan_if or "")
         if not wanted:
             return None
         try:

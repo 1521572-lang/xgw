@@ -70,28 +70,39 @@ def wan_interface(cfg: Config) -> str:
     return name if name and valid_interface(name) else ""
 
 
-def _default_routes(runner: cmd.Runner, ipv6: bool) -> list:
+def _default_routes(runner: cmd.Runner, ipv6: bool) -> list | None:
     family = ["-6"] if ipv6 else []
     try:
-        routes = json.loads(runner(["ip", "-j", *family, "route", "show", "default"]) or "[]")
-    except (cmd.CommandError, OSError, json.JSONDecodeError):
-        return []
-    return routes if isinstance(routes, list) else []
+        routes = json.loads(runner(["ip", "-j", *family, "route", "show", "default"]))
+    except (cmd.CommandError, OSError, ValueError, RecursionError):
+        return None
+    return routes if isinstance(routes, list) else None
 
 
 def default_route_interface(runner: cmd.Runner = cmd.run) -> str:
     """Интерфейс IPv4-маршрута по умолчанию; пусто, если маршрут не найден."""
-    for route in _default_routes(runner, ipv6=False):
-        device = route.get("dev", "") if isinstance(route, dict) else ""
+    return read_default_route_interface(runner) or ""
+
+
+def read_default_route_interface(runner: cmd.Runner) -> str | None:
+    """Пустая строка — нет WAN-маршрута, None — прочитать маршруты не удалось."""
+    routes = _default_routes(runner, ipv6=False)
+    if routes is None:
+        return None
+    malformed = False
+    for route in routes:
+        device = route.get("dev", "") if isinstance(route, dict) else None
         if isinstance(device, str) and valid_interface(device):
             return device
-    return ""
+        if device != "":
+            malformed = True
+    return None if malformed else ""
 
 
 def default_route_interfaces(runner: cmd.Runner = cmd.run, *, ipv6: bool = False) -> tuple[str, ...]:
     """Интерфейсы маршрутов по умолчанию, включая равноправные следующие хопы."""
     devices: dict[str, None] = {}
-    for route in _default_routes(runner, ipv6):
+    for route in _default_routes(runner, ipv6) or []:
         if not isinstance(route, dict):
             continue
         hops = route.get("nexthops")

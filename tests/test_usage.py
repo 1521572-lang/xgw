@@ -64,8 +64,14 @@ class _Nft:
         self.loads: list[str] = []
         self.listing = ""
         self.listing_error: cmd.CommandError | None = None
+        self.routes = "[]"
+        self.route_error: cmd.CommandError | None = None
 
     def __call__(self, argv, *, input=None, timeout=15.0, check=True):
+        if argv == ["ip", "-j", "route", "show", "default"]:
+            if self.route_error is not None:
+                raise self.route_error
+            return self.routes
         if argv[:3] == ["nft", "-f", "-"]:
             self.loads.append(input)
             return ""
@@ -167,6 +173,70 @@ def test_meter_reinstalls_a_missing_nft_accounting_table(paths):
         assert store.usage_since(usage.today(lambda: now)) == [
             {"kind": usage.WAN, "key": usage.WAN, "up": 107, "down": 211, "billed": 0},
         ]
+
+
+@pytest.mark.parametrize("broken_route", [None, "", "{broken", "{}", "[null]", '[{"dev":42}]'],
+                         ids=["read-timeout", "empty-output", "invalid-json", "invalid-shape",
+                              "invalid-row", "invalid-device"])
+def test_meter_keeps_wan_accounting_when_route_read_fails(paths, broken_route):
+    cfg = Config()
+    cfg.network.lan_if, cfg.network.wan_if = "lan0", ""
+    runner = _Nft()
+    runner.routes = '[{"dev":"wan0"}]'
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    meter = usage.Meter(cfg, paths, runner=runner, clock=lambda: now)
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, {}, None, ())
+        assert 'iifname "wan0" counter name "wan_in"' in runner.loads[0]
+        runner.listing = _nft_json({}, {}, 200, 100)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+
+        if broken_route is None:
+            runner.route_error = cmd.CommandError("fixture route timeout")
+        else:
+            runner.routes = broken_route
+        runner.listing = _nft_json({}, {}, 220, 110)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+        assert store.usage_since(usage.today(lambda: now)) == [
+            {"kind": usage.WAN, "key": usage.WAN, "up": 110, "down": 220, "billed": 0},
+        ]
+
+        runner.route_error = None
+        runner.routes = '[{"dev":"wan0"}]'
+        runner.listing = _nft_json({}, {}, 230, 120)
+        now += usage.USAGE_EVERY
+        assert meter.step(store, {}, None, ())
+        assert len(runner.loads) == 1
+        assert store.usage_since(usage.today(lambda: now)) == [
+            {"kind": usage.WAN, "key": usage.WAN, "up": 120, "down": 230, "billed": 0},
+        ]
+
+
+def test_meter_updates_accounting_after_a_confirmed_wan_route_change(paths):
+    cfg = Config()
+    cfg.network.lan_if, cfg.network.wan_if = "lan0", ""
+    runner = _Nft()
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    meter = usage.Meter(cfg, paths, runner=runner, clock=lambda: now)
+
+    with closing(Store(paths.db_file)) as store:
+        runner.routes = '[{"dev":"wan0"}]'
+        assert not meter.step(store, {}, None, ())
+        assert 'iifname "wan0" counter name "wan_in"' in runner.loads[-1]
+
+        now += usage.USAGE_EVERY
+        runner.routes = "[]"
+        assert not meter.step(store, {}, None, ())
+        assert 'iifname "lan0"' in runner.loads[-1] and "wan_in" not in runner.loads[-1]
+
+        now += usage.USAGE_EVERY
+        runner.routes = '[{"dev":"ppp0"}]'
+        assert not meter.step(store, {}, None, ())
+        assert len(runner.loads) == 3
+        assert 'iifname "ppp0" counter name "wan_in"' in runner.loads[-1]
 
 
 def test_meter_writes_deltas_by_device_subscription_and_exit(paths):
