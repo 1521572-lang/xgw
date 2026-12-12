@@ -71,6 +71,16 @@ def test_dns_change_requires_restart():
     assert "секция dns" in diff.restart_reasons
 
 
+def test_server_dns_expiry_alone_does_not_require_restart():
+    old = _current()
+    new = json_copy(old)
+    old["dns"]["hosts"]["expired.example.com"] = ["203.0.113.99"]
+    diff = diff_configs(old, new)
+    assert diff.changed and diff.plan is not None and diff.plan.empty
+    assert not diff.restart_reasons
+    assert any("dns.hosts" in note for note in diff.deferred)
+
+
 def test_dns_hosts_change_alone_does_not_require_restart():
     """Раздел 6.4: домен сервера, добавленного через API, попадает в hosts при
     следующем перезапуске — сам по себе перезапуска не требует."""

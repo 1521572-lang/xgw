@@ -14,8 +14,8 @@ import netns
 import pytest
 from stand import HERE, Stand, wait_for
 
-from xgw.paths import Paths
-from xgw.store import ServerHostCache
+from xgw.paths import Paths, atomic_write_json
+from xgw.store import SERVER_HOST_CACHE_TTL, ServerHostCache
 
 XRAY_BIN = os.environ.get("XGW_XRAY_BIN", "")
 DOH_PORT = 8443
@@ -98,6 +98,18 @@ def test_vpn_server_dns_refreshes_over_tls_and_survives_warm_restart(tmp_path, m
         assert restarted.returncode == 0, restarted.stdout + restarted.stderr
         assert _hosts(warm_paths.xray_config_file)[server.domain] == [updated]
         warm.xray_service().stop()
+
+        # Age only the isolated fixture. The applied config is still recent and contains
+        # the same IP, but must not renew an expired DNS answer in a new CLI process.
+        applied = warm_paths.xray_config_file.read_bytes()
+        expired = json.loads(cache.path.read_text(encoding="utf-8"))
+        expired[server.domain]["ts"] -= SERVER_HOST_CACHE_TTL + 1
+        atomic_write_json(cache.path, expired, mode=0o600)
+        assert not cache.addresses()
+        generated = warm.xgw("generate")
+        assert generated.returncode == 0, generated.stdout + generated.stderr
+        assert server.domain not in _hosts(warm_paths.generated_config_file)
+        assert warm_paths.xray_config_file.read_bytes() == applied
 
         cold = Stand(tmp_path / "c", xray, mode="netns", names=warm.names,
                      servers=warm.servers, _topology=warm._topology)

@@ -6632,10 +6632,12 @@ class Daemon:
         if "resolvers" in result:
             self._resolvers_done(*result["resolvers"])
         if server_dns is not None and "server_dns" in result:
-            scope, host, revision, ips = result["server_dns"]
-            if scope == server_dns and revision == engine.quarantine_revision():
+            scope, host, revision, observed_at, ips = result["server_dns"]
+            if (not self.stopping and scope == server_dns
+                    and revision == engine.quarantine_revision()):
                 try:
-                    ServerHostCache(self.paths.cache_dir, clock=self.wall).remember(host, ips)
+                    cache = ServerHostCache(self.paths.cache_dir, clock=self.wall)
+                    cache.remember(host, ips, observed_at=observed_at)
                 except OSError as exc:
                     self.log.warning("кэш адресов серверов VPN не обновлён: %s", exc)
         if "derp" in result and self._derp_wanted():
@@ -6662,7 +6664,7 @@ class Daemon:
             self._pool_public_next = now + wan_epoch.PUBLIC_INTERVAL
             public = (self._pool_wan.current, self.cfg, self.mark)
         server_job = None
-        if server_dns is not None and now >= self._server_dns_next:
+        if server_dns is not None and not self.stopping and now >= self._server_dns_next:
             host = server_dns.hosts[self._server_dns_index % len(server_dns.hosts)]
             self._server_dns_index += 1
             self._server_dns_next = now + SERVER_DNS_INTERVAL
@@ -6702,7 +6704,7 @@ class Daemon:
                 except (fetch.ResolveError, fetch.Cancelled):
                     return
                 if ips and not self.stopping:
-                    result["server_dns"] = (scope, host, revision, ips)
+                    result["server_dns"] = (scope, host, revision, self.wall(), ips)
         except Exception as exc:  # проверка сети не должна ронять демон
             self.log.error("фоновая проверка сети не выполнена: %s", exc)
 

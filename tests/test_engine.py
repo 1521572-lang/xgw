@@ -171,7 +171,7 @@ def test_server_dns_refreshes_through_tunnel_when_direct_dns_fails(paths, dns, m
     ] * 2
 
 
-def test_server_dns_uses_applied_public_address_after_restart(paths, dns, monkeypatch):
+def test_server_dns_does_not_repin_undated_applied_address_after_restart(paths, dns, monkeypatch):
     dns.book.clear()
     monkeypatch.setattr(engine, "healthy_http_in", lambda _cfg: None)
     addresses = ["127.0.0.1", "rcode://name_error", "203.0.113.50"]
@@ -179,15 +179,154 @@ def test_server_dns_uses_applied_public_address_after_restart(paths, dns, monkey
         "alive.example.net": addresses, "unrelated.example.net": ["203.0.113.60"],
     }}}), encoding="utf-8")
     assembled = _assemble(paths, _inventory(ALIVE))
-    assert assembled.result.config["dns"]["hosts"] == {
-        **DEFAULT_DISCOVERY_HOSTS, "alive.example.net": ["203.0.113.50"],
-    }
+    assert assembled.result.config["dns"]["hosts"] == DEFAULT_DISCOVERY_HOSTS
+    assert len(assembled.result.nodes) == 1
+    assert not engine.quarantined()
     assert engine._hosts_cache == {}
+    # Сборка не меняет работающий конфиг и не выдаёт его mtime за дату DNS.
+    applied = json.loads(paths.xray_config_file.read_text(encoding="utf-8"))
+    assert applied["dns"]["hosts"]["alive.example.net"] == addresses
 
     dns.gone.add("alive.example.net")
     fallback = _assemble(paths, _inventory(ALIVE, links.VLESS_REALITY))
     assert "alive.example.net" not in fallback.result.config["dns"]["hosts"]
     assert engine.quarantined() == frozenset({"alive.example.net"})
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["memory", "disk"])
+def test_server_dns_expiry_does_not_slide_or_quarantine(paths, dns, monkeypatch, caplog, restart):
+    name = "alive.example.net"
+    inventory = _inventory(ALIVE)
+    now = [time.time()]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    original = dns.book[name]
+    paths.xray_config_file.write_text(json.dumps({"dns": {"hosts": {name: original}}}))
+
+    def addresses():
+        built = _assemble(paths, inventory)
+        assert len(built.result.nodes) == 1
+        assert not engine.quarantined()
+        return built.result.config["dns"]["hosts"].get(name)
+
+    assert addresses() == original
+    cache = ServerHostCache(paths.cache_dir)
+    if restart:
+        cache.remember(name, original)
+        engine._hosts_cache.clear()
+    dns.book.clear()
+    now[0] += SERVER_HOST_CACHE_TTL - 1
+    assert addresses() == original
+    source = "tunnel-cache" if restart else "memory"
+    assert f"source={source} age_s=86399" in caplog.text
+    now[0] += 1
+    assert addresses() is None
+    now[0] += 1
+    assert addresses() is None
+    assert not cache.addresses()
+    dns.book[name] = ["203.0.113.88"]
+    assert addresses() == dns.book[name]
+
+
+def test_server_dns_rechecks_disk_age_after_slow_direct_failure(paths, monkeypatch):
+    name = "alive.example.net"
+    now = [time.time()]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    cache = ServerHostCache(paths.cache_dir)
+    cache.remember(name, ["203.0.113.50"])
+    now[0] += SERVER_HOST_CACHE_TTL - 1
+
+    def slow(*args):
+        now[0] += 1
+        raise fetch.ResolveError("timeout")
+
+    monkeypatch.setattr(engine, "resolve_domain", slow)
+    assembly = _assemble(paths, _inventory(ALIVE))
+    assert name not in assembly.result.config["dns"]["hosts"]
+    assert not engine.quarantined()
+
+
+def test_server_dns_prefers_newer_public_answer_and_rejects_service_ips(paths, dns, monkeypatch):
+    name = "alive.example.net"
+    now = [time.time()]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    cache = ServerHostCache(paths.cache_dir)
+    cache.remember(name, ["203.0.113.51"])
+    now[0] += 10
+    dns.book[name] = ["127.0.0.1", "203.0.113.52", "10.0.0.1", "203.0.113.52"]
+    inventory = _inventory(ALIVE)
+
+    def effective():
+        return _assemble(paths, inventory).result.config["dns"]["hosts"][name]
+
+    assert effective() == ["203.0.113.52"]
+    now[0] += 900
+    dns.book[name] = ["169.254.169.254", "::1", "0.0.0.0"]
+    assert effective() == ["203.0.113.52"]
+    cache.remember(name, ["10.0.0.1", "203.0.113.53"])
+    assert effective() == ["203.0.113.53"]
+    assert not engine.quarantined()
+
+
+@pytest.mark.parametrize("reason", ["NXDOMAIN", "у имени нет адреса IPv4"])
+def test_server_dns_negative_tunnel_reply_cannot_reuse_old_memory(paths, dns, monkeypatch, reason):
+    host = "alive.example.net"
+    inventory = _inventory(ALIVE)
+    _assemble(paths, inventory)
+    later = time.monotonic() + 901
+    monkeypatch.setattr(time, "monotonic", lambda: later)
+    dns.book.clear()
+
+    def negative(*args):
+        raise fetch.NoSuchDomain(reason)
+
+    monkeypatch.setattr(engine, "_resolve_host_via_tunnel", negative)
+    assert host not in _assemble(paths, inventory).result.config["dns"]["hosts"]
+    assert host not in engine._hosts_cache
+    assert not engine.quarantined()
+
+
+@pytest.mark.parametrize("reason", ["NXDOMAIN", "у имени нет адреса IPv4"])
+def test_server_dns_direct_negative_beats_disk_cache(paths, monkeypatch, caplog, reason):
+    def negative(*args):
+        raise fetch.NoSuchDomain(reason)
+
+    host = "alive.example.net"
+    ServerHostCache(paths.cache_dir).remember(host, ["203.0.113.50"])
+    monkeypatch.setattr(engine, "resolve_domain", negative)
+    built = _assemble(paths, _inventory(ALIVE, links.VLESS_REALITY))
+    assert host not in built.result.config["dns"]["hosts"]
+    assert host in engine.quarantined()
+    assert reason in caplog.text
+
+
+def test_server_dns_reset_discards_stale_memory_and_late_positive(paths, dns, monkeypatch):
+    host = "alive.example.net"
+    inventory = _inventory(ALIVE)
+    _assemble(paths, inventory)
+    later = time.monotonic() + 901
+    monkeypatch.setattr(time, "monotonic", lambda: later)
+
+    def obsolete(*args):
+        engine.forget_quarantine()
+        return ["203.0.113.88"]
+
+    monkeypatch.setattr(engine, "resolve_domain", obsolete)
+    assert host not in _assemble(paths, inventory).result.config["dns"]["hosts"]
+    assert engine._hosts_cache[host].ips == tuple(dns.book[host])
+
+
+def test_server_dns_cancel_does_not_publish_or_reuse_an_old_answer(paths, monkeypatch):
+    def cancel(*args):
+        raise fetch.Cancelled
+
+    monkeypatch.setattr(engine, "resolve_domain", cancel)
+    ServerHostCache(paths.cache_dir).remember("alive.example.net", ["203.0.113.50"])
+    with pytest.raises(fetch.Cancelled):
+        _assemble(paths, _inventory(ALIVE))
+    assert "alive.example.net" not in engine._host_requests
+    assert not engine._hosts_cache and not engine.quarantined()
 
 
 def test_quarantine_ends_after_six_hours_or_on_request(paths, dns, monkeypatch):

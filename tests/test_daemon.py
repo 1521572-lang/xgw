@@ -22,7 +22,7 @@ from xgw.generator import builder, profiles
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths, atomic_write_json
-from xgw.store import ServerHostCache, Store
+from xgw.store import SERVER_HOST_CACHE_TTL, ServerHostCache, Store
 from xgw.watch import standalone
 from xgw.watch.scan import ScanResult
 from xgw.watch.speed import MB, SpeedResult
@@ -2299,6 +2299,30 @@ def test_vpn_server_dns_uses_only_applied_public_domains_and_pinned_probe(daemon
     assert daemon._server_dns_scope(applied, view, alive) is None
 
 
+@pytest.mark.parametrize("delay", [15, SERVER_HOST_CACHE_TTL, -1])
+def test_vpn_server_dns_age_starts_when_answer_arrives(daemon, monkeypatch, delay):
+    applied, view, alive = _vpn_server_dns_scope(daemon)
+    scope = daemon._server_dns_scope(applied, view, alive)
+    cache = ServerHostCache(daemon.paths.cache_dir, clock=daemon.wall)
+    monkeypatch.setattr(fetch, "resolve_domain", lambda *args, **kwargs: ["203.0.113.42"])
+    daemon._resolvers_next = daemon._derp_next = float("inf")
+    daemon._server_dns_next = daemon.clock()
+    daemon._netmon_step(True, server_dns=scope)
+    daemon._netmon.thread.join(5)
+    assert not daemon._netmon.thread.is_alive()
+    observed = daemon.wall()
+    daemon._server_dns_next = float("inf")
+    daemon.t += delay
+    daemon._netmon_step(True, server_dns=scope)
+    if delay == 15:
+        assert cache.records()["a.example.com"].observed_at == observed
+        cache.remember("a.example.com", ["203.0.113.43"])
+        cache.remember("a.example.com", ["203.0.113.42"], observed_at=observed)
+        assert cache.addresses()["a.example.com"] == ["203.0.113.43"]
+    else:
+        assert not cache.path.exists()
+
+
 def test_vpn_server_dns_warms_in_background_in_rotation_and_keeps_good_cache(daemon, monkeypatch):
     applied, view, alive = _vpn_server_dns_scope(daemon)
     scope = daemon._server_dns_scope(applied, view, alive)
@@ -2336,7 +2360,7 @@ def test_vpn_server_dns_warms_in_background_in_rotation_and_keeps_good_cache(dae
     assert not engine.quarantined()
 
 
-@pytest.mark.parametrize("transition", ["reload", "reset", "unhealthy"])
+@pytest.mark.parametrize("transition", ["reload", "reset", "unhealthy", "stop"])
 def test_vpn_server_dns_discards_pending_results_after_path_change(daemon, monkeypatch, transition):
     applied, view, alive = _vpn_server_dns_scope(daemon)
     scope = daemon._server_dns_scope(applied, view, alive)
@@ -2353,6 +2377,8 @@ def test_vpn_server_dns_discards_pending_results_after_path_change(daemon, monke
             successor._resolvers_next = successor._server_dns_next = float("inf")
         elif transition == "reset":
             engine.forget_quarantine()
+        elif transition == "stop":
+            daemon._stop.set()
         else:
             scope = None
         successor._netmon_step(scope is not None, server_dns=scope)

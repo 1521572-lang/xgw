@@ -603,12 +603,23 @@ class HostCache:
         return new
 
 
+@dataclass(frozen=True)
+class ServerHostAnswer:
+    """Время получения в шкале источника. Повторное чтение срок не продлевает."""
+
+    observed_at: float
+    ips: tuple[str, ...]
+
+    def fresh(self, now: float, ttl: float = SERVER_HOST_CACHE_TTL) -> bool:
+        return now - ttl < self.observed_at <= now
+
+
 class ServerHostCache:
     """Положительные ответы DNS через VPN для адресов серверов текущей сборки."""
 
-    def __init__(self, directory: Path, *, clock=time.time) -> None:
+    def __init__(self, directory: Path, *, clock=None) -> None:
         self.path = directory / SERVER_HOST_CACHE_FILE
-        self.clock = clock
+        self.clock = time.time if clock is None else clock
 
     @staticmethod
     def _public(ips: object) -> list[str]:
@@ -619,7 +630,8 @@ class ServerHostCache:
         return list(dict.fromkeys(ip for ip in ips if isinstance(ip, str)
                                   and not is_bogon(ip)))[:HOST_CACHE_MAX]
 
-    def _fresh(self, now: float) -> dict:
+    def records(self) -> dict[str, ServerHostAnswer]:
+        now = self.clock()
         try:
             loaded = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, ValueError):
@@ -632,21 +644,31 @@ class ServerHostCache:
                 continue
             stamp = entry.get("ts")
             ips = self._public(entry.get("ips"))
-            if type(stamp) in (int, float) and now - SERVER_HOST_CACHE_TTL < stamp <= now and ips:
-                fresh[host] = {"ts": stamp, "ips": ips}
+            if type(stamp) not in (int, float) or not ips:
+                continue
+            answer = ServerHostAnswer(stamp, tuple(ips))
+            if answer.fresh(now):
+                fresh[host] = answer
         return fresh
 
     def addresses(self) -> dict[str, list[str]]:
-        return {host: entry["ips"] for host, entry in self._fresh(self.clock()).items()}
+        return {host: list(record.ips) for host, record in self.records().items()}
 
-    def remember(self, host: str, ips: list[str]) -> None:
+    def remember(self, host: str, ips: list[str], *, observed_at: float | None = None) -> None:
         public = self._public(ips)
         if not public:
             return
         now = self.clock()
-        entries = self._fresh(now)
-        entries[host] = {"ts": now, "ips": public}
-        atomic_write_json(self.path, entries, mode=0o600)
+        answer = ServerHostAnswer(now if observed_at is None else observed_at, tuple(public))
+        if not answer.fresh(now):
+            return
+        entries = self.records()
+        if host in entries and entries[host].observed_at > answer.observed_at:
+            return
+        entries[host] = answer
+        payload = {name: {"ts": record.observed_at, "ips": list(record.ips)}
+                   for name, record in entries.items()}
+        atomic_write_json(self.path, payload, mode=0o600)
 
 
 class SubscriptionCache:

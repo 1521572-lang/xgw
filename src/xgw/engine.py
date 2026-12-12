@@ -44,6 +44,7 @@ from .store import (
     HOST_CHECK_EVERY,
     HOST_CHECK_RETRY,
     HostCache,
+    ServerHostAnswer,
     ServerHostCache,
     Store,
     SubscriptionCache,
@@ -742,7 +743,7 @@ def assemble(
     rejected: set[str] = set()
     nosb: set[str] = set()
     dead = quarantined()
-    tunnel_hosts = ServerHostCache(paths.cache_dir).addresses()
+    tunnel_hosts = ServerHostCache(paths.cache_dir).records()
     first = True
     while True:
         usable = [node for node in inventory.nodes if node.fingerprint not in rejected]
@@ -770,7 +771,7 @@ def assemble(
                     "(проверьте подписку и dns.bootstrap)"
                 )
             raise EngineError("после фильтров не осталось серверов")
-        hosts, gone = _resolve_hosts(selection, cfg, mark, logger, applied, tunnel_hosts)
+        hosts, gone = _resolve_hosts(selection, cfg, mark, logger, tunnel_hosts)
         if gone:
             # Домена нет в DNS — серверы с ним из конфига убираются, а на их место в
             # балансировщике встают следующие: собираем состав заново.
@@ -1001,7 +1002,7 @@ def _reject_invalid(result: builder.BuildResult, xray_bin: Path | None, logger) 
 # Домены серверов меняют адреса редко, а резолвить их приходится при каждой
 # сборке: держим ответы в памяти процесса (демона) четверть часа.
 _HOSTS_TTL = 900.0
-_hosts_cache: dict[str, tuple[float, tuple[str, ...]]] = {}
+_hosts_cache: dict[str, ServerHostAnswer] = {}
 # Карантин: домены, про которые резолвер ответил определённо «такого имени нет».
 # Серверы с такими адресами в конфиг Xray не попадают — иначе они занимали бы места в
 # запасных и тратили пробы впустую. Повторная проверка — раз в шесть часов: владелец
@@ -1016,7 +1017,7 @@ _quarantine_revision = 0
 
 def resolve_domain(name: str, bootstrap: list[str], mark: int | None) -> list[str]:
     """Отдельная функция, чтобы тесты не ходили в настоящий DNS."""
-    return fetch.resolve_domain(name, bootstrap, mark=mark)
+    return fetch.resolve_domain(name, bootstrap, mark=mark, public_only=True)
 
 
 def forget_quarantine() -> None:
@@ -1048,7 +1049,7 @@ def _public_host_ips(value: object) -> list[str]:
     if not isinstance(value, list):
         return []
     return list(dict.fromkeys(
-        ip for ip in value if isinstance(ip, str) and not fetch.disallowed_address(ip)
+        ip for ip in value if isinstance(ip, str) and not fetch.is_bogon(ip)
     ))
 
 
@@ -1059,80 +1060,111 @@ def _resolve_host_via_tunnel(name: str, cfg: config.Config) -> list[str] | None:
         return None
     try:
         answer = fetch.resolve_domain(name, resolvers, public_only=True, proxy=proxy)
+    except fetch.NoSuchDomain:
+        raise
     except fetch.ResolveError:
         return None
     return _public_host_ips(answer) or None
 
 
+def _server_fallback(
+    cached: ServerHostAnswer | None, tunnel: ServerHostAnswer | None,
+) -> tuple[list[str] | None, str, float | None]:
+    # dns.hosts не хранит время ответа. Перезапись конфига не подтверждает адрес.
+    wall, mono = time.time(), time.monotonic()
+    candidates = []
+    if tunnel and tunnel.fresh(wall):
+        candidates.append((wall - tunnel.observed_at, "tunnel-cache", tunnel.ips))
+    if cached and cached.fresh(mono):
+        candidates.append((mono - cached.observed_at, "memory", cached.ips))
+    if not candidates:
+        return None, "none", None
+    age, source, ips = min(candidates, key=lambda item: item[0])
+    return list(ips), source, age
+
+
 def _lookup_host(
     name: str, keep_tag: str | None, cfg: config.Config, mark: int | None, logger: logging.Logger,
-    *, applied_addresses: object, tunnel_ips: list[str] | None = None,
+    *, tunnel: ServerHostAnswer | None,
 ) -> tuple[list[str] | None, bool]:
     started = time.monotonic()
     with _hosts_lock:
         cached = _hosts_cache.get(name)
-        if cached and started - cached[0] < _HOSTS_TTL:
-            return list(cached[1]), False
+        if cached and cached.fresh(started, _HOSTS_TTL):
+            return list(cached.ips), False
+        if cached and not cached.fresh(started):
+            del _hosts_cache[name]
+            cached = None
         token = _host_requests[name] = object()
 
-    answer, missing, use_cached = None, None, False
-    published_missing = False
+    answer, missing, failure = None, None, None
+    published_missing = negative = False
+    source, age = "direct", None
     try:
-        answer = resolve_domain(name, cfg.dns.resolvers, mark)
+        answer = _public_host_ips(resolve_domain(name, cfg.dns.resolvers, mark)) or None
+        if answer is None:
+            raise fetch.ResolveError("нет пригодных публичных IPv4")
     except fetch.NoSuchDomain as exc:
+        negative = True
         if keep_tag:
             # Связанный сервер останется в конфиге, имя попробует разрешить сам Xray.
             logger.warning("домен %s не разрешён: %s", name, exc)
         else:
             missing = str(exc)
     except fetch.ResolveError as exc:
-        # При недоступном прямом bootstrap живой Xray позволяет спросить DoH/DoT через VPN.
-        if not tunnel_ips:
-            answer = _resolve_host_via_tunnel(name, cfg)
-        if answer is None:
-            use_cached = True
-            logger.warning("домен %s не разрешён: %s", name, exc)
+        failure = exc
+        if not tunnel or not tunnel.fresh(time.time()):
+            source = "tunnel"
+            try:
+                answer = _resolve_host_via_tunnel(name, cfg)
+            except fetch.NoSuchDomain as absent:
+                # Через туннель не устанавливаем карантин для прямого пути.
+                negative = True
+                failure = absent
     finally:
         with _hosts_lock:
             if _host_requests.get(name) is not token:
-                # После нового запроса или ручного сброса старый ответ не меняет конфиг и кэш.
-                cached = _hosts_cache.get(name)
-                answer = list(cached[1]) if cached else None
+                # После нового запроса или ручного сброса не возвращаем старый резерв.
+                latest = _hosts_cache.get(name)
+                answer = (list(latest.ips) if latest and latest.fresh(time.monotonic(), _HOSTS_TTL)
+                          else None)
                 newest_missing = _dead_hosts.get(name)
                 missing = newest_missing[1] if newest_missing and not keep_tag else None
+                source = "superseded"
             else:
                 del _host_requests[name]
-                if missing is not None:
-                    _dead_hosts[name] = (started, missing)
+                if negative:
                     _hosts_cache.pop(name, None)
-                    published_missing = True
+                    if missing is not None:
+                        _dead_hosts[name] = (started, missing)
+                        published_missing = True
                 elif answer is not None:
-                    answer = list(answer)
-                    _hosts_cache[name] = (started, tuple(answer))
+                    _hosts_cache[name] = ServerHostAnswer(time.monotonic(), tuple(answer))
                     _dead_hosts.pop(name, None)
-                elif use_cached:
-                    # После перезапуска в памяти ещё пусто. Берём только публичные IP
-                    # текущего домена из туннельного кэша или применённого конфига.
-                    old_ips = cached[1] if cached else _public_host_ips(applied_addresses)
-                    answer = list(tunnel_ips or old_ips) or None
+                elif failure is not None:
+                    answer, source, age = _server_fallback(cached, tunnel)
     if published_missing:
         logger.warning("%s — серверы с этим адресом отложены, повторная проверка через %d ч",
                        missing, int(_DEAD_TTL // 3600))
+    elif failure is not None and source != "superseded":
+        if answer is None:
+            logger.warning("домен %s не разрешён: %s", name, failure)
+        elif age is not None:
+            logger.warning("домен %s: резерв DNS source=%s age_s=%.3f", name, source, age)
+    if answer and source in ("direct", "tunnel"):
+        logger.debug("домен %s: DNS source=%s age_s=0", name, source)
     return answer, missing is not None
 
 
 def _resolve_hosts(
-    selection: builder.Selection, cfg: config.Config, mark, logger, applied: dict | None,
-    tunnel_hosts: dict[str, list[str]],
+    selection: builder.Selection, cfg: config.Config, mark, logger,
+    tunnel_hosts: dict[str, ServerHostAnswer],
 ) -> tuple[dict, frozenset[str]]:
     """Домены серверов разрешаются через bootstrap-резолверы и попадают в dns.hosts.
     Второе значение — домены, которых в DNS нет: они только что ушли в карантин."""
     hosts: dict[str, list[str]] = {}
     failed: set[str] = set()
     gone: set[str] = set()
-    dns = (applied or {}).get("dns")
-    previous = dns.get("hosts") if isinstance(dns, dict) else None
-    previous = previous if isinstance(previous, dict) else {}
     for node in [*selection.members, *selection.spares, *selection.chains]:
         if not node.address or node.address in hosts or node.address in failed:
             continue
@@ -1143,7 +1175,7 @@ def _resolve_hosts(
             pass
         ips, missing = _lookup_host(
             node.address, node.keep_tag, cfg, mark, logger,
-            applied_addresses=previous.get(node.address), tunnel_ips=tunnel_hosts.get(node.address),
+            tunnel=tunnel_hosts.get(node.address),
         )
         if ips is None:
             failed.add(node.address)
