@@ -6,6 +6,7 @@ import http.client
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import fakexray
@@ -244,6 +245,128 @@ def test_without_session_there_is_only_the_login_page(rig):
     response, _text = rig.client.request(
         "POST", "/api/power", body={"on": False}, headers={"X-XGW-Panel": "1"})
     assert response.status == 401 and rig.kernel.calls == []
+
+
+@pytest.mark.parametrize(("query", "expected"), [
+    ("", 1), ("?days=", 1), ("?days=90", 1), ("?days=7&days=30", 7), ("?days=30", 30),
+])
+def test_traffic_read_legacy_period_and_authentication(rig, monkeypatch, query, expected):
+    calls = []
+
+    def report(cfg, paths, days):
+        assert cfg is rig.panel.cfg and paths is rig.paths
+        calls.append(days)
+        return {"days": days}
+
+    monkeypatch.setattr(usage, "report", report)
+    route = "/api/traffic" + query
+    for method in ("GET", "HEAD"):
+        assert rig.client.request(method, route)[0].status == 401
+    assert calls == []
+    rig.client.login()
+    response, payload = rig.client.request("GET", route)
+    assert response.status == 200 and json.loads(payload) == {"days": expected}
+    assert response.getheader("Cache-Control") == "no-store"
+    assert calls == [expected]
+
+
+def test_traffic_read_limits_concurrency_and_releases_slots(rig, user, monkeypatch):
+    entered = {days: threading.Event() for days in (1, 7)}
+    release = threading.Event()
+    calls = []
+
+    def report(cfg, paths, days):
+        calls.append(days)
+        if len(calls) == 1:
+            raise OSError("private-marker")
+        if days in entered:
+            entered[days].set()
+            if not release.wait(8):
+                raise AssertionError("traffic readers did not resume")
+            if days == 7:
+                raise OSError("private-marker")
+        return {"days": days}
+
+    monkeypatch.setattr(usage, "report", report)
+    route = "/api/traffic?days=30"
+    assert json.loads(user.request("GET", route)[1]) == {
+        "days": 30, "error": "учёт трафика не прочитан",
+    }
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = {d: pool.submit(user.request, "GET", f"/api/traffic?days={d}") for d in entered}
+        try:
+            assert all(event.wait(5) for event in entered.values())
+            response, payload = user.request("GET", route)
+            assert response.status == 200
+            assert json.loads(payload) == {
+                "days": 30, "error": "уже формируются другие отчёты о трафике",
+            }
+            head, empty = user.request("HEAD", route)
+            assert head.status == 200 and not empty
+            assert head.getheader("Content-Length") == response.getheader("Content-Length")
+            assert sorted(calls) == [1, 7, 30]
+            assert user.request("GET", "/")[0].status == 200
+        finally:
+            release.set()
+        assert json.loads(pending[1].result()[1]) == {"days": 1}
+        assert json.loads(pending[7].result()[1]) == {
+            "days": 7, "error": "учёт трафика не прочитан",
+        }
+    assert json.loads(user.request("GET", route)[1]) == {"days": 30}
+    assert calls[-1] == 30
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_traffic_read_revoked_during_snapshot(tmp_path, monkeypatch, method):
+    paths = Paths(tmp_path)
+    paths.ensure()
+    panel_module.ensure_token(paths)
+    route = "/api/traffic?days=7"
+    calls = []
+
+    def report(cfg, paths, days):
+        calls.append(days)
+        if len(calls) == 1:
+            atomic_write_text(paths.panel_token_file, "new-test-token\n", mode=0o600)
+        return {"days": days, "private": "snapshot-marker"}
+
+    monkeypatch.setattr(usage, "report", report)
+    panel = Panel(paths, paths.config_file, None, port=0)
+    panel.start()
+    try:
+        client = Client(panel.port, paths)
+        client.login()
+        response, payload = client.request(method, route)
+        assert response.status == 401 and "snapshot-marker" not in payload
+        assert response.getheader("Cache-Control") == "no-store"
+        assert client.request("GET", route)[0].status == 401 and calls == [7]
+        client.login()
+        assert json.loads(client.request("GET", route)[1])["days"] == 7
+    finally:
+        panel.stop()
+
+    restarted = Panel(paths, paths.config_file, None, port=0)
+    restarted.start()
+    try:
+        client.port = restarted.port
+        assert json.loads(client.request("GET", route)[1])["days"] == 7
+        assert calls == [7, 7, 7]
+    finally:
+        restarted.stop()
+
+
+def test_traffic_read_serve_disabled_during_snapshot(rig, user, monkeypatch):
+    rig.panel.cfg.managed.tailscale_serve = "gateway.example"
+
+    def report(cfg, paths, days):
+        cfg.managed.tailscale_serve = ""
+        return {"days": days, "private": "snapshot-marker"}
+
+    monkeypatch.setattr(usage, "report", report)
+    route = "/api/traffic?days=30"
+    response, payload = user.request("GET", route, host=rig.panel._tailnet_host())
+    assert response.status == 403 and "snapshot-marker" not in payload
+    assert json.loads(user.request("GET", route)[1])["days"] == 30
 
 
 def test_traffic_reader_keeps_the_http_contract_after_database_failure(rig):

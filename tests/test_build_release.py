@@ -129,6 +129,7 @@ def test_missing_gui_resource_stops_staging(checkout, tmp_path):
     "src/xgw/freepool/selection.py",
     "src/xgw/desync/schema.py",
     "src/xgw/watch/panel_netcheck.py",
+    "src/xgw/watch/panel_traffic.py",
 ])
 def test_release_manifest_requires_runtime_files(checkout, tmp_path, required_path):
     manifest = checkout / release.SOURCE_MANIFEST

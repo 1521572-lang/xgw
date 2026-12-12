@@ -465,6 +465,22 @@ test("an HTTP 200 error preserves the same period and retries on a shorter inter
   assert.equal(reopened.requests[0].url, "/api/traffic?days=30");
 });
 
+test("busy traffic reader retries the chosen period without replacing it", async () => {
+  const browser = page(new Map([["xgw-usage-days", "30"]]));
+  browser.poll();
+  const error = "уже формируются другие отчёты о трафике";
+  browser.requests[0].respond(200, {days: 30, error});
+  await settle();
+  assert.ok(browser.element("usage-text").textContent.includes(error));
+  browser.advance(10000);
+  browser.poll();
+  assert.equal(browser.requests[1].url, "/api/traffic?days=30");
+  browser.requests[1].respond(200, report(30, 12000));
+  await settle();
+  assert.ok(!browser.element("usage-text").textContent.includes(error));
+  assert.match(browser.element("usage-subs").text(), /↓ 12 КБ · ↑ 3 КБ/);
+});
+
 test("incomplete traffic data keeps the last report and retries the selected period", async () => {
   const browser = page(new Map([["xgw-usage-days", "7"]]));
   browser.poll();

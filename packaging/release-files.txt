@@ -176,6 +176,7 @@ src/xgw/watch/panel_ipc.py
 src/xgw/watch/panel_netcheck.py
 src/xgw/watch/panel_read_http.py
 src/xgw/watch/panel_status_runtime.py
+src/xgw/watch/panel_traffic.py
 src/xgw/watch/record.py
 src/xgw/watch/resolvers.py
 src/xgw/watch/scan.py

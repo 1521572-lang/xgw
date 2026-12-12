@@ -940,7 +940,7 @@ def test_traffic_discards_a_late_reply_after_period_changes(
         win.close()
 
 
-@pytest.mark.parametrize("failure", ["error", "incomplete"])
+@pytest.mark.parametrize("failure", ["error", "busy", "incomplete"])
 def test_traffic_retries_the_selected_period_after_a_panel_error(
         qapp, demo, tmp_path, monkeypatch, failure):
     day = usage.today()
@@ -953,6 +953,8 @@ def test_traffic_retries_the_selected_period_after_a_panel_error(
         if fail.is_set():
             if failure == "incomplete":
                 return original(days) | {"wan": {"down": True, "up": 3000}}
+            if failure == "busy":
+                return {"days": int(days), "error": "уже формируются другие отчёты о трафике"}
             return {"days": int(days), "error": "учёт трафика не прочитан"}
         return original(days)
 

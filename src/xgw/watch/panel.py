@@ -58,7 +58,6 @@ from .. import (
     priority,
     qr,
     tray,
-    usage,
     zapret2,
 )
 from .. import pin as pinning
@@ -78,6 +77,7 @@ from . import httpbound, server_geo, status
 from . import record as recording
 from .appapi import AppApi
 from .panel_netcheck import PanelNetcheck
+from .panel_traffic import PanelTraffic
 from .record import MAX_SECONDS, Recorder, RecordError
 from .speed import SKIP_PRICE
 
@@ -314,6 +314,7 @@ class Panel:
         # Запись трафика устройства: кнопка в строке устройства (record.py).
         self.recorder = Recorder(paths.records_dir, on_done=self._event)
         self._netcheck = PanelNetcheck(paths, runner, self.log)
+        self._traffic = PanelTraffic(paths, self.log)
         # Вкладка панели на этой машине (time.monotonic, 0 — не было): seen — опрашивала шлюз
         # (она на экране), focused — опрашивала, будучи в фокусе, hidden — скрылась (окно
         # свёрнуто или открыта другая вкладка), closed — закрылась. Ярлык и значок по ним
@@ -925,12 +926,7 @@ class Panel:
     def traffic(self, days: str) -> dict:
         """Карточка «Трафик»: расход по устройствам, подпискам и выходам (usage.report) за
         1, 7 или 30 дней. Отдельно от /api/state: страница просит его раз в минуту."""
-        period = int(days) if days in ("1", "7", "30") else 1
-        try:
-            return usage.report(self.cfg, self.paths, period)
-        except (OSError, sqlite3.Error) as exc:
-            self.log.error("учёт трафика не прочитан: %s", exc)
-            return {"days": period, "error": "учёт трафика не прочитан"}
+        return self._traffic.read(self.cfg, days)
 
     def _cores_card(self, snapshot: dict, now: float) -> dict:
         singbox = snapshot.get("singbox") or {}
@@ -2415,8 +2411,13 @@ class Panel:
         elif url.path == "/api/traffic":
             if not authorized:
                 raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
-            self._json(handler, HTTPStatus.OK, self.traffic((query.get("days") or ["1"])[0]),
-                       body)
+            report = self.traffic((query.get("days") or ["1"])[0])
+            # Пока читали базу, могли отключить Serve или отозвать сессию.
+            if host not in self._hosts():
+                raise Refused(HTTPStatus.FORBIDDEN, "Адрес панели изменился")
+            if not self._authorized(handler):
+                raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
+            self._json(handler, HTTPStatus.OK, report, body)
         elif url.path.startswith("/records/"):
             if not authorized:
                 raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
