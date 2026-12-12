@@ -2,7 +2,9 @@
 
 ## Состояние на 12 декабря 2026 года
 
-P0 · Flash обновляет отдельную копию гостевого образа Noble GA. Кандидат `2afc2119`, ТЗ `47a5f379`. После загрузки с обновлённого диска нужно подтвердить версии пакетов и повторить NFQUEUE и IPv6. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/47a5f379e95dd310e0c304dbc436bbf9e399466c/docs/handoff/P0-A2-A10-VM-REFRESH-THINKCENTRE-2026-12-12.md)
+P1 · Flash проверяет текущий выпуск на принятой Noble VM. Кандидат `9c46f409`, ТЗ `9de13e04`. Требуются полный Unit and Qt, совпадение шести JUnit с общим отчётом и две побайтно одинаковые сборки. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/9de13e04b5ee9057b761b6dcc8737b15ca36ebb9/docs/handoff/P1-NOBLE-RELEASE-THINKCENTRE-2026-12-12.md)
+
+P0 A2/A10 закрыт. В копии VM подтверждены загрузка ядра `6.8.0-155-generic`, SQLite `3.45.1-1ubuntu2.12`, все пять сравнений пакетов, три режима NFQUEUE и пять сценариев IPv6. Хеши образов сверены, обновлённый qcow2 пригоден для P1. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7e35ea96530764af9a04cecc7b09e8cbd4fa348b/docs/reports/2026-12-12T0720Z_p0-a2-a10-vm-refresh.md)
 
 Сверка исходного образа A2/A10 завершена с итогом `REFRESH_REQUIRED`. У гостя ядро `6.8.0-147.147` и SQLite `3.45.1-1ubuntu2.8` ниже порогов Canonical. Оба пакета Python прошли проверку. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/abb3839cdce4331bf2a969bae051d89692b380a3/docs/reports/2026-12-12T0626Z_p0-a2-a10-vm-baseline.md)
 
@@ -10,7 +12,7 @@ P0 · Flash обновляет отдельную копию гостевого 
 
 | Критерий | Владелец | Последнее свидетельство и остаток |
 | --- | --- | --- |
-| A2/A10 · среда | Образ VM ThinkCentre | [Хост HWE](https://github.com/1521572-lang/xgw/blob/9fabc3fb85c6c0e105459698827fffe9e76c7472/docs/reports/2026-12-05T210600Z_a2-a10-kernel-provenance.md) подтверждён для CVE-2026-98432. В госте 3 сравнения из 5 ниже порога. Обновить ядро и SQLite, подтвердить загрузку и сетевые проверки на новой копии. |
+| A2/A10 · среда | Образ VM ThinkCentre | [Хост HWE](https://github.com/1521572-lang/xgw/blob/9fabc3fb85c6c0e105459698827fffe9e76c7472/docs/reports/2026-12-05T210600Z_a2-a10-kernel-provenance.md) подтверждён для CVE-2026-98432. Обновлённая копия VM принята. Действующий образ для P1 закреплён по SHA-256. В нём пройдены все сравнения пакетов и сетевые проверки очереди и IPv6. |
 | Интеграция и учёт | `usage.py`, `store.py`, `daemon.py`, `freepool/`, `net/`, `xraycore/metrics.py` | [R6](https://github.com/1521572-lang/xgw/blob/02108f6514db954420aa184c7b40bb833fe5475c/docs/reports/2026-12-11T1935Z_p1-proton-integration-r6.md) принят на `032eecd6`. Для последующих изменений открыт общий прогон и сверка архива. |
 | A2 · ядра | `sbcore/binary.py`, `cores.py`, `generator/singbox.py`, `apply/`, `verify_singbox_attestation.py` | [1.14.7 принята](https://github.com/1521572-lang/xgw/blob/a1276e909bd100dc8cc1db0dc2ff74f4e399aff7/docs/reports/2026-12-05T223800Z_a2-singbox-1-14-7.md). 1.14.9 — кандидат. Открыты происхождение, версия Go, локальная совместимость и возврат. |
 | M2 и M4b | `parsers/xray_json.py`, `model.py`, `engine.py`, `store.py` | Открыты проверка двух вариантов Hysteria и срока адресов после рестарта. [Холодный и тёплый старт](https://github.com/1521572-lang/xgw/blob/9ba982f9cb39c07c5ca5f471a69a08ec167134e2/docs/reports/2026-12-07T1127Z_wave-m4b-vpn-dns-vm.md) приняты. |
