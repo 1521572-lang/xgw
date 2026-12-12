@@ -1,6 +1,8 @@
-# Следующий шаг · повреждённые значения в отчётах о трафике
+# Следующий шаг · точные большие суммы в отчётах о трафике
 
-P2 · Flash проверяет отчёты о трафике при повреждённых счётчиках на `4e1e3f9f`. Общий отчёт и дневник FreePool должны исключать недопустимые значения, сохраняя исправные поля и записи. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/dab034828cf40aed580ee2ed19a246e5a98bdd6a/docs/handoff/P2-USAGE-COUNTER-VALIDATION-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+P2 · Flash проверяет точные большие суммы трафика на `5477d2e1`. CLI, ответ панели и дневник FreePool должны сохранить целый итог при переполнении суммы SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/13fddb85e26a682c172009c2d660860cdf24f194/docs/handoff/P2-USAGE-WIDE-TOTALS-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+
+На `4e1e3f9f` принята обработка повреждённых счётчиков. На ThinkCentre прошли 130 проверок без падений и пропусков. Подтверждены сохранность исправных значений в общем отчёте и дневнике FreePool, совпадение данных CLI и панели и побайтовая сохранность базы. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f0acf82945b455d97d1bdb8933aba30474177e6c/docs/reports/2026-12-12T0108Z_p2-usage-counter-validation.md)
 
 На `25faca03` принята запись накопленного расхода при остановке XGW. На ThinkCentre прошли 90 проверок без падений и пропусков. Подтверждены запись до закрытия базы, сохранность накопленного при перечитывании, фаза `usage` при отказе и чтение старого журнала. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/13ab9509783c6513bb837655bba2f42b112e3d13/docs/reports/2026-12-12T0038Z_p2-usage-shutdown-flush.md)
 
