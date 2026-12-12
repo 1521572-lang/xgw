@@ -7,6 +7,7 @@ import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import fakexray
@@ -2368,6 +2369,135 @@ def test_state_keeps_current_pin_and_valid_main_when_snapshot_reserve_is_damaged
     assert state["pin"]["tag"] == "proxy-nl-aaaa" and state["pin"]["until"] is None
     assert state["main"] == main and state["reserve"] is None
     assert rig.paths.status_file.read_bytes() == before
+
+
+@pytest.mark.parametrize("stage", ["queued", "reading"])
+@pytest.mark.parametrize("change", ["token", "serve"])
+def test_panel_refresh_rechecks_access_before_enqueue(rig, user, monkeypatch, stage, change):
+    panel = rig.panel
+    atomic_write_text(rig.paths.panel_token_file, TOKEN + "\n", mode=0o600)
+    panel._token = None  # Как у Panel.from_config, токен для каждого запроса читается с диска.
+    panel.cfg.managed.tailscale_serve = "gateway.example"
+    host = panel._tailnet_host() if change == "serve" else None
+    headers = {"X-XGW-Panel": "1"}
+    if host:
+        headers["Origin"] = f"https://{host}"
+    reached = threading.Event()
+    release = threading.Event()
+    lock, load = panel._lock, config.load
+
+    def pause():
+        reached.set()
+        if not release.wait(5):
+            raise AssertionError("refresh was not released")
+
+    @contextmanager
+    def waiting_lock():
+        pause()
+        with lock:
+            yield
+
+    def delayed_load(path):
+        pause()
+        return load(path)
+
+    with monkeypatch.context() as context, ThreadPoolExecutor(max_workers=1) as pool:
+        if stage == "queued":
+            context.setattr(panel, "_lock", waiting_lock())
+        else:
+            context.setattr(config, "load", delayed_load)
+        request = pool.submit(user.request, "POST", "/api/refresh", body={},
+                              headers=headers, host=host)
+        try:
+            assert reached.wait(5)
+            if change == "token":
+                atomic_write_text(rig.paths.panel_token_file, "replacement-token\n", mode=0o600)
+            else:
+                panel.cfg.managed.tailscale_serve = ""
+        finally:
+            release.set()
+        response, payload = request.result()
+    assert response.status == (401 if change == "token" else 403)
+    assert response.getheader("Cache-Control") == "no-store"
+    assert SUB_URL not in payload and rig.daemon.asked == []
+    if change == "token":
+        user.login()
+    assert user.act("refresh", {}) == {"ok": True, "text": "Обновляю подписки…", "notes": []}
+    assert rig.daemon.asked == ["refresh"]
+
+
+@pytest.mark.parametrize("replacement", ["ready", "absent", "standalone"])
+def test_panel_refresh_uses_current_daemon_after_reload(rig, user, monkeypatch, replacement):
+    successor = FakeDaemon()
+    load = config.load
+
+    def reload_panel(path):
+        saved, warnings = load(path)
+        active = config.Config()
+        if replacement == "standalone":
+            active.zapret2.mode = "standalone"
+        rig.panel.configure(active, None if replacement == "absent" else successor)
+        return saved, warnings
+
+    with monkeypatch.context() as context:
+        context.setattr(config, "load", reload_panel)
+        result = user.act("refresh", {})
+    assert rig.daemon.asked == []
+    if replacement == "ready":
+        assert result["ok"] and successor.asked == ["refresh"]
+    else:
+        reason = "ещё не готов" if replacement == "absent" else "после возврата VPN"
+        assert not result["ok"] and reason in result["text"] and successor.asked == []
+        rig.panel.configure(load(rig.config_path)[0], successor)
+        assert user.act("refresh", {})["ok"] and successor.asked == ["refresh"]
+
+
+def test_panel_refresh_request_failure_is_retryable(rig, user, monkeypatch):
+    attempted = []
+
+    def failed():
+        attempted.append("refresh")
+        raise OSError("private-marker")
+
+    before = rig.config_path.read_bytes()
+    with monkeypatch.context() as context:
+        context.setattr(rig.daemon, "request_refresh", failed)
+        result = user.act("refresh", {})
+    assert not result["ok"] and "подтвердить заявку" in result["text"]
+    assert "private-marker" not in str(result) and attempted == ["refresh"]
+    assert rig.daemon.asked == []
+    assert user.act("refresh", {})["ok"] and rig.daemon.asked == ["refresh"]
+    assert rig.config_path.read_bytes() == before and not rig.store_path.exists()
+
+
+def test_panel_refresh_legacy_post_and_origin_checks(rig, user):
+    route = "/api/refresh"
+    headers = {"X-XGW-Panel": "1"}
+    assert Client(user.port, rig.paths).request("POST", route, headers=headers)[0].status == 401
+    assert user.request("POST", route, body={})[0].status == 403
+    foreign = {**headers, "Origin": "https://other.example"}
+    assert user.request("POST", route, headers=foreign, body={})[0].status == 403
+    assert user.request("POST", route, headers=headers, body=[])[0].status == 400
+    assert not rig.daemon.asked
+    response, payload = user.request("POST", route, headers=headers)
+    assert response.status == 200
+    assert json.loads(payload) == {"ok": True, "text": "Обновляю подписки…", "notes": []}
+    assert rig.daemon.asked == ["refresh"]
+
+
+def test_panel_refresh_restart_does_not_replay_previous_request(rig, user):
+    assert user.act("refresh", {})["ok"]
+    assert rig.daemon.asked == ["refresh"]
+    rig.panel.stop()
+    successor = FakeDaemon()
+    rig.panel.configure(rig.panel.cfg, successor)
+    rig.panel.port = 0
+    rig.panel.start()
+    user.port = rig.panel.port
+    assert user.state()["busy"]["refresh"] is False
+    assert not successor.asked
+    assert user.act("refresh", {})["ok"]
+    assert successor.asked == ["refresh"] and rig.daemon.asked == ["refresh"]
 
 
 def test_refresh_and_scan_are_passed_to_the_daemon(rig, user):

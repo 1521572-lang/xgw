@@ -72,7 +72,7 @@ from ..parsers.common import parse_links_text
 from ..paths import Paths, atomic_write_text
 from ..phones import Phones
 from ..store import SubscriptionCache
-from . import httpbound, server_geo, status
+from . import httpbound, panel_refresh, server_geo, status
 from . import record as recording
 from .appapi import AppApi
 from .panel_netcheck import PanelNetcheck
@@ -1862,7 +1862,8 @@ class Panel:
         return ({sub.name for sub in self.cfg.subscriptions if sub.name not in mine}
                 | set(self.cfg.managed.hidden))
 
-    def act(self, name: str, body: dict, origin: str = "") -> dict:
+    def act(self, name: str, body: dict, origin: str = "", *,
+            refresh_access: Callable[[], None] | None = None) -> dict:
         """Выполняет действие и возвращает {"ok", "text", "notes"}.
 
         origin — кто действует, если не панель («с телефона «…»», appapi.py). Тогда о
@@ -1889,7 +1890,10 @@ class Panel:
                             with contextlib.suppress(config.ConfigError):
                                 self.cfg, _warnings = config.load(self.config_path)
                         return result
-                    outcome = self._act(name, body)
+                    if name == "refresh":
+                        outcome = self._refresh(refresh_access)
+                    else:
+                        outcome = self._act(name, body)
                 except managed.ServerSelectionChanged as exc:
                     self._wake(notify=False)
                     outcome = actions.Outcome(2, str(exc))
@@ -1913,6 +1917,14 @@ class Panel:
             for text in texts:
                 self._event(f"{origin}: {masking.mask_text(text)}")
         return result
+
+    def _refresh(self, check_access: Callable[[], None] | None) -> actions.Outcome:
+        def current():
+            if check_access is not None:
+                check_access()
+            return self.cfg, self.daemon
+
+        return panel_refresh.request(self.paths, self.config_path, current)
 
     def _act(self, name: str, body: dict) -> actions.Outcome:
         cfg, paths = self.cfg, self.paths
@@ -2150,7 +2162,7 @@ class Panel:
             return actions.Outcome(0, text, changed=changed)
         if name == "netcheck":
             return self._netcheck.start(cfg, self.capture_factory)
-        if name in ("refresh", "scan", "speed", "speed/one"):
+        if name in ("scan", "speed", "speed/one"):
             tag = body.get("tag")
             if name == "speed/one" and (not isinstance(tag, str) or not tag):
                 return actions.Outcome(2, "ожидается тег сервера")
@@ -2187,11 +2199,6 @@ class Panel:
                 return actions.Outcome(
                     0, "Замеряю скорость всех живых серверов — в работе и запасных…"
                 )
-            if name == "refresh":
-                if not engine.has_sources(saved):
-                    return actions.Outcome(2, "обновлять нечего: подписок нет")
-                daemon.request_refresh()
-                return actions.Outcome(0, "Обновляю подписки…")
             daemon.request_scan()
             return actions.Outcome(0, "Проверяю запасные серверы…")
         return actions.Outcome(2, "нет такого действия")
@@ -2305,6 +2312,12 @@ class Panel:
                 return True
         return False
 
+    def _recheck_access(self, handler: BaseHTTPRequestHandler, host: str) -> None:
+        if host not in self._hosts():
+            raise Refused(HTTPStatus.FORBIDDEN, "Адрес панели изменился")
+        if not self._authorized(handler):
+            raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
+
     @staticmethod
     def _login_redirect(handler: BaseHTTPRequestHandler, cookie: str = "") -> None:
         handler.send_response(HTTPStatus.SEE_OTHER)
@@ -2407,11 +2420,7 @@ class Panel:
                 report = self.pool_servers()
             else:
                 report = self.traffic((query.get("days") or ["1"])[0])
-            # За время чтения могли отключить Serve или отозвать сессию.
-            if host not in self._hosts():
-                raise Refused(HTTPStatus.FORBIDDEN, "Адрес панели изменился")
-            if not self._authorized(handler):
-                raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
+            self._recheck_access(handler, host)
             self._json(handler, HTTPStatus.OK, report, body)
         elif url.path.startswith("/records/"):
             if not authorized:
@@ -2552,7 +2561,15 @@ class Panel:
             raise Refused(HTTPStatus.BAD_REQUEST, "Ожидается JSON") from exc
         if not isinstance(payload, dict):
             raise Refused(HTTPStatus.BAD_REQUEST, "Ожидается объект JSON")
-        self._json(handler, HTTPStatus.OK, self.act(path[len("/api/"):], payload), True)
+        name = path[len("/api/"):]
+        if name == "refresh":
+            # Команда может ждать другой операции под _lock, а сессия за это время измениться.
+            result = self.act(
+                name, payload, refresh_access=lambda: self._recheck_access(handler, host),
+            )
+        else:
+            result = self.act(name, payload)
+        self._json(handler, HTTPStatus.OK, result, True)
 
     # --- ответы -------------------------------------------------------------------
 
