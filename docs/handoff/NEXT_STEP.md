@@ -1,8 +1,10 @@
-# Следующий шаг · сверка образа Ubuntu 24.04 для ThinkCentre
+# Следующий шаг · обновление копии тестовой VM ThinkCentre
 
-P0 · Flash сверяет пакеты гостевой Ubuntu 24.04 для A2/A10. База XGW `5b71d98d`, ТЗ `5d05f4bc`, бандл из `05014018`. В одноразовой VM нужны версии загруженного ядра, Python и SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5d05f4bc4c8adee6663418688d163f846e73e6d1/docs/handoff/P0-A2-A10-VM-BASELINE-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+P0 · Flash обновляет отдельную копию гостевого образа Noble GA. Кандидат `2afc2119`, ТЗ `47a5f379`. После загрузки с обновлённого диска нужно подтвердить версии пакетов и повторить NFQUEUE и IPv6. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/47a5f379e95dd310e0c304dbc436bbf9e399466c/docs/handoff/P0-A2-A10-VM-REFRESH-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
 
-На хосте сверка A2/A10 уже прошла. В госте выполнить только чтение метаданных по карточке и опубликовать один отчёт. Взять SHA текущего ТЗ из ссылки выше. Бандл прежнего задания используется повторно. При отставании пакетов указать `REFRESH_REQUIRED`. Порядок после отчёта задан в [ROADMAP](../plans/ROADMAP.md), основания изложены в [обзоре механизмов](../plans/MECHANISMS-2026-12-12.md).
+Сверка исходного образа A2/A10 завершена с итогом `REFRESH_REQUIRED`. У гостя ядро `6.8.0-147.147` и SQLite `3.45.1-1ubuntu2.8` ниже порогов Canonical. Оба пакета Python прошли проверку. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/abb3839cdce4331bf2a969bae051d89692b380a3/docs/reports/2026-12-12T0626Z_p0-a2-a10-vm-baseline.md)
+
+После успешной приёмки копии следующий этап P1 объединит полный Unit and Qt и две сборки архива на одном SHA. [План](../plans/ROADMAP.md)
 
 На `5b71d98d` принято расписание сборщика FreePool после медленного чтения. На ThinkCentre прошли 77 проверок без падений и пропусков. Подтверждены пропуск просроченных точек, чтение на точной границе и один заключительный снимок. Суточное наблюдение M3 открыто. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/a588004113fd4e5cc141f5e3673d8ccb4c98a8e9/docs/reports/2026-12-12T0558Z_p2-diary-collection-schedule.md)
 
