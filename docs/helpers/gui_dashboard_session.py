@@ -1,0 +1,194 @@
+"""Observe the installed Qt widgets without a gateway session or a control client."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import socket
+import sys
+import time
+from pathlib import Path
+
+FIXTURE = Path(__file__).resolve().parents[2] / "tests/fixtures/gui/state-work.json"
+
+
+def counters(link):
+    return tuple(int((link / "statistics" / name).read_text()) for name in ("rx_bytes", "tx_bytes"))
+
+
+def check_sample(sample, device, index, lower, upper):
+    if (sample is None or sample["device"] != device or sample["ifindex"] != index
+            or not lower[0] <= sample["rx"] <= upper[0]
+            or not lower[1] <= sample["tx"] <= upper[1]):
+        raise ValueError("panel reading outside independent WAN counter bounds")
+
+
+def check_rates(previous, current, down, up):
+    elapsed = current["time_ns"] - previous["time_ns"]
+    if elapsed <= 0:
+        raise ValueError("clock did not advance")
+    for key, actual in (("rx", down), ("tx", up)):
+        delta = current[key] - previous[key]
+        if delta < 0 or not math.isclose(actual, delta * 8_000_000_000 / elapsed):
+            raise ValueError("graph rate disagrees with byte delta")
+
+
+def wan(app, prefix):
+    from vpn_ui.views.main_window import prepare_application
+    from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge
+    from vpn_ui.xgw.window import XgwWindow
+    from xgw.config import Config, Network
+    from xgw.gui import client, login
+    from xgw.net import lan
+    from xgw.paths import Paths
+    from xgw.watch.panel import Panel
+
+    devices = lan.default_route_interfaces()
+    if len(devices) != 1 or devices[0] == "lo":
+        print("WAN_ROUTE=BLOCKED", flush=True)
+        return 77
+    device = devices[0]
+    link = lan.SYS_NET / device
+    index = socket.if_nametoindex(device)
+    cfg = Config(network=Network(wan_if=device))
+    panel = Panel(Paths(root=prefix), prefix / "etc/xgw/config.toml", None, port=0)
+
+    class OfflineClient(GuardedApiClient):
+        def fetch(self, kind, path, done):
+            return False
+
+        def act(self, name, body=None, key=None):
+            raise RuntimeError("no gateway actions in the WAN check")
+
+    prepare_application(app)
+    api = OfflineClient(None)
+    bridge = XgwBridge(api)
+    bridge.timer.stop()
+    bridge.link = client.LINK_OK
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), prefix / "session")
+    data = json.loads(FIXTURE.read_text())
+    previous = None
+    changed = False
+    try:
+        window.show()
+        app.processEvents()
+        widget = window.details.wan
+        for step in range(4):
+            if step:
+                time.sleep(3)
+            lower = counters(link)
+            sample = panel._wan_sample(cfg)
+            upper = counters(link)
+            if lan.default_route_interfaces() != devices or socket.if_nametoindex(device) != index:
+                print("WAN_ROUTE=CHANGED", flush=True)
+                return 77
+            check_sample(sample, device, index, lower, upper)
+            now = time.time()
+            bridge.on_state({**data, "now": now, "updated": now, "wan_sample": sample})
+            app.processEvents()
+            graph = widget.graph
+            if len(graph._times) != step or widget.isVisible() != bool(step):
+                raise ValueError("unexpected graph visibility or sample count")
+            if previous is not None:
+                check_rates(previous, sample, graph._down[-1], graph._up[-1])
+                changed |= (sample["rx"], sample["tx"]) != (previous["rx"], previous["tx"])
+            previous = sample
+        print("COUNTERS=4 INTERVALS=3 ACTIVITY=" + ("YES" if changed else "IDLE"), flush=True)
+        return 0 if changed else 77
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def tray(app):
+    from vpn_ui.qt import Qt, QtCore, QtGui, QtWidgets
+    from xgw.trayapp import TrayApp
+
+    if not QtWidgets.QSystemTrayIcon.isSystemTrayAvailable():
+        print("TRAY_HOST=BLOCKED", flush=True)
+        return 77
+
+    class TestIcon(TrayApp):
+        def do(self, action):
+            if action == "quit":
+                app.exit(77)
+
+        def refresh(self):
+            pass
+
+    ui = TestIcon(None, (QtCore, QtGui, QtWidgets))
+    ui.timer.stop()
+    for name, action in ui.actions.items():
+        action.setVisible(name == "quit")
+    for button in ui.quick_buttons.values():
+        button.setEnabled(False)
+    ui.quick_status.setText("ТЕСТ XGW · закройте клавишей Esc")
+    ui.icon.setToolTip("XGW TEST · временный значок")
+    ui.quick_action.triggered.connect(lambda: print("QUICK_MENU=YES", flush=True))
+    ui.icon.activated.connect(lambda reason: print("ACTIVATION=" + reason.name, flush=True))
+    mark = QtGui.QPixmap(48, 48)
+    mark.fill(QtGui.QColor("#713bdb"))
+    painter = QtGui.QPainter(mark)
+    painter.setPen(QtGui.QColor("white"))
+    font = QtGui.QFont("Sans", 25)
+    font.setBold(True)
+    painter.setFont(font)
+    painter.drawText(mark.rect(), Qt.AlignmentFlag.AlignCenter, "T")
+    painter.end()
+    ui.icon.setIcon(QtGui.QIcon(mark))
+    opened = False
+
+    def observe():
+        nonlocal opened
+        if ui.quick.isVisible():
+            if not ui.quick.screen().availableGeometry().contains(ui.quick.frameGeometry()):
+                app.exit(1)
+            elif not opened:
+                opened = True
+                print("QUICK=VISIBLE", flush=True)
+        elif opened:
+            print("QUICK=CLOSED", flush=True)
+            app.exit(0)
+
+    timer = QtCore.QTimer()
+    timer.timeout.connect(observe)
+    timer.start(100)
+    QtCore.QTimer.singleShot(150000, lambda: app.exit(77))
+    try:
+        ui.icon.show()
+        print("TRAY_TEST_READY", flush=True)
+        result = app.exec()
+        return result if result else (0 if opened and not ui.quick.isVisible() else 77)
+    finally:
+        timer.stop()
+        ui.close()
+
+
+def main():
+    phase, directory = sys.argv[1:]
+    prefix = Path(directory).resolve()
+    if (os.geteuid() == 0 or prefix == Path("/") or prefix != Path(os.environ["XGW_ROOT"])
+            or prefix.stat().st_uid != os.getuid() or prefix.stat().st_mode & 0o077):
+        raise ValueError("expected private prefix")
+    lib = prefix / "opt/xgw/lib"
+    desktop = lib / "xgw/_desktop"
+    sys.path[:0] = [str(lib), str(desktop)]
+    import vpn_ui
+    import xgw
+    from vpn_ui.qt import QtWidgets
+
+    if (Path(xgw.__file__).resolve().parent != lib / "xgw"
+            or Path(vpn_ui.__file__).resolve().parent != desktop / "vpn_ui"):
+        raise ValueError("imports outside temporary installation")
+    app = QtWidgets.QApplication([])
+    app.setApplicationName("XGW TEST")
+    if phase == "wan":
+        return wan(app, prefix)
+    if phase == "tray":
+        return tray(app)
+    raise ValueError("unknown phase")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
