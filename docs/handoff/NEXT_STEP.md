@@ -1,6 +1,8 @@
-# Следующий шаг · приёмка текущего выпуска XGW
+# Следующий шаг · повтор приёмки выпуска XGW
 
-P1 · Flash проверяет текущий выпуск на принятой Noble VM. Кандидат `9c46f409`, ТЗ `9de13e04`. Требуются полный Unit and Qt, совпадение шести JUnit с общим отчётом и две побайтно одинаковые сборки. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/9de13e04b5ee9057b761b6dcc8737b15ca36ebb9/docs/handoff/P1-NOBLE-RELEASE-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+P1 R2 · Flash проверяет ожидание применения ротации в двух тестах демона. Кандидат `cf73ad6b`, ТЗ `c3f72ea3`. Затем повторяет полный Unit and Qt и две сборки архива на принятой Noble VM. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c3f72ea332ca924f0c2797d97c49f2942b73c5c3/docs/handoff/P1-NOBLE-RELEASE-R2-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+
+Первый прогон P1 на `9c46f409` завершился с итогом `FAIL`. Из 4 660 случаев прошли 4 593, пропущены 65. Два теста ротации упали в полном прогоне и прошли в семи повторах. Пять групп Qt и девять сценариев учёта прошли, два архива совпали побайтно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/a7509dc2d2c0115f27f009cb511e028ed514c508/docs/reports/2026-12-12T1015Z_p1-noble-release.md)
 
 P0 A2/A10 закрыт. В копии VM подтверждены загрузка ядра `6.8.0-155-generic`, SQLite `3.45.1-1ubuntu2.12`, все пять сравнений пакетов, три режима NFQUEUE и пять сценариев IPv6. Хеши образов сверены, обновлённый qcow2 пригоден для P1. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7e35ea96530764af9a04cecc7b09e8cbd4fa348b/docs/reports/2026-12-12T0720Z_p0-a2-a10-vm-refresh.md)
 
