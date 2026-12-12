@@ -1,0 +1,99 @@
+"""Verify the JUnit and coverage files produced by tests/run_unit_ci.sh."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import xml.etree.ElementTree as ET
+from collections import Counter
+from pathlib import Path
+
+from .acceptance_test_gate import compare, read, read_coverage
+
+SUITES = (
+    "unit",
+    "test_gui_poll",
+    "test_gui_qt",
+    "test_vpn_ui_map_visibility",
+    "test_vpn_ui_sidebar",
+    "test_vpn_ui_window",
+)
+REQUIRED = (
+    ("test_usage", "test_meter_keeps_nft_baseline_after_an_unavailable_listing"),
+    ("test_usage", "test_meter_records_final_nft_sample_before_replacing_table"),
+    ("test_usage", "test_meter_keeps_the_sample_day_when_nft_replacement_crosses_midnight"),
+    ("test_usage", "test_meter_retry_preserves_days_without_duplicate_traffic"),
+    ("test_usage", "test_meter_resumes_writing_after_the_wall_clock_moves_back"),
+    ("test_daemon", "test_daemon_preserves_pending_traffic_at_exit"),
+    ("test_freepool_diary_window", "test_cli_sums_large_traffic_integers_across_midnight"),
+    ("test_freepool_diary_window", "test_window_keeps_traffic_and_time_when_speed_is_incomplete"),
+    ("test_freepool_diary_collect", "test_collector_schedules_after_slow_read"),
+)
+
+
+def outcome_counts(cases: dict) -> dict[str, int]:
+    counts = Counter(case["outcome"] for case in cases.values())
+    return {outcome: counts[outcome] for outcome in ("passed", "failure", "error", "skipped")}
+
+
+def release_summary(reports: Path, checkout: Path, baseline: Path | None = None) -> dict:
+    suites = {}
+    individual = {}
+    for suite in SUITES:
+        cases = read(reports / f"junit-{suite}.xml", checkout)
+        if individual.keys() & cases.keys():
+            raise ValueError("junit_cases_in_multiple_groups")
+        individual.update(cases)
+        suites[suite] = outcome_counts(cases)
+    combined = read(reports / "junit.xml", checkout)
+    if individual != combined:
+        raise ValueError("junit_group_and_combined_mismatch")
+    total = outcome_counts(combined)
+    coverage = read_coverage(reports / "coverage.xml")
+
+    required = {test: Counter() for test in REQUIRED}
+    for identity, case in combined.items():
+        classname, _, name = identity.partition("::")
+        test = (classname.rsplit(".", 1)[-1], name.split("[", 1)[0])
+        if test in required:
+            required[test][case["outcome"]] += 1
+    regressions = {}
+    for (module, test), outcomes in required.items():
+        regressions[f"{module}::{test}"] = {
+            "cases": outcomes.total(),
+            "passed": outcomes["passed"],
+        }
+
+    result = {
+        "ok": not (total["failure"] or total["error"]) and all(
+            row["cases"] > 0 and row["passed"] == row["cases"] for row in regressions.values()
+        ) and all(suites[suite]["passed"] > 0 for suite in SUITES),
+        "suites": suites,
+        "total": total,
+        "coverage": coverage,
+        "required": regressions,
+    }
+    if baseline is not None:
+        delta = compare(combined, read(baseline, checkout))
+        result["baseline"] = {
+            key: delta[key]
+            for key in ("baseline_cases", "missing_tests", "added_tests", "new_skips")
+        }
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("reports", type=Path)
+    parser.add_argument("--baseline", type=Path, help="retained JUnit from the previous acceptance run")
+    args = parser.parse_args()
+    try:
+        result = release_summary(args.reports, Path.cwd(), args.baseline)
+    except (OSError, ValueError, ET.ParseError):
+        result = {"ok": False, "error": "invalid_or_inconsistent_release_reports"}
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["ok"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
