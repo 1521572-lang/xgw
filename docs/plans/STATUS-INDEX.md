@@ -2,7 +2,9 @@
 
 ## Состояние на 12 декабря 2026 года
 
-P1 R2 · Flash проверяет ожидание применения ротации в двух тестах демона. Кандидат `cf73ad6b`, ТЗ `c3f72ea3`. Затем повторяет полный Unit and Qt и две сборки архива на принятой Noble VM. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c3f72ea332ca924f0c2797d97c49f2942b73c5c3/docs/handoff/P1-NOBLE-RELEASE-R2-THINKCENTRE-2026-12-12.md)
+A2 · Flash проверяет происхождение sing-box 1.14.9 для amd64 и arm64. Кандидат `8176b597`, ТЗ `d5ab78ea`. Для обоих архивов нужны совпадение SHA-256 и обе аттестации. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/d5ab78ea03482b183199675e50a8478a646e899b/docs/handoff/A2-SINGBOX-1-14-9-PROVENANCE-THINKCENTRE-2026-12-12.md)
+
+Выпускная приёмка P1 R2 на `cf73ad6b` прошла. Из 4 660 случаев прошли 4 595, штатно пропущены 65. Целевые проверки ротации и сверка JUnit успешны. Две сборки совпали между собой и с первым прогоном, SHA-256 `c9c85ea5…`. Решение о слиянии в `main` принимает владелец. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/c364c950f03d4c646da7e4e958497b00e0bb31ac/docs/reports/2026-12-12T1250Z_p1-noble-release-r2.md)
 
 Первый прогон P1 на `9c46f409` завершился с итогом `FAIL`. Из 4 660 случаев прошли 4 593, пропущены 65. Два теста ротации упали в полном прогоне и прошли в семи повторах. Пять групп Qt и девять сценариев учёта прошли, два архива совпали побайтно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/a7509dc2d2c0115f27f009cb511e028ed514c508/docs/reports/2026-12-12T1015Z_p1-noble-release.md)
 
@@ -15,8 +17,8 @@ P0 A2/A10 закрыт. В копии VM подтверждены загрузк
 | Критерий | Владелец | Последнее свидетельство и остаток |
 | --- | --- | --- |
 | A2/A10 · среда | Образ VM ThinkCentre | [Хост HWE](https://github.com/1521572-lang/xgw/blob/9fabc3fb85c6c0e105459698827fffe9e76c7472/docs/reports/2026-12-05T210600Z_a2-a10-kernel-provenance.md) подтверждён для CVE-2026-98432. Обновлённая копия VM принята. Действующий образ для P1 закреплён по SHA-256. В нём пройдены все сравнения пакетов и сетевые проверки очереди и IPv6. |
-| Интеграция и учёт | `usage.py`, `store.py`, `daemon.py`, `freepool/`, `net/`, `xraycore/metrics.py` | [R6](https://github.com/1521572-lang/xgw/blob/02108f6514db954420aa184c7b40bb833fe5475c/docs/reports/2026-12-11T1935Z_p1-proton-integration-r6.md) принят на `032eecd6`. После R6 добавлены 68 случаев без новых пропусков. В первом полном прогоне два падения при ротации. Открыты целевые проверки и повтор полного прогона R2. |
-| A2 · ядра | `sbcore/binary.py`, `cores.py`, `generator/singbox.py`, `apply/`, `verify_singbox_attestation.py` | [1.14.7 принята](https://github.com/1521572-lang/xgw/blob/a1276e909bd100dc8cc1db0dc2ff74f4e399aff7/docs/reports/2026-12-05T223800Z_a2-singbox-1-14-7.md). 1.14.9 — кандидат. Открыты происхождение, версия Go, локальная совместимость и возврат. |
+| Интеграция и учёт | `usage.py`, `store.py`, `daemon.py`, `freepool/`, `net/`, `xraycore/metrics.py` | [R6](https://github.com/1521572-lang/xgw/blob/02108f6514db954420aa184c7b40bb833fe5475c/docs/reports/2026-12-11T1935Z_p1-proton-integration-r6.md) принят на `032eecd6`. После R6 добавлены 68 случаев без новых пропусков. На `cf73ad6b` целевая и полная проверки прошли, обе сборки совпали. Открыто решение владельца о слиянии. |
+| A2 · ядра | `sbcore/binary.py`, `cores.py`, `generator/singbox.py`, `apply/`, `verify_singbox_attestation.py` | [1.14.7 принята](https://github.com/1521572-lang/xgw/blob/a1276e909bd100dc8cc1db0dc2ff74f4e399aff7/docs/reports/2026-12-05T223800Z_a2-singbox-1-14-7.md). 1.14.9 — кандидат. Происхождение и версия Go проверяются на `8176b597`. Локальная совместимость и возврат следуют после проверки архивов. |
 | M2 и M4b | `parsers/xray_json.py`, `model.py`, `engine.py`, `store.py` | Открыты проверка двух вариантов Hysteria и срока адресов после рестарта. [Холодный и тёплый старт](https://github.com/1521572-lang/xgw/blob/9ba982f9cb39c07c5ca5f471a69a08ec167134e2/docs/reports/2026-12-07T1127Z_wave-m4b-vpn-dns-vm.md) приняты. |
 | Живые окна и клиенты | `freepool/diary_window.py`, `desync/`, `tailscale.py`, `android/` | Открыты физический LAN, независимые сутки M3 и T12, совместимость CLI Tailscale и A4. [Условия и первичные источники](MECHANISMS-2026-12-12.md) · [Порядок](ROADMAP.md) |
 

@@ -1,12 +1,14 @@
-# Следующий шаг · повтор приёмки выпуска XGW
+# Следующий шаг · происхождение sing-box 1.14.9
 
-P1 R2 · Flash проверяет ожидание применения ротации в двух тестах демона. Кандидат `cf73ad6b`, ТЗ `c3f72ea3`. Затем повторяет полный Unit and Qt и две сборки архива на принятой Noble VM. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c3f72ea332ca924f0c2797d97c49f2942b73c5c3/docs/handoff/P1-NOBLE-RELEASE-R2-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+A2 · Flash проверяет происхождение sing-box 1.14.9 для amd64 и arm64. Кандидат `8176b597`, ТЗ `d5ab78ea`. Для обоих архивов нужны совпадение SHA-256 и обе аттестации. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/d5ab78ea03482b183199675e50a8478a646e899b/docs/handoff/A2-SINGBOX-1-14-9-PROVENANCE-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+
+Выпускная приёмка P1 R2 на `cf73ad6b` прошла. Из 4 660 случаев прошли 4 595, штатно пропущены 65. Целевые проверки ротации и сверка JUnit успешны. Две сборки совпали между собой и с первым прогоном, SHA-256 `c9c85ea5…`. Решение о слиянии в `main` принимает владелец. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/c364c950f03d4c646da7e4e958497b00e0bb31ac/docs/reports/2026-12-12T1250Z_p1-noble-release-r2.md)
 
 Первый прогон P1 на `9c46f409` завершился с итогом `FAIL`. Из 4 660 случаев прошли 4 593, пропущены 65. Два теста ротации упали в полном прогоне и прошли в семи повторах. Пять групп Qt и девять сценариев учёта прошли, два архива совпали побайтно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/a7509dc2d2c0115f27f009cb511e028ed514c508/docs/reports/2026-12-12T1015Z_p1-noble-release.md)
 
 P0 A2/A10 закрыт. В копии VM подтверждены загрузка ядра `6.8.0-155-generic`, SQLite `3.45.1-1ubuntu2.12`, все пять сравнений пакетов, три режима NFQUEUE и пять сценариев IPv6. Хеши образов сверены, обновлённый qcow2 пригоден для P1. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7e35ea96530764af9a04cecc7b09e8cbd4fa348b/docs/reports/2026-12-12T0720Z_p0-a2-a10-vm-refresh.md)
 
-Для P1 используйте принятый qcow2 с SHA-256 `b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747`. При общем PASS следующий этап плана проверяет происхождение sing-box 1.14.9. [План](../plans/ROADMAP.md)
+Для A2 доступны явная проверка кандидата, отказы изменённому архиву и неверному коммиту, а также чтение версии Go из обоих ELF. После приёмки происхождения следующий этап проверит локальный мост, смену поколения и откат. [План](../plans/ROADMAP.md)
 
 Сверка исходного образа A2/A10 завершена с итогом `REFRESH_REQUIRED`. У гостя ядро `6.8.0-147.147` и SQLite `3.45.1-1ubuntu2.8` ниже порогов Canonical. Оба пакета Python прошли проверку. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/abb3839cdce4331bf2a969bae051d89692b380a3/docs/reports/2026-12-12T0626Z_p0-a2-a10-vm-baseline.md)
 
