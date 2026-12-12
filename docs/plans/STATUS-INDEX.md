@@ -1,5 +1,21 @@
 # Реестр критериев и результатов XGW
 
+## Состояние на 12 декабря 2026 года
+
+P0 · Flash сверяет пакеты гостевой Ubuntu 24.04 для A2/A10. База XGW `5b71d98d`, ТЗ `5d05f4bc`, бандл из `05014018`. В одноразовой VM нужны версии загруженного ядра, Python и SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5d05f4bc4c8adee6663418688d163f846e73e6d1/docs/handoff/P0-A2-A10-VM-BASELINE-THINKCENTRE-2026-12-12.md)
+
+На `5b71d98d` принято расписание сборщика FreePool после медленного чтения. На ThinkCentre прошли 77 проверок без падений и пропусков. Подтверждены пропуск просроченных точек, чтение на точной границе и один заключительный снимок. Суточное наблюдение M3 открыто. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/a588004113fd4e5cc141f5e3673d8ccb4c98a8e9/docs/reports/2026-12-12T0558Z_p2-diary-collection-schedule.md)
+
+| Критерий | Владелец | Последнее свидетельство и остаток |
+| --- | --- | --- |
+| A2/A10 · среда | Образ VM ThinkCentre | [Хост HWE](https://github.com/1521572-lang/xgw/blob/9fabc3fb85c6c0e105459698827fffe9e76c7472/docs/reports/2026-12-05T210600Z_a2-a10-kernel-provenance.md) подтверждён для CVE-2026-98432. Статус гостевой GA 6.8, Python и SQLite уточняется по версиям пакетов. |
+| Интеграция и учёт | `usage.py`, `store.py`, `daemon.py`, `freepool/`, `net/`, `xraycore/metrics.py` | [R6](https://github.com/1521572-lang/xgw/blob/02108f6514db954420aa184c7b40bb833fe5475c/docs/reports/2026-12-11T1935Z_p1-proton-integration-r6.md) принят на `032eecd6`. Для последующих изменений открыт общий прогон и сверка архива. |
+| A2 · ядра | `sbcore/binary.py`, `cores.py`, `generator/singbox.py`, `apply/`, `verify_singbox_attestation.py` | [1.14.7 принята](https://github.com/1521572-lang/xgw/blob/a1276e909bd100dc8cc1db0dc2ff74f4e399aff7/docs/reports/2026-12-05T223800Z_a2-singbox-1-14-7.md). 1.14.9 — кандидат. Открыты происхождение, версия Go, локальная совместимость и возврат. |
+| M2 и M4b | `parsers/xray_json.py`, `model.py`, `engine.py`, `store.py` | Открыты проверка двух вариантов Hysteria и срока адресов после рестарта. [Холодный и тёплый старт](https://github.com/1521572-lang/xgw/blob/9ba982f9cb39c07c5ca5f471a69a08ec167134e2/docs/reports/2026-12-07T1127Z_wave-m4b-vpn-dns-vm.md) приняты. |
+| Живые окна и клиенты | `freepool/diary_window.py`, `desync/`, `tailscale.py`, `android/` | Открыты физический LAN, независимые сутки M3 и T12, совместимость CLI Tailscale и A4. [Условия и первичные источники](MECHANISMS-2026-12-12.md) · [Порядок](ROADMAP.md) |
+
+## Как читать историю проверок
+
 Основа реестра — опубликованные отчёты интеграционной ветки на `9e4c025` от 25 ноября 2026 года. Две строки поставки клиента обновлены для локальной ветки `feat/reproducible-proton-ui-and-manifest` от `2c98b28`. Приоритет и порядок выполнения задаёт [ROADMAP](ROADMAP.md). В колонке «Владелец» указан модуль, отвечающий за поведение. В колонке «Свидетельство» указан последний относящийся к критерию отчёт или ближайший частичный результат.
 
 | Статус | Как читать |
@@ -346,8 +362,6 @@
 Интеграция Proton принята на `032eecd6`. В полном Unit and Qt прошли 4527 проверок, 65 пропущены, падений и ошибок нет. Совпали шесть JUnit и общий отчёт по счёту, покрытие 87,71 % строк и 82,08 % ветвей. [Отчёт R6](https://github.com/1521572-lang/xgw/blob/02108f6514db954420aa184c7b40bb833fe5475c/docs/reports/2026-12-11T1935Z_p1-proton-integration-r6.md)
 
 В ветке интеграции закреплён принятый `032eecd6`. Слияние в `main` ожидает решения владельца. Текущий `main` на `71ba93b1` входит в историю кандидата, разница составляет 1629 коммитов. [Ветка интеграции](https://github.com/1521572-lang/xgw/tree/integration/proton-ui-20261211) · [Сравнение ревизий](https://github.com/1521572-lang/xgw/compare/71ba93b15a430460f275817ac41dc9cf373cbfef...032eecd6473dcaf3a8c9f004ced4ea00d466d574)
-
-P2 · Flash проверяет расписание сборщика после медленного чтения на `5b71d98d`. Сборщик должен пропустить прошедшие точки, принять точку ровно по расписанию и получить заключительный снимок. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/050140189115ffd387b8cd155490a43a0dd75e07/docs/handoff/P2-DIARY-COLLECTION-SCHEDULE-THINKCENTRE-2026-12-12.md)
 
 На `69b4e11c` принята обработка неполных замеров скорости в сводке FreePool. На ThinkCentre прошли 74 проверки без падений и пропусков. Подтверждены сохранение расхода и времени, недоступная средняя при пропущенном замере и вывод измеренного нуля. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/364f317a2728b3525bb869faf698a51112780cfe/docs/reports/2026-12-12T0538Z_p2-diary-partial-speed.md)
 
