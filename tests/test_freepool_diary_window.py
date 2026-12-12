@@ -42,6 +42,31 @@ def test_complete_window_sums_local_days_and_excludes_unknown_fields():
     assert "private" not in json.dumps(report) and "secret" not in json.dumps(report)
 
 
+def test_cli_sums_large_traffic_integers_across_midnight(tmp_path, capsys):
+    opening = 2**63 + 12
+    rows = [sample(0, {"pool_down": opening}), sample(300, {"pool_down": opening + 3})]
+    for elapsed in range(900, 86_401, 900):
+        rows.append(sample(elapsed, {"pool_down": opening + 1}, previous={"pool_down": opening + 5}))
+    path = tmp_path / "samples.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+
+    assert diary_window.main([str(path)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["coverage"] == "complete" and report["issues"] == []
+    assert [row["pool_down"] for row in report["diary"]["days"]] == [5, opening + 1]
+    total = report["diary"]["totals"]["pool_down"]
+    assert type(total) is int and total == 2**63 + 18
+
+
+@pytest.mark.parametrize("counters", [
+    {"pool_down": True}, {"pool_down": -1}, {"pool_down": 1.5},
+    {"active_s": 2**63}, {"speed_dt": float("inf")},
+])
+def test_window_still_rejects_invalid_counters(counters):
+    with pytest.raises(ValueError, match="invalid_counters"):
+        diary_window.summarize([sample(0, counters)])
+
+
 def test_intermediate_counter_reset_is_detected_even_if_final_exceeds_start():
     rows = [sample(0, {"pool_down": 500}), sample(300, {"pool_down": 40}),
             sample(500, {"pool_down": 800})]

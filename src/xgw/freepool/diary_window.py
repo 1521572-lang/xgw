@@ -17,7 +17,6 @@ DAY_SECONDS = 86_400
 MAX_GAP = 960
 MAX_CLOCK_DRIFT = 30  # A snapshot completes after the collector records its elapsed time.
 ROUTING_STATES = ("ready", "not_ready", "status_stale", "status_unavailable")
-FIELDS = (*DIARY_FIELDS, *TRAFFIC_FIELDS)
 
 
 def _number(value):
@@ -40,9 +39,10 @@ def _snapshot(value: dict) -> tuple[float, dict[str, dict]]:
             raise ValueError("invalid_dates")
         if any(type(row.get(key)) is not int or row[key] < 0 for key in TRAFFIC_FIELDS):
             raise ValueError("invalid_counters")
-        counts = {key: row[key] for key in FIELDS if key in row}
+        counts = {key: row[key] for key in DIARY_FIELDS if key in row}
         if not all(_number(value) for value in counts.values()):
             raise ValueError("invalid_counters")
+        counts.update((key, row[key]) for key in TRAFFIC_FIELDS)
         days[day.isoformat()] = counts
         previous = day
     return when, days
