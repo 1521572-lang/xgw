@@ -11,20 +11,10 @@ from ..theme import svg_loader
 from ..theme.tokens import Metrics
 from ..views.connection_card_view import ConnectionCardView, SpeedPanel
 from .locations import short_name
-from .overview import guard_status, overview, zapret_status
+from .overview import SECTION_INFO, guard_status, overview, zapret_status
 from .sidebar import country_name
 
-SECTIONS = (("zapret2", "zapret2"), ("devices", "Устройства"), ("traffic", "Трафик"),
-            ("diagnostics", "Диагностика"), ("extra", "Ещё"))
-SETTINGS_LINKS = (
-    ("Подписки", "Источники и ссылки", "Earth", "subscriptions"),
-    ("Серверы", "Ядра и приоритеты", "Servers", "servers"),
-    ("Устройства", "Правила для сети", "Globe", "devices"),
-    ("zapret2", "Режим и стратегия", "Bolt", "zapret2"),
-    ("Трафик", "Расход по выходам", "ArrowsSwitch", "traffic"),
-    ("Диагностика", "Сеть и журнал", "Sliders", "diagnostics"),
-    ("Ещё", "Tailscale, телефоны и обновления", "ThreeDotsVertical", "extra"),
-)
+SHORTCUTS = ("zapret2", "devices", "traffic", "diagnostics", "extra")
 
 
 class Card(ConnectionCardView):
@@ -126,8 +116,10 @@ class Card(ConnectionCardView):
             self.connect_button.style().unpolish(self.connect_button)
             self.connect_button.style().polish(self.connect_button)
         self.connect_button.setEnabled(auth or power.enabled)
-        self.connect_button.setToolTip("Включает или выключает текущий режим шлюза. "
-                                      "Режим zapret2 выбирается в его разделе.")
+        hint = ("Войти в локальную панель для управления шлюзом." if auth else
+                "Включить или выключить текущий режим шлюза. Режим zapret2 выбирается отдельно.")
+        self.connect_button.setToolTip(hint)
+        self.connect_button.setAccessibleDescription(hint)
         self.error_text.setText(bridge.message)
         self.error.setVisible(bool(bridge.message))
 
@@ -335,8 +327,8 @@ class WidgetBar(QtWidgets.QFrame):
         box.setSpacing(2)
         self.buttons = []
         self._by_key = {}
-        icons = ("Bolt", "Globe", "ArrowsSwitch", "Sliders", "ThreeDotsVertical")
-        for (key, title), icon in zip(SECTIONS, icons, strict=True):
+        for key in SHORTCUTS:
+            title, icon, hint = SECTION_INFO[key]
             button = QtWidgets.QToolButton()
             button.setText(title)
             button.setObjectName("XgwTool")
@@ -344,7 +336,8 @@ class WidgetBar(QtWidgets.QFrame):
             button.setProperty("icon_name", icon)
             button.setProperty("section_key", key)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setToolTip(title)
+            button.setToolTip(f"{title}\n{hint}")
+            button.setAccessibleDescription(hint)
             button.clicked.connect(lambda _checked=False, section=key:
                                    bridge.section_requested.emit(section))
             box.addWidget(button)
@@ -352,6 +345,8 @@ class WidgetBar(QtWidgets.QFrame):
             self._by_key[key] = button
         settings = QtWidgets.QToolButton()
         settings.setText("Настройки")
+        settings.setToolTip("Настройки (Ctrl+,)\nОткрыть разделы XGW и сменить тему окна.")
+        settings.setAccessibleDescription("Открыть разделы XGW и сменить тему окна.")
         settings.setObjectName("XgwTool")
         settings.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         settings.setProperty("icon_name", "CogWheel")
@@ -386,7 +381,8 @@ class WidgetBar(QtWidgets.QFrame):
         status = zapret_status(bridge.state, bridge.stale)
         self.zapret_note.setText(status.text)
         self.zapret_note.setToolTip(status.detail)
-        self.buttons[0].setToolTip("zapret2 · " + status.text + "\n" + status.detail)
+        hint = SECTION_INFO["zapret2"][2]
+        self.buttons[0].setToolTip(f"zapret2 · {status.text}\n{hint}\n{status.detail}")
         self.buttons[0].setAccessibleName("zapret2 · " + status.text + ". Открыть управление")
         self.zapret_note.setProperty("tone", status.tone)
         self.zapret_note.style().unpolish(self.zapret_note)
@@ -473,42 +469,26 @@ class Settings(QtWidgets.QFrame):
         contents.addLayout(self.grid)
         self._columns = 0
         self._links = []
-        for title, subtitle, icon, section in SETTINGS_LINKS:
+        for section, (title, icon, hint) in SECTION_INFO.items():
             button = QtWidgets.QPushButton(body)
             button.setObjectName("SettingsLink")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setAccessibleName(title)
-            button.setAccessibleDescription(subtitle)
+            button.setAccessibleDescription(hint)
+            button.setToolTip(hint)
+            button.setMinimumHeight(56)
             button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding,
                                  QtWidgets.QSizePolicy.Policy.Minimum)
-            row = QtWidgets.QGridLayout(button)
-            row.setContentsMargins(14, 10, 14, 10)
-            row.setHorizontalSpacing(8)
-            row.setVerticalSpacing(3)
-            row.setColumnStretch(0, 1)
-            icon_lbl = IconLabel(icon, 24, "link" if len(self._links) < 3 else "text_weak", button)
+            row = QtWidgets.QHBoxLayout(button)
+            row.setContentsMargins(12, 8, 12, 8)
+            row.setSpacing(8)
+            icon_lbl = IconLabel(icon, 22, "link" if len(self._links) < 3 else "text_weak", button)
             title_lbl = plain_label("SettingsTitle")
             title_lbl.setText(title)
-            sub_lbl = plain_label("SettingsAbout")
-            sub_lbl.setText(subtitle)
             chevron = IconLabel("ChevronRight", 16, "text_hint", button)
-            for lbl in (icon_lbl, title_lbl, sub_lbl, chevron):
-                lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-            if section == "extra":
-                button.setMinimumHeight(56)
-                row.setColumnStretch(0, 0)
-                row.setColumnStretch(2, 1)
-                row.addWidget(icon_lbl, 0, 0)
-                row.addWidget(title_lbl, 0, 1)
-                sub_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                row.addWidget(sub_lbl, 0, 2)
-                row.addWidget(chevron, 0, 3)
-            else:
-                button.setMinimumHeight(106)
-                row.addWidget(icon_lbl, 0, 0, Qt.AlignmentFlag.AlignLeft)
-                row.addWidget(chevron, 0, 1)
-                row.addWidget(title_lbl, 1, 0, 1, 2)
-                row.addWidget(sub_lbl, 2, 0, 1, 2)
+            for label in (icon_lbl, title_lbl, chevron):
+                label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+                row.addWidget(label, int(label is title_lbl))
             button.clicked.connect(lambda _checked=False, key=section:
                                    bridge.section_requested.emit(key))
             self._links.append(button)
@@ -528,6 +508,7 @@ class Settings(QtWidgets.QFrame):
         self.theme = QtWidgets.QComboBox(theme_card)
         self.theme.setObjectName("SettingsCombo")
         self.theme.setAccessibleName("Тема оформления")
+        self.theme.setToolTip("Выбрать светлую, тёмную или системную тему.")
         self.theme.addItem("Как в системе", "system")
         self.theme.addItem("Тёмная", "dark")
         self.theme.addItem("Светлая", "light")
@@ -558,7 +539,7 @@ class Settings(QtWidgets.QFrame):
             self.grid.setColumnStretch(i, int(i < columns))
         for index, button in enumerate(self._links[:-1]):
             self.grid.addWidget(button, index // columns, index % columns)
-        self.grid.addWidget(self._links[-1], 6 // columns, 0, 1, columns)
+        self.grid.addWidget(self._links[-1], (len(self._links) - 1) // columns, 0, 1, columns)
 
     def _retint(self):
         self.close_button.setIcon(svg_loader.load_svg_icon(

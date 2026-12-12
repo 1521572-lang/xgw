@@ -13,15 +13,16 @@ from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme import svg_loader
 from ..theme.qss_builder import combo_controls
 from ..theme.tokens import SUBTITLE
+from .overview import SECTION_INFO
 
 PAGES = {
-    "zapret2": ("zapret2", Zapret2Page, "Bolt", "Маршруты и стратегии обхода"),
-    "devices": ("Устройства", DevicesPage, "Globe", "Индивидуальные правила клиентов"),
-    "traffic": ("Трафик", TrafficPage, "ArrowsSwitch", "Расход по устройствам и выходам"),
-    "diagnostics": ("Диагностика", DiagnosticsPage, "Sliders", "Проверки сети и журнал"),
-    "subscriptions": ("Подписки", SubscriptionsPage, "Earth", "Источники и отдельные ссылки"),
-    "servers": ("Серверы", ServersPage, "Servers", "Узлы, приоритеты и пул"),
-    "extra": ("Ещё", ExtraPage, "ThreeDotsVertical", "Tailscale, телефоны и ядра"),
+    "zapret2": Zapret2Page,
+    "devices": DevicesPage,
+    "traffic": TrafficPage,
+    "diagnostics": DiagnosticsPage,
+    "subscriptions": SubscriptionsPage,
+    "servers": ServersPage,
+    "extra": ExtraPage,
 }
 RAIL_WIDE = 220
 RAIL_COMPACT = 56
@@ -68,12 +69,14 @@ class ToolsWindow(QtWidgets.QFrame):
         self.nav_group = QtWidgets.QButtonGroup(self)
         self.nav_group.setExclusive(True)
         self.nav_buttons: dict[str, QtWidgets.QPushButton] = {}
-        for key, (title, _factory, icon, hint) in PAGES.items():
+        for key in PAGES:
+            title, icon, hint = SECTION_INFO[key]
             button = QtWidgets.QPushButton(title, self.rail)
             button.setObjectName("ToolsNavItem")
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setToolTip(f"{title} · {hint}")
+            button.setToolTip(f"{title}\n{hint}")
+            button.setAccessibleDescription(hint)
             button.setAccessibleName(title)
             button.setProperty("icon_name", icon)
             button.setProperty("full_title", title)
@@ -108,16 +111,9 @@ class ToolsWindow(QtWidgets.QFrame):
         head_row = QtWidgets.QHBoxLayout(header)
         head_row.setContentsMargins(24, 8, 16, 8)
         head_row.setSpacing(12)
-        titles = QtWidgets.QVBoxLayout()
-        titles.setContentsMargins(0, 0, 0, 0)
-        titles.setSpacing(1)
         self.header_title = QtWidgets.QLabel("Раздел", header)
         self.header_title.setObjectName("ToolsTitle")
-        self.header_sub = QtWidgets.QLabel("", header)
-        self.header_sub.setObjectName("ToolsSubtitle")
-        titles.addWidget(self.header_title)
-        titles.addWidget(self.header_sub)
-        head_row.addLayout(titles, 1)
+        head_row.addWidget(self.header_title, 1)
 
         self.close_button = QtWidgets.QToolButton(header)
         self.close_button.setObjectName("ToolsClose")
@@ -177,12 +173,13 @@ class ToolsWindow(QtWidgets.QFrame):
         if key not in PAGES:
             return
         self.key = key
-        title, factory, _icon, hint = PAGES[key]
+        title, _icon, hint = SECTION_INFO[key]
         if key not in self.pages:
-            self.pages[key] = factory(self)
+            self.pages[key] = PAGES[key](self)
             self.stack.addWidget(self.pages[key])
         self.header_title.setText(title)
-        self.header_sub.setText(hint)
+        self.header_title.setToolTip(hint)
+        self.header_title.setAccessibleDescription(hint)
         if key in self.nav_buttons:
             self.nav_buttons[key].setChecked(True)
         self._retint_nav()
@@ -221,11 +218,6 @@ QLabel#ToolsTitle {{
     color: {proton.text.qss};
     font-size: {SUBTITLE.size}px;
     font-weight: {SUBTITLE.weight};
-    background: transparent;
-}}
-QLabel#ToolsSubtitle {{
-    color: {proton.text_hint.qss};
-    font-size: 12px;
     background: transparent;
 }}
 QFrame#ToolsSeparator {{

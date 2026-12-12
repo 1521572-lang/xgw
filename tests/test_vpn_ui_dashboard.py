@@ -14,9 +14,9 @@ pytest.importorskip("PyQt6.QtSvg")
 
 from PyQt6.QtTest import QTest  # noqa: E402
 
-from vpn_ui.qt import Qt, QtCore  # noqa: E402
+from vpn_ui.qt import Qt, QtCore, QtGui  # noqa: E402
 from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
-from vpn_ui.xgw.overview import WanSample  # noqa: E402
+from vpn_ui.xgw.overview import SECTION_INFO, WanSample  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, login  # noqa: E402
 
@@ -223,6 +223,62 @@ def test_wan_rejects_malformed_and_discontinuous_samples():
                    {"device": "wan1"}, {"rx": 1}, {"tx": 3}):
         sample = WanSample.read({"wan_sample": {**base, "time_ns": 2 * 10**9, **change}})
         assert sample.rates(first) is None
+
+
+@pytest.mark.parametrize(("width", "theme"), [(566, "dark"), (620, "light"), (720, "dark"),
+                                            (1002, "light")])
+def test_section_help_is_in_tooltips_only(dashboard, width, theme):
+    window, _data = dashboard
+    window.resize(width, 650)
+    window.apply_theme(theme)
+    window.open_settings(animate=False)
+    QtWidgets.QApplication.processEvents()
+    drawer = window.drawer
+    assert len(drawer._links) == 7
+    assert not drawer.findChildren(QtWidgets.QLabel, "SettingsAbout")
+    for button, (key, (title, _icon, hint)) in zip(
+        drawer._links, SECTION_INFO.items(), strict=True
+    ):
+        assert button.accessibleName() == title
+        assert button.toolTip() == button.accessibleDescription() == hint
+        labels = button.findChildren(QtWidgets.QLabel)
+        assert [label.text() for label in labels if label.text()] == [title]
+        assert all(label.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                   for label in labels)
+        nav = window.tools.nav_buttons[key]
+        assert hint in nav.toolTip() and nav.accessibleDescription() == hint
+        if key in window.widgets._by_key:
+            assert hint in window.widgets._by_key[key].toolTip()
+    for key, nav in window.sidebar.nav.items():
+        assert nav.toolTip() and nav.toolTip() in window.sidebar.compact_nav[key].toolTip()
+    folder = os.environ.get("XGW_DASHBOARD_SCREENSHOTS")
+    if folder:
+        assert window.grab().save(str(Path(folder) / f"tooltip-layout-{width}-{theme}.png"))
+
+    button = drawer._links[0]
+    point = button.rect().center()
+    event = QtGui.QHelpEvent(QtCore.QEvent.Type.ToolTip, point, button.mapToGlobal(point))
+    try:
+        QtWidgets.QApplication.sendEvent(button, event)
+        assert QtWidgets.QToolTip.text() == button.toolTip()
+        assert not window.tools.isVisible()
+    finally:
+        QtWidgets.QToolTip.hideText()
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton, pos=point)
+    assert window.tools.key == "subscriptions"
+    assert window.tools.header_title.toolTip() == button.toolTip()
+    assert not window.tools.findChildren(QtWidgets.QLabel, "ToolsSubtitle")
+
+
+def test_setting_control_and_title_share_help(dashboard):
+    from vpn_ui.views.settings_drawer_view import SettingsCard
+
+    window, _data = dashboard
+    toggle = QtWidgets.QCheckBox()
+    card = SettingsCard("Параметр", "Что изменится при включении", toggle, window)
+    assert card.toolTip() == card.title.toolTip() == toggle.toolTip()
+    assert toggle.accessibleDescription() == "Что изменится при включении"
+    assert card.findChildren(QtWidgets.QLabel) == [card.title]
 
 
 def test_compact_navigation_and_theme_selection(dashboard):

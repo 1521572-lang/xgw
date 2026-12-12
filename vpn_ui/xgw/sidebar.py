@@ -12,12 +12,19 @@ from ..theme.tokens import Metrics
 from ..views.sidebar_view import NavButton, SearchBox
 from .catalog import POOL, filtered
 from .locations import Locations
+from .overview import SECTION_INFO
 
 GROUPS = (
     ("recent", "Недавние", "Clock"),
     ("countries", "Страны", "Earth"),
     ("subscriptions", "Подписки", "Servers"),
 )
+GROUP_HINTS = {
+    "search": "Найти страну или сервер в текущем источнике.",
+    "recent": "Показать серверы, к которым подключались в этом сеансе.",
+    "countries": "Сгруппировать серверы по странам.",
+    "subscriptions": "Выбрать источник и посмотреть его серверы в таблице.",
+}
 
 
 @lru_cache(maxsize=256)
@@ -169,6 +176,8 @@ class Sidebar(QtWidgets.QFrame):
         nav_box.setColumnStretch(0, 1)
         for index, (key, text, icon) in enumerate(GROUPS):
             button = NavButton(text, icon, page)
+            button.setToolTip(GROUP_HINTS[key])
+            button.setAccessibleDescription(GROUP_HINTS[key])
             button.setChecked(key == self.group)
             button.clicked.connect(lambda _checked=False, group=key: self.set_group(group))
             self.nav[key] = button
@@ -196,6 +205,7 @@ class Sidebar(QtWidgets.QFrame):
         manage.setObjectName("SidebarLink")
         manage.setCursor(Qt.CursorShape.PointingHandCursor)
         manage.setAccessibleName("Изменить подписки")
+        manage.setToolTip(SECTION_INFO["subscriptions"][2])
         manage.clicked.connect(lambda: bridge.section_requested.emit("subscriptions"))
         head.addWidget(manage)
         column.addWidget(self.source_header)
@@ -228,6 +238,7 @@ class Sidebar(QtWidgets.QFrame):
         self.count.setObjectName("GatewayCaption")
         self.sort = QtWidgets.QPushButton()
         self.sort.setObjectName("SidebarLink")
+        self.sort.setToolTip("Выбрать порядок сортировки. Повторный выбор меняет направление.")
         menu = QtWidgets.QMenu(self.sort)
         for index, name in enumerate(("По названию", "По скорости", "По рейтингу")):
             menu.addAction(name, lambda _checked=False, col=index: self.sort_by_column(col))
@@ -277,6 +288,7 @@ class Sidebar(QtWidgets.QFrame):
         column.addWidget(self.empty)
         self.choose = QtWidgets.QPushButton("Выбрать сервер")
         self.choose.setObjectName("SidebarPrimary")
+        self.choose.setToolTip("Открыть подтверждение выбора выделенного сервера.")
         self.choose.setCursor(Qt.CursorShape.PointingHandCursor)
         self.choose.clicked.connect(self.choose_current)
         self.auto = QtWidgets.QPushButton("Автовыбор XGW")
@@ -310,7 +322,8 @@ class Sidebar(QtWidgets.QFrame):
             button.setIconSize(QtCore.QSize(18, 18))
             button.setProperty("icon_name", icon)
             button.setAccessibleName(text)
-            button.setToolTip(text)
+            button.setToolTip(f"{text}\n{GROUP_HINTS[key]}")
+            button.setAccessibleDescription(GROUP_HINTS[key])
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(key != "search")
             button.clicked.connect(lambda _checked=False, group=key: self._expand(group))

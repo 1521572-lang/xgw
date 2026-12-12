@@ -133,7 +133,6 @@ QFrame#SettingsCard {{ background: {c.fill.qss}; border: none;
     border-radius: {Metrics.CONTROL_RADIUS}px; }}
 QFrame#SettingsCard:hover {{ background: {c.fill_hover.qss}; }}
 QLabel#SettingsTitle {{ {_font(BODY)} }}
-QLabel#SettingsAbout {{ color: {c.text_weak.qss}; {_font(CAPTION)} }}
 QRadioButton#ProtocolRadio {{ spacing: 0; background: transparent; }}
 QRadioButton#ProtocolRadio::indicator {{ width: 16px; height: 16px; border-radius: 9px;
     border: 1px solid {c.text_weak.qss}; background: transparent; }}

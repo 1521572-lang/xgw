@@ -3,6 +3,17 @@ from dataclasses import dataclass
 
 from xgw.gui import model
 
+# The drawer, shortcut bar and embedded navigation describe the same destinations.
+SECTION_INFO = {
+    "subscriptions": ("Подписки", "Earth", "Добавить, обновить или удалить подписки и ссылки."),
+    "servers": ("Серверы", "Servers", "Выбрать сервер, настроить ядра и приоритеты."),
+    "devices": ("Устройства", "Globe", "Настроить правила подключения для каждого устройства."),
+    "zapret2": ("zapret2", "Bolt", "Выбрать режим и стратегию zapret2."),
+    "traffic": ("Трафик", "ArrowsSwitch", "Посмотреть расход трафика по устройствам и выходам."),
+    "diagnostics": ("Диагностика", "Sliders", "Проверить сеть и открыть журнал событий."),
+    "extra": ("Ещё", "ThreeDotsVertical", "Управлять Tailscale, телефонами и обновлениями ядер."),
+}
+
 
 @dataclass(frozen=True)
 class Status:

@@ -28,7 +28,7 @@ THEMES = (("dark", "Тёмная"), ("light", "Светлая"))
 
 
 class SettingsCard(QtWidgets.QFrame):
-    """Строка настройки: название, пояснение и элемент управления справа."""
+    """Название и элемент управления с общей всплывающей подсказкой."""
 
     def __init__(self, title: str, about: str, control: QtWidgets.QWidget | None = None,
                  parent: QtWidgets.QWidget | None = None) -> None:
@@ -37,20 +37,16 @@ class SettingsCard(QtWidgets.QFrame):
         self.setMinimumHeight(Metrics.SETTINGS_CARD)
         self.title = QtWidgets.QLabel(title, self)
         self.title.setObjectName("SettingsTitle")
-        self.about = QtWidgets.QLabel(about, self)
-        self.about.setObjectName("SettingsAbout")
-        self.about.setWordWrap(True)
-        self.about.setProperty("elide", True)  # пояснение переносится по словам
-        self.about.setVisible(bool(about))
-        text = QtWidgets.QVBoxLayout()
-        text.setContentsMargins(0, 0, 0, 0)
-        text.setSpacing(2)
-        text.addWidget(self.title)
-        text.addWidget(self.about)
+        if about:
+            self.setToolTip(about)
+            self.title.setToolTip(about)
+            if control is not None:
+                control.setToolTip(about)
+                control.setAccessibleDescription(about)
         self.row = QtWidgets.QHBoxLayout()
         self.row.setContentsMargins(0, 0, 0, 0)
         self.row.setSpacing(16)
-        self.row.addLayout(text, 1)
+        self.row.addWidget(self.title, 1)
         if control is not None:
             self.row.addWidget(control, 0, Qt.AlignmentFlag.AlignVCenter)
         self.column = QtWidgets.QVBoxLayout(self)
