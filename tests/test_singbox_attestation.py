@@ -1,5 +1,6 @@
 """Validate the release preflight policy without network access or GitHub CLI."""
 
+import hashlib
 import subprocess
 from pathlib import Path
 
@@ -68,6 +69,36 @@ def test_wrong_archive_or_missing_cli_cannot_pass(tmp_path, monkeypatch):
 
 def test_pinned_singbox_is_in_the_preflight():
     assert {SINGBOX_VERSION, PINNED_VERSION} <= check.SOURCE_COMMITS.keys()
+
+
+@pytest.mark.parametrize("arch", ["amd64", "arm64"])
+def test_candidate_checks_its_archive_before_both_attestations(tmp_path, monkeypatch, capsys, arch):
+    version = "1.14.9"
+    archive = tmp_path / f"sing-box-{version}-linux-{arch}.tar.gz"
+    other_arch = "arm64" if arch == "amd64" else "amd64"
+    commit, pins = check.CANDIDATE_ARCHIVES[version]
+    assert pins[arch] != pins[other_arch] and version not in check.SOURCE_COMMITS
+    data = b"candidate fixture " + arch.encode()
+    monkeypatch.setitem(pins, arch, hashlib.sha256(data).hexdigest())
+    calls = []
+    monkeypatch.setattr(check.shutil, "which", lambda _: "/usr/bin/gh")
+    monkeypatch.setattr(check.subprocess, "run", lambda argv, **_: calls.append(argv))
+
+    archive.write_bytes(b"candidate fixture " + other_arch.encode())
+    with pytest.raises(ValueError, match="ARCHIVE_SHA256=FAIL"):
+        check.verify(version, archive)
+    assert not calls and not capsys.readouterr().out
+
+    archive.write_bytes(data)
+    monkeypatch.setattr(check.sys, "argv", ["verify_singbox_attestation.py", version, str(archive)])
+    assert check.main() == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "ARCHIVE_SHA256=PASS", "RELEASE_TAG=PASS", "BUILD_PROVENANCE=PASS",
+    ]
+    assert [argv[1] for argv in calls] == ["release", "attestation"]
+    assert calls[0][3:5] == ["v1.14.9", str(archive.resolve())]
+    assert calls[1][calls[1].index("--source-digest") + 1] == commit
+    assert calls[1][calls[1].index("--source-ref") + 1] == "refs/heads/stable"
 
 
 @pytest.mark.parametrize(("arch", "failed_phase"), [

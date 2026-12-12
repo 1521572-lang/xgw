@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -20,15 +21,34 @@ SOURCE_COMMITS = {
     "1.14.5": "a6844a780ba173e189a018d0ac62df67cd50b8e9",
     "1.14.7": "36c518d82febfc36a2ce65ab5557ab14948e9afa",
 }
+# Candidate pins from GitHub release metadata. The explicit check runs before admission
+# to --reviewed and before any change to the binary selected by XGW.
+CANDIDATE_ARCHIVES = {
+    "1.14.9": (
+        "45705f2fd5aaece9b64ee55802b5ec04e658c6a0",
+        {
+            "amd64": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+            "arm64": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+        },
+    ),
+}
 
 
 def verify(version: str, archive: Path) -> None:
-    commit = SOURCE_COMMITS.get(version)
+    candidate = CANDIDATE_ARCHIVES.get(version)
+    commit = candidate[0] if candidate is not None else SOURCE_COMMITS.get(version)
     if commit is None:
         raise ValueError("версия sing-box не сверена для приёмки")
-    names = {f"sing-box-{version}-linux-{arch}.tar.gz" for arch in LINUX_ARCHES}
+    names = {f"sing-box-{version}-linux-{arch}.tar.gz": arch for arch in LINUX_ARCHES}
     if archive.name not in names or archive.is_symlink() or not archive.is_file():
         raise ValueError("нужен обычный файл официального Linux-архива указанной версии")
+    if candidate is not None:
+        expected = candidate[1][names[archive.name]]
+        with archive.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest != expected:
+            raise ValueError("ARCHIVE_SHA256=FAIL (хеш архива не совпал с закреплённым)")
+        print("ARCHIVE_SHA256=PASS", flush=True)
     gh = shutil.which("gh")
     if gh is None:
         raise RuntimeError("нужен GitHub CLI с командами release verify-asset и attestation verify")
@@ -97,7 +117,8 @@ def main() -> int:
     parser.add_argument("--reviewed", action="store_true",
                         help="скачать и проверить все закреплённые архивы")
     parser.add_argument("--arch", choices=LINUX_ARCHES, help="архитектура для --reviewed")
-    parser.add_argument("version", choices=SOURCE_COMMITS, nargs="?")
+    parser.add_argument("version", choices=sorted(SOURCE_COMMITS.keys() | CANDIDATE_ARCHIVES.keys()),
+                        nargs="?")
     parser.add_argument("archive", type=Path, nargs="?")
     args = parser.parse_args()
     if args.reviewed and (args.version is not None or args.archive is not None):
