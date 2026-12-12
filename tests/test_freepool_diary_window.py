@@ -67,6 +67,35 @@ def test_window_still_rejects_invalid_counters(counters):
         diary_window.summarize([sample(0, counters)])
 
 
+@pytest.mark.parametrize(("initial_speed", "partial_speed"), [
+    ({}, {"speed_dt": 20}),
+    ({"speed_s": 70, "speed_dt": 10}, {"speed_dt": 20}),
+    ({"speed_s": 70, "speed_dt": 10}, {"speed_s": 140}),
+    ({}, {"speed_s": 140, "speed_dt": 0}),
+], ids=["no-baseline", "missing-weighted-sum", "missing-duration", "zero-duration"])
+def test_window_keeps_traffic_and_time_when_speed_is_incomplete(initial_speed, partial_speed):
+    rows = [
+        sample(0, {"pool_down": 100, "active_s": 10, **initial_speed}),
+        sample(300, {"pool_down": 110, "active_s": 15, **partial_speed}),
+        sample(500, {"pool_down": 120, "active_s": 20, "speed_s": 210, "speed_dt": 30}),
+    ]
+    report = diary_window.summarize(rows)
+    assert report["issues"] == ["short_window"]
+    diary = report["diary"]
+    assert diary["totals"] == {**dict.fromkeys(stats.TRAFFIC_FIELDS, 0), "pool_down": 20, "active_s": 10}
+    assert diary["average_lead_mbps"] is None
+
+
+@pytest.mark.parametrize(("speed_s", "speed_dt", "expected"), [(0, 10, 0), (10**18, 1e-310, None)],
+                         ids=["measured-zero", "unrepresentable-average"])
+def test_window_checks_the_speed_average(speed_s, speed_dt, expected):
+    rows = [sample(0, {}), sample(300, {"speed_s": speed_s, "speed_dt": speed_dt, "pool_down": 5})]
+    report = diary_window.summarize(rows)
+    assert report["diary"]["totals"]["pool_down"] == 5
+    assert report["diary"]["average_lead_mbps"] == expected
+    assert json.dumps(report, allow_nan=False)
+
+
 def test_intermediate_counter_reset_is_detected_even_if_final_exceeds_start():
     rows = [sample(0, {"pool_down": 500}), sample(300, {"pool_down": 40}),
             sample(500, {"pool_down": 800})]

@@ -10,13 +10,14 @@ from datetime import date
 from itertools import pairwise
 from pathlib import Path
 
-from .stats import DIARY_FIELDS, ROUTE_REASONS, TRAFFIC_FIELDS
+from .stats import DIARY_FIELDS, ROUTE_REASONS, TRAFFIC_FIELDS, average_speed
 
 MAX_BYTES = 1024 * 1024
 DAY_SECONDS = 86_400
 MAX_GAP = 960
 MAX_CLOCK_DRIFT = 30  # A snapshot completes after the collector records its elapsed time.
 ROUTING_STATES = ("ready", "not_ready", "status_stale", "status_unavailable")
+SPEED_FIELDS = frozenset(("speed_s", "speed_dt"))
 
 
 def _number(value):
@@ -48,10 +49,20 @@ def _snapshot(value: dict) -> tuple[float, dict[str, dict]]:
     return when, days
 
 
-def _accumulate(previous: dict, current: dict, first_day: str, totals: dict) -> None:
+def _has_complete_speed(row: dict) -> bool:
+    weighted_sum = row.get("speed_s")
+    elapsed = row.get("speed_dt")
+    if weighted_sum is None or elapsed is None:
+        return weighted_sum is None and elapsed is None
+    return elapsed > 0 or weighted_sum == 0
+
+
+def _accumulate(previous: dict, current: dict, first_day: str, totals: dict) -> bool:
+    """Accumulate deltas and report whether every speed pair was complete."""
     before_day, after_day = next(reversed(previous)), next(reversed(current))
     if after_day < before_day or first_day not in current:
         raise ValueError("days_unaligned")
+    speed_complete = True
     for day, row in current.items():
         if day < first_day:
             continue
@@ -59,11 +70,16 @@ def _accumulate(previous: dict, current: dict, first_day: str, totals: dict) -> 
             raise ValueError("days_unaligned")
         old = previous.get(day, {})
         counter = totals.setdefault(day, Counter())
-        for key in old.keys() | row.keys():
+        fields = old.keys() | row.keys()
+        if not (_has_complete_speed(old) and _has_complete_speed(row)):
+            speed_complete = False
+            fields -= SPEED_FIELDS
+        for key in fields:
             change = row.get(key, 0) - old.get(key, 0)
             if change < 0:
                 raise ValueError("counter_decreased")
             counter[key] += change
+    return speed_complete
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -73,6 +89,7 @@ def summarize(rows: list[dict]) -> dict:
     good, last = 0, None
     first_day = ""
     diary_issue = None
+    speed_complete = True
     for row in rows:
         seconds, route = row["elapsed_s"], row["routing"]
         state = route["state"]
@@ -101,7 +118,8 @@ def summarize(rows: list[dict]) -> dict:
                 diary_issue = "clock_changed"
             else:
                 try:
-                    _accumulate(old_days, days, first_day, totals)
+                    if not _accumulate(old_days, days, first_day, totals):
+                        speed_complete = False
                 except ValueError as exc:
                     diary_issue = str(exc)
         last = seconds, observed, days
@@ -129,7 +147,7 @@ def summarize(rows: list[dict]) -> dict:
         combined: Counter = Counter()
         for counts in totals.values():
             combined.update(counts)
-        speed = combined["speed_s"] / combined["speed_dt"] if combined["speed_dt"] else None
+        speed = average_speed(combined) if speed_complete else None
         diary = {
             "days": [{"day": day, **{key: round(value, 2) for key, value in counts.items()}}
                      for day, counts in sorted(totals.items())],
