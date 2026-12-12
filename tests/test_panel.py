@@ -2464,11 +2464,25 @@ def test_panel_server_request_uses_current_daemon_after_reload(
     assert rig.daemon.asked == []
     if replacement == "ready":
         assert result["ok"] and successor.asked == [server_action]
-    else:
-        reason = "ещё не готов" if replacement == "absent" else "после возврата VPN"
-        assert not result["ok"] and reason in result["text"] and successor.asked == []
-        rig.panel.configure(load(rig.config_path)[0], successor)
-        assert user.act(server_action, {})["ok"] and successor.asked == [server_action]
+        return
+
+    reason = "ещё не готов" if replacement == "absent" else "после возврата VPN"
+    assert not result["ok"] and reason in result["text"] and successor.asked == []
+
+    restored = load(rig.config_path)[0]
+    if replacement == "standalone" and server_action == "speed":
+        # Панель может видеть новый конфиг раньше, чем демон вернётся в режим VPN.
+        rig.panel.configure(restored, successor)
+        pending = user.act("speed", {})
+        assert not pending["ok"] and "после возврата VPN" in pending["text"]
+        assert successor.asked == []
+
+    # Как при перечитывании в _cmd_run, панель получает настройки вместе с новым демоном.
+    reloaded = FakeDaemon()
+    reloaded.cfg = restored
+    rig.panel.configure(restored, reloaded)
+    assert user.act(server_action, {})["ok"] and reloaded.asked == [server_action]
+    assert not rig.daemon.asked and not successor.asked
 
 
 def test_panel_server_request_failure_is_retryable(rig, user, monkeypatch, server_action):
