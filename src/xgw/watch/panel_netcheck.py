@@ -71,7 +71,11 @@ class PanelNetcheck:
                 return actions.Outcome(0, "Проверка сети уже идёт…")
             job = threading.Thread(target=self._run, args=(cfg, capture_factory),
                                    name="xgw-netcheck", daemon=True)
-            job.start()
+            try:
+                job.start()
+            except (OSError, RuntimeError) as exc:
+                self.log.error("проверка сети не запущена: %s", exc)
+                return actions.Outcome(1, "Не удалось запустить проверку сети — повторите")
             self._thread = job
             self._save_failed = False
         return actions.Outcome(0, "Проверяю сеть — это займёт до 15 секунд…")

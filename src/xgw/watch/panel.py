@@ -1890,6 +1890,8 @@ class Panel:
                             with contextlib.suppress(config.ConfigError):
                                 self.cfg, _warnings = config.load(self.config_path)
                         return result
+                    if name == "netcheck" and check_access is not None:
+                        check_access()
                     if name in ("refresh", "scan", "speed", "speed/one"):
                         outcome = self._request_server_action(name, body, check_access)
                     else:
@@ -2527,7 +2529,7 @@ class Panel:
         if not isinstance(payload, dict):
             raise Refused(HTTPStatus.BAD_REQUEST, "Ожидается объект JSON")
         name = path[len("/api/"):]
-        if name in ("refresh", "scan", "speed", "speed/one"):
+        if name in ("refresh", "scan", "speed", "speed/one", "netcheck"):
             # Команда может ждать другой операции под _lock, а сессия за это время измениться.
             result = self.act(
                 name, payload, check_access=lambda: self._recheck_access(handler, host),

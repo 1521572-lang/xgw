@@ -2,22 +2,24 @@
 подменённой сети; STUN, SOCKS5 UDP и DNS — на настоящих сокетах loopback; кнопка панели и
 `xgw diag --netcheck`. Наружу тесты не ходят — настоящую сеть проверяет ТЗ на машине."""
 
+import http.client
 import json
 import socket
 import sqlite3
 import struct
 import threading
 import time
-from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
 
 import pytest
 from test_ops import root  # noqa: F401  (фикстура)
-from test_panel import Rig
+from test_panel import TOKEN, Rig
 
 from xgw import cli, netcheck
 from xgw.config import Config
 from xgw.diag import FAIL, OK, WARN, Check
-from xgw.paths import Paths
+from xgw.paths import Paths, atomic_write_text
 from xgw.store import Store
 
 
@@ -297,6 +299,105 @@ def rig(tmp_path, monkeypatch):
     instance = Rig(tmp_path, monkeypatch)
     yield instance
     instance.panel.stop()
+
+
+@pytest.mark.parametrize("change", ["token", "serve"])
+def test_panel_netcheck_rechecks_access_before_start(rig, monkeypatch, change):
+    panel = rig.panel
+    client = rig.client
+    client.login()
+    atomic_write_text(rig.paths.panel_token_file, TOKEN + "\n", mode=0o600)
+    panel._token = None
+    panel.cfg.managed.tailscale_serve = "gateway.example"
+    host = panel._tailnet_host() if change == "serve" else None
+    headers = {"X-XGW-Panel": "1"}
+    if host:
+        headers["Origin"] = f"https://{host}"
+    entered, release = threading.Event(), threading.Event()
+    calls = []
+    original_lock = panel._lock
+    previous = panel._netcheck.snapshot(10)
+
+    @contextmanager
+    def waiting_lock():
+        entered.set()
+        if not release.wait(5):
+            raise AssertionError("netcheck was not released")
+        with original_lock:
+            yield
+
+    def run(_check):
+        calls.append("netcheck")
+        return [Check("DNS", OK, "синтетический результат")]
+
+    monkeypatch.setattr(netcheck.Netcheck, "run", run)
+    with monkeypatch.context() as context, ThreadPoolExecutor(max_workers=1) as pool:
+        context.setattr(panel, "_lock", waiting_lock())
+        request = pool.submit(client.request, "POST", "/api/netcheck", body={},
+                              headers=headers, host=host)
+        try:
+            assert entered.wait(5)
+            if change == "token":
+                atomic_write_text(rig.paths.panel_token_file, "test-replacement\n", mode=0o600)
+            else:
+                panel.cfg.managed.tailscale_serve = ""
+        finally:
+            release.set()
+        response, _payload = request.result()
+    assert response.status == (401 if change == "token" else 403)
+    assert response.getheader("Cache-Control") == "no-store"
+    assert panel._netcheck._thread is None and not calls
+    assert panel._netcheck.snapshot(10) == previous
+
+    if change == "token":
+        client.login()
+    assert client.act("netcheck", {})["ok"]
+    panel._netcheck._thread.join(5)
+    assert calls == ["netcheck"]
+    assert client.state()["netcheck"]["checks"][0]["text"] == "синтетический результат"
+
+
+@pytest.mark.parametrize("error", [RuntimeError, OSError])
+def test_panel_netcheck_start_failure_keeps_saved_result_and_allows_retry(rig, monkeypatch, error):
+    old = netcheck.dumps([Check("DNS", OK, "прежний результат")], 100.0, 1.0)
+    with closing(Store(rig.paths.db_file)) as writer:
+        writer.set_meta_with_event(netcheck.META, old, "netcheck", "прежнее событие")
+    rig.client.login()
+    previous = rig.client.state()["netcheck"]
+    calls = []
+    start_thread = threading.Thread.start
+
+    def start(thread):
+        if thread.name == "xgw-netcheck":
+            raise error("test-start-marker")
+        return start_thread(thread)
+
+    def run(_check):
+        calls.append("netcheck")
+        return [Check("DNS", OK, "новый результат")]
+
+    monkeypatch.setattr(netcheck.Netcheck, "run", run)
+    with monkeypatch.context() as context:
+        context.setattr(threading.Thread, "start", start)
+        try:
+            result = rig.client.act("netcheck", {})
+        except http.client.RemoteDisconnected:
+            result = None
+        assert result == {
+            "ok": False, "text": "Не удалось запустить проверку сети — повторите", "notes": [],
+        }
+        assert rig.panel._netcheck._thread is None and not calls
+        state = rig.client.state()
+        assert state["netcheck"] == previous
+        assert [row["detail"] for row in state["events"] if row["kind"] == "netcheck"] == [
+            "прежнее событие",
+        ]
+    assert rig.client.act("netcheck", {})["ok"]
+    rig.panel._netcheck._thread.join(5)
+    assert calls == ["netcheck"]
+    state = rig.client.state()
+    assert state["netcheck"]["checks"][0]["text"] == "новый результат"
+    assert len([row for row in state["events"] if row["kind"] == "netcheck"]) == 2
 
 
 def test_panel_button_runs_the_check_in_the_background(rig, monkeypatch):

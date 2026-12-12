@@ -328,7 +328,8 @@ def test_actions_are_the_panel_buttons_without_gateway_access(api):
     assert status == 200 and result["ok"] and api.daemon.asked == ["scan"]
     # Доступ к самому шлюзу и привязка телефонов — только из панели.
     for name in ("tailscale/login", "tailscale/ssh", "tailscale/serve", "tailscale/funnel",
-                 "tailscale/fix", "phones/pair", "phones/revoke", "phones/rename", "nothing"):
+                 "tailscale/fix", "phones/pair", "phones/revoke", "phones/rename", "netcheck",
+                 "nothing"):
         status, result = phone.signed("POST", "/api/act", {"name": name, "on": False})
         assert status == 403, name
     status, result = phone.signed("POST", "/api/act", {"name": "power", "on": False})
