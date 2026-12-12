@@ -6,13 +6,13 @@ from collections.abc import Iterable
 
 from .. import theme
 from ..core.state import ConnectionState
-from ..qt import Qt, QtCore, QtGui, QtSvg, QtWidgets
+from ..qt import Qt, QtCore, QtGui, QtSvg, QtWidgets, Signal
 from ..theme import svg_loader, tokens
 from ..theme.tokens import Metrics
 
 DEFAULT_FOCUS = (627.0, 132.0)  # Северное море, в кадре Великобритания и континентальная Европа
-MAP_SCALE = 5.25  # логические пиксели на единицу SVG; метки используют тот же масштаб
-ANCHOR_Y = 0.44  # где по высоте окна стоит выбранная страна
+MAP_SCALE = 4.4  # логические пиксели на единицу SVG; метки используют тот же масштаб
+ANCHOR_Y = 0.505  # где по высоте окна стоит выбранная страна
 
 
 def load_points() -> dict[str, tuple[float, float]]:
@@ -21,6 +21,8 @@ def load_points() -> dict[str, tuple[float, float]]:
 
 
 class MapCanvasView(QtWidgets.QWidget):
+    country_clicked = Signal(str)
+
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("MapCanvas")
@@ -29,6 +31,8 @@ class MapCanvasView(QtWidgets.QWidget):
         self.state = ConnectionState.DISCONNECTED
         self.focus_code = ""
         self.markers: list[str] = []
+        self._pressed_code = ""
+        self._country_name = str
         self._focus = QtCore.QPointF(*DEFAULT_FOCUS)
         self._free = QtCore.QRectF()
         self._glow = theme.qcolor(tokens.STATE_GLOW[self.state.value])
@@ -155,6 +159,49 @@ class MapCanvasView(QtWidgets.QWidget):
                               (point[1] - visible.top()) * MAP_SCALE)
 
     # --- отрисовка -------------------------------------------------------------------
+    def enable_selection(self, country_name):
+        self._country_name = country_name
+        self.setMouseTracking(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
+
+    def marker_at(self, point):
+        nearest, distance = "", 13.0
+        for code in self.markers:
+            spot = self.map_to_widget(code)
+            if spot is not None:
+                delta = QtCore.QLineF(point, spot).length()
+                if delta < distance:
+                    nearest, distance = code, delta
+        return nearest
+
+    def mouseMoveEvent(self, event):
+        code = self.marker_at(event.position())
+        if code:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            QtWidgets.QToolTip.showText(event.globalPosition().toPoint(),
+                                        "Серверы · " + self._country_name(code), self)
+        else:
+            self.unsetCursor()
+            QtWidgets.QToolTip.hideText()
+            super().mouseMoveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._pressed_code = self.marker_at(event.position())
+            if self._pressed_code:
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        pressed, self._pressed_code = self._pressed_code, ""
+        if (event.button() == Qt.MouseButton.LeftButton and pressed
+                and self.marker_at(event.position()) == pressed):
+            QtWidgets.QToolTip.hideText()
+            self.country_clicked.emit(pressed)
+        else:
+            super().mouseReleaseEvent(event)
+
     def _map_pixmap(self) -> QtGui.QPixmap:
         colors = theme.palette()
         ratio = self.devicePixelRatioF()
@@ -185,7 +232,9 @@ class MapCanvasView(QtWidgets.QWidget):
             spot = self.map_to_widget(code)
             if spot is None or code == self.focus_code:
                 continue
-            painter.setBrush(theme.qcolor(colors.text_hint))
+            painter.setBrush(theme.qcolor(colors.text.alpha(0.09)))
+            painter.drawEllipse(spot, 7.0, 7.0)
+            painter.setBrush(theme.qcolor(colors.text.alpha(0.7)))
             painter.drawEllipse(spot, 2.5, 2.5)
         spot = self.map_to_widget(self.focus_code) if self.focus_code else None
         if spot is None:
@@ -194,20 +243,19 @@ class MapCanvasView(QtWidgets.QWidget):
                ConnectionState.CONNECTED: colors.vpn_green,
                ConnectionState.ERROR: colors.warning}[self.state]
         if self.state in (ConnectionState.CONNECTING, ConnectionState.CONNECTED):
-            ring = QtGui.QColor(theme.qcolor(ink))
-            ring.setAlphaF((1.0 - self._phase) * 0.8)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QtGui.QPen(ring, 2.0))
-            radius = 6.0 + 18.0 * self._phase
+            radius = 44.0 + 4.0 * abs(2.0 * self._phase - 1.0)
+            ring = QtGui.QRadialGradient(spot, radius)
+            for position, alpha in ((0, 0.2), (0.46, 0.13), (0.78, 0.28),
+                                    (0.97, 0.51), (1, 0.05)):
+                ring.setColorAt(position, theme.qcolor(ink.alpha(alpha)))
+            painter.setBrush(QtGui.QBrush(ring))
             painter.drawEllipse(spot, radius, radius)
-            painter.setPen(Qt.PenStyle.NoPen)
-        else:
-            painter.setBrush(theme.qcolor(ink.alpha(0.22)))
-            painter.drawEllipse(spot, 12.0, 12.0)
+        painter.setBrush(theme.qcolor(ink.alpha(0.26)))
+        painter.drawEllipse(spot, 15.0, 15.0)
+        painter.setBrush(QtGui.QColor("#FFFFFF"))
+        painter.drawEllipse(spot, 11.0, 11.0)
         painter.setBrush(theme.qcolor(ink))
-        painter.drawEllipse(spot, 5.0, 5.0)
-        painter.setBrush(theme.qcolor(colors.bg_norm))
-        painter.drawEllipse(spot, 2.0, 2.0)
+        painter.drawEllipse(spot, 6.0, 6.0)
 
     def paintEvent(self, _event: QtGui.QPaintEvent) -> None:
         colors = theme.palette()

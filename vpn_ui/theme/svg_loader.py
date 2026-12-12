@@ -108,5 +108,5 @@ def illustration(name: str, theme: str, px: int, ratio: float | None = None) -> 
 def world_map_svg(land: Color, outline: Color) -> bytes:
     """Карта мира, перекрашенная под тему (в исходнике у всех стран одна заливка)."""
     text = _text(ASSETS / "world-map.svg")
-    paint = f'fill="{land.hex}" stroke="{outline.hex}" stroke-width="0.35"'
+    paint = f'fill="{land.hex}" stroke="{outline.hex}" stroke-width="0.22"'
     return text.replace('fill="#494D55"', paint).encode("utf-8")

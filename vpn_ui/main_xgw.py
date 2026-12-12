@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Новое окно XGW с настоящим API панели")
-    parser.add_argument("--theme", choices=("light", "dark"))
+    parser.add_argument("--theme", choices=("light", "dark", "system"))
     parser.add_argument("--native-titlebar", action="store_true")
     args = parser.parse_args(argv)
     if hasattr(os, "geteuid") and os.geteuid() == 0:
@@ -46,7 +46,7 @@ def main(argv=None):
     bridge = XgwBridge(api)
     preferences = QtCore.QSettings("XGW", "Desktop")
     saved = preferences.value("appearance/theme")
-    initial = args.theme or (saved if saved in ("light", "dark") else "dark")
+    initial = args.theme or (saved if saved in ("light", "dark", "system") else "dark")
     window = XgwWindow(bridge, flow, session_path, use_custom_titlebar=not args.native_titlebar,
                        theme_name=initial)
     bridge.settings_changed.connect(lambda settings: preferences.setValue(

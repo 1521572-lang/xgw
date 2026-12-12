@@ -1,0 +1,134 @@
+"""Country groups and recent connections in the existing XGW catalog."""
+from __future__ import annotations
+
+from xgw.gui import model
+
+from .. import theme
+from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
+from ..theme import svg_loader
+
+IDENTITY = Qt.ItemDataRole.UserRole
+
+
+def short_name(name: str, country: str) -> str:
+    """Only trim a redundant prefix when the endpoint confirms the country."""
+    if country:
+        for separator in (" · ", " — ", " - "):
+            prefix, _, rest = name.partition(separator)
+            if rest.strip() and prefix.casefold() == country.casefold():
+                return rest.strip()
+    return name
+
+
+class Locations(QtWidgets.QTreeWidget):
+    enter_pressed = Signal()
+
+    def __init__(self, country_name, parent=None):
+        super().__init__(parent)
+        self.country_name = country_name
+        self.setObjectName("Locations")
+        self.setColumnCount(2)
+        self.setHeaderHidden(True)
+        self.setRootIsDecorated(False)
+        self.setExpandsOnDoubleClick(False)
+        self.setIndentation(17)
+        self.setIconSize(QtCore.QSize(27, 18))
+        self.setMouseTracking(True)
+        self.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.header().setStretchLastSection(False)
+        self.header().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self.header().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Fixed)
+        self.setColumnWidth(1, 58)
+        self.itemExpanded.connect(self._chevron)
+        self.itemCollapsed.connect(self._chevron)
+        self.groups = {}
+        self.rows = {}
+        self._layout_key = None
+        self._active = ""
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.enter_pressed.emit()
+        else:
+            super().keyPressEvent(event)
+
+    def _chevron(self, row):
+        name = "ChevronUpFilled" if row.isExpanded() else "ChevronDownFilled"
+        row.setIcon(1, QtGui.QIcon(svg_loader.icon_pixmap(name, theme.palette().text_weak, 16)))
+
+    def reveal(self, code):
+        country = self.groups.get(code)
+        if country is not None:
+            country.setExpanded(True)
+            self.setCurrentItem(country)
+            self.scrollToItem(country)
+            self.setFocus()
+
+    def populate(self, entries, *, grouped, active_id, searching, source):
+        layout_key = (source, grouped, searching, tuple((e.country, e.id) for e in entries))
+        changed = layout_key != self._layout_key
+        current = self.currentItem()
+        selected = current.data(0, IDENTITY) if current else None
+        expanded = {code for code, row in self.groups.items() if row.isExpanded()}
+        scroll = self.verticalScrollBar()
+        offset = scroll.value()
+        palette = theme.palette()
+        with QtCore.QSignalBlocker(self):
+            for group in self.groups.values():
+                group.setForeground(0, QtGui.QBrush(theme.qcolor(palette.text)))
+            if changed:
+                if self._layout_key is None or self._layout_key[:2] != layout_key[:2]:
+                    expanded.clear()
+                    offset = 0
+                    selected = None
+                self.clear()
+                self.rows.clear()
+                self.groups.clear()
+                self._layout_key = layout_key
+            for entry in entries:
+                country = self.country_name(entry.country)
+                group = None
+                if grouped:
+                    group = self.groups.get(entry.country)
+                    if group is None:
+                        group = self.groups[entry.country] = QtWidgets.QTreeWidgetItem(self)
+                        group.setText(0, country)
+                        group.setSizeHint(0, QtCore.QSize(0, 42))
+                row = self.rows.get(entry.id)
+                if row is None:
+                    row = self.rows[entry.id] = QtWidgets.QTreeWidgetItem(
+                        group if grouped else self)
+                    row.setData(0, IDENTITY, entry.id)
+                    row.setSizeHint(0, QtCore.QSize(0, 36 if grouped else 43))
+                    row.setTextAlignment(1, Qt.AlignmentFlag.AlignRight |
+                                         Qt.AlignmentFlag.AlignVCenter)
+                name = short_name(entry.name, country if entry.country else "")
+                row.setText(0, name if grouped else entry.name)
+                row.setText(1, model.ms_text(entry.delay) if entry.delay is not None else "")
+                row.setToolTip(0, entry.name + "\n" + entry.detail)
+                row.setData(0, Qt.ItemDataRole.AccessibleTextRole, f"{entry.name}, {country}")
+                active = entry.id == active_id
+                ink = palette.link if entry.chosen else palette.text
+                if active:
+                    ink = palette.vpn_green
+                row.setForeground(0, QtGui.QBrush(theme.qcolor(ink)))
+                row.setForeground(1, QtGui.QBrush(theme.qcolor(palette.text_weak)))
+                if not grouped:
+                    row.setIcon(0, QtGui.QIcon(svg_loader.flag_pixmap(entry.country, 27, 18)))
+                elif active:
+                    group.setForeground(0, QtGui.QBrush(theme.qcolor(palette.vpn_green)))
+                    if changed:
+                        expanded.add(entry.country)
+            if grouped and self._active != active_id and active_id in self.rows:
+                self.rows[active_id].parent().setExpanded(True)
+            self._active = active_id
+            for code, group in self.groups.items():
+                group.setIcon(0, QtGui.QIcon(svg_loader.flag_pixmap(code, 27, 18)))
+                group.setToolTip(0, f"{group.text(0)} · серверов {group.childCount()}")
+                if changed:
+                    group.setExpanded(searching or code in expanded)
+                self._chevron(group)
+            if changed:
+                self.setCurrentItem(self.rows.get(selected))
+                self.doItemsLayout()
+                scroll.setValue(offset)

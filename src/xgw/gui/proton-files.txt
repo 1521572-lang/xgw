@@ -423,6 +423,7 @@ views/sidebar_view.py
 xgw/__init__.py
 xgw/backend.py
 xgw/catalog.py
+xgw/locations.py
 xgw/overview.py
 xgw/panels.py
 xgw/sidebar.py

@@ -1,25 +1,29 @@
 """Карточки с действительным состоянием шлюза в стиле Proton VPN для Windows."""
 from xgw.gui import client as api
-from xgw.gui import model
+from xgw.gui import listing, model
 
 from .. import theme
 from ..components.custom_titlebar import IconLabel
 from ..components.status_badge import ProgressRing
+from ..core.state import format_speed
 from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme import svg_loader
 from ..theme.tokens import Metrics
-from ..views.connection_card_view import ConnectionCardView
+from ..views.connection_card_view import ConnectionCardView, SpeedPanel
+from .locations import short_name
 from .overview import guard_status, overview, zapret_status
 from .sidebar import country_name
 
 SECTIONS = (("zapret2", "zapret2"), ("devices", "Устройства"), ("traffic", "Трафик"),
             ("diagnostics", "Диагностика"), ("extra", "Ещё"))
 SETTINGS_LINKS = (
-    ("Подписки и отдельные ссылки", "Источники и ссылки серверов", "Earth", "subscriptions"),
-    ("Серверы, ядра и приоритеты", "Узлы, рейтинги и бесплатный пул", "Servers", "servers"),
-    ("Маршруты устройств и исключения", "Политики для LAN-клиентов", "Globe", "devices"),
-    ("zapret2: режим и стратегия", "Standalone, Selective и стратегии", "Bolt", "zapret2"),
-    ("Tailscale, телефоны и обновления", "Дополнительные сервисы шлюза", "Sliders", "extra"),
+    ("Подписки", "Источники и ссылки", "Earth", "subscriptions"),
+    ("Серверы", "Ядра и приоритеты", "Servers", "servers"),
+    ("Устройства", "Правила для сети", "Globe", "devices"),
+    ("zapret2", "Режим и стратегия", "Bolt", "zapret2"),
+    ("Трафик", "Расход по выходам", "ArrowsSwitch", "traffic"),
+    ("Диагностика", "Сеть и журнал", "Sliders", "diagnostics"),
+    ("Ещё", "Tailscale, телефоны и обновления", "ThreeDotsVertical", "extra"),
 )
 
 
@@ -33,6 +37,8 @@ class Card(ConnectionCardView):
         self.error_text.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding,
                                       QtWidgets.QSizePolicy.Policy.Preferred)
         self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.subtitle.setMinimumHeight(28)
+        self.pill.setTextFormat(Qt.TextFormat.PlainText)
         bridge.gateway_changed.connect(self.refresh)
 
     def _fit_heading(self):
@@ -40,6 +46,8 @@ class Card(ConnectionCardView):
         self.title.setText(self.title.fontMetrics().elidedText(
             self.title.toolTip(), Qt.TextElideMode.ElideRight, space))
         strip = (self.flags.width() + 8 if not self.flags.isHidden() else 0)
+        if not self.pill.isHidden():
+            strip += self.pill.sizeHint().width() + 8
         if not self.more.isHidden():
             strip += self.more.sizeHint().width() + 8
         self.subtitle.setText(self.subtitle.fontMetrics().elidedText(
@@ -78,9 +86,9 @@ class Card(ConnectionCardView):
             title, subtitle = view.status, view.source
         elif not bridge.busy:
             if mode == "on" and view.tone == "ok":
-                title = view.server
-                subtitle = " · ".join(filter(None, (country_name(country) if country else "",
-                                                    view.source)))
+                title = country_name(country) if country else view.server
+                server = short_name(view.server, title) if country and view.server != title else ""
+                subtitle = " · ".join(filter(None, (server, view.source)))
             elif mode == "off" and not state.get("pin") and not model.pool_house(state):
                 title, subtitle = "Автовыбор сервера", "Выбор сервера после подключения"
                 codes = sorted({entry.country for entry in bridge.entries if entry.country
@@ -94,15 +102,15 @@ class Card(ConnectionCardView):
         self.title.setAccessibleName(title)
         self.subtitle.setToolTip(subtitle)
         self.subtitle.setAccessibleName(subtitle)
-        self._fit_heading()
-        if not bridge.stale and standalone == "active":
+        if not bridge.stale and standalone == "standalone":
             self.pill.setText("zapret2")
             self.pill.show()
         elif not bridge.stale and mode == "on" and view.tone == "ok" and view.core not in ("", "—"):
-            self.pill.setText(view.core)
+            self.pill.setText(view.protocol.upper() or view.core)
             self.pill.show()
         else:
             self.pill.hide()
+        self._fit_heading()
         self.info.hide()
         self.cancel_button.hide()
         self.disconnect_button.hide()
@@ -192,27 +200,91 @@ class Details(QtWidgets.QFrame):
         self.rtt = Metric("Задержка RTT", "Время соединения в последней пробе XGW.")
         self.core = Metric("Ядро сервера", "Ядро, обслуживающее текущий VPN-сервер.")
         self.policy = Metric("При отказе", "Политика доступа, переданная шлюзом.")
-        self.cells = (self.speed, self.rtt, self.core, self.policy)
+        self.cells = (self.core, self.rtt, self.speed, self.policy)
+        self.wan = SpeedPanel(self)
+        self.wan.unit.setText("Скорость WAN")
+        self.wan.hide()
+        self.quota = QtWidgets.QFrame(self)
+        self.quota.setObjectName("SettingsCard")
+        quota_box = QtWidgets.QVBoxLayout(self.quota)
+        quota_box.setContentsMargins(14, 8, 14, 8)
+        self.quota_title = plain_label("GatewayValue")
+        self.quota_title.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,
+                                       QtWidgets.QSizePolicy.Policy.Preferred)
+        self.quota_value = plain_label("GatewayCaption")
+        self.quota_bar = QtWidgets.QProgressBar()
+        self.quota_bar.setObjectName("QuotaBar")
+        self.quota_bar.setRange(0, 1000)
+        self.quota_bar.setTextVisible(False)
+        self.quota_bar.setFixedHeight(5)
+        for widget in (self.quota_title, self.quota_value, self.quota_bar):
+            quota_box.addWidget(widget)
+        self.quota.hide()
+        bridge.wan_changed.connect(self.show_wan)
         self._wide = None
         self.set_wide(True)
         box.addLayout(self.grid)
         bridge.gateway_changed.connect(self.refresh)
         self.refresh()
 
-    def set_wide(self, wide):
-        if self._wide == wide:
+    def show_wan(self, reading):
+        if reading is None:
+            self.wan.graph.clear()
+            self.wan.hide()
+            b = self.bridge
+            self._show_quota(overview(b.state, b.stale, b.busy).subscription)
             return
-        self._wide = wide
+        sample, (down, up) = reading
+        self.wan.setToolTip(f"{sample.device} · за последнюю минуту, включая прямой трафик")
+        self.wan.down.setText(format_speed(down))
+        self.wan.up.setText(format_speed(up))
+        self.wan.graph.push(down, up, at=sample.timestamp / 1e9)
+        self.quota.hide()
+        self.wan.show()
+        self.set_wide(self.window().width() >= Metrics.DETAILS_BREAK)
+
+    def set_wide(self, wide):
+        extra = not self.wan.isHidden() or not self.quota.isHidden()
+        beside = wide and self.width() >= 640
+        layout = (wide, extra, beside)
+        if self._wide == layout:
+            return
+        self._wide = layout
         self.speed.caption.setText("Последний замер" if wide else "Замер скорости")
         self.rtt.caption.setText("Задержка RTT" if wide else "RTT")
         self.core.caption.setText("Ядро сервера" if wide else "Ядро")
-        for cell in self.cells:
+        for cell in (*self.cells, self.wan, self.quota):
             self.grid.removeWidget(cell)
+        columns = 4 if wide and not extra else 2
         for col in range(4):
-            self.grid.setColumnStretch(col, 1 if col < (4 if wide else 2) else 0)
+            self.grid.setColumnStretch(col, 1 if col < columns else 0)
         for index, cell in enumerate(self.cells):
-            self.grid.addWidget(cell, 0 if wide else index // 2, index if wide else index % 2)
+            self.grid.addWidget(cell, index // columns, index % columns)
+        if extra:
+            if beside:
+                self.grid.setColumnStretch(2, 2)
+            for cell in (self.wan, self.quota):
+                if beside:
+                    self.grid.addWidget(cell, 0, 2, 2, 1)
+                else:
+                    self.grid.addWidget(cell, 2, 0, 1, 2)
         self.updateGeometry()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.set_wide(self.window().width() >= Metrics.DETAILS_BREAK)
+
+    def _show_quota(self, source):
+        available = source and self.wan.isHidden() and source != "manual"
+        sub = next((item for item in listing.subscriptions(self.bridge.state)
+                    if item.name == source and item.share is not None), None) if available else None
+        if sub:
+            self.quota_title.setText("Подписка")
+            self.quota_title.setToolTip(sub.name)
+            self.quota_value.setText(sub.quota)
+            self.quota_bar.setValue(round(1000 * sub.share))
+        self.quota.setVisible(sub is not None)
+        self.set_wide(self.window().width() >= Metrics.DETAILS_BREAK)
 
     def refresh(self):
         b = self.bridge
@@ -248,6 +320,7 @@ class Details(QtWidgets.QFrame):
         guard = guard_status(b.state, b.stale)
         self.policy.set_value(guard.text)
         self.policy.setToolTip(guard.detail)
+        self._show_quota(view.subscription)
 
 
 class WidgetBar(QtWidgets.QFrame):
@@ -262,7 +335,7 @@ class WidgetBar(QtWidgets.QFrame):
         box.setSpacing(2)
         self.buttons = []
         self._by_key = {}
-        icons = ("Bolt", "Servers", "ArrowsSwitch", "Sliders", "ThreeDotsVertical")
+        icons = ("Bolt", "Globe", "ArrowsSwitch", "Sliders", "ThreeDotsVertical")
         for (key, title), icon in zip(SECTIONS, icons, strict=True):
             button = QtWidgets.QToolButton()
             button.setText(title)
@@ -323,19 +396,12 @@ class WidgetBar(QtWidgets.QFrame):
     def retint(self):
         state = getattr(self.bridge, "state", None) or {}
         stale = getattr(self.bridge, "stale", True)
-        capture = state.get("capture") or {}
-        capture_on = not stale and capture.get("mode") == "on" and not capture.get("blocked")
-        kill_on = capture_on and capture.get("fail_mode") == "closed"
         devices = state.get("devices") or []
         split_on = not stale and any(
             isinstance(item, dict) and (item.get("bypass") or item.get("server"))
             for item in devices)
         art = {
-            "Bolt": "netshield-on-level-1" if self.zapret_note.property("tone") == "ok"
-            else "netshield-off",
-            "Servers": "split-tunneling-standard" if split_on else "split-tunneling-off",
-            "ArrowsSwitch": "port-forwarding-on" if capture_on else "port-forwarding-off",
-            "Sliders": "kill-switch-on-standard" if kill_on else "kill-switch-off",
+            "Globe": "split-tunneling-standard" if split_on else "split-tunneling-off",
             "CogWheel": "settings",
         }
         for button in self.buttons:
@@ -345,7 +411,9 @@ class WidgetBar(QtWidgets.QFrame):
                 pixmap = svg_loader.illustration(art[name], theme.palette().name, 28)
                 button.setIcon(QtGui.QIcon(pixmap))
             else:
-                button.setIcon(svg_loader.load_svg_icon(name, theme.palette().text_weak.hex, size))
+                enabled = name == "Bolt" and self.zapret_note.property("tone") == "ok"
+                ink = theme.palette().success if enabled else theme.palette().text_weak
+                button.setIcon(QtGui.QIcon(svg_loader.icon_pixmap(name, ink, 26)))
             button.setIconSize(size)
 
     def set_bar_width(self, width):
@@ -356,7 +424,7 @@ class WidgetBar(QtWidgets.QFrame):
             button.setToolButtonStyle(style)
             if button is not self.buttons[0]:
                 button.setAccessibleName(button.text())
-            button.setFixedHeight(40 if width <= Metrics.WIDGETS_COMPACT else 59)
+            button.setFixedHeight(40 if width <= Metrics.WIDGETS_COMPACT else 61)
             button.setFixedWidth(self.width() - 14)
 
 
@@ -366,6 +434,7 @@ class Settings(QtWidgets.QFrame):
     def __init__(self, bridge, parent=None):
         super().__init__(parent)
         self.setObjectName("SettingsDrawer")
+        self.bridge = bridge
         box = QtWidgets.QVBoxLayout(self)
         box.setContentsMargins(20, 16, 20, 16)
         box.setSpacing(10)
@@ -386,48 +455,68 @@ class Settings(QtWidgets.QFrame):
         head.addWidget(self.close_button)
         box.addLayout(head)
 
-        about = plain_label("GatewayCaption")
-        about.setText("Подключения, устройства и оформление")
-        box.addWidget(about)
-        box.addSpacing(4)
-
+        scroll = QtWidgets.QScrollArea()
+        scroll.setObjectName("DrawerScroll")
+        scroll.setWidgetResizable(True)
+        body = QtWidgets.QWidget()
+        body.setObjectName("DrawerBody")
+        scroll.setWidget(body)
+        box.addWidget(scroll, 1)
+        contents = QtWidgets.QVBoxLayout(body)
+        contents.setContentsMargins(4, 12, 4, 12)
+        contents.setSpacing(10)
+        group_label = plain_label("SectionTitle")
+        group_label.setText("Подключение и сеть")
+        contents.addWidget(group_label)
+        self.grid = QtWidgets.QGridLayout()
+        self.grid.setSpacing(8)
+        contents.addLayout(self.grid)
+        self._columns = 0
         self._links = []
         for title, subtitle, icon, section in SETTINGS_LINKS:
-            button = QtWidgets.QPushButton(self)
+            button = QtWidgets.QPushButton(body)
             button.setObjectName("SettingsLink")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setMinimumHeight(54)
             button.setAccessibleName(title)
-            button.setProperty("icon_name", icon)
-            row = QtWidgets.QHBoxLayout(button)
-            row.setContentsMargins(12, 8, 12, 8)
-            row.setSpacing(12)
-            icon_lbl = IconLabel(icon, 18, "text_weak", button)
-            text_col = QtWidgets.QVBoxLayout()
-            text_col.setContentsMargins(0, 0, 0, 0)
-            text_col.setSpacing(1)
+            button.setAccessibleDescription(subtitle)
+            button.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding,
+                                 QtWidgets.QSizePolicy.Policy.Minimum)
+            row = QtWidgets.QGridLayout(button)
+            row.setContentsMargins(14, 10, 14, 10)
+            row.setHorizontalSpacing(8)
+            row.setVerticalSpacing(3)
+            row.setColumnStretch(0, 1)
+            icon_lbl = IconLabel(icon, 24, "link" if len(self._links) < 3 else "text_weak", button)
             title_lbl = plain_label("SettingsTitle")
             title_lbl.setText(title)
             sub_lbl = plain_label("SettingsAbout")
             sub_lbl.setText(subtitle)
-            for lbl in (icon_lbl, title_lbl, sub_lbl):
-                lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-            text_col.addWidget(title_lbl)
-            text_col.addWidget(sub_lbl)
             chevron = IconLabel("ChevronRight", 16, "text_hint", button)
-            chevron.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-            row.addWidget(icon_lbl)
-            row.addLayout(text_col, 1)
-            row.addWidget(chevron)
+            for lbl in (icon_lbl, title_lbl, sub_lbl, chevron):
+                lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            if section == "extra":
+                button.setMinimumHeight(56)
+                row.setColumnStretch(0, 0)
+                row.setColumnStretch(2, 1)
+                row.addWidget(icon_lbl, 0, 0)
+                row.addWidget(title_lbl, 0, 1)
+                sub_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                row.addWidget(sub_lbl, 0, 2)
+                row.addWidget(chevron, 0, 3)
+            else:
+                button.setMinimumHeight(106)
+                row.addWidget(icon_lbl, 0, 0, Qt.AlignmentFlag.AlignLeft)
+                row.addWidget(chevron, 0, 1)
+                row.addWidget(title_lbl, 1, 0, 1, 2)
+                row.addWidget(sub_lbl, 2, 0, 1, 2)
             button.clicked.connect(lambda _checked=False, key=section:
                                    bridge.section_requested.emit(key))
-            box.addWidget(button)
             self._links.append(button)
-
-        box.addSpacing(8)
+        self._arrange()
+        contents.addSpacing(10)
         section_lbl = plain_label("SectionTitle")
-        section_lbl.setText("ОФОРМЛЕНИЕ")
-        box.addWidget(section_lbl)
+        section_lbl.setText("Оформление")
+        contents.addWidget(section_lbl)
 
         theme_card = QtWidgets.QFrame(self)
         theme_card.setObjectName("SettingsCard")
@@ -439,24 +528,37 @@ class Settings(QtWidgets.QFrame):
         self.theme = QtWidgets.QComboBox(theme_card)
         self.theme.setObjectName("SettingsCombo")
         self.theme.setAccessibleName("Тема оформления")
+        self.theme.addItem("Как в системе", "system")
         self.theme.addItem("Тёмная", "dark")
         self.theme.addItem("Светлая", "light")
         self.theme.activated.connect(lambda _index: bridge.request_settings(
             theme=self.theme.currentData()))
         theme_row.addWidget(theme_lbl, 1)
         theme_row.addWidget(self.theme)
-        box.addWidget(theme_card)
-
-        box.addStretch(1)
-        close = QtWidgets.QPushButton("Закрыть")
-        close.setCursor(Qt.CursorShape.PointingHandCursor)
-        close.clicked.connect(self.close_requested)
-        box.addWidget(close)
+        contents.addWidget(theme_card)
+        contents.addStretch(1)
 
         theme.manager().changed.connect(self.sync_theme)
         theme.manager().changed.connect(self._retint)
         self._retint()
         self.sync_theme()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._arrange()
+
+    def _arrange(self):
+        columns = 3 if self.width() >= 645 else 2 if self.width() >= 560 else 1
+        if columns == self._columns:
+            return
+        self._columns = columns
+        for button in self._links:
+            self.grid.removeWidget(button)
+        for i in range(3):
+            self.grid.setColumnStretch(i, int(i < columns))
+        for index, button in enumerate(self._links[:-1]):
+            self.grid.addWidget(button, index // columns, index % columns)
+        self.grid.addWidget(self._links[-1], 6 // columns, 0, 1, columns)
 
     def _retint(self):
         self.close_button.setIcon(svg_loader.load_svg_icon(
@@ -465,4 +567,4 @@ class Settings(QtWidgets.QFrame):
 
     def sync_theme(self):
         # CLI и меню могут переопределить настройку моста до показа шторки.
-        self.theme.setCurrentIndex(max(0, self.theme.findData(theme.palette().name)))
+        self.theme.setCurrentIndex(max(0, self.theme.findData(self.bridge.settings.theme)))

@@ -46,6 +46,8 @@ class GuiPinClient(ReadOnlyClient):
 
 def gui_pin(app, window, candidate):
     sidebar = window.sidebar
+    if hasattr(sidebar, "set_group"):
+        sidebar.set_group("subscriptions")
     role = Qt.ItemDataRole.UserRole
     source = "sub:" + candidate["source"]
     for index in range(sidebar.sources.count()):

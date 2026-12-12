@@ -29,16 +29,25 @@ class TrafficGraphWidget(QtWidgets.QWidget):
         super().__init__(parent)
         self.setFixedHeight(Metrics.CHART_HEIGHT)
         self.setMinimumWidth(120)
+        self._times: deque[float] = deque(maxlen=SAMPLES)
         self._down: deque[float] = deque(maxlen=SAMPLES)
         self._up: deque[float] = deque(maxlen=SAMPLES)
         theme.manager().changed.connect(self.update)
 
-    def push(self, down_bps: float, up_bps: float) -> None:
+    def push(self, down_bps: float, up_bps: float, *, at: float | None = None) -> None:
+        if at is None:
+            at = self._times[-1] + 1 if self._times else 0
+        while self._times and at - self._times[0] > 60:
+            self._times.popleft()
+            self._down.popleft()
+            self._up.popleft()
+        self._times.append(at)
         self._down.append(max(0.0, float(down_bps)))
         self._up.append(max(0.0, float(up_bps)))
         self.update()
 
     def clear(self) -> None:
+        self._times.clear()
         self._down.clear()
         self._up.clear()
         self.update()
@@ -49,11 +58,10 @@ class TrafficGraphWidget(QtWidgets.QWidget):
     # --- отрисовка -------------------------------------------------------------------
     def _curve(self, values: deque[float], area: QtCore.QRectF, top: float) -> QtGui.QPainterPath:
         """Кривая через середины отрезков: изломы сглаживаются квадратичными дугами."""
-        step = area.width() / (SAMPLES - 1)
-        start = area.right() - step * (len(values) - 1)
-        points = [QtCore.QPointF(start + index * step,
+        step = area.width() / 60
+        points = [QtCore.QPointF(area.right() - step * (self._times[-1] - at),
                                  area.bottom() - area.height() * min(1.0, value / top))
-                  for index, value in enumerate(values)]
+                  for at, value in zip(self._times, values, strict=True)]
         path = QtGui.QPainterPath(points[0])
         for before, after in itertools.pairwise(points):
             middle = QtCore.QPointF((before.x() + after.x()) / 2, (before.y() + after.y()) / 2)

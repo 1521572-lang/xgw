@@ -15,6 +15,7 @@ class Source:
     id: str
     name: str
     detail: str
+    error: bool = False
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,7 @@ def catalog(state: dict, pool: dict | None = None) -> tuple[list[Source], list[E
         sub = subs.get(group.source)
         detail = " · ".join(part for part in (
             group.count, sub.quota if sub else "", sub.error if sub else "") if part)
-        sources.append(Source(source, group.title, detail))
+        sources.append(Source(source, group.title, detail, bool(sub and sub.error)))
         for index, item in enumerate(group.items):
             row = raw.get(item.fingerprint) or tagged.get(item.tag, {})
             badges = " · ".join(text for _tone, text in item.tags)

@@ -57,6 +57,40 @@ def guard_status(state: dict, stale: bool) -> Status:
 
 
 @dataclass(frozen=True)
+class WanSample:
+    device: str
+    index: int
+    timestamp: int
+    rx: int
+    tx: int
+
+    @classmethod
+    def read(cls, state: dict):
+        sample = state.get("wan_sample")
+        if not isinstance(sample, dict):
+            return None
+        device = sample.get("device")
+        if not isinstance(device, str) or not device:
+            return None
+        values = [sample.get(key) for key in ("ifindex", "time_ns", "rx", "tx")]
+        if not all(type(value) is int and 0 <= value < 2**64 for value in values):
+            return None
+        if not values[0] or not values[1]:
+            return None
+        return cls(device, *values)
+
+    def rates(self, previous):
+        if previous is None or (self.device, self.index) != (previous.device, previous.index):
+            return None
+        seconds = (self.timestamp - previous.timestamp) / 1e9
+        if not 0 < seconds <= 3 * model.POLL_VISIBLE:
+            return None
+        if self.rx < previous.rx or self.tx < previous.tx:
+            return None
+        return (self.rx - previous.rx) * 8 / seconds, (self.tx - previous.tx) * 8 / seconds
+
+
+@dataclass(frozen=True)
 class Overview:
     status: str
     tone: str
@@ -65,6 +99,8 @@ class Overview:
     speed: str = "—"
     rtt: str = "—"
     core: str = "—"
+    protocol: str = ""
+    subscription: str = ""
 
 
 def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
@@ -112,4 +148,5 @@ def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
     return Overview(status, tone, model.split_flag(main.name)[1],
                     " · ".join(filter(None, (source, selection))),
                     model.mbps_text(main.speed_mbps), model.ms_text(main.rtt_ms),
-                    main.core or "—")
+                    main.core or "—", str(row.get("protocol") or ""),
+                    str(row.get("source") or ""))

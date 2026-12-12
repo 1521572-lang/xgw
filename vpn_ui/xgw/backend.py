@@ -10,6 +10,7 @@ from ..core.bridge import VpnUiBridge
 from ..core.state import ConnectionState, ServerNode
 from ..qt import QtCore, Signal
 from .catalog import POOL, catalog
+from .overview import WanSample
 
 
 class GuardedApiClient(api.ApiClient):
@@ -31,6 +32,7 @@ class GuardedApiClient(api.ApiClient):
 
 class XgwBridge(VpnUiBridge):
     gateway_changed = Signal()
+    wan_changed = Signal(object)
     section_requested = Signal(str)
 
     def __init__(self, client, parent=None):
@@ -42,6 +44,9 @@ class XgwBridge(VpnUiBridge):
         self.received = 0.0
         self.link = api.LINK_OFFLINE
         self.sources, self.entries = [], []
+        self.recent: list[tuple[str, str]] = []
+        self.active_id = ""
+        self._wan = None
         self.pool = None
         self.pool_error = ""
         self.pool_at = 0.0
@@ -82,6 +87,10 @@ class XgwBridge(VpnUiBridge):
 
     def on_state(self, state):
         self.state, self.received = state, time.monotonic()
+        sample = WanSample.read(state) if not self.stale and self.client.visible else None
+        rates = sample.rates(self._wan) if sample else None
+        self._wan = sample
+        self.wan_changed.emit((sample, rates) if rates else None)
         # POST-ответ не подтверждает режим. Ожидаем следующий снимок демона.
         for key in list(self.waiting):
             target = self.targets.get(key, {})
@@ -96,7 +105,7 @@ class XgwBridge(VpnUiBridge):
                 self.waiting.pop(key)
                 self.targets.pop(key, None)
                 self.show_message("Изменение подтверждено состоянием шлюза.")
-        self.render()
+        self.render(remember=True)
 
     def on_link(self, link, text):
         if link == api.LINK_OK and self.link != api.LINK_OK:
@@ -105,12 +114,23 @@ class XgwBridge(VpnUiBridge):
         if text:
             self.message = text
             self.message_until = 0
+        if link != api.LINK_OK:
+            self.clear_wan()
         if link == api.LINK_AUTH:
+            self.state, self.received = {}, 0
+            self.waiting.clear()
+            self.targets.clear()
+            self.recent.clear()
+            self.pool_error = ""
             self.pool_generation += 1
             self.pool = None
             self.pool_at = 0
             self.pool_loading = False
         self.render()
+
+    def clear_wan(self):
+        self._wan = None
+        self.wan_changed.emit(None)
 
     def on_action(self, key, ok, text):
         if key not in ("power", "pin", "unpin", "freepool/pin"):
@@ -137,6 +157,8 @@ class XgwBridge(VpnUiBridge):
         clear_message = bool(self.message_until and now >= self.message_until)
         if clear_message:
             self.message, self.message_until = "", 0
+        if self._wan and (self.stale or now - self.received > 3 * model.POLL_VISIBLE):
+            self.clear_wan()
         if self.stale or expired or clear_message:
             self.render()
         if self.pool_visible and self.client.visible:
@@ -191,7 +213,7 @@ class XgwBridge(VpnUiBridge):
         if not self.client.fetch("pool", "/api/pool", done):
             self.pool_loading = False
 
-    def render(self):
+    def render(self, *, remember=False):
         self.sources, self.entries = catalog(self.state, self.pool)
         nodes = [ServerNode(item.id, item.name, country_code=item.country, protocol="",
                             available=item.choosable or item.chosen) for item in self.entries]
@@ -211,19 +233,33 @@ class XgwBridge(VpnUiBridge):
         else:
             state = ConnectionState.DISCONNECTED
         main = model.main_server(self.state) if self.state else None
-        self.update_connection_state(state, main.tag if main and not direct else "auto", power.sub)
+        self.active_id = ""
+        if (state is ConnectionState.CONNECTED and self._confirmed_vpn()
+                and not model.pool_house(self.state) and main):
+            self.active_id = main.tag
+        if remember and self.active_id:
+            # Resolve shortcuts against the current catalog. Never store names or credentials.
+            current = next((e for e in self.entries if e.id == self.active_id), None)
+            if current:
+                key = (current.source, current.id)
+                self.recent = [key, *(item for item in self.recent if item != key)][:12]
+        self.update_connection_state(state, self.active_id or "auto", power.sub)
         self.gateway_changed.emit()
+
+    def _confirmed_vpn(self):
+        capture = self.state.get("capture") or {}
+        zapret = self.state.get("zapret2") or {}
+        return (not self.stale and not self.busy and capture.get("mode") == "on"
+                and not capture.get("blocked") and not capture.get("inbound_missing")
+                and capture.get("loaded") is not False and not zapret.get("without_vpn")
+                and not model.standalone_route(self.state, False)
+                and model.shield(self.state, False)[0] == "ok")
 
     def map_country(self):
         """Страна IP текущего VPN-сервера из подтверждённого состояния."""
-        state = self.state
-        capture = state.get("capture") or {}
-        zapret = state.get("zapret2") or {}
-        if (self.stale or capture.get("mode") != "on" or capture.get("blocked")
-                or capture.get("inbound_missing") or capture.get("loaded") is False
-                or zapret.get("without_vpn") or zapret.get("mode") == "standalone"
-                or model.shield(state, False)[0] != "ok"):
+        if not self._confirmed_vpn():
             return ""
+        state = self.state
         if model.pool_house(state):
             flow = model.pool_flow(state) or {}
             return str(flow.get("endpoint_country") or "").upper()

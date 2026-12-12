@@ -9,8 +9,16 @@ from .. import theme
 from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme import svg_loader
 from ..theme.tokens import Metrics
-from ..views.sidebar_view import SearchBox
+from ..views.sidebar_view import NavButton, SearchBox
 from .catalog import POOL, filtered
+from .locations import Locations
+
+
+GROUPS = (
+    ("recent", "Недавние", "Clock"),
+    ("countries", "Страны", "Earth"),
+    ("subscriptions", "Подписки", "Servers"),
+)
 
 
 @lru_cache(maxsize=256)
@@ -121,11 +129,14 @@ def rating_text(value):
 class Sidebar(QtWidgets.QFrame):
     expand_requested = Signal()
     activated = Signal()
+    markers_changed = Signal(list)
 
     def __init__(self, bridge, parent=None):
         super().__init__(parent)
         self.bridge = bridge
         self.compact = False
+        self.group = "subscriptions"
+        self._markers = None
         self._key = None
         self._source = ""
         self._preview = ""
@@ -146,13 +157,39 @@ class Sidebar(QtWidgets.QFrame):
         page = QtWidgets.QWidget()
         column = QtWidgets.QVBoxLayout(page)
         column.setContentsMargins(12, 12, 12, 12)
-        column.setSpacing(8)
+        column.setSpacing(4)
         self.search = SearchBox(page)
-        self.search.edit.setPlaceholderText("Найти сервер…")
+        self.search.edit.setPlaceholderText("Страна или сервер")
         self.search.edit.textChanged.connect(self.render)
         column.addWidget(self.search)
-        head = QtWidgets.QHBoxLayout()
-        title = QtWidgets.QLabel("Подписки")
+        self.nav = {}
+        self.shortcuts = []
+        nav_box = QtWidgets.QGridLayout()
+        nav_box.setHorizontalSpacing(2)
+        nav_box.setVerticalSpacing(0)
+        nav_box.setColumnStretch(0, 1)
+        for index, (key, text, icon) in enumerate(GROUPS):
+            button = NavButton(text, icon, page)
+            button.setChecked(key == self.group)
+            button.clicked.connect(lambda _checked=False, group=key: self.set_group(group))
+            self.nav[key] = button
+            nav_box.addWidget(button, index, 0, Qt.AlignmentFlag.AlignLeft)
+            shortcut = QtWidgets.QLabel(f"Ctrl + {index + 1}")
+            shortcut.setObjectName("HotkeyLabel")
+            self.shortcuts.append(shortcut)
+            nav_box.addWidget(shortcut, index, 1, Qt.AlignmentFlag.AlignRight)
+        column.addLayout(nav_box)
+        self.source_picker = QtWidgets.QComboBox()
+        self.source_picker.setAccessibleName("Текущий источник серверов")
+        self.source_picker.setMinimumContentsLength(5)
+        self.source_picker.setSizeAdjustPolicy(
+            QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.source_picker.activated.connect(lambda index: self.sources.setCurrentRow(index))
+        column.addWidget(self.source_picker)
+        self.source_header = QtWidgets.QWidget()
+        head = QtWidgets.QHBoxLayout(self.source_header)
+        head.setContentsMargins(0, 0, 0, 0)
+        title = QtWidgets.QLabel("Источники")
         title.setObjectName("ListHeader")
         head.addWidget(title)
         head.addStretch()
@@ -162,7 +199,7 @@ class Sidebar(QtWidgets.QFrame):
         manage.setAccessibleName("Изменить подписки")
         manage.clicked.connect(lambda: bridge.section_requested.emit("subscriptions"))
         head.addWidget(manage)
-        column.addLayout(head)
+        column.addWidget(self.source_header)
         self.sources = QtWidgets.QListWidget()
         self.sources.setAccessibleName("Подписки и источники серверов")
         self.sources.setTextElideMode(Qt.TextElideMode.ElideRight)
@@ -185,6 +222,23 @@ class Sidebar(QtWidgets.QFrame):
         self.filter.setAccessibleName("Состояние серверов")
         self.filter.currentChanged.connect(self.render)
         column.addWidget(self.filter)
+        self.order_bar = QtWidgets.QWidget()
+        order = QtWidgets.QHBoxLayout(self.order_bar)
+        order.setContentsMargins(6, 0, 0, 0)
+        self.count = QtWidgets.QLabel()
+        self.count.setObjectName("GatewayCaption")
+        self.sort = QtWidgets.QPushButton()
+        self.sort.setObjectName("SidebarLink")
+        menu = QtWidgets.QMenu(self.sort)
+        for index, name in enumerate(("По названию", "По скорости", "По рейтингу")):
+            menu.addAction(name, lambda _checked=False, col=index: self.sort_by_column(col))
+        self.sort.setMenu(menu)
+        order.addWidget(self.count, 1)
+        order.addWidget(self.sort)
+        column.addWidget(self.order_bar)
+        self.locations = Locations(country_name)
+        self.locations.enter_pressed.connect(self.details)
+        column.addWidget(self.locations, 1)
         self.servers = QtWidgets.QTreeWidget()
         self.servers.setHeaderLabels(["Серверы", "Мбит/с", "Рейтинг"])
         self.servers.setRootIsDecorated(False)
@@ -206,15 +260,18 @@ class Sidebar(QtWidgets.QFrame):
         self.servers.setVerticalScrollMode(QtWidgets.QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.servers.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         self.servers.setMouseTracking(True)
-        self._server_viewport = self.servers.viewport()
-        self._server_viewport.installEventFilter(self)
+        self._viewports = (self.servers.viewport(), self.locations.viewport())
+        for viewport in self._viewports:
+            viewport.installEventFilter(self)
         self.servers.setAccessibleName("Серверы выбранной подписки")
         self.servers.setTextElideMode(Qt.TextElideMode.ElideRight)
-        self.servers.itemClicked.connect(self.details)
-        self.servers.itemActivated.connect(self.details)
-        self.servers.itemEntered.connect(self._row_entered)
-        self.servers.currentItemChanged.connect(self.controls)
-        self.servers.verticalScrollBar().valueChanged.connect(self._scroll_changed)
+        for tree in (self.servers, self.locations):
+            tree.itemClicked.connect(self.details)
+            if tree is self.servers:
+                tree.itemActivated.connect(self.details)
+            tree.itemEntered.connect(self._row_entered)
+            tree.currentItemChanged.connect(self.controls)
+            tree.verticalScrollBar().valueChanged.connect(self._scroll_changed)
         column.addWidget(self.servers, 1)
         self.empty = QtWidgets.QLabel()
         self.empty.setWordWrap(True)
@@ -246,12 +303,62 @@ class Sidebar(QtWidgets.QFrame):
         self.expand_button.setToolTip("Показать подписки и серверы")
         self.expand_button.clicked.connect(self.expand_requested)
         buttons.addWidget(self.expand_button, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.compact_nav = {}
+        for key, text, icon in (("search", "Поиск", "Magnifier"), *GROUPS):
+            button = QtWidgets.QPushButton()
+            button.setObjectName("CompactExpand")
+            button.setFixedSize(36, 36)
+            button.setIconSize(QtCore.QSize(18, 18))
+            button.setProperty("icon_name", icon)
+            button.setAccessibleName(text)
+            button.setToolTip(text)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setCheckable(key != "search")
+            button.clicked.connect(lambda _checked=False, group=key: self._expand(group))
+            buttons.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
+            self.compact_nav[key] = button
         buttons.addStretch(1)
         self.stack.addWidget(compact)
         bridge.gateway_changed.connect(self.render)
         theme.manager().changed.connect(self.retint)
+        self.set_group(self.group)
         self.retint()
+
+    @property
+    def tree(self):
+        return self.servers if self.group == "subscriptions" else self.locations
+
+    def _expand(self, group):
+        self.expand_requested.emit()
+        if group == "search":
+            self.focus_search()
+        else:
+            self.set_group(group)
+            self.tree.setFocus()
+
+    def set_group(self, key):
+        self.hide_details()
+        self.group = key
+        for group, button in self.nav.items():
+            button.setChecked(group == key)
+            self.compact_nav[group].setChecked(group == key)
+        legacy = key == "subscriptions"
+        self.source_picker.setVisible(not legacy)
+        self.sources.setVisible(legacy)
+        self.source_header.setVisible(legacy)
+        self.servers.setVisible(legacy)
+        self.locations.setVisible(not legacy)
+        self.order_bar.setVisible(not legacy)
+        self.sort.setVisible(key == "countries")
+        self.locations.setAccessibleName(self.nav[key].text())
+        self._key = None
         self.render()
+
+    def reveal_country(self, code):
+        self.search.edit.clear()
+        self.filter.setCurrentIndex(0)
+        self.set_group("countries")
+        self.locations.reveal(code)
 
     def set_compact(self, compact):
         changed = compact != self.compact
@@ -269,6 +376,8 @@ class Sidebar(QtWidgets.QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        for shortcut in self.shortcuts:
+            shortcut.setVisible(self.width() >= 230)
         self._fit_source_note()
 
     def _fit_source_note(self):
@@ -280,12 +389,12 @@ class Sidebar(QtWidgets.QFrame):
             # QLabel includes its current minimum in heightForWidth(). Clear it so a
             # wider pane or a shorter description can shrink the label again.
             self.source_note.setMinimumHeight(0)
-            self.source_note.setFixedHeight(self.source_note.heightForWidth(width))
+            self.source_note.setFixedHeight(max(0, self.source_note.heightForWidth(width)))
 
     def retint(self):
         c = theme.palette()
         self.setStyleSheet(f"""
-            QFrame#SidebarPane {{ background: {c.pane.qss};
+            QFrame#SidebarPane {{ background: {c.bg_norm.alpha(0.97).qss};
                 border: 1px solid {c.border_weak.qss}; border-radius: {Metrics.PANE_RADIUS}px; }}
             QFrame#SidebarPane[overlay="true"] {{ background: {c.bg_norm.qss}; }}
             QTabBar#ServerFilter::tab {{ background: transparent; color: {c.text_weak.qss};
@@ -299,22 +408,32 @@ class Sidebar(QtWidgets.QFrame):
             QFrame#SidebarPane QTreeWidget::item:hover {{ background: {c.fill_hover.qss}; }}
             QFrame#SidebarPane QTreeWidget::item:selected {{ background: {c.fill_selected.qss};
                 color: {c.text.qss}; }}
-            QFrame#SidebarPane QHeaderView::section {{ background: transparent;
-                color: {c.text_hint.qss}; border: none;
+            QFrame#SidebarPane QHeaderView {{ background: {c.bg_norm.qss}; }}
+            QFrame#SidebarPane QHeaderView::section {{ background: {c.bg_norm.qss};
+                color: {c.text_weak.qss}; border: none;
                 border-bottom: 1px solid {c.border_weak.qss};
                 padding: 6px 3px; font-size: 12px; font-weight: 600; }}
             QFrame#SidebarPane QHeaderView::section:hover {{ background: {c.fill_hover.qss};
                 color: {c.text.qss}; }}
+            QTreeWidget#Locations {{ border: 0; background: transparent; color: {c.text.qss}; }}
+            QTreeWidget#Locations::item {{ padding: 3px 4px; border-radius: 5px; }}
+            QPushButton#SidebarLink::menu-indicator {{ image: none; width: 0; }}
             QPushButton#CompactExpand {{ background: {c.fill.qss}; border: none;
                 border-radius: 6px; padding: 0; }}
             QPushButton#CompactExpand:hover {{ background: {c.fill_hover.qss}; }}
+            QPushButton#CompactExpand:checked {{ background: {c.fill_selected.qss}; }}
         """)
         self.expand_button.setIcon(svg_loader.load_svg_icon(
             "Hamburger", c.text_weak.hex, QtCore.QSize(16, 16)))
         self.expand_button.setIconSize(QtCore.QSize(16, 16))
+        for button in self.compact_nav.values():
+            button.setIcon(svg_loader.load_svg_icon(
+                button.property("icon_name"), c.text.hex, button.iconSize()))
         self.size_metric_columns()
         self.update_headings(self.servers.topLevelItemCount())
         self._fit_source_note()
+        self._key = None
+        self.render()
 
     def size_metric_columns(self):
         header = self.servers.header()
@@ -362,11 +481,11 @@ class Sidebar(QtWidgets.QFrame):
             self.bridge.fetch_pool()
 
     def current_entry(self):
-        return self._entry(self._id(self.servers.currentItem()))
+        return self._entry(self._id(self.tree.currentItem()))
 
     @staticmethod
     def _id(row):
-        return row.data(0, Qt.ItemDataRole.UserRole) if row else ""
+        return (row.data(0, Qt.ItemDataRole.UserRole) or "") if row else ""
 
     def _entry(self, identifier):
         return next((item for item in self.bridge.entries if item.id == identifier), None)
@@ -435,8 +554,13 @@ class Sidebar(QtWidgets.QFrame):
             self.bridge.select(current.id)
 
     def details(self, row=None, _column=0):
+        row = row or self.tree.currentItem()
+        if row and row.childCount():
+            self.hide_details()
+            row.setExpanded(not row.isExpanded())
+            return
         self._details_locked = True
-        self._show_details(self._id(row or self.servers.currentItem()))
+        self._show_details(self._id(row))
 
     def hide_details(self):
         visible = self.info.isVisible()
@@ -456,14 +580,14 @@ class Sidebar(QtWidgets.QFrame):
             self._fit_source_note()
         if watched is self.info and kind == QtCore.QEvent.Type.Hide:
             self._preview = ""
-        if watched is self.info or watched is getattr(self, "_server_viewport", None):
+        if watched is self.info or watched in getattr(self, "_viewports", ()):
             if kind == QtCore.QEvent.Type.Leave:
                 self.hover_timer.stop()
                 self.leave_timer.start()
             elif kind == QtCore.QEvent.Type.Enter:
                 self.leave_timer.stop()
             elif (kind == QtCore.QEvent.Type.MouseMove and watched is not self.info
-                  and self.servers.itemAt(event.position().toPoint()) is None):
+                  and self.tree.itemAt(event.position().toPoint()) is None):
                 self.hover_timer.stop()
                 if not self.leave_timer.isActive():
                     self.leave_timer.start()
@@ -478,8 +602,8 @@ class Sidebar(QtWidgets.QFrame):
             self.hover_timer.start()
 
     def _open_hover(self):
-        point = self.servers.viewport().mapFromGlobal(QtGui.QCursor.pos())
-        row = self.servers.itemAt(point)
+        point = self.tree.viewport().mapFromGlobal(QtGui.QCursor.pos())
+        row = self.tree.itemAt(point)
         if self._id(row) == self._hovered:
             self._show_details(self._hovered)
 
@@ -488,21 +612,22 @@ class Sidebar(QtWidgets.QFrame):
             self.hide_details()
 
     def _scroll_changed(self):
-        if not self.servers.signalsBlocked():
+        if not self.tree.signalsBlocked():
             self.hide_details()
 
     def _show_details(self, identifier, *, animate=True):
-        item, row = self._entry(identifier), self._rows.get(identifier)
+        rows = self._rows if self.tree is self.servers else self.locations.rows
+        item, row = self._entry(identifier), rows.get(identifier)
         if not self.isVisible() or self.compact or item is None or row is None:
             self.hide_details()
             return
-        cell = self.servers.visualItemRect(row)
-        if not cell.intersects(self.servers.viewport().rect()):
+        cell = self.tree.visualItemRect(row)
+        if not cell.intersects(self.tree.viewport().rect()):
             self.hide_details()
             return
         host = self.info.parentWidget()
         origin = self.mapTo(host, QtCore.QPoint(0, 0))
-        y = self.servers.viewport().mapTo(host, cell.topLeft()).y()
+        y = self.tree.viewport().mapTo(host, cell.topLeft()).y()
         anchor = QtCore.QRect(origin.x(), y, self.width(), cell.height())
         self._preview = identifier
         self.info.place(item, anchor, animate)
@@ -566,7 +691,12 @@ class Sidebar(QtWidgets.QFrame):
             self._sources_key = source_key
             self.sources.blockSignals(True)
             self.sources.clear()
+            self.source_picker.clear()
             for source in sources:
+                label = source.name
+                if source.detail.startswith("включено "):
+                    label += "  ·  " + source.detail.split(" · ", 1)[0]
+                self.source_picker.addItem(label, source.id)
                 row = QtWidgets.QListWidgetItem(source.name)
                 row.setToolTip(source.name + "\n" + source.detail)
                 row.setData(Qt.ItemDataRole.UserRole, source.id)
@@ -583,6 +713,11 @@ class Sidebar(QtWidgets.QFrame):
             self.sources.blockSignals(False)
         source = next((item for item in sources if item.id == self._source), None)
         detail = source.detail if source else "Добавьте подписку или ссылку сервера"
+        self.source_picker.setCurrentIndex(self.sources.currentRow())
+        self.source_picker.setToolTip(detail)
+        self.source_note.setVisible(self.group == "subscriptions" or self._source == POOL
+                                    or not source or source.error or not any(
+                                        e.source == self._source for e in self.bridge.entries))
         if self.source_note.text() != detail:
             self.source_note.setText(detail)
             self._fit_source_note()
@@ -596,17 +731,41 @@ class Sidebar(QtWidgets.QFrame):
         entries = filtered(self.bridge.entries, self._source, query,
                            self.filter.tabData(self.filter.currentIndex()), order,
                            country_name=country_name, descending=self._descending)
+        markers = sorted({entry.country for entry in entries if entry.country})
+        if markers != self._markers:
+            self._markers = markers
+            self.markers_changed.emit(markers)
+        if self.group == "recent":
+            by_key = {(e.source, e.id): e for e in entries}
+            entries = [by_key[key] for key in self.bridge.recent if key in by_key]
+        elif self.group == "countries" and order == "name":
+            entries.sort(key=lambda e: country_name(e.country).casefold(), reverse=self._descending)
+            entries.sort(key=lambda e: not e.country)
         self.update_headings(len(entries))
-        key = tuple(entries)
+        active = getattr(self.bridge, "active_id", "")
+        key = (tuple(entries), active, bool(query.strip()), self._source)
         if key != self._key:
             self._key = key
-            self._update_servers(entries)
-            if self._preview:
-                self._show_details(self._preview, animate=False)
+            if self.group == "subscriptions":
+                self._update_servers(entries)
+            else:
+                self.locations.populate(entries, grouped=self.group == "countries",
+                                        active_id=active, searching=bool(query.strip()),
+                                        source=self._source)
+        if self.group == "countries":
+            self.count.setText(f"Страны ({len(markers)})")
+            title = ("Название", "Скорость", "Рейтинг")[self._sort_column]
+            self.sort.setText(title + (" ↓" if self._descending else " ↑"))
+        elif self.group == "recent":
+            self.count.setText(f"За этот сеанс ({len(entries)})")
+        if self._preview:
+            self._show_details(self._preview, animate=False)
         if pool_source and self.bridge.pool_error:
             message = self.bridge.pool_error
         elif pool_source and self.bridge.pool is None:
             message = "Загрузка бесплатного пула…"
+        elif self.group == "recent":
+            message = "В этом источнике нет недавних подключений по выбранному фильтру."
         elif query.strip() and len(sources) > 1:
             message = "Совпадений в текущем источнике нет. Выберите другой источник слева."
         else:

@@ -161,6 +161,7 @@ class Meter:
                  clock: Callable[[], float] = time.time, logger=None) -> None:
         """runner None — без nftables (демон без перехвата, тесты): только счётчики Xray."""
         self.cfg, self.paths, self.runner, self.clock, self.log = cfg, paths, runner, clock, logger
+        self.wan_device = ""  # Последний подтверждённый интерфейс для графика панели.
         self._table = ""  # текст таблицы учёта, которую поставил этот демон
         # Прошлые отсчёты (id счётчика → байт); None — отсчётов ещё не было (первый — база).
         self._xray_last: dict[str, int | None] | None = None
@@ -287,6 +288,7 @@ class Meter:
         gateway = lan.gateway(self.cfg)
         lan_net = str(gateway.network) if gateway is not None and self.cfg.network.lan_if else ""
         wan_if = lan.wan_interface(self.cfg) or lan.read_default_route_interface(self.runner)
+        self.wan_device = wan_if or ""
         if wan_if is None and self._table:
             wanted = self._table
         else:

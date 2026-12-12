@@ -7,7 +7,7 @@ from pathlib import Path
 
 MANIFEST = Path(__file__).with_name("proton-files.txt")
 REQUIRED_FILES = {"main_xgw.py", "views/main_window.py", "qt.py", "xgw/backend.py",
-                  "assets/LICENSE.txt", "assets/NOTICE.md"}
+                  "xgw/locations.py", "assets/LICENSE.txt", "assets/NOTICE.md"}
 
 
 def source_files(source: Path) -> dict[Path, Path]:

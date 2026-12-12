@@ -76,6 +76,34 @@ def wait(qapp, condition, seconds: float = 10.0) -> None:
         time.sleep(0.02)
 
 
+def test_tray_quick_access_reuses_guarded_actions(qapp, monkeypatch):
+    from xgw import trayapp
+
+    ui = trayapp.TrayApp(SimpleNamespace(port=8781), trayapp._qt())
+    seen = []
+    monkeypatch.setattr(ui, "do", seen.append)
+    try:
+        assert not ui.quick_buttons["speed"].isEnabled()
+        ui._show_state({"state": "HEALTHY", "busy": {"cores": True}}, "")
+        assert "в порядке" in ui.quick_status.text()
+        folder = os.environ.get("XGW_DASHBOARD_SCREENSHOTS")
+        if folder:
+            ui.show_quick()
+            qapp.processEvents()
+            assert ui.quick.grab().save(str(Path(folder) / "quick.png"))
+        assert not ui.quick_buttons["cores/check"].isEnabled()
+        ui.quick_buttons["cores/check"].click()
+        ui.quick_buttons["speed"].click()
+        assert seen == ["speed"]
+        ui._show_state(None, "connection lost")
+        assert "Нет связи" in ui.quick_status.text()
+        assert not ui.quick_buttons["speed"].isEnabled()
+        ui.quick_buttons["open"].click()
+        assert seen == ["speed", "open"]
+    finally:
+        ui.close()
+
+
 def test_tray_qt_keeps_events_and_disregards_an_older_poll(qapp, monkeypatch):
     from xgw import trayapp
 

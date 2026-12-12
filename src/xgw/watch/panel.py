@@ -620,6 +620,26 @@ class Panel:
             member["main"] = bool(member.get("main")) and self.cfg.speed.sticky
         return snapshot, xray_ok, members, spares
 
+    def _wan_sample(self, cfg: Config) -> dict | None:
+        """Read link counters without launching route queries on each UI poll."""
+        meter = getattr(self.daemon, "meter", None)
+        device = lan.wan_interface(cfg) or getattr(meter, "wan_device", "")
+        if (not isinstance(device, str) or not lan.valid_interface(device)
+                or device == lan.lan_interface(cfg)):
+            return None
+        link = (self.sys_net or lan.SYS_NET) / device
+        try:
+            index = int((link / "ifindex").read_text())
+            received = int((link / "statistics/rx_bytes").read_text())
+            sent = int((link / "statistics/tx_bytes").read_text())
+            if (index <= 0 or min(received, sent) < 0
+                    or int((link / "ifindex").read_text()) != index):
+                return None
+        except (OSError, ValueError):
+            return None
+        return {"device": device, "ifindex": index, "rx": received, "tx": sent,
+                "time_ns": time.monotonic_ns()}
+
     def state(self) -> dict:
         started = previous = time.monotonic()
         timings: dict[str, int] = {}
@@ -717,6 +737,7 @@ class Panel:
             "state": snapshot.get("state"),
             "action": snapshot.get("action") or "",
             "since": snapshot.get("since"),
+            "wan_sample": self._wan_sample(cfg),
             "xray": {"ok": xray_ok, "version": xray.get("version") or ""},
             "capture": {**info, "loaded": loaded, **lifecycle},
             "power": self._power(info["mode"], xray_ok, bool(members)),

@@ -108,6 +108,9 @@ class TrayApp:
         self.icons = {name: icon(self.QtGui, self.QtCore, name) for name in COLORS}
         self.icon = self.QtWidgets.QSystemTrayIcon(self.icons["off"])
         self.menu = self.QtWidgets.QMenu()
+        self.quick_action = self.menu.addAction("Быстрый доступ")
+        self.quick_action.triggered.connect(self.show_quick)
+        self.menu.addSeparator()
         self.actions: dict[str, object] = {}
         for action, label in tray.MENU:
             item = self.menu.addAction(label)
@@ -115,6 +118,7 @@ class TrayApp:
             self.actions[action] = item
             if action == "about":
                 self.menu.addSeparator()
+        self._build_quick()
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self.clicked)
         self._update_menu()
@@ -125,6 +129,69 @@ class TrayApp:
         self.timer = self.QtCore.QTimer()
         self.timer.timeout.connect(self.refresh)
         self.timer.start(int(tray.POLL_SECONDS * 1000))
+
+    def _build_quick(self) -> None:
+        widgets = self.QtWidgets
+        self.quick = widgets.QFrame(None, _enum(self.QtCore.Qt, "WindowType", "Popup"))
+        self.quick.setObjectName("Quick")
+        self.quick.setAccessibleName("Быстрый доступ XGW")
+        self.quick.setFixedWidth(318)
+        shortcuts = self.QtGui if hasattr(self.QtGui, "QShortcut") else widgets
+        escape = shortcuts.QShortcut(self.QtGui.QKeySequence("Esc"), self.quick)
+        escape.activated.connect(self.quick.hide)
+        layout = widgets.QVBoxLayout(self.quick)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(8)
+        title = widgets.QLabel("XGW")
+        title.setObjectName("Brand")
+        self.quick_status = widgets.QLabel()
+        self.quick_status.setWordWrap(True)
+        self.quick_status.setTextFormat(_enum(self.QtCore.Qt, "TextFormat", "PlainText"))
+        layout.addWidget(title)
+        layout.addWidget(self.quick_status)
+        layout.addSpacing(6)
+        self.quick_buttons = {}
+        for name in ("open", "speed", "cores/check"):
+            action = self.actions[name]
+            button = widgets.QPushButton(action.text())
+            if name == "open":
+                button.setObjectName("Primary")
+            button.setCursor(_enum(self.QtCore.Qt, "CursorShape", "PointingHandCursor"))
+            button.clicked.connect(self.quick.hide)
+            button.clicked.connect(action.trigger)
+            layout.addWidget(button)
+            self.quick_buttons[name] = button
+
+    def show_quick(self) -> None:
+        if self._closed:
+            return
+        choice = self.QtCore.QSettings("XGW", "Desktop").value("appearance/theme", "dark")
+        dark = (self.app.palette().window().color().lightness() < 128
+                if choice == "system" else choice != "light")
+        bg, ink, fill, hover, hint = (
+            ("#16141c", "#ffffff", "#282530", "#3b3844", "#aba6b7") if dark else
+            ("#ffffff", "#191824", "#f0eef6", "#e7e4f1", "#656178"))
+        self.quick.setStyleSheet(f"""
+            QFrame#Quick {{ background: {bg}; border: 1px solid {hover}; }}
+            QLabel {{ background: transparent; color: {ink}; }}
+            QLabel#Brand {{ font-weight: 600; font-size: 20px; }}
+            QPushButton {{ padding: 10px; border-radius: 7px; color: {ink}; background: {fill}; }}
+            QPushButton:hover, QPushButton:focus {{ background: {hover}; }}
+            QPushButton:disabled {{ color: {hint}; }}
+            QPushButton#Primary {{ color: white; background: #6844ed; font-weight: 600; }}
+            QPushButton#Primary:hover, QPushButton#Primary:focus {{ background: #5634ce; }}
+        """)
+        self.quick.adjustSize()
+        cursor = self.QtGui.QCursor.pos()
+        screen = self.app.screenAt(cursor) or self.app.primaryScreen()
+        area = screen.availableGeometry()
+        x = min(cursor.x() - self.quick.width() // 2, area.right() - self.quick.width() + 1)
+        y = cursor.y() - self.quick.height() - 6
+        if y < area.top():
+            y = min(cursor.y() + 6, area.bottom() - self.quick.height() + 1)
+        self.quick.move(max(x, area.left()), max(y, area.top()))
+        self.quick.show()
+        self.quick_buttons["open"].setFocus()
 
     # --- данные ---------------------------------------------------------------
 
@@ -149,6 +216,7 @@ class TrayApp:
     def close(self) -> None:
         self._closed = True
         self.timer.stop()
+        self.quick.hide()
         self.icon.hide()
 
     def refresh(self) -> None:
@@ -184,13 +252,27 @@ class TrayApp:
 
     def _update_menu(self) -> None:
         for action, _label, enabled in tray.menu(self.state):
-            self.actions[action].setEnabled(enabled and not self._commands.busy(action))
+            available = enabled and not self._commands.busy(action)
+            self.actions[action].setEnabled(available)
+            if action in self.quick_buttons:
+                self.quick_buttons[action].setEnabled(available)
+        status = "Нет связи с панелью"
+        if self.state:
+            status = tray.WORDS.get(str(self.state.get("state")), "нет данных о состоянии")
+            status = "Шлюз · " + status
+            if self.state.get("core_job"):
+                status += "\nИдёт обновление или возврат ядра"
+        self.quick_status.setText(status)
+        if self.quick.isVisible():
+            self.quick.adjustSize()
 
     # --- действия ---------------------------------------------------------------
 
     def clicked(self, reason) -> None:
         if reason == _enum(self.QtWidgets.QSystemTrayIcon, "ActivationReason", "Trigger"):
             self.do("open")
+        elif reason == _enum(self.QtWidgets.QSystemTrayIcon, "ActivationReason", "MiddleClick"):
+            self.show_quick()
 
     def do(self, action: str) -> None:
         if self._closed:

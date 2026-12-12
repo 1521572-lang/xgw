@@ -8,7 +8,7 @@ from ..qt import QtCore, QtGui, QtWidgets, Signal
 from ..theme.tokens import Metrics
 from ..views.main_window import MainWindow
 from .panels import Card, Details, Settings, WidgetBar
-from .sidebar import Sidebar
+from .sidebar import Sidebar, country_name
 from .tools_window import ToolsWindow
 
 
@@ -22,7 +22,18 @@ class XgwWindow(MainWindow):
 
     def __init__(self, bridge, login, session_path, **kwargs):
         self.login, self.session_path = login, session_path
+        self.theme_choice = "dark"
         super().__init__(bridge, title="XGW", **kwargs)
+        self.map.enable_selection(country_name)
+        self.map.country_clicked.connect(self._reveal_country)
+        self.sidebar.markers_changed.connect(self.map.set_markers)
+        self.sidebar.set_group("countries")
+        self.map.set_markers(self.sidebar._markers or [])
+        hints = QtGui.QGuiApplication.styleHints()
+        if hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(self._system_theme_changed)
+        else:
+            QtGui.QGuiApplication.instance().paletteChanged.connect(self._system_theme_changed)
         colors = theme.palette()
         self.tools = ToolsWindow(bridge, self, arrow_image=self.combo_arrow(colors))
         self.tools.close_requested.connect(self._close_tools)
@@ -32,11 +43,33 @@ class XgwWindow(MainWindow):
     def _build_shortcuts(self):
         self.shortcuts = []
         for keys, handler in {"Ctrl+F": self.focus_search, "Ctrl+,": self.open_settings,
+                              "Ctrl+1": lambda: self._open_section("recent"),
+                              "Ctrl+2": lambda: self._open_section("countries"),
+                              "Ctrl+3": lambda: self._open_section("subscriptions"),
                               "Escape": self._escape,
                               "F5": lambda: self.bridge.client.poll_soon(0)}.items():
             shortcut = QtGui.QShortcut(QtGui.QKeySequence(keys), self)
             shortcut.activated.connect(handler)
             self.shortcuts.append(shortcut)
+
+    def _open_section(self, group):
+        if self.drawer.isVisible() or self.tools.isVisible():
+            return
+        super()._open_section(group)
+        self.sidebar.tree.setFocus()
+
+    def focus_search(self):
+        if not self.drawer.isVisible() and not self.tools.isVisible():
+            super().focus_search()
+
+    def _reveal_country(self, code):
+        if self.sidebar.compact:
+            self.set_overlay(True)
+        self.sidebar.reveal_country(code)
+
+    def _servers(self, servers):
+        # The sidebar owns visible markers, including its source and search filters.
+        self._refocus()
 
     def _escape(self):
         if self.sidebar.hide_details():
@@ -48,10 +81,31 @@ class XgwWindow(MainWindow):
         else:
             super()._escape()
 
+    @staticmethod
+    def _system_theme():
+        hints = QtGui.QGuiApplication.styleHints()
+        if (hasattr(hints, "colorScheme")
+                and hints.colorScheme() != QtCore.Qt.ColorScheme.Unknown):
+            dark = hints.colorScheme() == QtCore.Qt.ColorScheme.Dark
+        else:
+            dark = QtGui.QGuiApplication.palette().window().color().lightness() < 128
+        return "dark" if dark else "light"
+
+    def _system_theme_changed(self, _scheme):
+        if self.theme_choice == "system" and self._system_theme() != theme.palette().name:
+            self.apply_theme("system")
+
+    def _settings(self, settings):
+        if settings.theme != self.theme_choice:
+            self.apply_theme(settings.theme)
+
     def apply_theme(self, name):
+        self.theme_choice = name
+        if name == "system":
+            name = self._system_theme()
         super().apply_theme(name)
         c = theme.palette()
-        self.bridge.settings.theme = c.name
+        self.bridge.settings.theme = self.theme_choice
         self.drawer.sync_theme()
         app = QtWidgets.QApplication.instance()
         app.setProperty("xgw_colors",
@@ -118,9 +172,17 @@ class XgwWindow(MainWindow):
             }}
             #SidebarPane QPushButton:disabled {{ color: {c.text_hint.qss}; }}
             QFrame#GatewayDetails {{ background: transparent; border: none; }}
+            QFrame#WidgetPane {{ background: {c.bg_norm.alpha(0.97).qss}; }}
+            QLabel#CardSubtitle {{ color: {c.text.alpha(0.86).qss}; font-size: 15px;
+                font-weight: 500; }}
+            QLabel#DrawerTitle {{ font-size: 26px; font-weight: 600; }}
+            QLabel#SettingsTitle {{ font-size: 15px; font-weight: 600; }}
+            QProgressBar#QuotaBar {{
+                border: none; border-radius: 2px; background: {c.fill_active.qss};
+            }}
+            QProgressBar#QuotaBar::chunk {{ background: {c.link.qss}; border-radius: 2px; }}
             QFrame#GatewayMetric {{
-                background: {c.fill.qss}; border: 1px solid {c.border_weak.qss};
-                border-radius: 8px;
+                background: transparent; border: 1px solid transparent; border-radius: 8px;
             }}
             QFrame#GatewayMetric:hover {{
                 background: {c.fill_hover.qss}; border-color: {c.border_norm.qss};
@@ -135,7 +197,7 @@ class XgwWindow(MainWindow):
             QLabel#GatewayStatus[tone="bad"] {{ color: {c.danger.qss}; }}
             QLabel#GatewayValue {{ color: {c.text.qss}; font-size: 14px; font-weight: 600; }}
             QToolButton#XgwTool {{
-                color: {c.text.qss}; font-size: 11px; border-radius: 6px; padding: 6px 4px;
+                color: {c.text.qss}; font-size: 12px; border-radius: 6px; padding: 6px 4px;
             }}
             QToolButton#XgwTool[active="true"] {{
                 background: {c.fill_selected.qss};
@@ -164,6 +226,17 @@ class XgwWindow(MainWindow):
             code = ""
         if code != self.map.focus_code:
             self.map.set_focus(code)
+
+    def _drawer_rect(self):
+        left = Metrics.EDGE
+        if self.width() >= Metrics.SIDEBAR_BREAK:
+            left += self.sidebar_width + Metrics.EDGE
+        return QtCore.QRect(left, Metrics.TITLE_BAR, self.width() - left - Metrics.EDGE,
+                            self.height() - Metrics.TITLE_BAR - Metrics.EDGE)
+
+    def open_settings(self, animate=True):
+        self.sidebar.hide_details()
+        super().open_settings(animate)
 
     def _tools_rect(self):
         return QtCore.QRect(0, Metrics.TITLE_BAR, self.width(),
@@ -215,6 +288,7 @@ class XgwWindow(MainWindow):
 
     def hideEvent(self, event):
         self.bridge.client.set_visible(False)
+        self.bridge.clear_wan()
         super().hideEvent(event)
 
     def closeEvent(self, event):
@@ -229,3 +303,5 @@ class XgwWindow(MainWindow):
         super().changeEvent(event)
         if event.type() == QtCore.QEvent.Type.WindowStateChange:
             self.bridge.client.set_visible(self.isVisible() and not self.isMinimized())
+            if self.isMinimized():
+                self.bridge.clear_wan()

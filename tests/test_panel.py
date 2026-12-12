@@ -206,6 +206,30 @@ def user(rig):
     return rig.client
 
 
+def test_wan_sample_uses_known_interface_and_rejects_bad_counters(rig, user, tmp_path):
+    rig.panel.sys_net = tmp_path / "net"
+    link = rig.panel.sys_net / "wan0"
+    (link / "statistics").mkdir(parents=True)
+    (link / "ifindex").write_text("17\n")
+    (link / "statistics/rx_bytes").write_text("4000000000\n")
+    tx = link / "statistics/tx_bytes"
+    tx.write_text("200\n")
+    rig.daemon.meter = SimpleNamespace(wan_device="wan0")
+    sample = user.state()["wan_sample"]
+    assert sample.pop("time_ns") > 0
+    assert sample == {"device": "wan0", "ifindex": 17, "rx": 4000000000, "tx": 200}
+
+    for device in ("", "lan0", "../net/wan0", "missing"):
+        rig.daemon.meter.wan_device = device
+        assert rig.panel._wan_sample(rig.panel.cfg) is None
+    rig.daemon.meter.wan_device = "wan0"
+    for text in ("-10", "invalid"):
+        tx.write_text(text)
+        assert rig.panel._wan_sample(rig.panel.cfg) is None
+    tx.unlink()
+    assert user.state()["wan_sample"] is None
+
+
 # --- вход и защита запросов --------------------------------------------------------
 
 
