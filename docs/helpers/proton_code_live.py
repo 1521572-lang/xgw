@@ -28,7 +28,7 @@ from .proton_code_rehearsal import (
     restore_code,
 )
 
-RELEASE_SHA256 = "bd32e1d2616d861d39afc7e80f40365c9e43dd0a5742c1e430f2041da46eaf9b"
+RELEASE_SHA256 = "f571a02717dd3271fa5e316ecb20a5c913726663bf3af9f541717d0744c18e9a"
 SHARED_PATHS = (
     Path("etc/xgw/config.toml"), Path("etc/xgw/panel.json"), BACKUP_PATHS[-1],
 )
@@ -195,6 +195,19 @@ def rollback(root: Path, source: Path, backup: Path, work: Path, original: dict,
     verify_runtime(root, before, shared, schema, port, since=since, restarted=True)
 
 
+def unpack_release(work: Path) -> Path:
+    """Extract only the archive accepted on ThinkCentre, from the verified file handle."""
+    source = work / "xgw"
+    with (work / "release.tar.gz").open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != RELEASE_SHA256:
+            raise live.WindowError("release archive SHA-256 mismatch")
+        stream.seek(0)
+        source.mkdir()
+        with tarfile.open(fileobj=stream, mode="r:gz") as release:
+            release.extractall(work, filter="data")
+    return source
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work", type=Path, required=True)
@@ -203,14 +216,10 @@ def main() -> None:
     owner = work.stat()
     if os.geteuid() != 0 or owner.st_uid != 0 or owner.st_mode & 0o077:
         parser.error("use the private root-owned working directory in the agreed window")
-    archive = work / "release.tar.gz"
-    with archive.open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != RELEASE_SHA256:
-            parser.error("release archive SHA-256 mismatch")
-    source = work / "xgw"
-    source.mkdir()
-    with tarfile.open(archive, "r:gz") as release:
-        release.extractall(work, filter="data")
+    try:
+        source = unpack_release(work)
+    except live.WindowError as exc:
+        parser.error(str(exc))
     with file_lock(Path("/run/xgw-live-code.lock"), timeout=1, mode=0o600):
         run_window(Path("/"), source, work / "current-payload.tar", work)
 

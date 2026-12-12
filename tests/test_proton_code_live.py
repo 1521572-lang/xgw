@@ -1,7 +1,9 @@
+import hashlib
 import json
 import os
 import sqlite3
 import subprocess
+import tarfile
 import time
 from contextlib import closing
 
@@ -10,6 +12,26 @@ import pytest
 from docs.helpers import proton_code_live as window
 from docs.helpers.proton_code_rehearsal import BACKUP_PATHS, CODE_PATHS, fingerprint
 from xgw.store import SCHEMA_VERSION
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed):
+    archive = tmp_path / "release.tar.gz"
+    marker = tmp_path / "marker"
+    marker.write_bytes(b"accepted")
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(marker, arcname="xgw/marker")
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    monkeypatch.setattr(window, "RELEASE_SHA256", digest)
+    if changed:
+        with archive.open("ab") as stream:
+            stream.write(b"changed")
+        with pytest.raises(window.live.WindowError, match="SHA-256 mismatch"):
+            window.unpack_release(tmp_path)
+        assert not (tmp_path / "xgw").exists()
+    else:
+        source = window.unpack_release(tmp_path)
+        assert (source / "marker").read_bytes() == b"accepted"
 
 
 def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch, capsys):

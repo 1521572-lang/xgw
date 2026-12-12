@@ -13,6 +13,29 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def preview_state() -> dict:
+    """Build the offline preview with the same status card as the panel."""
+    from xgw.config import Config
+    from xgw.desync import schema
+    from xgw.watch.zapret2_control import card
+
+    now = time.time()
+    data = json.loads((ROOT / "tests/fixtures/gui/state-work.json").read_text())
+    data["subscriptions"][0]["quota"]["expire"] = int(now) + 30 * 86400
+    codes = ("NL", "DE", "FI", "", "SE", "PL", "LV", "US", "TR", "KZ", "", "SG")
+    for row, country in zip(data["servers"], codes, strict=False):
+        row["endpoint_country"] = country
+    data["pin"] = {"tag": data["servers"][0]["tag"], "until": None}
+    data.update(now=now, updated=now)
+    cfg = Config()
+    cfg.zapret2.mode = cfg.zapret2.engine = "off"
+    cfg.desync = schema.migrate(vars(cfg.zapret2))
+    snapshot = {"updated": now, "daemon": True,
+                "zapret2_policy_key": schema.fingerprint(cfg.desync)}
+    data["zapret2"] = card(cfg, snapshot, data["capture"], True, now=now)
+    return data
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--theme", choices=("system", "dark", "light"), default="dark")
@@ -42,13 +65,7 @@ def main() -> int:
     bridge = XgwBridge(api)
     bridge.link = client.LINK_OK
     flow = login.LoginFlow(api.exchange, command=lambda: "Вход в предпросмотре отключён")
-    data = json.loads((ROOT / "tests/fixtures/gui/state-work.json").read_text())
-    data["subscriptions"][0]["quota"]["expire"] = int(time.time()) + 30 * 86400
-    codes = ("NL", "DE", "FI", "", "SE", "PL", "LV", "US", "TR", "KZ", "", "SG")
-    for row, country in zip(data["servers"], codes, strict=False):
-        row["endpoint_country"] = country
-    data["pin"] = {"tag": data["servers"][0]["tag"], "until": None}
-    data["zapret2"] = {"mode": "off", "state": "off", "fresh": True}
+    data = preview_state()
 
     with TemporaryDirectory(prefix="xgw-preview-") as work:
         window = XgwWindow(bridge, flow, Path(work) / "session", theme_name=args.theme,

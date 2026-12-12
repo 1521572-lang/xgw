@@ -50,6 +50,25 @@ def dashboard(tmp_path, monkeypatch):
         app.processEvents()
 
 
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_preview_renders_zapret2_on_open_and_refresh(dashboard, theme):
+    from docs.helpers.gui_dashboard_demo import preview_state
+
+    window, _data = dashboard
+    data = preview_state()
+    window.apply_theme(theme)
+    window.bridge.on_state(data)
+    window.open_section("zapret2")
+    page = window.tools.pages["zapret2"]
+    assert page.isVisible()
+    assert page.status_note.text() == "zapret2 · Выключен"
+    assert page.results_note.text() == "Результатов проверок пока нет."
+    window.bridge.on_state({**data, "updated": time.time()})
+    window.tools.refresh()
+    assert page.status_note.text() == "zapret2 · Выключен"
+    assert page.jobs_note.text()
+
+
 def test_map_opens_country_and_recents_only_record_confirmed_servers(dashboard):
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar
