@@ -347,7 +347,9 @@
 
 В ветке интеграции закреплён принятый `032eecd6`. Слияние в `main` ожидает решения владельца. Текущий `main` на `71ba93b1` входит в историю кандидата, разница составляет 1629 коммитов. [Ветка интеграции](https://github.com/1521572-lang/xgw/tree/integration/proton-ui-20261211) · [Сравнение ревизий](https://github.com/1521572-lang/xgw/compare/71ba93b15a430460f275817ac41dc9cf373cbfef...032eecd6473dcaf3a8c9f004ced4ea00d466d574)
 
-P2 · Flash проверяет запись учёта после коррекции часов на `17e31730`. Трафик и дневник FreePool должны возобновить запись после перевода часов назад, сохранить даты и вернуться к обычному интервалу. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/11bc9f7ca4bbefed864a4c2f41173ffdcc32a280/docs/handoff/P2-USAGE-CLOCK-CORRECTION-THINKCENTRE-2026-12-12.md)
+P2 · Flash проверяет неполные замеры скорости в сводке FreePool на `69b4e11c`. Сводка должна сохранить расход и время, показать недоступную среднюю при пропуске замера и сохранить корректный измеренный ноль. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/4111b16c0a550cf6f101c62544a81232b80de300/docs/handoff/P2-DIARY-PARTIAL-SPEED-THINKCENTRE-2026-12-12.md)
+
+На `17e31730` принята запись учёта после коррекции часов. На ThinkCentre прошли 133 проверки без падений и пропусков. Подтверждены возобновление записи после перевода часов назад, сохранение дня отсчёта и возврат к минутному интервалу. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/82671aab2abc9054d044369586d705ff84088d5b/docs/reports/2026-12-12T0510Z_p2-usage-clock-correction.md)
 
 На `aa4ac322` принята точность больших сумм в сводке наблюдений FreePool. На ThinkCentre прошли 132 проверки без падений и пропусков. Подтверждены точная разница через полночь, полное окно наблюдения и отказ при недопустимых значениях. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d09bb5cf3cd1aacb75117b4162f48efba3bb0017/docs/reports/2026-12-12T0447Z_p2-diary-wide-totals.md)
 
