@@ -7,6 +7,7 @@ import gzip
 import json
 import os
 import socket
+import sqlite3
 import threading
 import time
 from contextlib import ExitStack
@@ -21,11 +22,12 @@ from phone_client import PhoneClient
 from phone_client import signed_text as client_signed_text
 from test_panel import Rig
 
-from xgw import actions, config, managed, phones, qr, tailscale
+from xgw import actions, config, managed, netcheck, phones, qr, tailscale
 from xgw.config import Config
 from xgw.generator import phone as phoning
 from xgw.generator import validate
 from xgw.paths import Paths
+from xgw.store import Store
 from xgw.uninstall import Uninstaller
 from xgw.watch import appapi
 from xgw.watch.appapi import AppApi
@@ -320,6 +322,49 @@ def test_panel_server_request_phone_queues_once_and_records_one_event(api, name,
     assert status == 200 and result == {"ok": True, "text": text, "notes": []}
     events = [row["detail"] for row in api.panel.state()["events"]]
     assert events.count(f"с телефона «Galaxy S25 Ultra»: {text}") == 1
+
+
+def test_panel_and_phone_keep_working_during_journal_recovery(api, monkeypatch):
+    phone = _pair(api)
+    panel = api.client
+    panel.login()
+    saved = netcheck.dumps([netcheck.Check("DNS", netcheck.OK, "сохранённый результат")],
+                           100.0, 1.0)
+    with actions.open_store(api.paths) as writer:
+        writer.set_meta_with_event(netcheck.META, saved, "netcheck", "событие диагностики")
+
+    def unavailable(reader, limit):
+        assert reader.conn.in_transaction
+        raise sqlite3.OperationalError("test-journal-unavailable")
+
+    with monkeypatch.context() as context:
+        context.setattr(Store, "recent_events", unavailable)
+        initial = panel.state()
+        assert initial["events"] == [] and initial["events_read_failed"] is True
+        assert initial["netcheck"] == {"running": False, **netcheck.loads(saved)}
+
+        status, result = phone.signed("POST", "/api/act", {
+            "name": "speed/one", "body": {"tag": "proxy-de-bbbb"},
+        })
+        assert status == 200 and result["ok"] and api.daemon.asked == ["speed:bbbb2222"]
+
+        status, phone_state = phone.signed("GET", "/api/state")
+        assert status == 200 and phone_state["events_read_failed"] is True
+        assert phone_state["busy"]["speed_one"] == ["bbbb2222"]
+        response, payload = panel.request("GET", "/api/traffic?days=7")
+        traffic = json.loads(payload)
+        assert response.status == 200 and traffic["days"] == 7 and "error" not in traffic
+        response, payload = panel.request("GET", "/api/pool")
+        assert response.status == 200 and json.loads(payload)["servers"] == []
+
+    recovered = panel.state()
+    assert "events_read_failed" not in recovered
+    assert recovered["netcheck"] == initial["netcheck"]
+    assert recovered["busy"]["speed_one"] == ["bbbb2222"]
+    details = [event["detail"] for event in recovered["events"]]
+    assert "событие диагностики" in details
+    assert details.count(f"с телефона «Galaxy S25 Ultra»: {result['text']}") == 1
+    assert api.daemon.asked == ["speed:bbbb2222"]
 
 
 def test_actions_are_the_panel_buttons_without_gateway_access(api):
