@@ -14,6 +14,7 @@ import pytest
 from fakenet import FakeKernel
 
 from xgw import actions, cli, config, engine, managed, usage, zapret2
+from xgw.freepool import traffic as fptraffic
 from xgw.freepool.models import ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
 from xgw.net import dnsmasq
@@ -311,7 +312,9 @@ def test_traffic_keeps_valid_bytes_when_individual_counters_are_damaged(
     ))
     device = "ip:192.168.50.20"
     with actions.open_store(rig.paths) as writer:
-        writer.add_usage(yesterday, [(usage.DEVICE, device, 3, 5, 0), (usage.SUB, "main", 10, 20, 30)])
+        writer.add_usage(
+            yesterday, [(usage.DEVICE, device, 3, 5, 0), (usage.SUB, "main", 10, 20, 30)]
+        )
         with writer.conn:
             writer.conn.executemany(
                 "INSERT INTO usage (day, kind, key, up, down, billed) VALUES (?, ?, ?, ?, ?, ?)",
@@ -1080,7 +1083,9 @@ def test_device_network_rollback_preserves_other_devices(
         assert not store.recent_events()
 
 
-def test_device_network_rollback_preserves_a_newer_route_for_the_same_device(rig, user, monkeypatch):
+def test_device_network_rollback_preserves_a_newer_route_for_the_same_device(
+    rig, user, monkeypatch,
+):
     rig.lease()
     ip = "192.168.50.101"
     assert managed.set_route(rig.store_path, PHONE, ip, "phone", "aaaa1111")
@@ -2389,7 +2394,7 @@ def test_pool_house_admission_uses_saved_policy(rig, user, monkeypatch, changed,
         checked.append(policy)
         return [object()] if policy == ("observe", "EU") else []
 
-    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    monkeypatch.setattr(fptraffic, "admitted", admitted)
     with actions.open_store(rig.paths) as store:
         events = store.recent_events()
     with monkeypatch.context() as change:
@@ -2423,7 +2428,7 @@ def test_pool_house_admission_refuses_unreadable_saved_config(rig, user, monkeyp
         checked.append(cfg.free_pool.mode)
         return [object()]
 
-    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    monkeypatch.setattr(fptraffic, "admitted", admitted)
     result = user.act("freepool/mode", {"mode": "on"})
     assert not result["ok"] and "не удалось прочитать настройки" in result["text"]
     assert not checked and rig.store_path.read_bytes() == before and not rig.daemon.poke.is_set()
@@ -2439,7 +2444,9 @@ def test_pool_pin_uses_saved_region(rig, user, monkeypatch, when):
     previous_pin, target = "b" * 32, "a" * 32
     assert managed.set_free_pool_pin(rig.store_path, previous_pin)
     rig.daemon.poke.clear()
-    candidate = SimpleNamespace(node=SimpleNamespace(fingerprint=target, name="pool-exit", country="DE"))
+    candidate = SimpleNamespace(
+        node=SimpleNamespace(fingerprint=target, name="pool-exit", country="DE")
+    )
     checked = []
     written = []
 
@@ -2448,7 +2455,9 @@ def test_pool_pin_uses_saved_region(rig, user, monkeypatch, when):
         return [candidate] if cfg.free_pool.region == "EU" else []
 
     def change_region():
-        assert managed.set_free_pool_selection(rig.store_path, "US", "strict", preflight=lambda: None)
+        assert managed.set_free_pool_selection(
+            rig.store_path, "US", "strict", preflight=lambda: None
+        )
         written.append(rig.store_path.read_bytes())
 
     set_pin = managed.set_free_pool_pin
@@ -2457,7 +2466,7 @@ def test_pool_pin_uses_saved_region(rig, user, monkeypatch, when):
         change_region()
         return set_pin(path, variant_id, **kwargs)
 
-    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    monkeypatch.setattr(fptraffic, "admitted", admitted)
     with actions.open_store(rig.paths) as store:
         events = store.recent_events()
     with monkeypatch.context() as change:
@@ -2500,7 +2509,7 @@ def test_pool_pin_can_return_to_auto_with_unreadable_toml(rig, user, monkeypatch
     def admitted(_cfg, _paths, _now):
         pytest.fail("допуск запрошен без читаемых настроек")
 
-    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    monkeypatch.setattr(fptraffic, "admitted", admitted)
     result = user.act("freepool/pin", {"id": "a" * 32})
     assert not result["ok"] and "не удалось прочитать настройки" in result["text"]
     assert rig.store_path.read_bytes() == before and not rig.daemon.poke.is_set()
@@ -2525,11 +2534,13 @@ def test_pool_pin_cli_uses_saved_region_and_requires_a_unique_prefix(rig, monkey
     def admitted(cfg, _paths, _now):
         ids = [target] if cfg.free_pool.region == "EU" else [target, other]
         return [
-            SimpleNamespace(node=SimpleNamespace(fingerprint=variant_id, name="pool-exit", country="US"))
+            SimpleNamespace(
+                node=SimpleNamespace(fingerprint=variant_id, name="pool-exit", country="US")
+            )
             for variant_id in ids
         ]
 
-    monkeypatch.setattr(panel_module.fptraffic, "admitted", admitted)
+    monkeypatch.setattr(fptraffic, "admitted", admitted)
     command = ["pool", "--config", str(rig.config_path), "pin"]
     with monkeypatch.context() as change:
         change.setattr(managed, "set_free_pool_pin", write_after_region_change)

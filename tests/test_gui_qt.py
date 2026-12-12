@@ -1233,7 +1233,9 @@ def test_subscription_form_keeps_a_new_draft_after_success(qapp, demo, tmp_path,
         wait(qapp, lambda: len(done) == 1)
         assert done[0][:2] == ("add", True) and page.add.isEnabled()
         assert page.text.toPlainText() == "https://example.org/second"
-        assert page.name.text() == "Вторая" and page.agent.text() == "Clash" and page.happ.isChecked()
+        assert page.name.text() == "Вторая"
+        assert page.agent.text() == "Clash"
+        assert page.happ.isChecked()
 
         page.add.click()
         wait(qapp, lambda: len(done) == 2)

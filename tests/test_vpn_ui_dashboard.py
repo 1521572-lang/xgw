@@ -14,7 +14,7 @@ pytest.importorskip("PyQt6.QtSvg")
 
 from PyQt6.QtTest import QTest  # noqa: E402
 
-from vpn_ui.qt import Qt  # noqa: E402
+from vpn_ui.qt import Qt, QtCore  # noqa: E402
 from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
 from vpn_ui.xgw.overview import WanSample  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
@@ -77,6 +77,93 @@ def test_map_opens_country_and_recents_only_record_confirmed_servers(dashboard):
     bridge.on_link(client.LINK_AUTH, "")
     bridge.on_link(client.LINK_OK, "")
     assert not bridge.recent and not pane.locations.rows and not bridge.active_id
+
+
+def test_header_click_sorts_speed_and_keeps_selection(dashboard):
+    window, data = dashboard
+    pane = window.sidebar
+    pane.set_group("subscriptions")
+    QtWidgets.QApplication.processEvents()
+    tree = pane.servers
+    header = tree.header()
+    fast, slow = (row["tag"] for row in data["servers"][:2])
+    tree.setCurrentItem(pane._rows[slow])
+    assert header.isVisible() and tree.topLevelItemCount() > 2
+    for expected in ([fast, slow], [slow, fast]):
+        x = header.sectionViewportPosition(1) + header.sectionSize(1) // 2
+        point = QtCore.QPoint(x, header.viewport().height() // 2)
+        assert header.logicalIndexAt(point) == 1
+        QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=point)
+        window.bridge.on_state(data)
+        order = [tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole)
+                 for i in range(tree.topLevelItemCount())]
+        assert order[:2] == expected
+        assert pane.current_entry().id == slow
+        assert window.bridge.active_id == fast
+
+
+def test_enter_expands_country_and_opens_server_details(dashboard):
+    window, data = dashboard
+    pane = window.sidebar
+    tree = pane.locations
+    group = tree.groups["DE"]
+    group.setExpanded(False)
+    tree.setCurrentItem(group)
+    tree.setFocus()
+    QTest.keyClick(tree, Qt.Key.Key_Return)
+    assert group.isExpanded() and not pane.info.isVisible()
+    row = tree.rows[data["servers"][1]["tag"]]
+    tree.setCurrentItem(row)
+    tree.scrollToItem(row)
+    QtWidgets.QApplication.processEvents()
+    QTest.keyClick(tree, Qt.Key.Key_Enter)
+    assert pane.info.isVisible() and pane.info.title.text() == pane.current_entry().name
+    assert window.bridge.active_id == data["pin"]["tag"]
+
+
+def test_compact_map_opens_other_country_without_switching(dashboard):
+    window, data = dashboard
+    window.resize(720, 800)
+    QtWidgets.QApplication.processEvents()
+    pane = window.sidebar
+    assert pane.compact
+    window.map.set_focus("NL", animate=False)
+    spot = window.map.map_to_widget("DE").toPoint()
+    assert window.childAt(window.map.mapTo(window, spot)) is window.map
+    QTest.mouseClick(window.map, Qt.MouseButton.LeftButton, pos=spot)
+    assert not pane.compact and pane.group == "countries"
+    group = pane.locations.groups["DE"]
+    assert group.isExpanded() and pane.locations.currentItem() is group
+    assert not pane.choose.isEnabled()
+    assert window.map.focus_code == "NL" and window.bridge.active_id == data["pin"]["tag"]
+
+
+def test_minimize_discards_wan_samples_until_two_fresh_readings(dashboard):
+    window, data = dashboard
+    wan = window.details.wan
+
+    def observe(step):
+        sample = {"device": "wan0", "ifindex": 2, "time_ns": (1 + 3 * step) * 10**9,
+                  "rx": step * 375000, "tx": 0}
+        window.bridge.on_state({**data, "wan_sample": sample})
+
+    observe(0)
+    observe(1)
+    assert wan.isVisible() and list(wan.graph._down) == [1_000_000]
+    window.showMinimized()
+    QtWidgets.QApplication.processEvents()
+    assert window.isMinimized() and not window.bridge.client.visible
+    assert not wan.graph._times
+    observe(2)
+    assert not wan.graph._times
+    window.showNormal()
+    QtWidgets.QApplication.processEvents()
+    assert window.bridge.client.visible
+    observe(3)
+    assert wan.isHidden() and not wan.graph._times
+    observe(4)
+    assert wan.isVisible() and list(wan.graph._down) == [1_000_000]
+    assert list(wan.graph._up) == [0]
 
 
 def test_wan_graph_reset_and_old_panel_fallback(dashboard):

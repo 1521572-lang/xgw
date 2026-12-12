@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from gui_map_visibility import ReadOnlyClient, desktop_window, wait
+
 from vpn_ui.qt import Qt, QtCore, QtWidgets
 from vpn_ui.xgw.backend import GuardedApiClient
 from xgw.gui import model
@@ -142,8 +143,10 @@ def auto_row(window):
             or zapret.get("engine_mode") != "off"
             or (zapret.get("job") or {}).get("state") in ACTIVE_JOBS):
         return {}
-    selected = [row for row in state.get("servers") or []
-                if row.get("status") == "member" and row.get("alive") is True and row.get("selected")]
+    selected = [
+        row for row in state.get("servers") or []
+        if row.get("status") == "member" and row.get("alive") is True and row.get("selected")
+    ]
     if len(selected) != 1:
         return {}
     row = selected[0]

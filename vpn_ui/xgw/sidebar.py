@@ -13,7 +13,6 @@ from ..views.sidebar_view import NavButton, SearchBox
 from .catalog import POOL, filtered
 from .locations import Locations
 
-
 GROUPS = (
     ("recent", "Недавние", "Clock"),
     ("countries", "Страны", "Earth"),

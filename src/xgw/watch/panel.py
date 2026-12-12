@@ -65,7 +65,6 @@ from .. import pin as pinning
 from .. import tailscale as ts
 from ..config import Config
 from ..freepool import pool as pooling
-from ..freepool import traffic as fptraffic
 from ..freepool.store import PoolStore
 from ..generator import validate
 from ..generator.builder import BALANCER_TAG
@@ -2232,7 +2231,9 @@ class Panel:
             return actions.Outcome(2, "вставьте адрес подписки или ссылку сервера")
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         is_subscription = len(lines) == 1 and lines[0].lower().startswith(("http://", "https://"))
-        if not is_subscription and not any(line.lower().startswith(_LINK_SCHEMES) for line in lines):
+        if not is_subscription and not any(
+            line.lower().startswith(_LINK_SCHEMES) for line in lines
+        ):
             return actions.Outcome(
                 2, "не похоже ни на адрес подписки (https://…), ни на ссылку сервера "
                    "(vless://, vmess://, trojan://, ss://)",
