@@ -2283,9 +2283,11 @@
       const saved = Number.isFinite(n.at) && n.at > 0 && Number.isFinite(new Date(n.at * 1000).getTime())
         ? `Проверено ${stamp(n.at, s.now)}${duration}.`
         : checks.length ? "Время сохранённой проверки неизвестно." : "";
-      text = n.save_failed === true
-        ? "Результат проверки сети не сохранён. Повторите проверку." + (saved ? ` ${saved}` : "")
-        : saved || "Ещё не проверялась. Проверка займёт до 15 секунд: размер пакетов до сервера, пропускает ли провайдер UDP, идёт ли UDP через сервер, не уходят ли DNS и IPv6 мимо VPN, чужие правила фаервола.";
+      const messages = [];
+      if (n.save_failed === true) messages.push("Результат проверки сети не сохранён. Повторите проверку.");
+      if (n.read_failed === true) messages.push("Не удалось прочитать сохранённую проверку сети.");
+      if (saved) messages.push(saved);
+      text = messages.join(" ") || "Ещё не проверялась. Проверка займёт до 15 секунд: размер пакетов до сервера, пропускает ли провайдер UDP, идёт ли UDP через сервер, не уходят ли DNS и IPv6 мимо VPN, чужие правила фаервола.";
     }
     $("netcheck-when").textContent = text;
   }

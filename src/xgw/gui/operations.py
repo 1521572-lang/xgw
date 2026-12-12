@@ -227,12 +227,14 @@ class DiagnosticsPage(Page):
                 saved = f"Проверено {listing.stamp(at, now)}."
             else:
                 saved = "Время сохранённой проверки неизвестно." if rows else ""
+            messages = []
             if check.get("save_failed") is True:
-                note = "Результат проверки сети не сохранён. Повторите проверку."
-                if saved:
-                    note += f" {saved}"
-            else:
-                note = saved or "Сеть ещё не проверялась"
+                messages.append("Результат проверки сети не сохранён. Повторите проверку.")
+            if check.get("read_failed") is True:
+                messages.append("Не удалось прочитать сохранённую проверку сети.")
+            if saved:
+                messages.append(saved)
+            note = " ".join(messages) or "Сеть ещё не проверялась"
         set_text(self.check_note, note)
         self.checks.update_text(rows)
         events = listing.recent_events(data, now)

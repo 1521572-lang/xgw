@@ -1073,8 +1073,12 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         assert page.run.isEnabled()
         page.show_state(win.state | {"netcheck": saved | {"running": True}})
         assert page.check_note.text() == "Проверяю сеть…" and not page.run.isEnabled()
+        page.show_state(win.state | {"netcheck": {"running": False, "read_failed": True}})
+        assert page.check_note.text() == "Не удалось прочитать сохранённую проверку сети."
+        assert page.run.isEnabled() and page.events.items
         page.show_state(win.state)
-        assert "не сохранён" not in page.check_note.text()
+        assert "Проверено" in page.check_note.text()
+        assert page.checks.items["0"].title.text() == "DNS · Внимание"
         page.run.click()
         wait(qapp, lambda: len(done) == 1)
         assert sent == [("netcheck", {})]

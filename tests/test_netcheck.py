@@ -554,7 +554,7 @@ def test_panel_keeps_the_available_half_of_the_diagnostics_snapshot(rig, missing
     if missing_table == "events":
         assert snapshot["events"] == [] and snapshot["netcheck"]["at"] == 100
     else:
-        assert snapshot["netcheck"] == {"running": False}
+        assert snapshot["netcheck"] == {"running": False, "read_failed": True}
         assert any(row["kind"] == "netcheck" for row in snapshot["events"])
 
 
@@ -567,6 +567,7 @@ def test_panel_keeps_valid_saved_checks_when_netcheck_data_is_damaged(rig):
         "took": float("nan"),
         "running": True,
         "save_failed": True,
+        "read_failed": True,
         "checks": [None, {**dns, "advice": 5}, {**dns, "level": "__proto__"},
                    {**dns, "text": 1}, mtu],
     })
@@ -584,6 +585,67 @@ def test_panel_keeps_valid_saved_checks_when_netcheck_data_is_damaged(rig):
             assert snapshot["netcheck"] == {"running": False, **expected}
             assert any(row["detail"] == "событие сохранено" for row in snapshot["events"])
             assert writer.get_meta(netcheck.META) == raw
+
+
+@pytest.mark.parametrize("storage", ["corrupt", "unreadable_meta"])
+def test_panel_saved_diagnostics_recovers_after_read_error(rig, monkeypatch, capsys, storage):
+    rig.client.login()
+    monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
+    db = rig.paths.db_file
+    raw = netcheck.dumps([Check("DNS", OK, "сохранённый результат")], 100.0, 1.0)
+    with closing(Store(db)) as writer:
+        writer.set_meta_with_event(netcheck.META, raw, "netcheck", "сохранённое событие")
+    before = db.read_bytes()
+    get_meta = Store.get_meta
+
+    def inaccessible_meta(reader, key):
+        if key == netcheck.META:
+            raise sqlite3.OperationalError("test-read-marker")
+        return get_meta(reader, key)
+
+    def verify():
+        state = rig.client.state()
+        assert state["netcheck"] == {"running": False, "read_failed": True}
+        if storage == "unreadable_meta":
+            assert any(row["detail"] == "сохранённое событие" for row in state["events"])
+        assert cli.main(["diag", "--saved-netcheck", "--json"]) == 1
+        output = capsys.readouterr()
+        assert not output.out and "не удалось прочитать сохранённую проверку сети" in output.err
+        assert "test-read-marker" not in output.err
+
+    if storage == "corrupt":
+        db.write_bytes(b"damaged database")
+        try:
+            verify()
+            assert db.read_bytes() == b"damaged database"
+        finally:
+            db.write_bytes(before)
+    else:
+        with monkeypatch.context() as context:
+            context.setattr(Store, "get_meta", inaccessible_meta)
+            verify()
+        assert db.read_bytes() == before
+
+    recovered = rig.client.state()
+    assert recovered["netcheck"] == {"running": False, **netcheck.loads(raw)}
+    assert any(row["detail"] == "сохранённое событие" for row in recovered["events"])
+    assert cli.main(["diag", "--saved-netcheck", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == netcheck.loads(raw)
+    assert db.read_bytes() == before
+
+
+def test_panel_saved_diagnostics_accepts_an_absent_or_legacy_database(rig):
+    rig.client.login()
+    db = rig.paths.db_file
+    db.unlink()
+    assert rig.client.state()["netcheck"] == {"running": False}
+    assert not db.exists()
+
+    with closing(sqlite3.connect(db)) as connection, connection:
+        connection.execute("CREATE TABLE legacy (id INTEGER)")
+    before = db.read_bytes()
+    assert rig.client.state()["netcheck"] == {"running": False}
+    assert db.read_bytes() == before
 
 
 def test_diag_reads_the_same_saved_checks_as_the_panel(rig, monkeypatch, capsys):

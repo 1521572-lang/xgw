@@ -11,8 +11,8 @@ from collections.abc import Callable
 
 from .. import actions
 from ..config import Config
-from ..net.cmd import Runner
 from ..net.capture import Capture
+from ..net.cmd import Runner
 from ..paths import Paths
 from ..store import Store
 
@@ -46,19 +46,24 @@ class PanelNetcheck:
         with self._state_lock:
             running = not self._closed and self._thread is not None and self._thread.is_alive()
             save_failed = not running and self._save_failed
-        events, saved = [], None
+        events, saved = [], {}
+        read_failed = False
         try:
+            self.paths.db_file.stat()
             with (
                 contextlib.closing(Store(self.paths.db_file, read_only=True)) as store,
                 store.read_transaction(),
             ):
                 with contextlib.suppress(sqlite3.Error):
                     events = store.recent_events(event_limit)
-                with contextlib.suppress(sqlite3.Error):
-                    saved = store.get_meta(netcheck.META)
-        except (OSError, sqlite3.Error):
+                saved = netcheck.read_saved_from_store(store)
+        except FileNotFoundError:
             pass
-        card = {**netcheck.loads(saved), "running": running}
+        except (OSError, sqlite3.Error):
+            read_failed = True
+        card = {**saved, "running": running}
+        if read_failed:
+            card["read_failed"] = True
         if save_failed:
             card["save_failed"] = True
         return events, card

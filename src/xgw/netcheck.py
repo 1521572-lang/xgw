@@ -488,6 +488,14 @@ def loads(text: str | None) -> dict:
     return saved
 
 
+def read_saved_from_store(store: Store) -> dict:
+    """Читает сохранённые проверки из текущей транзакции."""
+    legacy = store.legacy_tables()
+    if legacy is not None and "meta" not in legacy:
+        return {}
+    return loads(store.get_meta(META))
+
+
 def read_saved(paths: Paths) -> dict:
     """Read the panel's saved result without creating or migrating the database."""
     try:
@@ -495,7 +503,4 @@ def read_saved(paths: Paths) -> dict:
     except FileNotFoundError:
         return {}
     with contextlib.closing(Store(paths.db_file, read_only=True)) as store, store.read_transaction():
-        legacy = store.legacy_tables()
-        if legacy is not None and "meta" not in legacy:
-            return {}
-        return loads(store.get_meta(META))
+        return read_saved_from_store(store)

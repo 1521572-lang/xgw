@@ -597,6 +597,23 @@ test("network notes ignore damaged rows and keep known resolver and host outcome
   assert.equal(note.textContent, "");
 });
 
+test("a diagnostic read error is visible until the next successful snapshot", () => {
+  const ui = page();
+  const now = 1800000000;
+  const note = ui.element("netcheck-when");
+  ui.showNetcheck({now, netcheck: {running: false, read_failed: true}});
+  assert.equal(note.textContent, "Не удалось прочитать сохранённую проверку сети.");
+
+  ui.showNetcheck({now, netcheck: {running: true, read_failed: true}});
+  assert.match(note.textContent, /^Проверяю сеть/);
+
+  ui.showNetcheck({now, netcheck: {at: now - 60, checks: [
+    {name: "DNS", level: "OK", text: "сохранённый результат"},
+  ]}});
+  assert.match(note.textContent, /^Проверено/);
+  assert.match(ui.element("netcheck").text(), /Сохранённый результат/);
+});
+
 test("the network check shows a save failure with the last saved rows", () => {
   const ui = page();
   const now = 1800000000;
