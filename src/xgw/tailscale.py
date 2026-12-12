@@ -113,7 +113,7 @@ def _addresses(record: dict) -> tuple[str, ...]:
         if address.version == 4 and (address not in CGNAT or str(address) == MAGIC_DNS):
             continue
         addresses.append(str(address))
-    return tuple(addresses)
+    return tuple(dict.fromkeys(addresses))
 
 
 def parse_status(text: str) -> Status | None:
@@ -136,7 +136,8 @@ def parse_status(text: str) -> Status | None:
         dns_name=_text(me.get("DNSName")).rstrip("."),
         addresses=_addresses(me),
         magic_dns=magic if isinstance(magic, bool) else None,
-        peers=_peers(data.get("Peer"), current=backend == "Running" and self_online is not False),
+        # До подтверждения связи шлюза список может относиться к прошлому сеансу.
+        peers=_peers(data.get("Peer"), current=self_online is True),
         exit_approved="0.0.0.0/0" in allowed if isinstance(allowed, list) else None,
         relay=_text(me.get("Relay")),
         self_online=self_online,

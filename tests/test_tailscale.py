@@ -381,8 +381,30 @@ def test_tailscale_status_protocol_history_never_implies_presence(version):
 @pytest.mark.parametrize("value", [None, "true", 1, 0, [], {}])
 def test_tailscale_status_invalid_online_is_unknown(value):
     peer = {"Online": value, "LastProtocol": "prior", "TailscaleIPs": ["100.101.2.3"]}
+    status = tailscale.parse_status(_status(Self={"Online": True}, Peer={"id": peer}))
+    assert status.self_online is True and status.peers[0].online is None
+    peer["Online"] = True
     status = tailscale.parse_status(_status(Self={"Online": value}, Peer={"id": peer}))
     assert status.self_online is None and status.peers[0].online is None
+
+
+@pytest.mark.parametrize("fields", [
+    {}, {"Self": None}, {"Self": {}}, {"Self": []},
+    {"Self": {"Relay": "fra", "LastProtocol": "prior"}},
+    {"Self": {"TailscaleIPs": ["100.64.1.1"], "DNSName": "gw.example."}},
+], ids=["absent", "null", "empty", "list", "history", "identity"])
+def test_tailscale_status_missing_self_cannot_confirm_peer(fields):
+    peer = {"HostName": "phone", "Online": True, "TailscaleIPs": ["100.64.1.2"]}
+    data = {"BackendState": "Running", "Peer": {"id": peer}, **fields}
+    status = tailscale.parse_status(json.dumps(data))
+    assert status.backend == "Running" and status.self_online is None
+    assert status.peers == (tailscale.Peer("phone", "100.64.1.2", online=None),)
+
+
+def test_tailscale_status_deduplicates_self_addresses():
+    ips = ["fd7a::1", "100.64.1.2", "fd7a:0:0:0:0:0:0:1", "100.64.1.2", "fd7a::2"]
+    status = tailscale.parse_status(_status(Self={"TailscaleIPs": ips}))
+    assert status.addresses == ("fd7a::1", "100.64.1.2", "fd7a::2")
 
 
 @pytest.mark.parametrize("backend", ["NeedsLogin", "Starting", "Stopped", ""])
@@ -397,7 +419,7 @@ def test_tailscale_status_ignores_invalid_addresses_and_ambiguous_duplicates():
     peer = {"HostName": [], "OS": {}, "Online": True,
             "TailscaleIPs": [*bad, "fd7a::1", "100.64.1.3"]}
     status = tailscale.parse_status(_status(
-        Self={"TailscaleIPs": [*bad, "100.64.1.2"], "Relay": [], "DNSName": {}},
+        Self={"Online": True, "TailscaleIPs": [*bad, "100.64.1.2"], "Relay": [], "DNSName": {}},
         Peer={"a": peer, "b": {**peer, "Online": False}, "c": {"TailscaleIPs": bad}, "d": None},
     ))
     assert not status.dns_name and not status.relay

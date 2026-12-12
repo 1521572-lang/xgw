@@ -181,6 +181,14 @@ def test_tailscale_status_card_forgets_presence_across_refreshes(ts_rig, monkeyp
     del peer["Online"]
     assert _card(ts_rig)["peers"][0]["online"] is None
     peer["Online"] = True
+    me = snapshot.pop("Self")
+    card = _card(ts_rig)
+    assert card["state"] == "running" and card["self_online"] is None
+    row = card["peers"][0]
+    assert row["ip"] == "100.64.1.9" and row["online"] is None and not row["direct"]
+    assert phone_state({"tailscale": card})["tailscale"]["peers"][0]["online"] is None
+    snapshot["Self"] = me
+    assert _card(ts_rig)["peers"][0]["online"] is True
     snapshot["Self"]["Online"] = False
     card = _card(ts_rig)
     assert card["state"] == "running" and card["self_online"] is False
