@@ -305,7 +305,9 @@ def test_paired_phone_reads_the_state_without_secrets(api):
 
 
 @pytest.mark.parametrize(("name", "text"), [
-    ("refresh", "Обновляю подписки…"), ("scan", "Проверяю запасные серверы…"),
+    ("refresh", "Обновляю подписки…"),
+    ("scan", "Проверяю запасные серверы…"),
+    ("speed", "Замеряю скорость всех живых серверов — в работе и запасных…"),
 ])
 @pytest.mark.parametrize("nested", [False, True])
 def test_panel_server_request_phone_queues_once_and_records_one_event(api, name, text, nested):

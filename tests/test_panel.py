@@ -2374,10 +2374,11 @@ def test_state_keeps_current_pin_and_valid_main_when_snapshot_reserve_is_damaged
 _SERVER_REQUEST_TEXT = {
     "refresh": "Обновляю подписки…",
     "scan": "Проверяю запасные серверы…",
+    "speed": "Замеряю скорость всех живых серверов — в работе и запасных…",
 }
 
 
-@pytest.fixture(params=["refresh", "scan"])
+@pytest.fixture(params=["refresh", "scan", "speed"])
 def server_action(request):
     return request.param
 
@@ -2453,6 +2454,7 @@ def test_panel_server_request_uses_current_daemon_after_reload(
         active = config.Config()
         if replacement == "standalone":
             active.zapret2.mode = "standalone"
+        successor.cfg = active
         rig.panel.configure(active, None if replacement == "absent" else successor)
         return saved, warnings
 
@@ -3321,6 +3323,49 @@ def test_speed_rechecks_saved_settings_and_accepts_a_retry(rig, user, saved, rea
     assert user.act("speed", {})["ok"]
     assert rig.daemon.asked == ["speed"]
     assert rig.paths.xray_config_file.read_bytes() == applied and not rig.store_path.exists()
+
+
+def test_panel_speed_waits_if_replacement_daemon_has_measurement_disabled(rig, user, monkeypatch):
+    successor = FakeDaemon()
+    successor.cfg = config.Config()
+    successor.cfg.speed.unlimited_hours = successor.cfg.speed.limited_hours = 0
+    rig.daemon.cfg = rig.panel.cfg
+    load = config.load
+
+    def load_then_replace(path):
+        result = load(path)
+        # Панель уже показывает новое расписание, но демон его ещё не применил.
+        rig.panel.configure(result[0], successor)
+        return result
+
+    with monkeypatch.context() as context:
+        context.setattr(config, "load", load_then_replace)
+        result = user.act("speed", {})
+    assert not result["ok"] and "после применения настроек" in result["text"]
+    assert rig.daemon.asked == successor.asked == []
+    successor.cfg = rig.panel.cfg
+    assert user.act("speed", {})["ok"]
+    assert successor.asked == ["speed"] and not rig.daemon.asked
+
+
+def test_panel_speed_waits_if_applied_mode_changes_during_preflight(rig, user, monkeypatch):
+    xray = rig.paths.xray_config_file
+    before = xray.read_bytes()
+    load = config.load
+
+    def load_then_switch(path):
+        result = load(path)
+        atomic_write_json(xray, {"outbounds": [{"tag": zapret2.DIRECT}]})
+        return result
+
+    with monkeypatch.context() as context:
+        context.setattr(config, "load", load_then_switch)
+        result = user.act("speed", {})
+    assert not result["ok"] and "после возврата VPN" in result["text"]
+    assert rig.daemon.asked == []
+    xray.write_bytes(before)
+    assert user.act("speed", {})["ok"]
+    assert rig.daemon.asked == ["speed"]
 
 
 def test_speed_requires_the_vpn_path_and_applied_speed_settings(rig, user):

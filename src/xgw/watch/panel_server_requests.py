@@ -1,4 +1,4 @@
-"""Передача ручных заявок на обновление подписок и проверку запасных демону."""
+"""Передача демону заявок на обновление подписок, проверку запасных и замер скорости."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from typing import Literal, Protocol
 from .. import actions, config, engine, zapret2
 from ..paths import Paths
 
-
-ServerRequest = Literal["refresh", "scan"]
+ServerRequest = Literal["refresh", "scan", "speed"]
 
 
 class ServerRequestTarget(Protocol):
     def request_refresh(self) -> None: ...
     def request_scan(self) -> None: ...
+    def request_speed(self) -> None: ...
 
 
 def request(
@@ -24,17 +24,24 @@ def request(
 ) -> actions.Outcome:
     """current проверяет доступ и возвращает актуальные настройки панели и получателя."""
     unavailable = actions.Outcome(1, "демон XGW ещё не готов — повторите через минуту")
-    vpn_wait = actions.Outcome(2, "обновление и проверка серверов доступны после возврата VPN")
+    bulk_speed = action == "speed"
+    vpn_message = (
+        "замер скорости всех серверов доступен после возврата VPN" if bulk_speed
+        else "обновление и проверка серверов доступны после возврата VPN"
+    )
+    vpn_wait = actions.Outcome(2, vpn_message)
     active, daemon = current()
     if daemon is None:
         return unavailable
+    if bulk_speed:
+        active = getattr(daemon, "cfg", active)
     if active.zapret2.mode == "standalone":
         return vpn_wait
     try:
         saved, _warnings = config.load(config_path)
     except config.ConfigError as exc:
-        # Для проверки запасных режим применённого конфига имеет приоритет.
-        if action == "scan" and zapret2.standalone(engine.read_json(paths.xray_config_file)):
+        # Для ручных проверок режим применённого конфига имеет приоритет.
+        if action != "refresh" and zapret2.standalone(engine.read_json(paths.xray_config_file)):
             return vpn_wait
         return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
     if saved.zapret2.mode == "standalone":
@@ -48,15 +55,31 @@ def request(
     active, daemon = current()
     if daemon is None:
         return unavailable
+    if bulk_speed:
+        active = getattr(daemon, "cfg", active)
     if active.zapret2.mode == "standalone":
         return vpn_wait
+    if bulk_speed:
+        if not (saved.speed.unlimited_hours or saved.speed.limited_hours):
+            return actions.Outcome(
+                2, "замер скорости выключен: speed.unlimited_hours и limited_hours = 0"
+            )
+        # Пока демон использует прежние настройки, он может снять заявку без замера.
+        if not (active.speed.unlimited_hours or active.speed.limited_hours):
+            return actions.Outcome(1, "повторите замер после применения настроек")
+        submit = daemon.request_speed
+        operation = "замер скорости"
+        message = "Замеряю скорость всех живых серверов — в работе и запасных…"
+    elif action == "scan":
+        submit = daemon.request_scan
+        operation = "проверку запасных серверов"
+        message = "Проверяю запасные серверы…"
+    else:
+        submit = daemon.request_refresh
+        operation = "обновление подписок"
+        message = "Обновляю подписки…"
     try:
-        if action == "scan":
-            daemon.request_scan()
-        else:
-            daemon.request_refresh()
+        submit()
     except OSError:
-        operation = "проверку запасных серверов" if action == "scan" else "обновление подписок"
         return actions.Outcome(1, f"не удалось подтвердить заявку на {operation}")
-    message = "Проверяю запасные серверы…" if action == "scan" else "Обновляю подписки…"
     return actions.Outcome(0, message)

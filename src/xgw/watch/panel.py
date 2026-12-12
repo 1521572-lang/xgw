@@ -1890,7 +1890,7 @@ class Panel:
                             with contextlib.suppress(config.ConfigError):
                                 self.cfg, _warnings = config.load(self.config_path)
                         return result
-                    if name in ("refresh", "scan"):
+                    if name in ("refresh", "scan", "speed"):
                         outcome = self._request_server_action(name, check_access)
                     else:
                         outcome = self._act(name, body)
@@ -2164,16 +2164,15 @@ class Panel:
             return actions.Outcome(0, text, changed=changed)
         if name == "netcheck":
             return self._netcheck.start(cfg, self.capture_factory)
-        if name in ("speed", "speed/one"):
+        if name == "speed/one":
             tag = body.get("tag")
-            if name == "speed/one" and (not isinstance(tag, str) or not tag):
+            if not isinstance(tag, str) or not tag:
                 return actions.Outcome(2, "ожидается тег сервера")
             daemon = self.daemon
             if daemon is None:
                 return actions.Outcome(1, "демон XGW ещё не готов — повторите через минуту")
             active_cfg = getattr(daemon, "cfg", cfg)
-            scope = "всех серверов" if name == "speed" else "сервера"
-            vpn_wait = f"замер скорости {scope} доступен после возврата VPN"
+            vpn_wait = "замер скорости сервера доступен после возврата VPN"
             if (active_cfg.zapret2.mode == "standalone"
                     or zapret2.standalone(engine.read_json(paths.xray_config_file))):
                 return actions.Outcome(2, vpn_wait)
@@ -2183,19 +2182,7 @@ class Panel:
                 return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
             if saved.zapret2.mode == "standalone":
                 return actions.Outcome(2, vpn_wait)
-            if name == "speed/one":
-                return self._speed_one(daemon, tag)
-            if not (saved.speed.unlimited_hours or saved.speed.limited_hours):
-                return actions.Outcome(
-                    2, "замер скорости выключен: speed.unlimited_hours и limited_hours = 0"
-                )
-            # Шаг со старой конфигурацией может снять общий запрос до её перечитывания.
-            if not (active_cfg.speed.unlimited_hours or active_cfg.speed.limited_hours):
-                return actions.Outcome(1, "повторите замер после применения настроек")
-            daemon.request_speed()
-            return actions.Outcome(
-                0, "Замеряю скорость всех живых серверов — в работе и запасных…"
-            )
+            return self._speed_one(daemon, tag)
         return actions.Outcome(2, "нет такого действия")
 
     def _speed_one(self, daemon, tag: str) -> actions.Outcome:
@@ -2557,7 +2544,7 @@ class Panel:
         if not isinstance(payload, dict):
             raise Refused(HTTPStatus.BAD_REQUEST, "Ожидается объект JSON")
         name = path[len("/api/"):]
-        if name in ("refresh", "scan"):
+        if name in ("refresh", "scan", "speed"):
             # Команда может ждать другой операции под _lock, а сессия за это время измениться.
             result = self.act(
                 name, payload, check_access=lambda: self._recheck_access(handler, host),
