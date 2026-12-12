@@ -116,6 +116,7 @@ function page(storage = new Map(), clipboard) {
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
     globalThis.showNotes = renderNotes;
     globalThis.showNetcheck = renderNetcheck;
+    globalThis.showEvents = renderEvents;
     globalThis.showTailscale = renderTailscale;
     globalThis.showCores = snapshot => { state = snapshot; renderCores(snapshot); };
     globalThis.openSubscriptionEdit = editSubscription;
@@ -128,6 +129,7 @@ function page(storage = new Map(), clipboard) {
     requests, element, poll: context.poll, reloads: () => reloads,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
+    showEvents: context.showEvents,
     showTailscale: context.showTailscale,
     showCores: context.showCores, openSubscriptionEdit: context.openSubscriptionEdit,
     showSubscriptions: context.showSubscriptions, showLinks: context.showLinks,
@@ -164,7 +166,7 @@ const report = (days, down = 9000) => ({
   wan: {up: 3000, down}, gateway: {up: 3000, down},
 });
 
-test("Android renders the phone API's nullable Tailscale presence without a native bridge", () => {
+function androidPage() {
   const script = fs.readFileSync(path.join(__dirname, "../android/app/src/main/assets/app.js"), "utf8");
   const boot = "  start();\n  window.xgwLink();";
   assert.ok(script.includes(boot));
@@ -177,12 +179,20 @@ test("Android renders the phone API's nullable Tailscale presence without a nati
     Node: Element, window: {},
     document: {getElementById: element, createElement: () => new Element(), addEventListener() {}},
   };
-  vm.runInNewContext(script.replace(boot, "  globalThis.show = renderTailscale;"), context);
+  vm.runInNewContext(script.replace(boot, `
+    globalThis.showTailscale = renderTailscale;
+    globalThis.showEvents = renderEvents;
+  `), context);
+  return {element, showTailscale: context.showTailscale, showEvents: context.showEvents};
+}
+
+test("Android renders the phone API's nullable Tailscale presence without a native bridge", () => {
+  const {element, showTailscale} = androidPage();
   const peer = {name: "phone", ip: "100.64.1.9", direct: true};
   const card = {state: "running", peers: [peer], exit: {advertised: true}};
   for (const [online, label] of [[true, "в сети"], [false, "не в сети"], [null, "статус неизвестен"]]) {
     peer.online = online;
-    context.show({tailscale: card});
+    showTailscale({tailscale: card});
     const rows = element("ts-peers");
     assert.equal(rows.children.length, 1);
     assert.ok(rows.text().includes(label));
@@ -191,10 +201,23 @@ test("Android renders the phone API's nullable Tailscale presence without a nati
     assert.match(element("ts-exit-note").textContent, /одобрения неизвестен/);
   }
   card.peers = [];
-  context.show({tailscale: card});
+  showTailscale({tailscale: card});
   assert.equal(element("ts-peers-block").hidden, true);
   assert.equal(element("ts-peers").children.length, 0);
 });
+
+for (const [platform, open] of [["Web", page], ["Android", androidPage]]) {
+  test(`${platform} distinguishes a journal read error from an empty journal`, () => {
+    const view = open();
+    const events = view.element("events");
+    view.showEvents({events: [], events_read_failed: true});
+    assert.match(events.text(), /Не удалось прочитать журнал событий/);
+    view.showEvents({events: []});
+    assert.match(events.text(), /Событий пока нет/);
+    view.showEvents({events: [{kind: "apply", detail: "событие после восстановления"}]});
+    assert.match(events.text(), /событие после восстановления/);
+  });
+}
 
 test("Tailscale presence stays separate from the configured exit rule", () => {
   const browser = page();

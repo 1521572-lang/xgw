@@ -318,6 +318,28 @@ def test_status_reads_wait_only_from_a_fresh_daemon_snapshot(gateway, capsys, ke
         assert gateway.paths.status_file.read_bytes() == before
 
 
+def test_status_one_shot_filters_invalid_sqlite_events(gateway, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_daemon_down", lambda _paths: False)
+    gateway.paths.status_file.unlink(missing_ok=True)
+    db = gateway.paths.db_file
+    with closing(Store(db)) as store:
+        store.add_event("apply", "целая строка из базы")
+        with store.conn:
+            store.conn.executemany("INSERT INTO events (ts, kind, detail) VALUES (?, ?, ?)", [
+                (1e30, "apply", "недопустимое время"),
+                (None, "apply", "старая строка без времени"),
+                (200, "apply", b"invalid blob"),
+            ])
+    before = db.read_bytes()
+
+    assert gateway.run("status", "--json") == 0
+    events = json.loads(capsys.readouterr().out)["events"]
+    assert [row["detail"] for row in events] == [
+        "старая строка без времени", "целая строка из базы",
+    ]
+    assert db.read_bytes() == before
+
+
 def test_status_preserves_valid_events_when_journal_rows_are_damaged(gateway, capsys):
     events = [
         {"ts": time.time(), "kind": "apply", "detail": "новое событие"},

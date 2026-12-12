@@ -49,7 +49,7 @@ def _displayable_timestamp(value: object) -> bool:
     return True
 
 
-def _snapshot_events(value: object) -> list[dict]:
+def displayable_events(value: object) -> list[dict]:
     """События, которые можно вывести, включая старые записи без времени."""
     events = []
     if not isinstance(value, list):
@@ -336,7 +336,7 @@ def read_status(paths: Paths, max_age: float) -> dict | None:
         return None
     events = snapshot.get("events")
     if events is not None:
-        snapshot["events"] = _snapshot_events(events)
+        snapshot["events"] = displayable_events(events)
     budget = snapshot.get("budget")
     if budget is not None:
         snapshot["budget"] = _snapshot_budget(budget)

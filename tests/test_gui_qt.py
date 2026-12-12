@@ -1076,7 +1076,13 @@ def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo,
         page.show_state(win.state | {"netcheck": {"running": False, "read_failed": True}})
         assert page.check_note.text() == "Не удалось прочитать сохранённую проверку сети."
         assert page.run.isEnabled() and page.events.items
+        page.show_state(win.state | {"events": [], "events_read_failed": True})
+        assert page.events_note.text() == "Не удалось прочитать журнал событий."
+        assert "Проверено" in page.check_note.text()
+        page.show_state(win.state | {"events": []})
+        assert page.events_note.text() == "Событий пока нет"
         page.show_state(win.state)
+        assert page.events_note.isHidden()
         assert "Проверено" in page.check_note.text()
         assert page.checks.items["0"].title.text() == "DNS · Внимание"
         page.run.click()

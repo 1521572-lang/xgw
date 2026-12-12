@@ -553,9 +553,11 @@ def test_panel_keeps_the_available_half_of_the_diagnostics_snapshot(rig, missing
     snapshot = rig.client.state()
     if missing_table == "events":
         assert snapshot["events"] == [] and snapshot["netcheck"]["at"] == 100
+        assert snapshot["events_read_failed"] is True
     else:
         assert snapshot["netcheck"] == {"running": False, "read_failed": True}
         assert any(row["kind"] == "netcheck" for row in snapshot["events"])
+        assert "events_read_failed" not in snapshot
 
 
 def test_panel_keeps_valid_saved_checks_when_netcheck_data_is_damaged(rig):
@@ -606,6 +608,7 @@ def test_panel_saved_diagnostics_recovers_after_read_error(rig, monkeypatch, cap
     def verify():
         state = rig.client.state()
         assert state["netcheck"] == {"running": False, "read_failed": True}
+        assert state.get("events_read_failed", False) is (storage == "corrupt")
         if storage == "unreadable_meta":
             assert any(row["detail"] == "сохранённое событие" for row in state["events"])
         assert cli.main(["diag", "--saved-netcheck", "--json"]) == 1
@@ -628,6 +631,7 @@ def test_panel_saved_diagnostics_recovers_after_read_error(rig, monkeypatch, cap
 
     recovered = rig.client.state()
     assert recovered["netcheck"] == {"running": False, **netcheck.loads(raw)}
+    assert "events_read_failed" not in recovered
     assert any(row["detail"] == "сохранённое событие" for row in recovered["events"])
     assert cli.main(["diag", "--saved-netcheck", "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == netcheck.loads(raw)
@@ -638,13 +642,67 @@ def test_panel_saved_diagnostics_accepts_an_absent_or_legacy_database(rig):
     rig.client.login()
     db = rig.paths.db_file
     db.unlink()
-    assert rig.client.state()["netcheck"] == {"running": False}
+    missing = rig.client.state()
+    assert missing["netcheck"] == {"running": False} and "events_read_failed" not in missing
     assert not db.exists()
 
     with closing(sqlite3.connect(db)) as connection, connection:
         connection.execute("CREATE TABLE legacy (id INTEGER)")
     before = db.read_bytes()
-    assert rig.client.state()["netcheck"] == {"running": False}
+    legacy = rig.client.state()
+    assert legacy["netcheck"] == {"running": False} and "events_read_failed" not in legacy
+    assert db.read_bytes() == before
+
+
+def test_panel_events_recovers_after_a_read_error(rig, monkeypatch):
+    rig.client.login()
+    db = rig.paths.db_file
+    raw = netcheck.dumps([Check("DNS", OK, "сохранённый результат")], 100.0, 1.0)
+    with closing(Store(db)) as writer:
+        writer.set_meta_with_event(netcheck.META, raw, "netcheck", "сохранённое событие")
+    before = db.read_bytes()
+
+    def unreadable(_store, _limit):
+        raise sqlite3.OperationalError("test-read-marker")
+
+    with monkeypatch.context() as context:
+        context.setattr(Store, "recent_events", unreadable)
+        failed = rig.client.state()
+    assert failed["events"] == [] and failed["events_read_failed"] is True
+    assert failed["netcheck"] == {"running": False, **netcheck.loads(raw)}
+
+    recovered = rig.client.state()
+    assert "events_read_failed" not in recovered
+    assert recovered["netcheck"] == failed["netcheck"]
+    assert [row["detail"] for row in recovered["events"]] == ["сохранённое событие"]
+    assert db.read_bytes() == before
+
+
+def test_panel_events_ignores_invalid_rows_without_dropping_the_snapshot(rig):
+    rig.client.login()
+    raw = netcheck.dumps([Check("DNS", OK, "сохранённый результат")], 100.0, 1.0)
+    db = rig.paths.db_file
+    with closing(Store(db)) as writer:
+        writer.set_meta_with_event(netcheck.META, raw, "netcheck", "сохранённое событие")
+        with writer.conn:
+            writer.conn.executemany("INSERT INTO events (ts, kind, detail) VALUES (?, ?, ?)", [
+                (None, "apply", "старая строка без времени"),
+                (200, "apply", b"invalid blob"),
+                (1e30, "apply", "недопустимое время"),
+                (200, None, "нет типа"),
+            ])
+    before = db.read_bytes()
+    try:
+        response, payload = rig.client.request("GET", "/api/state")
+    except http.client.RemoteDisconnected:
+        pytest.fail("Повреждённая строка прервала ответ панели")
+    assert response.status == 200
+    state = json.loads(payload)
+    assert "events_read_failed" not in state
+    assert state["netcheck"] == {"running": False, **netcheck.loads(raw)}
+    assert [row["detail"] for row in state["events"]] == [
+        "старая строка без времени", "сохранённое событие",
+    ]
     assert db.read_bytes() == before
 
 

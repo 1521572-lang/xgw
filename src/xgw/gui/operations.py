@@ -238,8 +238,12 @@ class DiagnosticsPage(Page):
         set_text(self.check_note, note)
         self.checks.update_text(rows)
         events = listing.recent_events(data, now)
-        set_text(self.events_note, "" if events else "Событий пока нет")
-        self.events_note.setVisible(not events)
+        if data.get("events_read_failed") is True:
+            event_note = "Не удалось прочитать журнал событий."
+        else:
+            event_note = "" if events else "Событий пока нет"
+        set_text(self.events_note, event_note)
+        self.events_note.setVisible(bool(event_note))
         self.events.update_text(events)
 
 

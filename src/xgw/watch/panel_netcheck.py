@@ -15,6 +15,7 @@ from ..net.capture import Capture
 from ..net.cmd import Runner
 from ..paths import Paths
 from ..store import Store
+from .status_snapshot import displayable_events
 
 
 class PanelNetcheck:
@@ -39,7 +40,7 @@ class PanelNetcheck:
             self._closed = True
             self._save_failed = False
 
-    def snapshot(self, event_limit: int) -> tuple[list[dict], dict]:
+    def snapshot(self, event_limit: int) -> tuple[list[dict], dict, bool]:
         from .. import netcheck  # diag imports the panel through install
 
         # A check may finish while reading SQLite. Keep that poll marked as running.
@@ -47,26 +48,33 @@ class PanelNetcheck:
             running = not self._closed and self._thread is not None and self._thread.is_alive()
             save_failed = not running and self._save_failed
         events, saved = [], {}
-        read_failed = False
+        read_failed = events_read_failed = False
         try:
             self.paths.db_file.stat()
             with (
                 contextlib.closing(Store(self.paths.db_file, read_only=True)) as store,
                 store.read_transaction(),
             ):
-                with contextlib.suppress(sqlite3.Error):
-                    events = store.recent_events(event_limit)
-                saved = netcheck.read_saved_from_store(store)
+                legacy = store.legacy_tables()
+                if legacy is None or "events" in legacy:
+                    try:
+                        events = displayable_events(store.recent_events(event_limit))
+                    except (OSError, sqlite3.Error):
+                        events_read_failed = True
+                try:
+                    saved = netcheck.read_saved_from_store(store, legacy)
+                except (OSError, sqlite3.Error):
+                    read_failed = True
         except FileNotFoundError:
             pass
         except (OSError, sqlite3.Error):
-            read_failed = True
+            read_failed = events_read_failed = True
         card = {**saved, "running": running}
         if read_failed:
             card["read_failed"] = True
         if save_failed:
             card["save_failed"] = True
-        return events, card
+        return events, card, events_read_failed
 
     def start(self, cfg: Config, capture_factory: Callable[..., Capture]) -> actions.Outcome:
         with self._state_lock:

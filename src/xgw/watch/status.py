@@ -31,6 +31,7 @@ from .speed import SKIP_PRICE, every_hours, size_mb
 from .status_snapshot import (
     DAILY_BUDGET_FIELDS,
     MONTHLY_BUDGET_FIELDS,
+    displayable_events,
     load_json_object,
     normalize_network_diagnostics,
 )
@@ -543,7 +544,7 @@ def collect_status(
                     rtts = _load_json(store.get_meta("rtt")) or {}
                     scores = _load_json(store.get_meta("rating")) or {}
                 if "events" in tables:
-                    events = store.recent_events(10)
+                    events = displayable_events(store.recent_events(10))
                 if "scan_bodies" in tables:
                     scan_actual = store.scan_bodies_24h(now)
     except Exception:  # статус показываем и без базы

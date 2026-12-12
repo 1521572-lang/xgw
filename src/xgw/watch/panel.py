@@ -722,7 +722,7 @@ class Panel:
 
         devices = self._devices(cfg, info)
         gateway = lan.gateway(cfg)
-        events, netcheck_card = self._netcheck.snapshot(EVENTS)
+        events, netcheck_card, events_read_failed = self._netcheck.snapshot(EVENTS)
         mark("devices_events")
         daemon = self.daemon
         scan_wait = getattr(daemon, "scan_wait", "")
@@ -825,6 +825,8 @@ class Panel:
             # Карточка «Проверка сети»: идёт ли проверка и итог последней.
             "netcheck": netcheck_card,
         }
+        if events_read_failed:
+            result["events_read_failed"] = True
         masked = masking.mask_obj(result)
         assert isinstance(masked, dict)
         mark("response")

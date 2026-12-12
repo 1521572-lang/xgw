@@ -437,7 +437,7 @@
     const recTag = $("devices").querySelector(".tag.rec");
     if (recTag && recording) recTag.textContent = recordText(recording, s.now);
     draw("tailscale", s.tailscale, () => renderTailscale(s));
-    draw("events", s.events, () => renderEvents(s));
+    renderEvents(s);
 
     const busy = s.busy || {};
     const button = (id, key, idle, running) => {
@@ -1185,11 +1185,14 @@
   }
 
   function renderEvents(s) {
-    fill($("events"), (s.events || []).map((event) => el("li", {},
-      el("time", { text: stamp(event.ts, s.now) }),
-      el("div", { class: "row-main" },
-        el("span", { class: "tag", text: KINDS[event.kind] || event.kind }), " ", event.detail))),
-    "Событий пока нет.");
+    draw("events", [s.events, s.events_read_failed], () => {
+      const empty = s.events_read_failed === true ? "Не удалось прочитать журнал событий." : "Событий пока нет.";
+      fill($("events"), (s.events || []).map((event) => el("li", {},
+        el("time", { text: stamp(event.ts, s.now) }),
+        el("div", { class: "row-main" },
+          el("span", { class: "tag", text: KINDS[event.kind] || event.kind }), " ", event.detail))),
+      empty);
+    });
   }
 
   // --- VPN телефона (А3) ------------------------------------------------------------
