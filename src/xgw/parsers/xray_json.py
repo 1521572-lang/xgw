@@ -47,6 +47,8 @@ def parse_outbounds(
             warnings.append(f"{source}: dialerProxy «{tag}» не найден в подписке")
         elif tag in trail:
             warnings.append(f"{source}: цепочка dialerProxy зациклена на «{tag}»")
+        elif item.get("protocol") == "hysteria2":
+            warnings.append(f"{source}: звено hysteria2 пропущено, цепочка Xray недоступна")
         elif str(item.get("protocol") or "") in _CHAIN_FORBIDDEN or not item.get("protocol"):
             warnings.append(f"{source}: звено «{tag}» — служебный outbound, цепочка недоступна")
         else:
@@ -85,7 +87,10 @@ def parse_outbounds(
         if tag and tag in dialer_targets:
             continue  # звено цепочки: переносится вместе с тем, кто на него ссылается
         if protocol == "hysteria2":
-            warnings.append(f"{source}: outbound «{tag}» пропущен (в Xray 26.10.10 нет hysteria2)")
+            warnings.append(
+                f"{source}: outbound hysteria2 пропущен. Для JSON Xray используется "
+                "hysteria версии 2, ссылки hy2:// обрабатывает sing-box"
+            )
             continue
         address, port, credential = _endpoint(item)
         if not address or not port:

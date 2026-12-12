@@ -1,7 +1,8 @@
 """hysteria2:// и hy2:// — сервер, который ведёт sing-box.
 
-В Xray 26.10.10 hysteria2-outbound'а нет (проверено: «unknown config id: hysteria2»), поэтому узел
-описывается только для sing-box (generator/singbox.py). Поддержаны obfs salamander и gecko,
+Ссылки этого формата обрабатывает sing-box (generator/singbox.py).
+Отдельный формат Xray JSON hysteria версии 2 разбирается в xray_json.py.
+Поддержаны obfs salamander и gecko,
 смена портов, интервал смены портов и ограничения скорости upmbps/downmbps.
 """
 

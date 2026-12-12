@@ -125,7 +125,7 @@ def _walk_secrets(obj: object, found: set[str], *, finalmask: bool = False) -> N
             if finalmask and key in _FINALMASK_SECRET_KEYS:
                 _finalmask_secrets(value, found)
             elif key in _SECRET_KEYS and isinstance(value, str):
-                _remember_secret(value, found)
+                _remember_secret(value, found, escaped=key == "auth")
             else:
                 _walk_secrets(value, found, finalmask=finalmask or key == "finalmask")
     elif isinstance(obj, (list, tuple)):

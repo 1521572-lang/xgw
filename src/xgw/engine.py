@@ -27,8 +27,16 @@ from .freepool import traffic
 from .generator import builder, validate
 from .generator import profiles as profiling
 from .generator import singbox as singboxing
-from .model import ServerNode, raw_to_node, split_variants
+from .model import (
+    ServerNode,
+    needs_hysteria_migration,
+    raw_to_node,
+    remember_applied_hysteria,
+    split_variants,
+    xray_hysteria2,
+)
 from .net import cmd, lan, nft
+from .parsers import xray_json
 from .parsers.common import ParseError, RawServer, parse_body, parse_links_text
 from .paths import Paths, atomic_write_json
 from .store import (
@@ -288,6 +296,33 @@ def _save_fingerprints(paths: Paths, known: dict[str, dict[str, list]], now: flo
         logger.debug("история отпечатков не записана: %s", exc)
 
 
+def _restore_hysteria_ids(
+    paths: Paths, nodes: list[ServerNode], known: dict[str, dict[str, list]],
+    previous: set[str], now: float,
+) -> None:
+    """Recover old Xray assignments before splitting a formerly ambiguous group."""
+    if not known and not previous:
+        return
+    bases = {node.fingerprint for node in nodes if needs_hysteria_migration(node, known)}
+    if not bases:
+        return
+    outbounds = (read_json(paths.xray_config_file) or {}).get("outbounds")
+    if not isinstance(outbounds, list):
+        return
+    for outbound in outbounds:
+        if not isinstance(outbound, dict) or outbound.get("protocol") != "hysteria":
+            continue
+        tag = builder.TAG_RE.fullmatch(str(outbound.get("tag") or ""))
+        if not tag or tag[1] not in ("proxy", "spare"):
+            continue
+        raws, _warnings = xray_json.parse_outbounds([outbound], "applied")
+        if not raws:
+            continue
+        applied = raw_to_node(raws[0], "applied")
+        if applied.fingerprint in bases and xray_hysteria2(applied):
+            remember_applied_hysteria(applied, tag[3], known, previous, now)
+
+
 def config_secrets(cfg: config.Config) -> list[str]:
     """Секреты из config.toml, которые регулярками не распознать."""
     values = [cfg.status.token]
@@ -364,14 +399,17 @@ def collect(
     inventory.nodes.extend(reality.copies(tracked))
     # Отпечаток варианта — по истории выдачи, а не по соседям в списке (R01 кросс-аудита).
     known = _load_fingerprints(paths)
-    previous = set() if known else {item.get("fingerprint") for item in load_inventory(paths)}
+    previous = set() if known else {
+        item["fingerprint"] for item in load_inventory(paths)
+        if isinstance(item.get("fingerprint"), str)
+    }
+    _restore_hysteria_ids(paths, inventory.nodes, known, previous, now)
     split = split_variants(inventory.nodes, known, previous=previous, now=now)
     _save_fingerprints(paths, known, now, logger)
     reality.remember(pairs, tracked, now)
     reality.save(reality.reality_file(paths), pairs, now, logger)
     if split:
-        logger.info("серверов с одним адресом и ключом, но разными путём, SNI или режимом: %d "
-                    "— это разные серверы, не дубли", split)
+        logger.info("серверов с отдельным отпечатком варианта подключения: %d", split)
     log.add_secrets(masking.collect_secrets([node.outbound for node in inventory.nodes]))
     return inventory
 

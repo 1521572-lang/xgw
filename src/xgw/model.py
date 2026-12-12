@@ -116,12 +116,27 @@ def raw_to_node(raw: RawServer, source: str) -> ServerNode:
     )
 
 
+def xray_hysteria2(node: ServerNode) -> bool:
+    settings = node.outbound.get("settings") if node.protocol == "hysteria" else None
+    return isinstance(settings, dict) and settings.get("version") == 2 and not node.keep_tag
+
+
 def variant_key(node: ServerNode, *, legacy: bool = False) -> str:
     """Параметры транспорта и проверки сервера, которых нет в make_fingerprint.
     Host — и из устаревшей записи headers.Host (R01 кросс-аудита 4cc96b9: серверы одного CDN,
-    различимые только ею, схлопывались в один); legacy — без неё, как до этой правки."""
+    различимые только ею, схлопывались в один). legacy — прежний ключ без headers.Host,
+    Gecko и авторизации транспорта Hysteria 2."""
     parts: dict[str, object] = {}
     stream = node.outbound.get("streamSettings") if node.outbound else None
+    if not legacy and xray_hysteria2(node):
+        # Keep the existing endpoint fingerprint. Even the intermediate variant key
+        # must not contain the transport credential in clear text.
+        options = stream.get("hysteriaSettings") if isinstance(stream, dict) else None
+        auth = options.get("auth") if isinstance(options, dict) else None
+        secret = auth if isinstance(auth, str) else ""
+        parts["hysteriaSettings.auth"] = hashlib.sha256(
+            secret.encode("utf-8", errors="surrogatepass")
+        ).hexdigest()
     if isinstance(stream, dict):
         if stream.get("finalmask"):
             parts["finalmask"] = stream["finalmask"]
@@ -165,8 +180,48 @@ def variant_key(node: ServerNode, *, legacy: bool = False) -> str:
     return json.dumps(parts, sort_keys=True, ensure_ascii=False, default=str)
 
 
+def _variant_digest(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
 def _variant_fingerprint(fingerprint: str, key: str) -> str:
     return hashlib.sha256(f"{fingerprint}|{key}".encode()).hexdigest()[:8]
+
+
+def needs_hysteria_migration(node: ServerNode, known: dict[str, dict[str, list]]) -> bool:
+    if not xray_hysteria2(node):
+        return False
+    if not known:
+        return True
+    legacy = _variant_digest(variant_key(node, legacy=True))
+    return legacy in known.get(node.fingerprint, {})
+
+
+def remember_applied_hysteria(
+    node: ServerNode, prefix: str, known: dict[str, dict[str, list]],
+    previous: Collection[str], now: float,
+) -> None:
+    """Bind a pre-upgrade tag to the credential in the applied Xray configuration.
+
+    Old history contains no auth digest. Neither order nor a shared endpoint tells
+    us which profile was actually used. Do not overwrite an existing assignment.
+    """
+    base = node.fingerprint
+    key = variant_key(node)
+    digest = _variant_digest(key)
+    legacy_key = variant_key(node, legacy=True)
+    old = _variant_digest(legacy_key)
+    seen = known.get(base, {})
+    if digest in seen:
+        return
+    if old in seen:
+        if str(seen[old][0]).startswith(prefix):
+            seen[digest] = seen.pop(old)
+    elif previous:
+        candidates = {base, _variant_fingerprint(base, legacy_key), _variant_fingerprint(base, key)}
+        matches = [fp for fp in candidates if fp in previous and fp.startswith(prefix)]
+        if len(matches) == 1 and not any(entry[0] == matches[0] for entry in seen.values()):
+            known.setdefault(base, {})[digest] = [matches[0], now]
 
 
 def split_variants(
@@ -189,6 +244,9 @@ def split_variants(
     после обновления): сервер, чья сводка полей изменилась с этой правкой, сохраняет прежний
     отпечаток.
 
+    Для Xray Hysteria 2 старый выбор привязывается к записи применённой конфигурации
+    до разделения. Новый профиль не наследует общий тег по совпадению адреса.
+
     Возвращает, сколько серверов получили отпечаток варианта, а не общий."""
     known = {} if known is None else known
     groups: dict[str, list[ServerNode]] = {}
@@ -196,8 +254,11 @@ def split_variants(
         groups.setdefault(node.fingerprint, []).append(node)
     changed = 0
     for fingerprint, group in groups.items():
+        if len(group) > 1 and all(xray_hysteria2(node) for node in group):
+            # Resolve short-tag collisions deterministically without reordering the inventory.
+            group.sort(key=variant_key)
         keys = [variant_key(node) for node in group]
-        digests = [hashlib.sha256(key.encode()).hexdigest()[:16] for key in keys]
+        digests = [_variant_digest(key) for key in keys]
         seen = known.setdefault(fingerprint, {})
         # Варианты прошлого опроса — записи с самой поздней отметкой (один опрос — одно now).
         latest = max((float(entry[1] or 0) for entry in seen.values()), default=None)
@@ -206,14 +267,18 @@ def split_variants(
         single = len(current_digests) < 2
         for node, key, digest in zip(group, keys, digests, strict=True):
             entry = seen.get(digest)
+            # A different auth must never silently inherit a previous pin, even
+            # when the subscription replaces one account with a single other one.
+            account = xray_hysteria2(node)
             legacy = _variant_fingerprint(fingerprint, variant_key(node, legacy=True))
             if entry is not None:
                 chosen = str(entry[0])
-            elif (legacy in previous and legacy != _variant_fingerprint(fingerprint, key)
+            elif (not account and legacy in previous
+                  and legacy != _variant_fingerprint(fingerprint, key)
                   and not any(item in current_digests and value[0] == legacy
                               for item, value in seen.items())):
                 chosen = legacy
-            elif single:
+            elif single and (not account or (not seen and fingerprint not in previous)):
                 chosen = next(iter(last)) if len(last) == 1 else fingerprint
                 for other in [item for item, value in seen.items() if value[0] == chosen]:
                     del seen[other]  # отпечаток переходит к новой сводке полей
@@ -221,7 +286,14 @@ def split_variants(
                 chosen = _variant_fingerprint(fingerprint, key)
                 taken = {str(value[0]) for item, value in seen.items() if item != digest}
                 salt = 0
-                while chosen in taken or chosen == fingerprint:  # занят другим вариантом
+                # Pins use the tag, initially just four hex digits of the fingerprint.
+                occupied = {fp[:4] for fp in taken} if account else set()
+                if account:
+                    occupied.add(fingerprint[:4])
+                    if legacy in previous:
+                        occupied.add(legacy[:4])
+                while (chosen in taken or chosen == fingerprint
+                       or (salt < 32 and chosen[:4] in occupied)):
                     salt += 1
                     chosen = _variant_fingerprint(fingerprint, f"{key}#{salt}")
             seen[digest] = [chosen, now]
