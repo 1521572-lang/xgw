@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 12 декабря.** P2 · Flash проверяет запись накопленного расхода при остановке XGW на `25faca03`. Демон должен записать полученные отсчёты до закрытия базы, а ошибка должна появиться в фазе `usage` журнала остановки. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c91c384e6c6c9929aac089edf2d9e7dde7329412/docs/handoff/P2-USAGE-SHUTDOWN-FLUSH-THINKCENTRE-2026-12-12.md)
+**Следующий шаг на 12 декабря.** P2 · Flash проверяет отчёты о трафике при повреждённых счётчиках на `4e1e3f9f`. Общий отчёт и дневник FreePool должны исключать недопустимые значения, сохраняя исправные поля и записи. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/dab034828cf40aed580ee2ed19a246e5a98bdd6a/docs/handoff/P2-USAGE-COUNTER-VALIDATION-THINKCENTRE-2026-12-12.md)
+
+На `25faca03` принята запись накопленного расхода при остановке XGW. На ThinkCentre прошли 90 проверок без падений и пропусков. Подтверждены запись до закрытия базы, сохранность накопленного при перечитывании, фаза `usage` при отказе и чтение старого журнала. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/13ab9509783c6513bb837655bba2f42b112e3d13/docs/reports/2026-12-12T0038Z_p2-usage-shutdown-flush.md)
 
 На `bd1d8a85` принят последний отсчёт при прекращении учёта nftables. На ThinkCentre прошли 65 проверок без падений и пропусков. Подтверждены чтение перед удалением, сохранность расхода при повторе и создание новой таблицы при возврате WAN. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2a88f79f8121eaf727ceaa59ee9b9000863391a8/docs/reports/2026-12-12T0008Z_p2-nft-accounting-stop.md)
 

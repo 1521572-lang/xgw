@@ -6,7 +6,9 @@ R-20 · адрес чтения передан на приёмку. Кандид
 
 Результат и событие проверки сети приняты в VM на `404c053f`. Прошли 39 проверок диагностики, 94 панели и одна Qt без пропусков. Подтверждены откат при отказе записи, успешный повтор и чтение во время обновления. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/6ca4c6c8c1ae2a0ee4413cc2eb2f397a7e93a6ec/docs/reports/2026-12-08T0745Z_p2-netcheck-event-snapshot.md)
 
-P2 · Flash проверяет запись накопленного расхода при остановке XGW на `25faca03`. Демон должен записать полученные отсчёты до закрытия базы, а ошибка должна появиться в фазе `usage` журнала остановки. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c91c384e6c6c9929aac089edf2d9e7dde7329412/docs/handoff/P2-USAGE-SHUTDOWN-FLUSH-THINKCENTRE-2026-12-12.md)
+P2 · Flash проверяет отчёты о трафике при повреждённых счётчиках на `4e1e3f9f`. Общий отчёт и дневник FreePool должны исключать недопустимые значения, сохраняя исправные поля и записи. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/dab034828cf40aed580ee2ed19a246e5a98bdd6a/docs/handoff/P2-USAGE-COUNTER-VALIDATION-THINKCENTRE-2026-12-12.md)
+
+На `25faca03` принята запись накопленного расхода при остановке XGW. На ThinkCentre прошли 90 проверок без падений и пропусков. Подтверждены запись до закрытия базы, сохранность накопленного при перечитывании, фаза `usage` при отказе и чтение старого журнала. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/13ab9509783c6513bb837655bba2f42b112e3d13/docs/reports/2026-12-12T0038Z_p2-usage-shutdown-flush.md)
 
 На `bd1d8a85` принят последний отсчёт при прекращении учёта nftables. На ThinkCentre прошли 65 проверок без падений и пропусков. Подтверждены чтение перед удалением, сохранность расхода при повторе и создание новой таблицы при возврате WAN. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2a88f79f8121eaf727ceaa59ee9b9000863391a8/docs/reports/2026-12-12T0008Z_p2-nft-accounting-stop.md)
 
@@ -375,7 +377,9 @@ P2 · Flash проверяет запись накопленного расхо�
 
 В ветке интеграции закреплён принятый `032eecd6`. Слияние в `main` ожидает решения владельца. Текущий `main` на `71ba93b1` входит в историю кандидата, разница составляет 1629 коммитов. [Ветка интеграции](https://github.com/1521572-lang/xgw/tree/integration/proton-ui-20261211) · [Сравнение ревизий](https://github.com/1521572-lang/xgw/compare/71ba93b15a430460f275817ac41dc9cf373cbfef...032eecd6473dcaf3a8c9f004ced4ea00d466d574)
 
-P2 · Flash проверяет запись накопленного расхода при остановке XGW на `25faca03`. Демон должен записать полученные отсчёты до закрытия базы, а ошибка должна появиться в фазе `usage` журнала остановки. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c91c384e6c6c9929aac089edf2d9e7dde7329412/docs/handoff/P2-USAGE-SHUTDOWN-FLUSH-THINKCENTRE-2026-12-12.md)
+P2 · Flash проверяет отчёты о трафике при повреждённых счётчиках на `4e1e3f9f`. Общий отчёт и дневник FreePool должны исключать недопустимые значения, сохраняя исправные поля и записи. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/dab034828cf40aed580ee2ed19a246e5a98bdd6a/docs/handoff/P2-USAGE-COUNTER-VALIDATION-THINKCENTRE-2026-12-12.md)
+
+На `25faca03` принята запись накопленного расхода при остановке XGW. На ThinkCentre прошли 90 проверок без падений и пропусков. Подтверждены запись до закрытия базы, сохранность накопленного при перечитывании, фаза `usage` при отказе и чтение старого журнала. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/13ab9509783c6513bb837655bba2f42b112e3d13/docs/reports/2026-12-12T0038Z_p2-usage-shutdown-flush.md)
 
 На `bd1d8a85` принят последний отсчёт при прекращении учёта nftables. На ThinkCentre прошли 65 проверок без падений и пропусков. Подтверждены чтение перед удалением, сохранность расхода при повторе и создание новой таблицы при возврате WAN. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2a88f79f8121eaf727ceaa59ee9b9000863391a8/docs/reports/2026-12-12T0008Z_p2-nft-accounting-stop.md)
 
