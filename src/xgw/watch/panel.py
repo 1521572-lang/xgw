@@ -1890,8 +1890,8 @@ class Panel:
                             with contextlib.suppress(config.ConfigError):
                                 self.cfg, _warnings = config.load(self.config_path)
                         return result
-                    if name in ("refresh", "scan", "speed"):
-                        outcome = self._request_server_action(name, check_access)
+                    if name in ("refresh", "scan", "speed", "speed/one"):
+                        outcome = self._request_server_action(name, body, check_access)
                     else:
                         outcome = self._act(name, body)
                 except managed.ServerSelectionChanged as exc:
@@ -1919,14 +1919,18 @@ class Panel:
         return result
 
     def _request_server_action(
-        self, name: panel_server_requests.ServerRequest, check_access: Callable[[], None] | None,
+        self, name: panel_server_requests.ServerRequest, body: dict,
+        check_access: Callable[[], None] | None,
     ) -> actions.Outcome:
         def current():
             if check_access is not None:
                 check_access()
             return self.cfg, self.daemon
 
-        return panel_server_requests.request(name, self.paths, self.config_path, current)
+        return panel_server_requests.request(
+            name, self.paths, self.config_path, current,
+            tag=body.get("tag"), lookup_target=self._speed_target,
+        )
 
     def _act(self, name: str, body: dict) -> actions.Outcome:
         cfg, paths = self.cfg, self.paths
@@ -2164,32 +2168,10 @@ class Panel:
             return actions.Outcome(0, text, changed=changed)
         if name == "netcheck":
             return self._netcheck.start(cfg, self.capture_factory)
-        if name == "speed/one":
-            tag = body.get("tag")
-            if not isinstance(tag, str) or not tag:
-                return actions.Outcome(2, "ожидается тег сервера")
-            daemon = self.daemon
-            if daemon is None:
-                return actions.Outcome(1, "демон XGW ещё не готов — повторите через минуту")
-            active_cfg = getattr(daemon, "cfg", cfg)
-            vpn_wait = "замер скорости сервера доступен после возврата VPN"
-            if (active_cfg.zapret2.mode == "standalone"
-                    or zapret2.standalone(engine.read_json(paths.xray_config_file))):
-                return actions.Outcome(2, vpn_wait)
-            try:
-                saved, _warnings = config.load(self.config_path)
-            except config.ConfigError as exc:
-                return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
-            if saved.zapret2.mode == "standalone":
-                return actions.Outcome(2, vpn_wait)
-            return self._speed_one(daemon, tag)
         return actions.Outcome(2, "нет такого действия")
 
-    def _speed_one(self, daemon, tag: str) -> actions.Outcome:
-        """Иконка у скорости сервера (пожелание заказчика 24.10.2026): замер одного этого
-        сервера, а не общий замер всех. Тег — из строки сервера (участник или запасной)."""
-        # Ручной замер одного сервера не зависит от основного сервера (speed.sticky) и сроков
-        # плановых замеров: демон выполняет его и без них (Daemon._speed_manual).
+    def _speed_target(self, tag: str) -> panel_server_requests.SpeedTarget | actions.Outcome:
+        """Найти участника или запасного по тегу из строки панели."""
         _snapshot, _xray_ok, members, spares = self._core(time.time())
         entry = next(
             (item for item in (*members, *spares)
@@ -2203,8 +2185,9 @@ class Panel:
             return actions.Outcome(
                 2, f"скорость «{name}» не замеряется: серверы x100 — для LTE"
             )
-        daemon.request_speed_one(str(entry.get("fingerprint") or entry.get("tag")))
-        return actions.Outcome(0, f"Замеряю скорость «{name}»…")
+        return panel_server_requests.SpeedTarget(
+            str(entry.get("fingerprint") or entry.get("tag")), name,
+        )
 
     def _add(self, body: dict, store_path: Path) -> actions.Outcome:
         """Вставленный текст: адрес подписки либо ссылки серверов."""
@@ -2544,7 +2527,7 @@ class Panel:
         if not isinstance(payload, dict):
             raise Refused(HTTPStatus.BAD_REQUEST, "Ожидается объект JSON")
         name = path[len("/api/"):]
-        if name in ("refresh", "scan", "speed"):
+        if name in ("refresh", "scan", "speed", "speed/one"):
             # Команда может ждать другой операции под _lock, а сессия за это время измениться.
             result = self.act(
                 name, payload, check_access=lambda: self._recheck_access(handler, host),

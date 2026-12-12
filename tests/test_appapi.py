@@ -308,14 +308,16 @@ def test_paired_phone_reads_the_state_without_secrets(api):
     ("refresh", "Обновляю подписки…"),
     ("scan", "Проверяю запасные серверы…"),
     ("speed", "Замеряю скорость всех живых серверов — в работе и запасных…"),
+    pytest.param("speed/one", "Замеряю скорость «DE-2»…", id="single"),
 ])
 @pytest.mark.parametrize("nested", [False, True])
 def test_panel_server_request_phone_queues_once_and_records_one_event(api, name, text, nested):
     phone = _pair(api)
-    payload = {"name": name, "body": {}} if nested else {"name": name}
+    body = {"tag": "proxy-de-bbbb"} if name == "speed/one" else {}
+    payload = {"name": name, "body": body} if nested else {"name": name, **body}
     status, result = phone.signed("POST", "/api/act", payload)
     assert status == 200 and result == {"ok": True, "text": text, "notes": []}
-    assert api.daemon.asked == [name]
+    assert api.daemon.asked == ["speed:bbbb2222" if name == "speed/one" else name]
     events = [row["detail"] for row in api.panel.state()["events"]]
     assert events.count(f"с телефона «Galaxy S25 Ultra»: {text}") == 1
 
