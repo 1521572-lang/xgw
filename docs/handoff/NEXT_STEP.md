@@ -1,6 +1,8 @@
-# Следующий шаг · готовность процессов sing-box в тестах
+# Следующие шаги · готовность sing-box в тестах и проверка GUI XGW
 
 A2 · Flash проверяет устранение сбоев запуска в живых тестах sing-box. Кандидат `95f365fa`, ТЗ `dbecb782`. Нужны три полных прогона по девять случаев на каждой версии. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/dbecb782d1ff6f8d05f0545cab1efbfc59dccca9/docs/handoff/A2-SINGBOX-LIVE-READINESS-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+
+**Параллельное задание GUI для Flash.** [Кандидат `84b7775b`](https://github.com/1521572-lang/xgw/commit/84b7775b2d69ade14097a8f5f2e3e2ecad546c59) · [ТЗ `e4801945` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/e4801945c0d7d1e5a62a003684b0f69368a4d5d0/docs/handoff/GUI-WINDOWS-DASHBOARD-THINKCENTRE-2026-12-12.md). Каталог стран, недавние серверы, карта, настройки, график WAN и быстрый доступ из трея ожидают изолированной проверки. Рабочая установка без изменений. Следующий шаг после отчёта `*_gui-windows-dashboard.md` — сверить SHA, исправить замечания или подготовить отдельную проверку установленной версии.
 
 Совместимость sing-box 1.14.9 принята на `3f6b8891`. Прошли 164 контракта, проверка FreePool, переход 1.14.7 → 1.14.9 → 1.14.7, три отката и arm64 через QEMU. В живых тестах обе версии дали 9/9 после повторов. В отдельных запусках были сбои готовности, поэтому поставлен точечный повтор. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1aea780b89a8f9c33791581ee04554b4208fa530/docs/reports/2026-12-12T1645Z_a2-singbox-1-14-9-compatibility.md)
 
