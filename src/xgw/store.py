@@ -24,6 +24,7 @@ SCHEMA_VERSION = 1
 SCAN_BODY_TIMEOUT = 0.25
 SCAN_BODY_WINDOW = 86400
 SCAN_BODY_REPLAY_BATCH = 128
+MAX_USAGE_COUNTER = 2**63 - 1
 LOG = logging.getLogger(__name__)
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)",
@@ -400,15 +401,23 @@ class Store:
                 rows,
             )
 
+    @staticmethod
+    def _usage_totals(*columns: str) -> str:
+        # Одна повреждённая величина не должна обнулять остальные записи периода.
+        return ", ".join(
+            f"SUM(CASE WHEN {column} BETWEEN 0 AND {MAX_USAGE_COUNTER} THEN {column} END) AS {column}"
+            for column in columns
+        )
+
     def usage_since(self, day: str, *, through: str | None = None) -> list[dict]:
         """Суммы расхода с дня day, при указанном through — до него включительно."""
         period, bounds = "day >= ?", (day,)
         if through is not None:
             period += " AND day <= ?"
             bounds += (through,)
+        totals = self._usage_totals("up", "down", "billed")
         rows = self.conn.execute(
-            "SELECT kind, key, SUM(up) AS up, SUM(down) AS down, SUM(billed) AS billed "
-            f"FROM usage WHERE {period} GROUP BY kind, key", bounds,
+            f"SELECT kind, key, {totals} FROM usage WHERE {period} GROUP BY kind, key", bounds,
         ).fetchall()
         return [dict(row) for row in rows]
 
@@ -431,9 +440,9 @@ class Store:
         if through is not None:
             period += " AND day <= ?"
             bounds += (through,)
+        totals = self._usage_totals("up", "down")
         rows = self.conn.execute(
-            "SELECT day, kind, SUM(up) AS up, SUM(down) AS down "
-            f"FROM usage WHERE {period} GROUP BY day, kind", bounds,
+            f"SELECT day, kind, {totals} FROM usage WHERE {period} GROUP BY day, kind", bounds,
         ).fetchall()
         return [dict(row) for row in rows]
 

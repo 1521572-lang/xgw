@@ -275,6 +275,39 @@ def test_traffic_keeps_counters_when_individual_label_and_quota_fields_are_damag
     assert result["devices_total"] == {"up": 5, "down": 9}
 
 
+def test_traffic_keeps_valid_bytes_when_individual_counters_are_damaged(
+    rig, user, monkeypatch, capsys,
+):
+    monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
+    today, yesterday = "2026-12-12", "2026-12-11"
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    original_report = usage.report
+    monkeypatch.setattr(usage, "report", lambda cfg, paths, days: original_report(
+        cfg, paths, days, clock=lambda: now,
+    ))
+    device = "ip:192.168.50.20"
+    with actions.open_store(rig.paths) as writer:
+        writer.add_usage(yesterday, [(usage.DEVICE, device, 3, 5, 0), (usage.SUB, "main", 10, 20, 30)])
+        with writer.conn:
+            writer.conn.executemany(
+                "INSERT INTO usage (day, kind, key, up, down, billed) VALUES (?, ?, ?, ?, ?, ?)",
+                [(today, usage.DEVICE, device, 7, float("inf"), 0),
+                 (today, usage.SUB, "main", "invalid", 8, -20)],
+            )
+    before = rig.paths.db_file.read_bytes()
+
+    response, payload = user.request("GET", "/api/traffic?days=7")
+    assert response.status == 200
+    result = json.loads(payload)
+    assert result["devices_total"] == {"up": 10, "down": 5}
+    assert result["subscriptions"] == [
+        {"name": "main", "up": 10, "down": 28, "billed": 30, "quota": None},
+    ]
+    assert cli.main(["traffic", "--days", "7", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == result
+    assert rig.paths.db_file.read_bytes() == before
+
+
 def test_traffic_json_cli_matches_the_panel_for_each_period(rig, user, monkeypatch, capsys):
     monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
     fixed_time = 1_800_000_000.0

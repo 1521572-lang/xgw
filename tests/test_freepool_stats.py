@@ -354,6 +354,21 @@ def test_diary_aggregates_only_requested_local_days(store, monkeypatch, output_f
     assert store.path.read_bytes() == before
 
 
+def test_diary_ignores_only_damaged_values_in_a_daily_traffic_group(store):
+    store.add_usage(DAY, [("pool", "good", 3, 9, 0)])
+    with store.conn:
+        store.conn.executemany(
+            "INSERT INTO usage (day, kind, key, up, down, billed) VALUES (?, ?, ?, ?, ?, ?)",
+            [(DAY, "pool", "bad", float("inf"), 5, 0), (DAY, "sub", "bad", -20, "invalid", 0)],
+        )
+    before = store.path.read_bytes()
+    expected = {"day": DAY, "pool_up": 3, "pool_down": 14, "sub_up": 0, "sub_down": 0}
+
+    assert stats.read_report(Paths.from_env(), 1, clock=lambda: NOW) == [expected]
+    assert stats.snapshot(store, 1, clock=lambda: NOW)["days"] == [expected]
+    assert store.path.read_bytes() == before
+
+
 def test_diary_preserves_traffic_after_counter_decode_failure(store, monkeypatch):
     paths = Paths.from_env()
     failed_data = '{"sample":"unreadable"}'
