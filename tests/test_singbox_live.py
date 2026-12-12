@@ -10,9 +10,13 @@
 import base64
 import json
 import os
+import signal
 import socket
 import subprocess
+import sys
 import time
+from contextlib import contextmanager
+from http.client import HTTPResponse
 from pathlib import Path
 
 import pytest
@@ -114,6 +118,37 @@ def test_wireguard_only_config_is_accepted_by_sing_box():
 # --- сервер Xray ← клиент sing-box -------------------------------------------------------
 
 
+def _wait_for_listener(proc: subprocess.Popen, host: str, port: int) -> None:
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        if (code := proc.poll()) is not None:
+            pytest.fail(f"процесс завершился с кодом {code} до открытия {host}:{port}")
+        try:
+            with socket.create_connection((host, port), timeout=0.2):
+                return
+        except OSError:
+            time.sleep(0.05)
+    pytest.fail(f"процесс не открыл {host}:{port} за 8 с")
+
+
+_HTTP_ORIGIN = """
+import sys
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+host, port, directory = sys.argv[1:]
+ThreadingHTTPServer((host, int(port)), partial(Handler, directory=directory)).serve_forever()
+"""
+
+
+def _start_origin(spawn, host: str, port: int, directory: Path, log: str) -> None:
+    proc = spawn([sys.executable, "-c", _HTTP_ORIGIN, host, str(port), str(directory)], log)
+    _wait_for_listener(proc, host, port)
+
+
 @pytest.fixture()
 def lab(tmp_path):
     """Серверы Xray на loopback и origin; процессы убираются при выходе."""
@@ -128,18 +163,21 @@ def lab(tmp_path):
         return proc
 
     origin_port = free_port()
-    (tmp_path / "www").mkdir()
-    (tmp_path / "www" / "hello").write_text("ok", encoding="ascii")
-    spawn(["python3", "-m", "http.server", str(origin_port), "--bind", "127.0.0.1",
-           "--directory", str(tmp_path / "www")], "origin.log")
-    yield tmp_path, origin_port, spawn
-    for proc in reversed(procs):
-        proc.terminate()
-    for proc in procs:
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
+    directory = tmp_path / "www"
+    directory.mkdir()
+    (directory / "hello").write_text("ok", encoding="ascii")
+    try:
+        _start_origin(spawn, "127.0.0.1", origin_port, directory, "origin.log")
+        yield tmp_path, origin_port, spawn
+    finally:
+        for proc in reversed(procs):
+            proc.terminate()
+        for proc in procs:
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=5)
 
 
 def _xray_server(lab, inbound: dict) -> int:
@@ -152,7 +190,8 @@ def _xray_server(lab, inbound: dict) -> int:
     }
     path = tmp_path / f"xray-{port}.json"
     path.write_text(json.dumps(config), encoding="utf-8")
-    spawn([XRAY_BIN, "run", "-c", str(path)], f"xray-{port}.log")
+    proc = spawn([XRAY_BIN, "run", "-c", str(path)], f"xray-{port}.log")
+    _wait_for_listener(proc, "127.0.0.1", port)
     return port
 
 
@@ -185,14 +224,9 @@ def _through_sing_box(lab, link: str, origin: tuple[str, int] | None = None) -> 
         inbound["listen_port"] = ports[inbound["tag"]]
     path = tmp_path / "singbox.json"
     path.write_text(json.dumps(config), encoding="utf-8")
-    spawn([SINGBOX_BIN, "--disable-color", "run", "-c", str(path)], "singbox.log")
     port = ports[singbox.tag_in(node.fingerprint, "d")]
-    for _ in range(50):
-        try:
-            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
-            break
-        except OSError:
-            time.sleep(0.1)
+    proc = spawn([SINGBOX_BIN, "--disable-color", "run", "-c", str(path)], "singbox.log")
+    _wait_for_listener(proc, "127.0.0.1", port)
     proc = subprocess.run(
         ["curl", "-sS", "--max-time", "8", "--socks5-hostname",
          f"xgw-d:{plan.password}@127.0.0.1:{port}", f"http://{origin_host}:{origin_port}/hello"],
@@ -260,34 +294,51 @@ def test_sighup_reloads_the_config_but_cuts_every_open_connection(lab):
 
     write(1)
     proc = spawn([SINGBOX_BIN, "run", "-c", str(tmp_path / "reload.json")], "reload.log")
-    time.sleep(1.0)
+    _wait_for_listener(proc, "127.0.0.1", ports[0])
 
-    def connect(port: int) -> socket.socket:
-        sock = socket.create_connection(("127.0.0.1", port), timeout=3)
-        sock.sendall(b"\x05\x01\x00")
-        assert sock.recv(2) == b"\x05\x00"
-        sock.sendall(b"\x05\x01\x00\x01\x7f\x00\x00\x01" + origin_port.to_bytes(2, "big"))
-        assert sock.recv(10)[1] == 0
+    def request(sock: socket.socket) -> None:
         sock.sendall(b"GET /hello HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n")
-        assert b"200" in sock.recv(4096)
-        return sock
+        with HTTPResponse(sock) as response:
+            response.begin()
+            assert response.status == 200 and not response.will_close
+            assert response.read() == b"ok"
 
-    held = connect(ports[0])
-    with pytest.raises(OSError):  # второго моста в рабочем конфиге ещё нет
-        socket.create_connection(("127.0.0.1", ports[1]), timeout=0.3).close()
-    write(2)
-    proc.send_signal(1)
-    time.sleep(1.5)
-    assert proc.poll() is None, "sing-box завершился вместо перечитывания"
-    socket.create_connection(("127.0.0.1", ports[1]), timeout=1).close()  # теперь слушает
-    held.settimeout(2)
-    try:
-        cut = held.recv(4096) == b""
-    except OSError:
-        cut = True
-    assert cut, "идущее соединение пережило перечитывание — схему можно упростить"
-    connect(ports[0]).close()
-    connect(ports[1]).close()
+    @contextmanager
+    def connect(port: int):
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
+            with sock.makefile("rb") as reply:
+                sock.sendall(b"\x05\x01\x00")
+                assert reply.read(2) == b"\x05\x00"
+                sock.sendall(b"\x05\x01\x00\x01\x7f\x00\x00\x01" + origin_port.to_bytes(2, "big"))
+                header = reply.read(4)
+                assert len(header) == 4 and header[:3] == b"\x05\x00\x00"
+                if header[3] == 3:
+                    size = reply.read(1)
+                    assert size
+                    address_size = size[0]
+                else:
+                    address_size = {1: 4, 4: 16}[header[3]]
+                assert len(reply.read(address_size + 2)) == address_size + 2
+            request(sock)
+            yield sock
+
+    with connect(ports[0]) as held:
+        request(held)  # Один и тот же HTTP/1.1-сеанс жив перед SIGHUP.
+        with pytest.raises(ConnectionRefusedError):  # Второй мост ещё не слушает.
+            with socket.create_connection(("127.0.0.1", ports[1]), timeout=0.3):
+                pass
+        write(2)
+        proc.send_signal(signal.SIGHUP)
+        _wait_for_listener(proc, "127.0.0.1", ports[1])
+        held.settimeout(2)
+        try:
+            cut = held.recv(4096) == b""
+        except ConnectionResetError:
+            cut = True
+        assert cut, "идущее соединение пережило перечитывание"
+        for port in ports:
+            with connect(port):
+                pass
 
 
 def test_wireguard_server_description_connects_to_a_sing_box_wireguard_server(lab):
@@ -307,9 +358,7 @@ def test_wireguard_server_description_connects_to_a_sing_box_wireguard_server(la
     if local.startswith("127."):
         pytest.skip("нет адреса машины вне loopback — WireGuard-сервер sing-box его не пропускает")
     origin_port = free_port()
-    spawn(["python3", "-m", "http.server", str(origin_port), "--bind", local,
-           "--directory", str(tmp_path / "www")], "origin-wg.log")
-    time.sleep(0.5)
+    _start_origin(spawn, local, origin_port, tmp_path / "www", "origin-wg.log")
 
     def pair() -> tuple[str, str]:
         out = subprocess.run([SINGBOX_BIN, "generate", "wg-keypair"], check=True,
