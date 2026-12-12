@@ -1,6 +1,10 @@
-# Следующий шаг · обновление копии тестовой VM ThinkCentre
+# Следующий шаг · приёмка текущего выпуска XGW
 
-P0 · Flash обновляет отдельную копию гостевого образа Noble GA. Кандидат `2afc2119`, ТЗ `47a5f379`. После загрузки с обновлённого диска нужно подтвердить версии пакетов и повторить NFQUEUE и IPv6. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/47a5f379e95dd310e0c304dbc436bbf9e399466c/docs/handoff/P0-A2-A10-VM-REFRESH-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+P1 · Flash проверяет текущий выпуск на принятой Noble VM. Кандидат `9c46f409`, ТЗ `9de13e04`. Требуются полный Unit and Qt, совпадение шести JUnit с общим отчётом и две побайтно одинаковые сборки. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/9de13e04b5ee9057b761b6dcc8737b15ca36ebb9/docs/handoff/P1-NOBLE-RELEASE-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+
+P0 A2/A10 закрыт. В копии VM подтверждены загрузка ядра `6.8.0-155-generic`, SQLite `3.45.1-1ubuntu2.12`, все пять сравнений пакетов, три режима NFQUEUE и пять сценариев IPv6. Хеши образов сверены, обновлённый qcow2 пригоден для P1. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/7e35ea96530764af9a04cecc7b09e8cbd4fa348b/docs/reports/2026-12-12T0720Z_p0-a2-a10-vm-refresh.md)
+
+Для P1 используйте принятый qcow2 с SHA-256 `b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747`. При общем PASS следующий этап плана проверяет происхождение sing-box 1.14.9. [План](../plans/ROADMAP.md)
 
 Сверка исходного образа A2/A10 завершена с итогом `REFRESH_REQUIRED`. У гостя ядро `6.8.0-147.147` и SQLite `3.45.1-1ubuntu2.8` ниже порогов Canonical. Оба пакета Python прошли проверку. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/abb3839cdce4331bf2a969bae051d89692b380a3/docs/reports/2026-12-12T0626Z_p0-a2-a10-vm-baseline.md)
 
