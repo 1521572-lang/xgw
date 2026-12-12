@@ -99,6 +99,31 @@ def test_collector_skips_overdue_ticks_and_takes_deadline_sample(tmp_path):
     assert [item["elapsed_s"] for item in rows] == [0, 75, 135, 195]
 
 
+@pytest.mark.parametrize(("read_seconds", "expected"), [
+    (40, [0, 40, 60, 80, 95]),
+    (45, [0, 60, 80, 95]),
+    (105, [0, 105]),
+], ids=["on-tick", "between-ticks", "past-deadline"])
+def test_collector_schedules_after_slow_read(tmp_path, monkeypatch, read_seconds, expected):
+    now = 100
+    rows = []
+
+    def read_snapshot(*_args, **_kwargs):
+        nonlocal now
+        if not rows:
+            now += read_seconds
+        return {"schema": 1}
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    monkeypatch.setattr(stats, "read_snapshot", read_snapshot)
+    assert diary_collect.collect(Paths(tmp_path), 95, 20, require_ready=False, emit=rows.append,
+                                 clock=lambda: now, sleep=advance) == 0
+    assert [row["elapsed_s"] for row in rows] == expected
+
+
 @pytest.mark.parametrize("args", [
     ["--duration-s", "86401"],
     ["--duration-s", "86400", "--interval-s", "1"],

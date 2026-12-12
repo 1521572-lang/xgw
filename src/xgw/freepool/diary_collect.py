@@ -51,8 +51,9 @@ def collect(
         if elapsed >= duration:
             return 0
         first = False
-        next_tick = min(duration, (int(elapsed // interval) + 1) * interval)
-        sleep(max(0, started + next_tick - clock()))
+        finished = clock() - started
+        next_tick = max(int(elapsed // interval) + 1, ceil(finished / interval)) * interval
+        sleep(max(0, min(duration, next_tick) - finished))
 
 
 def main(argv: list[str] | None = None) -> int:
