@@ -369,6 +369,19 @@ def test_diary_ignores_only_damaged_values_in_a_daily_traffic_group(store):
     assert store.path.read_bytes() == before
 
 
+def test_diary_reports_exact_large_daily_totals(store):
+    store.add_usage(DAY, [
+        ("pool", "first", 3, 2**62 + 5, 0), ("pool", "second", 10, 2**62 + 7, 0),
+        ("pool", "damaged", -30, -30, 0), ("sub", "main", 3, 50, 0),
+    ])
+    before = store.path.read_bytes()
+    expected = {"day": DAY, "pool_up": 13, "pool_down": 2**63 + 12, "sub_up": 3, "sub_down": 50}
+
+    assert stats.read_report(Paths.from_env(), 1, clock=lambda: NOW) == [expected]
+    assert stats.snapshot(store, 1, clock=lambda: NOW)["days"] == [expected]
+    assert store.path.read_bytes() == before
+
+
 def test_diary_preserves_traffic_after_counter_decode_failure(store, monkeypatch):
     paths = Paths.from_env()
     failed_data = '{"sample":"unreadable"}'

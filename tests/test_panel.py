@@ -308,6 +308,31 @@ def test_traffic_keeps_valid_bytes_when_individual_counters_are_damaged(
     assert rig.paths.db_file.read_bytes() == before
 
 
+def test_traffic_reports_exact_large_totals_in_cli_and_panel(rig, user, monkeypatch, capsys):
+    monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
+    now = datetime.datetime(2026, 12, 12, 12).timestamp()
+    original_report = usage.report
+    monkeypatch.setattr(usage, "report", lambda cfg, paths, days: original_report(
+        cfg, paths, days, clock=lambda: now,
+    ))
+    with actions.open_store(rig.paths) as writer:
+        writer.add_usage("2026-12-10", [(usage.SUB, "main", 3, -100, 0)])
+        writer.add_usage("2026-12-11", [(usage.SUB, "main", 5, 2**62 + 5, 0)])
+        writer.add_usage("2026-12-12", [(usage.SUB, "main", 7, 2**62 + 7, 0)])
+        writer.add_usage("2026-12-13", [(usage.SUB, "main", 100, 100, 0)])
+    before = rig.paths.db_file.read_bytes()
+
+    response, payload = user.request("GET", "/api/traffic?days=7")
+    assert response.status == 200
+    result = json.loads(payload)
+    assert result["subscriptions"] == [
+        {"name": "main", "up": 15, "down": 2**63 + 12, "billed": 0, "quota": None},
+    ]
+    assert cli.main(["traffic", "--days", "7", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == result
+    assert rig.paths.db_file.read_bytes() == before
+
+
 def test_traffic_json_cli_matches_the_panel_for_each_period(rig, user, monkeypatch, capsys):
     monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
     fixed_time = 1_800_000_000.0

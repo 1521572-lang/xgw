@@ -13,6 +13,8 @@ import time
 from collections.abc import Iterable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
+from itertools import groupby
+from operator import itemgetter
 from pathlib import Path
 from typing import NamedTuple
 from uuid import uuid4
@@ -401,25 +403,50 @@ class Store:
                 rows,
             )
 
-    @staticmethod
-    def _usage_totals(*columns: str) -> str:
-        # Одна повреждённая величина не должна обнулять остальные записи периода.
-        return ", ".join(
-            f"SUM(CASE WHEN {column} BETWEEN 0 AND {MAX_USAGE_COUNTER} THEN {column} END) AS {column}"
-            for column in columns
-        )
-
-    def usage_since(self, day: str, *, through: str | None = None) -> list[dict]:
-        """Суммы расхода с дня day, при указанном through — до него включительно."""
+    def _usage_groups(
+        self, day: str, through: str | None, keys: tuple[str, ...], counters: tuple[str, ...],
+    ) -> list[dict]:
         period, bounds = "day >= ?", (day,)
         if through is not None:
             period += " AND day <= ?"
             bounds += (through,)
-        totals = self._usage_totals("up", "down", "billed")
+        group_columns = ", ".join(keys)
+        valid = {
+            name: f"CASE WHEN {name} BETWEEN 0 AND {MAX_USAGE_COUNTER} THEN {name} END"
+            for name in counters
+        }
+        totals = ", ".join(f"SUM({expr}) AS {name}" for name, expr in valid.items())
+        try:
+            rows = self.conn.execute(
+                f"SELECT {group_columns}, {totals} FROM usage WHERE {period} "
+                f"GROUP BY {group_columns}", bounds,
+            ).fetchall()
+        except sqlite3.OperationalError as exc:
+            if str(exc) != "integer overflow":
+                raise
+        else:
+            return [dict(row) for row in rows]
+
+        # Целые суммы за период могут быть больше диапазона одного счётчика SQLite.
+        fields = ", ".join(f"{expr} AS {name}" for name, expr in valid.items())
         rows = self.conn.execute(
-            f"SELECT kind, key, {totals} FROM usage WHERE {period} GROUP BY kind, key", bounds,
-        ).fetchall()
-        return [dict(row) for row in rows]
+            f"SELECT {group_columns}, {fields} FROM usage WHERE {period} "
+            f"ORDER BY {group_columns}", bounds,
+        )
+        result = []
+        for key_values, readings in groupby(rows, key=itemgetter(*keys)):
+            summed: dict[str, int | float | None] = dict.fromkeys(counters)
+            for row in readings:
+                for name in counters:
+                    value = row[name]
+                    if value is not None:
+                        summed[name] = (summed[name] or 0) + value
+            result.append({**dict(zip(keys, key_values, strict=True)), **summed})
+        return result
+
+    def usage_since(self, day: str, *, through: str | None = None) -> list[dict]:
+        """Суммы расхода с дня day, при указанном through — до него включительно."""
+        return self._usage_groups(day, through, ("kind", "key"), ("up", "down", "billed"))
 
     def usage_snapshot(
         self, day: str, label_key: str, *, through: str | None = None,
@@ -436,15 +463,7 @@ class Store:
 
     def usage_by_day(self, day: str, *, through: str | None = None) -> list[dict]:
         """Суммы расхода по дню и виду в указанных календарных границах включительно."""
-        period, bounds = "day >= ?", (day,)
-        if through is not None:
-            period += " AND day <= ?"
-            bounds += (through,)
-        totals = self._usage_totals("up", "down")
-        rows = self.conn.execute(
-            f"SELECT day, kind, {totals} FROM usage WHERE {period} GROUP BY day, kind", bounds,
-        ).fetchall()
-        return [dict(row) for row in rows]
+        return self._usage_groups(day, through, ("day", "kind"), ("up", "down"))
 
     def prune_usage(self, before: str) -> None:
         with self.conn:
