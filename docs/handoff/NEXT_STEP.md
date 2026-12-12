@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · чтение журнала событий
+# Следующие шаги · P2 · повтор проверки журнала событий
 
-**P2 · чтение журнала событий.** Flash сравнивает семь сценариев панели и разовый статус CLI с родителем. Проверить отказ чтения, старые базы, сохранение корректных событий и восстановление Web, Qt и Android. [Кандидат `d7ca851b`](https://github.com/1521572-lang/xgw/commit/d7ca851bd73f3bfe941cd8c48e3c756922e81d15) · [ТЗ `fbf333d3` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/fbf333d319bba33d48a6d2b3f3ee7f6bc9e67438/docs/handoff/P2-PANEL-EVENTS-READ-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+**P2 · повтор проверки журнала событий.** Flash сравнивает два упавших сценария CLI и Android до и после исправления тестов. Затем повторяет проверку чтения, общей транзакции, восстановления клиентов и сборки на локальных данных. [Кандидат `0a02ca4b`](https://github.com/1521572-lang/xgw/commit/0a02ca4b18b053c10374d036f83271131be94330) · [ТЗ `a5540fce` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/a5540fcedde364a738a7096ac2edb3f4527ed4ce/docs/handoff/P2-PANEL-EVENTS-READ-R2-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+
+На `d7ca851b` по ТЗ `fbf333d3` прошли 489 проверок. Два сценария упали, одна проверка Xray штатно пропущена. READ 7/7 входит в DIAG. В CLI тест не учёл событие generate из фикстуры. В Android-заглушке не было createTextNode. Оба теста исправлены. Приёмка ждёт повтора. [Отчёт P2 о чтении журнала](https://github.com/1521572-lang/xgw/blob/2f72307f5a039d73e8ac057e7df0269bdf2af64b/docs/reports/2026-12-12T2330Z_p2-panel-events-read.md).
 
 На `f4210514` по ТЗ `5e4b69a0` прошла 451 проверка, один штатный пропуск Xray. READ 5/5 входит в DIAG. На родителе воспроизведены три расхождения. Подтверждены общий снимок, восстановление чтения, совместимость со старой базой и показ ошибки в Web и Qt. Прежнее I001 исчезло, два E501 остаются. [Отчёт P2 о чтении диагностики](https://github.com/1521572-lang/xgw/blob/141cbdd4945dee10c4bc9c7aaf61b656433bb7a7/docs/reports/2026-12-12T2307Z_p2-saved-diag-read.md).
 
