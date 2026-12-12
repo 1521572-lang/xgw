@@ -3323,6 +3323,7 @@ def test_first_check_waits_for_a_spare_that_passed_the_scan(daemon):
     other["spares"] = "OK"
     daemon.t += 61  # внеочередной скан — не чаще раза в минуту
     daemon.tick()  # заказан скан запасных
+    daemon.refresh_wait = None  # Дожидаемся применения замены после скана.
     daemon.tick()  # скан и замена
     assert victim not in daemon.tags("proxy")
 
@@ -4110,6 +4111,7 @@ def test_pin_does_not_stop_replacing_dead_members(daemon):
     daemon.set_alive(**{victim.replace("-", "_"): False})
     daemon.tick()
     daemon.t += daemon.cfg.filters.rotate_after_min * 60 + 1
+    daemon.refresh_wait = None  # Сверяем участников после применения ротации.
     daemon.tick()
     assert chosen in daemon.tags("proxy") and victim not in daemon.tags("proxy")
 
