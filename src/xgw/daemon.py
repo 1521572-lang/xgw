@@ -1210,6 +1210,13 @@ class Daemon:
         if stop.is_set():
             with cleanup("background"):
                 self._drain_background_on_stop()
+            with cleanup("usage"):
+                try:
+                    self.meter.flush(self.store)
+                except sqlite3.Error:
+                    self.log.error("не удалось записать накопленный расход трафика при остановке")
+                    if shutdown is not None and shutdown.requested_at is not None:
+                        shutdown.failed_phases.append("usage")
         with cleanup("diary"):
             saved = self.diary.flush(force=True)
             if saved is False and shutdown is not None and shutdown.requested_at is not None:

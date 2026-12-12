@@ -136,8 +136,8 @@ def test_logs_shutdown_json_validates_normalizes_and_omits_raw_messages(monkeypa
         })
 
     current = {
-        "result": "error", "total_s": 1.9, "phases_s": {"diary": 0.03, "background": 0.84},
-        "failed_phases": ["diary"], "private_exception": "private detail",
+        "result": "error", "total_s": 1.9, "phases_s": {"usage": 0.02, "diary": 0.03, "background": 0.84},
+        "failed_phases": ["usage", "diary"], "private_exception": "private detail",
     }
     legacy = {"result": "complete", "total_s": 0.3, "phases_s": {"store": 0.0}}
     sample = "\n".join((
@@ -171,8 +171,8 @@ def test_logs_shutdown_json_validates_normalizes_and_omits_raw_messages(monkeypa
     table = json.loads(out)
     first, second = table["records"]
     assert first["at_utc"].endswith(".123Z") and second["at_utc"].endswith(".000Z")
-    assert first["failed_phases"] == ["diary"] and second["failed_phases"] is None
-    assert first["phases_s"] == {"diary": 0.03, "background": 0.84}
+    assert first["failed_phases"] == ["usage", "diary"] and second["failed_phases"] is None
+    assert first["phases_s"] == {"usage": 0.02, "diary": 0.03, "background": 0.84}
     assert table["skipped"] == 7
 
 

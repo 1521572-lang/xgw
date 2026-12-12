@@ -13,7 +13,7 @@ import links
 import pytest
 from test_nfqws2 import WorkerHost
 
-from xgw import engine, fetch, nfqws2, zapret2
+from xgw import engine, fetch, nfqws2, usage, zapret2
 from xgw.apply.applier import ApplyOutcome
 from xgw.apply.singbox import SingboxOutcome
 from xgw.config import Config, Subscription
@@ -1848,6 +1848,7 @@ def test_daemon_stop_records_phases_from_the_first_signal(daemon, monkeypatch):
     monkeypatch.setattr(daemon, "_sleep", lambda *args: None)
     monkeypatch.setattr(daemon, "close_desync", lambda **kwargs: spend(0.5))
     monkeypatch.setattr(daemon, "_drain_background_on_stop", lambda: spend(3))
+    monkeypatch.setattr(daemon.meter, "flush", lambda *_: spend(0.1))
     monkeypatch.setattr(daemon.diary, "flush", lambda **kwargs: spend(0.2))
     close = daemon.store.close
 
@@ -1860,8 +1861,43 @@ def test_daemon_stop_records_phases_from_the_first_signal(daemon, monkeypatch):
     daemon.store = Store(daemon.paths.db_file)
     assert timing.phases == {
         "finish_tick": 2.0, "retire_desync": 0.5, "background": 3.0,
-        "diary": 0.2, "store": 0.1,
+        "usage": 0.1, "diary": 0.2, "store": 0.1,
     }
+
+
+@pytest.mark.parametrize("stopping", [True, False], ids=["stop", "reload"])
+def test_daemon_preserves_pending_traffic_at_exit(daemon, monkeypatch, stopping):
+    daemon.t = datetime.datetime(2026, 12, 12, 12).timestamp()
+    monkeypatch.setattr(daemon.meter, "clock", lambda: daemon.t)
+    monkeypatch.setattr(daemon.meter, "runner", None)
+    monkeypatch.setattr(daemon, "close_desync", lambda **_: None)
+
+    def metrics(up, down):
+        return {"stats": {"outbound": {"direct": {"uplink": up, "downlink": down}}}}
+
+    assert not daemon.meter.step(daemon.store, metrics(100, 200), None, ())
+    daemon.t += 15
+    assert not daemon.meter.step(daemon.store, metrics(115, 225), None, ())
+    day = usage.today(lambda: daemon.t)
+    assert daemon.store.usage_since(day) == []
+
+    def unexpected_command(*_args, **_kwargs):
+        pytest.fail("the final write must only use pending samples")
+
+    monkeypatch.setattr(daemon.meter, "runner", unexpected_command)
+    stop = threading.Event()
+    timing = ShutdownTiming(stop)
+    if stopping:
+        timing.request()
+    daemon.run(stop, changed=lambda: True, shutdown=timing)
+    daemon.store = Store(daemon.paths.db_file)
+
+    expected = [{"kind": usage.DIRECT, "key": usage.DIRECT, "up": 15, "down": 25, "billed": 0}]
+    assert ("usage" in timing.phases) is stopping
+    assert timing.failed_phases == []
+    assert daemon.store.usage_since(day) == (expected if stopping else [])
+    assert daemon.meter.flush(daemon.store) is (not stopping)
+    assert daemon.store.usage_since(day) == expected
 
 
 def test_stop_attempts_background_drain_and_store_close_after_an_early_error(daemon, monkeypatch):
@@ -1883,19 +1919,24 @@ def test_stop_attempts_background_drain_and_store_close_after_an_early_error(dae
         observed.append("diary")
         raise sqlite3.OperationalError("private database path")
 
+    def fail_usage(*_args):
+        observed.append("usage")
+        raise sqlite3.OperationalError("private usage database path")
+
     daemon.diary.days()
     daemon.diary._dirty = True
     original_store = daemon.store
     monkeypatch.setattr(original_store, "set_meta", fail_save)
     monkeypatch.setattr(daemon, "close_desync", close_desync)
     monkeypatch.setattr(daemon, "_drain_background_on_stop", lambda: observed.append("background"))
+    monkeypatch.setattr(daemon.meter, "flush", fail_usage)
 
     timing.request()
     daemon.run(stop, shutdown=timing)
     daemon.store = Store(daemon.paths.db_file)
-    assert observed == ["retire_desync", "background", "diary"]
-    assert timing.failed_phases == ["retire_desync", "diary"]
-    assert set(timing.phases) == {"finish_tick", "retire_desync", "background", "diary", "store"}
+    assert observed == ["retire_desync", "background", "usage", "diary"]
+    assert timing.failed_phases == ["retire_desync", "usage", "diary"]
+    assert set(timing.phases) == {"finish_tick", "retire_desync", "background", "usage", "diary", "store"}
     with pytest.raises(sqlite3.ProgrammingError):
         original_store.conn.execute("PRAGMA quick_check")
 

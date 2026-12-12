@@ -22,7 +22,7 @@ nftables — раз в USAGE_EVERY, тогда же накопленное пи�
 означает сброс (перезапуск Xray, истёкший элемент набора), и тогда разница — само значение.
 Первый отсчёт Xray после запуска демона — только база: счётчики копились и до него, а
 записанное прошлым запуском повторять нельзя; таблицу учёта новый демон ставит заново, и её
-счётчики идут с нуля. Теряется не больше USAGE_EVERY — незаписанное к остановке демона. В базу
+счётчики идут с нуля. При штатной остановке демон записывает накопленные разницы. В базу
 состояния (state.db, таблица usage) пишутся суммы по дням: день, вид, ключ, байт вверх и вниз,
 учтено подпиской. Хранятся USAGE_DAYS дней.
 """
@@ -197,6 +197,15 @@ class Meter:
             self._pending_labels.update(labels)
         if reset_nft_baseline:
             self._nft_last = {}  # Первый отсчёт следующей таблицы считается с нуля.
+        written = self.flush(store)
+        if self._pruned != day:
+            before = datetime.date.fromisoformat(day) - datetime.timedelta(days=USAGE_DAYS)
+            store.prune_usage(before.isoformat())
+            self._pruned = day
+        return written
+
+    def flush(self, store: Store) -> bool:
+        """Записать накопленный расход и подписи. True, если записан расход."""
         rows = [(*identity, *counters) for identity, counters in sorted(self._pending.items())]
         if rows:
             store.add_usage_batch(rows)
@@ -204,10 +213,6 @@ class Meter:
         if self._pending_labels:
             self._save_labels(store, self._pending_labels)
             self._pending_labels.clear()
-        if self._pruned != day:
-            before = datetime.date.fromisoformat(day) - datetime.timedelta(days=USAGE_DAYS)
-            store.prune_usage(before.isoformat())
-            self._pruned = day
         return bool(rows)
 
     def _add(self, last: Mapping[str, int | None] | None, readings: Mapping[str, int | None],

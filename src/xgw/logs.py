@@ -36,7 +36,7 @@ TAIL_BYTES = 4 * 1024 * 1024  # сколько читать с конца фай
 SHUTDOWN_MAX_LINES = 1000
 SHUTDOWN_QUERY_TIMEOUT = 15
 SHUTDOWN_PHASES = (
-    "finish_tick", "cancel_provider_dns", "retire_desync", "background", "diary", "store",
+    "finish_tick", "cancel_provider_dns", "retire_desync", "background", "usage", "diary", "store",
     "status_page", "final_desync", "net_events", "panel",
 )
 
