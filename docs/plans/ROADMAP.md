@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 12 декабря.** P2 · Flash проверяет точные большие суммы трафика на `5477d2e1`. CLI, ответ панели и дневник FreePool должны сохранить целый итог при переполнении суммы SQLite. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/13fddb85e26a682c172009c2d660860cdf24f194/docs/handoff/P2-USAGE-WIDE-TOTALS-THINKCENTRE-2026-12-12.md)
+**Следующий шаг на 12 декабря.** P2 · Flash проверяет большие суммы трафика в сводке наблюдений FreePool на `aa4ac322`. Сводка должна принять большой целый расход и точно посчитать разницу через полночь. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/25b27497bf9819a4b93918b4c4f0eb7b0437a48f/docs/handoff/P2-DIARY-WIDE-TOTALS-THINKCENTRE-2026-12-12.md)
+
+На `5477d2e1` принято точное суммирование больших объёмов трафика. На ThinkCentre прошли 132 проверки без падений и пропусков. Подтверждены точность целого итога в CLI, ответе панели и снимке FreePool, исключение недопустимых значений и сохранность файла базы. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1200f918814d8038c66c0a9ad85fa26f79322dc3/docs/reports/2026-12-12T0418Z_p2-usage-wide-totals.md)
 
 На `4e1e3f9f` принята обработка повреждённых счётчиков. На ThinkCentre прошли 130 проверок без падений и пропусков. Подтверждены сохранность исправных значений в общем отчёте и дневнике FreePool, совпадение данных CLI и панели и побайтовая сохранность базы. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f0acf82945b455d97d1bdb8933aba30474177e6c/docs/reports/2026-12-12T0108Z_p2-usage-counter-validation.md)
 
