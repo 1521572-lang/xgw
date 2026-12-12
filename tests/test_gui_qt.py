@@ -104,6 +104,73 @@ def test_tray_quick_access_reuses_guarded_actions(qapp, monkeypatch):
         ui.close()
 
 
+@pytest.mark.parametrize(("choice", "fill"), [("dark", "#282530"), ("light", "#f0eef6")])
+def test_tray_quick_primary_matches_disabled_controls(qapp, monkeypatch, choice, fill):
+    from xgw import trayapp
+
+    ui = trayapp.TrayApp(SimpleNamespace(port=8781), trayapp._qt())
+    ui.timer.stop()
+    settings = SimpleNamespace(value=lambda *_: choice)
+    monkeypatch.setattr(ui.QtCore, "QSettings", lambda *_: settings)
+    primary = ui.quick_buttons["open"]
+    seen = []
+    monkeypatch.setattr(ui, "do", seen.append)
+
+    def background(button):
+        image = button.grab().toImage()
+        return image.pixelColor(image.width() // 10, image.height() // 2).name()
+
+    def snapshot(state):
+        folder = os.environ.get("XGW_DASHBOARD_SCREENSHOTS")
+        if folder:
+            assert ui.quick.grab().save(str(Path(folder) / f"quick-{choice}-{state}.png"))
+
+    try:
+        ui.show_quick()
+        qapp.processEvents()
+        assert background(primary) in {"#6844ed", "#5634ce"}
+        snapshot("enabled")
+        primary.setEnabled(False)
+        qapp.processEvents()
+        assert background(primary) == background(ui.quick_buttons["speed"]) == fill
+        snapshot("disabled")
+        primary.click()
+        assert ui.quick.isVisible() and not seen
+        primary.setEnabled(True)
+        qapp.processEvents()
+        assert background(primary) in {"#6844ed", "#5634ce"}
+        primary.click()
+        assert seen == ["open"] and not ui.quick.isVisible()
+    finally:
+        ui.close()
+
+
+def test_tray_quick_stays_on_screen_when_job_status_changes(qapp):
+    from xgw import trayapp
+
+    ui = trayapp.TrayApp(SimpleNamespace(port=8781), trayapp._qt())
+    ui.timer.stop()
+    try:
+        ui._show_state({"state": "HEALTHY"}, "")
+        ui.show_quick()
+        area = qapp.primaryScreen().availableGeometry()
+        ui._quick_anchor = area.bottomRight()
+        ui._place_quick()
+        qapp.processEvents()
+        initial = ui.quick.frameGeometry()
+        assert area.contains(initial)
+        ui._show_state({"state": "HEALTHY", "core_job": True}, "")
+        qapp.processEvents()
+        expanded = ui.quick.frameGeometry()
+        assert expanded.height() > initial.height()
+        assert area.contains(expanded) and expanded.bottom() == initial.bottom()
+        ui._show_state({"state": "HEALTHY"}, "")
+        qapp.processEvents()
+        assert ui.quick.frameGeometry() == initial
+    finally:
+        ui.close()
+
+
 def test_tray_qt_keeps_events_and_disregards_an_older_poll(qapp, monkeypatch):
     from xgw import trayapp
 

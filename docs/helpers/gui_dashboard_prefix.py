@@ -17,14 +17,15 @@ SESSION = Path(__file__).with_name("gui_dashboard_session.py")
 
 
 def stage(source, prefix, env):
+    expected = attestation.manifest(source)
     subprocess.run(
         [sys.executable, "-B", "-P", "-c", INSTALL, str(source), str(prefix)],
         cwd=prefix.parent, env={**env, "PYTHONPATH": str(source / "src")},
         check=True, timeout=240, stdout=subprocess.DEVNULL,
     )
-    state = attestation.readiness(source, source, prefix)
-    if state["state"] != "BASELINE":
+    if not attestation.installed_matches(expected, prefix):
         raise ValueError("temporary installation differs from its manifest")
+    print(f"MANIFEST=MATCH FILES={len(expected)}", flush=True)
 
 
 def probe(phase, prefix, env):

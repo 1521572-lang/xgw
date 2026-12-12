@@ -131,6 +131,7 @@ def run_window(root: Path, source: Path, backup: Path, work: Path) -> None:
         raise live.WindowError("INSTALL_TRANSACTION_ALREADY_PRESENT")
     if any((root / path).parent.stat().st_dev != work.stat().st_dev for path in CODE_PATHS):
         raise live.WindowError("ROLLBACK_STAGING_MUST_SHARE_FILESYSTEM")
+    expected = attestation.manifest(source)
     compare_backup(root, backup)
     saved = work / "saved"
     extract_backup(backup, saved)
@@ -155,8 +156,7 @@ def run_window(root: Path, source: Path, backup: Path, work: Path) -> None:
 
     try:
         live.install(source)
-        state = attestation.readiness(source, source, root)
-        if state["state"] != "BASELINE" or state["expected"] != 631:
+        if not attestation.installed_matches(expected, root):
             raise live.WindowError("INSTALLED_PAYLOAD_MISMATCH")
         if live.entrypoint() != launcher:
             raise live.WindowError("ENTRYPOINT_CHANGED")
@@ -171,7 +171,8 @@ def run_window(root: Path, source: Path, backup: Path, work: Path) -> None:
             raise
         print("ROLLBACK=PASS", flush=True)
         raise live.WindowError("CANDIDATE_REJECTED") from exc
-    print("APPLY=PASS FILES=631 CORES=MATCH SETTINGS=MATCH UNIT=MATCH DB=OK", flush=True)
+    print(f"APPLY=PASS FILES={len(expected)} CORES=MATCH SETTINGS=MATCH UNIT=MATCH DB=OK",
+          flush=True)
 
 
 def rollback(root: Path, source: Path, backup: Path, work: Path, original: dict, lib_mode: int,

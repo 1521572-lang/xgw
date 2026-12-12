@@ -12,7 +12,16 @@ from docs.helpers.proton_code_rehearsal import BACKUP_PATHS, CODE_PATHS, fingerp
 from xgw.store import SCHEMA_VERSION
 
 
-def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch):
+def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch, capsys):
+    _exercise_install(tmp_path, monkeypatch, capsys, "https_failure")
+
+
+@pytest.mark.parametrize("outcome", ["changed_digest", "success"])
+def test_install_checks_frozen_manifest(tmp_path, monkeypatch, capsys, outcome):
+    _exercise_install(tmp_path, monkeypatch, capsys, outcome)
+
+
+def _exercise_install(tmp_path, monkeypatch, capsys, outcome):
     root = tmp_path / "root"
     candidate = tmp_path / "release"
     work = tmp_path / "window"
@@ -53,14 +62,22 @@ def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch):
     units[window.live.DAEMON] = "ActiveState=active\nMainPID=30\n"
     monkeypatch.setattr(window.live, "units", lambda: units.copy())
     monkeypatch.setattr(window.live, "entrypoint", lambda: (root / CODE_PATHS[-1]).read_bytes())
-    monkeypatch.setattr(window.attestation, "readiness", lambda *_: {
-        "state": "BASELINE", "expected": 631,
-    })
+    for name, body in (("src/xgw/new", b"new"), ("vpn_ui/xgw/locations.py", b"gui"),
+                       ("packaging/old", b"old"), ("config.example.toml", b"\n")):
+        path = candidate / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(body)
 
-    def install(_source):
+    def install(source):
         directory = root / CODE_PATHS[0]
         (directory / "old").unlink()
         (directory / "new").write_bytes(b"new")
+        gui = directory / "_desktop/vpn_ui/xgw/locations.py"
+        gui.parent.mkdir(parents=True)
+        if outcome == "changed_digest":
+            # Changing both copies must not change the pre-install reference.
+            (source / "vpn_ui/xgw/locations.py").write_bytes(b"changed")
+        gui.write_bytes((source / "vpn_ui/xgw/locations.py").read_bytes())
 
     monkeypatch.setattr(window.live, "install", install)
     starts = iter((31, 32))
@@ -78,7 +95,7 @@ def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch):
         return ""
 
     monkeypatch.setattr(window.live, "run", run)
-    responses = iter((True, False, True))
+    responses = iter((True, outcome != "https_failure", True))
 
     def https(port):
         assert port == 10809
@@ -86,10 +103,20 @@ def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch):
             raise window.live.WindowError("HTTPS_CONTROL_FAILED")
 
     monkeypatch.setattr(window.live, "https", https)
+    if outcome == "success":
+        window.run_window(root, candidate, backup, work)
+        assert calls == ["start"]
+        assert "APPLY=PASS FILES=4 " in capsys.readouterr().out
+        return
+
     with pytest.raises(window.live.WindowError, match="CANDIDATE_REJECTED"):
         window.run_window(root, candidate, backup, work)
 
-    assert calls == ["start", "stop", "start"]
+    if outcome == "changed_digest":
+        assert "INSTALLED_PAYLOAD_MISMATCH" in capsys.readouterr().out
+        assert calls == ["stop", "start"]
+    else:
+        assert calls == ["start", "stop", "start"]
     assert fingerprint(root, BACKUP_PATHS) == original
     assert original_file.stat().st_mtime_ns == timestamp
     assert (work / "rejected" / CODE_PATHS[0] / "new").read_bytes() == b"new"

@@ -56,7 +56,15 @@ def manifest(tree: Path) -> dict[Path, str]:
 
 
 def readiness(baseline: Path, candidate: Path, root: Path) -> dict:
-    old, new = manifest(baseline), manifest(candidate)
+    return _compare(manifest(baseline), manifest(candidate), root)
+
+
+def installed_matches(expected: dict[Path, str], root: Path) -> bool:
+    """Compare the prefix to the path and digest snapshot taken before installation."""
+    return bool(expected) and _compare(expected, expected, root)["state"] == "BASELINE"
+
+
+def _compare(old: dict[Path, str], new: dict[Path, str], root: Path) -> dict:
     paths = old.keys() | new.keys()
     changed = {path for path in paths if old.get(path) != new.get(path)}
     code_only = old.keys() == new.keys() and all(

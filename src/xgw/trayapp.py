@@ -176,13 +176,25 @@ class TrayApp:
             QLabel {{ background: transparent; color: {ink}; }}
             QLabel#Brand {{ font-weight: 600; font-size: 20px; }}
             QPushButton {{ padding: 10px; border-radius: 7px; color: {ink}; background: {fill}; }}
-            QPushButton:hover, QPushButton:focus {{ background: {hover}; }}
-            QPushButton:disabled {{ color: {hint}; }}
-            QPushButton#Primary {{ color: white; background: #6844ed; font-weight: 600; }}
-            QPushButton#Primary:hover, QPushButton#Primary:focus {{ background: #5634ce; }}
+            QPushButton:enabled:hover, QPushButton:enabled:focus {{ background: {hover}; }}
+            QPushButton#Primary:enabled {{ color: white; background: #6844ed; font-weight: 600; }}
+            QPushButton#Primary:enabled:hover, QPushButton#Primary:enabled:focus {{
+                background: #5634ce;
+            }}
+            QPushButton:disabled, QPushButton#Primary:disabled {{
+                color: {hint}; background: {fill};
+            }}
         """)
+        self._quick_anchor = self.QtGui.QCursor.pos()
+        self._place_quick()
+        self.quick.show()
+        if self.quick_buttons["open"].isEnabled():
+            self.quick_buttons["open"].setFocus()
+
+    def _place_quick(self) -> None:
+        # Keep a growing status message on the screen where the menu opened.
         self.quick.adjustSize()
-        cursor = self.QtGui.QCursor.pos()
+        cursor = self._quick_anchor
         screen = self.app.screenAt(cursor) or self.app.primaryScreen()
         area = screen.availableGeometry()
         x = min(cursor.x() - self.quick.width() // 2, area.right() - self.quick.width() + 1)
@@ -190,8 +202,6 @@ class TrayApp:
         if y < area.top():
             y = min(cursor.y() + 6, area.bottom() - self.quick.height() + 1)
         self.quick.move(max(x, area.left()), max(y, area.top()))
-        self.quick.show()
-        self.quick_buttons["open"].setFocus()
 
     # --- данные ---------------------------------------------------------------
 
@@ -262,9 +272,10 @@ class TrayApp:
             status = "Шлюз · " + status
             if self.state.get("core_job"):
                 status += "\nИдёт обновление или возврат ядра"
-        self.quick_status.setText(status)
-        if self.quick.isVisible():
-            self.quick.adjustSize()
+        if self.quick_status.text() != status:
+            self.quick_status.setText(status)
+            if self.quick.isVisible():
+                self._place_quick()
 
     # --- действия ---------------------------------------------------------------
 
