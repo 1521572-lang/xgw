@@ -98,7 +98,9 @@ ThinkCentre принял `--sysroot` на `46b55e5f`. Xray и sing-box прош�
 
 Повтор A2 на `46b55e5f` принят. В чистом sysroot ссылка `lib → usr/lib` создана командами ТЗ, загрузчик найден внутри него. Sing-box 1.14.7 запустился через QEMU, принял корректный конфиг и отклонил ошибочный. Все три фазы прошли. [Отчёт повторной проверки](https://github.com/1521572-lang/xgw/blob/2f2575c1ef0a9e75bc5b7a291ec1388dc416fa4e/docs/reports/2026-12-06T1935Z_a2-arm64-qemu-sysroot-layout.md)
 
-**Следующий шаг на 12 декабря.** P2 · Flash проверяет большие суммы трафика в сводке наблюдений FreePool на `aa4ac322`. Сводка должна принять большой целый расход и точно посчитать разницу через полночь. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/25b27497bf9819a4b93918b4c4f0eb7b0437a48f/docs/handoff/P2-DIARY-WIDE-TOTALS-THINKCENTRE-2026-12-12.md)
+**Следующий шаг на 12 декабря.** P2 · Flash проверяет запись учёта после коррекции часов на `17e31730`. Трафик и дневник FreePool должны возобновить запись после перевода часов назад, сохранить даты и вернуться к обычному интервалу. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/11bc9f7ca4bbefed864a4c2f41173ffdcc32a280/docs/handoff/P2-USAGE-CLOCK-CORRECTION-THINKCENTRE-2026-12-12.md)
+
+На `aa4ac322` принята точность больших сумм в сводке наблюдений FreePool. На ThinkCentre прошли 132 проверки без падений и пропусков. Подтверждены точная разница через полночь, полное окно наблюдения и отказ при недопустимых значениях. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/d09bb5cf3cd1aacb75117b4162f48efba3bb0017/docs/reports/2026-12-12T0447Z_p2-diary-wide-totals.md)
 
 На `5477d2e1` принято точное суммирование больших объёмов трафика. На ThinkCentre прошли 132 проверки без падений и пропусков. Подтверждены точность целого итога в CLI, ответе панели и снимке FreePool, исключение недопустимых значений и сохранность файла базы. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1200f918814d8038c66c0a9ad85fa26f79322dc3/docs/reports/2026-12-12T0418Z_p2-usage-wide-totals.md)
 
