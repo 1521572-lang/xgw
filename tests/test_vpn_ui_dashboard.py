@@ -86,20 +86,41 @@ def test_header_click_sorts_speed_and_keeps_selection(dashboard):
     QtWidgets.QApplication.processEvents()
     tree = pane.servers
     header = tree.header()
-    fast, slow = (row["tag"] for row in data["servers"][:2])
-    tree.setCurrentItem(pane._rows[slow])
-    assert header.isVisible() and tree.topLevelItemCount() > 2
-    for expected in ([fast, slow], [slow, fast]):
+    # The main subscription includes a measured spare between the two live servers.
+    active, spare, selected = "proxy-nl-a1a1", "spare-pl-f6f6", "proxy-de-b2b2"
+    source = [row for row in data["servers"] if row["source"] == "main"]
+    measured = {row["tag"]: row["speed_mbps"] for row in source
+                if row.get("speed_mbps") is not None}
+    assert measured == {active: 87.3, spare: 63.4, selected: 41.0}
+    assert header.isVisible() and tree.topLevelItemCount() == len(source)
+    unknown = set(pane._rows) - measured.keys()
+    assert unknown
+    tree.setCurrentItem(pane._rows[selected])
+
+    def check_order(expected):
+        order = [tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole)
+                 for i in range(tree.topLevelItemCount())]
+        assert order[:len(expected)] == expected
+        assert sorted(order[len(expected):]) == sorted(unknown)
+        assert pane.current_entry().id == selected
+        assert window.bridge.active_id == active
+
+    for expected in ([active, spare, selected], [selected, spare, active]):
         x = header.sectionViewportPosition(1) + header.sectionSize(1) // 2
         point = QtCore.QPoint(x, header.viewport().height() // 2)
         assert header.logicalIndexAt(point) == 1
         QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=point)
+        check_order(expected)
         window.bridge.on_state(data)
-        order = [tree.topLevelItem(i).data(0, Qt.ItemDataRole.UserRole)
-                 for i in range(tree.topLevelItemCount())]
-        assert order[:2] == expected
-        assert pane.current_entry().id == slow
-        assert window.bridge.active_id == fast
+        check_order(expected)
+
+    # A new measurement moves the highlighted row, without another header click.
+    updated = [
+        {**row, "speed_mbps": 100.0} if row.get("tag") == selected else row
+        for row in data["servers"]
+    ]
+    window.bridge.on_state({**data, "servers": updated})
+    check_order([spare, active, selected])
 
 
 def test_enter_expands_country_and_opens_server_details(dashboard):
