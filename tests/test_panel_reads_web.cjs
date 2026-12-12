@@ -33,6 +33,12 @@ class Element {
   text() { return [this.textContent, ...this.children.map(child => child.text())].join(" "); }
 }
 
+function createTextNode(value) {
+  const node = new Element();
+  node.textContent = String(value);
+  return node;
+}
+
 function page(storage = new Map(), clipboard) {
   const elements = new Map();
   const element = id => {
@@ -51,11 +57,7 @@ function page(storage = new Map(), clipboard) {
     addEventListener: (event, callback) => documentEvents.set(event, callback),
     createElement: () => new Element(),
     createElementNS: () => new Element(),
-    createTextNode(text) {
-      const node = new Element();
-      node.textContent = text;
-      return node;
-    },
+    createTextNode,
   };
   let now = 0;
   let reloads = 0;
@@ -177,7 +179,12 @@ function androidPage() {
   };
   const context = {
     Node: Element, window: {},
-    document: {getElementById: element, createElement: () => new Element(), addEventListener() {}},
+    document: {
+      getElementById: element,
+      createElement: () => new Element(),
+      createTextNode,
+      addEventListener() {},
+    },
   };
   vm.runInNewContext(script.replace(boot, `
     globalThis.showTailscale = renderTailscale;

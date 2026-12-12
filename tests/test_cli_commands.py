@@ -323,6 +323,7 @@ def test_status_one_shot_filters_invalid_sqlite_events(gateway, monkeypatch, cap
     gateway.paths.status_file.unlink(missing_ok=True)
     db = gateway.paths.db_file
     with closing(Store(db)) as store:
+        previous = store.recent_events()
         store.add_event("apply", "целая строка из базы")
         with store.conn:
             store.conn.executemany("INSERT INTO events (ts, kind, detail) VALUES (?, ?, ?)", [
@@ -334,9 +335,10 @@ def test_status_one_shot_filters_invalid_sqlite_events(gateway, monkeypatch, cap
 
     assert gateway.run("status", "--json") == 0
     events = json.loads(capsys.readouterr().out)["events"]
-    assert [row["detail"] for row in events] == [
+    assert [row["detail"] for row in events[:2]] == [
         "старая строка без времени", "целая строка из базы",
     ]
+    assert events[2:] == previous
     assert db.read_bytes() == before
 
 
