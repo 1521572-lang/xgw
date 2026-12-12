@@ -63,7 +63,6 @@ from .. import (
 from .. import pin as pinning
 from .. import tailscale as ts
 from ..config import Config
-from ..freepool import pool as pooling
 from ..freepool.store import PoolStore
 from ..generator import validate
 from ..generator.builder import BALANCER_TAG
@@ -77,6 +76,7 @@ from . import httpbound, server_geo, status
 from . import record as recording
 from .appapi import AppApi
 from .panel_netcheck import PanelNetcheck
+from .panel_pool import PanelPool
 from .panel_traffic import PanelTraffic
 from .record import MAX_SECONDS, Recorder, RecordError
 from .speed import SKIP_PRICE
@@ -314,6 +314,7 @@ class Panel:
         # Запись трафика устройства: кнопка в строке устройства (record.py).
         self.recorder = Recorder(paths.records_dir, on_done=self._event)
         self._netcheck = PanelNetcheck(paths, runner, self.log)
+        self._pool = PanelPool(paths, self.log, lambda: self.cfg)
         self._traffic = PanelTraffic(paths, self.log)
         # Вкладка панели на этой машине (time.monotonic, 0 — не было): seen — опрашивала шлюз
         # (она на экране), focused — опрашивала, будучи в фокусе, hidden — скрылась (окно
@@ -911,17 +912,12 @@ class Panel:
         """Вкладка «Бесплатные серверы»: строки серверов пула (freepool.pool.server_rows).
         Страница просит их, только пока вкладка открыта, и заново — когда демон пересчитал
         сводку пула (summary.computed_at): сотни строк в /api/state каждые 3 с были бы лишними."""
-        cfg = self.cfg
-        try:
-            rows = pooling.server_rows(
-                cfg, self.paths, time.time(), store=PoolStore(self.paths, strict_reads=True),
-            )
-        except (OSError, ValueError, RecursionError) as exc:
-            self.log.error("серверы бесплатного пула не прочитаны: %s", exc)
+        result = self._pool.read()
+        if result is None:
             raise Refused(
                 HTTPStatus.SERVICE_UNAVAILABLE, "Список серверов бесплатного пула недоступен",
-            ) from None
-        return {"mode": cfg.free_pool.mode, "region": cfg.free_pool.region, "servers": rows}
+            )
+        return result
 
     def traffic(self, days: str) -> dict:
         """Карточка «Трафик»: расход по устройствам, подпискам и выходам (usage.report) за
@@ -2404,15 +2400,14 @@ class Panel:
             if method == "GET" and host != self._tailnet_host():
                 self._page_signal(handler.headers.get("X-XGW-Focus"))
             self._json(handler, HTTPStatus.OK, self.state(), body)
-        elif url.path == "/api/pool":
+        elif url.path in ("/api/pool", "/api/traffic"):
             if not authorized:
                 raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
-            self._json(handler, HTTPStatus.OK, self.pool_servers(), body)
-        elif url.path == "/api/traffic":
-            if not authorized:
-                raise Refused(HTTPStatus.UNAUTHORIZED, "Нужен вход в панель")
-            report = self.traffic((query.get("days") or ["1"])[0])
-            # Пока читали базу, могли отключить Serve или отозвать сессию.
+            if url.path == "/api/pool":
+                report = self.pool_servers()
+            else:
+                report = self.traffic((query.get("days") or ["1"])[0])
+            # За время чтения могли отключить Serve или отозвать сессию.
             if host not in self._hosts():
                 raise Refused(HTTPStatus.FORBIDDEN, "Адрес панели изменился")
             if not self._authorized(handler):

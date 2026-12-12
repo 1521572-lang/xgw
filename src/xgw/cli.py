@@ -1453,7 +1453,7 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
                 checked_since=args.checked_since, tls_timing=args.tls_timing,
                 horizon_minutes=horizons,
             )
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return _fail("не удалось прочитать кеш кандидатов бесплатного пула")
         if args.pilot:
             from .freepool import stats as poolstats

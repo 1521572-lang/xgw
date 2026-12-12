@@ -15,6 +15,7 @@ import pytest
 from fakenet import FakeKernel
 
 from xgw import actions, cli, config, engine, managed, usage, zapret2
+from xgw.freepool import pool as pooling
 from xgw.freepool import traffic as fptraffic
 from xgw.freepool.models import ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
@@ -561,6 +562,190 @@ def test_old_bookmark_redirects_without_issuing_or_replacing_a_session(rig):
     assert 'id="power"' in rig.client.request("GET", "/")[1]
     rig.client.cookie = "xgw_panel=" + "0" * 64
     assert rig.client.request("GET", "/api/state")[0].status == 401
+
+
+def test_panel_pool_read_limits_concurrency_without_blocking_traffic(rig, user, monkeypatch):
+    rig.panel.cfg.free_pool.mode = "observe"
+    entered = [threading.Event(), threading.Event()]
+    release = threading.Event()
+    calls = []
+
+    def rows(cfg, paths, now, *, store):
+        assert store.strict_reads
+        index = len(calls)
+        calls.append(index)
+        if index == 0:
+            raise OSError("private-marker")
+        if index in (1, 2):
+            entered[index - 1].set()
+            if not release.wait(8):
+                raise AssertionError("pool readers did not resume")
+        return [{"name": f"row-{index}"}]
+
+    monkeypatch.setattr(pooling, "server_rows", rows)
+    route = "/api/pool"
+    anonymous = Client(user.port, rig.paths)
+    for method in ("GET", "HEAD"):
+        assert anonymous.request(method, route)[0].status == 401
+    assert not calls
+    response, payload = user.request("GET", route)
+    assert response.status == 503 and "private-marker" not in payload
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = []
+        try:
+            for event in entered:
+                pending.append(pool.submit(user.request, "GET", route))
+                assert event.wait(5)
+            response, payload = user.request("GET", route)
+            assert response.status == 503
+            assert payload.strip() == "Список серверов бесплатного пула недоступен"
+            head, empty = user.request("HEAD", route)
+            assert head.status == 503 and not empty
+            assert head.getheader("Content-Length") == response.getheader("Content-Length")
+            assert calls == [0, 1, 2]
+            traffic, data = user.request("GET", "/api/traffic?days=7")
+            assert traffic.status == 200 and "error" not in json.loads(data)
+            assert json.loads(data)["days"] == 7
+        finally:
+            release.set()
+        for index, result in enumerate(pending, 1):
+            assert json.loads(result.result()[1])["servers"] == [{"name": f"row-{index}"}]
+    assert json.loads(user.request("GET", route)[1])["servers"] == [{"name": "row-3"}]
+
+
+@pytest.mark.parametrize("change", ["mode", "region", "providers", "trace"])
+def test_panel_pool_read_retries_changed_settings(rig, user, monkeypatch, change):
+    cfg = rig.panel.cfg
+    cfg.free_pool.mode = "observe"
+    cfg.free_pool.providers = ["mahdibland"]
+
+    def rows(snapshot, paths, now, *, store):
+        if change == "mode":
+            rig.panel.configure(config.Config())
+        elif change == "region":
+            cfg.free_pool.region = "US"
+        elif change == "providers":
+            cfg.free_pool.providers.clear()
+        else:
+            cfg.probe.trace_url = "https://changed.example/test"
+        return [{"name": "stale-marker"}]
+
+    with monkeypatch.context() as context:
+        context.setattr(pooling, "server_rows", rows)
+        response, payload = user.request("GET", "/api/pool")
+    assert response.status == 503 and "stale-marker" not in payload
+    current = rig.panel.cfg.free_pool
+    response, payload = user.request("GET", "/api/pool")
+    assert response.status == 200
+    assert json.loads(payload) == {"mode": current.mode, "region": current.region, "servers": []}
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+@pytest.mark.parametrize("change", ["token", "serve"])
+def test_panel_pool_read_rechecks_access(tmp_path, monkeypatch, method, change):
+    paths = Paths(tmp_path)
+    paths.ensure()
+    panel_module.ensure_token(paths)
+    panel = Panel(paths, paths.config_file, None, port=0)
+    panel.cfg.free_pool.mode = "observe"
+    panel.cfg.managed.tailscale_serve = "gateway.example"
+    calls = []
+
+    def rows(cfg, paths, now, *, store):
+        calls.append(cfg.free_pool.mode)
+        if len(calls) == 1:
+            if change == "token":
+                atomic_write_text(paths.panel_token_file, "new-test-token\n", mode=0o600)
+            else:
+                panel.cfg.managed.tailscale_serve = ""
+        return [{"name": "catalog-marker"}]
+
+    monkeypatch.setattr(pooling, "server_rows", rows)
+    panel.start()
+    try:
+        client = Client(panel.port, paths)
+        client.login()
+        host = panel._tailnet_host() if change == "serve" else None
+        response, payload = client.request(method, "/api/pool", host=host)
+        denied = 401 if change == "token" else 403
+        assert response.status == denied and "catalog-marker" not in payload
+        assert response.getheader("Cache-Control") == "no-store"
+        assert client.request("GET", "/api/pool", host=host)[0].status == denied
+        assert calls == ["observe"]
+        if change == "token":
+            client.login()
+        assert client.request("GET", "/api/pool")[0].status == 200
+    finally:
+        panel.stop()
+    panel.port = 0
+    panel.start()
+    try:
+        client.port = panel.port
+        response, payload = client.request("GET", "/api/pool")
+        assert response.status == 200 and "catalog-marker" in payload
+        assert calls == ["observe"] * 3
+    finally:
+        panel.stop()
+
+
+def test_panel_pool_read_recovers_after_decoder_failure(rig, user, monkeypatch, capsys):
+    monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
+    rig.panel.cfg.free_pool.mode = "observe"
+    args = ["pool", "candidates", "--json"]
+
+    def unreadable(store):
+        assert store.strict_reads
+        raise RecursionError("private-marker")
+
+    with monkeypatch.context() as context:
+        context.setattr(PoolStore, "candidates", unreadable)
+        response, payload = user.request("GET", "/api/pool")
+        assert response.status == 503 and "private-marker" not in payload
+        capsys.readouterr()
+        assert cli.main(args) == 1
+        output = capsys.readouterr()
+        assert not output.out and "не удалось прочитать кеш" in output.err
+        assert "private-marker" not in output.err
+
+    assert json.loads(user.request("GET", "/api/pool")[1])["servers"] == []
+    assert cli.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["found"] == 0
+
+
+def test_panel_pool_read_matches_cli_cached_admission(rig, user, monkeypatch, capsys):
+    monkeypatch.setenv("XGW_ROOT", str(rig.paths.root))
+    rig.config_path.write_text(
+        '[free_pool]\nmode = "observe"\nregion = "EU"\nproviders = ["mahdibland"]\n',
+        encoding="utf-8",
+    )
+    cfg, _ = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    store = PoolStore(rig.paths)
+    now = time.time()
+    variants = [
+        Variant("mahdibland", "xray", "vless", "host.example", f"198.51.100.{i}",
+                443, "tcp", f"row-{i}", country)
+        for i, country in enumerate(("DE", "US"), 1)
+    ]
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, variants, now))
+    store.save_candidates({
+        item.variant_id: {"verdict": "OK", "egress_country": item.country_hint,
+                          "checked_at": now - 60}
+        for item in variants
+    })
+    before = {path: path.read_bytes() for path in store.dir.rglob("*.json")}
+    response, payload = user.request("GET", "/api/pool")
+    assert response.status == 200 and response.getheader("Cache-Control") == "no-store"
+    data = json.loads(payload)
+    assert set(data) == {"mode", "region", "servers"}
+    assert cli.main(["pool", "candidates", "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["mode"] == data["mode"] == "observe"
+    assert report["regions"] == [data["region"]] == ["EU"]
+    assert report["found"] == len(data["servers"]) == 2
+    assert report["eligible"] == sum(not row["why"] for row in data["servers"]) == 1
+    assert [row["country"] for row in data["servers"] if not row["why"]] == ["DE"]
+    assert {path: path.read_bytes() for path in store.dir.rglob("*.json")} == before
 
 
 def test_pool_servers_come_separately_and_only_after_login(rig):
