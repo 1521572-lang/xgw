@@ -304,14 +304,18 @@ def test_paired_phone_reads_the_state_without_secrets(api):
     assert "телефон «Galaxy S25 Ultra» привязан" in events
 
 
-@pytest.mark.parametrize("payload", [{"name": "refresh"}, {"name": "refresh", "body": {}}])
-def test_panel_refresh_phone_queues_once_and_records_one_event(api, payload):
+@pytest.mark.parametrize(("name", "text"), [
+    ("refresh", "Обновляю подписки…"), ("scan", "Проверяю запасные серверы…"),
+])
+@pytest.mark.parametrize("nested", [False, True])
+def test_panel_server_request_phone_queues_once_and_records_one_event(api, name, text, nested):
     phone = _pair(api)
+    payload = {"name": name, "body": {}} if nested else {"name": name}
     status, result = phone.signed("POST", "/api/act", payload)
-    assert status == 200 and result == {"ok": True, "text": "Обновляю подписки…", "notes": []}
-    assert api.daemon.asked == ["refresh"]
+    assert status == 200 and result == {"ok": True, "text": text, "notes": []}
+    assert api.daemon.asked == [name]
     events = [row["detail"] for row in api.panel.state()["events"]]
-    assert events.count("с телефона «Galaxy S25 Ultra»: Обновляю подписки…") == 1
+    assert events.count(f"с телефона «Galaxy S25 Ultra»: {text}") == 1
 
 
 def test_actions_are_the_panel_buttons_without_gateway_access(api):

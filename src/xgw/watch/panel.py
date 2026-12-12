@@ -72,7 +72,7 @@ from ..parsers.common import parse_links_text
 from ..paths import Paths, atomic_write_text
 from ..phones import Phones
 from ..store import SubscriptionCache
-from . import httpbound, panel_refresh, server_geo, status
+from . import httpbound, panel_server_requests, server_geo, status
 from . import record as recording
 from .appapi import AppApi
 from .panel_netcheck import PanelNetcheck
@@ -1863,7 +1863,7 @@ class Panel:
                 | set(self.cfg.managed.hidden))
 
     def act(self, name: str, body: dict, origin: str = "", *,
-            refresh_access: Callable[[], None] | None = None) -> dict:
+            check_access: Callable[[], None] | None = None) -> dict:
         """Выполняет действие и возвращает {"ok", "text", "notes"}.
 
         origin — кто действует, если не панель («с телефона «…»», appapi.py). Тогда о
@@ -1890,8 +1890,8 @@ class Panel:
                             with contextlib.suppress(config.ConfigError):
                                 self.cfg, _warnings = config.load(self.config_path)
                         return result
-                    if name == "refresh":
-                        outcome = self._refresh(refresh_access)
+                    if name in ("refresh", "scan"):
+                        outcome = self._request_server_action(name, check_access)
                     else:
                         outcome = self._act(name, body)
                 except managed.ServerSelectionChanged as exc:
@@ -1918,13 +1918,15 @@ class Panel:
                 self._event(f"{origin}: {masking.mask_text(text)}")
         return result
 
-    def _refresh(self, check_access: Callable[[], None] | None) -> actions.Outcome:
+    def _request_server_action(
+        self, name: panel_server_requests.ServerRequest, check_access: Callable[[], None] | None,
+    ) -> actions.Outcome:
         def current():
             if check_access is not None:
                 check_access()
             return self.cfg, self.daemon
 
-        return panel_refresh.request(self.paths, self.config_path, current)
+        return panel_server_requests.request(name, self.paths, self.config_path, current)
 
     def _act(self, name: str, body: dict) -> actions.Outcome:
         cfg, paths = self.cfg, self.paths
@@ -2162,20 +2164,16 @@ class Panel:
             return actions.Outcome(0, text, changed=changed)
         if name == "netcheck":
             return self._netcheck.start(cfg, self.capture_factory)
-        if name in ("scan", "speed", "speed/one"):
+        if name in ("speed", "speed/one"):
             tag = body.get("tag")
             if name == "speed/one" and (not isinstance(tag, str) or not tag):
                 return actions.Outcome(2, "ожидается тег сервера")
             daemon = self.daemon
             if daemon is None:
                 return actions.Outcome(1, "демон XGW ещё не готов — повторите через минуту")
-            active_cfg = cfg
-            if name in ("speed", "speed/one"):
-                scope = "всех серверов" if name == "speed" else "сервера"
-                vpn_wait = f"замер скорости {scope} доступен после возврата VPN"
-                active_cfg = getattr(daemon, "cfg", cfg)
-            else:
-                vpn_wait = "обновление и проверка серверов доступны после возврата VPN"
+            active_cfg = getattr(daemon, "cfg", cfg)
+            scope = "всех серверов" if name == "speed" else "сервера"
+            vpn_wait = f"замер скорости {scope} доступен после возврата VPN"
             if (active_cfg.zapret2.mode == "standalone"
                     or zapret2.standalone(engine.read_json(paths.xray_config_file))):
                 return actions.Outcome(2, vpn_wait)
@@ -2187,20 +2185,17 @@ class Panel:
                 return actions.Outcome(2, vpn_wait)
             if name == "speed/one":
                 return self._speed_one(daemon, tag)
-            if name == "speed":
-                if not (saved.speed.unlimited_hours or saved.speed.limited_hours):
-                    return actions.Outcome(
-                        2, "замер скорости выключен: speed.unlimited_hours и limited_hours = 0"
-                    )
-                # Шаг со старой конфигурацией может снять общий запрос до её перечитывания.
-                if not (active_cfg.speed.unlimited_hours or active_cfg.speed.limited_hours):
-                    return actions.Outcome(1, "повторите замер после применения настроек")
-                daemon.request_speed()
+            if not (saved.speed.unlimited_hours or saved.speed.limited_hours):
                 return actions.Outcome(
-                    0, "Замеряю скорость всех живых серверов — в работе и запасных…"
+                    2, "замер скорости выключен: speed.unlimited_hours и limited_hours = 0"
                 )
-            daemon.request_scan()
-            return actions.Outcome(0, "Проверяю запасные серверы…")
+            # Шаг со старой конфигурацией может снять общий запрос до её перечитывания.
+            if not (active_cfg.speed.unlimited_hours or active_cfg.speed.limited_hours):
+                return actions.Outcome(1, "повторите замер после применения настроек")
+            daemon.request_speed()
+            return actions.Outcome(
+                0, "Замеряю скорость всех живых серверов — в работе и запасных…"
+            )
         return actions.Outcome(2, "нет такого действия")
 
     def _speed_one(self, daemon, tag: str) -> actions.Outcome:
@@ -2562,10 +2557,10 @@ class Panel:
         if not isinstance(payload, dict):
             raise Refused(HTTPStatus.BAD_REQUEST, "Ожидается объект JSON")
         name = path[len("/api/"):]
-        if name == "refresh":
+        if name in ("refresh", "scan"):
             # Команда может ждать другой операции под _lock, а сессия за это время измениться.
             result = self.act(
-                name, payload, refresh_access=lambda: self._recheck_access(handler, host),
+                name, payload, check_access=lambda: self._recheck_access(handler, host),
             )
         else:
             result = self.act(name, payload)
