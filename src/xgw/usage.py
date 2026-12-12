@@ -167,7 +167,7 @@ class Meter:
         self._nft_last: dict[str, int] | None = None
         self._pending: dict[tuple[str, str, str], list[int]] = {}  # (день, вид, ключ) → расход
         self._pending_labels: dict[str, dict] = {}
-        self._next = 0.0
+        self._last_cycle: float | None = None
         self._pruned = ""
         self._warned = ""
 
@@ -184,9 +184,9 @@ class Meter:
             xray_day = datetime.date.fromtimestamp(now).isoformat()
             self._add(self._xray_last, readings, owners, day=xray_day)
             self._xray_last = readings
-        if now < self._next:
+        if self._last_cycle is not None and 0 <= now - self._last_cycle < USAGE_EVERY:
             return False
-        self._next = now + USAGE_EVERY
+        self._last_cycle = now
         sample, reset_nft_baseline = self._nft()
         day = today(self.clock)
         if sample is not None:

@@ -131,7 +131,7 @@ class Diary:
     def flush(self, *, force: bool = False) -> bool:
         """Return false if saving failed and the pending data remains dirty."""
         now = self.clock()
-        if not self._dirty or (not force and now - self._saved_at < SAVE_EVERY):
+        if not self._dirty or (not force and 0 <= now - self._saved_at < SAVE_EVERY):
             return True
         oldest = (datetime.date.fromtimestamp(now) - datetime.timedelta(days=KEEP_DAYS)).isoformat()
         retained = {day: values for day, values in self.days().items() if day >= oldest}

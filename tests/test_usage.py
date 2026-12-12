@@ -486,6 +486,34 @@ def test_meter_retry_preserves_days_without_duplicate_traffic(paths):
         assert [(row["day"], row["down"]) for row in rows] == [(previous_day, 70), (current_day, 140)]
 
 
+def test_meter_resumes_writing_after_the_wall_clock_moves_back(paths):
+    now = datetime.datetime(2026, 12, 13, 12).timestamp()
+    corrected = datetime.datetime(2026, 12, 12, 12).timestamp()
+    meter = usage.Meter(Config(), paths, runner=None, clock=lambda: now)
+
+    def metrics(down):
+        return {"stats": {"outbound": {"direct": {"uplink": 0, "downlink": down}}}}
+
+    with closing(Store(paths.db_file)) as store:
+        assert not meter.step(store, metrics(100), None, ())
+        now += 15
+        assert not meter.step(store, metrics(105), None, ())
+        assert store.usage_by_day("2026-12-12") == []
+
+        now = corrected
+        assert meter.step(store, metrics(120), None, ())
+        rows = store.usage_by_day("2026-12-12")
+        assert sorted((row["day"], row["down"]) for row in rows) == [
+            ("2026-12-12", 15), ("2026-12-13", 5),
+        ]
+        now += 10
+        assert not meter.step(store, metrics(123), None, ())
+        assert store.usage_by_day("2026-12-12", through="2026-12-12")[0]["down"] == 15
+        now = corrected + usage.USAGE_EVERY
+        assert meter.step(store, metrics(125), None, ())
+        assert store.usage_by_day("2026-12-12", through="2026-12-12")[0]["down"] == 20
+
+
 def test_meter_retries_pruning_without_replaying_written_traffic(paths):
     current = datetime.datetime(2026, 12, 12, 12)
     today = current.date().isoformat()

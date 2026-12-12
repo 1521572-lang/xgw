@@ -116,6 +116,28 @@ def test_diary_rechecks_retention_after_save_failure(store):
     assert stats.load(store) == {DAY: {"measured": 1, "closures": 1}}
 
 
+def test_diary_resumes_saving_after_the_wall_clock_moves_back(store):
+    now = datetime.datetime(2026, 12, 13, 12).timestamp()
+    corrected = datetime.datetime(2026, 12, 12, 12).timestamp()
+    diary = stats.Diary(store, clock=lambda: now)
+    diary.count("measured")
+    now += 10
+    diary.count("closures")
+    assert stats.load(store) == {"2026-12-13": {"measured": 1}}
+
+    now = corrected
+    diary.count("failed")
+    assert stats.load(store) == {
+        "2026-12-12": {"failed": 1}, "2026-12-13": {"measured": 1, "closures": 1},
+    }
+    now += 10
+    diary.count("failed")
+    assert stats.load(store)["2026-12-12"]["failed"] == 1
+    now = corrected + stats.SAVE_EVERY
+    assert diary.flush()
+    assert stats.load(store)["2026-12-12"]["failed"] == 2
+
+
 @pytest.mark.parametrize("closed", [False, True])
 def test_diary_splits_a_watchdog_interval_at_local_midnight(store, closed):
     midnight = datetime.datetime(2026, 10, 31).timestamp()
