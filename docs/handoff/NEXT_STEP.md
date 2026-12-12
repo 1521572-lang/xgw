@@ -1,6 +1,8 @@
-# Следующий шаг · последний отсчёт при прекращении учёта nftables
+# Следующий шаг · запись накопленного расхода при остановке XGW
 
-P2 · Flash проверяет последний отсчёт при прекращении учёта nftables на `bd1d8a85`. После исчезновения последнего интерфейса Meter должен сохранить расход, удалить таблицу и возобновить учёт с нуля при возврате WAN. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/f536bae229c3e4519f7bbe343cd7c50ab944c333/docs/handoff/P2-NFT-ACCOUNTING-STOP-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+P2 · Flash проверяет запись накопленного расхода при остановке XGW на `25faca03`. Демон должен записать полученные отсчёты до закрытия базы, а ошибка должна появиться в фазе `usage` журнала остановки. [ТЗ для ThinkCentre](https://github.com/1521572-lang/xgw/blob/c91c384e6c6c9929aac089edf2d9e7dde7329412/docs/handoff/P2-USAGE-SHUTDOWN-FLUSH-THINKCENTRE-2026-12-12.md) · [План](../plans/ROADMAP.md)
+
+На `bd1d8a85` принят последний отсчёт при прекращении учёта nftables. На ThinkCentre прошли 65 проверок без падений и пропусков. Подтверждены чтение перед удалением, сохранность расхода при повторе и создание новой таблицы при возврате WAN. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2a88f79f8121eaf727ceaa59ee9b9000863391a8/docs/reports/2026-12-12T0008Z_p2-nft-accounting-stop.md)
 
 На `918ec509` принят учёт трафика при замене таблицы nftables. На ThinkCentre прошли 63 проверки без падений и пропусков. Подтверждены чтение перед заменой, сохранение дня отсчёта при переходе через полночь и точные суммы при повторе после отказа. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/1c506118ad5138c66b610547fe0b48c85c6586d6/docs/reports/2026-12-11T2348Z_p2-nft-accounting-replace.md)
 
