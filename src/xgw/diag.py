@@ -1234,7 +1234,12 @@ class Diag:
             result.append(Check(name, WARN, "tailscaled работает, но tailscale status не ответил",
                                 "sudo tailscale status"))
         elif state.backend == "Running":
-            result.append(Check(name, OK, "tailscaled работает, вход выполнен"))
+            if state.self_online is False:
+                result.append(Check(name, WARN, "Нет связи с сервером управления Tailscale"))
+            elif state.self_online is True:
+                result.append(Check(name, OK, "Есть связь с сервером управления Tailscale"))
+            else:
+                result.append(Check(name, OK, "tailscaled работает, статус связи неизвестен"))
         elif state.backend == "NeedsLogin":
             result.append(Check(
                 name, WARN, "tailscaled работает, но нужен вход в tailnet",

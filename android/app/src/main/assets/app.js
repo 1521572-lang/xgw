@@ -1148,7 +1148,9 @@
       ? "Телефон и ноутбук с Tailscale смогут выходить в интернет через шлюз и его VPN — без второго VPN на телефоне: Android держит один VPN, и это будет Tailscale."
       : exit.approved === false
         ? "Осталось одобрить один раз в консоли Tailscale: Machines → шлюз → Edit route settings → Use as exit node."
-        : "На устройстве: Tailscale → Exit node → шлюз. Его интернет пойдёт через Xray шлюза; IPv6 через шлюз закрыт, чтобы не уйти мимо VPN.";
+        : exit.approved === true
+          ? "Выберите шлюз в Tailscale → Exit node. Для выхода в интернет действует правило устройства."
+          : "Шлюз объявлен выходным узлом. Статус одобрения неизвестен.";
     const peers = t.peers || [];
     $("ts-peers-block").hidden = !running || !peers.length;
     fill($("ts-peers"), peers.map(peerRow));
@@ -1161,7 +1163,8 @@
 
   function peerRow(peer) {
     const title = el("div", { class: "row-title" }, el("span", { text: peer.name || peer.ip }));
-    if (!peer.online) title.append(el("span", { class: "tag", text: "не в сети" }));
+    const presence = peer.online === true ? "в сети" : peer.online === false ? "не в сети" : "статус неизвестен";
+    title.append(el("span", { class: "tag", text: presence }));
     const vpn = !peer.direct;
     const body = { ip: peer.ip, name: peer.name, direct: vpn };
     const control = el("button", {
@@ -1177,7 +1180,7 @@
     return el("li", { class: "device" },
       el("div", { class: "row-main" }, title,
         el("div", { class: "row-sub mono", text: [peer.ip, peer.os].filter(Boolean).join(" · ") }),
-        el("span", { class: peer.direct ? "tag warn" : "tag on", text: peer.direct ? "напрямую" : "через VPN" })),
+        el("span", { class: peer.direct ? "tag warn" : "tag", text: peer.direct ? "Правило без VPN" : "Правило VPN" })),
       el("div", { class: "row-tools" }, control));
   }
 

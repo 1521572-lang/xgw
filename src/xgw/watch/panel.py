@@ -1058,6 +1058,7 @@ class Panel:
         public = cfg.managed.tailscale_funnel
         card: dict = {
             "state": "absent", "backend": "", "name": "", "address": "", "auth_url": "",
+            "self_online": None,
             "ssh": None, "route": cfg.tailscale.route,
             "route_panel": cfg.managed.tailscale_route is not None,
             "serve": {"on": bool(serving), "live": None, "url": ""},
@@ -1076,6 +1077,7 @@ class Panel:
             card["state"] = "unknown"
             return card
         card["backend"] = state.backend
+        card["self_online"] = state.self_online
         card["state"] = {"Running": "running", "NeedsLogin": "login"}.get(state.backend, "other")
         card["name"] = state.dns_name
         card["address"] = next((item for item in state.addresses if ":" not in item), "")

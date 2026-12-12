@@ -73,7 +73,7 @@ class Peer:
     name: str
     address: str
     os: str = ""
-    online: bool = False
+    online: bool | None = None  # Связь с управлением Tailscale, не проверка маршрута.
 
 
 @dataclass(frozen=True)
@@ -89,6 +89,31 @@ class Status:
     # Шлюз одобрен выходным узлом: 0.0.0.0/0 в Self.AllowedIPs; None — поля нет.
     exit_approved: bool | None = None
     relay: str = ""  # Self.Relay — код домашнего региона DERP («fra»); пусто — не известен
+    self_online: bool | None = None
+
+
+def _text(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _online(record: dict) -> bool | None:
+    # Active, Relay, Protocol и LastProtocol не заменяют Online.
+    value = record.get("Online")
+    return value if isinstance(value, bool) else None
+
+
+def _addresses(record: dict) -> tuple[str, ...]:
+    values = record.get("TailscaleIPs")
+    addresses = []
+    for value in values if isinstance(values, list) else ():
+        try:
+            address = ipaddress.ip_address(_text(value))
+        except ValueError:
+            continue
+        if address.version == 4 and (address not in CGNAT or str(address) == MAGIC_DNS):
+            continue
+        addresses.append(str(address))
+    return tuple(addresses)
 
 
 def parse_status(text: str) -> Status | None:
@@ -101,35 +126,39 @@ def parse_status(text: str) -> Status | None:
         return None
     me = data.get("Self") if isinstance(data.get("Self"), dict) else {}
     tailnet = data.get("CurrentTailnet") if isinstance(data.get("CurrentTailnet"), dict) else {}
-    addresses = me.get("TailscaleIPs")
+    backend = _text(data.get("BackendState"))
+    self_online = _online(me) if backend == "Running" else None
     magic = tailnet.get("MagicDNSEnabled")
     allowed = me.get("AllowedIPs")
     return Status(
-        backend=str(data.get("BackendState") or ""),
-        auth_url=str(data.get("AuthURL") or ""),
-        dns_name=str(me.get("DNSName") or "").rstrip("."),
-        addresses=tuple(str(item) for item in addresses) if isinstance(addresses, list) else (),
+        backend=backend,
+        auth_url=_text(data.get("AuthURL")),
+        dns_name=_text(me.get("DNSName")).rstrip("."),
+        addresses=_addresses(me),
         magic_dns=magic if isinstance(magic, bool) else None,
-        peers=_peers(data.get("Peer")),
+        peers=_peers(data.get("Peer"), current=backend == "Running" and self_online is not False),
         exit_approved="0.0.0.0/0" in allowed if isinstance(allowed, list) else None,
-        relay=str(me.get("Relay") or ""),
+        relay=_text(me.get("Relay")),
+        self_online=self_online,
     )
 
 
-def _peers(value: object) -> tuple[Peer, ...]:
-    found: list[Peer] = []
+def _peers(value: object, *, current: bool) -> tuple[Peer, ...]:
+    found: dict[str, Peer] = {}
     for item in value.values() if isinstance(value, dict) else ():
         if not isinstance(item, dict):
             continue
-        ips = item.get("TailscaleIPs")
-        address = next((str(ip) for ip in ips if ":" not in str(ip)), "") if isinstance(
-            ips, list) else ""
+        address = next((ip for ip in _addresses(item) if ":" not in ip), "")
         if not address:
             continue
-        name = str(item.get("HostName") or "") or str(item.get("DNSName") or "").split(".")[0]
-        found.append(Peer(name=name or address, address=address, os=str(item.get("OS") or ""),
-                          online=item.get("Online") is True))
-    return tuple(sorted(found, key=lambda peer: (not peer.online, peer.name.lower())))
+        name = _text(item.get("HostName")) or _text(item.get("DNSName")).split(".")[0]
+        online = _online(item) if current else None
+        # Один адрес соответствует одной строке и одному правилу в панели.
+        if address in found and found[address].online != online:
+            online = None
+        found[address] = Peer(name or address, address, _text(item.get("OS")), online)
+    return tuple(sorted(found.values(), key=lambda peer: (peer.online is not True,
+                                                          peer.name.casefold(), peer.address)))
 
 
 def status(runner: cmd.Runner = cmd.run) -> Status | None:

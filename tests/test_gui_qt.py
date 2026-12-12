@@ -996,6 +996,36 @@ def test_traffic_retries_the_selected_period_after_a_panel_error(
         win.close()
 
 
+def test_tailscale_status_qt_updates_existing_peer_without_claiming_a_route(qapp):
+    from xgw.gui.operations import ExtraPage
+
+    page = ExtraPage(SimpleNamespace(stale=False))
+    peer = {"name": "phone", "ip": "100.64.1.9", "LastProtocol": "historical-marker"}
+    card = {"state": "running", "peers": [peer], "exit": {"advertised": True}}
+    try:
+        page.show_state({"tailscale": card})
+        assert "Статус связи неизвестен" in page.ts_note.text()
+        assert "одобрения неизвестен" in page.tailscale.items["exit"].detail.text()
+        item = page.tailscale.items["peer:100.64.1.9"]
+        assert "статус неизвестен" in item.detail.text()
+        for online, label in [(True, "в сети"), (False, "не в сети"), (None, "статус неизвестен")]:
+            peer["online"] = online
+            card["self_online"] = True
+            page.show_state({"tailscale": card})
+            assert page.tailscale.items["peer:100.64.1.9"] is item
+            assert item.detail.text() == f"100.64.1.9 · {label} · Правило VPN"
+        card["self_online"] = False
+        peer["direct"] = True
+        page.show_state({"tailscale": card})
+        assert "Нет связи" in page.ts_note.text()
+        assert "Правило без VPN" in item.detail.text()
+        assert "historical-marker" not in item.detail.text()
+    finally:
+        page.close()
+        page.deleteLater()
+        qapp.processEvents()
+
+
 def test_diagnostics_and_extra_use_panel_actions_and_confirm_changes(qapp, demo, tmp_path,
                                                                   monkeypatch):
     sent = []

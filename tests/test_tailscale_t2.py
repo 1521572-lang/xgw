@@ -17,6 +17,7 @@ from xgw.net.cmd import CommandError
 from xgw.paths import Paths
 from xgw.uninstall import Uninstaller
 from xgw.watch import panel as panel_module
+from xgw.watch.appapi import phone_state
 
 NAME = "gw.tailnet-1.ts.net"
 HOST = f"{NAME}:8443"
@@ -157,6 +158,39 @@ def _ts_act(rig, step: str, body: dict | None = None, host: str | None = None) -
         headers={"X-XGW-Panel": "1", "Content-Type": "application/json", "Origin": origin})
     assert response.status == 200, text
     return json.loads(text)
+
+
+def test_tailscale_status_card_forgets_presence_across_refreshes(ts_rig, monkeypatch):
+    fake = ts_rig.fake
+    original = fake._cli
+    snapshot = json.loads(original(["status", "--json"]))
+    snapshot["Version"] = "1.106.5"
+    peer = {"HostName": "phone", "Online": True, "TailscaleIPs": ["100.64.1.9"],
+            "LastProtocol": "historical-marker", "Active": True}
+    snapshot["Peer"] = {"nodekey:private": peer}
+
+    def cli(args):
+        return json.dumps(snapshot) if args == ["status", "--json"] else original(args)
+
+    monkeypatch.setattr(fake, "_cli", cli)
+    card = _card(ts_rig)
+    assert card["self_online"] is True and card["peers"][0]["online"] is True
+    assert "historical-marker" not in json.dumps(card) and "nodekey:" not in json.dumps(card)
+    peer["Online"] = False
+    assert _card(ts_rig)["peers"][0]["online"] is False
+    del peer["Online"]
+    assert _card(ts_rig)["peers"][0]["online"] is None
+    peer["Online"] = True
+    snapshot["Self"]["Online"] = False
+    card = _card(ts_rig)
+    assert card["state"] == "running" and card["self_online"] is False
+    assert card["peers"][0]["online"] is None
+    assert not card["peers"][0]["direct"]
+    phone = phone_state({"tailscale": card})["tailscale"]
+    assert phone["peers"][0]["online"] is None
+    assert set(phone) == {"state", "route", "exit", "peers"}
+    snapshot["Peer"] = None
+    assert _card(ts_rig)["peers"] == []
 
 
 def test_card_states(ts_rig):

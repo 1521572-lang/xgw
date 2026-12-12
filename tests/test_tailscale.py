@@ -356,6 +356,55 @@ def test_status_is_read_carefully():
     assert tailscale.parse_status("[]") is None
 
 
+@pytest.mark.parametrize("version", ["1.104.1", "1.106.5"])
+def test_tailscale_status_protocol_history_never_implies_presence(version):
+    extra = {} if version == "1.104.1" else {
+        "LastProtocol": "previous-session", "Protocol": "session", "Active": True,
+        "Relay": "nyc", "PeerRelay": "relay", "Unknown": {"Online": True},
+    }
+    peers = {
+        "a": {**extra, "HostName": "away", "TailscaleIPs": ["100.64.1.1"], "Online": False},
+        "b": {**extra, "HostName": "here", "TailscaleIPs": ["100.64.1.2"], "Online": True},
+        "c": {**extra, "DNSName": "maybe.example.", "TailscaleIPs": ["100.64.1.3"]},
+    }
+    me = {**extra, "Relay": "fra", "Online": True}
+    status = tailscale.parse_status(_status(Version=version, Self=me, Peer=peers))
+    assert status.self_online is True and status.relay == "fra"
+    assert status.peers == (
+        tailscale.Peer("here", "100.64.1.2", online=True),
+        tailscale.Peer("away", "100.64.1.1", online=False),
+        tailscale.Peer("maybe", "100.64.1.3", online=None),
+    )
+    assert "previous-session" not in repr(status)
+
+
+@pytest.mark.parametrize("value", [None, "true", 1, 0, [], {}])
+def test_tailscale_status_invalid_online_is_unknown(value):
+    peer = {"Online": value, "LastProtocol": "prior", "TailscaleIPs": ["100.101.2.3"]}
+    status = tailscale.parse_status(_status(Self={"Online": value}, Peer={"id": peer}))
+    assert status.self_online is None and status.peers[0].online is None
+
+
+@pytest.mark.parametrize("backend", ["NeedsLogin", "Starting", "Stopped", ""])
+def test_tailscale_status_stale_peers_are_not_live(backend):
+    peer = {"Online": True, "TailscaleIPs": ["100.101.2.3"]}
+    status = tailscale.parse_status(_status(backend, Self={"Online": True}, Peer={"id": peer}))
+    assert status.self_online is None and status.peers[0].online is None
+
+
+def test_tailscale_status_ignores_invalid_addresses_and_ambiguous_duplicates():
+    bad = [None, True, 123, {}, "bad", "100.100.100.100", "192.168.0.4", "100.64.1.3/32"]
+    peer = {"HostName": [], "OS": {}, "Online": True,
+            "TailscaleIPs": [*bad, "fd7a::1", "100.64.1.3"]}
+    status = tailscale.parse_status(_status(
+        Self={"TailscaleIPs": [*bad, "100.64.1.2"], "Relay": [], "DNSName": {}},
+        Peer={"a": peer, "b": {**peer, "Online": False}, "c": {"TailscaleIPs": bad}, "d": None},
+    ))
+    assert not status.dns_name and not status.relay
+    assert status.addresses == ("100.64.1.2",)
+    assert status.peers == (tailscale.Peer("100.64.1.3", "100.64.1.3", online=None),)
+
+
 # --- xgw diag ---------------------------------------------------------------------
 
 
@@ -415,6 +464,17 @@ def test_diag_service_state(box):
     assert "https://login.tailscale.com/a/abc123" in service.advice
     box.tailscaled()
     assert box.checks()["Tailscale"][0].level == OK
+
+
+def test_tailscale_status_diag_separates_control_plane_from_backend(box):
+    box.tailscaled(Self={"Online": False, "Relay": "fra", "LastProtocol": "prior"})
+    offline = box.checks()["Tailscale"][0]
+    assert offline.level == WARN and "Нет связи" in offline.text
+    box.tailscaled(Self={"Online": True})
+    online = box.checks()["Tailscale"][0]
+    assert online.level == OK and "Есть связь" in online.text
+    box.tailscaled(Self={"LastProtocol": "prior"})
+    assert "статус связи неизвестен" in box.checks()["Tailscale"][0].text
 
 
 def test_diag_fails_when_tailscale_runs_without_the_exceptions(box):

@@ -1484,7 +1484,7 @@
     stopped: "Tailscale установлен, но служба tailscaled не запущена: sudo systemctl enable --now tailscaled",
     unknown: "tailscaled работает, но не ответил — проверю снова.",
     login: "Шлюз ещё не в tailnet. Нажмите «Войти в Tailscale», откройте ссылку (или QR-код камерой телефона) и войдите в свою учётную запись Tailscale.",
-    running: "Шлюз в tailnet: к нему можно зайти с телефона и ноутбука, где включён Tailscale.",
+    running: "Tailscale запущен. Статус связи неизвестен.",
   };
 
   const httpsLink = (url) => (typeof url === "string" && url.startsWith("https://") ? url : "");
@@ -1509,8 +1509,16 @@
     $("ts-text").textContent = TS_TEXT[t.state] || `Tailscale: состояние ${t.backend || "неизвестно"}.`;
     const chip = $("ts-chip");
     chip.hidden = !["running", "login"].includes(t.state);
-    chip.className = running ? "tag on" : "tag warn";
-    chip.textContent = running ? "в tailnet" : "нужен вход";
+    chip.className = "tag";
+    chip.textContent = running ? "статус неизвестен" : "нужен вход";
+    if (!running) chip.className = "tag warn";
+    if (running && typeof t.self_online === "boolean") {
+      chip.className = t.self_online ? "tag on" : "tag warn";
+      chip.textContent = t.self_online ? "в сети" : "нет связи";
+      $("ts-text").textContent = t.self_online
+        ? "Есть связь с сервером управления Tailscale."
+        : "Нет связи с сервером управления Tailscale.";
+    }
     $("ts-addr").hidden = !running || !(t.name || t.address);
     $("ts-addr").textContent = [t.name, t.address].filter(Boolean).join(" · ");
 
@@ -1576,7 +1584,9 @@
       ? "Телефон и ноутбук с Tailscale смогут выходить в интернет через шлюз и его VPN — без второго VPN на телефоне: Android держит один VPN, и это будет Tailscale."
       : exit.approved === false
         ? "Осталось одобрить один раз в консоли Tailscale: Machines → шлюз → Edit route settings → Use as exit node."
-        : "На устройстве: Tailscale → Exit node → шлюз. Его интернет пойдёт через Xray шлюза; IPv6 через шлюз закрыт, чтобы не уйти мимо VPN.";
+        : exit.approved === true
+          ? "Выберите шлюз в Tailscale → Exit node. Для выхода в интернет действует правило устройства."
+          : "Шлюз объявлен выходным узлом. Статус одобрения неизвестен.";
     const peers = t.peers || [];
     $("ts-peers-block").hidden = !running || !peers.length;
     fill($("ts-peers"), peers.map(peerRow));
@@ -1596,7 +1606,8 @@
   // Устройство tailnet: через шлюз — через Xray или напрямую (выходной узел).
   function peerRow(peer) {
     const title = el("div", { class: "row-title" }, el("span", { text: peer.name || peer.ip }));
-    if (!peer.online) title.append(el("span", { class: "tag", text: "не в сети" }));
+    const presence = peer.online === true ? "в сети" : peer.online === false ? "не в сети" : "статус неизвестен";
+    title.append(el("span", { class: "tag", text: presence, title: "Связь устройства с сервером управления Tailscale" }));
     const vpn = !peer.direct;
     const control = el("button", {
       class: "switch", type: "button", role: "switch", "aria-checked": String(vpn),
@@ -1613,7 +1624,7 @@
     return el("li", {},
       el("div", { class: "row-main" }, title,
         el("div", { class: "row-sub mono", text: [peer.ip, peer.os].filter(Boolean).join(" · ") })),
-      el("span", { class: peer.direct ? "tag warn" : "tag on", text: peer.direct ? "напрямую" : "через VPN" }),
+      el("span", { class: peer.direct ? "tag warn" : "tag", text: peer.direct ? "Правило без VPN" : "Правило VPN" }),
       el("div", { class: "row-tools" }, control));
   }
 

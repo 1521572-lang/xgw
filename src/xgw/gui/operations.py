@@ -246,7 +246,7 @@ TAILSCALE_STATE = {
     "stopped": "Служба Tailscale остановлена",
     "unknown": "Tailscale не ответил",
     "login": "Требуется вход в Tailscale",
-    "running": "Подключено к tailnet",
+    "running": "Tailscale запущен. Статус связи неизвестен",
 }
 
 
@@ -278,6 +278,11 @@ class ExtraPage(Page):
         state = data.get("state")
         identity = " · ".join(str(data[key]) for key in ("name", "address") if data.get(key))
         note = TAILSCALE_STATE.get(state, "Состояние Tailscale неизвестно")
+        if state == "running":
+            if data.get("self_online") is True:
+                note = "Есть связь с сервером управления Tailscale"
+            elif data.get("self_online") is False:
+                note = "Нет связи с сервером управления Tailscale"
         set_text(self.ts_note, f"{note} · {identity}" if identity and state == "running" else note)
         rows = []
         auth = listing.https_link(data.get("auth_url")) if state == "login" else ""
@@ -326,9 +331,12 @@ class ExtraPage(Page):
                 rows.append((step, title, detail, tuple(controls)))
             exit_state = data.get("exit") or {}
             advertised = exit_state.get("advertised")
-            detail = ("Нужно одобрить в консоли Tailscale" if advertised
-                      and exit_state.get("approved") is False else "Включён" if advertised
-                      else "Выключен" if advertised is False else "Нет данных")
+            if advertised is True:
+                approved = exit_state.get("approved")
+                detail = ("Нужно одобрить в консоли Tailscale" if approved is False else
+                          "Одобрен" if approved is True else "Статус одобрения неизвестен")
+            else:
+                detail = "Выключен" if advertised is False else "Нет данных"
             rows.append(("exit", "Выходной узел", detail, (self._toggle(
                 "exit", advertised is True, "Изменится выход в интернет через этот шлюз.",
                 enabled=advertised is not None,
@@ -338,9 +346,12 @@ class ExtraPage(Page):
                 if not ip:
                     continue
                 name, direct = str(peer.get("name") or ip), bool(peer.get("direct"))
+                online = peer.get("online")
+                presence = ("в сети" if online is True else "не в сети" if online is False
+                            else "статус неизвестен")
                 detail = " · ".join(filter(None, (
-                    str(ip), str(peer.get("os") or ""), "Напрямую" if direct else "Через VPN",
-                    "в сети" if peer.get("online") else "не в сети",
+                    str(ip), str(peer.get("os") or ""), presence,
+                    "Правило без VPN" if direct else "Правило VPN",
                 )))
                 button = self.control(
                     "Вернуть в VPN" if direct else "Напрямую", "tailscale/direct",

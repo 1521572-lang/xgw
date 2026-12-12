@@ -20,8 +20,14 @@ class Element {
 
   addEventListener(event, callback) { this.events[event] = callback; }
   setAttribute(key, value) { this.attrs[key] = value; }
+  removeAttribute(key) { delete this.attrs[key]; }
+  toggleAttribute(key, force) {
+    if (force) this.setAttribute(key, "");
+    else this.removeAttribute(key);
+  }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
+  querySelectorAll() { return []; }
   focus() {}
   showModal() {}
   text() { return [this.textContent, ...this.children.map(child => child.text())].join(" "); }
@@ -110,6 +116,7 @@ function page(storage = new Map(), clipboard) {
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
     globalThis.showNotes = renderNotes;
     globalThis.showNetcheck = renderNetcheck;
+    globalThis.showTailscale = renderTailscale;
     globalThis.showCores = snapshot => { state = snapshot; renderCores(snapshot); };
     globalThis.openSubscriptionEdit = editSubscription;
     globalThis.showSubscriptions = snapshot => { state = snapshot; renderSubs(snapshot); };
@@ -121,6 +128,7 @@ function page(storage = new Map(), clipboard) {
     requests, element, poll: context.poll, reloads: () => reloads,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
+    showTailscale: context.showTailscale,
     showCores: context.showCores, openSubscriptionEdit: context.openSubscriptionEdit,
     showSubscriptions: context.showSubscriptions, showLinks: context.showLinks,
     select: days => element(days).events.click(),
@@ -154,6 +162,69 @@ const typeDraft = (browser, value) => {
 const report = (days, down = 9000) => ({
   days, since: "2026-12-01", devices: [], subscriptions: [],
   wan: {up: 3000, down}, gateway: {up: 3000, down},
+});
+
+test("Android renders the phone API's nullable Tailscale presence without a native bridge", () => {
+  const script = fs.readFileSync(path.join(__dirname, "../android/app/src/main/assets/app.js"), "utf8");
+  const boot = "  start();\n  window.xgwLink();";
+  assert.ok(script.includes(boot));
+  const elements = new Map();
+  const element = id => {
+    if (!elements.has(id)) elements.set(id, new Element());
+    return elements.get(id);
+  };
+  const context = {
+    Node: Element, window: {},
+    document: {getElementById: element, createElement: () => new Element(), addEventListener() {}},
+  };
+  vm.runInNewContext(script.replace(boot, "  globalThis.show = renderTailscale;"), context);
+  const peer = {name: "phone", ip: "100.64.1.9", direct: true};
+  const card = {state: "running", peers: [peer], exit: {advertised: true}};
+  for (const [online, label] of [[true, "в сети"], [false, "не в сети"], [null, "статус неизвестен"]]) {
+    peer.online = online;
+    context.show({tailscale: card});
+    const rows = element("ts-peers");
+    assert.equal(rows.children.length, 1);
+    assert.ok(rows.text().includes(label));
+    if (online === true) assert.doesNotMatch(rows.text(), /не в сети/);
+    assert.match(rows.text(), /Правило без VPN/);
+    assert.match(element("ts-exit-note").textContent, /одобрения неизвестен/);
+  }
+  card.peers = [];
+  context.show({tailscale: card});
+  assert.equal(element("ts-peers-block").hidden, true);
+  assert.equal(element("ts-peers").children.length, 0);
+});
+
+test("Tailscale presence stays separate from the configured exit rule", () => {
+  const browser = page();
+  const peer = {name: "phone", ip: "100.64.1.9", LastProtocol: "historical-marker"};
+  const card = {state: "running", peers: [peer], exit: {advertised: true}};
+  const render = () => browser.showTailscale({tailscale: card});
+  render();
+  assert.equal(browser.element("ts-chip").textContent, "статус неизвестен");
+  assert.match(browser.element("ts-exit-note").textContent, /одобрения неизвестен/);
+  const rows = browser.element("ts-peers");
+  assert.match(rows.text(), /статус неизвестен/);
+  card.self_online = true;
+  peer.online = true;
+  render();
+  assert.equal(browser.element("ts-chip").textContent, "в сети");
+  assert.match(rows.text(), /в сети/);
+  assert.doesNotMatch(rows.text(), /не в сети|неизвестен/);
+  peer.online = false;
+  render();
+  assert.match(rows.text(), /не в сети/);
+  assert.match(rows.text(), /Правило VPN/);
+  card.self_online = false;
+  peer.online = null;
+  peer.direct = true;
+  render();
+  assert.equal(browser.element("ts-chip").textContent, "нет связи");
+  assert.match(rows.text(), /статус неизвестен/);
+  assert.match(rows.text(), /Правило без VPN/);
+  assert.doesNotMatch(rows.text(), /historical-marker/);
+  assert.equal(browser.requests.length, 0);
 });
 
 test("the web form preserves a new draft while the previous add completes", async () => {
