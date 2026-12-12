@@ -235,7 +235,7 @@ def check_handler_change(w, https_port, bridge):
 
 
 def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=None,
-            https_proof=False):
+            https_proof=False, next_singbox_binary=None):
     real_run = processes.generation_run
     real_bridge_check = generations.bridge_check
     old_port, next_port, return_port, proxy_port, api_port = ports(5)
@@ -271,6 +271,7 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
         processes.write(w.paths, {"active": "blue", "pending": None, "draining": None})
         w.alive.clear()
         services = {}
+        binaries = {"blue": singbox_binary, "green": next_singbox_binary or singbox_binary}
 
         def start(core, slot, config):
             path = root / f"{slot}.json"
@@ -286,9 +287,14 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
                     {"action": "reject"},
                 ]},
             })
-            service = ProcessXrayService(singbox_binary, path)
+            binary = binaries[slot]
+            service = ProcessXrayService(binary, path)
             stack.callback(service.stop)
             service.start()
+            if next_singbox_binary is not None:
+                running_image = Path(f"/proc/{service._proc.pid}/exe")
+                assert running_image.samefile(binary), f"{slot}: unexpected sing-box executable"
+                print(f"HANDOFF_{slot.upper()}_IMAGE=PASS", flush=True)
             services[slot] = service
             w.alive.add(processes.unit(slot))
 
@@ -447,14 +453,20 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("xray", type=Path)
     parser.add_argument("singbox", type=Path)
+    parser.add_argument("--next-singbox", type=Path, help="verified executable for the green slot")
     case = parser.add_mutually_exclusive_group()
     case.add_argument("--full-drain", action="store_true")
     case.add_argument("--rollback", choices=("removed", "present", "unreadable"))
     case.add_argument("--https-proof", action="store_true")
     args = parser.parse_args()
+    if args.next_singbox is not None:
+        if not args.singbox.is_file() or not args.next_singbox.is_file():
+            parser.error("--next-singbox requires two existing executables")
+        if args.next_singbox.samefile(args.singbox):
+            parser.error("--next-singbox requires a separate executable")
     args.root.mkdir(mode=0o700)
     handoff(args.root, args.xray, args.singbox, full_drain=args.full_drain, rollback=args.rollback,
-            https_proof=args.https_proof)
+            https_proof=args.https_proof, next_singbox_binary=args.next_singbox)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,10 @@ REVIEWED_SHA256 = {
         ("linux", "x86_64"): "e2bdf179c15a3652955dc44867e33ca0965c9c9b91b34267dcc5a5d639a5feee",
         ("linux", "aarch64"): "29dae24d76bea3bc62d07dd3e60cfc12003de7debbd6b768df9be9c68360174e",
     },
+    "1.14.9": {
+        ("linux", "x86_64"): "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+        ("linux", "aarch64"): "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+    },
 }
 _ARCH = {("linux", "x86_64"): "amd64", ("linux", "aarch64"): "arm64"}
 MAX_BINARY_BYTES = 200 * 1024 * 1024

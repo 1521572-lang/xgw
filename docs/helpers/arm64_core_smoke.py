@@ -21,14 +21,14 @@ BAD_OUTBOUND = "xgw-acceptance-unknown-outbound"
 ARCHIVE_LIMIT = 80 * 1024 * 1024
 
 
-def prepare(core: str, archive: Path, directory: Path) -> Path:
+def prepare(core: str, archive: Path, directory: Path, *, singbox_version=SINGBOX_VERSION) -> Path:
     if not archive.is_file() or not 0 < archive.stat().st_size <= ARCHIVE_LIMIT:
         raise ValueError("archive missing or outside the size limit")
     if core == "xray":
         name, digest = "Xray-linux-arm64-v8a.zip", xray.PINNED_SHA256[ARM64]
     else:
-        name = singbox.asset_name(SINGBOX_VERSION, *ARM64)
-        digest = singbox.PINNED_SHA256[ARM64]
+        name = singbox.asset_name(singbox_version, *ARM64)
+        digest = singbox.REVIEWED_SHA256[singbox_version][ARM64]
     if archive.name != name:
         raise ValueError("archive file name does not match the pinned asset")
     payload = archive.read_bytes()
@@ -51,7 +51,7 @@ def prepare(core: str, archive: Path, directory: Path) -> Path:
     return executable
 
 
-def smoke(core: str, argv: list[str], directory: Path) -> None:
+def smoke(core: str, argv: list[str], directory: Path, *, singbox_version=SINGBOX_VERSION) -> None:
     env = {"HOME": str(directory), "LANG": "C.UTF-8", "XRAY_LOCATION_ASSET": str(directory)}
 
     def run(*args: str) -> subprocess.CompletedProcess[str]:
@@ -66,7 +66,7 @@ def smoke(core: str, argv: list[str], directory: Path) -> None:
         check_args = ["run", "-test", "-config"]
         outbound_key, default = "protocol", "freedom"
     else:
-        expected = f"sing-box version {SINGBOX_VERSION}"
+        expected = f"sing-box version {singbox_version}"
         check_args = ["check", "-c"]
         outbound_key, default = "type", "direct"
     version = run("version")
@@ -100,14 +100,19 @@ def main() -> int:
     parser.add_argument("archive", type=Path)
     parser.add_argument("--qemu", type=Path, help="path to a trusted qemu-aarch64 executable")
     parser.add_argument("--sysroot", type=Path, help="AArch64 loader and libraries for QEMU's -L")
+    parser.add_argument("--singbox-version", choices=sorted(singbox.REVIEWED_SHA256),
+                        help="version with a pinned sing-box archive digest")
     args = parser.parse_args()
     if not sys.platform.startswith("linux") or os.geteuid() == 0:
         parser.error("run as an unprivileged user on Linux")
+    if args.singbox_version is not None and args.core != "sing-box":
+        parser.error("--singbox-version applies to sing-box")
+    singbox_version = args.singbox_version or SINGBOX_VERSION
 
     try:
         with tempfile.TemporaryDirectory(prefix="xgw-arm64-") as temp:
             directory = Path(temp)
-            executable = prepare(args.core, args.archive, directory)
+            executable = prepare(args.core, args.archive, directory, singbox_version=singbox_version)
             prefix = []
             if xray.platform_pair() == ARM64:
                 print("RUNTIME_MODE=NATIVE", flush=True)
@@ -126,7 +131,7 @@ def main() -> int:
                     prefix.extend(["-L", str(sysroot)])
                     print("QEMU_SYSROOT=EXPLICIT", flush=True)
                 print("RUNTIME_MODE=QEMU_USER", flush=True)
-            smoke(args.core, [*prefix, str(executable)], directory)
+            smoke(args.core, [*prefix, str(executable)], directory, singbox_version=singbox_version)
     except (OSError, ValueError, RuntimeError, xray.BinaryError, subprocess.TimeoutExpired) as exc:
         print(f"SMOKE=FAIL: {exc}", file=sys.stderr)
         return 1

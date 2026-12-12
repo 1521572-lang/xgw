@@ -27,6 +27,7 @@ from xgw.sbcore.binary import parse_version
 
 XRAY_BIN = os.environ.get("XGW_XRAY_BIN", "")
 SINGBOX_BIN = os.environ.get("XGW_SINGBOX_BIN", "")
+SINGBOX_TEST_VERSION = os.environ.get("XGW_SINGBOX_TEST_VERSION", SINGBOX_VERSION)
 UUID = "2dd61d93-75d8-4da4-ac0e-6aece7eac365"
 
 pytestmark = pytest.mark.skipif(
@@ -84,7 +85,7 @@ def test_the_config_xgw_builds_is_accepted_by_sing_box_check():
     assert all("d" in got for got in letters.values()) and len(letters) == len(nodes)
     assert any("f" in got for got in letters.values())
     assert any("m" in got for got in letters.values())
-    assert singbox.installed_version(Path(SINGBOX_BIN)) == parse_version(SINGBOX_VERSION)
+    assert singbox.installed_version(Path(SINGBOX_BIN)) == parse_version(SINGBOX_TEST_VERSION)
 
 
 def test_one_server_that_sing_box_refuses_does_not_spoil_the_rest():
@@ -98,6 +99,16 @@ def test_one_server_that_sing_box_refuses_does_not_spoil_the_rest():
     assert set(invalid) == {bad.fingerprint} and "no_such_field" in invalid[bad.fingerprint]
     without = singbox.build(cfg, [good, bad], {}, skip=set(invalid))
     assert singbox.validate_config(without.config, Path(SINGBOX_BIN))[0] is True
+
+
+def test_wireguard_only_config_is_accepted_by_sing_box():
+    nodes = _nodes(*(link for link in EVERY_KIND if link.startswith("wireguard://")))
+    plan = singbox.build(Config(), nodes, {})
+    assert plan is not None
+    assert [endpoint["type"] for endpoint in plan.config["endpoints"]] == ["wireguard"]
+    assert plan.config["route"]["rules"][-1] == {"action": "reject"}
+    ok, output = singbox.validate_config(plan.config, Path(SINGBOX_BIN))
+    assert ok, output
 
 
 # --- сервер Xray ← клиент sing-box -------------------------------------------------------

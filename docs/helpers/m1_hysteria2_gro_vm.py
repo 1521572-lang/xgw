@@ -26,6 +26,7 @@ from m1_udp_gro_vm import (
 from m4a_cake_bench import ENV, SERVER_IP, command, in_netns, stop, wait_for_iperf
 from xgw.config import SINGBOX_VERSION
 from xgw.parsers.hysteria2 import parse
+from xgw.sbcore.binary import REVIEWED_SHA256
 
 HY2_PORT = 4433
 IPERF_PORT = 5201
@@ -96,7 +97,7 @@ def wait_for_quic(server: str, process: subprocess.Popen) -> None:
     raise RuntimeError("Hysteria 2 server did not start listening for QUIC")
 
 
-def benchmark(singbox: str) -> dict:
+def benchmark(singbox: str, version: str = SINGBOX_VERSION) -> dict:
     with TemporaryDirectory(prefix="xgw-hy2-gro-") as directory:
         server_config, client_config = write_configs(Path(directory))
         with gro_topology("xgw-hy2-gro") as (client, router, server, before):
@@ -120,7 +121,7 @@ def benchmark(singbox: str) -> dict:
                                     payload_bytes=PAYLOAD_BYTES)
             print("PROCESSES_STOPPED=PASS", file=sys.stderr, flush=True)
     saved = serialize_flags(before)
-    return {"singbox_version": SINGBOX_VERSION, "payload_bytes": PAYLOAD_BYTES,
+    return {"singbox_version": version, "payload_bytes": PAYLOAD_BYTES,
             "duration_s": DURATION_SECONDS, "warmup": warmup, "pairs": pairs,
             "initial_flags": saved, "restored_flags": saved}
 
@@ -128,6 +129,7 @@ def benchmark(singbox: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sing-box", required=True, type=Path)
+    parser.add_argument("--sing-box-version", default=SINGBOX_VERSION, choices=sorted(REVIEWED_SHA256))
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error("run as root inside a dedicated disposable VM")
@@ -142,10 +144,10 @@ def main() -> None:
         parser.error("--sing-box must be an absolute path")
     singbox = str(args.sing_box)
     try:
-        expected = f"sing-box version {SINGBOX_VERSION}"
+        expected = f"sing-box version {args.sing_box_version}"
         if expected not in command(singbox, "version").stdout.splitlines():
             parser.error(f"expected {expected}")
-        result = benchmark(singbox)
+        result = benchmark(singbox, args.sing_box_version)
     except FlagsUnavailable as exc:
         print(f"M1_FLAGS=BLOCKED {exc}", file=sys.stderr, flush=True)
         raise SystemExit(3) from exc

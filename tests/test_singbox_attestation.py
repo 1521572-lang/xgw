@@ -8,7 +8,7 @@ import pytest
 
 from docs.helpers import verify_singbox_attestation as check
 from xgw.config import SINGBOX_VERSION
-from xgw.sbcore.binary import PINNED_VERSION
+from xgw.sbcore.binary import PINNED_VERSION, REVIEWED_SHA256
 
 
 @pytest.mark.parametrize("failure", [None, "release", "attestation"])
@@ -78,6 +78,8 @@ def test_candidate_checks_its_archive_before_both_attestations(tmp_path, monkeyp
     other_arch = "arm64" if arch == "amd64" else "amd64"
     commit, pins = check.CANDIDATE_ARCHIVES[version]
     assert pins[arch] != pins[other_arch] and version not in check.SOURCE_COMMITS
+    machine = "x86_64" if arch == "amd64" else "aarch64"
+    assert pins[arch] == REVIEWED_SHA256[version][("linux", machine)]
     data = b"candidate fixture " + arch.encode()
     monkeypatch.setitem(pins, arch, hashlib.sha256(data).hexdigest())
     calls = []
