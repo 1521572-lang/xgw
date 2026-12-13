@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · сводная приёмка панели на Noble VM · R4
+# Следующие шаги · P1 · сводная приёмка панели на Noble VM · R5
 
-**P1 · сводная приёмка панели на Noble VM · R4.** Flash проверяет шесть сценариев демона в пяти целевых прогонах и повторяет полный Unit and Qt на Noble VM. В трёх новых случаях тесты сверяют результат после завершения фоновой сборки. [Кандидат `d80c0bf0`](https://github.com/1521572-lang/xgw/commit/d80c0bf051ecf79f8dc9e4e61b3a0d74e14b84f1) · [ТЗ `cb2d9693` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/cb2d9693694a54d4aaaed529fd55f1119d904ca9/docs/handoff/P1-NOBLE-PANEL-INTEGRATION-R4-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+**P1 · сводная приёмка панели на Noble VM · R5.** Flash проверяет 17 случаев обновления подписок и сборки в трёх целевых прогонах и повторяет полный Unit and Qt на Noble VM. Проверки результата ждут окончания фоновой операции. [Кандидат `aa8e90d1`](https://github.com/1521572-lang/xgw/commit/aa8e90d137e92682ade229674aef755a6793c519) · [ТЗ `2b49a852` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/2b49a852aa52ec2e63f09e814083ce8cebfeb7be/docs/handoff/P1-NOBLE-PANEL-INTEGRATION-R5-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+
+На `d80c0bf0` по ТЗ `cb2d9693` целевые проверки прошли 30/30, Qt — 88/88. Полный прогон дал семь JUnit и 4 765 успехов, два падения, 66 штатных пропусков. Оба падения в unit исчезли в отдельных повторах. Покрытие 88,34% строк и 82,55% ветвей. Отрицательные проверки сводки приняты. [Отчёт четвёртого прохода P1](https://github.com/1521572-lang/xgw/blob/099df229c14ca847831f2821cb9b34cb36a35e0e/docs/reports/2026-12-13T1119Z_p1-noble-panel-integration-r4.md).
 
 На `56f324bb` по ТЗ `35343297` полный прогон завершился с семью JUnit. Прошли 4 764 случая, три упали, 66 пропущены. Все шесть Qt-групп прошли 88/88, SIGSEGV не повторился. Три ошибки в unit исчезли в отдельных повторах. Покрытие 88,33% строк и 82,54% ветвей. Отрицательные проверки сводки приняты. [Отчёт третьего прохода P1](https://github.com/1521572-lang/xgw/blob/f43fb0de4b839513cbd72c5ab857079905647c39/docs/reports/2026-12-13T0825Z_p1-noble-panel-integration-r3.md).
 
