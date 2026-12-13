@@ -2427,7 +2427,8 @@ class Panel:
         """Сводка для значка: состояние шлюза, версии ядер, через какой сервер идёт трафик
         (страна и скорость), идёт ли задание ядра, заняты ли кнопки, сколько секунд назад
         вкладка панели опрашивала шлюз, была в фокусе, скрылась и закрылась (None — ни разу)."""
-        cfg, now = self.cfg, time.time()
+        cfg, daemon = self.cfg, self.daemon
+        now = time.time()
         snapshot = status.read_status(self.paths, max_age=float("inf")) or {}
         members, spares = snapshot.get("members") or [], snapshot.get("spares") or []
         pin = self._pin(now)
@@ -2451,7 +2452,6 @@ class Panel:
                 "country": parts[1].upper() if len(parts) > 2 else "",
                 "mbps": chosen.get("speed_mbps"), "pinned": pinned,
             }
-        daemon = self.daemon
         return {
             "enabled": cfg.tray.enabled,
             "version": __version__,

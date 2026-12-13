@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 from test_install import Box
-from test_panel import Rig, _snapshot
+from test_panel import FakeDaemon, Rig, _snapshot
 
-from xgw import actions, desktop, install, tray
+from xgw import actions, config, desktop, install, tray
 from xgw.paths import Paths
 from xgw.watch import status
 
@@ -406,6 +406,37 @@ def test_tray_status_recovers_when_snapshot_is_restored(rig):
     status.write_status(rig.paths, _snapshot())
     recovered = client.state()
     assert recovered["state"] == "HEALTHY" and recovered["xray"] == "26.3.27"
+
+
+@pytest.mark.parametrize("has_successor", [True, False], ids=["replacement", "unavailable"])
+def test_tray_state_uses_one_daemon_for_busy_during_reload(rig, monkeypatch, has_successor):
+    snapshot = _snapshot()
+    snapshot["members"][0]["main"] = True
+    status.write_status(rig.paths, snapshot)
+    rig.daemon.cores_pending = True
+    original_config = rig.panel.cfg
+    reloaded_config, _ = config.load(rig.config_path)
+    reloaded_config.speed.sticky = False
+    successor = FakeDaemon() if has_successor else None
+    if successor is not None:
+        successor.speed_pending = True
+    read_pin = rig.panel._pin
+
+    def reload_during_pin_read(now):
+        pin = read_pin(now)
+        if rig.panel.cfg is original_config:
+            rig.panel.configure(reloaded_config, successor)
+        return pin
+
+    monkeypatch.setattr(rig.panel, "_pin", reload_during_pin_read)
+    client = tray.Client(rig.panel.port, tray.ensure_token(rig.paths))
+    first = client.state()
+    assert first["main"]["name"] == "NL-1"
+    assert first["busy"] == {"cores": True, "speed": False}
+
+    second = client.state()
+    assert second["main"] is None
+    assert second["busy"] == {"cores": False, "speed": has_successor}
 
 
 def test_tray_endpoint_needs_its_own_token_and_does_only_two_things(rig):
