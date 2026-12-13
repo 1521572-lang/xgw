@@ -623,9 +623,9 @@ class Panel:
             member["main"] = bool(member.get("main")) and cfg.speed.sticky
         return snapshot, xray_ok, members, spares
 
-    def _wan_sample(self, cfg: Config) -> dict | None:
+    def _wan_sample(self, cfg: Config, daemon) -> dict | None:
         """Read link counters without launching route queries on each UI poll."""
-        meter = getattr(self.daemon, "meter", None)
+        meter = getattr(daemon, "meter", None)
         device = lan.wan_interface(cfg) or getattr(meter, "wan_device", "")
         if (not isinstance(device, str) or not lan.valid_interface(device)
                 or device == lan.lan_interface(cfg)):
@@ -653,7 +653,8 @@ class Panel:
             timings[stage] = round((now - previous) * 1000)
             previous = now
 
-        cfg, now = self.cfg, time.time()
+        cfg, daemon = self.cfg, self.daemon
+        now = time.time()
         snapshot, xray_ok, members, spares = self._core(now, cfg=cfg)
         mark("core")
         xray = snapshot.get("xray") or {}
@@ -726,7 +727,6 @@ class Panel:
         gateway = lan.gateway(cfg)
         events, netcheck_card, events_read_failed = self._netcheck.snapshot(EVENTS)
         mark("devices_events")
-        daemon = self.daemon
         scan_wait = getattr(daemon, "scan_wait", "")
         refresh_wait = getattr(daemon, "refresh_wait_reason", "")
         sources = [sub.name for sub in cfg.subscriptions if sub.url]
@@ -740,7 +740,7 @@ class Panel:
             "state": snapshot.get("state"),
             "action": snapshot.get("action") or "",
             "since": snapshot.get("since"),
-            "wan_sample": self._wan_sample(cfg),
+            "wan_sample": self._wan_sample(cfg, daemon),
             "xray": {"ok": xray_ok, "version": xray.get("version") or ""},
             "capture": {**info, "loaded": loaded, **lifecycle},
             "power": self._power(info["mode"], xray_ok, bool(members)),

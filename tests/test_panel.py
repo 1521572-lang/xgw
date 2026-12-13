@@ -225,13 +225,53 @@ def test_wan_sample_uses_known_interface_and_rejects_bad_counters(rig, user, tmp
 
     for device in ("", "lan0", "../net/wan0", "missing"):
         rig.daemon.meter.wan_device = device
-        assert rig.panel._wan_sample(rig.panel.cfg) is None
+        assert rig.panel._wan_sample(rig.panel.cfg, rig.daemon) is None
     rig.daemon.meter.wan_device = "wan0"
     for text in ("-10", "invalid"):
         tx.write_text(text)
-        assert rig.panel._wan_sample(rig.panel.cfg) is None
+        assert rig.panel._wan_sample(rig.panel.cfg, rig.daemon) is None
     tx.unlink()
     assert user.state()["wan_sample"] is None
+
+
+@pytest.mark.parametrize("has_successor", [True, False], ids=["replacement", "unavailable"])
+def test_state_uses_one_daemon_for_wan_and_busy_during_reload(
+    rig, user, tmp_path, monkeypatch, has_successor,
+):
+    rig.panel.sys_net = tmp_path / "net"
+    iface_indices = {"wan0": 17, "wan1": 23}
+    for device, index in iface_indices.items():
+        link = rig.panel.sys_net / device
+        (link / "statistics").mkdir(parents=True)
+        (link / "ifindex").write_text(f"{index}\n")
+        (link / "statistics/rx_bytes").write_text("4000\n")
+        (link / "statistics/tx_bytes").write_text("200\n")
+    rig.daemon.meter = SimpleNamespace(wan_device="wan0")
+    rig.daemon.refresh_pending = True
+    rig.daemon.refresh_wait_reason = "Обновление подписок ждёт подключения к интернету."
+    successor = None
+    if has_successor:
+        successor = FakeDaemon()
+        successor.meter = SimpleNamespace(wan_device="wan1")
+
+    def reload_during_selection(_xray_ok, _now):
+        rig.panel.configure(rig.panel.cfg, successor)
+        return ["proxy-nl-aaaa"]
+
+    monkeypatch.setattr(rig.panel, "_selected", reload_during_selection)
+    first = user.state()
+    assert first["busy"]["refresh"] is True
+    assert first["refresh_wait"] == rig.daemon.refresh_wait_reason
+    assert first["wan_sample"]["device"] == "wan0"
+    assert first["wan_sample"]["ifindex"] == iface_indices["wan0"]
+
+    second = user.state()
+    assert second["busy"]["refresh"] is False and second["refresh_wait"] == ""
+    if has_successor:
+        assert second["wan_sample"]["device"] == "wan1"
+        assert second["wan_sample"]["ifindex"] == iface_indices["wan1"]
+    else:
+        assert second["wan_sample"] is None
 
 
 # --- вход и защита запросов --------------------------------------------------------
