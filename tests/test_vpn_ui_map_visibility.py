@@ -14,18 +14,13 @@ from vpn_ui.qt import QtCore, QtWidgets  # noqa: E402
 from vpn_ui.views.map_canvas_view import MapCanvasView  # noqa: E402
 
 
-@pytest.fixture(scope="session")
-def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
-def test_map_snaps_to_latest_country_and_stays_idle_when_minimized(app):
+def test_map_snaps_to_latest_country_and_stays_idle_when_minimized(qapp):
     window = QtWidgets.QWidget()
     canvas = MapCanvasView(window)
     window.resize(900, 600)
     canvas.resize(window.size())
     window.show()
-    app.processEvents()
+    qapp.processEvents()
     running = QtCore.QAbstractAnimation.State.Running
     stopped = QtCore.QAbstractAnimation.State.Stopped
 
@@ -43,7 +38,7 @@ def test_map_snaps_to_latest_country_and_stays_idle_when_minimized(app):
         assert canvas._pulse.isActive()
 
         window.showMinimized()
-        app.processEvents()
+        qapp.processEvents()
         assert window.isMinimized()
         assert_idle("JP")
 
@@ -52,7 +47,7 @@ def test_map_snaps_to_latest_country_and_stays_idle_when_minimized(app):
         assert_idle("DE")
 
         window.showNormal()
-        app.processEvents()
+        qapp.processEvents()
         assert canvas._pulse.isActive()
         assert canvas._focus == QtCore.QPointF(*canvas.points["DE"])
         canvas.set_focus("NL")

@@ -22,11 +22,6 @@ from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, login, model  # noqa: E402
 
 
-@pytest.fixture(scope="module")
-def qapp():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
 @pytest.fixture()
 def gateway_state():
     data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())

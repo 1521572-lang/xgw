@@ -47,25 +47,20 @@ class Bridge(QtCore.QObject):
         pass
 
 
-@pytest.fixture(scope="session")
-def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
-def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(app):
+def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(qapp):
     bridge = Bridge()
     parent = QtWidgets.QWidget()
     parent.resize(1024, 720)
     sidebar = Sidebar(bridge, parent)
     sidebar.setGeometry(8, 38, 280, 650)
     parent.show()
-    app.processEvents()
+    qapp.processEvents()
     try:
         servers = sidebar.servers
         selected = servers.topLevelItem(18)
         servers.setCurrentItem(selected)
         servers.scrollToItem(selected, QtWidgets.QAbstractItemView.ScrollHint.PositionAtCenter)
-        app.processEvents()
+        qapp.processEvents()
         scroll = servers.verticalScrollBar().value()
         assert scroll > 0
         assert selected.text(0) == "Имя 18\nНидерланды" and "82,0" in selected.text(1)
@@ -80,7 +75,7 @@ def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(app):
         assert not bridge.sent
         bridge.entries[18] = replace(bridge.entries[18], speed=81, rating=0.5)
         bridge.gateway_changed.emit()
-        app.processEvents()
+        qapp.processEvents()
         assert servers.currentItem() is selected
         assert servers.verticalScrollBar().value() == scroll
         assert "81,0" in selected.text(1) and "0,50" in selected.text(2)
@@ -96,7 +91,7 @@ def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(app):
 
 
 @pytest.mark.parametrize("width", [280, 340])
-def test_header_clicks_sort_without_selecting_server(app, width):
+def test_header_clicks_sort_without_selecting_server(qapp, width):
     bridge = Bridge()
     bridge.entries = [replace(bridge.entries[0], name="b", speed=9, rating=0.9, chosen=True),
                       replace(bridge.entries[1], name="a", speed=100, rating=0.1),
@@ -106,7 +101,7 @@ def test_header_clicks_sort_without_selecting_server(app, width):
     parent.resize(1024, 720)
     sidebar.setGeometry(8, 38, width, 650)
     parent.show()
-    app.processEvents()
+    qapp.processEvents()
     header = sidebar.servers.header()
     positions = [header.sectionViewportPosition(i) for i in range(3)]
     sizes = [header.sectionSize(i) for i in range(3)]
@@ -126,7 +121,7 @@ def test_header_clicks_sort_without_selecting_server(app, width):
         x = positions[column] + (6 if near_edge else sizes[column] // 2)
         QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton,
                          pos=QtCore.QPoint(x, header.height() // 2))
-        app.processEvents()
+        qapp.processEvents()
 
     try:
         assert names() == ["a", "b", "c"]
@@ -138,7 +133,7 @@ def test_header_clicks_sort_without_selecting_server(app, width):
         # Clicking the visible start of the speed header must still work after an API tick.
         bridge.entries[1] = replace(bridge.entries[1], speed=123456.7)
         bridge.gateway_changed.emit()
-        app.processEvents()
+        qapp.processEvents()
         click(1, near_edge=True)
         assert names() == ["a", "b", "c"]
         indicator(1, "По убыванию")
@@ -182,7 +177,7 @@ def test_header_clicks_sort_without_selecting_server(app, width):
         parent.close()
 
 
-def test_map_pulses_only_for_visible_known_active_country(app):
+def test_map_pulses_only_for_visible_known_active_country(qapp):
     from vpn_ui.core.state import ConnectionState
     from vpn_ui.views.map_canvas_view import MapCanvasView
 
@@ -213,7 +208,7 @@ def test_map_pulses_only_for_visible_known_active_country(app):
         canvas.close()
 
 
-def test_empty_search_points_to_other_sources(app):
+def test_empty_search_points_to_other_sources(qapp):
     bridge = Bridge()
     bridge.sources.append(Source("sub:B", "Другая подписка", ""))
     bridge.entries.append(replace(bridge.entries[0], id="other", source="sub:B", name="Цель"))
@@ -237,7 +232,7 @@ def test_empty_search_points_to_other_sources(app):
     ("На 10 минут", False, True, []),
     ("Выбрать", True, False, ["0"]),
 ])
-def test_server_confirm_uses_explicit_duration_and_rechecks_row(app, button, pool, changed,
+def test_server_confirm_uses_explicit_duration_and_rechecks_row(qapp, button, pool, changed,
                                                                expected):
     bridge = Bridge()
     if pool:
@@ -247,7 +242,7 @@ def test_server_confirm_uses_explicit_duration_and_rechecks_row(app, button, poo
     clicked = []
 
     def answer():
-        box = app.activeModalWidget()
+        box = qapp.activeModalWidget()
         if box is None:
             return
         buttons = {candidate.text(): candidate for candidate in box.buttons()}
@@ -267,7 +262,7 @@ def test_server_confirm_uses_explicit_duration_and_rechecks_row(app, button, poo
 
 
 @pytest.mark.parametrize("pin_changed", [False, True])
-def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(app, pin_changed):
+def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(qapp, pin_changed):
     bridge = Bridge()
     bridge.state = {"pin": {"tag": "1", "until": None}}
     parent = QtWidgets.QWidget()
@@ -275,7 +270,7 @@ def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(app, pi
     shown = []
 
     def answer():
-        box = app.activeModalWidget()
+        box = qapp.activeModalWidget()
         shown.append(box.text())
         if pin_changed:
             bridge.state = {"pin": {"tag": "2", "until": None}}
@@ -296,7 +291,7 @@ def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(app, pi
 
 
 @pytest.mark.parametrize("change", ["mode", "region", "devices", "whole_house", "pin", "summary"])
-def test_pool_server_confirm_rechecks_scope_and_manual_pin(app, change):
+def test_pool_server_confirm_rechecks_scope_and_manual_pin(qapp, change):
     bridge = Bridge()
     bridge.entries[0] = replace(bridge.entries[0], pool=True, source=POOL)
     pool = {"mode": "observe", "pin": "manual-old", "summary": {
@@ -309,7 +304,7 @@ def test_pool_server_confirm_rechecks_scope_and_manual_pin(app, change):
     shown = []
 
     def answer():
-        box = app.activeModalWidget()
+        box = qapp.activeModalWidget()
         shown.append(box.text())
         if change == "mode":
             pool["mode"] = "on"

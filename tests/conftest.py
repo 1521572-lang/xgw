@@ -31,6 +31,13 @@ PORTABLE_TESTS = {"test_desync_schema.py", "test_zapret2_panel.py", "test_geodat
                   "test_freepool_background.py"}
 
 
+@pytest.fixture(scope="session")
+def qapp():
+    """Keep the same Qt runtime when pytest moves between UI modules."""
+    widgets = pytest.importorskip("PyQt6.QtWidgets")
+    return widgets.QApplication.instance() or widgets.QApplication([])
+
+
 def pytest_addoption(parser):
     parser.addoption("--portable", action="store_true", help="Run only OS-free batch-1 tests")
 

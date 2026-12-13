@@ -31,11 +31,6 @@ from xgw.watch import panel as paneling  # noqa: E402
 COOKIE = hmac.new(panel_demo.TOKEN.encode(), b"xgw-panel", hashlib.sha256).hexdigest()
 
 
-@pytest.fixture(scope="module")
-def qapp():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
 def test_alt9_settings_dialog_preserves_saved_exclusions_and_sends_intentional_clear(qapp):
     from xgw.gui.zapret2 import SettingsDialog
 

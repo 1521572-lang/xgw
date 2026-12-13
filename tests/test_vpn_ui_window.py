@@ -23,11 +23,6 @@ from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, listing, login  # noqa: E402
 
 
-@pytest.fixture(scope="module")
-def app():
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
 def test_theme_belongs_to_current_qapplication():
     code = """
 from PyQt6 import QtWidgets, sip
@@ -51,13 +46,13 @@ assert second.palette.name == "light"
                    env={**os.environ, "PYTHONPATH": str(root), "XGW_UI_QT": "PyQt6"})
 
 
-def test_standalone_status_tracks_the_confirmed_route(tmp_path, app):
+def test_standalone_status_tracks_the_confirmed_route(tmp_path, qapp):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
     try:
         window.show()
-        app.processEvents()
+        qapp.processEvents()
         data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())
         data.update(now=time.time(), updated=time.time())
         bridge.link = client.LINK_OK
@@ -81,13 +76,13 @@ def test_standalone_status_tracks_the_confirmed_route(tmp_path, app):
         window.close()
 
 
-def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, app):
+def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, qapp):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
     try:
         window.show()
-        app.processEvents()
+        qapp.processEvents()
         data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())
         data.update(now=time.time(), updated=time.time())
         bridge.link = client.LINK_OK
@@ -106,19 +101,19 @@ def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, ap
         window.close()
 
 
-def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, app):
+def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, qapp):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
     try:
         window.show()
-        app.processEvents()
+        qapp.processEvents()
         assert window.tools.parentWidget() is window
         assert not window.tools.isVisible()
 
         bridge.link = client.LINK_OK
         window.open_section("zapret2")
-        app.processEvents()
+        qapp.processEvents()
         assert window.tools.isVisible() and window.tools.key == "zapret2"
         assert window.tools.nav_buttons["zapret2"].isChecked()
         assert window.widgets._by_key["zapret2"].property("active") is True
@@ -126,25 +121,25 @@ def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, app)
         for key in ("devices", "traffic", "diagnostics", "subscriptions", "servers", "extra"):
             button = window.tools.nav_buttons[key]
             QTest.mouseClick(button, Qt.MouseButton.LeftButton)
-            app.processEvents()
+            qapp.processEvents()
             assert window.tools.key == key and button.isChecked()
             assert window.tools.pages[key].isVisible()
 
         width = window.tools.rail.width()
         window.resize(720, 700)
-        app.processEvents()
+        qapp.processEvents()
         assert window.tools.rail.width() < width
         assert window.tools.nav_buttons["extra"].text() == ""
         assert window.tools.nav_buttons["extra"].accessibleName() == "Ещё"
         window.resize(1000, 700)
-        app.processEvents()
+        qapp.processEvents()
         assert window.tools.rail.width() == width
         assert window.tools.nav_buttons["extra"].text() == "Ещё"
 
         window.apply_theme("light")
-        assert app.property("xgw_colors")["bg"] == "#ffffff"
+        assert qapp.property("xgw_colors")["bg"] == "#ffffff"
         window.apply_theme("dark")
-        assert app.property("xgw_colors")["bg"] == "#16141c"
+        assert qapp.property("xgw_colors")["bg"] == "#16141c"
 
         QTest.mouseClick(window.tools.back_button, Qt.MouseButton.LeftButton)
         assert not window.tools.isVisible()
@@ -156,7 +151,7 @@ def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, app)
         window.close()
 
 
-def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path, app):
+def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path, qapp):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -170,7 +165,7 @@ def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path, app):
             for width in (280, 200):
                 window.sidebar_width = width
                 window._place()
-                app.processEvents()
+                qapp.processEvents()
                 assert sidebar.width() == width
                 assert sidebar.choose.geometry().bottom() < sidebar.auto.geometry().top()
                 for button in (sidebar.choose, sidebar.auto):
@@ -188,7 +183,7 @@ def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path, app):
         window.close()
 
 
-def test_sidebar_source_note_reserves_wrapped_height(tmp_path, app):
+def test_sidebar_source_note_reserves_wrapped_height(tmp_path, qapp):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -198,7 +193,7 @@ def test_sidebar_source_note_reserves_wrapped_height(tmp_path, app):
     screenshots = os.environ.get("XGW_SIDEBAR_SCREENSHOTS")
     try:
         window.show()
-        app.processEvents()
+        qapp.processEvents()
         bridge.on_state(state)
         sidebar = window.sidebar
         note = sidebar.source_note
@@ -214,7 +209,7 @@ def test_sidebar_source_note_reserves_wrapped_height(tmp_path, app):
             for width in (280, 200, 280):
                 window.sidebar_width = width
                 window._place()
-                app.processEvents()
+                qapp.processEvents()
                 assert note.text() == label_text
                 assert note.height() == note.minimumHeight() == note.maximumHeight()
                 assert note.height() >= note.heightForWidth(note.width())
@@ -225,22 +220,22 @@ def test_sidebar_source_note_reserves_wrapped_height(tmp_path, app):
                     assert sidebar.grab().save(str(path))
             assert heights[200] > heights[280]
             sidebar.sources.setCurrentItem(sources["sub:a"])
-            app.processEvents()
+            qapp.processEvents()
             assert note.text() == "Серверов нет" and note.height() < heights[280]
             sidebar.sources.setCurrentItem(sources[POOL])
-            app.processEvents()
+            qapp.processEvents()
             assert note.text() == label_text and note.height() == heights[280]
     finally:
         window.close()
 
 
-def test_connection_card_variants_and_protocol_pill(tmp_path, app):
+def test_connection_card_variants_and_protocol_pill(tmp_path, qapp):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
     try:
         window.show()
-        app.processEvents()
+        qapp.processEvents()
         data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())
         data.update(now=time.time(), updated=time.time())
         bridge.link = client.LINK_OK
