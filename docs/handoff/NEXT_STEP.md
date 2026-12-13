@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Общая сессия Qt для тестов GUI
+# Следующие шаги · P2 · Применение темы GUI за один проход
 
-**P2 · Общая сессия Qt для тестов GUI.** Flash проверяет COMBINED со старым временем жизни `QApplication` и с общей фикстурой на весь pytest-процесс. В подробном журнале будет видно, на каком сценарии остановится процесс при повторе сбоя. [Кандидат `1f09e02b`](https://github.com/1521572-lang/xgw/commit/1f09e02bf8de43a21349798dc380f04b07fedb78) · [ТЗ `5e6f59ce` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/5e6f59ce51ce5bdce1e88ee4090915b00cf4fc96/docs/handoff/P2-GUI-SHARED-QT-SESSION-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+**P2 · Применение темы GUI за один проход.** Flash проверяет один вызов Qt с полной таблицей стилей при запуске окна и смене темы. Отдельно сравнивает общий прогон Qt и диагностирует возможное зависание. [Кандидат `d90d8703`](https://github.com/1521572-lang/xgw/commit/d90d87031fded74f47f4a04243775586ef50b7da) · [ТЗ `0f08e1e0` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/0f08e1e001c16a5655e7163c7195c9d987e17117/docs/handoff/P2-GUI-SINGLE-STYLESHEET-THINKCENTRE-2026-12-14.md). [План](../plans/ROADMAP.md).
+
+На `1f09e02b` по ТЗ `5e6f59ce` DASHBOARD прошёл 23/23, POLL 4/4. На родителе и кандидате четыре изолированных повтора прошли по 2/2. Все три общих прогона завершились тайм-аутом со стеком в `apply_theme`. `SIGSEGV` в этом проходе не повторился. Выпускной CI запускает Qt-модули в отдельных процессах. [Отчёт по общей сессии Qt](https://github.com/1521572-lang/xgw/blob/1803c4c36d140d512b6982db0206bca1db0faec4/docs/reports/2026-12-13T2127Z_p2-gui-shared-qt-session.md).
 
 На `531c3b0c` по ТЗ `7102f72e` все 12 отдельных процессов CONFIRM прошли 3/3. Три полных DASHBOARD прошли по 23/23. COMBINED остановился около 75% на обеих ревизиях. У кандидата зафиксированы `SIGSEGV` и тайм-аут, у родителя — тайм-аут. Причина пока не подтверждена. [Отчёт по стабильности тестов Qt](https://github.com/1521572-lang/xgw/blob/ec960555d9f01ca5c7dd1ca8f2b003f0fc6ae411/docs/reports/2026-12-13T2018Z_p2-gui-dashboard-qt-fixtures.md).
 
