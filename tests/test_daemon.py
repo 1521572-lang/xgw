@@ -610,6 +610,7 @@ def test_stale_scans_trigger_rescan_before_rotation(daemon):
     daemon.set_alive(**{victim.replace("-", "_"): False})
     daemon.tick()
     assert daemon.applied == [] and daemon.scanned == []  # на этом шаге скан только заказан
+    daemon.refresh_wait = None  # Сверяем применённую замену после повторного скана.
     daemon.tick()
     assert len(daemon.scanned) == 3
     assert len(daemon.applied) == 1 and victim not in daemon.tags("proxy")
@@ -3099,6 +3100,7 @@ def test_server_exiting_at_home_is_replaced_and_not_taken_back(tmp_path, monkeyp
         daemon.api.state = BalancerInfo(override=None, selects=(leaking,))
         daemon.location = daemon.via_location = "RU"
         daemon.t += 400
+        daemon.refresh_wait = None  # Сверяем состав после пересборки.
         assert daemon.tick() is State.LEAK
         assert reapplied == []  # правила тут ни при чём
         assert leaking not in daemon.tags("proxy") and len(daemon.tags("proxy")) == 2

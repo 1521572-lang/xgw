@@ -302,6 +302,7 @@ def test_probe_target_state_only_when_every_host_is_down(hosted, monkeypatch):
         target, "answers_via",
         lambda cfg, members, password, url, user="", cancel=None: url == alternate,
     )
+    hosted.refresh_wait = None  # Сверяем адрес проб уже применённого конфига.
     state = hosted.tick()
     assert state is not State.PROBE_TARGET_UNREACHABLE and state is not State.ALL_DEAD
     assert hosted.applied, "ядро должно перейти на другой хост"
