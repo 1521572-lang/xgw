@@ -688,13 +688,15 @@ def test_panel_state_wires_card_to_real_response(tmp_path, monkeypatch):
         desync_jobs=SimpleNamespace(public=lambda: {"state": "idle"}),
     )
     p.configure(cfg, daemon)
-    monkeypatch.setattr(p, "_core", lambda _now: (snap, True, [], []))
+    read_core = Mock(return_value=(snap, True, [], []))
+    monkeypatch.setattr(p, "_core", read_core)
     monkeypatch.setattr(p, "_servers", lambda *_args, **_kwargs: ([], []))
     monkeypatch.setattr(p, "_devices", lambda *_args: [])
     for method in ("_power", "_pin", "_cores_card", "_tailscale_card", "_phones_card"):
         monkeypatch.setattr(p, method, Mock(return_value={}))
 
     result = p.state()
+    read_core.assert_called_once_with(NOW, cfg=cfg)
     assert result["zapret2"]["state"] == "error"
     assert result["zapret2"]["source"] == "engine"
     assert result["zapret2"]["probe_budget"] is None

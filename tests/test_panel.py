@@ -1119,8 +1119,8 @@ def test_state_uses_one_device_config_during_reload(rig, user, monkeypatch):
     reloaded.network.lan_if = ""
     read_core = rig.panel._core
 
-    def core_then_reload(now):
-        snapshot = read_core(now)
+    def core_then_reload(now, *, cfg):
+        snapshot = read_core(now, cfg=cfg)
         rig.panel.configure(reloaded, rig.daemon)
         return snapshot
 
@@ -2591,8 +2591,8 @@ def test_panel_speed_one_uses_current_state_after_target_lookup(rig, user, monke
     before = xray.read_bytes()
     target = {"tag": "proxy-fi-cccc"}  # запасной остаётся тем же сервером при смене роли
 
-    def snapshot_then_change(now):
-        found = snapshot(now)
+    def snapshot_then_change(now, *, cfg):
+        found = snapshot(now, cfg=cfg)
         if change == "applied":
             atomic_write_json(xray, {"outbounds": [{"tag": zapret2.DIRECT}]})
         else:
