@@ -67,17 +67,17 @@ run_suite() {
 }
 
 # Each Qt module owns its application lifetime in a clean interpreter.
-qt_tests=(tests/test_gui_poll.py tests/test_gui_qt.py tests/test_vpn_ui_map_visibility.py
-          tests/test_vpn_ui_sidebar.py tests/test_vpn_ui_window.py)
+qt_suite_names=$(ci_python "$state" "$state/coverage" -c \
+    'from docs.helpers.release_ci_summary import QT_SUITES; print(*QT_SUITES, sep="\n")')
+mapfile -t qt_suites <<< "$qt_suite_names"
 unit_excludes=(--ignore=tests/stand)
-for path in "${qt_tests[@]}"; do
-    unit_excludes+=("--ignore=$path")
+for suite in "${qt_suites[@]}"; do
+    unit_excludes+=("--ignore=tests/$suite.py")
 done
 ulimit -c 0
 run_suite unit "${unit_excludes[@]}" tests
-for path in "${qt_tests[@]}"; do
-    module=${path##*/}
-    run_suite "${module%.py}" "$path"
+for suite in "${qt_suites[@]}"; do
+    run_suite "$suite" "tests/$suite.py"
 done
 
 if (( ! complete )); then
@@ -96,6 +96,7 @@ from collections import Counter
 from pathlib import Path
 
 from docs.helpers.acceptance_test_gate import read, read_coverage
+from docs.helpers.release_ci_summary import QT_SUITES
 
 reports = Path(sys.argv[1])
 combined = ET.Element("testsuites")
@@ -112,12 +113,10 @@ staged = reports / ".junit.xml.tmp"
 ET.ElementTree(combined).write(staged, encoding="utf-8", xml_declaration=True)
 cases = read(staged, Path.cwd())
 staged.replace(junit)
-required_gui = {"test_gui_poll", "test_gui_qt", "test_vpn_ui_map_visibility", "test_vpn_ui_sidebar",
-                "test_vpn_ui_window"}
 executed_gui = Counter()
 for node, case in cases.items():
     module = node.partition("::")[0].rsplit(".", 1)[-1]
-    if module in required_gui and case["outcome"] == "passed":
+    if module in QT_SUITES and case["outcome"] == "passed":
         executed_gui[module] += 1
 print("GUI_PASS", dict(sorted(executed_gui.items())))
 coverage = read_coverage(reports / "coverage.xml")
@@ -125,7 +124,7 @@ for label, metric in (("LINE", "lines"), ("BRANCH", "branches")):
     covered, total = coverage[metric]
     print(f"{label}_COVERAGE={100 * covered / total:.2f}%")
     print(f"{label}_COVERAGE_COUNTS={covered}/{total}")
-if missing := required_gui - executed_gui.keys():
+if missing := set(QT_SUITES) - executed_gui.keys():
     raise SystemExit("GUI suites without passing tests: " + ", ".join(sorted(missing)))
 PY
 if (( pytest_rc != 0 )); then

@@ -10,14 +10,15 @@ from pathlib import Path
 
 from .acceptance_test_gate import compare, read, read_coverage
 
-SUITES = (
-    "unit",
+QT_SUITES = (
     "test_gui_poll",
     "test_gui_qt",
     "test_vpn_ui_map_visibility",
     "test_vpn_ui_sidebar",
     "test_vpn_ui_window",
+    "test_vpn_ui_dashboard",
 )
+SUITES = ("unit", *QT_SUITES)
 REQUIRED = (
     ("test_usage", "test_meter_keeps_nft_baseline_after_an_unavailable_listing"),
     ("test_usage", "test_meter_records_final_nft_sample_before_replacing_table"),
@@ -43,6 +44,10 @@ def release_summary(reports: Path, checkout: Path, baseline: Path | None = None)
         cases = read(reports / f"junit-{suite}.xml", checkout)
         if individual.keys() & cases.keys():
             raise ValueError("junit_cases_in_multiple_groups")
+        modules = {node.partition("::")[0].rsplit(".", 1)[-1] for node in cases}
+        expected = modules.difference(QT_SUITES) if suite == "unit" else {suite}
+        if modules != expected:
+            raise ValueError("junit_qt_group_mismatch")
         individual.update(cases)
         suites[suite] = outcome_counts(cases)
     combined = read(reports / "junit.xml", checkout)
