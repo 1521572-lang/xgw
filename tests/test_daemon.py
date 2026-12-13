@@ -704,6 +704,7 @@ def test_incomplete_subscription_is_not_applied(daemon):
     before = daemon.tags("proxy") + daemon.tags("spare")
     daemon.source = _inventory(links.FULL_LINKS[:1], complete=False)
     daemon.next_refresh = 0.0
+    daemon.refresh_wait = None
     daemon.tick()
     assert daemon.applied == []
     assert daemon.tags("proxy") + daemon.tags("spare") == before
@@ -714,6 +715,7 @@ def test_subscription_change_is_applied_on_refresh(daemon):
     _started(daemon)
     daemon.source = _inventory(links.FULL_LINKS)  # один сервер пропал из подписки
     daemon.next_refresh = 0.0
+    daemon.refresh_wait = None
     daemon.tick()
     assert len(daemon.applied) == 1 and daemon.collected == [True]  # Xray жив — через него
     assert len(daemon.tags("proxy")) + len(daemon.tags("spare")) == 4
@@ -721,11 +723,14 @@ def test_subscription_change_is_applied_on_refresh(daemon):
 
 def test_rejected_config_raises_event(daemon):
     _started(daemon)
+    before = daemon.paths.xray_config_file.read_bytes()
     daemon.source = _inventory(links.FULL_LINKS)
     daemon.next_refresh = 0.0
     daemon.apply_mode = "rejected"
+    daemon.refresh_wait = None
     daemon.tick()
     assert any("apply:" in event and "отклонён" in event for event in daemon.events())
+    assert daemon.paths.xray_config_file.read_bytes() == before
 
 
 def test_pending_restart_waits_for_window(daemon):
@@ -1425,6 +1430,7 @@ def test_refresh_request_is_served_on_the_next_tick(daemon):
     assert daemon.collected == []  # до срока обычный шаг подписки не трогает
     daemon.request_refresh()
     assert daemon.refresh_pending and daemon.poke.is_set()
+    daemon.refresh_wait = None
     daemon.tick()
     assert daemon.collected == [True] and not daemon.refresh_pending
 
@@ -1461,6 +1467,7 @@ def test_refresh_waits_through_a_tick_that_applies_a_config(daemon, monkeypatch)
         daemon.tick()
     assert daemon.refresh_pending and daemon.collected == []
 
+    daemon.refresh_wait = None
     daemon.request_refresh()
     daemon.tick()
     daemon.tick()
@@ -1552,6 +1559,7 @@ def test_settings_change_during_a_subscription_poll(daemon):
         assert second._fetch is job and second.refresh_pending
         gate.set()
         assert job.done.wait(5)
+        second.refresh_wait = None
         second.tick()
         assert daemon.collected == [True] and second.collected == []
         assert second.inventory is job.inventory and len(second.applied) == 1
@@ -1564,6 +1572,7 @@ def test_settings_change_during_a_subscription_poll(daemon):
         try:
             assert dropped.cancel.is_set() and third._fetch is None
             assert not third.refresh_pending  # плановый опрос не становится ручным
+            third.refresh_wait = None
             third.tick()
             assert third.collected == [True]  # источники изменились — опрос сразу
         finally:
@@ -1764,6 +1773,7 @@ def test_queued_server_request_waits_for_the_vpn_path(daemon, monkeypatch, actio
     assert daemon.collected == [] and daemon.scanned == []
 
     config_file.write_bytes(vpn_config)
+    daemon.refresh_wait = None
     daemon.tick()
     assert not getattr(daemon, f"{action}_pending")
     if action == "refresh":
@@ -2764,6 +2774,7 @@ def test_new_subscription_is_fetched_at_once(daemon):
     _started(daemon)
     second = _second(daemon, lambda cfg: cfg.manual.links.append(links.SS_PLAIN))
     try:
+        second.refresh_wait = None
         second.tick()
         assert second.collected == [True]  # источники изменились — опрос сразу
     finally:
@@ -2772,6 +2783,7 @@ def test_new_subscription_is_fetched_at_once(daemon):
 
 def test_subscription_errors_reach_the_status(daemon):
     _started(daemon)
+    daemon.refresh_wait = None
     daemon.source.errors = {"main": "HTTP 403"}
     daemon.request_refresh()
     daemon.tick()
@@ -3644,6 +3656,7 @@ def test_subscription_failure_is_notified_only_when_it_lasts(tmp_path, monkeypat
     daemon, sent = _with_sink(tmp_path, monkeypatch)
     try:
         _started(daemon)
+        daemon.refresh_wait = None
         daemon.source = _inventory(complete=False)
         for _ in range(3):
             daemon.next_refresh = 0.0
@@ -4444,6 +4457,7 @@ def test_background_build_adopt_waits_for_old_worker(daemon):
 def test_background_build_error_keeps_working_config(daemon):
     _started(daemon)
     daemon._build_applied = False
+    daemon.refresh_wait = None
     before = engine.read_json(daemon.paths.xray_config_file)
     def fail(*args, **kwargs):
         raise engine.EngineError("test failure")
