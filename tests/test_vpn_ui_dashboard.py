@@ -19,7 +19,7 @@ from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
 from vpn_ui.xgw.catalog import POOL  # noqa: E402
 from vpn_ui.xgw.overview import SECTION_INFO, WanSample  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
-from xgw.gui import client, login  # noqa: E402
+from xgw.gui import client, login, model  # noqa: E402
 
 
 @pytest.fixture()
@@ -274,6 +274,56 @@ def test_minimize_discards_wan_samples_until_two_fresh_readings(dashboard):
     observe(4)
     assert wan.isVisible() and list(wan.graph._down) == [1_000_000]
     assert list(wan.graph._up) == [0]
+
+
+def test_gateway_action_confirmation_waits_for_current_snapshot(dashboard, monkeypatch):
+    window, data = dashboard
+    bridge = window.bridge
+    sent = []
+
+    def submit(name, body, *, key):
+        sent.append((name, body, key))
+        return True
+
+    monkeypatch.setattr(bridge.client, "act", submit)
+    bridge.send("power", {"on": False})
+    bridge.on_action("power", True, "Принято")
+    assert sent == [("power", {"on": False}, "power")]
+    confirmed = {**data, "capture": {**data["capture"], "mode": "off"}}
+    bridge.on_state({**confirmed, "updated": data["now"] - model.STALE_S - 1})
+    assert "power" in bridge.waiting
+    assert bridge.message == "Команда принята; ожидаю состояние шлюза."
+
+    bridge.on_state(confirmed)
+    assert not bridge.waiting and not bridge.targets
+    assert bridge.message == "Изменение подтверждено состоянием шлюза."
+
+
+@pytest.mark.parametrize("action", ["unpin", "freepool/pin"], ids=["subscription", "freepool"])
+def test_gateway_action_confirmation_requires_an_explicit_pin(dashboard, monkeypatch, action):
+    window, data = dashboard
+    bridge = window.bridge
+    monkeypatch.setattr(bridge.client, "act", lambda *args, **kwargs: True)
+    if action == "unpin":
+        before = data
+        incomplete = {key: value for key, value in data.items() if key != "pin"}
+        confirmed = {**data, "pin": None}
+        body = {}
+    else:
+        before = {**data, "free_pool": {**data["free_pool"], "mode": "observe", "pin": "old"}}
+        incomplete = {**before, "free_pool": {"mode": "observe"}}
+        confirmed = {**before, "free_pool": {**before["free_pool"], "pin": ""}}
+        body = {"id": ""}
+    bridge.on_state(before)
+    bridge.send(action, body)
+    bridge.on_action(action, True, "Принято")
+    bridge.on_state(incomplete)
+    assert action in bridge.waiting
+    assert bridge.message == "Команда принята; ожидаю состояние шлюза."
+
+    bridge.on_state(confirmed)
+    assert not bridge.waiting and not bridge.targets
+    assert bridge.message == "Изменение подтверждено состоянием шлюза."
 
 
 def test_wan_graph_reset_and_old_panel_fallback(dashboard):

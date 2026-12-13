@@ -94,20 +94,25 @@ class XgwBridge(VpnUiBridge):
         self._wan = sample
         self.wan_changed.emit((sample, rates) if rates else None)
         # POST-ответ не подтверждает режим. Ожидаем следующий снимок демона.
+        if not self.stale:
+            self._confirm_actions(state)
+        self.render(remember=True)
+
+    def _confirm_actions(self, state):
+        pin = state.get("pin")
+        pool = state.get("free_pool") or {}
         for key in list(self.waiting):
             target = self.targets.get(key, {})
             matched = (
                 (key == "power" and (state.get("capture") or {}).get("mode") ==
                 ("on" if target.get("on") else "off")) or
-                (key == "pin" and (state.get("pin") or {}).get("tag") == target.get("tag")) or
-                (key == "unpin" and not state.get("pin")) or
-                (key == "freepool/pin" and ((state.get("free_pool") or {}).get("pin") or "") ==
-                target.get("id")))
+                (key == "pin" and (pin or {}).get("tag") == target.get("tag")) or
+                (key == "unpin" and "pin" in state and pin is None) or
+                (key == "freepool/pin" and "pin" in pool and pool["pin"] == target.get("id")))
             if not self.client.actions.busy(key) and matched:
                 self.waiting.pop(key)
                 self.targets.pop(key, None)
                 self.show_message("Изменение подтверждено состоянием шлюза.")
-        self.render(remember=True)
 
     def on_link(self, link, text):
         if link == api.LINK_OK and self.link != api.LINK_OK:
