@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · согласованность списка серверов панели · R2
+# Следующие шаги · P2 · согласованность карточки zapret2
 
-**P2 · согласованность списка серверов панели · R2.** Flash проверяет подмены чтения состояния после смены сигнатуры и повторяет PANEL, карточку zapret2 и клиентские регрессии. [Кандидат `3386b88c`](https://github.com/1521572-lang/xgw/commit/3386b88c4624c88481f1ea0ed0ca2518d075287d) · [ТЗ `2aef7cbc` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/2aef7cbc539542ebe339b841e75af6bf3b2e03d7/docs/handoff/P2-PANEL-SERVER-STATE-CONFIG-R2-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+**P2 · согласованность карточки zapret2.** Flash проверяет `/api/zapret2/overview` при смене настроек во время чтения режима перехвата. Карточка сверяет политику, бюджет и свежесть по состоянию в начале запроса. Следующее чтение показывает новые параметры. [Кандидат `35f635ef`](https://github.com/1521572-lang/xgw/commit/35f635efb1ea4ff81d4df29c08d89cb40be772de) · [ТЗ `e41014aa` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/e41014aa730a3d6a0ab90ebd23b78e356e9fc82e/docs/handoff/P2-ZAPRET2-OVERVIEW-CONFIG-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+
+На `3386b88c` по ТЗ `2aef7cbc` прошли 522 проверки, один штатный пропуск Xray. READ 5/5 входит в PANEL 254/254 и ZAPRET2 80/80. На родителе воспроизведены четыре ошибки тестовых подмен, на кандидате они устранены. Подтверждена согласованность каталога при смене настроек в момент чтения. [Отчёт повторной приёмки списка серверов](https://github.com/1521572-lang/xgw/blob/40ecb45196442df1dcd5b518d6c1b03e4588d5ee/docs/reports/2026-12-13T1538Z_p2-panel-server-state-config-r2.md).
 
 На `3552ac0e` по ТЗ `2ff3442a` прошёл целевой сценарий смены настроек и подтверждена прежняя ошибка на родителе. PANEL дал 251 успех и три падения из-за старых подмен `_core`. PHONE 58 и один штатный пропуск Xray, TRAY 27/27, QT 47/47, DASHBOARD 17/17 и WEB 39/39. [Отчёт первого прохода P2](https://github.com/1521572-lang/xgw/blob/365d5e34eaa45b05753422c08ae2f6b9c7ce43fe/docs/reports/2026-12-13T1505Z_p2-panel-server-state-config.md).
 
