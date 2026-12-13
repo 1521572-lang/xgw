@@ -5,7 +5,7 @@ from xgw.gui import theme as gui_theme
 
 from .. import theme
 from ..qt import QtCore, QtGui, QtWidgets, Signal
-from ..theme.tokens import Metrics
+from ..theme.tokens import Metrics, Palette
 from ..views.main_window import MainWindow
 from .panels import Card, Details, Settings, WidgetBar
 from .sidebar import Sidebar, country_name
@@ -110,7 +110,11 @@ class XgwWindow(MainWindow):
         app = QtWidgets.QApplication.instance()
         app.setProperty("xgw_colors",
                         dict(gui_theme.DARK if c.name == "dark" else gui_theme.LIGHT))
-        app.setStyleSheet(app.styleSheet() + f"""
+        if hasattr(self, "tools"):
+            self.tools.apply_theme(c.name, self.combo_arrow(c))
+
+    def _theme_stylesheet(self, c: Palette, family: str) -> str:
+        return super()._theme_stylesheet(c, family) + f"""
             #SidebarPane QListWidget, #SidebarPane QTreeWidget {{
                 background: transparent; color: {c.text.qss}; border: 0;
             }}
@@ -216,9 +220,7 @@ class XgwWindow(MainWindow):
             #SettingsDrawer QPushButton#SettingsLink:focus {{
                 border: 2px solid {c.border_focus.qss};
             }}
-        """)
-        if hasattr(self, "tools"):
-            self.tools.apply_theme(c.name, self.combo_arrow(c))
+        """
 
     def _refocus(self):
         code = self.bridge.map_country()

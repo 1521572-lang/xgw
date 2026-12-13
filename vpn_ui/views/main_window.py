@@ -255,9 +255,12 @@ class MainWindow(QtWidgets.QWidget):
         manager.set_theme(name)
         colors = manager.palette
         app = QtWidgets.QApplication.instance()
-        app.setStyleSheet(qss_builder.build(colors, manager.family(), self.combo_arrow(colors)))
+        app.setStyleSheet(self._theme_stylesheet(colors, manager.family()))
         self.theme_action.setText("Светлая тема" if colors.name == "dark" else "Тёмная тема")
         self.update()
+
+    def _theme_stylesheet(self, colors: tokens.Palette, family: str) -> str:
+        return qss_builder.build(colors, family, self.combo_arrow(colors))
 
     def toggle_theme(self) -> None:
         name = "light" if theme.palette().name == "dark" else "dark"

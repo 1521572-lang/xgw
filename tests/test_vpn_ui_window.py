@@ -101,11 +101,20 @@ def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, qa
         window.close()
 
 
-def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, qapp):
+def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, qapp, monkeypatch):
+    stylesheets = []
+    set_stylesheet = qapp.setStyleSheet
+
+    def apply_stylesheet(stylesheet):
+        stylesheets.append(stylesheet)
+        set_stylesheet(stylesheet)
+
+    monkeypatch.setattr(qapp, "setStyleSheet", apply_stylesheet)
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
     try:
+        assert len(stylesheets) == 1
         window.show()
         qapp.processEvents()
         assert window.tools.parentWidget() is window
@@ -140,6 +149,10 @@ def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, qapp
         assert qapp.property("xgw_colors")["bg"] == "#ffffff"
         window.apply_theme("dark")
         assert qapp.property("xgw_colors")["bg"] == "#16141c"
+        assert len(stylesheets) == 3
+        for stylesheet in stylesheets:
+            assert "QWidget#MainWindow" in stylesheet
+            assert stylesheet.count("#SidebarPane QPushButton#SidebarPrimary {") == 1
 
         QTest.mouseClick(window.tools.back_button, Qt.MouseButton.LeftButton)
         assert not window.tools.isVisible()
