@@ -22,9 +22,21 @@ from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, login, model  # noqa: E402
 
 
+@pytest.fixture(scope="module")
+def qapp():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
 @pytest.fixture()
-def dashboard(tmp_path, monkeypatch):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def gateway_state():
+    data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())
+    data.update(now=time.time(), updated=time.time())
+    data["pin"] = {"tag": data["servers"][0]["tag"], "until": None}
+    return data
+
+
+@pytest.fixture()
+def dashboard(qapp, gateway_state, tmp_path, monkeypatch):
     api = GuardedApiClient(None)
     monkeypatch.setattr(api, "fetch", lambda *_args: False)
     posts = []
@@ -33,22 +45,40 @@ def dashboard(tmp_path, monkeypatch):
     bridge.timer.stop()
     bridge.link = client.LINK_OK
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
-    data = json.loads((Path(__file__).parent / "fixtures/gui/state-work.json").read_text())
-    data.update(now=time.time(), updated=time.time())
+    data = gateway_state
     data["subscriptions"][0]["quota"]["expire"] = int(time.time()) + 86400
     for row, country in zip(data["servers"], ("NL", "DE", "FI", "", "NL"), strict=False):
         row["endpoint_country"] = country
-    data["pin"] = {"tag": data["servers"][0]["tag"], "until": None}
     try:
         window.show()
         bridge.on_state(data)
-        app.processEvents()
+        qapp.processEvents()
         window.map.set_focus("NL", animate=False)
         yield window, data
         assert posts == []
     finally:
         window.close()
-        app.processEvents()
+        window.deleteLater()
+        bridge.deleteLater()
+        api.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+        qapp.processEvents()
+
+
+@pytest.fixture()
+def action_bridge(qapp, gateway_state):
+    api = GuardedApiClient(None)
+    bridge = XgwBridge(api)
+    bridge.timer.stop()
+    bridge.link = client.LINK_OK
+    bridge.on_state(gateway_state)
+    try:
+        yield bridge, gateway_state
+    finally:
+        bridge.close()
+        bridge.deleteLater()
+        api.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])
@@ -276,9 +306,8 @@ def test_minimize_discards_wan_samples_until_two_fresh_readings(dashboard):
     assert list(wan.graph._up) == [0]
 
 
-def test_gateway_action_confirmation_waits_for_current_snapshot(dashboard, monkeypatch):
-    window, data = dashboard
-    bridge = window.bridge
+def test_gateway_action_confirmation_waits_for_current_snapshot(action_bridge, monkeypatch):
+    bridge, data = action_bridge
     sent = []
 
     def submit(name, body, *, key):
@@ -300,9 +329,8 @@ def test_gateway_action_confirmation_waits_for_current_snapshot(dashboard, monke
 
 
 @pytest.mark.parametrize("action", ["unpin", "freepool/pin"], ids=["subscription", "freepool"])
-def test_gateway_action_confirmation_requires_an_explicit_pin(dashboard, monkeypatch, action):
-    window, data = dashboard
-    bridge = window.bridge
+def test_gateway_action_confirmation_requires_an_explicit_pin(action_bridge, monkeypatch, action):
+    bridge, data = action_bridge
     monkeypatch.setattr(bridge.client, "act", lambda *args, **kwargs: True)
     if action == "unpin":
         before = data
