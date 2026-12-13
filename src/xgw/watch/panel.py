@@ -888,14 +888,15 @@ class Panel:
         """Use the same card as the main panel, without building its server and device lists."""
         from ..desync import event_socket
 
+        cfg, daemon_ready = self.cfg, self.daemon is not None
         now = time.time()
         snapshot = status.read_status(self.paths, max_age=float("inf")) or {}
-        capture = {"mode": self._capture().mode()}
+        capture = {"mode": self._capture(cfg).mode()}
         journal = event_socket.cursor_response(snapshot, None, 0, now)
         events = journal["events"]
         visible = 16
         public_fields = ("seq", "at", "phase", "unit", "queue", "generation")
-        card = self._zapret2_card(self.cfg, snapshot, capture, self.daemon is not None, now)
+        card = self._zapret2_card(cfg, snapshot, capture, daemon_ready, now)
         card["job"] = self.desync_jobs.public()
         return {
             "zapret2": card,

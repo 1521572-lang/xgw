@@ -933,6 +933,44 @@ def test_zapret2_budget_matches_in_both_authenticated_views(rig, user, monkeypat
 
 
 
+def test_zapret2_overview_uses_one_config_during_reload(rig, user, monkeypatch):
+    from xgw.desync import schema
+
+    original = rig.panel.cfg
+    original.zapret2.daily_probe_mb = 5
+    original.desync = schema.migrate(vars(original.zapret2))
+    reloaded, _warnings = config.load(rig.config_path)
+    reloaded.zapret2.daily_probe_mb = 12
+    reloaded.desync = schema.migrate(vars(reloaded.zapret2))
+    status.write_status(rig.paths, _snapshot())
+    before = rig.paths.status_file.read_bytes()
+    capture_factory = rig.panel.capture_factory
+    seen = []
+
+    def capture_then_reload(cfg, paths, **kwargs):
+        seen.append(cfg)
+        rig.panel.configure(reloaded)
+        return capture_factory(cfg, paths, **kwargs)
+
+    monkeypatch.setattr(rig.panel, "capture_factory", capture_then_reload)
+    route = "/api/zapret2/overview"
+    response, payload = user.request("GET", route)
+    assert response.status == 200
+    first = json.loads(payload)["zapret2"]
+    assert first["fresh"] is True and first["daily_probe_mb"] == 5
+    assert first["config_key"] == schema.fingerprint(original.desync)
+    assert first["probe_budget"]["limit_bytes"] == 5 * 1024**2
+
+    response, payload = user.request("GET", route)
+    assert response.status == 200
+    second = json.loads(payload)["zapret2"]
+    assert second["fresh"] is False and second["daily_probe_mb"] == 12
+    assert second["config_key"] == schema.fingerprint(reloaded.desync)
+    assert second["probe_budget"]["limit_bytes"] == 12 * 1024**2
+    assert seen[0] is original and seen[1] is reloaded
+    assert rig.paths.status_file.read_bytes() == before
+
+
 def test_zapret2_low_budget_rejected_by_real_api_without_rewriting_policy(rig, user, monkeypatch):
     from xgw import zapret2
     from xgw.desync import schema
