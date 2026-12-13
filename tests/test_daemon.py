@@ -1504,18 +1504,32 @@ def test_slow_subscription_poll_runs_outside_the_step(daemon):
     его не дольше refresh_wait, второй опрос, пока идёт первый, не начинается, а итог
     применяет первый шаг после конца опроса (демон будится сразу)."""
     _started(daemon)
-    gate = _slow_collect(daemon)
+    gate = threading.Event()
+    tick_thread = threading.current_thread()
+    collect = daemon._collect
+
+    def blocked_collect(via_xray):
+        assert threading.current_thread() is not tick_thread
+        assert gate.wait(30), "шаги watchdog не отпустили фоновый опрос"
+        return collect(via_xray)
+
+    daemon._collect = blocked_collect
+    daemon.refresh_wait = 0.05
     daemon.source = _inventory(links.FULL_LINKS)  # один сервер пропал из подписки
     daemon.next_refresh = 0.0
-    started = time.monotonic()
-    daemon.tick()
-    daemon.request_refresh()
-    daemon.poke.clear()
-    daemon.tick()
-    assert time.monotonic() - started < 2
-    assert daemon.collected == [] and daemon.applied == [] and daemon.refresh_pending
-    gate.set()
-    assert daemon.poke.wait(5)
+    try:
+        daemon.tick()
+        poll = daemon._fetch
+        assert poll is not None and not poll.done.is_set()
+        daemon.request_refresh()
+        daemon.poke.clear()
+        daemon.tick()
+        assert daemon._fetch is poll and not poll.done.is_set()
+        assert daemon.collected == [] and daemon.applied == [] and daemon.refresh_pending
+    finally:
+        gate.set()
+    assert poll.done.wait(5) and daemon.poke.wait(5)
+    daemon.refresh_wait = None  # Сборку проверяем по применённому результату.
     daemon.tick()
     assert daemon.collected == [True] and len(daemon.applied) == 1
     assert len(daemon.tags("proxy")) + len(daemon.tags("spare")) == 4
@@ -4055,10 +4069,11 @@ def test_dead_device_server_sends_the_device_through_the_main_one(daemon):
     )
     second = _second(
         daemon, lambda cfg: cfg.managed.routes.update({"192.168.50.20": spare.fingerprint}))
+    second.refresh_wait = None  # Сверяем маршруты после каждой сборки.
     rule = {"type": "field", "source": ["192.168.50.20"], "outboundTag": spare.tag}
     try:
         second.tick()
-        assert rule in second.applied[-1][0]["routing"]["rules"]
+        assert rule in engine.read_json(second.paths.xray_config_file)["routing"]["rules"]
         second.verdicts[spare.probe_tag] = "CONNECT_FAIL"
         for _ in range(daemon_module.DEVICE_STREAK):
             second.t += daemon_module.DEVICE_CHECK
@@ -4155,6 +4170,7 @@ def test_high_spare_that_answers_again_returns_by_rating(daemon):
     assert spare.fingerprint in nodes
     daemon.cfg.managed.priority = {spare.fingerprint: "high"}
     daemon.t += daemon_module.REBALANCE_EVERY + 1
+    daemon.refresh_wait = None  # Сверяем участников после применения перестановки.
     daemon.tick()
     members = {info.fingerprint for info in daemon.view() if info.role == "proxy"}
     assert spare.fingerprint in members
