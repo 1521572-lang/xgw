@@ -7,6 +7,11 @@ if (( $# != 2 || EUID == 0 )); then
     echo 'Usage (unprivileged): bash tests/run_unit_ci.sh PYTHON NEW_REPORT_DIR' >&2
     exit 2
 fi
+qt_timeout=${XGW_CI_QT_TIMEOUT:-8m}
+if [[ ! $qt_timeout =~ ^[1-9][0-9]*[smh]$ ]]; then
+    echo 'XGW_CI_QT_TIMEOUT must be a positive duration such as 8m' >&2
+    exit 2
+fi
 # Keep the venv launcher symlink so Python can find its pyvenv.cfg.
 python=$(cd -- "$(dirname -- "$1")" && pwd -P)/$(basename -- "$1")
 [[ -x "$python" ]]
@@ -20,15 +25,19 @@ trap 'rm -rf -- "$state"' EXIT
 mkdir -- "$state/home" "$state/tmp" "$state/runtime"
 
 ci_python() {
-    local sandbox=$1 coverage_file=$2
-    shift 2
+    local sandbox=$1 coverage_file=$2 limit=$3
+    shift 3
+    local -a command=("$python" -B -P -u)
+    if [[ -n $limit ]]; then
+        command=(timeout --kill-after=10s "$limit" "${command[@]}")
+    fi
     env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$sandbox/home" TMPDIR="$sandbox/tmp" \
         XDG_RUNTIME_DIR="$sandbox/runtime" XGW_ROOT="$sandbox/xgw" PYTHONPATH=.:src:tests \
         PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 QT_QPA_PLATFORM=offscreen COVERAGE_FILE="$coverage_file" \
-        "$python" -B -P -u "$@"
+        "${command[@]}" "$@"
 }
 
-ci_python "$state" "$state/coverage" - <<'PY'
+ci_python "$state" "$state/coverage" '' - <<'PY'
 import sqlite3
 import sys
 
@@ -48,13 +57,17 @@ junit_inputs=()
 coverage_inputs=()
 
 run_suite() {
-    local name=$1 rc=0 sandbox="$state/${#junit_inputs[@]}"
+    local name=$1 limit=$2 rc=0 sandbox="$state/${#junit_inputs[@]}"
     local junit="$reports/junit-$name.xml" data="$state/coverage.$name"
-    shift
+    shift 2
     mkdir -p -- "$sandbox/home" "$sandbox/tmp" "$sandbox/runtime"
-    ci_python "$sandbox" "$data" -m coverage run --branch --source=src/xgw,vpn_ui -m pytest \
+    local -a diagnostics=()
+    if [[ -n $limit ]]; then
+        diagnostics=(-o faulthandler_timeout=90)
+    fi
+    ci_python "$sandbox" "$data" "$limit" -m coverage run --branch --source=src/xgw,vpn_ui -m pytest \
         -o addopts= -o "junit_suite_name=$name" -p no:cacheprovider -v -rfEs --tb=short --durations=10 \
-        --basetemp="$sandbox/pytest" --junitxml="$junit" "$@" || rc=$?
+        "${diagnostics[@]}" --basetemp="$sandbox/pytest" --junitxml="$junit" "$@" || rc=$?
     printf 'CI_SUITE=%s RC=%s\n' "$name" "$rc"
     if (( pytest_rc == 0 || (pytest_rc == 1 && rc > 1) )); then
         pytest_rc=$rc
@@ -67,7 +80,7 @@ run_suite() {
 }
 
 # Each Qt module owns its application lifetime in a clean interpreter.
-qt_suite_names=$(ci_python "$state" "$state/coverage" -c \
+qt_suite_names=$(ci_python "$state" "$state/coverage" '' -c \
     'from docs.helpers.release_ci_summary import QT_SUITES; print(*QT_SUITES, sep="\n")')
 mapfile -t qt_suites <<< "$qt_suite_names"
 unit_excludes=(--ignore=tests/stand)
@@ -75,10 +88,11 @@ for suite in "${qt_suites[@]}"; do
     unit_excludes+=("--ignore=tests/$suite.py")
 done
 ulimit -c 0
-run_suite unit "${unit_excludes[@]}" tests
+# Collect the small GUI reports before the longer unit group uses the job's remaining time.
 for suite in "${qt_suites[@]}"; do
-    run_suite "$suite" "tests/$suite.py"
+    run_suite "$suite" "$qt_timeout" "tests/$suite.py"
 done
+run_suite unit '' "${unit_excludes[@]}" tests
 
 if (( ! complete )); then
     echo 'CI suite incomplete; retaining individual JUnit reports' >&2
@@ -86,10 +100,10 @@ if (( ! complete )); then
 fi
 
 coverage_rc=0
-ci_python "$state" "$state/coverage" -m coverage combine "${coverage_inputs[@]}" &&
-    ci_python "$state" "$state/coverage" -m coverage xml -o "$reports/coverage.xml" || coverage_rc=$?
+ci_python "$state" "$state/coverage" '' -m coverage combine "${coverage_inputs[@]}" &&
+    ci_python "$state" "$state/coverage" '' -m coverage xml -o "$reports/coverage.xml" || coverage_rc=$?
 report_rc=0
-ci_python "$state" "$state/coverage" - "$reports" "${junit_inputs[@]}" <<'PY' || report_rc=$?
+ci_python "$state" "$state/coverage" '' - "$reports" "${junit_inputs[@]}" <<'PY' || report_rc=$?
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
