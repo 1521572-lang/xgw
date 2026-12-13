@@ -512,19 +512,44 @@ class Sidebar(QtWidgets.QFrame):
         if item:
             self.select(item)
 
+    def _pool_confirmation_context(self) -> tuple[tuple[str, str] | None, bool, tuple[str, ...], str]:
+        state = self.bridge.state
+        selection = listing.pool_selection(state)
+        flow = model.pool_flow(state) or {}
+        whole_house = bool(flow.get("all"))
+        devices = flow.get("devices")
+        addresses = (
+            tuple(sorted(ip for ip in devices if isinstance(ip, str)))
+            if not whole_house and isinstance(devices, list) else ()
+        )
+        pin = (state.get("free_pool") or {}).get("pin") or ""
+        # Очередной замер не меняет подтверждённый режим, регион и охват трафика.
+        return selection[:2] if selection else None, whole_house, addresses, pin
+
     def select(self, item):
         if not item.choosable or not self.bridge.can_select:
             return
-        pin = None if item.pool else self.bridge.state.get("pin")
+        pool_context = None
+        if item.pool:
+            pool_context = self._pool_confirmation_context()
+            _, whole_house, devices, pin = pool_context
+            if whole_house:
+                action = "Выбрать сервер бесплатного пула для всего дома?"
+            elif devices:
+                action = "Выбрать сервер бесплатного пула для назначенных устройств?"
+            else:
+                action = "Выбрать сервер бесплатного пула для его текущей области трафика?"
+        else:
+            pin = self.bridge.state.get("pin")
+            action = "Закрепить этот сервер в шлюзе?"
         box = QtWidgets.QMessageBox(self)
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setWindowTitle("Выбрать сервер")
         source = next((source.name for source in self.bridge.sources if source.id == item.source),
                       "")
-        action = ("Выбрать сервер бесплатного пула для его текущей области трафика?"
-                  if item.pool else "Закрепить этот сервер в шлюзе?")
-        notice = ("Текущий ручной выбор будет заменён. При выборе на 10 минут шлюз "
-                  "после истечения срока вернётся к автовыбору." if pin else "")
+        notice = "Текущий ручной выбор будет заменён." if pin else ""
+        if pin and not item.pool:
+            notice += " При выборе на 10 минут шлюз после истечения срока вернётся к автовыбору."
         details = (item.name, source, country_name(item.country), action, notice)
         box.setText("\n".join(filter(None, details)))
         accept_role = QtWidgets.QMessageBox.ButtonRole.AcceptRole
@@ -552,6 +577,7 @@ class Sidebar(QtWidgets.QFrame):
             return
         current = self._entry(item.id)
         if (not self.bridge.can_select or current is None or not current.choosable
+                or (item.pool and self._pool_confirmation_context() != pool_context)
                 or (not item.pool and self.bridge.state.get("pin") != pin)
                 or (current.source, current.name, current.country, current.pool)
                 != (item.source, item.name, item.country, item.pool)):

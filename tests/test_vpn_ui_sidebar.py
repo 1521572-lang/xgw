@@ -293,3 +293,48 @@ def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(app, pi
             assert bridge.sent == [("pin", {"tag": "0", "ttl": "10m"})]
     finally:
         parent.close()
+
+
+@pytest.mark.parametrize("change", ["mode", "region", "devices", "whole_house", "pin", "summary"])
+def test_pool_server_confirm_rechecks_scope_and_manual_pin(app, change):
+    bridge = Bridge()
+    bridge.entries[0] = replace(bridge.entries[0], pool=True, source=POOL)
+    pool = {"mode": "observe", "pin": "manual-old", "summary": {
+        "region": "EU", "computed_at": 1,
+        "traffic": {"all": False, "devices": ["192.0.2.1", "192.0.2.2"]},
+    }}
+    bridge.state = {"free_pool": pool}
+    parent = QtWidgets.QWidget()
+    sidebar = Sidebar(bridge, parent)
+    shown = []
+
+    def answer():
+        box = app.activeModalWidget()
+        shown.append(box.text())
+        if change == "mode":
+            pool["mode"] = "on"
+        elif change == "region":
+            pool["summary"]["region"] = "US"
+        elif change == "devices":
+            pool["summary"]["traffic"]["devices"].append("192.0.2.3")
+        elif change == "whole_house":
+            pool["summary"]["traffic"]["all"] = True
+        elif change == "pin":
+            pool["pin"] = "manual-new"
+        else:
+            pool["summary"]["computed_at"] = 2
+            pool["summary"]["traffic"]["devices"].reverse()
+        next(button for button in box.buttons() if button.text() == "Выбрать").click()
+
+    try:
+        QtCore.QTimer.singleShot(0, answer)
+        sidebar.select(bridge.entries[0])
+        if change == "summary":
+            assert bridge.sent == ["0"] and not bridge.message
+        else:
+            assert bridge.sent == []
+            assert "подтвердите снова" in bridge.message
+        assert "для назначенных устройств" in shown[0]
+        assert "Текущий ручной выбор будет заменён." in shown[0]
+    finally:
+        parent.close()
