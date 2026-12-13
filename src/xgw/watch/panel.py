@@ -2424,9 +2424,12 @@ class Panel:
         (страна и скорость), идёт ли задание ядра, заняты ли кнопки, сколько секунд назад
         вкладка панели опрашивала шлюз, была в фокусе, скрылась и закрылась (None — ни разу)."""
         cfg, now = self.cfg, time.time()
-        snapshot, _xray_ok, members, spares = self._core(now)
+        snapshot = status.read_status(self.paths, max_age=float("inf")) or {}
+        members, spares = snapshot.get("members") or [], snapshot.get("spares") or []
         pin = self._pin(now)
-        chosen = next((member for member in members if member.get("main")), None)
+        chosen = None
+        if cfg.speed.sticky:
+            chosen = next((member for member in members if member.get("main")), None)
         pinned = False
         if pin and not pin.get("down"):
             found = next(

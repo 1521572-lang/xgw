@@ -4,15 +4,17 @@
 import json
 import os
 import subprocess
+import time
 import types
 from pathlib import Path
 
 import pytest
 from test_install import Box
-from test_panel import Rig
+from test_panel import Rig, _snapshot
 
-from xgw import desktop, install, tray
+from xgw import actions, desktop, install, tray
 from xgw.paths import Paths
+from xgw.watch import status
 
 # --- модель ----------------------------------------------------------------------------
 
@@ -354,6 +356,56 @@ def test_only_authenticated_browser_gets_update_tab_activity(rig):
                               ("closed", "closed")):
         assert rig.client.request("GET", "/api/state", headers=focus(signal))[0].status == 200
         assert client.state()["page"][timestamp] is not None
+
+
+def test_tray_reads_saved_status_without_querying_core_selection(rig, monkeypatch):
+    snapshot = _snapshot()
+    snapshot["members"][0].update(main=True, speed_mbps=41.0)
+    snapshot["spares"][0]["speed_mbps"] = 68.0
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+    calls = []
+
+    def selected(ok, _now):
+        calls.append(ok)
+        return ["proxy-nl-aaaa"]
+
+    monkeypatch.setattr(rig.panel, "_selected", selected)
+    token = tray.ensure_token(rig.paths)
+    client = tray.Client(rig.panel.port, token)
+    main = {"name": "NL-1", "country": "NL", "mbps": 41.0, "pinned": False}
+    assert client.state()["main"] == main
+    response, body = rig.client.request("HEAD", "/api/tray", headers={tray.HEADER: token})
+    assert response.status == 200 and body == ""
+
+    with actions.open_store(rig.paths) as store:
+        store.set_meta("pin", json.dumps({"tag": "proxy-fi-cccc"}))  # сейчас сервер запасной
+        assert client.state()["main"] == {
+            "name": "FI-1", "country": "FI", "mbps": 68.0, "pinned": True,
+        }
+        store.set_meta("pin", json.dumps({"tag": "proxy-fi-cccc", "down": time.time()}))
+        assert client.state()["main"] == main
+        store.set_meta("pin", json.dumps({"tag": "proxy-fi-cccc", "until": time.time() - 1}))
+        assert client.state()["main"] == main
+
+    rig.panel.cfg.speed.sticky = False
+    assert client.state()["main"] is None
+    assert rig.paths.status_file.read_bytes() == before and not calls
+    rig.client.login()
+    assert rig.client.state()["state"] == "HEALTHY" and calls == [True]
+
+
+def test_tray_status_recovers_when_snapshot_is_restored(rig):
+    token = tray.ensure_token(rig.paths)
+    client = tray.Client(rig.panel.port, token)
+    assert client.state()["state"] == "HEALTHY"
+    rig.paths.status_file.write_text("[]", encoding="utf-8")
+    degraded = client.state()
+    assert degraded["state"] is None and degraded["main"] is None
+    assert degraded["enabled"] is True and degraded["xray"] == ""
+    status.write_status(rig.paths, _snapshot())
+    recovered = client.state()
+    assert recovered["state"] == "HEALTHY" and recovered["xray"] == "26.3.27"
 
 
 def test_tray_endpoint_needs_its_own_token_and_does_only_two_things(rig):
