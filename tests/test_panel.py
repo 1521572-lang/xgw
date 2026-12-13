@@ -2371,6 +2371,38 @@ def test_state_keeps_current_pin_and_valid_main_when_snapshot_reserve_is_damaged
     assert rig.paths.status_file.read_bytes() == before
 
 
+def test_state_uses_one_server_config_when_settings_reload_during_the_read(rig, user, monkeypatch):
+    snapshot = _snapshot()
+    snapshot["members"][0]["main"] = True
+    snapshot["main"] = {"tag": "proxy-nl-aaaa", "name": "NL-1"}
+    status.write_status(rig.paths, snapshot)
+    before = rig.paths.status_file.read_bytes()
+
+    updated, _warnings = config.load(rig.config_path)
+    updated.speed.sticky = False
+    updated.managed.disabled = ["bbbb2222"]
+
+    def selected(_xray_ok, _now):
+        rig.panel.configure(updated, rig.daemon)
+        return ["proxy-nl-aaaa"]
+
+    monkeypatch.setattr(rig.panel, "_selected", selected)
+    first = user.state()
+    assert first["sticky"]["on"] is True and first["main"] == snapshot["main"]
+    assert first["members"][0]["main"] is True
+    rows = {row["fingerprint"]: row for row in first["servers"]}
+    assert rows["aaaa1111"]["main"] is True and rows["aaaa1111"]["selected"] is True
+    assert rows["bbbb2222"]["status"] == "member"
+
+    second = user.state()
+    assert second["sticky"]["on"] is False and second["main"] is None
+    assert second["members"][0]["main"] is False
+    rows = {row["fingerprint"]: row for row in second["servers"]}
+    assert rows["aaaa1111"]["main"] is False and rows["aaaa1111"]["selected"] is True
+    assert rows["bbbb2222"]["status"] == "disabled" and rows["bbbb2222"]["pending"] is True
+    assert rig.paths.status_file.read_bytes() == before
+
+
 _SERVER_REQUEST_TEXT = {
     "refresh": "Обновляю подписки…",
     "scan": "Проверяю запасные серверы…",

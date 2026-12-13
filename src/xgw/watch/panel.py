@@ -509,7 +509,7 @@ class Panel:
 
     def _servers(
         self, members: list[dict], spares: list[dict], quotas: dict | None = None,
-        *, countries: dict[str, str] | None = None, cfg: Config | None = None,
+        *, cfg: Config, countries: dict[str, str] | None = None,
     ) -> tuple[list[dict], list[dict]]:
         """Все серверы подписок и отдельно — убранные из списка.
 
@@ -518,7 +518,6 @@ class Panel:
         quotas — квоты подписок (subscription-userinfo): у серверов подписок с лимитом
         трафика показывается множитель расхода (cost.py).
         """
-        cfg = self.cfg if cfg is None else cfg
         disabled, removed = set(cfg.managed.disabled), set(cfg.managed.removed)
         limited = cost.limited_sources(quotas or {})
         listing = engine.load_inventory(self.paths)
@@ -604,9 +603,12 @@ class Panel:
         ))
         return rows, gone
 
-    def _core(self, now: float) -> tuple[dict, bool, list[dict], list[dict]]:
+    def _core(self, now: float, *, cfg: Config) -> tuple[dict, bool, list[dict], list[dict]]:
         """Последний статус демона: сам снимок, отвечает ли Xray, участники
-        (с отметкой, кто выбран сейчас) и запасные."""
+        (с отметкой, кто выбран сейчас) и запасные.
+
+        Вызывающий код передаёт настройки, взятые перед чтением состояния.
+        """
         snapshot = status.read_status(self.paths, max_age=float("inf")) or {}
         xray_ok = bool((snapshot.get("xray") or {}).get("ok")) and (
             now - float(snapshot.get("updated") or 0) < 180
@@ -618,7 +620,7 @@ class Panel:
             member["selected"] = member.get("tag") in selected
             # Основной сервер выключен переключателем — демон снимет его на ближайшем шаге,
             # а панель уже не показывает его основным.
-            member["main"] = bool(member.get("main")) and self.cfg.speed.sticky
+            member["main"] = bool(member.get("main")) and cfg.speed.sticky
         return snapshot, xray_ok, members, spares
 
     def _wan_sample(self, cfg: Config) -> dict | None:
@@ -652,7 +654,7 @@ class Panel:
             previous = now
 
         cfg, now = self.cfg, time.time()
-        snapshot, xray_ok, members, spares = self._core(now)
+        snapshot, xray_ok, members, spares = self._core(now, cfg=cfg)
         mark("core")
         xray = snapshot.get("xray") or {}
         capture = self.capture_factory(cfg, self.paths, logger=self.log)
@@ -677,7 +679,7 @@ class Panel:
             tags.add(flow["tag"])
         countries = server_geo.applied_countries(self.paths, tags) if xray_ok else {}
         mark("geoip")
-        servers, gone = self._servers(members, spares, quotas, countries=countries)
+        servers, gone = self._servers(members, spares, quotas, cfg=cfg, countries=countries)
         if countries.get(flow.get("tag")):
             pool_summary = {**pool_summary, "traffic": {
                 **flow, "endpoint_country": countries[flow["tag"]],
@@ -1451,7 +1453,7 @@ class Panel:
         except config.ConfigError as exc:
             return actions.Outcome(1, f"не удалось прочитать настройки: {exc}")
         self.cfg = cfg
-        _snapshot, _xray_ok, members, spares = self._core(time.time())
+        _snapshot, _xray_ok, members, spares = self._core(time.time(), cfg=cfg)
         rows, gone = self._servers(members, spares, cfg=cfg)
         names = {row["fingerprint"]: row["name"] for row in [*rows, *gone]}
         if any(item not in names for item in chosen):
@@ -1508,8 +1510,9 @@ class Panel:
             or not all(isinstance(item, str) for item in chosen)
         ):
             return actions.Outcome(2, "ожидается список серверов и уровень: high, medium или low")
-        _snapshot, _xray_ok, members, spares = self._core(time.time())
-        rows, _gone = self._servers(members, spares)
+        cfg = self.cfg
+        _snapshot, _xray_ok, members, spares = self._core(time.time(), cfg=cfg)
+        rows, _gone = self._servers(members, spares, cfg=cfg)
         names = {row["fingerprint"]: row["name"] for row in rows}
         if any(item not in names for item in chosen):
             return actions.Outcome(2, "такого сервера в списке нет — обновите страницу")
@@ -1685,7 +1688,7 @@ class Panel:
                 f"Устройство «{label}» идёт через бесплатные серверы",
                 (POOL_ROUTE_NOTE, POOL_ROUTE_CLOSED, ROUTE_RESTART),
             )
-        _snapshot, _xray_ok, members, spares = self._core(time.time())
+        _snapshot, _xray_ok, members, spares = self._core(time.time(), cfg=cfg)
         rows, _gone = self._servers(members, spares, cfg=cfg)
         row = next((row for row in rows if row["fingerprint"] == server
                     and row["status"] in ("member", "spare", "waiting")), None)
@@ -2176,7 +2179,7 @@ class Panel:
 
     def _speed_target(self, tag: str) -> panel_server_requests.SpeedTarget | actions.Outcome:
         """Найти участника или запасного по тегу из строки панели."""
-        _snapshot, _xray_ok, members, spares = self._core(time.time())
+        _snapshot, _xray_ok, members, spares = self._core(time.time(), cfg=self.cfg)
         entry = next(
             (item for item in (*members, *spares)
              if pinning.same_server(str(item.get("tag") or ""), tag)),
