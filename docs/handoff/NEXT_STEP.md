@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · согласованность списка серверов панели
+# Следующие шаги · P2 · согласованность списка серверов панели · R2
 
-**P2 · согласованность списка серверов панели.** Flash проверяет `/api/state` при смене настроек во время чтения выбора Xray. Признак основного, участники и каталог используют настройки одного запроса. Следующее чтение показывает новые настройки. [Кандидат `3552ac0e`](https://github.com/1521572-lang/xgw/commit/3552ac0e8b7b05ba14f4856ce7e20e0e480a5547) · [ТЗ `2ff3442a` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/2ff3442ad7757b6f4597da42da1a3857c28e3896/docs/handoff/P2-PANEL-SERVER-STATE-CONFIG-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+**P2 · согласованность списка серверов панели · R2.** Flash проверяет подмены чтения состояния после смены сигнатуры и повторяет PANEL, карточку zapret2 и клиентские регрессии. [Кандидат `3386b88c`](https://github.com/1521572-lang/xgw/commit/3386b88c4624c88481f1ea0ed0ca2518d075287d) · [ТЗ `2aef7cbc` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/2aef7cbc539542ebe339b841e75af6bf3b2e03d7/docs/handoff/P2-PANEL-SERVER-STATE-CONFIG-R2-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+
+На `3552ac0e` по ТЗ `2ff3442a` прошёл целевой сценарий смены настроек и подтверждена прежняя ошибка на родителе. PANEL дал 251 успех и три падения из-за старых подмен `_core`. PHONE 58 и один штатный пропуск Xray, TRAY 27/27, QT 47/47, DASHBOARD 17/17 и WEB 39/39. [Отчёт первого прохода P2](https://github.com/1521572-lang/xgw/blob/365d5e34eaa45b05753422c08ae2f6b9c7ce43fe/docs/reports/2026-12-13T1505Z_p2-panel-server-state-config.md).
 
 На `d6485016` по ТЗ `fc3449e3` прошли 304 проверки без падений и пропусков. READ 2/2 включён в TRAY 27/27. PANEL 253/253, QT_TRAY 7/7, DASHBOARD 17/17. Подтверждены GET и HEAD из сохранённого снимка без запроса выбора Xray, прежние команды трея и восстановление чтения. Обычная панель читает выбор Xray. [Отчёт по чтению статуса трея](https://github.com/1521572-lang/xgw/blob/7f084b2be1dcd782a5ec396529786ab8403b5ed8/docs/reports/2026-12-13T1424Z_p2-tray-status-read.md).
 
