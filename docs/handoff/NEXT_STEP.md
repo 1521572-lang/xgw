@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Подтверждение выбора сервера FreePool в GUI
+# Следующие шаги · P2 · Подтверждение действий GUI по состоянию шлюза
 
-**P2 · Подтверждение выбора сервера FreePool в GUI.** Flash проверяет окно ручного выбора FreePool при смене режима, региона, охвата трафика и прежнего закрепления. Если условия изменились, GUI просит подтвердить выбор заново. Обновление сводки при прежнем маршруте позволяет подтвердить выбор. [Кандидат `dc67fa69`](https://github.com/1521572-lang/xgw/commit/dc67fa6981427c3a4affc588765c0b2b6715efb4) · [ТЗ `32a2b202` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/32a2b2020816f90a4893ef536af9c7d7050ecf7b/docs/handoff/P2-GUI-FREEPOOL-CONFIRMATION-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+**P2 · Подтверждение действий GUI по состоянию шлюза.** Flash проверяет ожидание актуального снимка после команды в Proton GUI. Отключение подтверждается свежим снимком, автовыбор — явно снятым закреплением. [Кандидат `94732d9b`](https://github.com/1521572-lang/xgw/commit/94732d9b08c3dd6e57c7626d482323fdc5cde699) · [ТЗ `173e4fda` для ThinkCentre](https://github.com/1521572-lang/xgw/blob/173e4fda4a940145762517181f3abed76b51933f/docs/handoff/P2-GUI-ACTION-STATE-THINKCENTRE-2026-12-13.md). [План](../plans/ROADMAP.md).
+
+На `dc67fa69` по ТЗ `32a2b202` прошли 110 проверок без падений и пропусков. CONFIRM 6/6 входит в SIDEBAR 18/18. Подтверждены повторное подтверждение при смене условий, обычное обновление сводки и прежний выбор обычного сервера. [Отчёт по подтверждению выбора FreePool](https://github.com/1521572-lang/xgw/blob/8899c59b4b150124ffafb141c8f52ee1317d7dce/docs/reports/2026-12-13T1730Z_p2-gui-freepool-confirmation.md).
 
 На `6ad3d236` по ТЗ `d79e22f8` прошли 344 проверки без падений и пропусков. READ 3/3 входит в DASHBOARD 20/20. Подтверждены смена режима и региона, сохранение поиска, повтор после ошибки и прекращение чтения после выключения пула. [Отчёт по списку FreePool в GUI](https://github.com/1521572-lang/xgw/blob/47652d46c2363d69a2bfc3f9f5901d36c9ef6f77/docs/reports/2026-12-13T1713Z_p2-gui-freepool-selection.md).
 
