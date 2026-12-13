@@ -16,6 +16,7 @@ from PyQt6.QtTest import QTest  # noqa: E402
 
 from vpn_ui.qt import Qt, QtCore, QtGui  # noqa: E402
 from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
+from vpn_ui.xgw.catalog import POOL  # noqa: E402
 from vpn_ui.xgw.overview import SECTION_INFO, WanSample  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
 from xgw.gui import client, login  # noqa: E402
@@ -176,6 +177,75 @@ def test_compact_map_opens_other_country_without_switching(dashboard):
     assert group.isExpanded() and pane.locations.currentItem() is group
     assert not pane.choose.isEnabled()
     assert window.map.focus_code == "NL" and window.bridge.active_id == data["pin"]["tag"]
+
+
+def open_pool(window, data, monkeypatch):
+    bridge, pane = window.bridge, window.sidebar
+    requests = []
+
+    def fetch(kind, path, done):
+        assert (kind, path) == ("pool", "/api/pool")
+        if requests:
+            return False
+        requests.append(done)
+        return True
+
+    monkeypatch.setattr(bridge.client, "fetch", fetch)
+    bridge.on_state({**data, "free_pool": {"mode": "observe", "summary": {"region": "EU"}}})
+    pane.set_group("subscriptions")
+    pool_row = next(row for row in range(pane.sources.count())
+                    if pane.sources.item(row).data(Qt.ItemDataRole.UserRole) == POOL)
+    pane.sources.setCurrentRow(pool_row)
+    pane.search.edit.setText("учебный")
+    return requests
+
+
+def pool_catalog(mode, region, identifier):
+    return {"mode": mode, "region": region, "servers": [
+        {"id": identifier, "source": "mahdibland", "name": f"учебный {identifier}"},
+    ]}
+
+
+@pytest.mark.parametrize(("mode", "region"), [("observe", "US"), ("on", "EU")])
+def test_pool_sidebar_discards_previous_selection(dashboard, monkeypatch, mode, region):
+    window, data = dashboard
+    bridge, pane = window.bridge, window.sidebar
+    requests = open_pool(window, data, monkeypatch)
+    requests.pop()(pool_catalog("observe", "EU", "before"), "")
+    assert pane.servers.topLevelItemCount() == 1
+    bridge.pool_at -= 31
+    bridge.fetch_pool()
+    bridge.on_state({**data, "free_pool": {"mode": mode, "summary": {"region": region}}})
+    assert pane.servers.topLevelItemCount() == 0
+    bridge.fetch_pool()
+    assert len(requests) == 1
+    requests.pop()(pool_catalog("observe", "EU", "late"), "")
+    assert bridge.pool is None
+    bridge.fetch_pool()
+    requests.pop()(pool_catalog(mode, region, "after"), "")
+    assert pane.servers.topLevelItemCount() == 1 and "pool:after" in pane._rows
+    assert pane.search.edit.text() == "учебный"
+
+
+def test_pool_sidebar_refreshes_new_summary_and_keeps_rows_after_read_error(dashboard, monkeypatch):
+    window, data = dashboard
+    bridge, pane = window.bridge, window.sidebar
+    requests = open_pool(window, data, monkeypatch)
+    requests.pop()(pool_catalog("observe", "EU", "before"), "")
+    bridge.on_state({**data, "free_pool": {"mode": "observe", "summary": {
+        "region": "EU", "computed_at": 10,
+    }}})
+    bridge.fetch_pool()
+    assert len(requests) == 1
+    requests.pop()(None, "Список недоступен")
+    assert "pool:before" in pane._rows and bridge.pool_error == "Список недоступен"
+    bridge.pool_at -= 31
+    bridge.fetch_pool()
+    requests.pop()(pool_catalog("observe", "EU", "after"), "")
+    assert "pool:after" in pane._rows and not bridge.pool_error
+    bridge.on_state(data)
+    bridge.fetch_pool()
+    assert not pane._rows and not requests
 
 
 def test_minimize_discards_wan_samples_until_two_fresh_readings(dashboard):

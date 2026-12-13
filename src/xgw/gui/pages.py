@@ -590,19 +590,6 @@ class ServersPage(QWidget):
         for frame, *_rest in self.removed_rows[len(rows):]:
             frame.hide()
 
-    def _pool_selection(self) -> tuple[str, str, float] | None:
-        pool = (self.state or {}).get("free_pool") or {}
-        mode = pool.get("mode") or "off"
-        summary = pool.get("summary")
-        if mode == "off" or not summary:
-            return None
-        return mode, summary.get("region") or "", summary.get("computed_at") or 0
-
-    @staticmethod
-    def _pool_matches(data: dict, selection: tuple[str, str, float]) -> bool:
-        mode, region, _ = selection
-        return data.get("mode") == mode and (not region or data.get("region") == region)
-
     def _show_pool(self) -> None:
         state = self.state
         mode, text, flow = listing.pool_summary(state)
@@ -614,9 +601,9 @@ class ServersPage(QWidget):
         self.pool_back.setVisible(mode == "on")
         self.pool_off.setVisible(mode == "observe")
         self.pool_refresh.setVisible(mode != "off")
-        selection = self._pool_selection()
+        selection = listing.pool_selection(state)
         if selection is None or (
-            self.pool is not None and not self._pool_matches(self.pool, selection)
+            self.pool is not None and not listing.pool_matches(self.pool, selection)
         ):
             self.pool, self.pool_key = None, None
         if selection is not None and selection != self.pool_key and self.isVisible():
@@ -645,14 +632,14 @@ class ServersPage(QWidget):
 
     def _pool_loaded(self, data: dict | None, error: str,
                      selection: tuple[str, str, float]) -> None:
-        if selection != self._pool_selection():
+        if selection != listing.pool_selection(self.state):
             if self.stack.currentIndex() == 1:
                 self._show_pool()
             return
         if data is None:
             set_text(self.pool_empty, f"Список серверов не получен: {error}")
             return
-        if not self._pool_matches(data, selection) or not isinstance(data.get("servers"), list):
+        if not listing.pool_matches(data, selection):
             return
         self.pool, self.pool_key = data, selection
         if self.stack.currentIndex() == 1:

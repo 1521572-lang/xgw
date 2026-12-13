@@ -398,6 +398,21 @@ class PoolGroup:
     items: tuple[PoolItem, ...] = field(default_factory=tuple)
 
 
+def pool_selection(state: dict | None) -> tuple[str, str, float] | None:
+    pool = _dict((state or {}).get("free_pool"))
+    mode = str(pool.get("mode") or "off")
+    summary = _dict(pool.get("summary"))
+    if mode == "off" or not summary:
+        return None
+    return mode, str(summary.get("region") or ""), _num(summary.get("computed_at")) or 0
+
+
+def pool_matches(data: dict, selection: tuple[str, str, float]) -> bool:
+    mode, region, _ = selection
+    return (data.get("mode") == mode and (not region or data.get("region") == region)
+            and isinstance(data.get("servers"), list))
+
+
 def pool_summary(state: dict | None) -> tuple[str, str, str]:
     """(режим off/observe/on, текст сводки, строка трафика устройств)."""
     pool = _dict((state or {}).get("free_pool"))

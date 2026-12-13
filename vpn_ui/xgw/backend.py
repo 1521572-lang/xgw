@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 
 from xgw.gui import client as api
-from xgw.gui import model
+from xgw.gui import listing, model
 
 from ..core.bridge import VpnUiBridge
 from ..core.state import ConnectionState, ServerNode
@@ -54,6 +54,7 @@ class XgwBridge(VpnUiBridge):
         self.pool_loading = False
         self.pool_generation = 0
         self.pool_session = client.session
+        self.pool_selection = None
         self.message = ""
         self.message_until = 0.0
         self.waiting: dict[str, float] = {}
@@ -87,6 +88,7 @@ class XgwBridge(VpnUiBridge):
 
     def on_state(self, state):
         self.state, self.received = state, time.monotonic()
+        self._sync_pool_selection()
         sample = WanSample.read(state) if not self.stale and self.client.visible else None
         rates = sample.rates(self._wan) if sample else None
         self._wan = sample
@@ -126,6 +128,7 @@ class XgwBridge(VpnUiBridge):
             self.pool = None
             self.pool_at = 0
             self.pool_loading = False
+            self.pool_selection = None
         self.render()
 
     def clear_wan(self):
@@ -191,12 +194,23 @@ class XgwBridge(VpnUiBridge):
         if self.can_select:
             self.send("freepool/pin", {"id": ""}) if source == POOL else self.send("unpin")
 
+    def _sync_pool_selection(self):
+        selection = listing.pool_selection(self.state)
+        session_changed = self.pool_session != self.client.session
+        if selection == self.pool_selection and not session_changed:
+            return
+        self.pool_generation += 1
+        self.pool_selection = selection
+        self.pool_session = self.client.session
+        self.pool_at, self.pool_loading, self.pool_error = 0, False, ""
+        if (session_changed or selection is None or
+                (self.pool is not None and not listing.pool_matches(self.pool, selection))):
+            self.pool = None
+
     def fetch_pool(self):
-        if self.pool_session != self.client.session:
-            self.pool_generation += 1
-            self.pool_session = self.client.session
-            self.pool, self.pool_at, self.pool_loading = None, 0, False
-        if (self.stale or self.pool_loading or
+        self._sync_pool_selection()
+        selection = self.pool_selection
+        if (selection is None or self.stale or self.pool_loading or
                 (self.pool_at and time.monotonic() - self.pool_at < 30)):
             return
         self.pool_loading = True
@@ -207,11 +221,15 @@ class XgwBridge(VpnUiBridge):
             if generation != self.pool_generation:
                 return
             self.pool_loading = False
-            self.pool, self.pool_error = data, error
+            if data is not None and listing.pool_matches(data, selection):
+                self.pool, self.pool_error = data, ""
+            elif data is None:
+                self.pool_error = error
             self.render()
 
         if not self.client.fetch("pool", "/api/pool", done):
             self.pool_loading = False
+            self.pool_at = 0
 
     def render(self, *, remember=False):
         self.sources, self.entries = catalog(self.state, self.pool)

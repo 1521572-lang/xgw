@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from xgw.gui import model
+from xgw.gui import listing, model
 
 from .. import theme
 from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
@@ -774,7 +774,8 @@ class Sidebar(QtWidgets.QFrame):
             self._show_details(self._preview, animate=False)
         if pool_source and self.bridge.pool_error:
             message = self.bridge.pool_error
-        elif pool_source and self.bridge.pool is None:
+        elif (pool_source and self.bridge.pool is None
+              and listing.pool_selection(self.bridge.state) is not None):
             message = "Загрузка бесплатного пула…"
         elif self.group == "recent":
             message = "В этом источнике нет недавних подключений по выбранному фильтру."
