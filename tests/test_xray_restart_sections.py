@@ -1,11 +1,15 @@
 import json
+import os
 import sys
 from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
 from docs.helpers import xray_restart_sections as check
 from xgw.config import load
+from xgw.generator import validate
 from xgw.paths import Paths
 
 
@@ -133,3 +137,78 @@ def test_reconcile_cli_reports_unchanged_unix_layout_without_publishing_config(
     }
     assert set(result) == {"restart_reasons", "observatory_fields", "reconcile"}
     assert paths.xray_config_file.read_bytes() == before
+
+
+def _legacy_sniffing(projected):
+    applied = _legacy(projected)
+    for row in applied["inbounds"]:
+        if row.get("tag") in check.CAPTURE_TAGS:
+            row["sniffing"].pop("routeOnly", None)
+            row["sniffing"].pop("domainsExcluded", None)
+    return applied
+
+
+def test_capture_sniffing_only_reconciles_old_flags_without_touching_listeners(
+        tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    projected = check._project(paths, load(paths.config_file)[0])
+    applied = _legacy_sniffing(projected)
+    before = deepcopy(applied)
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    plan = check.compare(paths, include_capture_sniffing=True)["reconcile"]
+    assert plan["state"] == "staged"
+    assert not plan["capture_change_required"] and not plan["remaining_restart_reasons"]
+    details = plan["capture"]
+    assert details["state"] == "sniffing_staged"
+    assert details["changed"]["tproxy-in"] == ["sniffing"]
+    assert details["sniffing_fields"]["tproxy-in"] == ["routeOnly", "domainsExcluded"]
+    staged = check.staged_config(applied, projected, paths.xray_metrics_socket)
+    expected_routing = deepcopy(staged["routing"])
+    check._stage_capture_sniffing(staged, projected)
+    assert check.capture_inbounds(staged) == check.capture_inbounds(projected)
+    assert staged["routing"] == expected_routing and applied == before
+
+
+def test_capture_listener_drift_blocks_even_with_sniffing_changes(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    projected = check._project(paths, load(paths.config_file)[0])
+    applied = _legacy_sniffing(projected)
+    inbound = next(row for row in applied["inbounds"] if row["tag"] == "tproxy-in")
+    inbound["port"] += 1
+    plan = check.reconcile(applied, projected, paths.xray_metrics_socket,
+                           include_capture_sniffing=True)
+    assert plan["state"] == "blocked"
+    assert plan["capture_change_required"]
+    assert plan["capture"]["changed"]["tproxy-in"] == ["port", "sniffing"]
+    assert plan["capture"]["state"] == "blocked"
+
+
+def test_capture_details_never_expose_custom_inbound_tags(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    projected = check._project(paths, load(paths.config_file)[0])
+    applied = _legacy_sniffing(projected)
+    applied["inbounds"].append({"tag": "private-unmanaged", "protocol": "tun"})
+    plan = check.reconcile(applied, projected, paths.xray_metrics_socket,
+                           include_capture_sniffing=True)
+    assert plan["capture"]["unmanaged_or_duplicate"] and plan["capture"]["state"] == "blocked"
+    assert "private-unmanaged" not in json.dumps(plan)
+
+
+def test_xray_check_accepts_staged_capture_sniffing(monkeypatch):
+    binary = os.environ.get("XGW_XRAY_BIN")
+    if not binary:
+        pytest.skip("XGW_XRAY_BIN is required for the isolated syntax rehearsal")
+    with TemporaryDirectory(prefix="xgw-cap-", dir="/tmp") as work:
+        paths = _runtime(Path(work), monkeypatch)
+        projected = check._project(paths, load(paths.config_file)[0])
+        applied = _legacy_sniffing(projected)
+        for outbound in applied["outbounds"]:
+            if outbound["tag"].startswith("proxy-"):
+                # The synthetic participant must also be valid to the real parser.
+                tag = outbound["tag"]
+                outbound.clear()
+                outbound.update(tag=tag, protocol="blackhole")
+        staged = check.staged_config(applied, projected, paths.xray_metrics_socket)
+        assert check._stage_capture_sniffing(staged, projected)["state"] == "sniffing_staged"
+        ok, detail = validate.validate_config(staged, Path(binary))
+        assert ok is True, detail

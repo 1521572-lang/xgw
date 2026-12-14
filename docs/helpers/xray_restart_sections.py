@@ -13,7 +13,7 @@ from xgw.freepool import traffic
 from xgw.generator import builder
 from xgw.generator.diff import diff_configs
 from xgw.model import ServerNode
-from xgw.net.capture import capture_inbounds
+from xgw.net.capture import CAPTURE_TAGS, capture_inbounds
 from xgw.paths import Paths
 from xgw.watch import target
 from xgw.xraycore import metrics
@@ -21,6 +21,8 @@ from xgw.xraycore import metrics
 BASE_OUTBOUND_TAGS = {"direct", "direct-noise", "block", "dns-out"}
 PROBE_FIELDS = ("destination", "connectivity", "interval", "sampling", "timeout", "httpMethod")
 METRICS_RULE = {"type": "field", "inboundTag": [metrics.INBOUND_TAG], "outboundTag": metrics.TAG}
+CAPTURE_FIELDS = ("protocol", "listen", "port", "settings", "streamSettings", "sniffing")
+SNIFFING_FIELDS = ("enabled", "destOverride", "routeOnly", "domainsExcluded", "metadataOnly")
 
 
 class ProjectionError(ValueError):
@@ -97,11 +99,56 @@ def staged_config(applied: dict, projected: dict, metrics_path: Path) -> dict:
     return staged
 
 
-def reconcile(applied: dict, projected: dict, metrics_path: Path) -> dict:
+def _changed_fields(old: dict, new: dict, allowed: tuple[str, ...]) -> list[str]:
+    changed = [key for key in old.keys() | new.keys()
+               if key not in old or key not in new or old[key] != new[key]]
+    fields = [key for key in allowed if key in changed]
+    return [*fields, "other"] if len(fields) != len(changed) else fields
+
+
+def _stage_capture_sniffing(staged: dict, projected: dict) -> dict:
+    """Stage only sniffing on matching capture listeners and expose fixed field names."""
+    old_capture = capture_inbounds(staged)
+    desired_capture = capture_inbounds(projected)
+    old_rows, new_rows = ([json.loads(row) for row in rows] for rows in
+                          (old_capture, desired_capture))
+    old = {row["tag"]: row for row in old_rows if row.get("tag") in CAPTURE_TAGS}
+    new = {row["tag"]: row for row in new_rows if row.get("tag") in CAPTURE_TAGS}
+    unmanaged = len(old_rows) != len(old) or len(new_rows) != len(new)
+    added = [tag for tag in CAPTURE_TAGS if tag in new and tag not in old]
+    removed = [tag for tag in CAPTURE_TAGS if tag in old and tag not in new]
+    changed = {
+        tag: _changed_fields(old[tag], new[tag], CAPTURE_FIELDS)
+        for tag in CAPTURE_TAGS if tag in old and tag in new and old[tag] != new[tag]
+    }
+    sniffing_fields = {}
+    for tag in changed:
+        before, after = old[tag].get("sniffing", {}), new[tag].get("sniffing", {})
+        if isinstance(before, dict) and isinstance(after, dict) and before != after:
+            sniffing_fields[tag] = _changed_fields(before, after, SNIFFING_FIELDS)
+    sniffing_only = (not unmanaged and not added and not removed and bool(changed)
+                     and all(fields == ["sniffing"] and isinstance(new[tag].get("sniffing"), dict)
+                             for tag, fields in changed.items()))
+    if sniffing_only:
+        for row in staged["inbounds"]:
+            tag = row.get("tag")
+            if tag in changed:
+                row["sniffing"] = deepcopy(new[tag]["sniffing"])
+    return {
+        "state": ("sniffing_staged" if sniffing_only else
+                  "aligned" if old_capture == desired_capture else "blocked"),
+        "added": added, "removed": removed, "changed": changed,
+        "sniffing_fields": sniffing_fields, "unmanaged_or_duplicate": unmanaged,
+    }
+
+
+def reconcile(applied: dict, projected: dict, metrics_path: Path,
+              *, include_capture_sniffing: bool = False) -> dict:
     staged = staged_config(applied, projected, metrics_path)
+    capture = _stage_capture_sniffing(staged, projected) if include_capture_sniffing else None
     remaining = diff_configs(_fixed(staged), _fixed(projected)).restart_reasons
     before_transport = metrics.applied_endpoint(applied, metrics_path)
-    return {
+    result = {
         "state": "blocked" if remaining else "unchanged" if staged == applied else "staged",
         "metrics_before": "unix" if before_transport == metrics_path else "tcp",
         "metrics_after": "unix",
@@ -109,9 +156,13 @@ def reconcile(applied: dict, projected: dict, metrics_path: Path) -> dict:
         "restart_reasons": diff_configs(applied, staged).restart_reasons,
         "remaining_restart_reasons": remaining,
     }
+    if capture is not None:
+        result["capture"] = capture
+    return result
 
 
-def compare(paths: Paths, *, include_reconcile: bool = False) -> dict:
+def compare(paths: Paths, *, include_reconcile: bool = False,
+            include_capture_sniffing: bool = False) -> dict:
     inputs = (paths.config_file, managed.path_for(paths.config_file), paths.xray_config_file,
               target._fallback_file(paths))
     before = tuple(_stamp(path) for path in inputs)
@@ -126,8 +177,11 @@ def compare(paths: Paths, *, include_reconcile: bool = False) -> dict:
         "restart_reasons": diff_configs(_fixed(applied), _fixed(projected)).restart_reasons,
         "observatory_fields": _probe_fields(applied, projected),
     }
-    if include_reconcile:
-        result["reconcile"] = reconcile(applied, projected, paths.xray_metrics_socket)
+    if include_reconcile or include_capture_sniffing:
+        result["reconcile"] = reconcile(
+            applied, projected, paths.xray_metrics_socket,
+            include_capture_sniffing=include_capture_sniffing,
+        )
     return result
 
 
@@ -135,9 +189,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("/"))
     parser.add_argument("--reconcile", action="store_true", help="Report a staged static plan")
+    parser.add_argument("--capture-sniffing", action="store_true",
+                        help="Include sniffing-only reconciliation for identical capture listeners")
     args = parser.parse_args()
     try:
-        result = compare(Paths(root=args.root.resolve()), include_reconcile=args.reconcile)
+        result = compare(Paths(root=args.root.resolve()), include_reconcile=args.reconcile,
+                         include_capture_sniffing=args.capture_sniffing)
     except ProjectionError as error:
         print(str(error), file=sys.stderr)
         return 2
