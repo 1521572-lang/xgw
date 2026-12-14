@@ -462,6 +462,26 @@ def test_section_help_is_in_tooltips_only(dashboard, width, theme):
     assert not window.tools.findChildren(QtWidgets.QLabel, "ToolsSubtitle")
 
 
+def _check_tab_cycle(window, scope, start, expected, viewport=None):
+    for key, modifiers in (
+        (Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier),
+        (Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier),
+    ):
+        seen = set()
+        for _ in range(40):
+            QTest.keyClick(window.focusWidget(), key, modifiers)
+            focused = window.focusWidget()
+            assert focused is not None and scope.isAncestorOf(focused)
+            if viewport is not None and viewport.isAncestorOf(focused):
+                assert viewport.rect().contains(focused.mapTo(viewport, focused.rect().center()))
+            if focused is start:
+                break
+            seen.add(focused)
+        else:
+            pytest.fail("Tab did not cycle back to its starting control")
+        assert expected <= seen
+
+
 @pytest.mark.parametrize("width", [720, 1002])
 def test_tools_keep_tab_navigation_and_restore_the_opener(dashboard, width):
     window, _data = dashboard
@@ -476,21 +496,7 @@ def test_tools_keep_tab_navigation_and_restore_the_opener(dashboard, width):
     selected = tools.nav_buttons["diagnostics"]
     assert tools.isVisible()
     assert window.focusWidget() is selected
-    for key, modifiers in (
-        (Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier),
-        (Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier),
-    ):
-        seen = set()
-        for _ in range(40):
-            QTest.keyClick(window.focusWidget(), key, modifiers)
-            focused = window.focusWidget()
-            assert focused is not None and tools.isAncestorOf(focused)
-            if focused is selected:
-                break
-            seen.add(focused)
-        else:
-            pytest.fail("Tab did not cycle back to the selected section")
-        assert {tools.back_button, tools.close_button} <= seen
+    _check_tab_cycle(window, tools, selected, {tools.back_button, tools.close_button})
 
     QTest.keyClick(selected, Qt.Key.Key_Escape)
     assert not tools.isVisible()
@@ -509,6 +515,44 @@ def test_tools_return_focus_to_settings_after_opening_from_drawer(dashboard):
     window.tools.close_button.click()
     assert not window.tools.isVisible()
     assert window.focusWidget() is window.widgets.settings_button
+
+
+@pytest.mark.parametrize("width", [720, 1002])
+def test_settings_keep_tab_navigation_and_restore_the_opener(dashboard, width):
+    window, _data = dashboard
+    window.resize(width, 480)
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    opener = window.widgets.settings_button
+    opener.setFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(opener, Qt.Key.Key_Space)
+
+    drawer = window.drawer
+    assert window.backdrop.isVisible()
+    assert window.focusWidget() is drawer.close_button
+    _check_tab_cycle(window, drawer, drawer.close_button, {drawer.theme, *drawer._links},
+                     viewport=drawer.scroll_area.viewport())
+
+    QTest.keyClick(drawer.close_button, Qt.Key.Key_Escape)
+    assert not window.backdrop.isVisible()
+    assert window.focusWidget() is opener
+    QTest.keyClick(opener, Qt.Key.Key_Tab)
+    focused = window.focusWidget()
+    assert focused is not None and not drawer.isAncestorOf(focused)
+
+
+def test_settings_return_focus_to_the_same_control_in_tools(dashboard):
+    window, _data = dashboard
+    window.activateWindow()
+    window.open_section("diagnostics")
+    opener = window.tools.back_button
+    opener.setFocus(Qt.FocusReason.TabFocusReason)
+    window.open_settings(animate=False)
+    assert window.focusWidget() is window.drawer.close_button
+
+    QTest.keyClick(window.drawer.close_button, Qt.Key.Key_Space)
+    assert not window.backdrop.isVisible() and window.tools.isVisible()
+    assert window.focusWidget() is opener
 
 
 def test_setting_control_and_title_share_help(dashboard):
