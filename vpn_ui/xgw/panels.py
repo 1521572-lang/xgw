@@ -337,6 +337,7 @@ class WidgetBar(QtWidgets.QFrame):
             button.setProperty("icon_name", icon)
             button.setProperty("section_key", key)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.setToolTip(f"{title}\n{hint}")
             button.setAccessibleDescription(hint)
             button.clicked.connect(lambda _checked=False, section=key:
@@ -353,6 +354,7 @@ class WidgetBar(QtWidgets.QFrame):
         settings.setProperty("icon_name", "CogWheel")
         settings.setProperty("section_key", "settings")
         settings.setCursor(Qt.CursorShape.PointingHandCursor)
+        settings.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         separator = QtWidgets.QFrame(self)
         separator.setObjectName("WidgetSeparator")
         separator.setFixedHeight(1)
@@ -360,6 +362,7 @@ class WidgetBar(QtWidgets.QFrame):
         settings.clicked.connect(self.settings_requested)
         box.addWidget(settings)
         self.buttons.append(settings)
+        self.settings_button = settings
         self.zapret_note = plain_label("GatewayCaption")
         self.zapret_note.setObjectName("ZapretNote")
         self.zapret_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
