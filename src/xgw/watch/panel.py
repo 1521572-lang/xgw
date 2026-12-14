@@ -623,7 +623,7 @@ class Panel:
             member["main"] = bool(member.get("main")) and cfg.speed.sticky
         return snapshot, xray_ok, members, spares
 
-    def _wan_sample(self, cfg: Config, daemon) -> dict | None:
+    def _wan_sample(self, cfg: Config, daemon=None) -> dict | None:
         """Read link counters without launching route queries on each UI poll."""
         meter = getattr(daemon, "meter", None)
         device = lan.wan_interface(cfg) or getattr(meter, "wan_device", "")

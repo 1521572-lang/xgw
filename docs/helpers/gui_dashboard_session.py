@@ -34,7 +34,13 @@ def check_rates(previous, current, down, up):
             raise ValueError("graph rate disagrees with byte delta")
 
 
-def wan(app, prefix):
+def fixture_counters(link, step):
+    stats = link / "statistics"
+    (stats / "rx_bytes").write_text(f"{1000 + step * 250000}\n", encoding="ascii")
+    (stats / "tx_bytes").write_text(f"{2000 + step * 75000}\n", encoding="ascii")
+
+
+def wan(app, prefix, *, fixture=False):
     from vpn_ui.views.main_window import prepare_application
     from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge
     from vpn_ui.xgw.window import XgwWindow
@@ -44,15 +50,25 @@ def wan(app, prefix):
     from xgw.paths import Paths
     from xgw.watch.panel import Panel
 
-    devices = lan.default_route_interfaces()
-    if len(devices) != 1 or devices[0] == "lo":
-        print("WAN_ROUTE=BLOCKED", flush=True)
-        return 77
-    device = devices[0]
-    link = lan.SYS_NET / device
-    index = socket.if_nametoindex(device)
+    if fixture:
+        device, index = "wan-test", 17
+        sys_net = prefix / "fixture-sys-net"
+        link = sys_net / device
+        (link / "statistics").mkdir(parents=True)
+        (link / "ifindex").write_text(f"{index}\n", encoding="ascii")
+    else:
+        devices = lan.default_route_interfaces()
+        if len(devices) != 1 or devices[0] == "lo":
+            print("WAN_ROUTE=BLOCKED", flush=True)
+            return 77
+        device = devices[0]
+        sys_net = lan.SYS_NET
+        link = sys_net / device
+        index = socket.if_nametoindex(device)
     cfg = Config(network=Network(wan_if=device))
     panel = Panel(Paths(root=prefix), prefix / "etc/xgw/config.toml", None, port=0)
+    if fixture:
+        panel.sys_net = sys_net
 
     class OfflineClient(GuardedApiClient):
         def fetch(self, kind, path, done):
@@ -75,12 +91,15 @@ def wan(app, prefix):
         app.processEvents()
         widget = window.details.wan
         for step in range(4):
-            if step:
+            if fixture:
+                fixture_counters(link, step)
+            elif step:
                 time.sleep(3)
             lower = counters(link)
             sample = panel._wan_sample(cfg)
             upper = counters(link)
-            if lan.default_route_interfaces() != devices or socket.if_nametoindex(device) != index:
+            if not fixture and (lan.default_route_interfaces() != devices
+                                or socket.if_nametoindex(device) != index):
                 print("WAN_ROUTE=CHANGED", flush=True)
                 return 77
             check_sample(sample, device, index, lower, upper)
@@ -185,6 +204,8 @@ def main():
     app.setApplicationName("XGW TEST")
     if phase == "wan":
         return wan(app, prefix)
+    if phase == "wan-fixture":
+        return wan(app, prefix, fixture=True)
     if phase == "tray":
         return tray(app)
     raise ValueError("unknown phase")

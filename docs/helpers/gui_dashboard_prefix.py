@@ -38,11 +38,11 @@ def probe(phase, prefix, env):
     except subprocess.TimeoutExpired:
         rc = 124
     status = {0: "PASS", 77: "BLOCKED"}.get(rc, "FAIL")
-    print(f"{phase.upper()}={status} RC={rc}", flush=True)
+    print(f"{phase.replace('-', '_').upper()}={status} RC={rc}", flush=True)
     return status
 
 
-def rehearse(baseline, work, tray):
+def rehearse(baseline, work, tray, *, source=ROOT, fixture_wan=False):
     prefix = work / "prefix"
     prefix.mkdir(mode=0o700)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("XGW_", "PYTHON"))}
@@ -56,9 +56,10 @@ def rehearse(baseline, work, tray):
     original = fingerprint(prefix, CODE_PATHS)
     print("BASELINE=PASS", flush=True)
     try:
-        stage(ROOT, prefix, env)
+        stage(source, prefix, env)
         print("PREFIX=PASS", flush=True)
-        results = [probe("wan", prefix, {**env, "QT_QPA_PLATFORM": "offscreen"})]
+        phase = "wan-fixture" if fixture_wan else "wan"
+        results = [probe(phase, prefix, {**env, "QT_QPA_PLATFORM": "offscreen"})]
         if tray and (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
             results.append(probe("tray", prefix, env))
         else:
@@ -75,13 +76,16 @@ def rehearse(baseline, work, tray):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
+    parser.add_argument("--source", type=Path, default=ROOT, help="Unpacked candidate release")
+    parser.add_argument("--fixture-wan", action="store_true", help="Use counters in the test prefix")
     parser.add_argument("--tray", action="store_true", help="Show a temporary TEST tray item")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("run as a regular user")
     os.umask(0o077)
     with TemporaryDirectory(prefix="xgw-dashboard-") as work:
-        return rehearse(args.baseline.resolve(), Path(work).resolve(), args.tray)
+        return rehearse(args.baseline.resolve(strict=True), Path(work).resolve(), args.tray,
+                        source=args.source.resolve(strict=True), fixture_wan=args.fixture_wan)
 
 
 if __name__ == "__main__":
