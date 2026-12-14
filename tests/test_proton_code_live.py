@@ -15,11 +15,20 @@ from xgw.store import SCHEMA_VERSION
 
 PREVIOUS_CANDIDATE = "d5026fb925b52c9f11c6c9590cfd45a9f559ad9e"
 CURRENT_CANDIDATE = "06fbbf65bd517adbe1fdcd47b5690b60ae564a6b"
+HANDOVER_CANDIDATE = "77877ecde63c46392c739c0f8c4e80df4706f88a"
+
+
+def test_handover_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[HANDOVER_CANDIDATE] == (
+        "02997bc262457f950b9af8bd8107bfc5f4e9aaa4dd36771bea721b57885e8d0f"
+    )
 
 
 @pytest.mark.parametrize("changed", [False, True])
-@pytest.mark.parametrize("candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE],
-                         ids=["legacy", "previous", "current"])
+@pytest.mark.parametrize(
+    "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE],
+    ids=["legacy", "previous", "current", "handover"],
+)
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
     marker = tmp_path / "marker"
