@@ -14,7 +14,7 @@ from vpn_ui.qt import QtCore, QtWidgets  # noqa: E402
 from vpn_ui.views.map_canvas_view import MapCanvasView  # noqa: E402
 
 
-def test_map_snaps_to_latest_country_and_stays_idle_when_minimized(qapp):
+def test_map_snaps_to_latest_country_and_stays_idle_when_minimized(qapp, close_qt):
     window = QtWidgets.QWidget()
     canvas = MapCanvasView(window)
     window.resize(900, 600)
@@ -53,4 +53,4 @@ def test_map_snaps_to_latest_country_and_stays_idle_when_minimized(qapp):
         canvas.set_focus("NL")
         assert canvas._move.state() == running
     finally:
-        window.close()
+        close_qt(window)

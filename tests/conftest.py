@@ -38,6 +38,24 @@ def qapp():
     return widgets.QApplication.instance() or widgets.QApplication([])
 
 
+@pytest.fixture
+def close_qt(qapp):
+    """Close test-owned Qt objects before the next test can change app-wide state."""
+    from PyQt6 import QtCore, sip
+
+    def close(owner, *owned):
+        try:
+            if not sip.isdeleted(owner):
+                owner.close()
+        finally:
+            for obj in (owner, *owned):
+                if not sip.isdeleted(obj):
+                    obj.deleteLater()
+                    QtCore.QCoreApplication.sendPostedEvents(obj, QtCore.QEvent.Type.DeferredDelete)
+
+    return close
+
+
 def pytest_addoption(parser):
     parser.addoption("--portable", action="store_true", help="Run only OS-free batch-1 tests")
 
