@@ -25,13 +25,17 @@ from docs.helpers.freepool_lifecycle import (
     xray_running,
 )
 from docs.helpers.singbox_handover_observe import bridge_sockets, image
+from docs.helpers.xray_restart_sections import staged_config
 from xgw import engine
 from xgw.apply import singbox_generation as generations
 from xgw.apply import singbox_probe
 from xgw.apply import singbox_process as processes
+from xgw.apply.applier import Applier
+from xgw.config import Config
 from xgw.generator import builder
 from xgw.generator import singbox as sb
 from xgw.paths import atomic_write_json, file_lock
+from xgw.xraycore import metrics
 from xgw.xraycore.api import ApiClient, ApiError
 from xgw.xraycore.service import ProcessXrayService
 
@@ -234,8 +238,45 @@ def check_handler_change(w, https_port, bridge):
     check_https(w, https_port, "HTTPS_HANDLER_RESTORED")
 
 
+def reconcile_before_spare_handoff(w, stack, binary, api, baseline):
+    """Run the static Xray migration before the real automatic sing-box handoff."""
+    paths = w.paths
+    paths.xray_metrics_socket.parent.mkdir(parents=True)
+    cfg = Config()
+    cfg.zapret2.mode = "standalone"
+    projected = builder.build(
+        cfg, builder.Selection(), hosts={}, ipv6=False, metrics_socket=paths.xray_metrics_socket,
+    ).config
+    target = staged_config(baseline, projected, paths.xray_metrics_socket)
+    service = ProcessXrayService(binary, paths.xray_config_file)
+    stack.callback(service.stop)
+    w.applier = Applier(w.core.cfg, paths, api, service, xray_bin=binary, wait_seconds=15)
+    service.start()
+    previous = service._proc
+    original = paths.xray_config_file.read_bytes()
+    assert isinstance(metrics.fetch_applied(paths).get("stats"), dict)
+    with pytest.raises(ValueError, match="перезапуска Xray"):
+        generations.prepare(w.core, w.old, target)
+    assert processes.generation_run("green") is None
+    assert paths.xray_config_file.read_bytes() == original
+    print("SPARE_BASELINE_RESTART_REQUIRED=PASS", flush=True)
+
+    outcome = w.applier.apply(target, force_now=True)
+    assert outcome.mode == "restart", outcome.detail
+    assert service.is_active() and service._proc is not previous
+    assert paths.last_good_file.read_bytes() == original
+    assert metrics.applied_endpoint(target, paths.xray_metrics_socket) == paths.xray_metrics_socket
+    assert isinstance(metrics.fetch_applied(paths).get("stats"), dict)
+    assert not paths.api_dirty_file.exists()
+    with pytest.raises(ValueError, match="нет активного моста"):
+        generations.prepare(w.core, w.old, target, require_active_bridge=True)
+    assert processes.generation_run("green") is None
+    print("SPARE_XRAY_RECONCILED=PASS metrics=unix manual=no_active_bridge", flush=True)
+    return service._proc, target
+
+
 def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=None,
-            https_proof=False, next_singbox_binary=None):
+            https_proof=False, next_singbox_binary=None, spare_reconcile=False):
     real_run = processes.generation_run
     real_bridge_check = generations.bridge_check
     old_port, next_port, return_port, proxy_port, api_port = ports(5)
@@ -250,6 +291,8 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
         w.old["inbounds"][0]["listen_port"] = old_port
         old_bridge = w.xray["outbounds"][0]
         old_bridge["settings"]["servers"][0]["port"] = old_port
+        if spare_reconcile:
+            old_bridge["tag"] = "spare-nl-aabb1122"
         xray_config = {
             "log": {"loglevel": "warning"},
             "api": {"tag": "api", "listen": f"{LOOPBACK}:{api_port}",
@@ -265,6 +308,10 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
             probe_port, metrics_port = ports(2)
             route, probe_rule = configure_https_proof(w, xray_config, https_port,
                                                        probe_port, metrics_port)
+        if spare_reconcile:
+            metrics_port, = ports(1)
+            xray_config["metrics"] = {"tag": metrics.TAG, "listen": f"{LOOPBACK}:{metrics_port}"}
+            xray_config["stats"] = {}
         atomic_write_json(w.paths.singbox_config_file, w.old)
         atomic_write_json(processes.config_path(w.paths, "blue"), w.old)
         atomic_write_json(w.paths.xray_config_file, xray_config)
@@ -315,8 +362,16 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
             w.core, "service", services[processes.read(w.paths)["active"]]))
         start(w.core, "blue", w.old)
         w.core.sync_generation()
-        xray = stack.enter_context(xray_running(xray_binary, root, "xray", xray_config, api_port))
-        w.applier.api = ApiClient(xray_binary, server=f"{LOOPBACK}:{api_port}", timeout=5)
+        api = ApiClient(xray_binary, server=f"{LOOPBACK}:{api_port}", timeout=5)
+        if spare_reconcile:
+            xray, xray_config = reconcile_before_spare_handoff(
+                w, stack, xray_binary, api, xray_config,
+            )
+        else:
+            xray = stack.enter_context(
+                xray_running(xray_binary, root, "xray", xray_config, api_port),
+            )
+            w.applier.api = api
         xray_run = image(xray.pid)
         old_run = real_run("blue")
         assert old_run is not None
@@ -382,6 +437,10 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
             print("HANDOFF_MEASUREMENT_CONTEXT=PASS", flush=True)
             if https_proof:
                 check_https(w, https_port, "HTTPS_GREEN")
+            if spare_reconcile:
+                assert isinstance(metrics.fetch_applied(w.paths).get("stats"), dict)
+                assert not w.paths.api_dirty_file.exists()
+                print("SPARE_GENERATION_API=PASS xray_same_process=true metrics=unix", flush=True)
 
             with connect_proxy(proxy_port, echo_port) as fresh:
                 assert exchange(fresh) == b"Tx" and sockets(services["green"], green_port)
@@ -416,6 +475,7 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
                     print("FULL_DRAIN=PASS", flush=True)
                     return
 
+                held_retained = False
                 try:
                     kept = exchange(held)
                 except TimeoutError:
@@ -426,7 +486,10 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
                     assert kept in (b"", b"Tx")
                     if kept:
                         assert old_sockets <= sockets(services["blue"], old_port)
+                        held_retained = True
                     print("HANDOFF_HELD=" + ("RETAINED" if kept else "CLOSED"), flush=True)
+                if spare_reconcile:
+                    assert held_retained, "the previous flow closed before cleanup"
 
                 # Advance the stored deadline to exercise the actual cleanup without a five-minute wait.
                 with file_lock(w.paths.lock_file):
@@ -458,6 +521,8 @@ def main():
     case.add_argument("--full-drain", action="store_true")
     case.add_argument("--rollback", choices=("removed", "present", "unreadable"))
     case.add_argument("--https-proof", action="store_true")
+    case.add_argument("--spare-reconcile", action="store_true",
+                      help="Reconcile Xray, then hand off an automatic spare-only generation")
     args = parser.parse_args()
     if args.next_singbox is not None:
         if not args.singbox.is_file() or not args.next_singbox.is_file():
@@ -466,7 +531,8 @@ def main():
             parser.error("--next-singbox requires a separate executable")
     args.root.mkdir(mode=0o700)
     handoff(args.root, args.xray, args.singbox, full_drain=args.full_drain, rollback=args.rollback,
-            https_proof=args.https_proof, next_singbox_binary=args.next_singbox)
+            https_proof=args.https_proof, next_singbox_binary=args.next_singbox,
+            spare_reconcile=args.spare_reconcile)
 
 
 if __name__ == "__main__":
