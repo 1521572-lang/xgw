@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Повтор ротации после ошибки подготовки sing-box
+# Следующие шаги · P1 · Секции Xray, блокирующие смену поколения sing-box
 
-**P1 · Повтор ротации после ошибки подготовки sing-box.** Flash проверяет 60-секундную паузу в `DEGRADED` после ошибки подготовки, аварийную замену в `ALL_DEAD` и уточняет категорию ошибки по журналу. [Кандидат `70dc62fb`](https://github.com/1521572-lang/xgw/commit/70dc62fbe9c6b9268b9a2faa12275a455dbd0f6d) · [ТЗ Flash `499114e3`](https://github.com/1521572-lang/xgw/blob/499114e3dba6dc1cf12953593e21bb75434c8a0d/docs/handoff/P1-ROTATION-PREPARE-RETRY-THINKCENTRE-2026-12-14.md).
+**P1 · Секции Xray, блокирующие смену поколения sing-box.** Flash сверяет названия секций в отказе подготовки и сравнивает применённый Xray со статической частью конфига из текущих настроек. [Кандидат `b368cd64`](https://github.com/1521572-lang/xgw/commit/b368cd647a12cbe7338d7027d688104ce2a16d9a) · [ТЗ Flash `e4ecca77`](https://github.com/1521572-lang/xgw/blob/e4ecca77b7888b633163093112cc3b364ecac769/docs/handoff/P1-XRAY-RESTART-SECTIONS-THINKCENTRE-2026-12-14.md).
+
+На `70dc62fb` по ТЗ `499114e3` приняты DAEMON 19/19, GENERATIONS 90/90, JOURNAL 4/4 и RUNTIME 21/21. TARGET входит в DAEMON. На родителе воспроизведён преждевременный повтор. В VM подтверждены пауза 60 с при `DEGRADED` и срочная заявка при `ALL_DEAD`. На рабочей версии все 531 ошибки подготовки в 5 000 строках отнесены к `xray_restart_required`. [Отчёт по повтору ротации](https://github.com/1521572-lang/xgw/blob/21dfcbd200e30082e567c3da02adeb64b10fdc96/docs/reports/2026-12-14T1039Z_p1-rotation-prepare-retry.md).
 
 На `95ebcab9` по ТЗ `2b1b2f03` прошли JOURNAL 3/3 и RUNTIME 21/21. В 5 000 строках текущего запуска за 2 213,9 с насчитано 542 ошибки подготовки поколения sing-box и 542 ошибки сборки ротации. Завершений сборки и применения в выборке нет. Конкретная причина отказа подготовки ещё выясняется. [Отчёт по журналу ротации](https://github.com/1521572-lang/xgw/blob/e8a193bc1a94a58afb02c1614ede2325b3e8b80c/docs/reports/2026-12-14T1004Z_p1-gui-rotation-journal.md).
 
