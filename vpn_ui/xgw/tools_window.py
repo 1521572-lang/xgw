@@ -119,6 +119,7 @@ class ToolsWindow(QtWidgets.QFrame):
         self.close_button.setObjectName("ToolsClose")
         self.close_button.setFixedSize(32, 32)
         self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.close_button.setToolTip("Закрыть раздел (Esc)")
         self.close_button.setAccessibleName("Закрыть раздел")
         self.close_button.clicked.connect(self.close_section)
@@ -187,6 +188,7 @@ class ToolsWindow(QtWidgets.QFrame):
         self.show()
         self.raise_()
         self.refresh()
+        self.nav_buttons[key].setFocus(Qt.FocusReason.OtherFocusReason)
 
     def close_section(self):
         self.hide()
@@ -267,6 +269,9 @@ QToolButton#ToolsClose {{
 }}
 QToolButton#ToolsClose:hover {{
     background: {proton.fill_hover.qss};
+}}
+QToolButton#ToolsClose:focus {{
+    border: 2px solid {proton.border_focus.qss};
 }}
 QStatusBar#ToolsStatusBar {{
     background: {colors['panel']};

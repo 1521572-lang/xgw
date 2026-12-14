@@ -462,6 +462,55 @@ def test_section_help_is_in_tooltips_only(dashboard, width, theme):
     assert not window.tools.findChildren(QtWidgets.QLabel, "ToolsSubtitle")
 
 
+@pytest.mark.parametrize("width", [720, 1002])
+def test_tools_keep_tab_navigation_and_restore_the_opener(dashboard, width):
+    window, _data = dashboard
+    window.resize(width, 650)
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    opener = window.widgets._by_key["diagnostics"]
+    opener.setFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(opener, Qt.Key.Key_Space)
+
+    tools = window.tools
+    selected = tools.nav_buttons["diagnostics"]
+    assert tools.isVisible()
+    assert window.focusWidget() is selected
+    for key, modifiers in (
+        (Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier),
+        (Qt.Key.Key_Backtab, Qt.KeyboardModifier.ShiftModifier),
+    ):
+        seen = set()
+        for _ in range(40):
+            QTest.keyClick(window.focusWidget(), key, modifiers)
+            focused = window.focusWidget()
+            assert focused is not None and tools.isAncestorOf(focused)
+            if focused is selected:
+                break
+            seen.add(focused)
+        else:
+            pytest.fail("Tab did not cycle back to the selected section")
+        assert {tools.back_button, tools.close_button} <= seen
+
+    QTest.keyClick(selected, Qt.Key.Key_Escape)
+    assert not tools.isVisible()
+    assert window.focusWidget() is opener
+
+
+def test_tools_return_focus_to_settings_after_opening_from_drawer(dashboard):
+    window, _data = dashboard
+    window.activateWindow()
+    window.open_settings(animate=False)
+    button = window.drawer._links[0]
+    button.setFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(button, Qt.Key.Key_Space)
+    assert window.focusWidget() is window.tools.nav_buttons["subscriptions"]
+
+    window.tools.close_button.click()
+    assert not window.tools.isVisible()
+    assert window.focusWidget() is window.widgets.settings_button
+
+
 def test_setting_control_and_title_share_help(dashboard):
     from vpn_ui.views.settings_drawer_view import SettingsCard
 

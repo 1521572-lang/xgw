@@ -1,10 +1,12 @@
 """Оформление Proton с каталогом, встроенными разделами и семантикой XGW."""
+from contextlib import suppress
+
 from xgw.gui import client as api
 from xgw.gui import model
 from xgw.gui import theme as gui_theme
 
 from .. import theme
-from ..qt import QtCore, QtGui, QtWidgets, Signal
+from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme.tokens import Metrics, Palette
 from ..views.main_window import MainWindow
 from .panels import Card, Details, Settings, WidgetBar
@@ -36,6 +38,7 @@ class XgwWindow(MainWindow):
             QtGui.QGuiApplication.instance().paletteChanged.connect(self._system_theme_changed)
         colors = theme.palette()
         self.tools = ToolsWindow(bridge, self, arrow_image=self.combo_arrow(colors))
+        self._tools_previous_focus = None
         self.tools.close_requested.connect(self._close_tools)
         bridge.section_requested.connect(self.open_section)
         login.finished.connect(self.on_login)
@@ -240,6 +243,12 @@ class XgwWindow(MainWindow):
         self.sidebar.hide_details()
         super().open_settings(animate)
 
+    def close_settings(self) -> None:
+        open_drawer = self.backdrop.isVisible()
+        super().close_settings()
+        if open_drawer and self.tools.isVisible():
+            self.tools.nav_buttons[self.tools.key].setFocus(Qt.FocusReason.OtherFocusReason)
+
     def _tools_rect(self):
         return QtCore.QRect(0, Metrics.TITLE_BAR, self.width(),
                             max(1, self.height() - Metrics.TITLE_BAR))
@@ -256,17 +265,47 @@ class XgwWindow(MainWindow):
     def _close_tools(self):
         self.tools.hide()
         self.widgets.set_active_section("")
+        previous, self._tools_previous_focus = self._tools_previous_focus, None
+        if previous is not None:
+            with suppress(RuntimeError):  # Qt мог удалить элемент, пока был открыт раздел.
+                if previous.isVisible() and previous.isEnabled():
+                    previous.setFocus(Qt.FocusReason.OtherFocusReason)
+                    return
+        self.widgets.settings_button.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def open_section(self, key):
+        from_drawer = self.backdrop.isVisible()
+        previous = self.focusWidget()
         self.close_settings()
         if key == "login" or self.bridge.link == api.LINK_AUTH:
             self.login.start()
             return
+        if key not in self.tools.nav_buttons:
+            return
+        if self.tools.isHidden():
+            self._tools_previous_focus = self.widgets.settings_button if from_drawer else previous
         self.sidebar.hide_details()
         self.tools.setGeometry(self._tools_rect())
         self.tools.open_section(key)
         self.tools.raise_()
         self.widgets.set_active_section(key)
+
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        if not hasattr(self, "tools") or not self.tools.isVisible() or self.backdrop.isVisible():
+            return super().focusNextPrevChild(forward)
+        origin = self.focusWidget() or self.tools.nav_buttons[self.tools.key]
+        step = (QtWidgets.QWidget.nextInFocusChain if forward
+                else QtWidgets.QWidget.previousInFocusChain)
+        reason = Qt.FocusReason.TabFocusReason if forward else Qt.FocusReason.BacktabFocusReason
+        widget = step(origin)
+        while widget is not origin:
+            target = widget.focusProxy() or widget
+            if (self.tools.isAncestorOf(target) and target is not origin and target.isVisible()
+                    and target.isEnabled() and widget.focusPolicy() & Qt.FocusPolicy.TabFocus):
+                widget.setFocus(reason)
+                return True
+            widget = step(widget)
+        return True
 
     def on_login(self, session, text):
         if session is None:
