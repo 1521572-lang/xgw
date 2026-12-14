@@ -62,6 +62,7 @@ class ApplySource(StrEnum):
     YOUTUBE_ROUTE = "youtube_route"
     SINGBOX_GENERATION = "singbox_generation"
     API_RECOVERY = "api_recovery"
+    RECONCILE_WINDOW = "reconcile_window"
     WATCHDOG = "watchdog"
 
 

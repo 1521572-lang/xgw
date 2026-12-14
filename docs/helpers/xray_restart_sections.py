@@ -9,11 +9,13 @@ import os
 import shutil
 import stat
 import sys
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 
 from xgw import config, engine, managed
 from xgw.apply import singbox_process
+from xgw.apply.applier import Applier, ApplyOutcome, ApplySource
 from xgw.apply.singbox_generation import rotation_projection
 from xgw.freepool import traffic
 from xgw.generator import builder
@@ -306,8 +308,7 @@ def _read_rehearsal(pair: Path) -> dict[str, bytes]:
     return files
 
 
-def verify_rehearsal(paths: Paths, pair: Path) -> dict:
-    """Verify a prepared pair against current inputs without applying either file."""
+def _verified_rehearsal(paths: Paths, pair: Path) -> tuple[dict[str, bytes], dict]:
     markers = (paths.api_dirty_file, paths.pending_config_file, singbox_process.state_path(paths))
     stamps = tuple(_stamp(path) for path in markers)
     if stamps[0] is not None:
@@ -329,7 +330,46 @@ def verify_rehearsal(paths: Paths, pair: Path) -> dict:
         raise ProjectionError("BASELINE_CHANGED")
     if current["candidate.json"] != files["candidate.json"]:
         raise ProjectionError("CANDIDATE_CHANGED")
+    return files, plan
+
+
+def verify_rehearsal(paths: Paths, pair: Path) -> dict:
+    """Verify a prepared pair against current inputs without applying either file."""
+    _, plan = _verified_rehearsal(paths, pair)
     return {"state": "verified", "reconcile": plan}
+
+
+def apply_rehearsal(
+    applier: Applier, pair: Path, *, path_ready: Callable[[], bool],
+) -> ApplyOutcome:
+    """Apply a verified pair under the XGW lock and restore it if traffic fails."""
+    source = ApplySource.RECONCILE_WINDOW
+
+    def traffic_confirmed() -> bool:
+        try:
+            return path_ready() is True
+        except Exception as exc:
+            applier.log.warning(
+                "проверка трафика в окне Xray завершилась ошибкой: %s", type(exc).__name__,
+            )
+            return False
+
+    with applier._lock():
+        files, _ = _verified_rehearsal(applier.paths, pair)
+        candidate = json.loads(files["candidate.json"])
+        if applier.validator(candidate)[0] is not True:
+            return ApplyOutcome("rejected", detail="CANDIDATE_KERNEL_REJECTED")
+        if not traffic_confirmed():
+            return ApplyOutcome("rejected", detail="BASELINE_TRAFFIC_UNCONFIRMED")
+        confirmed, _ = _verified_rehearsal(applier.paths, pair)
+        if confirmed != files:
+            raise ProjectionError("INPUTS_CHANGED")
+        outcome = applier._apply_locked(candidate, restart_now=True, source=source)
+        if outcome.mode in ("api", "restart") and not traffic_confirmed():
+            outcome = applier._rollback(reason="CANDIDATE_TRAFFIC_UNCONFIRMED", source=source)
+        if outcome.mode == "rollback" and not traffic_confirmed():
+            return ApplyOutcome("failed", detail="ROLLBACK_TRAFFIC_UNCONFIRMED")
+        return outcome
 
 
 def main() -> int:

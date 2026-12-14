@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 import pytest
 from ports import free_port
 
+from docs.helpers import xray_restart_sections
 from docs.helpers.freepool_lifecycle import (
     EchoServer,
     connect_proxy,
@@ -26,7 +27,6 @@ from docs.helpers.freepool_lifecycle import (
     routing_config,
     serving,
 )
-from docs.helpers.xray_restart_sections import staged_config
 from xgw.apply.applier import Applier
 from xgw.config import Config
 from xgw.generator import builder
@@ -438,7 +438,10 @@ def test_adrules_replaces_routing(runtime):
     assert runtime.balancer_info("auto").strip()
 
 
-def test_xray_metrics_migration_restart_and_rollback():
+@pytest.mark.parametrize("scenario", [
+    "success", "candidate_lost", "rollback_lost", "baseline_lost", "input_changed",
+])
+def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
     binary = Path(XRAY_BIN).resolve()
     api_port, proxy_port, metrics_port = ports(3)
     cfg = Config()
@@ -455,9 +458,15 @@ def test_xray_metrics_migration_restart_and_rollback():
         projected = builder.build(
             cfg, builder.Selection(), hosts={}, ipv6=False, metrics_socket=paths.xray_metrics_socket,
         ).config
-        desired = staged_config(baseline, projected, paths.xray_metrics_socket)
+        desired = xray_restart_sections.staged_config(
+            baseline, projected, paths.xray_metrics_socket,
+        )
         original = json.dumps(baseline, indent=2).replace("\n", "\r\n").encode("utf-8")
         paths.xray_config_file.write_bytes(original)
+        paths.config_file.write_text("", encoding="utf-8")
+        monkeypatch.setattr(xray_restart_sections, "_project", lambda _paths, _cfg: desired)
+        pair = paths.root / "pair"
+        xray_restart_sections.export_rehearsal(paths, pair)
 
         service = ProcessXrayService(binary, paths.xray_config_file)
         stack.callback(service.stop)
@@ -473,16 +482,52 @@ def test_xray_metrics_migration_restart_and_rollback():
             with connect_proxy(proxy_port, origin) as flow:
                 assert exchange(flow) == b"Ax"
 
+        endpoints = []
+        reformatted = original.replace(b"\r\n", b"\n")
+
+        def verify_traffic():
+            current = json.loads(paths.xray_config_file.read_bytes())
+            endpoint = metrics.applied_endpoint(current, paths.xray_metrics_socket)
+            assert_runtime(endpoint)
+            endpoints.append(endpoint)
+            if scenario == "input_changed":
+                paths.xray_config_file.write_bytes(reformatted)
+            if scenario == "rollback_lost":
+                return len(endpoints) == 1
+            return scenario != "baseline_lost" and not (
+                scenario == "candidate_lost" and endpoint == paths.xray_metrics_socket
+            )
+
         service.start()
-        assert_runtime(metrics_port)
+        original_process = service._proc
+        if scenario == "input_changed":
+            with pytest.raises(xray_restart_sections.ProjectionError, match="BASELINE_CHANGED"):
+                xray_restart_sections.apply_rehearsal(applier, pair, path_ready=verify_traffic)
+            assert paths.xray_config_file.read_bytes() == reformatted
+            assert endpoints == [metrics_port] and service._proc is original_process
+            assert not paths.last_good_file.exists()
+            return
 
-        applied = applier.apply(desired, force_now=True)
-        assert applied.mode == "restart", applied
+        outcome = xray_restart_sections.apply_rehearsal(applier, pair, path_ready=verify_traffic)
+        if scenario == "baseline_lost":
+            assert outcome.mode == "rejected" and outcome.detail == "BASELINE_TRAFFIC_UNCONFIRMED"
+            assert endpoints == [metrics_port] and service._proc is original_process
+            assert paths.xray_config_file.read_bytes() == original
+            assert not paths.last_good_file.exists()
+            return
+
+        assert service._proc is not original_process
         assert paths.last_good_file.read_bytes() == original
-        assert_runtime(paths.xray_metrics_socket)
-
-        rolled_back = applier.rollback("runtime rehearsal")
-        assert rolled_back.mode == "rollback", rolled_back
+        if scenario == "candidate_lost":
+            assert outcome.mode == "rollback" and outcome.detail == "CANDIDATE_TRAFFIC_UNCONFIRMED"
+            assert endpoints == [metrics_port, paths.xray_metrics_socket, metrics_port]
+        elif scenario == "rollback_lost":
+            assert outcome.mode == "failed" and outcome.detail == "ROLLBACK_TRAFFIC_UNCONFIRMED"
+            assert endpoints == [metrics_port, paths.xray_metrics_socket, metrics_port]
+        else:
+            assert outcome.mode == "restart", outcome
+            assert endpoints == [metrics_port, paths.xray_metrics_socket]
+            assert applier.rollback("runtime rehearsal").mode == "rollback"
         assert paths.xray_config_file.read_bytes() == original
         assert_runtime(metrics_port)
 
