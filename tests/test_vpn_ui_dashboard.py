@@ -31,7 +31,7 @@ def gateway_state():
 
 
 @pytest.fixture()
-def dashboard(qapp, gateway_state, tmp_path, monkeypatch):
+def dashboard(qapp, gateway_state, tmp_path, monkeypatch, close_qt):
     api = GuardedApiClient(None)
     monkeypatch.setattr(api, "fetch", lambda *_args: False)
     posts = []
@@ -52,16 +52,11 @@ def dashboard(qapp, gateway_state, tmp_path, monkeypatch):
         yield window, data
         assert posts == []
     finally:
-        window.close()
-        window.deleteLater()
-        bridge.deleteLater()
-        api.deleteLater()
-        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
-        qapp.processEvents()
+        close_qt(window, window.login, bridge, api)
 
 
 @pytest.fixture()
-def action_bridge(qapp, gateway_state):
+def action_bridge(qapp, gateway_state, close_qt):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     bridge.timer.stop()
@@ -70,10 +65,7 @@ def action_bridge(qapp, gateway_state):
     try:
         yield bridge, gateway_state
     finally:
-        bridge.close()
-        bridge.deleteLater()
-        api.deleteLater()
-        QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
+        close_qt(bridge, api)
 
 
 @pytest.mark.parametrize("theme", ["dark", "light"])

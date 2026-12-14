@@ -46,7 +46,26 @@ assert second.palette.name == "light"
                    env={**os.environ, "PYTHONPATH": str(root), "XGW_UI_QT": "PyQt6"})
 
 
-def test_standalone_status_tracks_the_confirmed_route(tmp_path, qapp):
+def test_qt_cleanup_removes_closed_windows_and_owned_objects(qapp, close_qt):
+    from PyQt6 import QtCore, sip
+
+    window = QtWidgets.QWidget()
+    child = QtWidgets.QWidget(window)
+    owned = QtCore.QObject()
+    unrelated = QtWidgets.QWidget()
+    try:
+        window.close()
+        assert not sip.isdeleted(window)
+        unrelated.deleteLater()
+        close_qt(window, owned)
+        assert all(sip.isdeleted(obj) for obj in (window, child, owned))
+        assert not sip.isdeleted(unrelated)
+    finally:
+        close_qt(window, owned)
+        close_qt(unrelated)
+
+
+def test_standalone_status_tracks_the_confirmed_route(tmp_path, qapp, close_qt):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -73,10 +92,10 @@ def test_standalone_status_tracks_the_confirmed_route(tmp_path, qapp):
         assert window.details.status.text() == window.card.title.accessibleName()
         assert not window.card.connect_button.isEnabled() and not window.map.focus_code
     finally:
-        window.close()
+        close_qt(window, window.login, bridge, api)
 
 
-def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, qapp):
+def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, qapp, close_qt):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -98,10 +117,12 @@ def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, qa
         bridge.on_state({**data, "pin": saved})
         assert window.map.focus_code == "FR"
     finally:
-        window.close()
+        close_qt(window, window.login, bridge, api)
 
 
-def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, qapp, monkeypatch):
+def test_embedded_sections_open_inside_main_window_and_sync_theme(
+    tmp_path, qapp, monkeypatch, close_qt,
+):
     stylesheets = []
     set_stylesheet = qapp.setStyleSheet
 
@@ -161,10 +182,10 @@ def test_embedded_sections_open_inside_main_window_and_sync_theme(tmp_path, qapp
         QTest.keyClick(window.tools, Qt.Key.Key_Escape)
         assert not window.tools.isVisible()
     finally:
-        window.close()
+        close_qt(window, window.login, bridge, api)
 
 
-def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path, qapp):
+def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path, qapp, close_qt):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -193,10 +214,10 @@ def test_sidebar_action_labels_fit_at_default_and_minimum_width(tmp_path, qapp):
                     path = Path(screenshots) / f"sidebar-{theme_name}-{width}.png"
                     assert sidebar.grab().save(str(path))
     finally:
-        window.close()
+        close_qt(window, window.login, bridge, api)
 
 
-def test_sidebar_source_note_reserves_wrapped_height(tmp_path, qapp):
+def test_sidebar_source_note_reserves_wrapped_height(tmp_path, qapp, close_qt):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -239,10 +260,10 @@ def test_sidebar_source_note_reserves_wrapped_height(tmp_path, qapp):
             qapp.processEvents()
             assert note.text() == label_text and note.height() == heights[280]
     finally:
-        window.close()
+        close_qt(window, window.login, bridge, api)
 
 
-def test_connection_card_variants_and_protocol_pill(tmp_path, qapp):
+def test_connection_card_variants_and_protocol_pill(tmp_path, qapp, close_qt):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)
     window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
@@ -266,4 +287,4 @@ def test_connection_card_variants_and_protocol_pill(tmp_path, qapp):
         assert window.card.connect_button.property("variant") == "cancel"
     finally:
         bridge.waiting.clear()
-        window.close()
+        close_qt(window, window.login, bridge, api)

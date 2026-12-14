@@ -47,7 +47,7 @@ class Bridge(QtCore.QObject):
         pass
 
 
-def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(qapp):
+def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(qapp, close_qt):
     bridge = Bridge()
     parent = QtWidgets.QWidget()
     parent.resize(1024, 720)
@@ -87,11 +87,11 @@ def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(qapp):
         if os.environ.get("XGW_SIDEBAR_SCREENSHOT"):
             parent.grab().save(os.environ["XGW_SIDEBAR_SCREENSHOT"])
     finally:
-        parent.close()
+        close_qt(parent, bridge)
 
 
 @pytest.mark.parametrize("width", [280, 340])
-def test_header_clicks_sort_without_selecting_server(qapp, width):
+def test_header_clicks_sort_without_selecting_server(qapp, close_qt, width):
     bridge = Bridge()
     bridge.entries = [replace(bridge.entries[0], name="b", speed=9, rating=0.9, chosen=True),
                       replace(bridge.entries[1], name="a", speed=100, rating=0.1),
@@ -174,10 +174,10 @@ def test_header_clicks_sort_without_selecting_server(qapp, width):
         assert not sidebar.choose.isEnabled()
         assert bridge.sent == []
     finally:
-        parent.close()
+        close_qt(parent, bridge)
 
 
-def test_map_pulses_only_for_visible_known_active_country(qapp):
+def test_map_pulses_only_for_visible_known_active_country(qapp, close_qt):
     from vpn_ui.core.state import ConnectionState
     from vpn_ui.views.map_canvas_view import MapCanvasView
 
@@ -205,10 +205,10 @@ def test_map_pulses_only_for_visible_known_active_country(qapp):
         canvas.set_state(ConnectionState.DISCONNECTED)
         assert not canvas._pulse.isActive()
     finally:
-        canvas.close()
+        close_qt(canvas)
 
 
-def test_empty_search_points_to_other_sources(qapp):
+def test_empty_search_points_to_other_sources(qapp, close_qt):
     bridge = Bridge()
     bridge.sources.append(Source("sub:B", "Другая подписка", ""))
     bridge.entries.append(replace(bridge.entries[0], id="other", source="sub:B", name="Цель"))
@@ -222,7 +222,7 @@ def test_empty_search_points_to_other_sources(qapp):
         assert not sidebar.search.edit.text()
         assert sidebar.servers.topLevelItemCount() == 1
     finally:
-        parent.close()
+        close_qt(parent, bridge)
 
 
 @pytest.mark.parametrize(("button", "pool", "changed", "expected"), [
@@ -232,8 +232,9 @@ def test_empty_search_points_to_other_sources(qapp):
     ("На 10 минут", False, True, []),
     ("Выбрать", True, False, ["0"]),
 ])
-def test_server_confirm_uses_explicit_duration_and_rechecks_row(qapp, button, pool, changed,
-                                                               expected):
+def test_server_confirm_uses_explicit_duration_and_rechecks_row(
+    qapp, close_qt, button, pool, changed, expected,
+):
     bridge = Bridge()
     if pool:
         bridge.entries[0] = replace(bridge.entries[0], pool=True, source=POOL)
@@ -258,11 +259,13 @@ def test_server_confirm_uses_explicit_duration_and_rechecks_row(qapp, button, po
         assert bridge.sent == expected
         assert bool(bridge.message) is changed
     finally:
-        parent.close()
+        close_qt(parent, bridge)
 
 
 @pytest.mark.parametrize("pin_changed", [False, True])
-def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(qapp, pin_changed):
+def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(
+    qapp, close_qt, pin_changed,
+):
     bridge = Bridge()
     bridge.state = {"pin": {"tag": "1", "until": None}}
     parent = QtWidgets.QWidget()
@@ -287,11 +290,11 @@ def test_server_confirm_explains_manual_pin_replacement_and_rechecks_pin(qapp, p
         else:
             assert bridge.sent == [("pin", {"tag": "0", "ttl": "10m"})]
     finally:
-        parent.close()
+        close_qt(parent, bridge)
 
 
 @pytest.mark.parametrize("change", ["mode", "region", "devices", "whole_house", "pin", "summary"])
-def test_pool_server_confirm_rechecks_scope_and_manual_pin(qapp, change):
+def test_pool_server_confirm_rechecks_scope_and_manual_pin(qapp, close_qt, change):
     bridge = Bridge()
     bridge.entries[0] = replace(bridge.entries[0], pool=True, source=POOL)
     pool = {"mode": "observe", "pin": "manual-old", "summary": {
@@ -332,4 +335,4 @@ def test_pool_server_confirm_rechecks_scope_and_manual_pin(qapp, change):
         assert "для назначенных устройств" in shown[0]
         assert "Текущий ручной выбор будет заменён." in shown[0]
     finally:
-        parent.close()
+        close_qt(parent, bridge)
