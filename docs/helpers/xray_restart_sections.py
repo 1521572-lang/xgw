@@ -12,6 +12,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from xgw import config, engine, managed
+from xgw.apply.singbox_generation import rotation_projection
 from xgw.freepool import traffic
 from xgw.generator import builder
 from xgw.generator.diff import diff_configs
@@ -171,7 +172,7 @@ def reconcile(applied: dict, projected: dict, metrics_path: Path,
     return result
 
 
-def _projection_inputs(paths: Paths) -> tuple[bytes, dict, dict]:
+def _projection_inputs(paths: Paths) -> tuple[bytes, dict, dict, config.Config]:
     inputs = (paths.config_file, managed.path_for(paths.config_file), paths.xray_config_file,
               target._fallback_file(paths))
     before = tuple(_stamp(path) for path in inputs)
@@ -186,12 +187,12 @@ def _projection_inputs(paths: Paths) -> tuple[bytes, dict, dict]:
     projected = _project(paths, cfg)
     if before != tuple(_stamp(path) for path in inputs):
         raise ProjectionError("INPUTS_CHANGED")
-    return original, applied, projected
+    return original, applied, projected, cfg
 
 
 def compare(paths: Paths, *, include_reconcile: bool = False,
             include_capture_sniffing: bool = False) -> dict:
-    _, applied, projected = _projection_inputs(paths)
+    _, applied, projected, _cfg = _projection_inputs(paths)
     result = {
         "restart_reasons": diff_configs(_fixed(applied), _fixed(projected)).restart_reasons,
         "observatory_fields": _probe_fields(applied, projected),
@@ -204,13 +205,32 @@ def compare(paths: Paths, *, include_reconcile: bool = False,
     return result
 
 
+def rotation_preflight(paths: Paths) -> dict:
+    """Read both configurations and compare plans without preparing a generation."""
+    singbox_path = paths.singbox_config_file
+    stamp = _stamp(singbox_path)
+    singbox = engine.read_json(singbox_path)
+    _, applied, projected, cfg = _projection_inputs(paths)
+    if stamp != _stamp(singbox_path):
+        raise ProjectionError("INPUTS_CHANGED")
+    if not singbox:
+        raise ProjectionError("SINGBOX_CONFIG_UNREADABLE")
+    staged, reconcile_plan = _reconciliation(applied, projected, paths.xray_metrics_socket,
+                                            include_capture_sniffing=True)
+    if reconcile_plan["state"] == "blocked":
+        rotation = {"reason": "reconciliation_blocked"}
+    else:
+        rotation = rotation_projection(cfg, singbox, applied, staged)
+    return {"reconcile": reconcile_plan, "rotation": rotation}
+
+
 def export_rehearsal(paths: Paths, output: Path) -> dict:
     """Write the candidate and the byte-exact rollback copy in a new private directory."""
     parent = output.parent.resolve(strict=True)
     owner = parent.stat()
     if owner.st_uid != os.geteuid() or owner.st_mode & 0o077:
         raise ProjectionError("OUTPUT_PARENT_NOT_PRIVATE")
-    original, applied, projected = _projection_inputs(paths)
+    original, applied, projected, _cfg = _projection_inputs(paths)
     staged, plan = _reconciliation(applied, projected, paths.xray_metrics_socket,
                                    include_capture_sniffing=True)
     if plan["state"] != "staged":
@@ -243,12 +263,17 @@ def main() -> int:
     parser.add_argument("--reconcile", action="store_true", help="Report a staged static plan")
     parser.add_argument("--capture-sniffing", action="store_true",
                         help="Include sniffing-only reconciliation for identical capture listeners")
-    parser.add_argument("--export-rehearsal", type=Path,
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--export-rehearsal", type=Path,
                         help="Write both Xray configs to a new directory under a private parent")
+    action.add_argument("--rotation-preflight", action="store_true",
+                        help="Compare plans against the same applied sing-box configuration")
     args = parser.parse_args()
     try:
         paths = Paths(root=args.root.resolve())
-        if args.export_rehearsal is None:
+        if args.rotation_preflight:
+            result = rotation_preflight(paths)
+        elif args.export_rehearsal is None:
             result = compare(paths, include_reconcile=args.reconcile,
                              include_capture_sniffing=args.capture_sniffing)
         else:

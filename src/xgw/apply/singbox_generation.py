@@ -168,12 +168,12 @@ def available(core):
         return not (state["pending"] or state["draining"] or core.paths.api_dirty_file.exists())
 
 
-def remap(core, config, xray, old):
+def remap(cfg, config, xray, old):
     candidate, routed = copy.deepcopy(config), copy.deepcopy(xray)
-    used = set(service_ports(core.cfg).values()) | processes.ports(old)
-    used.add(sb.clash_port(old, core.cfg.core.api_port))
+    used = set(service_ports(cfg).values()) | processes.ports(old)
+    used.add(sb.clash_port(old, cfg.core.api_port))
     replacement = {}
-    next_port = core.cfg.core.port_base
+    next_port = cfg.core.port_base
     for inbound in candidate["inbounds"]:
         while next_port in used and next_port <= 65535:
             next_port += 1
@@ -182,7 +182,7 @@ def remap(core, config, xray, old):
         replacement[inbound["listen_port"]] = next_port
         inbound.update(type="mixed", listen_port=next_port)
         used.add(next_port)
-    api_port = core.cfg.core.api_port
+    api_port = cfg.core.api_port
     while api_port in used and api_port <= 65535:
         api_port += 1
     if api_port > 65535:
@@ -222,6 +222,35 @@ def _has_wireguard(config):
     )
 
 
+def rotation_projection(cfg, singbox, applied, reconciled):
+    """Compare the generation plan against both Xray configs using the same bridges."""
+    configured = processes.ports(singbox)
+    bridges = processes.xray_ports(applied)
+    result = {"bridge_ports": len(bridges), "configured_bridge_ports": len(configured)}
+    if _has_wireguard(singbox):
+        return result | {"reason": "wireguard"}
+    if not _carries_traffic(applied):
+        return result | {"reason": "no_active_bridge"}
+    if not bridges.issubset(configured):
+        return result | {"reason": "bridge_config_mismatch"}
+    if processes.xray_ports(reconciled) != bridges:
+        return result | {"reason": "bridge_ports_changed"}
+
+    _, routed = remap(cfg, singbox, reconciled, singbox)
+    before = diff_configs(applied, routed)
+    after = diff_configs(reconciled, routed)
+    candidate_ports = processes.xray_ports(routed)
+    replacements = None if after.plan is None else len(after.plan.replace_outbounds)
+    return result | {
+        "reason": "xray_restart_required" if after.restart_reasons else None,
+        "baseline_restart_reasons": before.restart_reasons,
+        "reconciled_restart_reasons": after.restart_reasons,
+        "candidate_bridge_ports": len(candidate_ports),
+        "candidate_ports_disjoint": candidate_ports.isdisjoint(configured),
+        "api_outbound_replacements": replacements,
+    }
+
+
 def preview(core, *, admission=None) -> dict:
     """Inspect the current rotation plan without preparing or reaping a generation."""
     paths = core.paths
@@ -255,7 +284,7 @@ def preview(core, *, admission=None) -> dict:
             return result | {"reason": "no_active_bridge"} | counts
         if not ports.issubset(configured):
             return result | {"reason": "bridge_config_mismatch"}
-        _, routed = remap(core, old, xray, old)
+        _, routed = remap(core.cfg, old, xray, old)
         if diff_configs(xray, routed).restart_reasons:
             return result | {"reason": "xray_restart_required"}
         if (active in processes.SLOTS
@@ -361,7 +390,7 @@ def prepare(core, config, xray, rank=None, usable=None, *, require_active_bridge
                 "параллельная смена WireGuard не поддерживается; прежний туннель сохранён")
         if previous_xray is None:
             previous_xray = json.loads(core.paths.xray_config_file.read_text(encoding="utf-8"))
-        candidate, routed = remap(core, config, xray, old)
+        candidate, routed = remap(core.cfg, config, xray, old)
         diff = diff_configs(previous_xray, routed)
         if diff.restart_reasons:
             sections = ", ".join(diff.restart_reasons)

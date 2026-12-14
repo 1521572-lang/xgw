@@ -11,7 +11,7 @@ import pytest
 
 from docs.helpers import xray_restart_sections as check
 from xgw.config import load
-from xgw.generator import validate
+from xgw.generator import singbox, validate
 from xgw.paths import Paths
 
 
@@ -194,6 +194,92 @@ def test_capture_details_never_expose_custom_inbound_tags(tmp_path, monkeypatch)
                            include_capture_sniffing=True)
     assert plan["capture"]["unmanaged_or_duplicate"] and plan["capture"]["state"] == "blocked"
     assert "private-unmanaged" not in json.dumps(plan)
+
+
+@pytest.fixture
+def rotation_configs(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    projected = check._project(paths, load(paths.config_file)[0])
+    applied = _legacy_sniffing(projected)
+    bridge = singbox.bridge_outbound(22001, "d", "private-password")
+    applied["outbounds"].append(bridge | {"tag": "proxy-private-node"})
+    active = {
+        "inbounds": [{"tag": "sb-in-aabb1122-d", "listen_port": 22001}],
+        "experimental": {
+            "clash_api": {"external_controller": "127.0.0.1:10087", "secret": "private-key"},
+        },
+    }
+    return paths, applied, active
+
+
+def _write_rotation_configs(paths, applied, active):
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    paths.singbox_config_dir.mkdir(exist_ok=True)
+    paths.singbox_config_file.write_text(json.dumps(active), encoding="utf-8")
+
+
+def test_rotation_preflight_compares_plans_without_writes(rotation_configs, monkeypatch, capsys):
+    paths, applied, active = rotation_configs
+    _write_rotation_configs(paths, applied, active)
+    before = {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()}
+    monkeypatch.setattr(sys, "argv",
+                        ["xray_restart_sections", "--root", str(paths.root), "--rotation-preflight"])
+
+    assert check.main() == 0
+    output = capsys.readouterr()
+    result = json.loads(output.out)
+    assert result["reconcile"]["state"] == "staged"
+    assert result["rotation"] == {
+        "reason": None,
+        "bridge_ports": 1,
+        "configured_bridge_ports": 1,
+        "baseline_restart_reasons": ["секция metrics", "основные inbounds"],
+        "reconciled_restart_reasons": [],
+        "candidate_bridge_ports": 1,
+        "candidate_ports_disjoint": True,
+        "api_outbound_replacements": 1,
+    }
+    assert "private" not in output.out and "22001" not in output.out and not output.err
+    assert {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()} == before
+
+
+@pytest.mark.parametrize("reason", [
+    "reconciliation_blocked", "wireguard", "no_active_bridge", "bridge_config_mismatch",
+    "xray_restart_required",
+])
+def test_rotation_preflight_reports_blockers(rotation_configs, reason):
+    paths, applied, active = rotation_configs
+    if reason == "reconciliation_blocked":
+        applied["policy"]["levels"]["0"]["connIdle"] += 1
+    elif reason == "wireguard":
+        active["endpoints"] = [{"type": "wireguard"}]
+    elif reason == "no_active_bridge":
+        applied["outbounds"][-1]["tag"] = "spare-private-node"
+    elif reason == "bridge_config_mismatch":
+        active["inbounds"][0]["listen_port"] += 1
+    else:
+        applied["outbounds"][-1]["tag"] = "private-unmanaged-bridge"
+    _write_rotation_configs(paths, applied, active)
+
+    result = check.rotation_preflight(paths)
+    assert result["rotation"]["reason"] == reason
+    if reason == "xray_restart_required":
+        assert result["rotation"]["reconciled_restart_reasons"] == ["основные outbounds"]
+        assert result["rotation"]["api_outbound_replacements"] is None
+
+
+def test_rotation_preflight_rejects_changed_singbox_snapshot(rotation_configs, monkeypatch):
+    paths, applied, active = rotation_configs
+    _write_rotation_configs(paths, applied, active)
+    project = check._project
+
+    def replace_singbox(paths, cfg):
+        paths.singbox_config_file.write_text("{}", encoding="utf-8")
+        return project(paths, cfg)
+
+    monkeypatch.setattr(check, "_project", replace_singbox)
+    with pytest.raises(check.ProjectionError, match="INPUTS_CHANGED"):
+        check.rotation_preflight(paths)
 
 
 def test_xray_check_accepts_staged_capture_sniffing(monkeypatch):
