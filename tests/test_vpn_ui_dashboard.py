@@ -124,6 +124,44 @@ def test_map_opens_country_and_recents_only_record_confirmed_servers(dashboard):
     assert not bridge.recent and not pane.locations.rows and not bridge.active_id
 
 
+def test_degraded_gateway_keeps_confirmed_vpn_details(dashboard):
+    window, data = dashboard
+    bridge, card, details = window.bridge, window.card, window.details
+    healthy = {**data, "state": "HEALTHY"}
+    degraded = {**data, "state": "DEGRADED"}
+    bridge.on_state(healthy)
+    assert details.status.text() == "Защищено"
+    assert details.status.property("tone") == "ok"
+    metrics = (details.speed.value.text(), details.rtt.value.text(), details.core.value.text())
+    assert metrics[0] != "—" and metrics[2] == "xray"
+
+    bridge.on_state(degraded)
+    assert details.status.text() == "Часть серверов недоступна"
+    assert details.status.property("tone") == "warn"
+    assert "выходят через VPN" in details.description.text()
+    assert (details.speed.value.text(), details.rtt.value.text(),
+            details.core.value.text()) == metrics
+    assert card.title.accessibleName() == "Нидерланды"
+    assert card.pill.isVisible() and card.pill.text() == "VLESS"
+    assert card.connect_button.isEnabled() and card.connect_button.text() == "Отключить"
+
+    bridge.on_state({**degraded, "capture": {**data["capture"], "lifecycle": "connecting"}})
+    assert details.status.text() == "Подключение"
+    assert details.speed.value.text() == "—" and card.pill.isHidden()
+    bridge.on_state({**degraded, "now": data["updated"] + model.STALE_S + 1})
+    assert details.status.text() == "Данные устарели"
+
+    pool = {"mode": "on", "summary": {"traffic": {"server": "Free-1", "closed": False}}}
+    bridge.on_state({**degraded, "free_pool": pool})
+    assert details.status.text() == "Защищено"
+    assert "через бесплатные серверы" in details.description.text()
+
+    bridge.on_state(healthy)
+    assert details.status.text() == "Защищено"
+    assert details.status.property("tone") == "ok"
+    assert card.pill.isVisible() and card.pill.text() == "VLESS"
+
+
 def test_header_click_sorts_speed_and_keeps_selection(dashboard):
     window, data = dashboard
     pane = window.sidebar

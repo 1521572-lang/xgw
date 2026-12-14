@@ -286,24 +286,25 @@ class Details(QtWidgets.QFrame):
         selective = (view.tone == "ok" and zapret.get("mode") == "selective"
                      and zapret.get("state") == "active" and zapret.get("fresh") is True
                      and zapret.get("policy_matched") is True)
-        self.status.setText("VPN и zapret2" if selective else view.status)
-        self.status.setProperty("tone", "direct" if direct and view.tone == "ok" else view.tone)
+        tone = "warn" if view.warning else view.tone
+        self.status.setText(view.warning or ("VPN и zapret2" if selective else view.status))
+        self.status.setProperty("tone", "direct" if direct and tone == "ok" else tone)
         self.status.style().unpolish(self.status)
         self.status.style().polish(self.status)
         power = model.power(b.state or None, b.stale, acting=b.busy)
-        busy = view.tone == "busy"
+        busy = tone == "busy"
         self.icon.setVisible(not busy)
         self.ring.setVisible(busy)
-        icon, ink = ("LockFilled", "vpn_green") if view.tone == "ok" and not direct else (
+        icon, ink = ("LockFilled", "vpn_green") if tone == "ok" and not direct else (
             "LockOpenFilled2", "danger")
         if direct or selective:
             icon, ink = "Globe", "link"
-        if view.tone in ("warn", "bad"):
-            icon, ink = "ExclamationCircleFilled", "warning" if view.tone == "warn" else "danger"
+        if tone in ("warn", "bad"):
+            icon, ink = "ExclamationCircleFilled", "warning" if tone == "warn" else "danger"
         self.icon.set_icon(icon, ink)
         use_overview = b.stale or model.standalone_route(b.state, b.stale)
         description = view.source if use_overview else power.sub
-        if selective:
+        if selective and not view.warning:
             description = "Для выбранных доменов включён прямой маршрут"
         self.description.setText(f"• {description}" if description else "")
         self.speed.set_value(view.speed)

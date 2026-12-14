@@ -112,6 +112,7 @@ class Overview:
     core: str = "—"
     protocol: str = ""
     subscription: str = ""
+    warning: str = ""
 
 
 def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
@@ -149,9 +150,11 @@ def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
         flow = model.pool_flow(state) or {}
         return Overview(status, tone, str(flow.get("server") or "Бесплатный пул"),
                         "Бесплатный пул · автовыбор XGW")
+    warning = model.STATES["DEGRADED"][1] if state.get("state") == "DEGRADED" else ""
     main = model.main_server(state)
     if main is None:
-        return Overview(status, tone, "Автовыбор XGW", "Единый активный сервер не указан")
+        return Overview(status, tone, "Автовыбор XGW", "Единый активный сервер не указан",
+                        warning=warning)
     row = next((row for row in state.get("servers", []) if row.get("tag") == main.tag), {})
     source = str(row.get("source") or "")
     source = "Отдельная ссылка" if source == "manual" else source
@@ -160,4 +163,4 @@ def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
                     " · ".join(filter(None, (source, selection))),
                     model.mbps_text(main.speed_mbps), model.ms_text(main.rtt_ms),
                     main.core or "—", str(row.get("protocol") or ""),
-                    str(row.get("source") or ""))
+                    str(row.get("source") or ""), warning=warning)
