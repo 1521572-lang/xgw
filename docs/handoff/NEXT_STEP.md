@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Репетиция запуска и отката Xray в VM
+# Следующие шаги · P1 · Проверка плана ротации sing-box после согласования Xray
 
-**P1 · Репетиция запуска и отката Xray в VM.** Flash проверяет перезапуск Xray после перехода метрик с TCP на Unix-сокет, локальный трафик до и после перезапуска, затем побайтное восстановление конфига и метрики после отката. [Кандидат `6183d1b8`](https://github.com/1521572-lang/xgw/commit/6183d1b82324b596f6430e0dcfd1709b336b92f4) · [ТЗ Flash `18227ac1`](https://github.com/1521572-lang/xgw/blob/18227ac1da806b48affc707753c0adf76272f270/docs/handoff/P1-XRAY-RECONCILE-RUNTIME-THINKCENTRE-2026-12-14.md).
+**P1 · Проверка плана ротации sing-box после согласования Xray.** Flash сравнивает один план ротации с исходным и согласованным Xray на свежих конфигурациях ThinkCentre. Диагностика читает настройки обоих ядер и сравнивает планы в памяти. [Кандидат `6bc57ea1`](https://github.com/1521572-lang/xgw/commit/6bc57ea1fb175c44ba1bef2067187bef54f3fb2d) · [ТЗ Flash `93b9fae3`](https://github.com/1521572-lang/xgw/blob/93b9fae35fba83fe3cf8d8b42a25836509aab460/docs/handoff/P1-XRAY-RECONCILE-ROTATION-PREFLIGHT-THINKCENTRE-2026-12-14.md).
+
+На `6183d1b8` по ТЗ `18227ac1` прошли APPLIER 35/35, DIFF 12/12 и RUNTIME 1/1. В Noble VM подтверждены метрики TCP → Unix → TCP, локальный CONNECT во всех трёх состояниях и побайтный откат. На родительском коммите воспроизведена потеря CRLF. Рабочий запуск с реальной конфигурацией ждёт согласованного окна. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/540740280305b3c0603e3ce421b54fcf4a02290e/docs/reports/2026-12-14T1233Z_p1-xray-reconcile-runtime.md).
 
 На `8e0a525b` по ТЗ `7d60a8fc` прошли 115 проверок. Xray 26.11.9 принял рабочий конфиг и подготовленный файл в режиме `run -test`. Во временном каталоге подтверждён побайтный возврат. Следующий этап проверяет работу запущенного ядра в VM. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2f421736d714d73762492add275c3d92934a3fda/docs/reports/2026-12-14T1209Z_p1-xray-reconcile-bundle.md).
 
