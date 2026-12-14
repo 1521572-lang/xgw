@@ -10,6 +10,8 @@ from docs.helpers import install_code_readiness as readiness
 from docs.helpers import proton_code_backup as backup
 from docs.helpers.proton_code_rehearsal import LAUNCHER, PACKAGING, UNIT
 
+HISTORICAL_UNIT = "ca7bc7a9a5953c78b915b66702b4dbd0d111ca13"
+
 
 @pytest.fixture()
 def installed(tmp_path):
@@ -73,5 +75,49 @@ def test_capture_discards_archive_if_code_changes_during_verification(installed,
 
     monkeypatch.setattr(backup, "compare_backup", compare_then_change)
     with pytest.raises(backup.live.WindowError, match="INSTALLED_BASELINE_CHANGED_DURING_BACKUP"):
+        backup.capture(baseline, root, output)
+    assert not list(output.iterdir())
+
+
+def test_capture_separately_pins_an_installed_historical_unit(installed, monkeypatch):
+    baseline, root, output = installed
+    unit = root / UNIT
+    historical = b"[Service]\nType=simple\n"
+    unit.write_bytes(historical)
+    monkeypatch.setitem(backup.UNIT_REVISIONS, HISTORICAL_UNIT,
+                        hashlib.sha256(historical).hexdigest())
+
+    with pytest.raises(backup.live.WindowError, match="BASELINE_UNIT_MISMATCH"):
+        backup.capture(baseline, root, output)
+    assert not list(output.iterdir())
+
+    result = backup.capture(baseline, root, output, unit_revision=HISTORICAL_UNIT)
+    with tarfile.open(result / "current-payload.tar", "r:") as content:
+        assert content.extractfile(UNIT.as_posix()).read() == historical
+    assert unit.read_bytes() == historical
+
+    unit.write_bytes(historical + b"# changed\n")
+    with pytest.raises(backup.live.WindowError, match="BASELINE_UNIT_MISMATCH"):
+        backup.capture(baseline, root, output, unit_revision=HISTORICAL_UNIT)
+    assert list(output.iterdir()) == [result]
+
+
+def test_capture_rejects_archive_bytes_that_differ_from_the_original_snapshot(installed, monkeypatch):
+    baseline, root, output = installed
+    unit = root / UNIT
+    original = unit.read_bytes()
+    run = backup.live.run
+
+    def run_with_transient_unit(argv, *, timeout):
+        if "--create" not in argv:
+            return run(argv, timeout=timeout)
+        unit.write_bytes(original + b"# changed during capture\n")
+        try:
+            return run(argv, timeout=timeout)
+        finally:
+            unit.write_bytes(original)
+
+    monkeypatch.setattr(backup.live, "run", run_with_transient_unit)
+    with pytest.raises(backup.live.WindowError, match="CAPTURED_PAYLOAD_MISMATCH"):
         backup.capture(baseline, root, output)
     assert not list(output.iterdir())
