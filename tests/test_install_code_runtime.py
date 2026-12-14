@@ -85,6 +85,7 @@ def test_gui_snapshot_reports_partial_gateway_failure_without_server_identity(
     assert "private" not in output
     assert json.loads(output) == {
         "ready": False, "state": "DEGRADED", "snapshot_age_s": 5,
+        "snapshot_time_state": "fresh",
         "reasons": ["XGW_GATEWAY_NOT_HEALTHY"],
         "members": {"alive": 1, "dead": 1, "unmeasured": 1},
         "spares": {"total": 2, "last_scan_ok_or_slow": 1},
@@ -96,12 +97,39 @@ def test_gui_snapshot_reports_partial_gateway_failure_without_server_identity(
     assert json.loads(capsys.readouterr().out)["ready"] is True
 
 
-@pytest.mark.parametrize("updated", [819, 1001, True, None, float("nan")])
-def test_gui_snapshot_rejects_stale_future_or_unknown_age(tmp_path, updated):
+def test_gui_snapshot_cli_reads_clock_after_loading_status(tmp_path, monkeypatch, capsys):
+    from xgw.watch import status_snapshot
+
+    _gui_status(tmp_path)
+    clock = 1000
+    load = status_snapshot.load_json_object
+
+    def read_new_snapshot(path):
+        nonlocal clock
+        _gui_status(tmp_path, updated=1001)
+        clock = 1002
+        return load(path)
+
+    monkeypatch.setattr(status_snapshot, "load_json_object", read_new_snapshot)
+    monkeypatch.setattr(check, "time", SimpleNamespace(time=lambda: clock))
+    monkeypatch.setattr(sys, "argv", ["check", "gui-snapshot", "--root", str(tmp_path)])
+    result = check.main()
+    snapshot = json.loads(capsys.readouterr().out)
+    assert result == 0, snapshot
+    assert snapshot["snapshot_time_state"] == "fresh"
+    assert snapshot["snapshot_age_s"] == 1
+
+
+@pytest.mark.parametrize(("updated", "time_state"), [
+    (819, "expired"), (1001, "future"), (True, "invalid"), (None, "missing"),
+    (float("nan"), "invalid"), (float("inf"), "invalid"),
+])
+def test_gui_snapshot_rejects_stale_future_or_unknown_age(tmp_path, updated, time_state):
     _gui_status(tmp_path, updated=updated)
     result = check.gui_snapshot(tmp_path, 1000)
     assert result["reasons"] == ["XGW_SNAPSHOT_NOT_FRESH"]
     assert not result["ready"] and result["snapshot_age_s"] is None
+    assert result["snapshot_time_state"] == time_state
 
 
 def test_gui_snapshot_reports_missing_prerequisites(tmp_path):
