@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Репетиция согласования входов перехвата Xray
+# Следующие шаги · P1 · Проверка реального комплекта Xray и отката
 
-**P1 · Репетиция согласования входов перехвата Xray.** Flash сверяет изменения известных входов и проверяет, можно ли согласовать параметры распознавания трафика при прежних слушателях. [Кандидат `06277209`](https://github.com/1521572-lang/xgw/commit/06277209d109c4a7722e6b4a774700470c497a57) · [ТЗ Flash `b229de20`](https://github.com/1521572-lang/xgw/blob/b229de20e583e0c96b7b0fb41b7256b37b6631e9/docs/handoff/P1-XRAY-CAPTURE-RECONCILE-THINKCENTRE-2026-12-14.md).
+**P1 · Проверка реального комплекта Xray и отката.** Flash проверяет ядром Xray исходную конфигурацию и подготовленного кандидата в Noble VM, затем восстанавливает исходный файл во временном каталоге. [Кандидат `8e0a525b`](https://github.com/1521572-lang/xgw/commit/8e0a525b83471bce29a4c01e4ea0be0ad6267d9d) · [ТЗ Flash `7d60a8fc`](https://github.com/1521572-lang/xgw/blob/7d60a8fc4483cf255ee795724506dc0d87ab6faa/docs/handoff/P1-XRAY-RECONCILE-BUNDLE-THINKCENTRE-2026-12-14.md).
+
+На `06277209` по ТЗ `b229de20` прошли 114 проверок, включая `xray run -test` на синтетическом конфиге. На ThinkCentre различались только `routeOnly` и `domainsExcluded` у `tproxy-in` и `tun-in`. После согласования в памяти список остаточных секций пуст. Рабочее применение остаётся отдельным этапом. [Отчёт по входам перехвата](https://github.com/1521572-lang/xgw/blob/ad08a3833c72f33357311946447ed082577b3456/docs/reports/2026-12-14T1141Z_p1-xray-capture-reconcile.md).
 
 На `5d700a3b` по ТЗ `0c378a1f` прошли 111 проверок. В плане ThinkCentre метрики переходят с TCP на Unix-сокет, встроенные выходы согласуются. Остаётся секция основных входов, `capture_change_required=true`. Рабочий шлюз сохраняет прежнюю конфигурацию. [Отчёт репетиции статических секций Xray](https://github.com/1521572-lang/xgw/blob/f471e4de52409fb74c0b2f28866fda055a2e4a2b/docs/reports/2026-12-14T1122Z_p1-xray-static-reconcile.md).
 
