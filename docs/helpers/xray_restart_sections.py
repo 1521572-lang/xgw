@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
+import shutil
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -142,8 +145,8 @@ def _stage_capture_sniffing(staged: dict, projected: dict) -> dict:
     }
 
 
-def reconcile(applied: dict, projected: dict, metrics_path: Path,
-              *, include_capture_sniffing: bool = False) -> dict:
+def _reconciliation(applied: dict, projected: dict, metrics_path: Path,
+                    *, include_capture_sniffing: bool) -> tuple[dict, dict]:
     staged = staged_config(applied, projected, metrics_path)
     capture = _stage_capture_sniffing(staged, projected) if include_capture_sniffing else None
     remaining = diff_configs(_fixed(staged), _fixed(projected)).restart_reasons
@@ -158,21 +161,37 @@ def reconcile(applied: dict, projected: dict, metrics_path: Path,
     }
     if capture is not None:
         result["capture"] = capture
+    return staged, result
+
+
+def reconcile(applied: dict, projected: dict, metrics_path: Path,
+              *, include_capture_sniffing: bool = False) -> dict:
+    _, result = _reconciliation(applied, projected, metrics_path,
+                                include_capture_sniffing=include_capture_sniffing)
     return result
 
 
-def compare(paths: Paths, *, include_reconcile: bool = False,
-            include_capture_sniffing: bool = False) -> dict:
+def _projection_inputs(paths: Paths) -> tuple[bytes, dict, dict]:
     inputs = (paths.config_file, managed.path_for(paths.config_file), paths.xray_config_file,
               target._fallback_file(paths))
     before = tuple(_stamp(path) for path in inputs)
-    applied = engine.read_json(paths.xray_config_file)
-    if not applied:
+    try:
+        original = paths.xray_config_file.read_bytes()
+        applied = json.loads(original)
+    except (OSError, ValueError, RecursionError):
+        raise ProjectionError("XRAY_CONFIG_UNREADABLE") from None
+    if not isinstance(applied, dict) or not applied:
         raise ProjectionError("XRAY_CONFIG_UNREADABLE")
     cfg, _warnings = config.load(paths.config_file)
     projected = _project(paths, cfg)
     if before != tuple(_stamp(path) for path in inputs):
         raise ProjectionError("INPUTS_CHANGED")
+    return original, applied, projected
+
+
+def compare(paths: Paths, *, include_reconcile: bool = False,
+            include_capture_sniffing: bool = False) -> dict:
+    _, applied, projected = _projection_inputs(paths)
     result = {
         "restart_reasons": diff_configs(_fixed(applied), _fixed(projected)).restart_reasons,
         "observatory_fields": _probe_fields(applied, projected),
@@ -185,16 +204,55 @@ def compare(paths: Paths, *, include_reconcile: bool = False,
     return result
 
 
+def export_rehearsal(paths: Paths, output: Path) -> dict:
+    """Write the candidate and the byte-exact rollback copy in a new private directory."""
+    parent = output.parent.resolve(strict=True)
+    owner = parent.stat()
+    if owner.st_uid != os.geteuid() or owner.st_mode & 0o077:
+        raise ProjectionError("OUTPUT_PARENT_NOT_PRIVATE")
+    original, applied, projected = _projection_inputs(paths)
+    staged, plan = _reconciliation(applied, projected, paths.xray_metrics_socket,
+                                   include_capture_sniffing=True)
+    if plan["state"] != "staged":
+        raise ProjectionError("REHEARSAL_" + plan["state"].upper())
+    configs = {
+        "baseline.json": original,
+        "candidate.json": (json.dumps(staged, ensure_ascii=False, indent=2) + "\n").encode(),
+    }
+    manifest = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
+                       for name, data in configs.items())
+    directory = parent / output.name
+    try:
+        directory.mkdir(mode=0o700)
+    except FileExistsError:
+        raise ProjectionError("OUTPUT_EXISTS") from None
+    try:
+        for name, data in (*configs.items(), ("configs.sha256", manifest.encode("ascii"))):
+            fd = os.open(directory / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+    except OSError:
+        shutil.rmtree(directory)
+        raise
+    return plan
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("/"))
     parser.add_argument("--reconcile", action="store_true", help="Report a staged static plan")
     parser.add_argument("--capture-sniffing", action="store_true",
                         help="Include sniffing-only reconciliation for identical capture listeners")
+    parser.add_argument("--export-rehearsal", type=Path,
+                        help="Write both Xray configs to a new directory under a private parent")
     args = parser.parse_args()
     try:
-        result = compare(Paths(root=args.root.resolve()), include_reconcile=args.reconcile,
-                         include_capture_sniffing=args.capture_sniffing)
+        paths = Paths(root=args.root.resolve())
+        if args.export_rehearsal is None:
+            result = compare(paths, include_reconcile=args.reconcile,
+                             include_capture_sniffing=args.capture_sniffing)
+        else:
+            result = export_rehearsal(paths, args.export_rehearsal)
     except ProjectionError as error:
         print(str(error), file=sys.stderr)
         return 2

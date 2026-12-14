@@ -1,5 +1,7 @@
+import hashlib
 import json
 import os
+import stat
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -212,3 +214,58 @@ def test_xray_check_accepts_staged_capture_sniffing(monkeypatch):
         assert check._stage_capture_sniffing(staged, projected)["state"] == "sniffing_staged"
         ok, detail = validate.validate_config(staged, Path(binary))
         assert ok is True, detail
+
+
+def test_export_rehearsal_keeps_exact_rollback_and_private_modes(tmp_path, monkeypatch, capsys):
+    paths = _runtime(tmp_path, monkeypatch)
+    projected = check._project(paths, load(paths.config_file)[0])
+    applied = _legacy_sniffing(projected)
+    applied["outbounds"].append({"tag": "proxy-private", "protocol": "blackhole"})
+    original = (json.dumps(applied, indent=1) + "\r\n").encode()
+    paths.xray_config_file.write_bytes(original)
+    private = tmp_path / "private"
+    private.mkdir(mode=0o700)
+    output = private / "pair"
+    monkeypatch.setattr(sys, "argv",
+                        ["xray_restart_sections", "--root", str(tmp_path),
+                         "--export-rehearsal", str(output)])
+
+    assert check.main() == 0
+    result = capsys.readouterr()
+    assert "private" not in result.out and not result.err
+    assert json.loads(result.out)["state"] == "staged"
+    assert (output / "baseline.json").read_bytes() == original
+    assert paths.xray_config_file.read_bytes() == original
+    staged = json.loads((output / "candidate.json").read_bytes())
+    assert staged["outbounds"][-1] == applied["outbounds"][-1]
+    assert check.metrics.applied_endpoint(staged, paths.xray_metrics_socket) == (
+        paths.xray_metrics_socket)
+    assert stat.S_IMODE(output.stat().st_mode) == 0o700
+    for line in (output / "configs.sha256").read_text(encoding="ascii").splitlines():
+        digest, name = line.split("  ", 1)
+        path = output / name
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    assert stat.S_IMODE((output / "configs.sha256").stat().st_mode) == 0o600
+    assert check.main() == 2
+    assert capsys.readouterr().err.strip() == "OUTPUT_EXISTS"
+    assert (output / "baseline.json").read_bytes() == original
+
+
+def test_export_leaves_no_files_for_public_parent_or_blocked_plan(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    projected = check._project(paths, load(paths.config_file)[0])
+    applied = _legacy_sniffing(projected)
+    inbound = next(row for row in applied["inbounds"] if row["tag"] == "tproxy-in")
+    inbound["port"] += 1
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    parent = tmp_path / "pair-parent"
+    parent.mkdir()
+    parent.chmod(0o755)
+    output = parent / "pair"
+    with pytest.raises(check.ProjectionError, match="OUTPUT_PARENT_NOT_PRIVATE"):
+        check.export_rehearsal(paths, output)
+    parent.chmod(0o700)
+    with pytest.raises(check.ProjectionError, match="REHEARSAL_BLOCKED"):
+        check.export_rehearsal(paths, output)
+    assert list(parent.iterdir()) == []
