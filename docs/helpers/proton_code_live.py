@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 import sqlite3
 import stat
@@ -17,6 +16,7 @@ from pathlib import Path
 
 from xgw.paths import file_lock, sync_directory
 from xgw.store import SCHEMA_VERSION
+from xgw.watch.status_snapshot import load_json_object
 
 from . import install_code_live as live
 from . import install_code_readiness as attestation
@@ -53,13 +53,15 @@ def db_version(root: Path) -> int:
 
 
 def healthy_status(root: Path, *, not_before: float) -> None:
-    status = json.loads((root / "run/xgw/status.json").read_bytes())
-    updated = status.get("updated", 0)
+    status = load_json_object(root / "run/xgw/status.json") or {}
+    updated = status.get("updated")
+    xray = status.get("xray")
+    capture = status.get("capture")
     if (status.get("daemon") is not True or status.get("state") != "HEALTHY"
             or type(updated) not in (int, float)
             or not not_before <= updated <= time.time()
-            or (status.get("xray") or {}).get("ok") is not True
-            or (status.get("capture") or {}).get("mode") != "on"
+            or not isinstance(xray, dict) or xray.get("ok") is not True
+            or not isinstance(capture, dict) or capture.get("mode") != "on"
             or status.get("pending_restart")):
         raise live.WindowError("XGW_STATUS_UNREADY")
 
