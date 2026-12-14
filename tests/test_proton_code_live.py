@@ -60,8 +60,26 @@ def test_unpack_release_rejects_an_unaccepted_candidate_before_opening_archive(t
     assert not (tmp_path / "xgw").exists()
 
 
-def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch, capsys):
-    _exercise_install(tmp_path, monkeypatch, capsys, "https_failure")
+@pytest.mark.parametrize("outcome", ["https_failure", "malformed_status"])
+def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch, capsys, outcome):
+    _exercise_install(tmp_path, monkeypatch, capsys, outcome)
+
+
+@pytest.mark.parametrize("section", ["root", "xray", "capture"])
+def test_healthy_status_rejects_non_object_sections(tmp_path, section):
+    status = tmp_path / "run/xgw/status.json"
+    status.parent.mkdir(parents=True)
+    snapshot = {
+        "daemon": True, "state": "HEALTHY", "updated": time.time(),
+        "xray": {"ok": True}, "capture": {"mode": "on"},
+    }
+    if section == "root":
+        snapshot = ["unexpected"]
+    else:
+        snapshot[section] = ["unexpected"]
+    status.write_text(json.dumps(snapshot))
+    with pytest.raises(window.live.WindowError, match="XGW_STATUS_UNREADY"):
+        window.healthy_status(tmp_path, not_before=0)
 
 
 @pytest.mark.parametrize("outcome", ["changed_digest", "success"])
@@ -143,6 +161,17 @@ def _exercise_install(tmp_path, monkeypatch, capsys, outcome):
         return ""
 
     monkeypatch.setattr(window.live, "run", run)
+    if outcome == "malformed_status":
+        start = window.start
+
+        def start_then_replace_snapshot(root):
+            since = start(root)
+            if calls == ["start"]:
+                status.write_text('["unexpected"]')
+            return since
+
+        monkeypatch.setattr(window, "start", start_then_replace_snapshot)
+
     responses = iter((True, outcome != "https_failure", True))
 
     def https(port):
@@ -160,10 +189,14 @@ def _exercise_install(tmp_path, monkeypatch, capsys, outcome):
     with pytest.raises(window.live.WindowError, match="CANDIDATE_REJECTED"):
         window.run_window(root, candidate, backup, work)
 
+    output = capsys.readouterr().out
+    assert "ROLLBACK=PASS" in output
     if outcome == "changed_digest":
-        assert "INSTALLED_PAYLOAD_MISMATCH" in capsys.readouterr().out
+        assert "INSTALLED_PAYLOAD_MISMATCH" in output
         assert calls == ["stop", "start"]
     else:
+        reason = "XGW_STATUS_UNREADY" if outcome == "malformed_status" else "HTTPS_CONTROL_FAILED"
+        assert reason in output
         assert calls == ["start", "stop", "start"]
     assert fingerprint(root, BACKUP_PATHS) == original
     assert original_file.stat().st_mtime_ns == timestamp
