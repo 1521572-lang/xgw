@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Подготовка рабочего окна GUI 77877ecd
+# Следующие шаги · P1 · Откат окна GUI при некорректном снимке статуса
 
-**P1 · Подготовка рабочего окна GUI 77877ecd.** Пакет принят в VM. Flash сверяет комплект рабочего окна, проверяет отказы при подмене архива и снимает готовность ThinkCentre с проверкой копии для отката. Этот проход выполняется без установки. [Помощник `48377dc8`](https://github.com/1521572-lang/xgw/commit/48377dc895c5ed650b521e1982e05662298877df) · [ТЗ Flash `fe70ffd0`](https://github.com/1521572-lang/xgw/blob/fe70ffd0eb22bef624a1a39ebc7a2b300cf6b14d/docs/handoff/P1-GUI-LIVE-WINDOW-77877ECD-PREFLIGHT-THINKCENTRE-2026-12-14.md).
+**P1 · Откат окна GUI при некорректном снимке статуса.** Архив и рабочая копия для отката сверены по предыдущему ТЗ. Flash проверяет обработку некорректного снимка и точный возврат файлов в одноразовой VM. Архив поставки остаётся `77877ecd`. [Помощник `44ac3e01`](https://github.com/1521572-lang/xgw/commit/44ac3e01d2259f1ba81ac36baebfc071d9ef0dca) · [ТЗ Flash `cf6c5416`](https://github.com/1521572-lang/xgw/blob/cf6c54168d46c98358d645c1445a28068fe46507/docs/handoff/P1-GUI-LIVE-WINDOW-STATUS-ROLLBACK-THINKCENTRE-2026-12-14.md).
+
+На `48377dc8` по ТЗ `fe70ffd0` прошли 36 проверок и четыре сценария допуска архива. Рабочий манифест совпал с 631 файлом, приватная копия и внешний юнит сверены. SQLite в порядке, HTTPS вернул 200. В свежем снимке `DEGRADED`, отвечают 2 из 5 участников. Применение отложено. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/cca6f0003b84d398ce4a999e30a1b749a8bcfad0/docs/reports/2026-12-14T1944Z_p1-gui-live-window-77877ecd-preflight.md).
 
 На `77877ecd` по ТЗ `49afff47` фаза PACKED прошла на тех же байтах, что и при сборке. Подтверждены 635 файлов, график WAN, переходы статуса, средний щелчок и Esc. Временная установка вернулась к 631 файлу `1914cda3`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/17ca383060366d0e7712d65eb821427cbca93ce4/docs/reports/2026-12-14T1912Z_p1-gui-packaged-handover-tray-r2.md).
 
@@ -40,7 +42,7 @@
 
 На `a2ac4f7c` по ТЗ `2972730e` прошли RUNTIME 21/21 и WINDOW_CONTRACTS 16/16. В двух свежих снимках `DEGRADED`, 2 из 5 участников отвечают. Демон допускает 40 запасных на 30 путях, три отказа длятся около 71 часа. Последняя замена в снимке отсутствует, состояние сборки менялось с `building` на `ready`. Причина пока не подтверждена. [Отчёт по снимку ротации](https://github.com/1521572-lang/xgw/blob/f0e5857b99b6ea9272f5b4a588d17d63d7c81185/docs/reports/2026-12-14T0935Z_p1-gui-rotation-snapshot.md).
 
-Рабочий GUI остаётся на `1914cda3`. Для установки `77877ecd` нужны принятый комплект рабочего окна, свежий `HEALTHY` и явное согласование владельцем. [ТЗ Flash `fe70ffd0`](https://github.com/1521572-lang/xgw/blob/fe70ffd0eb22bef624a1a39ebc7a2b300cf6b14d/docs/handoff/P1-GUI-LIVE-WINDOW-77877ECD-PREFLIGHT-THINKCENTRE-2026-12-14.md).
+Рабочий GUI остаётся на `1914cda3`. Пакет `77877ecd` принят в VM. Для установки нужны приёмка исправленного помощника, свежий `HEALTHY` и явное согласование владельцем. [ТЗ Flash `cf6c5416`](https://github.com/1521572-lang/xgw/blob/cf6c54168d46c98358d645c1445a28068fe46507/docs/handoff/P1-GUI-LIVE-WINDOW-STATUS-ROLLBACK-THINKCENTRE-2026-12-14.md).
 
 По ТЗ `016b08ed` сверены принятый архив `06fbbf65`, `window.tar`, приватная копия из 631 файла и внешний юнит. Службы активны, перехват подключён, HTTPS возвращает 200, SQLite в порядке. В свежем снимке (2,2 с) `DEGRADED`, 2 из 5 участников отвечают. Согласования окна нет, APPLY пропущен. Рабочая установка остаётся на `1914cda3`. [Свежий отчёт рабочего окна](https://github.com/1521572-lang/xgw/blob/82a6e0e52a014dc86947d98bf09bfcc04e0a9927/docs/reports/2026-12-14T0911Z_p1-gui-live-window-06fbbf65.md) · [ТЗ рабочего окна `016b08ed`](https://github.com/1521572-lang/xgw/blob/016b08edf62320307e23fe0510636bed10fe8609/docs/handoff/P1-GUI-LIVE-WINDOW-06FBBF65-THINKCENTRE-2026-12-14.md).
 
