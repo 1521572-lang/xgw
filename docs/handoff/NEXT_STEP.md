@@ -1,6 +1,10 @@
-# Следующие шаги · P1 · Снимок ротации перед установкой GUI
+# Следующие шаги · P1 · События сборки и ротации перед установкой GUI
 
-**P1 · Снимок ротации перед установкой GUI.** Flash проверяет обезличенные данные об отказах участников, пригодности запасных по оценке демона и состоянии сборки. [Помощник `a2ac4f7c`](https://github.com/1521572-lang/xgw/commit/a2ac4f7cdffc2b32a0513188a3bd7f44ee912bc5) · [ТЗ Flash `2972730e`](https://github.com/1521572-lang/xgw/blob/2972730ea0347a7dd5ff669b5c8b9a1bf1781eaf/docs/handoff/P1-GUI-ROTATION-SNAPSHOT-THINKCENTRE-2026-12-14.md).
+**P1 · События сборки и ротации перед установкой GUI.** Flash сверяет обезличенные счётчики начатых, завершённых и отброшенных сборок, результаты применения и завершённые замены по журналу текущего запуска. [Помощник `95ebcab9`](https://github.com/1521572-lang/xgw/commit/95ebcab9d48688fe1e3bbdd4848205e93f95e0ea) · [ТЗ Flash `2b1b2f03`](https://github.com/1521572-lang/xgw/blob/2b1b2f03a9b6d7b4cc1192a9b020d1ad269eb2e2/docs/handoff/P1-GUI-ROTATION-JOURNAL-THINKCENTRE-2026-12-14.md).
+
+На `a2ac4f7c` по ТЗ `2972730e` прошли RUNTIME 21/21 и WINDOW_CONTRACTS 16/16. В двух свежих снимках `DEGRADED`, 2 из 5 участников отвечают. Демон допускает 40 запасных на 30 путях, три отказа длятся около 71 часа. Последняя замена в снимке отсутствует, состояние сборки менялось с `building` на `ready`. Причина пока не подтверждена. [Отчёт по снимку ротации](https://github.com/1521572-lang/xgw/blob/f0e5857b99b6ea9272f5b4a588d17d63d7c81185/docs/reports/2026-12-14T0935Z_p1-gui-rotation-snapshot.md).
+
+Рабочий GUI остаётся на `1914cda3`. Установка `06fbbf65` ждёт свежего `HEALTHY` и согласованного окна. [ТЗ рабочего окна `016b08ed`](https://github.com/1521572-lang/xgw/blob/016b08edf62320307e23fe0510636bed10fe8609/docs/handoff/P1-GUI-LIVE-WINDOW-06FBBF65-THINKCENTRE-2026-12-14.md).
 
 По ТЗ `016b08ed` сверены принятый архив `06fbbf65`, `window.tar`, приватная копия из 631 файла и внешний юнит. Службы активны, перехват подключён, HTTPS возвращает 200, SQLite в порядке. В свежем снимке (2,2 с) `DEGRADED`, 2 из 5 участников отвечают. Согласования окна нет, APPLY пропущен. Рабочая установка остаётся на `1914cda3`. [Свежий отчёт рабочего окна](https://github.com/1521572-lang/xgw/blob/82a6e0e52a014dc86947d98bf09bfcc04e0a9927/docs/reports/2026-12-14T0911Z_p1-gui-live-window-06fbbf65.md) · [ТЗ рабочего окна `016b08ed`](https://github.com/1521572-lang/xgw/blob/016b08edf62320307e23fe0510636bed10fe8609/docs/handoff/P1-GUI-LIVE-WINDOW-06FBBF65-THINKCENTRE-2026-12-14.md).
 
