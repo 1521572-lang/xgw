@@ -42,7 +42,7 @@ def probe(phase, prefix, env):
     return status
 
 
-def rehearse(baseline, work, tray, *, source=ROOT, fixture_wan=False):
+def rehearse(baseline, work, tray, *, source=ROOT, fixture_wan=False, fixture_status=False):
     prefix = work / "prefix"
     prefix.mkdir(mode=0o700)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("XGW_", "PYTHON"))}
@@ -59,7 +59,10 @@ def rehearse(baseline, work, tray, *, source=ROOT, fixture_wan=False):
         stage(source, prefix, env)
         print("PREFIX=PASS", flush=True)
         phase = "wan-fixture" if fixture_wan else "wan"
-        results = [probe(phase, prefix, {**env, "QT_QPA_PLATFORM": "offscreen"})]
+        offscreen = {**env, "QT_QPA_PLATFORM": "offscreen"}
+        results = [probe(phase, prefix, offscreen)]
+        if fixture_status:
+            results.append(probe("status-fixture", prefix, offscreen))
         if tray and (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
             results.append(probe("tray", prefix, env))
         else:
@@ -78,6 +81,8 @@ def main():
     parser.add_argument("baseline", type=Path)
     parser.add_argument("--source", type=Path, default=ROOT, help="Unpacked candidate release")
     parser.add_argument("--fixture-wan", action="store_true", help="Use counters in the test prefix")
+    parser.add_argument("--fixture-status", action="store_true",
+                        help="Check VPN transition labels with an offline gateway fixture")
     parser.add_argument("--tray", action="store_true", help="Show a temporary TEST tray item")
     args = parser.parse_args()
     if os.geteuid() == 0:
@@ -85,7 +90,8 @@ def main():
     os.umask(0o077)
     with TemporaryDirectory(prefix="xgw-dashboard-") as work:
         return rehearse(args.baseline.resolve(strict=True), Path(work).resolve(), args.tray,
-                        source=args.source.resolve(strict=True), fixture_wan=args.fixture_wan)
+                        source=args.source.resolve(strict=True), fixture_wan=args.fixture_wan,
+                        fixture_status=args.fixture_status)
 
 
 if __name__ == "__main__":

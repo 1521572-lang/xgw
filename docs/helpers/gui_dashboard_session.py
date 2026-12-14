@@ -8,6 +8,7 @@ import os
 import socket
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 FIXTURE = Path(__file__).resolve().parents[2] / "tests/fixtures/gui/state-work.json"
@@ -40,12 +41,37 @@ def fixture_counters(link, step):
     (stats / "tx_bytes").write_text(f"{2000 + step * 75000}\n", encoding="ascii")
 
 
-def wan(app, prefix, *, fixture=False):
+@contextmanager
+def offline_window(app, prefix):
     from vpn_ui.views.main_window import prepare_application
     from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge
     from vpn_ui.xgw.window import XgwWindow
-    from xgw.config import Config, Network
     from xgw.gui import client, login
+
+    class OfflineClient(GuardedApiClient):
+        def fetch(self, kind, path, done):
+            return False
+
+        def act(self, name, body=None, key=None):
+            raise RuntimeError("no gateway actions in the desktop rehearsal")
+
+    prepare_application(app)
+    api = OfflineClient(None)
+    bridge = XgwBridge(api)
+    bridge.timer.stop()
+    bridge.link = client.LINK_OK
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), prefix / "session")
+    try:
+        window.show()
+        app.processEvents()
+        yield bridge, window
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def wan(app, prefix, *, fixture=False):
+    from xgw.config import Config, Network
     from xgw.net import lan
     from xgw.paths import Paths
     from xgw.watch.panel import Panel
@@ -70,25 +96,10 @@ def wan(app, prefix, *, fixture=False):
     if fixture:
         panel.sys_net = sys_net
 
-    class OfflineClient(GuardedApiClient):
-        def fetch(self, kind, path, done):
-            return False
-
-        def act(self, name, body=None, key=None):
-            raise RuntimeError("no gateway actions in the WAN check")
-
-    prepare_application(app)
-    api = OfflineClient(None)
-    bridge = XgwBridge(api)
-    bridge.timer.stop()
-    bridge.link = client.LINK_OK
-    window = XgwWindow(bridge, login.LoginFlow(api.exchange), prefix / "session")
-    data = json.loads(FIXTURE.read_text())
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
     previous = None
     changed = False
-    try:
-        window.show()
-        app.processEvents()
+    with offline_window(app, prefix) as (bridge, window):
         widget = window.details.wan
         for step in range(4):
             if fixture:
@@ -115,9 +126,37 @@ def wan(app, prefix, *, fixture=False):
             previous = sample
         print("COUNTERS=4 INTERVALS=3 ACTIVITY=" + ("YES" if changed else "IDLE"), flush=True)
         return 0 if changed else 77
-    finally:
-        window.close()
-        app.processEvents()
+
+
+def gateway_status(app, prefix):
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    with offline_window(app, prefix) as (bridge, window):
+        card, details = window.card, window.details
+
+        def show_state(state, label, tone):
+            now = time.time()
+            bridge.on_state({**data, "state": state, "now": now, "updated": now})
+            app.processEvents()
+            shown = details.status.text(), details.status.property("tone")
+            if shown != (label, tone):
+                raise ValueError(f"{state}: expected {(label, tone)!r}, got {shown!r}")
+
+        def route_details():
+            return (card.title.accessibleName(), card.pill.text(), details.core.value.text(),
+                    details.rtt.value.text(), details.speed.value.text())
+
+        show_state("HEALTHY", "Защищено", "ok")
+        route = route_details()
+        if not card.pill.isVisible() or any(value in ("", "—") for value in route):
+            raise ValueError("fixture did not establish the normal VPN route and its metrics")
+        show_state("DEGRADED", "Часть серверов недоступна", "warn")
+        if (route_details() != route or not card.pill.isVisible()
+                or not card.connect_button.isEnabled()
+                or card.connect_button.text() != "Отключить"):
+            raise ValueError("confirmed VPN route or controls lost during partial gateway failure")
+        show_state("HEALTHY", "Защищено", "ok")
+    print("GATEWAY_STATUS_TRANSITIONS=3 ROUTE_DETAILS=MATCH", flush=True)
+    return 0
 
 
 def tray(app):
@@ -206,6 +245,8 @@ def main():
         return wan(app, prefix)
     if phase == "wan-fixture":
         return wan(app, prefix, fixture=True)
+    if phase == "status-fixture":
+        return gateway_status(app, prefix)
     if phase == "tray":
         return tray(app)
     raise ValueError("unknown phase")

@@ -69,6 +69,23 @@ def test_interrupted_upgrade_restores_prefix(monkeypatch, tmp_path):
     assert calls == [baseline, runner.ROOT, baseline]
 
 
+def test_status_fixture_failure_still_restores_prefix(monkeypatch, tmp_path):
+    calls = []
+    baseline = tmp_path / "baseline"
+    monkeypatch.setattr(runner, "stage", lambda source, *_: calls.append(source))
+    monkeypatch.setattr(runner, "fingerprint", lambda *_: {})
+
+    def probe(phase, prefix, env):
+        assert prefix == tmp_path / "prefix"
+        assert env["QT_QPA_PLATFORM"] == "offscreen"
+        calls.append(phase)
+        return "FAIL" if phase == "status-fixture" else "PASS"
+
+    monkeypatch.setattr(runner, "probe", probe)
+    assert runner.rehearse(baseline, tmp_path, False, fixture_wan=True, fixture_status=True) == 1
+    assert calls == [baseline, runner.ROOT, "wan-fixture", "status-fixture", baseline]
+
+
 def test_drift_after_restore_fails_even_without_tray(monkeypatch, tmp_path):
     snapshots = iter(({"mode": 0o755}, {"mode": 0o700}))
     monkeypatch.setattr(runner, "stage", lambda *_: None)
