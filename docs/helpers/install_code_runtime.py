@@ -108,7 +108,46 @@ def runtime(root: Path, now: float) -> tuple[str, int]:
     return slot, port
 
 
-def gui_snapshot(root: Path, now: float) -> dict:
+def rotation_details(snapshot: dict, members: list[dict], spare_count: int,
+                     updated: float | None) -> dict:
+    """Keep only closed sets of labels, relative times and aggregate counters."""
+    selection = snapshot.get("selection")
+    selection = selection if isinstance(selection, dict) else {}
+    last = selection.get("last")
+    assembly = snapshot.get("assembly")
+    assembly = assembly if isinstance(assembly, dict) else {}
+    watchdog = snapshot.get("watchdog")
+    watchdog = watchdog if isinstance(watchdog, dict) else {}
+
+    def age(timestamp):
+        if updated is not None and type(timestamp) in (int, float) and 0 < timestamp <= updated:
+            return round(updated - timestamp, 1)
+        return None
+
+    def count(value):
+        return value if type(value) is int and 0 <= value <= spare_count else None
+
+    ages = [age(row.get("dead_since")) for row in members if row.get("alive") is False]
+    known_ages = [value for value in ages if value is not None]
+    state, outcome = assembly.get("state"), assembly.get("outcome")
+    phase = watchdog.get("phase")
+    return {
+        "dead_member_ages_known": len(known_ages),
+        "oldest_dead_s": max(known_ages, default=None),
+        "newest_dead_s": min(known_ages, default=None),
+        "eligible_spares": count(selection.get("spares_ok")),
+        "eligible_paths": count(selection.get("paths")),
+        "other_eligible_paths": count(selection.get("other_paths")),
+        "last_rotation_age_s": age(last.get("ts")) if isinstance(last, dict) else None,
+        "assembly_state": state if state in ("idle", "queued", "building", "ready") else None,
+        "assembly_outcome": outcome if outcome in (
+            "api", "restart", "restart_deferred", "unchanged", "rollback", "rejected", "failed",
+        ) else None,
+        "watchdog_phase": phase if phase in ("checks", "complete") else None,
+    }
+
+
+def gui_snapshot(root: Path, now: float, *, include_rotation: bool = False) -> dict:
     """Explain whether the last saved daemon status is ready for the GUI window."""
     from xgw.apply.rotation import REPLACEABLE_VERDICTS
     from xgw.watch.states import State
@@ -144,7 +183,7 @@ def gui_snapshot(root: Path, now: float) -> dict:
     dead = sum(row.get("alive") is False for row in members)
     positive = sum(isinstance(row.get("verdict"), str) and row["verdict"] in REPLACEABLE_VERDICTS
                    for row in spares)
-    return {
+    result = {
         "ready": not reasons,
         "reasons": reasons,
         "state": state.value if state is not None else "UNKNOWN",
@@ -153,18 +192,24 @@ def gui_snapshot(root: Path, now: float) -> dict:
         "spares": {"total": len(spares), "last_scan_ok_or_slow": positive},
         "replacement_unavailable_reported": bool(snapshot.get("stranded")),
     }
+    if include_rotation:
+        result["rotation"] = rotation_details(
+            snapshot, members, len(spares), updated if fresh else None)
+    return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("settings", "runtime", "gui-snapshot"))
+    parser.add_argument("mode",
+                        choices=("settings", "runtime", "gui-snapshot", "rotation-snapshot"))
     parser.add_argument("--root", type=Path, default=Path("/"))
     args = parser.parse_args()
     try:
         if args.mode == "settings":
             print(json.dumps(settings(args.root), sort_keys=True))
-        elif args.mode == "gui-snapshot":
-            result = gui_snapshot(args.root, time.time())
+        elif args.mode in ("gui-snapshot", "rotation-snapshot"):
+            result = gui_snapshot(args.root, time.time(),
+                                  include_rotation=args.mode == "rotation-snapshot")
             print(json.dumps(result, sort_keys=True))
             return 0 if result["ready"] else 1
         else:

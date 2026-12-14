@@ -118,3 +118,45 @@ def test_gui_snapshot_reports_an_unreadable_snapshot(tmp_path):
     _write(tmp_path, "run/xgw/status.json", b"[")
     with pytest.raises(check.StateError, match="XGW_SNAPSHOT_UNREADABLE"):
         check.gui_snapshot(tmp_path, 1000)
+
+
+def test_rotation_snapshot_reports_daemon_eligibility_without_server_data(
+        tmp_path, monkeypatch, capsys):
+    _gui_status(tmp_path, state="DEGRADED", members=[
+        {"alive": False, "dead_since": 95, "name": "private server"},
+        {"alive": False, "dead_since": 985},
+        {"alive": True, "dead_since": 1},
+    ], spares=[{"verdict": "OK"}, {"verdict": "SLOW"}, {"verdict": "TIMEOUT"}],
+        selection={"spares_ok": 1, "paths": 1, "other_paths": 0, "note": "private note",
+                   "last": {"ts": 895, "reasons": ["private reason"]}},
+        assembly={"state": "ready", "outcome": "rejected", "detail": "private reason"},
+        watchdog={"phase": "complete"})
+    monkeypatch.setattr(sys, "argv", ["check", "rotation-snapshot", "--root", str(tmp_path)])
+    monkeypatch.setattr(check, "time", SimpleNamespace(time=lambda: 1000))
+    assert check.main() == 1
+    raw = capsys.readouterr().out
+    assert "private" not in raw
+    result = json.loads(raw)
+    assert result["spares"]["last_scan_ok_or_slow"] == 2
+    assert result["rotation"] == {
+        "dead_member_ages_known": 2, "oldest_dead_s": 900, "newest_dead_s": 10,
+        "eligible_spares": 1, "eligible_paths": 1, "other_eligible_paths": 0,
+        "last_rotation_age_s": 100, "assembly_state": "ready", "assembly_outcome": "rejected",
+        "watchdog_phase": "complete",
+    }
+
+
+@pytest.mark.parametrize(("updated", "dead_since"), [(819, 300), (995, 996), (995, True)])
+def test_rotation_snapshot_omits_unknown_ages_and_arbitrary_labels(tmp_path, updated, dead_since):
+    _gui_status(tmp_path, updated=updated, members=[{"alive": False, "dead_since": dead_since}],
+                spares=[{"verdict": "OK"}],
+                selection={"spares_ok": True, "paths": 3, "other_paths": -1},
+                assembly={"state": "private state", "outcome": ["private outcome"]},
+                watchdog={"phase": {}})
+    result = check.gui_snapshot(tmp_path, 1000, include_rotation=True)
+    assert result["rotation"] == dict.fromkeys((
+        "oldest_dead_s", "newest_dead_s", "eligible_spares", "eligible_paths",
+        "other_eligible_paths", "last_rotation_age_s", "assembly_state", "assembly_outcome",
+        "watchdog_phase",
+    )) | {"dead_member_ages_known": 0}
+    assert "rotation" not in check.gui_snapshot(tmp_path, 1000)
