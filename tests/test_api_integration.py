@@ -27,6 +27,7 @@ from docs.helpers.freepool_lifecycle import (
     routing_config,
     serving,
 )
+from docs.helpers.singbox_loopback_handoff import https_origin
 from xgw.apply.applier import Applier
 from xgw.config import Config
 from xgw.generator import builder
@@ -530,6 +531,30 @@ def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
             assert applier.rollback("runtime rehearsal").mode == "rollback"
         assert paths.xray_config_file.read_bytes() == original
         assert_runtime(metrics_port)
+
+
+def test_window_https_uses_applied_xray_ingress(tmp_path, monkeypatch):
+    binary = Path(XRAY_BIN).resolve()
+    paths = Paths(tmp_path)
+    paths.ensure()
+    cfg = Config()
+    api_port, cfg.xray.http_port = ports(2)
+    with ExitStack() as stack:
+        origin = https_origin(tmp_path, stack, monkeypatch)
+        cfg.probe.trace_url = f"https://127.0.0.1:{origin}/trace"
+        applied = routing_config(cfg.xray.http_port, api_port, "fixture-origin", origin)
+        applied["inbounds"][0]["tag"] = "http-in"
+        applied["routing"]["rules"][0]["inboundTag"] = ["http-in"]
+        atomic_write_json(paths.xray_config_file, applied)
+        service = ProcessXrayService(binary, paths.xray_config_file)
+        stack.callback(service.stop)
+        service.start()
+        assert xray_restart_sections.window_https(paths, cfg)
+        monkeypatch.delenv("SSL_CERT_FILE")
+        assert not xray_restart_sections.window_https(paths, cfg)
+        monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "https.pem"))
+        service.stop()
+        assert not xray_restart_sections.window_https(paths, cfg)
 
 
 @pytest.mark.parametrize("interruption", ["before_disk", "after_disk"])

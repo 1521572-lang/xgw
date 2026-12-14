@@ -12,8 +12,9 @@ import sys
 from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from xgw import config, engine, managed
+from xgw import config, cores, engine, managed
 from xgw.apply import singbox_process
 from xgw.apply.applier import Applier, ApplyOutcome, ApplySource
 from xgw.apply.singbox_generation import rotation_projection
@@ -23,8 +24,9 @@ from xgw.generator.diff import diff_configs
 from xgw.model import ServerNode
 from xgw.net.capture import CAPTURE_TAGS, capture_inbounds
 from xgw.paths import Paths
-from xgw.watch import target
+from xgw.watch import checks, target
 from xgw.xraycore import metrics
+from xgw.xraycore.service import SystemdXrayService, XrayServiceError
 
 BASE_OUTBOUND_TAGS = {"direct", "direct-noise", "block", "dns-out"}
 PROBE_FIELDS = ("destination", "connectivity", "interval", "sampling", "timeout", "httpMethod")
@@ -372,6 +374,58 @@ def apply_rehearsal(
         return outcome
 
 
+def window_https(paths: Paths, cfg: config.Config) -> bool:
+    """Prove a nonempty HTTPS 200 through the applied Xray HTTP listener."""
+    url = cfg.probe.trace_url
+    address = urlsplit(url)
+    if address.scheme != "https" or not address.hostname or address.username is not None:
+        raise ProjectionError("XRAY_HTTPS_PROBE_URL_INVALID")
+    applied = engine.read_json(paths.xray_config_file) or {}
+    listeners = [row for row in applied.get("inbounds", []) if row.get("tag") == "http-in"]
+    expected = {"protocol": "http", "listen": "127.0.0.1", "port": cfg.xray.http_port}
+    if len(listeners) != 1 or any(listeners[0].get(key) != value
+                                   for key, value in expected.items()):
+        raise ProjectionError("XRAY_HTTP_INBOUND_UNAVAILABLE")
+    proof = checks.http_get_via_proxy(
+        "127.0.0.1", cfg.xray.http_port, url, timeout=5.0, max_total=12.0,
+        min_body=1, max_bytes=4096, user_agent=cfg.probe.user_agent,
+    )
+    return proof.ok and proof.status == 200 and proof.downloaded > 0
+
+
+def apply_window(paths: Paths, pair: Path, *, confirmed: bool) -> ApplyOutcome:
+    """Run the verified transaction for the installed Xray during an approved window."""
+    if not confirmed:
+        raise ProjectionError("WINDOW_CONFIRMATION_REQUIRED")
+    if paths.root != Path("/") or os.geteuid() != 0:
+        raise ProjectionError("WINDOW_REQUIRES_ROOT_ON_GATEWAY")
+    daemon = SystemdXrayService("xgw.service")
+    service = SystemdXrayService()
+    binary = paths.xray_bin
+
+    def daemon_paused() -> bool:
+        return daemon._systemctl("show", "-p", "ActiveState", "--value") == "inactive"
+
+    def installed_xray_running() -> bool:
+        runtime = service.measurement_runtime()
+        return bool(runtime and runtime.executable and runtime.executable.samefile(binary))
+
+    if not daemon_paused():
+        raise ProjectionError("XGW_DAEMON_ACTIVE")
+    if "xray" in cores.pending_updates(paths):
+        raise ProjectionError("XRAY_CORE_UPDATE_PENDING")
+    if not installed_xray_running():
+        raise ProjectionError("XRAY_RUNTIME_UNCONFIRMED")
+    cfg, _warnings = config.load(paths.config_file)
+    applier = Applier(cfg, paths, engine.make_api(paths, binary), service, xray_bin=binary)
+
+    def path_ready() -> bool:
+        return (daemon_paused() and "xray" not in cores.pending_updates(paths)
+                and installed_xray_running() and window_https(paths, cfg))
+
+    return apply_rehearsal(applier, pair, path_ready=path_ready)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("/"))
@@ -387,10 +441,31 @@ def main() -> int:
                         help="Compare plans against the same applied sing-box configuration")
     action.add_argument("--automatic-rotation-preflight", action="store_true",
                         help="Also compare the daemon plan and count cached bridge candidates")
+    action.add_argument("--probe-window", action="store_true",
+                        help="Check HTTPS through the applied Xray HTTP listener")
+    action.add_argument("--apply-window", type=Path,
+                        help="Apply a private rehearsal pair in a confirmed maintenance window")
+    parser.add_argument("--confirm-window", action="store_true",
+                        help="Confirm explicit owner approval for the maintenance window")
     args = parser.parse_args()
+    exit_code = 0
     try:
         paths = Paths(root=args.root.resolve())
-        if args.rotation_preflight or args.automatic_rotation_preflight:
+        if args.apply_window is not None:
+            outcome = apply_window(paths, args.apply_window, confirmed=args.confirm_window)
+            safe_reasons = {
+                "BASELINE_TRAFFIC_UNCONFIRMED", "CANDIDATE_KERNEL_REJECTED",
+                "CANDIDATE_TRAFFIC_UNCONFIRMED", "ROLLBACK_TRAFFIC_UNCONFIRMED",
+            }
+            result = {"state": outcome.mode,
+                      "reason": outcome.detail if outcome.detail in safe_reasons else None}
+            exit_code = 0 if outcome.mode == "restart" else 3
+        elif args.probe_window:
+            cfg, _warnings = config.load(paths.config_file)
+            ready = window_https(paths, cfg)
+            result = {"https": "confirmed" if ready else "unconfirmed"}
+            exit_code = 0 if ready else 3
+        elif args.rotation_preflight or args.automatic_rotation_preflight:
             result = rotation_preflight(paths, include_automatic=args.automatic_rotation_preflight)
         elif args.verify_rehearsal is not None:
             result = verify_rehearsal(paths, args.verify_rehearsal)
@@ -402,12 +477,15 @@ def main() -> int:
     except ProjectionError as error:
         print(str(error), file=sys.stderr)
         return 2
+    except XrayServiceError:
+        print("XRAY_WINDOW_SERVICE_UNAVAILABLE", file=sys.stderr)
+        return 2
     except (OSError, ValueError, TypeError, KeyError, AttributeError,
             config.ConfigError, builder.BuildError):
         print("XRAY_PROJECTION_UNAVAILABLE", file=sys.stderr)
         return 2
     print(json.dumps(result, sort_keys=True))
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

@@ -520,3 +520,76 @@ def test_verify_rehearsal_rejects_marker_created_during_projection(rehearsal_pai
     monkeypatch.setattr(check, "_project", mark_dirty)
     with pytest.raises(check.ProjectionError, match="INPUTS_CHANGED"):
         check.verify_rehearsal(paths, pair)
+
+
+def test_apply_window_requires_confirmation_before_service_queries(monkeypatch, capsys):
+    def forbidden(*args, **kwargs):
+        pytest.fail("the command queried systemd before window confirmation")
+
+    monkeypatch.setattr(check, "SystemdXrayService", forbidden)
+    monkeypatch.setattr(sys, "argv", ["xray_restart_sections", "--apply-window", "/private/pair"])
+    assert check.main() == 2
+    assert capsys.readouterr().err.strip() == "WINDOW_CONFIRMATION_REQUIRED"
+
+
+def test_apply_window_rejects_a_shadow_root(tmp_path, monkeypatch, capsys):
+    def forbidden(*args, **kwargs):
+        pytest.fail("the command queried production systemd for a shadow root")
+
+    monkeypatch.setattr(check, "SystemdXrayService", forbidden)
+    monkeypatch.setattr(sys, "argv", [
+        "xray_restart_sections", "--root", str(tmp_path),
+        "--apply-window", str(tmp_path / "pair"), "--confirm-window",
+    ])
+    assert check.main() == 2
+    assert capsys.readouterr().err.strip() == "WINDOW_REQUIRES_ROOT_ON_GATEWAY"
+
+
+@pytest.mark.parametrize(("daemon_state", "pending", "reason"), [
+    ("active", (), "XGW_DAEMON_ACTIVE"),
+    ("inactive", ("xray",), "XRAY_CORE_UPDATE_PENDING"),
+    ("inactive", (), "XRAY_RUNTIME_UNCONFIRMED"),
+])
+def test_apply_window_checks_service_state_before_writing(
+    monkeypatch, daemon_state, pending, reason,
+):
+    class Service:
+        def __init__(self, unit="xgw-xray.service"):
+            self.unit = unit
+
+        def _systemctl(self, *args):
+            assert self.unit == "xgw.service"
+            assert args == ("show", "-p", "ActiveState", "--value")
+            return daemon_state
+
+        def measurement_runtime(self):
+            assert self.unit == "xgw-xray.service"
+            return None
+
+    monkeypatch.setattr(check, "SystemdXrayService", Service)
+    monkeypatch.setattr(check.cores, "pending_updates", lambda _paths: pending)
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    with pytest.raises(check.ProjectionError, match=reason):
+        check.apply_window(Paths(Path("/")), Path("/private/pair"), confirmed=True)
+
+
+@pytest.mark.parametrize("reason", [
+    "XRAY_HTTPS_PROBE_URL_INVALID", "XRAY_HTTP_INBOUND_UNAVAILABLE",
+])
+def test_window_probe_rejects_invalid_route_without_connecting(tmp_path, monkeypatch, reason):
+    paths = _runtime(tmp_path, monkeypatch)
+    cfg, _warnings = load(paths.config_file)
+    if reason == "XRAY_HTTPS_PROBE_URL_INVALID":
+        cfg.probe.trace_url = "http://example.test/trace"
+    else:
+        applied = {"inbounds": [
+            {"tag": "http-in", "protocol": "http", "listen": "0.0.0.0", "port": cfg.xray.http_port},
+        ]}
+        paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("the command tried to open a connection through an invalid route")
+
+    monkeypatch.setattr(check.checks, "http_get_via_proxy", forbidden)
+    with pytest.raises(check.ProjectionError, match=reason):
+        check.window_https(paths, cfg)
