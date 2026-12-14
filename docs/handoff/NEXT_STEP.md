@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Репетиция согласования статических секций Xray
+# Следующие шаги · P1 · Репетиция согласования входов перехвата Xray
 
-**P1 · Репетиция согласования статических секций Xray.** Flash проверяет подготовку отдельного шага для метрик и встроенных выходов с сохранением мостов, пользовательских правил и входов перехвата. [Кандидат `5d700a3b`](https://github.com/1521572-lang/xgw/commit/5d700a3b3afe5859c25c86732f58bf4bf54eb961) · [ТЗ Flash `0c378a1f`](https://github.com/1521572-lang/xgw/blob/0c378a1f8dfb45a57a4c462959dbbd02e8fa2fd4/docs/handoff/P1-XRAY-STATIC-RECONCILE-THINKCENTRE-2026-12-14.md).
+**P1 · Репетиция согласования входов перехвата Xray.** Flash сверяет изменения известных входов и проверяет, можно ли согласовать параметры распознавания трафика при прежних слушателях. [Кандидат `06277209`](https://github.com/1521572-lang/xgw/commit/06277209d109c4a7722e6b4a774700470c497a57) · [ТЗ Flash `b229de20`](https://github.com/1521572-lang/xgw/blob/b229de20e583e0c96b7b0fb41b7256b37b6631e9/docs/handoff/P1-XRAY-CAPTURE-RECONCILE-THINKCENTRE-2026-12-14.md).
+
+На `5d700a3b` по ТЗ `0c378a1f` прошли 111 проверок. В плане ThinkCentre метрики переходят с TCP на Unix-сокет, встроенные выходы согласуются. Остаётся секция основных входов, `capture_change_required=true`. Рабочий шлюз сохраняет прежнюю конфигурацию. [Отчёт репетиции статических секций Xray](https://github.com/1521572-lang/xgw/blob/f471e4de52409fb74c0b2f28866fda055a2e4a2b/docs/reports/2026-12-14T1122Z_p1-xray-static-reconcile.md).
 
 На `b368cd64` по ТЗ `e4ecca77` прошли 111 проверок. В модели отказ подготовки указывает конкретные секции до запуска и обращения к API. На ThinkCentre статическая проекция выявила `metrics`, основные входы и основные выходы. Поля `burstObservatory` совпали. [Отчёт проекции Xray](https://github.com/1521572-lang/xgw/blob/6a8bea08ce1688359667d164a335f9221a10b415/docs/reports/2026-12-14T1105Z_p1-xray-restart-sections.md).
 
