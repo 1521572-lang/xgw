@@ -51,8 +51,11 @@ def main(argv=None):
                        theme_name=initial)
     bridge.settings_changed.connect(lambda settings: preferences.setValue(
         "appearance/theme", settings.theme))
+    result = single.claim(window.bring_to_front, window.close)
+    if result is not None:
+        window.close()
+        return result
     _watch_exit(window, app)
-    single.listen(window.bring_to_front, window.close)
     window.show()
     api.start()
     return int(app.exec())
