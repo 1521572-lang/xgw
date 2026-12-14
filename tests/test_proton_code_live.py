@@ -13,25 +13,40 @@ from docs.helpers import proton_code_live as window
 from docs.helpers.proton_code_rehearsal import BACKUP_PATHS, CODE_PATHS, fingerprint
 from xgw.store import SCHEMA_VERSION
 
+CURRENT_CANDIDATE = "d5026fb925b52c9f11c6c9590cfd45a9f559ad9e"
+
 
 @pytest.mark.parametrize("changed", [False, True])
-def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed):
+@pytest.mark.parametrize("candidate", [None, CURRENT_CANDIDATE], ids=["legacy", "current"])
+def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
     marker = tmp_path / "marker"
     marker.write_bytes(b"accepted")
     with tarfile.open(archive, "w:gz") as bundle:
         bundle.add(marker, arcname="xgw/marker")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    monkeypatch.setattr(window, "RELEASE_SHA256", digest)
+    if candidate is None:
+        monkeypatch.setattr(window, "RELEASE_SHA256", digest)
+    else:
+        monkeypatch.setitem(window.ACCEPTED_RELEASES, candidate, digest)
+        with pytest.raises(window.live.WindowError, match="SHA-256 mismatch"):
+            window.unpack_release(tmp_path)
+        assert not (tmp_path / "xgw").exists()
     if changed:
         with archive.open("ab") as stream:
             stream.write(b"changed")
         with pytest.raises(window.live.WindowError, match="SHA-256 mismatch"):
-            window.unpack_release(tmp_path)
+            window.unpack_release(tmp_path, candidate=candidate)
         assert not (tmp_path / "xgw").exists()
     else:
-        source = window.unpack_release(tmp_path)
+        source = window.unpack_release(tmp_path, candidate=candidate)
         assert (source / "marker").read_bytes() == b"accepted"
+
+
+def test_unpack_release_rejects_an_unaccepted_candidate_before_opening_archive(tmp_path):
+    with pytest.raises(window.live.WindowError, match="no accepted archive"):
+        window.unpack_release(tmp_path, candidate="0" * 40)
+    assert not (tmp_path / "xgw").exists()
 
 
 def test_failed_control_restores_exact_installed_code(tmp_path, monkeypatch, capsys):

@@ -29,6 +29,10 @@ from .proton_code_rehearsal import (
 )
 
 RELEASE_SHA256 = "f571a02717dd3271fa5e316ecb20a5c913726663bf3af9f541717d0744c18e9a"
+ACCEPTED_RELEASES = {
+    "d5026fb925b52c9f11c6c9590cfd45a9f559ad9e":
+        "0c87376020263c2374d5a9e2a5b9ddab073ea5bf48730cc98e046efddb1f8b63",
+}
 SHARED_PATHS = (
     Path("etc/xgw/config.toml"), Path("etc/xgw/panel.json"), BACKUP_PATHS[-1],
 )
@@ -195,11 +199,14 @@ def rollback(root: Path, source: Path, backup: Path, work: Path, original: dict,
     verify_runtime(root, before, shared, schema, port, since=since, restarted=True)
 
 
-def unpack_release(work: Path) -> Path:
+def unpack_release(work: Path, *, candidate: str | None = None) -> Path:
     """Extract only the archive accepted on ThinkCentre, from the verified file handle."""
+    expected = RELEASE_SHA256 if candidate is None else ACCEPTED_RELEASES.get(candidate)
+    if expected is None:
+        raise live.WindowError("release candidate has no accepted archive")
     source = work / "xgw"
     with (work / "release.tar.gz").open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != RELEASE_SHA256:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
             raise live.WindowError("release archive SHA-256 mismatch")
         stream.seek(0)
         source.mkdir()
@@ -211,13 +218,15 @@ def unpack_release(work: Path) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--candidate", choices=ACCEPTED_RELEASES,
+                        help="Select a newer release accepted on ThinkCentre by its full SHA")
     args = parser.parse_args()
     work = args.work.resolve(strict=True)
     owner = work.stat()
     if os.geteuid() != 0 or owner.st_uid != 0 or owner.st_mode & 0o077:
         parser.error("use the private root-owned working directory in the agreed window")
     try:
-        source = unpack_release(work)
+        source = unpack_release(work, candidate=args.candidate)
     except live.WindowError as exc:
         parser.error(str(exc))
     with file_lock(Path("/run/xgw-live-code.lock"), timeout=1, mode=0o600):
