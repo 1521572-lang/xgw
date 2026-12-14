@@ -167,7 +167,7 @@ class Applier:
         with self._lock():
             try:
                 good = json.loads(self.paths.last_good_file.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
+            except (OSError, ValueError):
                 return ApplyOutcome("unchanged", detail="last-good отсутствует")
             if good == self._read_current():
                 return ApplyOutcome("unchanged", detail="last-good совпадает с текущим конфигом")
@@ -352,13 +352,13 @@ class Applier:
     def _rollback(self, *, reason: str, source: ApplySource) -> ApplyOutcome:
         last_good = self.paths.last_good_file
         try:
-            good_text = last_good.read_text(encoding="utf-8")
-            json.loads(good_text)
-        except (OSError, json.JSONDecodeError) as exc:
+            good_data = last_good.read_bytes()
+            json.loads(good_data.decode("utf-8"))
+        except (OSError, ValueError) as exc:
             self.log.error("%s; откат невозможен: last-good не читается (%s)", reason, exc)
             return ApplyOutcome("failed", detail=f"{reason}; last-good отсутствует или бит")
         self._mark_dirty()
-        self._write_current(good_text, source=source, method="rollback")
+        self._write_current(good_data, source=source, method="rollback")
         error = self._restart_and_wait()
         if error is not None:
             self.log.error("%s; откат на last-good не помог: %s", reason, error)
@@ -384,13 +384,12 @@ class Applier:
         """
         path = self.paths.xray_config_file
         with contextlib.suppress(FileNotFoundError):
-            atomic_write_text(self.paths.last_good_file, path.read_text(encoding="utf-8"))
-        self._write_current(json.dumps(new_config, ensure_ascii=False, indent=2) + "\n",
-                            source=source, method=method)
+            atomic_write_bytes(self.paths.last_good_file, path.read_bytes())
+        text = json.dumps(new_config, ensure_ascii=False, indent=2) + "\n"
+        self._write_current(text.encode("utf-8"), source=source, method=method)
         self._clear_pending()
 
-    def _write_current(self, text: str, *, source: ApplySource, method: str) -> None:
-        data = text.encode("utf-8")
+    def _write_current(self, data: bytes, *, source: ApplySource, method: str) -> None:
         atomic_write_bytes(self.paths.xray_config_file, data)
         fingerprint = hashlib.sha256(data).hexdigest()[:WRITE_FINGERPRINT_LENGTH]
         self.log.info("xray_config_write source=%s method=%s fingerprint=%s mono_ns=%d",

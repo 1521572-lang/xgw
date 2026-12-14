@@ -13,6 +13,7 @@ import os
 import time
 from contextlib import ExitStack
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 from ports import free_port
@@ -21,13 +22,17 @@ from docs.helpers.freepool_lifecycle import (
     EchoServer,
     connect_proxy,
     exchange,
+    ports,
     routing_config,
     serving,
 )
+from docs.helpers.xray_restart_sections import staged_config
 from xgw.apply.applier import Applier
 from xgw.config import Config
+from xgw.generator import builder
 from xgw.generator import singbox as sb
 from xgw.paths import Paths, atomic_write_json
+from xgw.xraycore import metrics
 from xgw.xraycore.api import ApiClient, ApiError, BalancerInfo, parse_balancer_info
 from xgw.xraycore.service import ProcessXrayService
 
@@ -431,6 +436,55 @@ def test_adrules_replaces_routing(runtime):
     # adrules заменил правила: наш ruleTag виден, балансировщик жив
     assert "xgw-test-direct" in rules
     assert runtime.balancer_info("auto").strip()
+
+
+def test_xray_metrics_migration_restart_and_rollback():
+    binary = Path(XRAY_BIN).resolve()
+    api_port, proxy_port, metrics_port = ports(3)
+    cfg = Config()
+    cfg.zapret2.mode = "standalone"
+    # A long pytest temporary path can exceed the Unix socket path limit.
+    with TemporaryDirectory(prefix="xgw-it-", dir="/tmp") as root, ExitStack() as stack:
+        paths = Paths(Path(root))
+        paths.ensure()
+        paths.xray_metrics_socket.parent.mkdir()
+        origin = stack.enter_context(serving(EchoServer(b"A")))
+        baseline = routing_config(proxy_port, api_port, "fixture-origin", origin)
+        baseline["metrics"] = {"tag": metrics.TAG, "listen": f"127.0.0.1:{metrics_port}"}
+        baseline["stats"] = {}
+        projected = builder.build(
+            cfg, builder.Selection(), hosts={}, ipv6=False, metrics_socket=paths.xray_metrics_socket,
+        ).config
+        desired = staged_config(baseline, projected, paths.xray_metrics_socket)
+        original = json.dumps(baseline, indent=2).replace("\n", "\r\n").encode("utf-8")
+        paths.xray_config_file.write_bytes(original)
+
+        service = ProcessXrayService(binary, paths.xray_config_file)
+        stack.callback(service.stop)
+        api = ApiClient(binary, server=f"127.0.0.1:{api_port}", timeout=3)
+        applier = Applier(cfg, paths, api, service, xray_bin=binary, wait_seconds=10)
+
+        def assert_runtime(endpoint):
+            assert service.is_active()
+            assert not paths.api_dirty_file.exists()
+            applied = json.loads(paths.xray_config_file.read_bytes())
+            assert metrics.applied_endpoint(applied, paths.xray_metrics_socket) == endpoint
+            assert isinstance(metrics.fetch_applied(paths).get("stats"), dict)
+            with connect_proxy(proxy_port, origin) as flow:
+                assert exchange(flow) == b"Ax"
+
+        service.start()
+        assert_runtime(metrics_port)
+
+        applied = applier.apply(desired, force_now=True)
+        assert applied.mode == "restart", applied
+        assert paths.last_good_file.read_bytes() == original
+        assert_runtime(paths.xray_metrics_socket)
+
+        rolled_back = applier.rollback("runtime rehearsal")
+        assert rolled_back.mode == "rollback", rolled_back
+        assert paths.xray_config_file.read_bytes() == original
+        assert_runtime(metrics_port)
 
 
 @pytest.mark.parametrize("interruption", ["before_disk", "after_disk"])

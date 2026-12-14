@@ -505,6 +505,8 @@ def test_window_wrap_around_midnight():
 
 def test_rollback_to_last_good_when_new_config_does_not_start(env):
     paths, current = env
+    original = json.dumps(current, indent=2).replace("\n", "\r\n").encode("utf-8")
+    paths.xray_config_file.write_bytes(original)
     service = StubService()
     # с новым конфигом ядро не отвечает, после отката (второй перезапуск) — отвечает
     api = StubApi(service=service, healthy_after=2)
@@ -515,6 +517,7 @@ def test_rollback_to_last_good_when_new_config_does_not_start(env):
     assert outcome.mode == "rollback"
     assert service.restarts == 2
     assert _on_disk(paths) == current
+    assert paths.last_good_file.read_bytes() == paths.xray_config_file.read_bytes() == original
     assert api.outbound_reads > 0
     assert [call.args[2] for call in logger.info.call_args_list] == ["restart", "rollback"]
 
