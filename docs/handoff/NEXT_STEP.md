@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Секции Xray, блокирующие смену поколения sing-box
+# Следующие шаги · P1 · Репетиция согласования статических секций Xray
 
-**P1 · Секции Xray, блокирующие смену поколения sing-box.** Flash сверяет названия секций в отказе подготовки и сравнивает применённый Xray со статической частью конфига из текущих настроек. [Кандидат `b368cd64`](https://github.com/1521572-lang/xgw/commit/b368cd647a12cbe7338d7027d688104ce2a16d9a) · [ТЗ Flash `e4ecca77`](https://github.com/1521572-lang/xgw/blob/e4ecca77b7888b633163093112cc3b364ecac769/docs/handoff/P1-XRAY-RESTART-SECTIONS-THINKCENTRE-2026-12-14.md).
+**P1 · Репетиция согласования статических секций Xray.** Flash проверяет подготовку отдельного шага для метрик и встроенных выходов с сохранением мостов, пользовательских правил и входов перехвата. [Кандидат `5d700a3b`](https://github.com/1521572-lang/xgw/commit/5d700a3b3afe5859c25c86732f58bf4bf54eb961) · [ТЗ Flash `0c378a1f`](https://github.com/1521572-lang/xgw/blob/0c378a1f8dfb45a57a4c462959dbbd02e8fa2fd4/docs/handoff/P1-XRAY-STATIC-RECONCILE-THINKCENTRE-2026-12-14.md).
+
+На `b368cd64` по ТЗ `e4ecca77` прошли 111 проверок. В модели отказ подготовки указывает конкретные секции до запуска и обращения к API. На ThinkCentre статическая проекция выявила `metrics`, основные входы и основные выходы. Поля `burstObservatory` совпали. [Отчёт проекции Xray](https://github.com/1521572-lang/xgw/blob/6a8bea08ce1688359667d164a335f9221a10b415/docs/reports/2026-12-14T1105Z_p1-xray-restart-sections.md).
 
 На `70dc62fb` по ТЗ `499114e3` приняты DAEMON 19/19, GENERATIONS 90/90, JOURNAL 4/4 и RUNTIME 21/21. TARGET входит в DAEMON. На родителе воспроизведён преждевременный повтор. В VM подтверждены пауза 60 с при `DEGRADED` и срочная заявка при `ALL_DEAD`. На рабочей версии все 531 ошибки подготовки в 5 000 строках отнесены к `xray_restart_required`. [Отчёт по повтору ротации](https://github.com/1521572-lang/xgw/blob/21dfcbd200e30082e567c3da02adeb64b10fdc96/docs/reports/2026-12-14T1039Z_p1-rotation-prepare-retry.md).
 
