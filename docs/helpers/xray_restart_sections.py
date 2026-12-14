@@ -7,11 +7,13 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import sys
 from copy import deepcopy
 from pathlib import Path
 
 from xgw import config, engine, managed
+from xgw.apply import singbox_process
 from xgw.apply.singbox_generation import rotation_projection
 from xgw.freepool import traffic
 from xgw.generator import builder
@@ -237,30 +239,38 @@ def rotation_preflight(paths: Paths, *, include_automatic: bool = False) -> dict
     return result
 
 
+def _rehearsal_payload(paths: Paths) -> tuple[dict[str, bytes], dict]:
+    original, applied, projected, _cfg = _projection_inputs(paths)
+    staged, plan = _reconciliation(applied, projected, paths.xray_metrics_socket,
+                                   include_capture_sniffing=True)
+    if plan["state"] != "staged":
+        raise ProjectionError("REHEARSAL_" + plan["state"].upper())
+    return {
+        "baseline.json": original,
+        "candidate.json": (json.dumps(staged, ensure_ascii=False, indent=2) + "\n").encode(),
+    }, plan
+
+
+def _rehearsal_manifest(configs: dict[str, bytes]) -> bytes:
+    return "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
+                   for name, data in configs.items()).encode("ascii")
+
+
 def export_rehearsal(paths: Paths, output: Path) -> dict:
     """Write the candidate and the byte-exact rollback copy in a new private directory."""
     parent = output.parent.resolve(strict=True)
     owner = parent.stat()
     if owner.st_uid != os.geteuid() or owner.st_mode & 0o077:
         raise ProjectionError("OUTPUT_PARENT_NOT_PRIVATE")
-    original, applied, projected, _cfg = _projection_inputs(paths)
-    staged, plan = _reconciliation(applied, projected, paths.xray_metrics_socket,
-                                   include_capture_sniffing=True)
-    if plan["state"] != "staged":
-        raise ProjectionError("REHEARSAL_" + plan["state"].upper())
-    configs = {
-        "baseline.json": original,
-        "candidate.json": (json.dumps(staged, ensure_ascii=False, indent=2) + "\n").encode(),
-    }
-    manifest = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
-                       for name, data in configs.items())
+    configs, plan = _rehearsal_payload(paths)
+    manifest = _rehearsal_manifest(configs)
     directory = parent / output.name
     try:
         directory.mkdir(mode=0o700)
     except FileExistsError:
         raise ProjectionError("OUTPUT_EXISTS") from None
     try:
-        for name, data in (*configs.items(), ("configs.sha256", manifest.encode("ascii"))):
+        for name, data in (*configs.items(), ("configs.sha256", manifest)):
             fd = os.open(directory / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "wb") as stream:
                 stream.write(data)
@@ -268,6 +278,58 @@ def export_rehearsal(paths: Paths, output: Path) -> dict:
         shutil.rmtree(directory)
         raise
     return plan
+
+
+def _read_rehearsal(pair: Path) -> dict[str, bytes]:
+    try:
+        directory = os.open(pair, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            owner = os.fstat(directory)
+            if owner.st_uid != os.geteuid() or stat.S_IMODE(owner.st_mode) != 0o700:
+                raise ProjectionError("PAIR_NOT_PRIVATE")
+            files = {}
+            for name in ("baseline.json", "candidate.json", "configs.sha256"):
+                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                with os.fdopen(os.open(name, flags, dir_fd=directory), "rb") as stream:
+                    file = os.fstat(stream.fileno())
+                    if (not stat.S_ISREG(file.st_mode) or file.st_uid != owner.st_uid
+                            or stat.S_IMODE(file.st_mode) != 0o600 or file.st_nlink != 1):
+                        raise ProjectionError("PAIR_NOT_PRIVATE")
+                    files[name] = stream.read()
+        finally:
+            os.close(directory)
+    except OSError:
+        raise ProjectionError("PAIR_UNREADABLE") from None
+    manifest = files.pop("configs.sha256")
+    if manifest != _rehearsal_manifest(files):
+        raise ProjectionError("PAIR_CHECKSUM_MISMATCH")
+    return files
+
+
+def verify_rehearsal(paths: Paths, pair: Path) -> dict:
+    """Verify a prepared pair against current inputs without applying either file."""
+    markers = (paths.api_dirty_file, paths.pending_config_file, singbox_process.state_path(paths))
+    stamps = tuple(_stamp(path) for path in markers)
+    if stamps[0] is not None:
+        raise ProjectionError("XRAY_API_DIRTY")
+    if stamps[1] is not None:
+        raise ProjectionError("XRAY_RESTART_PENDING")
+    try:
+        generation = singbox_process.read(paths)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        raise ProjectionError("GENERATION_STATE_UNREADABLE") from None
+    if generation.get("pending") or generation.get("draining"):
+        raise ProjectionError("GENERATION_BUSY")
+
+    files = _read_rehearsal(pair)
+    current, plan = _rehearsal_payload(paths)
+    if stamps != tuple(_stamp(path) for path in markers):
+        raise ProjectionError("INPUTS_CHANGED")
+    if current["baseline.json"] != files["baseline.json"]:
+        raise ProjectionError("BASELINE_CHANGED")
+    if current["candidate.json"] != files["candidate.json"]:
+        raise ProjectionError("CANDIDATE_CHANGED")
+    return {"state": "verified", "reconcile": plan}
 
 
 def main() -> int:
@@ -279,6 +341,8 @@ def main() -> int:
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--export-rehearsal", type=Path,
                         help="Write both Xray configs to a new directory under a private parent")
+    action.add_argument("--verify-rehearsal", type=Path,
+                        help="Verify a private rehearsal pair against fresh inputs")
     action.add_argument("--rotation-preflight", action="store_true",
                         help="Compare plans against the same applied sing-box configuration")
     action.add_argument("--automatic-rotation-preflight", action="store_true",
@@ -288,6 +352,8 @@ def main() -> int:
         paths = Paths(root=args.root.resolve())
         if args.rotation_preflight or args.automatic_rotation_preflight:
             result = rotation_preflight(paths, include_automatic=args.automatic_rotation_preflight)
+        elif args.verify_rehearsal is not None:
+            result = verify_rehearsal(paths, args.verify_rehearsal)
         elif args.export_rehearsal is None:
             result = compare(paths, include_reconcile=args.reconcile,
                              include_capture_sniffing=args.capture_sniffing)

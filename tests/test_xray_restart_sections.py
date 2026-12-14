@@ -423,3 +423,100 @@ def test_export_leaves_no_files_for_public_parent_or_blocked_plan(tmp_path, monk
     with pytest.raises(check.ProjectionError, match="REHEARSAL_BLOCKED"):
         check.export_rehearsal(paths, output)
     assert list(parent.iterdir()) == []
+
+
+@pytest.fixture
+def rehearsal_pair(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    projected = check._project(paths, load(paths.config_file)[0])
+    applied = _legacy_sniffing(projected)
+    paths.xray_config_file.write_bytes((json.dumps(applied) + "\r\n").encode())
+    parent = tmp_path / "pair-parent"
+    parent.mkdir(mode=0o700)
+    pair = parent / "pair"
+    check.export_rehearsal(paths, pair)
+    return paths, pair
+
+
+def test_verify_rehearsal_uses_fresh_inputs_without_writes(rehearsal_pair, monkeypatch, capsys):
+    paths, pair = rehearsal_pair
+    before = {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()}
+    monkeypatch.setattr(sys, "argv",
+                        ["xray_restart_sections", "--root", str(paths.root),
+                         "--verify-rehearsal", str(pair)])
+    assert check.main() == 0
+    output = capsys.readouterr()
+    result = json.loads(output.out)
+    assert result["state"] == "verified"
+    assert result["reconcile"]["state"] == "staged"
+    assert result["reconcile"]["remaining_restart_reasons"] == []
+    assert "sha256" not in output.out and not output.err
+    assert {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()} == before
+
+
+def test_verify_rehearsal_detects_new_baseline_even_when_json_is_equal(rehearsal_pair):
+    paths, pair = rehearsal_pair
+    paths.xray_config_file.write_bytes(paths.xray_config_file.read_bytes().replace(b"\r\n", b"\n"))
+    with pytest.raises(check.ProjectionError, match="BASELINE_CHANGED"):
+        check.verify_rehearsal(paths, pair)
+
+
+@pytest.mark.parametrize("rehash", [False, True])
+def test_verify_rehearsal_rejects_modified_candidate(rehearsal_pair, rehash):
+    paths, pair = rehearsal_pair
+    candidate = pair / "candidate.json"
+    candidate.write_bytes(candidate.read_bytes() + b"\n")
+    if rehash:
+        contents = "".join(
+            f"{hashlib.sha256((pair / name).read_bytes()).hexdigest()}  {name}\n"
+            for name in ("baseline.json", "candidate.json")
+        )
+        (pair / "configs.sha256").write_text(contents, encoding="ascii")
+    reason = "CANDIDATE_CHANGED" if rehash else "PAIR_CHECKSUM_MISMATCH"
+    with pytest.raises(check.ProjectionError, match=reason):
+        check.verify_rehearsal(paths, pair)
+
+
+@pytest.mark.parametrize("reason", ["PAIR_NOT_PRIVATE", "PAIR_UNREADABLE"])
+def test_verify_rehearsal_rejects_public_or_linked_files(rehearsal_pair, reason):
+    paths, pair = rehearsal_pair
+    candidate = pair / "candidate.json"
+    if reason == "PAIR_NOT_PRIVATE":
+        candidate.chmod(0o644)
+    else:
+        target = candidate.rename(pair / "moved.json")
+        candidate.symlink_to(target)
+    with pytest.raises(check.ProjectionError, match=reason):
+        check.verify_rehearsal(paths, pair)
+
+
+@pytest.mark.parametrize("reason", [
+    "XRAY_API_DIRTY", "XRAY_RESTART_PENDING", "GENERATION_BUSY", "GENERATION_STATE_UNREADABLE",
+])
+def test_verify_rehearsal_reports_pending_work(rehearsal_pair, reason):
+    paths, pair = rehearsal_pair
+    paths.run.mkdir(parents=True)
+    if reason == "XRAY_API_DIRTY":
+        paths.api_dirty_file.touch()
+    elif reason == "XRAY_RESTART_PENDING":
+        paths.pending_config_file.touch()
+    else:
+        data = {"active": "legacy", "pending": {"slot": "blue"}}
+        state = paths.run / "singbox-generations.json"
+        state.write_text(json.dumps(data if reason == "GENERATION_BUSY" else {}), encoding="utf-8")
+    with pytest.raises(check.ProjectionError, match=reason):
+        check.verify_rehearsal(paths, pair)
+
+
+def test_verify_rehearsal_rejects_marker_created_during_projection(rehearsal_pair, monkeypatch):
+    paths, pair = rehearsal_pair
+    project = check._project
+
+    def mark_dirty(paths, cfg):
+        paths.run.mkdir(parents=True)
+        paths.api_dirty_file.touch()
+        return project(paths, cfg)
+
+    monkeypatch.setattr(check, "_project", mark_dirty)
+    with pytest.raises(check.ProjectionError, match="INPUTS_CHANGED"):
+        check.verify_rehearsal(paths, pair)
