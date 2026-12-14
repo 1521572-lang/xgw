@@ -39,6 +39,7 @@ class XgwWindow(MainWindow):
         colors = theme.palette()
         self.tools = ToolsWindow(bridge, self, arrow_image=self.combo_arrow(colors))
         self._tools_previous_focus = None
+        self._settings_previous_focus = None
         self.tools.close_requested.connect(self._close_tools)
         bridge.section_requested.connect(self.open_section)
         login.finished.connect(self.on_login)
@@ -77,7 +78,7 @@ class XgwWindow(MainWindow):
     def _escape(self):
         if self.sidebar.hide_details():
             return
-        if self.drawer.isVisible():
+        if self.backdrop.isVisible():
             self.close_settings()
         elif hasattr(self, "tools") and self.tools.isVisible():
             self._close_tools()
@@ -220,7 +221,8 @@ class XgwWindow(MainWindow):
             #SettingsDrawer QPushButton#SettingsLink:hover {{
                 background: {c.fill_hover.qss}; border-color: {c.border_weak.qss};
             }}
-            #SettingsDrawer QPushButton#SettingsLink:focus {{
+            #SettingsDrawer QPushButton#SettingsLink:focus,
+            #SettingsDrawer QToolButton#DrawerClose:focus {{
                 border: 2px solid {c.border_focus.qss};
             }}
         """
@@ -240,14 +242,20 @@ class XgwWindow(MainWindow):
                             self.height() - Metrics.TITLE_BAR - Metrics.EDGE)
 
     def open_settings(self, animate=True):
+        if not self.backdrop.isVisible():
+            self._settings_previous_focus = self.focusWidget()
         self.sidebar.hide_details()
         super().open_settings(animate)
+        self.drawer.close_button.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def close_settings(self) -> None:
-        open_drawer = self.backdrop.isVisible()
+        if not self.backdrop.isVisible():
+            return
         super().close_settings()
-        if open_drawer and self.tools.isVisible():
-            self.tools.nav_buttons[self.tools.key].setFocus(Qt.FocusReason.OtherFocusReason)
+        previous, self._settings_previous_focus = self._settings_previous_focus, None
+        fallback = (self.tools.nav_buttons[self.tools.key] if self.tools.isVisible()
+                    else self.widgets.settings_button)
+        self._restore_focus(previous, fallback)
 
     def _tools_rect(self):
         return QtCore.QRect(0, Metrics.TITLE_BAR, self.width(),
@@ -266,12 +274,16 @@ class XgwWindow(MainWindow):
         self.tools.hide()
         self.widgets.set_active_section("")
         previous, self._tools_previous_focus = self._tools_previous_focus, None
+        self._restore_focus(previous, self.widgets.settings_button)
+
+    @staticmethod
+    def _restore_focus(previous: QtWidgets.QWidget | None, fallback: QtWidgets.QWidget) -> None:
         if previous is not None:
             with suppress(RuntimeError):  # Qt мог удалить элемент, пока был открыт раздел.
                 if previous.isVisible() and previous.isEnabled():
                     previous.setFocus(Qt.FocusReason.OtherFocusReason)
                     return
-        self.widgets.settings_button.setFocus(Qt.FocusReason.OtherFocusReason)
+        fallback.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def open_section(self, key):
         from_drawer = self.backdrop.isVisible()
@@ -291,18 +303,34 @@ class XgwWindow(MainWindow):
         self.widgets.set_active_section(key)
 
     def focusNextPrevChild(self, forward: bool) -> bool:
-        if not hasattr(self, "tools") or not self.tools.isVisible() or self.backdrop.isVisible():
+        if not hasattr(self, "tools"):
             return super().focusNextPrevChild(forward)
-        origin = self.focusWidget() or self.tools.nav_buttons[self.tools.key]
+        if self.backdrop.isVisible():
+            scope = self.drawer
+            fallback = self.drawer.close_button
+        elif self.tools.isVisible():
+            scope = self.tools
+            fallback = self.tools.nav_buttons[self.tools.key]
+        elif self.drawer.isVisible():  # Панель ещё уходит с экрана после закрытия.
+            scope = self
+            fallback = self.widgets.settings_button
+        else:
+            return super().focusNextPrevChild(forward)
+        origin = self.focusWidget() or fallback
         step = (QtWidgets.QWidget.nextInFocusChain if forward
                 else QtWidgets.QWidget.previousInFocusChain)
         reason = Qt.FocusReason.TabFocusReason if forward else Qt.FocusReason.BacktabFocusReason
         widget = step(origin)
         while widget is not origin:
             target = widget.focusProxy() or widget
-            if (self.tools.isAncestorOf(target) and target is not origin and target.isVisible()
+            in_scope = scope.isAncestorOf(target) and (
+                scope is not self or not self.drawer.isAncestorOf(target)
+            )
+            if (in_scope and target is not origin and target.isVisible()
                     and target.isEnabled() and widget.focusPolicy() & Qt.FocusPolicy.TabFocus):
                 widget.setFocus(reason)
+                if scope is self.drawer and self.drawer.scroll_area.isAncestorOf(target):
+                    self.drawer.scroll_area.ensureWidgetVisible(target)
                 return True
             widget = step(widget)
         return True
