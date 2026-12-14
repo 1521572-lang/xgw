@@ -93,3 +93,46 @@ def test_drift_after_restore_fails_even_without_tray(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "fingerprint", lambda *_: next(snapshots))
     with pytest.raises(ValueError, match="restored payload"):
         runner.rehearse(tmp_path / "baseline", tmp_path, False)
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_auto_tray_probes_only_inside_a_fresh_x11_session(monkeypatch, tmp_path, missing):
+    env = {"PATH": "/usr/bin", "DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-0",
+           "XAUTHORITY": "/private/host", "DBUS_SESSION_BUS_ADDRESS": "host"}
+    launch_calls = []
+    monkeypatch.setattr(runner.shutil, "which", lambda tool, *, path:
+                        None if missing and tool == "trayer" else f"/usr/bin/{tool}")
+
+    def launch(args, *, env, cwd, timeout):
+        launch_calls.append(args)
+        assert not {"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
+                    "DBUS_SESSION_BUS_ADDRESS"} & env.keys()
+        assert env["QT_QPA_PLATFORM"] == "xcb"
+        assert env["XDG_RUNTIME_DIR"] == str(tmp_path / "tray-runtime")
+        assert args[:5] == ["timeout", "-k", "5s", "45s", "xvfb-run"]
+        assert args[8:12] == ["dbus-run-session", "--", "env", "XGW_TEST_TRAY_XVFB=1"]
+        assert args[-2:] == ["tray-auto", str(tmp_path / "prefix")]
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(runner.subprocess, "run", launch)
+    status = runner.probe("tray-auto", tmp_path / "prefix", env)
+    assert status == ("BLOCKED" if missing else "PASS")
+    assert len(launch_calls) == (0 if missing else 1)
+    assert env["DISPLAY"] == ":0"
+
+
+def test_auto_tray_rehearsal_selects_new_phase_without_a_desktop(monkeypatch, tmp_path):
+    calls = []
+    baseline = tmp_path / "baseline"
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setattr(runner, "stage", lambda source, *_: calls.append(source))
+    monkeypatch.setattr(runner, "fingerprint", lambda *_: {})
+
+    def probe(phase, _prefix, _env):
+        calls.append(phase)
+        return "PASS"
+
+    monkeypatch.setattr(runner, "probe", probe)
+    assert runner.rehearse(baseline, tmp_path, False, tray_auto=True) == 0
+    assert calls == [baseline, runner.ROOT, "wan", "tray-auto", baseline]

@@ -6,9 +6,10 @@ import json
 import math
 import os
 import socket
+import subprocess
 import sys
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 FIXTURE = Path(__file__).resolve().parents[2] / "tests/fixtures/gui/state-work.json"
@@ -159,10 +160,32 @@ def gateway_status(app, prefix):
     return 0
 
 
-def tray(app):
+@contextmanager
+def tray_host():
+    with subprocess.Popen(["trayer", "--edge", "top", "--align", "right",
+                           "--widthtype", "request", "--height", "30"]) as process:
+        try:
+            yield
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=3)
+
+
+def tray(app, *, automatic=False):
     from vpn_ui.qt import Qt, QtCore, QtGui, QtWidgets
     from xgw.trayapp import TrayApp
 
+    if automatic:
+        deadline = time.monotonic() + 8
+        while (not QtWidgets.QSystemTrayIcon.isSystemTrayAvailable()
+               and time.monotonic() < deadline):
+            app.processEvents()
+            time.sleep(0.1)
     if not QtWidgets.QSystemTrayIcon.isSystemTrayAvailable():
         print("TRAY_HOST=BLOCKED", flush=True)
         return 77
@@ -196,15 +219,36 @@ def tray(app):
     painter.end()
     ui.icon.setIcon(QtGui.QIcon(mark))
     opened = False
+    clicked = False
+
+    def input_event(*args):
+        try:
+            subprocess.run(
+                ["xdotool", *args], check=True, timeout=3, stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError):
+            print("TRAY_INPUT=FAILED", flush=True)
+            app.exit(1)
 
     def observe():
-        nonlocal opened
+        nonlocal opened, clicked
+        if automatic and not clicked:
+            icon = ui.icon.geometry()
+            center = icon.center()
+            screen = app.screenAt(center)
+            if icon.isValid() and screen is not None and screen.geometry().contains(icon):
+                clicked = True
+                print("TRAY_ICON=DOCKED", flush=True)
+                input_event("mousemove", str(center.x()), str(center.y()), "click", "2")
         if ui.quick.isVisible():
             if not ui.quick.screen().availableGeometry().contains(ui.quick.frameGeometry()):
                 app.exit(1)
             elif not opened:
                 opened = True
                 print("QUICK=VISIBLE", flush=True)
+                if automatic:
+                    input_event("key", "Escape")
         elif opened:
             print("QUICK=CLOSED", flush=True)
             app.exit(0)
@@ -212,7 +256,9 @@ def tray(app):
     timer = QtCore.QTimer()
     timer.timeout.connect(observe)
     timer.start(100)
-    QtCore.QTimer.singleShot(150000, lambda: app.exit(77))
+    QtCore.QTimer.singleShot(
+        25000 if automatic else 150000, lambda: app.exit(1 if automatic else 77),
+    )
     try:
         ui.icon.show()
         print("TRAY_TEST_READY", flush=True)
@@ -225,6 +271,8 @@ def tray(app):
 
 def main():
     phase, directory = sys.argv[1:]
+    if phase == "tray-auto" and os.environ.get("XGW_TEST_TRAY_XVFB") != "1":
+        raise ValueError("the automated tray action requires the disposable Xvfb session")
     prefix = Path(directory).resolve()
     if (os.geteuid() == 0 or prefix == Path("/") or prefix != Path(os.environ["XGW_ROOT"])
             or prefix.stat().st_uid != os.getuid() or prefix.stat().st_mode & 0o077):
@@ -239,16 +287,16 @@ def main():
     if (Path(xgw.__file__).resolve().parent != lib / "xgw"
             or Path(vpn_ui.__file__).resolve().parent != desktop / "vpn_ui"):
         raise ValueError("imports outside temporary installation")
-    app = QtWidgets.QApplication([])
-    app.setApplicationName("XGW TEST")
-    if phase == "wan":
-        return wan(app, prefix)
-    if phase == "wan-fixture":
-        return wan(app, prefix, fixture=True)
-    if phase == "status-fixture":
-        return gateway_status(app, prefix)
-    if phase == "tray":
-        return tray(app)
+    automatic = phase == "tray-auto"
+    with tray_host() if automatic else nullcontext():
+        app = QtWidgets.QApplication([])
+        app.setApplicationName("XGW TEST")
+        if phase in ("wan", "wan-fixture"):
+            return wan(app, prefix, fixture=phase == "wan-fixture")
+        if phase == "status-fixture":
+            return gateway_status(app, prefix)
+        if phase in ("tray", "tray-auto"):
+            return tray(app, automatic=automatic)
     raise ValueError("unknown phase")
 
 

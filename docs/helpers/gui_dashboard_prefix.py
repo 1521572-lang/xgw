@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -29,10 +30,27 @@ def stage(source, prefix, env):
 
 
 def probe(phase, prefix, env):
+    command = [sys.executable, "-I", "-B", str(SESSION), phase, str(prefix)]
+    if phase == "tray-auto":
+        tools = ("xvfb-run", "Xvfb", "xauth", "dbus-run-session", "trayer", "xdotool")
+        missing = [tool for tool in tools if shutil.which(tool, path=env.get("PATH")) is None]
+        if missing:
+            print("TRAY_AUTO=BLOCKED MISSING=" + ",".join(missing), flush=True)
+            return "BLOCKED"
+        env = {key: value for key, value in env.items() if key not in {
+            "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS",
+        }}
+        runtime = prefix.parent / "tray-runtime"
+        runtime.mkdir(mode=0o700)
+        env.update(QT_QPA_PLATFORM="xcb", XDG_RUNTIME_DIR=str(runtime))
+        command = [
+            "timeout", "-k", "5s", "45s", "xvfb-run", "-a", "-s",
+            "-screen 0 1280x800x24 -nolisten tcp", "dbus-run-session", "--",
+            "env", "XGW_TEST_TRAY_XVFB=1", *command,
+        ]
     try:
         result = subprocess.run(
-            [sys.executable, "-I", "-B", str(SESSION), phase, str(prefix)],
-            env=env, cwd=prefix.parent, timeout=180,
+            command, env=env, cwd=prefix.parent, timeout=180,
         )
         rc = result.returncode
     except subprocess.TimeoutExpired:
@@ -42,7 +60,8 @@ def probe(phase, prefix, env):
     return status
 
 
-def rehearse(baseline, work, tray, *, source=ROOT, fixture_wan=False, fixture_status=False):
+def rehearse(baseline, work, tray, *, source=ROOT, fixture_wan=False, fixture_status=False,
+             tray_auto=False):
     prefix = work / "prefix"
     prefix.mkdir(mode=0o700)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("XGW_", "PYTHON"))}
@@ -63,7 +82,9 @@ def rehearse(baseline, work, tray, *, source=ROOT, fixture_wan=False, fixture_st
         results = [probe(phase, prefix, offscreen)]
         if fixture_status:
             results.append(probe("status-fixture", prefix, offscreen))
-        if tray and (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
+        if tray_auto:
+            results.append(probe("tray-auto", prefix, env))
+        elif tray and (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
             results.append(probe("tray", prefix, env))
         else:
             print("TRAY=BLOCKED NO_DESKTOP_OR_NOT_REQUESTED", flush=True)
@@ -83,7 +104,9 @@ def main():
     parser.add_argument("--fixture-wan", action="store_true", help="Use counters in the test prefix")
     parser.add_argument("--fixture-status", action="store_true",
                         help="Check VPN transition labels with an offline gateway fixture")
-    parser.add_argument("--tray", action="store_true", help="Show a temporary TEST tray item")
+    tray = parser.add_mutually_exclusive_group()
+    tray.add_argument("--tray", action="store_true", help="Show a temporary TEST tray item")
+    tray.add_argument("--tray-auto", action="store_true", help="Exercise the TEST tray on Xvfb")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("run as a regular user")
@@ -91,7 +114,7 @@ def main():
     with TemporaryDirectory(prefix="xgw-dashboard-") as work:
         return rehearse(args.baseline.resolve(strict=True), Path(work).resolve(), args.tray,
                         source=args.source.resolve(strict=True), fixture_wan=args.fixture_wan,
-                        fixture_status=args.fixture_status)
+                        fixture_status=args.fixture_status, tray_auto=args.tray_auto)
 
 
 if __name__ == "__main__":
