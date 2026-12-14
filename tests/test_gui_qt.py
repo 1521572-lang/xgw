@@ -12,6 +12,7 @@ import time
 from contextlib import closing
 from http import HTTPStatus
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 import pytest
@@ -624,6 +625,50 @@ def test_second_start_raises_the_first_window(qapp):
     wait(qapp, lambda: raised)
     first.server.close()
     assert not gui_app.SingleInstance(name + "-none").notify_running()
+
+
+def test_live_gui_socket_survives_startup_collision(qapp):
+    name = f"xgw-gui-race-{os.getpid()}"
+    first = gui_app.SingleInstance(name, "same")
+    second = gui_app.SingleInstance(name, "same")
+    raised = []
+    try:
+        assert first.listen(lambda: raised.append("first"))
+        assert not second.listen(lambda: raised.append("second"))
+        assert second.claim(lambda: raised.append("second"), lambda: None) == 0
+        wait(qapp, lambda: raised)
+        assert raised == ["first"]
+    finally:
+        second.server.close()
+        first.server.close()
+
+
+def test_gui_recovers_stale_socket(qapp):
+    with TemporaryDirectory(prefix="xgw-ipc-") as temp:
+        endpoint = str(Path(temp) / "gui.sock")
+        with socket.socket(socket.AF_UNIX) as stale:
+            stale.bind(endpoint)
+        single = gui_app.SingleInstance(endpoint)
+        raised = []
+        try:
+            assert single.claim(lambda: raised.append(True), lambda: None) is None
+            assert gui_app.SingleInstance(endpoint).notify_running()
+            wait(qapp, lambda: raised)
+        finally:
+            single.server.close()
+
+
+def test_gui_keeps_regular_file_at_socket_path(qapp, capsys):
+    with TemporaryDirectory(prefix="xgw-ipc-") as temp:
+        endpoint = Path(temp) / "gui.sock"
+        endpoint.write_text("keep", encoding="utf-8")
+        single = gui_app.SingleInstance(str(endpoint))
+        try:
+            assert single.claim(lambda: None, lambda: None) == 2
+            assert endpoint.read_text(encoding="utf-8") == "keep"
+            assert "не удалось занять локальный сокет" in capsys.readouterr().err
+        finally:
+            single.server.close()
 
 
 def test_launcher_default_and_persistent_builtin_rollback(tmp_path, monkeypatch, qapp):

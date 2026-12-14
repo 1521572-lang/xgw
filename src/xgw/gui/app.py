@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import os
+import stat
 import sys
 import time
 from pathlib import Path
@@ -111,18 +112,67 @@ class SingleInstance:
         return False
 
     def listen(self, on_raise, on_replace=None) -> bool:
-        from PyQt6.QtNetwork import QLocalServer
+        from PyQt6.QtCore import QDir, QStandardPaths
+
+        from ..paths import LockTimeout, file_lock
+
+        runtime = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.RuntimeLocation)
+        if not runtime:
+            return False
+        endpoint = Path(QDir.tempPath()) / self.name
+        key = hashlib.sha256(os.fsencode(endpoint)).hexdigest()
+        lock = Path(runtime) / f"xgw-gui-{key}.lock"
+        try:
+            with file_lock(lock, timeout=2.0, mode=0o600):
+                if not self._bind(endpoint):
+                    return False
+        except (LockTimeout, OSError):
+            return False
 
         self.handlers.append(on_raise)
         if on_replace is not None:
             self.replace_handlers.append(on_replace)
-        if not self.server.listen(self.name):
-            # Сокет от упавшего окна остался в /run/user/<uid>: убрать и занять снова.
-            QLocalServer.removeServer(self.name)
-            if not self.server.listen(self.name):
-                return False
         self.server.newConnection.connect(self._accept)
         return True
+
+    def _bind(self, endpoint: Path) -> bool:
+        from PyQt6.QtNetwork import QAbstractSocket, QLocalServer, QLocalSocket
+
+        if self.server.listen(self.name):
+            return True
+        if self.server.serverError() != QAbstractSocket.SocketError.AddressInUseError:
+            return False
+
+        peer = QLocalSocket()
+        peer.connectToServer(self.name)
+        if peer.waitForConnected(500):
+            return False
+        error = peer.error()
+        if error == QLocalSocket.LocalSocketError.ConnectionRefusedError:
+            # Убираем только оставшийся после аварии узел сокета. Проверка и повторный
+            # bind проходят под той же блокировкой, что и обычный запуск.
+            with contextlib.suppress(FileNotFoundError):
+                if not stat.S_ISSOCK(endpoint.lstat().st_mode):
+                    return False
+                QLocalServer.removeServer(self.name)
+        elif error != QLocalSocket.LocalSocketError.ServerNotFoundError:
+            return False
+        return self.server.listen(self.name)
+
+    def claim(self, on_raise, on_replace) -> int | None:
+        """None — можно открыть окно. Иначе результат запуска для CLI."""
+        if self.listen(on_raise, on_replace):
+            return None
+        if self.notify_desktop():
+            return 0
+        # Пока создавалось окно, мог открыться другой экземпляр. После передачи
+        # сокета от старой версии повторяем попытку занять его.
+        if self.listen(on_raise, on_replace):
+            return None
+        if self.notify_running():
+            return 0
+        print("Окно XGW: не удалось занять локальный сокет.", file=sys.stderr)
+        return 2
 
     def _accept(self) -> None:
         socket = self.server.nextPendingConnection()
@@ -238,13 +288,16 @@ def main(argv: list[str] | None = None, *, builtin: bool = False,
     client = clienting.ApiClient(model.load_session(path))
     flow = login.LoginFlow(client.exchange)
     main_window = window.MainWindow(client, flow, path)
-    _watch_exit(main_window, app)
 
     def replaced() -> None:  # запущено окно новой версии: это закрывается
         main_window.close()
         app.quit()
 
-    single.listen(main_window.bring_to_front, replaced)
+    result = single.claim(main_window.bring_to_front, replaced)
+    if result is not None:
+        main_window.close()
+        return result
+    _watch_exit(main_window, app)
     main_window.show()
     client.start()
     return int(app.exec())
