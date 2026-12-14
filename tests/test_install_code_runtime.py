@@ -1,4 +1,6 @@
 import json
+import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -63,3 +65,56 @@ def test_runtime_accepts_only_a_consistent_stable_generation(tmp_path, monkeypat
 def test_runtime_rejects_partial_or_contradictory_state(state, marker, summary, units, error):
     with pytest.raises(check.StateError, match=error):
         check.stable_slot(state, marker, summary, units)
+
+
+def _gui_status(root, **changes):
+    sample = {"daemon": True, "updated": 995, "state": "HEALTHY", "pending_restart": False,
+              "xray": {"ok": True}, "capture": {"mode": "on"}}
+    _write(root, "run/xgw/status.json", json.dumps({**sample, **changes}).encode())
+
+
+def test_gui_snapshot_reports_partial_gateway_failure_without_server_identity(
+        tmp_path, monkeypatch, capsys):
+    _gui_status(tmp_path, state="DEGRADED", action="private runtime details", members=[
+        {"alive": True, "name": "private server"}, {"alive": False}, {"alive": None},
+    ], spares=[{"verdict": "SLOW"}, {"verdict": "TIMEOUT"}])
+    monkeypatch.setattr(sys, "argv", ["check", "gui-snapshot", "--root", str(tmp_path)])
+    monkeypatch.setattr(check, "time", SimpleNamespace(time=lambda: 1000))
+    assert check.main() == 1
+    output = capsys.readouterr().out
+    assert "private" not in output
+    assert json.loads(output) == {
+        "ready": False, "state": "DEGRADED", "snapshot_age_s": 5,
+        "reasons": ["XGW_GATEWAY_NOT_HEALTHY"],
+        "members": {"alive": 1, "dead": 1, "unmeasured": 1},
+        "spares": {"total": 2, "last_scan_ok_or_slow": 1},
+        "replacement_unavailable_reported": False,
+    }
+
+    _gui_status(tmp_path, updated=1000)
+    assert check.main() == 0
+    assert json.loads(capsys.readouterr().out)["ready"] is True
+
+
+@pytest.mark.parametrize("updated", [819, 1001, True, None, float("nan")])
+def test_gui_snapshot_rejects_stale_future_or_unknown_age(tmp_path, updated):
+    _gui_status(tmp_path, updated=updated)
+    result = check.gui_snapshot(tmp_path, 1000)
+    assert result["reasons"] == ["XGW_SNAPSHOT_NOT_FRESH"]
+    assert not result["ready"] and result["snapshot_age_s"] is None
+
+
+def test_gui_snapshot_reports_missing_prerequisites(tmp_path):
+    _gui_status(tmp_path, daemon=False, xray=[], capture={}, pending_restart=True, state="private")
+    result = check.gui_snapshot(tmp_path, 1000)
+    assert result["state"] == "UNKNOWN"
+    assert result["reasons"] == [
+        "XGW_DAEMON_NOT_CONFIRMED", "XGW_GATEWAY_NOT_HEALTHY", "XGW_XRAY_NOT_CONFIRMED",
+        "XGW_CAPTURE_NOT_ON", "XGW_RESTART_PENDING",
+    ]
+
+
+def test_gui_snapshot_reports_an_unreadable_snapshot(tmp_path):
+    _write(tmp_path, "run/xgw/status.json", b"[")
+    with pytest.raises(check.StateError, match="XGW_SNAPSHOT_UNREADABLE"):
+        check.gui_snapshot(tmp_path, 1000)

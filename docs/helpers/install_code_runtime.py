@@ -108,15 +108,67 @@ def runtime(root: Path, now: float) -> tuple[str, int]:
     return slot, port
 
 
+def gui_snapshot(root: Path, now: float) -> dict:
+    """Explain whether the last saved daemon status is ready for the GUI window."""
+    from xgw.apply.rotation import REPLACEABLE_VERDICTS
+    from xgw.watch.states import State
+    from xgw.watch.status_snapshot import load_json_object
+
+    snapshot = load_json_object(root / "run/xgw/status.json")
+    if snapshot is None:
+        raise StateError("XGW_SNAPSHOT_UNREADABLE")
+    updated = snapshot.get("updated")
+    fresh = type(updated) in (int, float) and now - 180 <= updated <= now
+    try:
+        state = State(snapshot.get("state"))
+    except (TypeError, ValueError):
+        state = None
+    xray = snapshot.get("xray")
+    capture = snapshot.get("capture")
+    checks = {
+        "XGW_SNAPSHOT_NOT_FRESH": fresh,
+        "XGW_DAEMON_NOT_CONFIRMED": snapshot.get("daemon") is True,
+        "XGW_GATEWAY_NOT_HEALTHY": state is State.HEALTHY,
+        "XGW_XRAY_NOT_CONFIRMED": isinstance(xray, dict) and xray.get("ok") is True,
+        "XGW_CAPTURE_NOT_ON": isinstance(capture, dict) and capture.get("mode") == "on",
+        "XGW_RESTART_PENDING": not snapshot.get("pending_restart"),
+    }
+    reasons = [reason for reason, passed in checks.items() if not passed]
+
+    member_rows, spare_rows = snapshot.get("members"), snapshot.get("spares")
+    members = [row for row in (member_rows if isinstance(member_rows, list) else [])
+               if isinstance(row, dict)]
+    spares = [row for row in (spare_rows if isinstance(spare_rows, list) else [])
+              if isinstance(row, dict)]
+    alive = sum(row.get("alive") is True for row in members)
+    dead = sum(row.get("alive") is False for row in members)
+    positive = sum(isinstance(row.get("verdict"), str) and row["verdict"] in REPLACEABLE_VERDICTS
+                   for row in spares)
+    return {
+        "ready": not reasons,
+        "reasons": reasons,
+        "state": state.value if state is not None else "UNKNOWN",
+        "snapshot_age_s": round(now - updated, 1) if fresh else None,
+        "members": {"alive": alive, "dead": dead, "unmeasured": len(members) - alive - dead},
+        "spares": {"total": len(spares), "last_scan_ok_or_slow": positive},
+        "replacement_unavailable_reported": bool(snapshot.get("stranded")),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("settings", "runtime"))
-    mode = parser.parse_args().mode
+    parser.add_argument("mode", choices=("settings", "runtime", "gui-snapshot"))
+    parser.add_argument("--root", type=Path, default=Path("/"))
+    args = parser.parse_args()
     try:
-        if mode == "settings":
-            print(json.dumps(settings(Path("/")), sort_keys=True))
+        if args.mode == "settings":
+            print(json.dumps(settings(args.root), sort_keys=True))
+        elif args.mode == "gui-snapshot":
+            result = gui_snapshot(args.root, time.time())
+            print(json.dumps(result, sort_keys=True))
+            return 0 if result["ready"] else 1
         else:
-            print(*runtime(Path("/"), time.time()))
+            print(*runtime(args.root, time.time()))
     except StateError as exc:
         print(str(exc), file=sys.stderr)
         return 1
