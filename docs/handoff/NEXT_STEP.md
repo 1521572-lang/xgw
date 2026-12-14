@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Проверка плана ротации sing-box после согласования Xray
+# Следующие шаги · P1 · Проверка автоматической ротации sing-box с запасными мостами
 
-**P1 · Проверка плана ротации sing-box после согласования Xray.** Flash сравнивает один план ротации с исходным и согласованным Xray на свежих конфигурациях ThinkCentre. Диагностика читает настройки обоих ядер и сравнивает планы в памяти. [Кандидат `6bc57ea1`](https://github.com/1521572-lang/xgw/commit/6bc57ea1fb175c44ba1bef2067187bef54f3fb2d) · [ТЗ Flash `93b9fae3`](https://github.com/1521572-lang/xgw/blob/93b9fae35fba83fe3cf8d8b42a25836509aab460/docs/handoff/P1-XRAY-RECONCILE-ROTATION-PREFLIGHT-THINKCENTRE-2026-12-14.md).
+**P1 · Проверка автоматической ротации sing-box с запасными мостами.** Flash проверяет план автоматической смены поколения на текущих запасных мостах и считает участников Xray с настроенным прямым входом sing-box. Диагностика читает настройки и локальный инвентарь. [Кандидат `c9f2c6a4`](https://github.com/1521572-lang/xgw/commit/c9f2c6a4ab40b6068f05cfb15a69a56ea62901b2) · [ТЗ Flash `4cb713cb`](https://github.com/1521572-lang/xgw/blob/4cb713cb6e99ec2bf62a6aa142ee06e6ea122831/docs/handoff/P1-XRAY-RECONCILE-AUTO-ROTATION-THINKCENTRE-2026-12-14.md).
+
+На `6bc57ea1` по ТЗ `93b9fae3` прошли 122 проверки. Стабильный снимок ThinkCentre показал два запасных моста в применённом Xray и 119 настроенных в sing-box. Ручная сверка вернула `no_active_bridge`. Согласование в памяти убрало расхождения по проверенным секциям Xray. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/9dfb0f6323c9ba1654447af847fa9f86b54f7de0/docs/reports/2026-12-14T1301Z_p1-xray-reconcile-rotation-preflight.md).
 
 На `6183d1b8` по ТЗ `18227ac1` прошли APPLIER 35/35, DIFF 12/12 и RUNTIME 1/1. В Noble VM подтверждены метрики TCP → Unix → TCP, локальный CONNECT во всех трёх состояниях и побайтный откат. На родительском коммите воспроизведена потеря CRLF. Рабочий запуск с реальной конфигурацией ждёт согласованного окна. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/540740280305b3c0603e3ce421b54fcf4a02290e/docs/reports/2026-12-14T1233Z_p1-xray-reconcile-runtime.md).
 
