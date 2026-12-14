@@ -54,6 +54,24 @@ def test_ignores_nested_status_words_and_reports_no_observed_span():
     assert not any(result["rotation_apply"].values())
 
 
+def test_prepare_failures_report_fixed_categories_without_details():
+    rows = [
+        _row(check.PREPARE_WARNING + "новое поколение не прошло настоящий запрос через мост: "
+             "sing-box не готов"),
+        _row(check.PREPARE_WARNING + "новое поколение не прошло настоящий запрос через мост "
+             "(private host and port)"),
+        _row(check.PREPARE_WARNING + "новый sing-box не прошёл check"),
+        _row(check.PREPARE_WARNING + "private error text"),
+    ]
+    result = check.summarize(rows, INVOCATION)
+    failures = result["generation_prepare_failures"]
+    assert {key: value for key, value in failures.items() if value} == {
+        "core_unready": 1, "bridge_probe_failed": 1, "config_check_failed": 1, "other": 1,
+    }
+    assert sum(failures.values()) == result["events"]["generation_prepare_failed"]
+    assert "private" not in json.dumps(result)
+
+
 def test_cli_distinguishes_empty_current_journal(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["rotation_journal", "--invocation", INVOCATION])
     monkeypatch.setattr(sys, "stdin", StringIO(""))

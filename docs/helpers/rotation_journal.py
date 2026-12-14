@@ -27,11 +27,26 @@ EVENTS = {
 ROTATION_APPLY = "apply: замена участника: "
 APPLY_MODES = ("api", "restart", "restart_deferred", "rejected", "rollback", "failed")
 OUTCOMES = {mode: describe(ApplyOutcome(mode)) for mode in APPLY_MODES}
+PREPARE_WARNING = EVENTS["generation_prepare_failed"] + " "
+PREPARE_REASONS = (
+    ("core_unready", "новое поколение не прошло настоящий запрос через мост: sing-box не готов"),
+    ("bridge_probe_failed", "новое поколение не прошло настоящий запрос через мост"),
+    ("xray_restart_required", "смена поколения потребовала бы перезапуска Xray"),
+    ("config_check_failed", "новый sing-box не прошёл check"),
+    ("generation_busy", "предыдущее поколение ещё завершается или API требует восстановления"),
+    ("missing_baseline", "нет исходного поколения sing-box"),
+    ("wireguard_conflict", "параллельная смена WireGuard не поддерживается"),
+    ("run_unconfirmed", "запуск кандидата sing-box не подтверждён"),
+    ("run_changed", "процесс нового поколения сменился во время проверки моста"),
+    ("prepare_cancelled", "подготовка поколения была отменена"),
+)
 
 
 def summarize(lines: Iterable[str], invocation: str) -> dict:
     counts = dict.fromkeys(EVENTS, 0)
     outcomes = dict.fromkeys(APPLY_MODES, 0)
+    failures = dict.fromkeys((kind for kind, _ in PREPARE_REASONS), 0)
+    failures["other"] = 0
     records = invalid = timestamped = 0
     first = last = None
     last_event = None
@@ -65,10 +80,16 @@ def summarize(lines: Iterable[str], invocation: str) -> dict:
         if event is not None:
             counts[event] += 1
             last_event = event
+            if event == "generation_prepare_failed":
+                reason = body.removeprefix(PREPARE_WARNING)
+                kind = next((kind for kind, text in PREPARE_REASONS if reason.startswith(text)),
+                            "other")
+                failures[kind] += 1
     return {
         "records": records, "invalid_json": invalid, "timestamped_records": timestamped,
         "record_span_s": round((last - first) / 1_000_000, 1) if timestamped >= 2 else None,
-        "events": counts, "rotation_apply": outcomes, "last_recognized_event": last_event,
+        "events": counts, "rotation_apply": outcomes, "generation_prepare_failures": failures,
+        "last_recognized_event": last_event,
     }
 
 
