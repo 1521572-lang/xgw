@@ -13,11 +13,13 @@ from docs.helpers import proton_code_live as window
 from docs.helpers.proton_code_rehearsal import BACKUP_PATHS, CODE_PATHS, fingerprint
 from xgw.store import SCHEMA_VERSION
 
-CURRENT_CANDIDATE = "d5026fb925b52c9f11c6c9590cfd45a9f559ad9e"
+PREVIOUS_CANDIDATE = "d5026fb925b52c9f11c6c9590cfd45a9f559ad9e"
+CURRENT_CANDIDATE = "06fbbf65bd517adbe1fdcd47b5690b60ae564a6b"
 
 
 @pytest.mark.parametrize("changed", [False, True])
-@pytest.mark.parametrize("candidate", [None, CURRENT_CANDIDATE], ids=["legacy", "current"])
+@pytest.mark.parametrize("candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE],
+                         ids=["legacy", "previous", "current"])
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
     marker = tmp_path / "marker"
