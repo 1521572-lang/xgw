@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import subprocess
 import sys
 import time
@@ -147,7 +148,19 @@ def rotation_details(snapshot: dict, members: list[dict], spare_count: int,
     }
 
 
-def gui_snapshot(root: Path, now: float, *, include_rotation: bool = False) -> dict:
+def _snapshot_time_state(updated: object, now: float) -> str:
+    if updated is None:
+        return "missing"
+    if type(updated) not in (int, float) or (type(updated) is float and not math.isfinite(updated)):
+        return "invalid"
+    if updated > now:
+        return "future"
+    if updated < now - 180:
+        return "expired"
+    return "fresh"
+
+
+def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool = False) -> dict:
     """Explain whether the last saved daemon status is ready for the GUI window."""
     from xgw.apply.rotation import REPLACEABLE_VERDICTS
     from xgw.watch.states import State
@@ -156,8 +169,12 @@ def gui_snapshot(root: Path, now: float, *, include_rotation: bool = False) -> d
     snapshot = load_json_object(root / "run/xgw/status.json")
     if snapshot is None:
         raise StateError("XGW_SNAPSHOT_UNREADABLE")
+    # Демон мог обновить файл между запуском команды и чтением снимка.
+    if now is None:
+        now = time.time()
     updated = snapshot.get("updated")
-    fresh = type(updated) in (int, float) and now - 180 <= updated <= now
+    time_state = _snapshot_time_state(updated, now)
+    fresh = time_state == "fresh"
     try:
         state = State(snapshot.get("state"))
     except (TypeError, ValueError):
@@ -188,6 +205,7 @@ def gui_snapshot(root: Path, now: float, *, include_rotation: bool = False) -> d
         "reasons": reasons,
         "state": state.value if state is not None else "UNKNOWN",
         "snapshot_age_s": round(now - updated, 1) if fresh else None,
+        "snapshot_time_state": time_state,
         "members": {"alive": alive, "dead": dead, "unmeasured": len(members) - alive - dead},
         "spares": {"total": len(spares), "last_scan_ok_or_slow": positive},
         "replacement_unavailable_reported": bool(snapshot.get("stranded")),
@@ -208,8 +226,7 @@ def main() -> int:
         if args.mode == "settings":
             print(json.dumps(settings(args.root), sort_keys=True))
         elif args.mode in ("gui-snapshot", "rotation-snapshot"):
-            result = gui_snapshot(args.root, time.time(),
-                                  include_rotation=args.mode == "rotation-snapshot")
+            result = gui_snapshot(args.root, include_rotation=args.mode == "rotation-snapshot")
             print(json.dumps(result, sort_keys=True))
             return 0 if result["ready"] else 1
         else:
