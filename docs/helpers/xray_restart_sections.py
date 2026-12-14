@@ -205,10 +205,12 @@ def compare(paths: Paths, *, include_reconcile: bool = False,
     return result
 
 
-def rotation_preflight(paths: Paths) -> dict:
+def rotation_preflight(paths: Paths, *, include_automatic: bool = False) -> dict:
     """Read both configurations and compare plans without preparing a generation."""
     singbox_path = paths.singbox_config_file
     stamp = _stamp(singbox_path)
+    inventory = engine.inventory_file(paths) if include_automatic else None
+    inventory_stamp = _stamp(inventory) if inventory is not None else None
     singbox = engine.read_json(singbox_path)
     _, applied, projected, cfg = _projection_inputs(paths)
     if stamp != _stamp(singbox_path):
@@ -221,7 +223,18 @@ def rotation_preflight(paths: Paths) -> dict:
         rotation = {"reason": "reconciliation_blocked"}
     else:
         rotation = rotation_projection(cfg, singbox, applied, staged)
-    return {"reconcile": reconcile_plan, "rotation": rotation}
+    result = {"reconcile": reconcile_plan, "rotation": rotation}
+    if inventory is not None:
+        automatic = rotation
+        if rotation["reason"] == "no_active_bridge":
+            automatic = rotation_projection(
+                cfg, singbox, applied, staged, require_active_bridge=False,
+            )
+        admission = engine.singbox_admission(cfg, paths, applied, singbox)
+        if inventory_stamp != _stamp(inventory) or stamp != _stamp(singbox_path):
+            raise ProjectionError("INPUTS_CHANGED")
+        result.update(automatic_rotation=automatic, admission=admission)
+    return result
 
 
 def export_rehearsal(paths: Paths, output: Path) -> dict:
@@ -268,11 +281,13 @@ def main() -> int:
                         help="Write both Xray configs to a new directory under a private parent")
     action.add_argument("--rotation-preflight", action="store_true",
                         help="Compare plans against the same applied sing-box configuration")
+    action.add_argument("--automatic-rotation-preflight", action="store_true",
+                        help="Also compare the daemon plan and count cached bridge candidates")
     args = parser.parse_args()
     try:
         paths = Paths(root=args.root.resolve())
-        if args.rotation_preflight:
-            result = rotation_preflight(paths)
+        if args.rotation_preflight or args.automatic_rotation_preflight:
+            result = rotation_preflight(paths, include_automatic=args.automatic_rotation_preflight)
         elif args.export_rehearsal is None:
             result = compare(paths, include_reconcile=args.reconcile,
                              include_capture_sniffing=args.capture_sniffing)

@@ -472,6 +472,33 @@ def test_prepare_api_switch_drain_and_next_generation(gateway, monkeypatch):
     g.abort(w.core, second)
 
 
+def test_spare_only_automatic_prepare_validates_remapped_bridge(gateway, monkeypatch):
+    w = gateway
+    spare = w.xray["outbounds"][0] | {"tag": "spare-test-aabb1122"}
+    w.xray["outbounds"] = [spare]
+    atomic_write_json(w.paths.xray_config_file, w.xray)
+    w.api.items = {spare["tag"]: copy.deepcopy(spare)}
+    checked_ports = []
+
+    def reply(_host, port, _url, **kwargs):
+        checked_ports.append(port)
+        return DownloadResult(ok=True)
+
+    monkeypatch.setattr(g, "bridge_check", REAL_BRIDGE_CHECK)
+    monkeypatch.setattr(g.checks, "http_get_via_proxy", reply)
+    with pytest.raises(ValueError, match="нет активного моста"):
+        g.prepare(w.core, w.old, w.xray, require_active_bridge=True)
+    assert not checked_ports and not w.api.calls
+
+    prepared = g.prepare(w.core, w.old, w.xray)
+    new_ports = p.xray_ports(prepared.xray)
+    assert set(checked_ports) == new_ports
+    assert len(checked_ports) == 1 and new_ports.isdisjoint(p.ports(w.old))
+    assert not w.api.calls
+    assert g.finish(w.core, w.applier, prepared).mode == "api"
+    assert w.api.items[spare["tag"]] == prepared.xray["outbounds"][0]
+
+
 def test_failed_bridge_leaves_old_without_api(gateway, monkeypatch):
     w = gateway
     monkeypatch.setattr(g, "bridge_check", lambda *args: False)

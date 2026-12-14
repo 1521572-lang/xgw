@@ -282,6 +282,74 @@ def test_rotation_preflight_rejects_changed_singbox_snapshot(rotation_configs, m
         check.rotation_preflight(paths)
 
 
+def test_automatic_preflight_with_only_spare_bridges(rotation_configs, monkeypatch, capsys):
+    paths, applied, active = rotation_configs
+    spare = applied["outbounds"][-1] | {"tag": "spare-nl-aabb1122"}
+    member = {"tag": "proxy-nl-ddee4455", "protocol": "blackhole"}
+    applied["outbounds"] = [row for row in applied["outbounds"]
+                            if not row["tag"].startswith("proxy-")]
+    applied["outbounds"].extend([spare, member])
+    active["inbounds"].append({"tag": "sb-in-ddee4455-d", "listen_port": 22002})
+    _write_rotation_configs(paths, applied, active)
+    inventory = check.engine.inventory_file(paths)
+    inventory.parent.mkdir(parents=True)
+    inventory.write_text(json.dumps({
+        "servers": [{"fingerprint": "ddee4455", "core": "dual", "name": "private-member"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv",
+                        ["xray_restart_sections", "--root", str(paths.root),
+                         "--automatic-rotation-preflight"])
+
+    assert check.main() == 0
+    output = capsys.readouterr()
+    result = json.loads(output.out)
+    assert result["rotation"]["reason"] == "no_active_bridge"
+    assert result["automatic_rotation"] == {
+        "reason": None,
+        "bridge_ports": 1,
+        "configured_bridge_ports": 2,
+        "baseline_restart_reasons": ["секция metrics", "основные inbounds"],
+        "reconciled_restart_reasons": [],
+        "candidate_bridge_ports": 1,
+        "candidate_ports_disjoint": True,
+        "api_outbound_replacements": 1,
+    }
+    assert result["admission"]["bridge_admission"] == {
+        "total": 1, "unresolved": 0, "eligible_dual": 1, "prepared": 1,
+    }
+    assert not output.err
+    assert all(value not in output.out for value in ("private-", "ddee4455", "aabb1122", "22001"))
+
+
+def test_automatic_rotation_preflight_rejects_spare_port_missing_from_singbox(rotation_configs):
+    paths, applied, active = rotation_configs
+    applied["outbounds"][-1]["tag"] = "spare-private-node"
+    active["inbounds"][0]["listen_port"] += 1
+    _write_rotation_configs(paths, applied, active)
+
+    result = check.rotation_preflight(paths, include_automatic=True)
+    assert result["rotation"]["reason"] == "no_active_bridge"
+    assert result["automatic_rotation"]["reason"] == "bridge_config_mismatch"
+    assert result["admission"]["bridge_admission"] is None
+
+
+def test_automatic_rotation_preflight_rejects_changed_inventory(rotation_configs, monkeypatch):
+    paths, applied, active = rotation_configs
+    _write_rotation_configs(paths, applied, active)
+    inventory = check.engine.inventory_file(paths)
+    inventory.parent.mkdir(parents=True)
+    admission = check.engine.singbox_admission
+
+    def replace_inventory(cfg, paths, xray, singbox_config):
+        counts = admission(cfg, paths, xray, singbox_config)
+        inventory.write_text('{"servers":[]}', encoding="utf-8")
+        return counts
+
+    monkeypatch.setattr(check.engine, "singbox_admission", replace_inventory)
+    with pytest.raises(check.ProjectionError, match="INPUTS_CHANGED"):
+        check.rotation_preflight(paths, include_automatic=True)
+
+
 def test_xray_check_accepts_staged_capture_sniffing(monkeypatch):
     binary = os.environ.get("XGW_XRAY_BIN")
     if not binary:

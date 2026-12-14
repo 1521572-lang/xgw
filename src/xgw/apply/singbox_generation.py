@@ -222,14 +222,14 @@ def _has_wireguard(config):
     )
 
 
-def rotation_projection(cfg, singbox, applied, reconciled):
+def rotation_projection(cfg, singbox, applied, reconciled, *, require_active_bridge=True):
     """Compare the generation plan against both Xray configs using the same bridges."""
     configured = processes.ports(singbox)
     bridges = processes.xray_ports(applied)
     result = {"bridge_ports": len(bridges), "configured_bridge_ports": len(configured)}
     if _has_wireguard(singbox):
         return result | {"reason": "wireguard"}
-    if not _carries_traffic(applied):
+    if require_active_bridge and not _carries_traffic(applied):
         return result | {"reason": "no_active_bridge"}
     if not bridges.issubset(configured):
         return result | {"reason": "bridge_config_mismatch"}
