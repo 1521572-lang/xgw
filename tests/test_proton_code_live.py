@@ -16,6 +16,7 @@ from xgw.store import SCHEMA_VERSION
 PREVIOUS_CANDIDATE = "d5026fb925b52c9f11c6c9590cfd45a9f559ad9e"
 CURRENT_CANDIDATE = "06fbbf65bd517adbe1fdcd47b5690b60ae564a6b"
 HANDOVER_CANDIDATE = "77877ecde63c46392c739c0f8c4e80df4706f88a"
+KEYBOARD_CANDIDATE = "362c25dd76f297508ca88ec6c2e9bb2c58a7c609"
 
 
 def test_handover_candidate_pins_the_accepted_archive():
@@ -24,10 +25,17 @@ def test_handover_candidate_pins_the_accepted_archive():
     )
 
 
+def test_keyboard_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[KEYBOARD_CANDIDATE] == (
+        "018a1a4981af432649a6efe1184776a391c679d6962dfc7f67936f3466de21a6"
+    )
+
+
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize(
-    "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE],
-    ids=["legacy", "previous", "current", "handover"],
+    "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE,
+                  KEYBOARD_CANDIDATE],
+    ids=["legacy", "previous", "current", "handover", "keyboard"],
 )
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
