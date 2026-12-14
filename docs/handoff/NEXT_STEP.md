@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Проверка реального комплекта Xray и отката
+# Следующие шаги · P1 · Репетиция запуска и отката Xray в VM
 
-**P1 · Проверка реального комплекта Xray и отката.** Flash проверяет ядром Xray исходную конфигурацию и подготовленного кандидата в Noble VM, затем восстанавливает исходный файл во временном каталоге. [Кандидат `8e0a525b`](https://github.com/1521572-lang/xgw/commit/8e0a525b83471bce29a4c01e4ea0be0ad6267d9d) · [ТЗ Flash `7d60a8fc`](https://github.com/1521572-lang/xgw/blob/7d60a8fc4483cf255ee795724506dc0d87ab6faa/docs/handoff/P1-XRAY-RECONCILE-BUNDLE-THINKCENTRE-2026-12-14.md).
+**P1 · Репетиция запуска и отката Xray в VM.** Flash проверяет перезапуск Xray после перехода метрик с TCP на Unix-сокет, локальный трафик до и после перезапуска, затем побайтное восстановление конфига и метрики после отката. [Кандидат `6183d1b8`](https://github.com/1521572-lang/xgw/commit/6183d1b82324b596f6430e0dcfd1709b336b92f4) · [ТЗ Flash `18227ac1`](https://github.com/1521572-lang/xgw/blob/18227ac1da806b48affc707753c0adf76272f270/docs/handoff/P1-XRAY-RECONCILE-RUNTIME-THINKCENTRE-2026-12-14.md).
+
+На `8e0a525b` по ТЗ `7d60a8fc` прошли 115 проверок. Xray 26.11.9 принял рабочий конфиг и подготовленный файл в режиме `run -test`. Во временном каталоге подтверждён побайтный возврат. Следующий этап проверяет работу запущенного ядра в VM. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/2f421736d714d73762492add275c3d92934a3fda/docs/reports/2026-12-14T1209Z_p1-xray-reconcile-bundle.md).
 
 На `06277209` по ТЗ `b229de20` прошли 114 проверок, включая `xray run -test` на синтетическом конфиге. На ThinkCentre различались только `routeOnly` и `domainsExcluded` у `tproxy-in` и `tun-in`. После согласования в памяти список остаточных секций пуст. Рабочее применение остаётся отдельным этапом. [Отчёт по входам перехвата](https://github.com/1521572-lang/xgw/blob/ad08a3833c72f33357311946447ed082577b3456/docs/reports/2026-12-14T1141Z_p1-xray-capture-reconcile.md).
 
