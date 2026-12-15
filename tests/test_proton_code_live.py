@@ -24,6 +24,7 @@ SESSION_EXPIRY_CANDIDATE = "af5c1409cb5a9af8fbdf0ab3f9bbb64db8d44938"
 FREEPOOL_WARNING_CANDIDATE = "2e8e7e6e60bbdc8f9939b1835cfbfaab2970c907"
 METRIC_KEYBOARD_CANDIDATE = "b66c9e45b91d83d9fef7f67a8f7b3ac91715b1b3"
 ROTATION_DECISION_CANDIDATE = "0389d54fdca732c3f5643252837d2f19637c04bf"
+XRAY_RESTART_SECTIONS_CANDIDATE = "fdc9174d2483a80666155da627ce7e69f665f896"
 
 
 def test_handover_candidate_pins_the_accepted_archive():
@@ -80,14 +81,22 @@ def test_rotation_decision_candidate_pins_the_accepted_archive():
     )
 
 
+def test_xray_restart_sections_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[XRAY_RESTART_SECTIONS_CANDIDATE] == (
+        "b44315ab06cc4504fb51fa2b1537f2de24f7836c111c99a9d26c79700de59045"
+    )
+
+
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize(
     "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE,
                   KEYBOARD_CANDIDATE, F1_WAN_CANDIDATE, TRAFFIC_AUTH_CANDIDATE,
                   ROTATION_BUDGET_CANDIDATE, SESSION_EXPIRY_CANDIDATE, FREEPOOL_WARNING_CANDIDATE,
-                  METRIC_KEYBOARD_CANDIDATE, ROTATION_DECISION_CANDIDATE],
+                  METRIC_KEYBOARD_CANDIDATE, ROTATION_DECISION_CANDIDATE,
+                  XRAY_RESTART_SECTIONS_CANDIDATE],
     ids=["legacy", "previous", "current", "handover", "keyboard", "f1-wan", "traffic-auth",
-         "rotation-budget", "session-expiry", "freepool-warning", "metric-keyboard", "rotation-decision"],
+         "rotation-budget", "session-expiry", "freepool-warning", "metric-keyboard", "rotation-decision",
+         "xray-restart-sections"],
 )
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
