@@ -20,7 +20,7 @@ from vpn_ui.qt import Qt  # noqa: E402
 from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge  # noqa: E402
 from vpn_ui.xgw.catalog import POOL  # noqa: E402
 from vpn_ui.xgw.window import XgwWindow  # noqa: E402
-from xgw.gui import client, listing, login  # noqa: E402
+from xgw.gui import client, listing, login, model  # noqa: E402
 
 
 def test_theme_belongs_to_current_qapplication():
@@ -181,6 +181,60 @@ def test_embedded_sections_open_inside_main_window_and_sync_theme(
         window.open_section("devices")
         QTest.keyClick(window.tools, Qt.Key.Key_Escape)
         assert not window.tools.isVisible()
+    finally:
+        close_qt(window, window.login, bridge, api)
+
+
+def test_traffic_clears_cached_rows_when_panel_access_is_revoked(
+        tmp_path, qapp, close_qt, monkeypatch):
+    session = model.Session(8080, "a" * 64)
+    api = GuardedApiClient(session)
+    bridge = XgwBridge(api)
+    bridge.timer.stop()
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
+    fixtures = Path(__file__).parent / "fixtures/gui"
+    state = json.loads((fixtures / "state-work.json").read_text())
+    state.update(now=time.time(), updated=time.time())
+    report = json.loads((fixtures / "traffic-work.json").read_text()) | {"days": 1}
+    pending = []
+
+    def fetch(kind, path, done):
+        assert kind == "traffic" and path == "/api/traffic?days=1"
+        pending.append(done)
+        return True
+
+    monkeypatch.setattr(api, "fetch", fetch)
+    try:
+        window.show()
+        api._set_link(client.LINK_OK, "")
+        bridge.on_state(state)
+        window.open_section("traffic")
+        page = window.tools.pages["traffic"]
+        pending.pop()(report, "")
+        previous = page.report
+        assert previous is not None and not page.table.isHidden()
+
+        api._set_link(client.LINK_OFFLINE, "")
+        assert page.report is previous and not page.table.isHidden()
+        assert "последние полученные данные" in page.note.text()
+
+        page.last_attempt = None
+        api._set_link(client.LINK_OK, "")
+        late = pending.pop()
+        api._set_link(client.LINK_AUTH, "")
+        assert page.report is None and page.table.isHidden()
+        assert page.devices.text(1) == "" and page.devices.toolTip(1) == ""
+        assert page.devices.childCount() == page.exits.childCount() == 0
+        late(report, "")
+        assert page.report is None and page.table.isHidden() and not pending
+
+        api.set_session(model.Session(session.port, session.cookie))
+        api._set_link(client.LINK_OK, "")
+        bridge.on_state(state)
+        window.open_section("traffic")
+        assert len(pending) == 1
+        pending.pop()(report, "")
+        assert page.report == previous and not page.table.isHidden()
     finally:
         close_qt(window, window.login, bridge, api)
 
