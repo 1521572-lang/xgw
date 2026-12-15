@@ -26,6 +26,13 @@ class XgwWindow(MainWindow):
         self.login, self.session_path = login, session_path
         self.theme_choice = "dark"
         super().__init__(bridge, title="XGW", **kwargs)
+        self._keyboard_tooltip = QtWidgets.QLabel(self)
+        self._keyboard_tooltip.setObjectName("KeyboardTooltip")
+        self._keyboard_tooltip.setTextFormat(Qt.TextFormat.PlainText)
+        self._keyboard_tooltip.setWordWrap(True)
+        self._keyboard_tooltip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._keyboard_tooltip.hide()
+        QtWidgets.QApplication.instance().focusChanged.connect(self._keyboard_tooltip.hide)
         self.map.enable_selection(country_name)
         self.map.country_clicked.connect(self._reveal_country)
         self.sidebar.markers_changed.connect(self.map.set_markers)
@@ -51,6 +58,7 @@ class XgwWindow(MainWindow):
                               "Ctrl+2": lambda: self._open_section("countries"),
                               "Ctrl+3": lambda: self._open_section("subscriptions"),
                               "Escape": self._escape,
+                              "F1": self._show_control_help,
                               "F5": lambda: self.bridge.client.poll_soon(0)}.items():
             shortcut = QtGui.QShortcut(QtGui.QKeySequence(keys), self)
             shortcut.activated.connect(handler)
@@ -75,7 +83,36 @@ class XgwWindow(MainWindow):
         # The sidebar owns visible markers, including its source and search filters.
         self._refocus()
 
+    def _show_control_help(self) -> None:
+        widget = self.focusWidget()
+        if (widget is None or not widget.isVisible()
+                or QtWidgets.QApplication.activePopupWidget() is not None):
+            return
+        panel = self._active_panel()
+        if panel is not None and not panel.isAncestorOf(widget):
+            return
+        text = widget.toolTip()
+        if not text:
+            return
+        QtWidgets.QToolTip.hideText()
+        tip = self._keyboard_tooltip
+        tip.setText(text)
+        edge = Metrics.EDGE
+        tip.setMaximumWidth(min(360, self.width() - 2 * edge))
+        tip.adjustSize()
+        anchor = widget.mapTo(self, widget.rect().bottomLeft())
+        x = max(edge, min(anchor.x(), self.width() - tip.width() - edge))
+        y = anchor.y() + 1
+        if y + tip.height() + edge > self.height():
+            y = widget.mapTo(self, widget.rect().topLeft()).y() - tip.height()
+        tip.move(x, max(edge, y))
+        tip.raise_()
+        tip.show()
+
     def _escape(self):
+        if self._keyboard_tooltip.isVisible():
+            self._keyboard_tooltip.hide()
+            return
         if self.sidebar.hide_details():
             return
         if self.backdrop.isVisible():
@@ -302,14 +339,20 @@ class XgwWindow(MainWindow):
         self.tools.raise_()
         self.widgets.set_active_section(key)
 
+    def _active_panel(self) -> QtWidgets.QWidget | None:
+        if self.backdrop.isVisible():
+            return self.drawer
+        if self.tools.isVisible():
+            return self.tools
+        return None
+
     def focusNextPrevChild(self, forward: bool) -> bool:
         if not hasattr(self, "tools"):
             return super().focusNextPrevChild(forward)
-        if self.backdrop.isVisible():
-            scope = self.drawer
+        scope = self._active_panel()
+        if scope is self.drawer:
             fallback = self.drawer.close_button
-        elif self.tools.isVisible():
-            scope = self.tools
+        elif scope is self.tools:
             fallback = self.tools.nav_buttons[self.tools.key]
         elif self.drawer.isVisible():  # Панель ещё уходит с экрана после закрытия.
             scope = self
@@ -356,6 +399,7 @@ class XgwWindow(MainWindow):
         self.bridge.client.set_visible(not self.isMinimized())
 
     def hideEvent(self, event):
+        self._keyboard_tooltip.hide()
         self.bridge.client.set_visible(False)
         self.bridge.clear_wan()
         super().hideEvent(event)

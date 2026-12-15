@@ -59,6 +59,7 @@ class ApiClient(QObject):
         self.backoff = model.Backoff(rng) if rng is not None else model.Backoff()
         self.actions = model.ActionGuard()
         self.visible = True
+        self._visibility_generation = 0
         self.running = False
         self._poll_after_reply = False
         self.link, self.link_text = "", ""
@@ -123,8 +124,11 @@ class ApiClient(QObject):
 
     def set_visible(self, visible: bool) -> None:
         """Окно показали — опросить сразу; скрыли — следующий опрос через POLL_HIDDEN."""
-        was, self.visible = self.visible, visible
-        if visible and not was and self.running:
+        if self.visible == visible:
+            return
+        self.visible = visible
+        self._visibility_generation += 1
+        if visible and self.running:
             self.poll_soon(0.0)
 
     def poll_soon(self, seconds: float) -> None:
@@ -149,11 +153,12 @@ class ApiClient(QObject):
         if number is None:
             return  # прежний опрос ещё идёт: его ответ назначит следующий
         self.timer.stop()
+        visibility_generation = self._visibility_generation
         reply = self.network.get(_request(f"{self.session.base}/api/state",
                                           cookie=self.session.cookie))
-        self._send(reply, lambda: self._state_done(reply, number))
+        self._send(reply, lambda: self._state_done(reply, number, visibility_generation))
 
-    def _state_done(self, reply: QNetworkReply, number: int) -> None:
+    def _state_done(self, reply: QNetworkReply, number: int, visibility_generation: int) -> None:
         code, data = _status(reply), bytes(reply.readAll())
         network = reply.errorString() if reply.error() != QNetworkReply.NetworkError.NoError else ""
         reply.deleteLater()
@@ -163,6 +168,9 @@ class ApiClient(QObject):
         if code == 200:
             state = model.parse_json(data)
             if state is not None:
+                # После смены видимости график должен начать с нового отсчёта.
+                if visibility_generation != self._visibility_generation:
+                    state.pop("wan_sample", None)
                 self.backoff.reset()
                 self.state = state
                 stale = model.is_stale(state)
