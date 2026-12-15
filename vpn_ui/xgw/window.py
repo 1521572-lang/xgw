@@ -438,11 +438,14 @@ class XgwWindow(MainWindow):
         self.closed.emit()
         event.accept()
 
-    def changeEvent(self, event):
-        super().changeEvent(event)
+    def event(self, event: QtCore.QEvent) -> bool:
         if event.type() == QtCore.QEvent.Type.WindowDeactivate:
             self._hide_control_help()
-        elif event.type() == QtCore.QEvent.Type.WindowStateChange:
+        return super().event(event)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.WindowStateChange:
             self.bridge.client.set_visible(self.isVisible() and not self.isMinimized())
             if self.isMinimized():
                 self._hide_control_help()
