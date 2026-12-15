@@ -109,3 +109,87 @@ def test_state_poll_omits_wan_sample_from_previous_visibility(qapp, monkeypatch,
         assert client.timer.interval() == int(model.POLL_VISIBLE * 1000)
     finally:
         client.close()
+
+
+@pytest.mark.parametrize("denied", ["/api/state", "/api/pool", "/api/scan"])
+@pytest.mark.parametrize("reply_after_login", [False, True])
+def test_401_invalidates_current_session_replies(
+        qapp, monkeypatch, denied, reply_after_login):
+    client = clienting.ApiClient(model.Session(8080, "a" * 64))
+    payload = {"now": 1000, "updated": 999, "state": "HEALTHY"}
+    replies = {}
+    sent = []
+    events = []
+
+    def request(req, _body=None):
+        path = req.url().path()
+        sent.append(path)
+        reply = StateReply(200, payload | {"ok": True})
+        reply.path = path
+        return reply
+
+    def send(reply, callback):
+        replies[reply.path] = (reply, callback)
+
+    def complete(path, status):
+        reply, callback = replies.pop(path)
+        reply.status = status
+        callback()
+
+    def loaded(kind):
+        return lambda data, error: events.append((kind, data is not None, bool(error)))
+
+    monkeypatch.setattr(client, "network", SimpleNamespace(get=request, post=request))
+    monkeypatch.setattr(client, "_send", send)
+    client.stateReceived.connect(lambda state: events.append(("state", state)))
+    client.actionFinished.connect(lambda key, success, _: events.append((key, success)))
+    client.running = True
+    try:
+        client.poll()
+        complete("/api/state", 200)
+        assert client.state is not None and client.link == clienting.LINK_OK
+        events.clear()
+
+        client.poll()
+        assert client.fetch("pool", "/api/pool", loaded("pool"))
+        assert client.fetch("traffic", "/api/traffic", loaded("traffic"))
+        assert client.act("scan")
+        complete(denied, 401)
+        assert client.link == clienting.LINK_AUTH and client.state is None
+        if denied == "/api/pool":
+            assert events == [("pool", False, True)]
+        elif denied == "/api/scan":
+            assert events == [("scan", False)]
+        else:
+            assert not events
+        events.clear()
+
+        sent_before = sent.copy()
+        client.set_visible(False)
+        client.set_visible(True)
+        client.poll_soon(0)
+        client.poll()
+        assert not client.fetch("pool", "/api/pool", loaded("refused"))
+        assert not client.act("scan") and not client.act("refresh")
+        assert sent == sent_before and not client.timer.isActive()
+        assert events == [("refused", False, True)]
+        events.clear()
+
+        if reply_after_login:
+            client.set_session(model.Session(8080, "b" * 64))
+            assert client.timer.isActive()
+        for path in list(replies):
+            complete(path, 200)
+        assert not events and client.state is None and not client.actions.busy("scan")
+        assert client.link == clienting.LINK_AUTH
+
+        if not reply_after_login:
+            client.set_session(model.Session(8080, "b" * 64))
+        client.poll()
+        complete("/api/state", 200)
+        assert client.link == clienting.LINK_OK and events == [("state", payload | {"ok": True})]
+        assert client.fetch("pool", "/api/pool", loaded("pool"))
+        complete("/api/pool", 200)
+        assert events[-1] == ("pool", True, False)
+    finally:
+        client.close()
