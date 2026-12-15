@@ -610,6 +610,7 @@ def test_stale_scans_trigger_rescan_before_rotation(daemon):
     daemon.set_alive(**{victim.replace("-", "_"): False})
     daemon.tick()
     assert daemon.applied == [] and daemon.scanned == []  # на этом шаге скан только заказан
+    assert daemon.status()["selection"]["rotation_decision"] == "rescan_requested"
     daemon.refresh_wait = None  # Сверяем применённую замену после повторного скана.
     daemon.tick()
     assert len(daemon.scanned) == 3
@@ -1737,6 +1738,7 @@ def test_started_manual_scan_waits_for_probe_target_and_continues(daemon, monkey
     assert daemon.scan_pending and daemon._manual_scan
     assert daemon.scan_wait == "Проверка запасных ждёт восстановления адреса проб."
     assert daemon.status()["scan_wait"] == daemon.scan_wait
+    assert daemon.status()["selection"]["rotation_decision"] == "probe_target_unavailable"
 
     def check_while_busy(info, password, url=None):
         assert daemon.scan_pending
@@ -4713,11 +4715,14 @@ def test_generation_prepare_failure_delays_degraded_rotation_but_not_emergency(d
     monkeypatch.setattr(daemon, "_rebuild", rebuild)
     daemon.t += 59
     assert not daemon._rotate(view, daemon.observatory, State.DEGRADED, daemon.clock())
+    assert daemon._rotation_decision == "prepare_retry_wait"
     assert orders == []
     assert not daemon._rotate(view, daemon.observatory, State.ALL_DEAD, daemon.clock())
+    assert daemon._rotation_decision == "request_submitted"
     assert len(orders) == 1 and orders[0][1] is True
     daemon.t += 1
     assert not daemon._rotate(view, daemon.observatory, State.DEGRADED, daemon.clock())
+    assert daemon._rotation_decision == "request_submitted"
     assert len(orders) == 2 and orders[1][1] is False
 
 
