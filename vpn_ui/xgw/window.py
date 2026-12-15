@@ -25,8 +25,14 @@ class XgwWindow(MainWindow):
     def __init__(self, bridge, login, session_path, **kwargs):
         self.login, self.session_path = login, session_path
         self.theme_choice = "dark"
-        self._keyboard_tooltip = ""
         super().__init__(bridge, title="XGW", **kwargs)
+        self._keyboard_tooltip = QtWidgets.QLabel(self)
+        self._keyboard_tooltip.setObjectName("KeyboardTooltip")
+        self._keyboard_tooltip.setTextFormat(Qt.TextFormat.PlainText)
+        self._keyboard_tooltip.setWordWrap(True)
+        self._keyboard_tooltip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._keyboard_tooltip.hide()
+        QtWidgets.QApplication.instance().focusChanged.connect(self._keyboard_tooltip.hide)
         self.map.enable_selection(country_name)
         self.map.country_clicked.connect(self._reveal_country)
         self.sidebar.markers_changed.connect(self.map.set_markers)
@@ -86,15 +92,26 @@ class XgwWindow(MainWindow):
         if panel is not None and not panel.isAncestorOf(widget):
             return
         text = widget.toolTip()
-        if text:
-            self._keyboard_tooltip = text
-            point = widget.mapToGlobal(widget.rect().bottomLeft())
-            QtWidgets.QToolTip.showText(point, text, widget)
+        if not text:
+            return
+        QtWidgets.QToolTip.hideText()
+        tip = self._keyboard_tooltip
+        tip.setText(text)
+        edge = Metrics.EDGE
+        tip.setMaximumWidth(min(360, self.width() - 2 * edge))
+        tip.adjustSize()
+        anchor = widget.mapTo(self, widget.rect().bottomLeft())
+        x = max(edge, min(anchor.x(), self.width() - tip.width() - edge))
+        y = anchor.y() + 1
+        if y + tip.height() + edge > self.height():
+            y = widget.mapTo(self, widget.rect().topLeft()).y() - tip.height()
+        tip.move(x, max(edge, y))
+        tip.raise_()
+        tip.show()
 
     def _escape(self):
-        tip, self._keyboard_tooltip = self._keyboard_tooltip, ""
-        if tip and QtWidgets.QToolTip.isVisible() and QtWidgets.QToolTip.text() == tip:
-            QtWidgets.QToolTip.hideText()
+        if self._keyboard_tooltip.isVisible():
+            self._keyboard_tooltip.hide()
             return
         if self.sidebar.hide_details():
             return
@@ -382,6 +399,7 @@ class XgwWindow(MainWindow):
         self.bridge.client.set_visible(not self.isMinimized())
 
     def hideEvent(self, event):
+        self._keyboard_tooltip.hide()
         self.bridge.client.set_visible(False)
         self.bridge.clear_wan()
         super().hideEvent(event)

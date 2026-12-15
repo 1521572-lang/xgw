@@ -42,7 +42,7 @@ def build(colors: Palette, family: str, arrow_image: str = "") -> str:
 * {{ font-family: "{family}"; outline: 0; }}
 QWidget#MainWindow {{ background: {c.bg_norm.qss}; }}
 QLabel {{ color: {c.text.qss}; background: transparent; {_font(BODY)} }}
-QToolTip {{ background: {c.bg_strong.qss}; color: {c.text.qss};
+QToolTip, QLabel#KeyboardTooltip {{ background: {c.bg_strong.qss}; color: {c.text.qss};
     border: 1px solid {c.border_weak.qss}; padding: 4px 8px; {_font(CAPTION)} }}
 QToolButton {{ background: transparent; border: none; border-radius: {Metrics.CONTROL_RADIUS}px; }}
 QToolButton:hover {{ background: {c.fill_hover.qss}; }}

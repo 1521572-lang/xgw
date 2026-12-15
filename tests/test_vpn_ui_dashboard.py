@@ -465,9 +465,13 @@ def test_section_help_is_in_tooltips_only(dashboard, width, theme):
 @pytest.mark.parametrize("surface", ["home", "settings", "section"])
 def test_f1_shows_focused_control_help(dashboard, surface):
     window, _data = dashboard
+    keyboard_tip = window.findChild(QtWidgets.QLabel, "KeyboardTooltip")
+    tip = keyboard_tip if keyboard_tip is not None else QtWidgets.QToolTip
     window.activateWindow()
     QtWidgets.QApplication.processEvents()
     if surface == "settings":
+        window.resize(720, 480)
+        window.apply_theme("light")
         window.open_settings(animate=False)
         widget = window.drawer._links[0]
     elif surface == "section":
@@ -479,21 +483,25 @@ def test_f1_shows_focused_control_help(dashboard, surface):
     assert widget.toolTip() and window.focusWidget() is widget
     try:
         QTest.keyClick(widget, Qt.Key.Key_F1)
-        assert QtWidgets.QToolTip.isVisible()
-        assert QtWidgets.QToolTip.text() == widget.toolTip()
+        assert tip.isVisible()
+        assert tip.text() == widget.toolTip()
+        if keyboard_tip is not None:
+            assert window.rect().contains(keyboard_tip.geometry())
         assert window.focusWidget() is widget
 
         QTest.keyClick(widget, Qt.Key.Key_Escape)
+        assert not tip.isVisible()
         assert window.focusWidget() is widget
         assert window.backdrop.isVisible() == (surface == "settings")
         assert window.tools.isVisible() == (surface == "section")
-        QTest.qWait(420)
-        assert not QtWidgets.QToolTip.isVisible()
         if surface != "home":
             QTest.keyClick(widget, Qt.Key.Key_Escape)
             assert not window.backdrop.isVisible() and not window.tools.isVisible()
     finally:
-        QtWidgets.QToolTip.hideText()
+        if keyboard_tip is not None:
+            keyboard_tip.hide()
+        else:
+            QtWidgets.QToolTip.hideText()
 
 
 def test_f1_leaves_a_control_without_help_alone(dashboard):
@@ -505,8 +513,23 @@ def test_f1_leaves_a_control_without_help_alone(dashboard):
     button.setFocus(Qt.FocusReason.TabFocusReason)
     QTest.keyClick(button, Qt.Key.Key_F1)
     assert window.focusWidget() is button
-    assert not QtWidgets.QToolTip.isVisible()
+    assert not window._keyboard_tooltip.isVisible()
     assert not window.backdrop.isVisible() and not window.tools.isVisible()
+
+
+def test_f1_tooltip_closes_when_focus_moves(dashboard):
+    window, _data = dashboard
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    window.open_section("diagnostics")
+    widget = window.tools.nav_buttons["diagnostics"]
+    QTest.keyClick(widget, Qt.Key.Key_F1)
+    assert window._keyboard_tooltip.isVisible()
+
+    QTest.keyClick(widget, Qt.Key.Key_Tab)
+    focused = window.focusWidget()
+    assert focused is not None and focused is not widget and window.tools.isAncestorOf(focused)
+    assert not window._keyboard_tooltip.isVisible()
 
 
 def _check_tab_cycle(window, scope, start, expected, viewport=None):
