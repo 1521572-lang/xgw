@@ -12,6 +12,7 @@ Flash, проверьте перенос принятой паузы между 
 | Ветка бандла | `refs/heads/codex/rotation-prepare-budget-1914cda3-20261215` |
 | SHA-256 бандла | `0c0c948b7c08c5f8817310f62051aa53d47b25d83983cdf1ef6c43b0e95cd50e` |
 | Принятый стенд временного префикса | `eed9659bdb4696fcdf3129c544b067d8dd6eaa14` |
+| Источник проверки пакетов Noble | `f75e21a0cd8167e9fdd45537c4d70a2297877bef` |
 | Принятый помощник завершения VM | `5644b5528aecd11b822af64de93e36363aadd1c9` |
 | SHA-256 принятого qcow2 | `b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747` |
 
@@ -30,6 +31,7 @@ code=4775082936e0e4815e6f82318628003c50982b35
 baseline=1914cda32d140b71616a1557dafd83abffc46d3e
 accepted=70dc62fbe9c6b9268b9a2faa12275a455dbd0f6d
 runner=eed9659bdb4696fcdf3129c544b067d8dd6eaa14
+packages=f75e21a0cd8167e9fdd45537c4d70a2297877bef
 shutdown=5644b5528aecd11b822af64de93e36363aadd1c9
 report=40138b614cf4fa07232841854a3ea55e1e6f23ed
 ref=refs/heads/codex/rotation-prepare-budget-1914cda3-20261215
@@ -37,11 +39,10 @@ card=docs/handoff/P1-ROTATION-PREPARE-BUDGET-1914CDA3-THINKCENTRE-2026-12-15.md
 artifact=docs/handoff/artifacts/xgw-p1-rotation-prepare-budget-1914cda3.bundle
 repo=$(git rev-parse --show-toplevel)
 pin_dir=$(mktemp -d /var/tmp/xgw-rotation-budget.XXXXXXXX)
-git -c http.version=HTTP/1.1 -C "$repo" fetch --no-tags origin "$task" "$baseline" "$accepted" "$runner" "$shutdown"
+git -c http.version=HTTP/1.1 -C "$repo" fetch --no-tags origin "$task" "$baseline" "$accepted" "$runner" "$packages" "$shutdown"
 git -C "$repo" merge-base --is-ancestor "$report" "$task"
-for file in "$card" "$artifact"; do
-    test "$(git -C "$repo" log -1 --format=%H "$task" -- "$file")" = "$task"
-done
+test "$(git -C "$repo" log -1 --format=%H "$task" -- "$card")" = "$task"
+test "$(git -C "$repo" log -1 --format=%H "$task" -- "$artifact")" = 5b6bf7f731ca88ad67bba08575a1a38b7e683fcf
 git -C "$repo" show "$task:$artifact" >"$pin_dir/code.bundle"
 printf '%s  %s\n' 0c0c948b7c08c5f8817310f62051aa53d47b25d83983cdf1ef6c43b0e95cd50e "$pin_dir/code.bundle" | sha256sum --strict -c -
 git -C "$repo" bundle verify "$pin_dir/code.bundle"
@@ -61,7 +62,8 @@ git -C "$repo" archive -o "$pin_dir/runner.tar" "$runner" -- \
     docs/helpers/gui_dashboard_prefix.py docs/helpers/install_code_readiness.py \
     docs/helpers/proton_code_rehearsal.py
 git -C "$repo" show "$shutdown:docs/helpers/noble_vm_shutdown.py" >"$pin_dir/shutdown.py"
-(cd "$pin_dir" && sha256sum candidate.tar baseline.tar runner.tar >sources.sha256)
+git -C "$repo" show "$packages:docs/helpers/noble_vm_baseline.sh" >"$pin_dir/noble_vm_baseline.sh"
+(cd "$pin_dir" && sha256sum candidate.tar baseline.tar runner.tar noble_vm_baseline.sh >sources.sha256)
 printf 'PIN=PASS\n'
 printf '%s  %s\n' b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747 "$image" >"$pin_dir/accepted-image.sha256"
 sha256sum --strict -c "$pin_dir/accepted-image.sha256"
@@ -72,6 +74,8 @@ printf 'IMAGE=PASS WORK=%s\n' "$pin_dir"
 ## B. VM: преждевременный повтор и срочная ротация
 
 Запускайте проверки от обычного пользователя без сетевого адаптера. На базовом коде с тестом кандидата ожидается преждевременная передача новой заявки на 59-й секунде. На кандидате заявка `DEGRADED` ждёт до 60-й секунды, заявка `ALL_DEAD` в той же паузе передаётся сразу. Проверьте прежний конфиг после отказа подготовки и регрессии демона и поколений sing-box.
+
+В принятом прогоне полный DAEMON занял около 16 минут. Если на весь запуск VM установлен общий тайм-аут, задайте запас на оба прогона, подготовку префикса и штатное выключение. Успешный повтор использовал общий лимит 2400 с. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/899162249310184884def79e8e9210f389bd63d9/docs/reports/2026-12-15T0738Z_p1-rotation-prepare-budget-1914cda3.md).
 
 ~~~bash
 set -euo pipefail
@@ -88,7 +92,7 @@ for tree in candidate baseline runner; do
     tar -xf "$XGW_INPUT_DIR/$tree.tar" -C "$work/$tree"
 done
 mkdir -m 700 -- "$work/home" "$work/runtime" "$work/root"
-bash "$work/candidate/docs/helpers/noble_vm_baseline.sh"
+bash "$XGW_INPUT_DIR/noble_vm_baseline.sh"
 run_suite() (
     phase=$1 checkout=$2
     shift 2
