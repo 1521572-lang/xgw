@@ -241,7 +241,9 @@ def rotation_preflight(paths: Paths, *, include_automatic: bool = False) -> dict
             automatic = rotation_projection(
                 cfg, singbox, applied, staged, require_active_bridge=False,
             )
-        admission = engine.singbox_admission(cfg, paths, applied, singbox)
+        admission = engine.singbox_admission(
+            cfg, paths, applied, singbox, include_unresolved_reasons=True,
+        )
         result.update(automatic_rotation=automatic, admission=admission)
     if before != {path: _stamp(path) for path in inputs}:
         raise ProjectionError("INPUTS_CHANGED")

@@ -349,6 +349,40 @@ def test_automatic_preflight_with_only_spare_bridges(rotation_configs, monkeypat
     assert all(value not in output.out for value in ("private-", "ddee4455", "aabb1122", "22001"))
 
 
+def test_automatic_rotation_preflight_reports_unresolved_member_counts(
+        rotation_configs, monkeypatch, capsys):
+    paths, applied, active = rotation_configs
+    applied["outbounds"].extend(
+        {"tag": tag, "protocol": "blackhole"} for tag in (
+            "proxy-nl-aaaa", "proxy-de-aaaa", "proxy-fr-bbbb", "proxy-us-cccc", "spare-nl-eeee",
+        )
+    )
+    _write_rotation_configs(paths, applied, active)
+    inventory = check.engine.inventory_file(paths)
+    inventory.parent.mkdir(parents=True)
+    inventory.write_text(json.dumps({"servers": [
+        {"fingerprint": key, "core": "dual", "name": "private name"}
+        for key in ("aaaa1111", "cccc1111", "cccc2222")
+    ]}), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv",
+                        ["xray_restart_sections", "--root", str(paths.root),
+                         "--automatic-rotation-preflight"])
+
+    assert check.main() == 0
+    output = capsys.readouterr()
+    admission = json.loads(output.out)["admission"]
+    reasons = admission["bridge_unresolved_reasons"]
+    assert reasons == {
+        "duplicate_applied_prefix": 2, "missing_inventory_match": 2,
+        "ambiguous_inventory_prefix": 1,
+    }
+    assert admission["bridge_admission"] == {
+        "total": 5, "unresolved": sum(reasons.values()), "eligible_dual": 0, "prepared": 0,
+    }
+    assert all(value not in output.out for value in ("private", "aaaa1111", "proxy-nl", "22001"))
+    assert not output.err
+
+
 def test_automatic_rotation_preflight_rejects_spare_port_missing_from_singbox(rotation_configs):
     paths, applied, active = rotation_configs
     applied["outbounds"][-1]["tag"] = "spare-private-node"
@@ -359,6 +393,7 @@ def test_automatic_rotation_preflight_rejects_spare_port_missing_from_singbox(ro
     assert result["rotation"]["reason"] == "no_active_bridge"
     assert result["automatic_rotation"]["reason"] == "bridge_config_mismatch"
     assert result["admission"]["bridge_admission"] is None
+    assert result["admission"]["bridge_unresolved_reasons"] is None
 
 
 def test_automatic_rotation_preflight_rejects_changed_inventory(rotation_configs, monkeypatch):
@@ -368,8 +403,8 @@ def test_automatic_rotation_preflight_rejects_changed_inventory(rotation_configs
     inventory.parent.mkdir(parents=True)
     admission = check.engine.singbox_admission
 
-    def replace_inventory(cfg, paths, xray, singbox_config):
-        counts = admission(cfg, paths, xray, singbox_config)
+    def replace_inventory(cfg, paths, xray, singbox_config, **kwargs):
+        counts = admission(cfg, paths, xray, singbox_config, **kwargs)
         inventory.write_text('{"servers":[]}', encoding="utf-8")
         return counts
 

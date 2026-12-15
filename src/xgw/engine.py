@@ -14,6 +14,7 @@ import os
 import socket
 import threading
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -207,26 +208,36 @@ def _singbox_inventory_counts(cfg: config.Config, rows: list[dict]) -> dict:
 
 def _singbox_members(
     cfg: config.Config, rows: list[dict], xray: dict, singbox: dict,
-) -> tuple[dict, list[str]]:
+) -> tuple[dict, list[str], dict[str, int]]:
     """Identify applied Xray members with an eligible, configured direct sing-box inbound."""
     ports = singboxing.bridge_ports(singbox)
     prefixes = [
         node.fingerprint for node in builder.applied_nodes(xray) if node.role == "proxy"
     ]
-    counts = {"total": len(prefixes), "unresolved": 0, "eligible_dual": 0, "prepared": 0}
+    prefix_counts = Counter(prefixes)
+    unresolved = dict.fromkeys(("duplicate_applied_prefix", "missing_inventory_match",
+                                "ambiguous_inventory_prefix"), 0)
+    counts = {"total": len(prefixes), "eligible_dual": 0}
     prepared = []
     for prefix in prefixes:
+        if prefix_counts[prefix] > 1:
+            unresolved["duplicate_applied_prefix"] += 1
+            continue
         matches = [row for row in rows if row["fingerprint"].startswith(prefix)]
-        if len(matches) != 1 or prefixes.count(prefix) != 1:
-            counts["unresolved"] += 1
+        if not matches:
+            unresolved["missing_inventory_match"] += 1
+            continue
+        if len(matches) > 1:
+            unresolved["ambiguous_inventory_prefix"] += 1
             continue
         row = matches[0]
         if cfg.core.mode != "xray" and _inventory_core(cfg, row) == "dual":
             counts["eligible_dual"] += 1
             if (row["fingerprint"], "d") in ports:
                 prepared.append(row["fingerprint"])
+    counts["unresolved"] = sum(unresolved.values())
     counts["prepared"] = len(prepared)
-    return counts, prepared
+    return counts, prepared, unresolved
 
 
 def _singbox_inventory(paths: Paths) -> list[dict] | None:
@@ -239,18 +250,21 @@ def _singbox_inventory(paths: Paths) -> list[dict] | None:
     ]
 
 
-def singbox_admission(cfg: config.Config, paths: Paths, xray: dict, singbox: dict) -> dict:
+def singbox_admission(
+    cfg: config.Config, paths: Paths, xray: dict, singbox: dict, *,
+    include_unresolved_reasons: bool = False,
+) -> dict:
     """Summarize the cached inventory against the same configs the preview inspected."""
+    result = {"core_mode": cfg.core.mode, "subscription_inventory": None, "bridge_admission": None}
     rows = _singbox_inventory(paths)
-    if rows is None:
-        return {"core_mode": cfg.core.mode, "subscription_inventory": None,
-                "bridge_admission": None}
-    counts, _prepared = _singbox_members(cfg, rows, xray, singbox)
-    return {
-        "core_mode": cfg.core.mode,
-        "subscription_inventory": _singbox_inventory_counts(cfg, rows),
-        "bridge_admission": counts,
-    }
+    unresolved = None
+    if rows is not None:
+        counts, _prepared, unresolved = _singbox_members(cfg, rows, xray, singbox)
+        result.update(subscription_inventory=_singbox_inventory_counts(cfg, rows),
+                      bridge_admission=counts)
+    if include_unresolved_reasons:
+        result["bridge_unresolved_reasons"] = unresolved
+    return result
 
 
 def singbox_direct_candidates(
