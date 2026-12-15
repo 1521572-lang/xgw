@@ -461,6 +461,63 @@ def test_verify_rehearsal_detects_new_baseline_even_when_json_is_equal(rehearsal
         check.verify_rehearsal(paths, pair)
 
 
+@pytest.mark.parametrize(("state", "metrics_transport"), [("baseline", "tcp"), ("candidate", "unix")])
+def test_verify_window_result_reports_exact_config_without_service_calls(
+        rehearsal_pair, monkeypatch, capsys, state, metrics_transport):
+    paths, pair = rehearsal_pair
+    expected = (pair / f"{state}.json").read_bytes()
+    paths.xray_config_file.write_bytes(expected)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("the read-only result check touched systemd")
+
+    monkeypatch.setattr(check, "SystemdXrayService", forbidden)
+    monkeypatch.setattr(sys, "argv", [
+        "xray_restart_sections", "--root", str(paths.root), "--verify-window-result", str(pair),
+    ])
+    before = {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()}
+    assert check.main() == 0
+    output = capsys.readouterr()
+    assert json.loads(output.out) == {"state": state, "metrics_transport": metrics_transport}
+    assert not output.err
+    assert {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()} == before
+
+
+@pytest.mark.parametrize("filename", ["baseline.json", "candidate.json"])
+def test_verify_window_result_rejects_reformatted_config(rehearsal_pair, filename):
+    paths, pair = rehearsal_pair
+    staged = json.loads((pair / filename).read_bytes())
+    paths.xray_config_file.write_bytes((json.dumps(staged, separators=(",", ":")) + "\n").encode())
+    with pytest.raises(check.ProjectionError, match="WINDOW_RESULT_CONFIG_MISMATCH"):
+        check.verify_window_result(paths, pair)
+
+
+@pytest.mark.parametrize(("marker", "reason"), [
+    ("api_dirty_file", "XRAY_API_DIRTY"), ("pending_config_file", "XRAY_RESTART_PENDING"),
+])
+def test_verify_window_result_rejects_pending_changes(rehearsal_pair, marker, reason):
+    paths, pair = rehearsal_pair
+    pending = getattr(paths, marker)
+    pending.parent.mkdir(parents=True, exist_ok=True)
+    pending.touch()
+    with pytest.raises(check.ProjectionError, match=reason):
+        check.verify_window_result(paths, pair)
+
+
+def test_verify_window_result_detects_config_replaced_during_read(rehearsal_pair, monkeypatch):
+    paths, pair = rehearsal_pair
+    read_pair = check._read_rehearsal
+
+    def change_config(pair):
+        files = read_pair(pair)
+        paths.xray_config_file.write_bytes(files["candidate.json"])
+        return files
+
+    monkeypatch.setattr(check, "_read_rehearsal", change_config)
+    with pytest.raises(check.ProjectionError, match="INPUTS_CHANGED"):
+        check.verify_window_result(paths, pair)
+
+
 @pytest.mark.parametrize("rehash", [False, True])
 def test_verify_rehearsal_rejects_modified_candidate(rehearsal_pair, rehash):
     paths, pair = rehearsal_pair

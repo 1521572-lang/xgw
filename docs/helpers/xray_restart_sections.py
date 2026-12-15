@@ -341,6 +341,28 @@ def verify_rehearsal(paths: Paths, pair: Path) -> dict:
     return {"state": "verified", "reconcile": plan}
 
 
+def verify_window_result(paths: Paths, pair: Path) -> dict:
+    """Identify which verified configuration is on disk at the end of the window."""
+    watch = (paths.xray_config_file, paths.api_dirty_file, paths.pending_config_file)
+    before = tuple(_stamp(path) for path in watch)
+    if before[1] is not None:
+        raise ProjectionError("XRAY_API_DIRTY")
+    if before[2] is not None:
+        raise ProjectionError("XRAY_RESTART_PENDING")
+    files = _read_rehearsal(pair)
+    applied = paths.xray_config_file.read_bytes()
+    if before != tuple(_stamp(path) for path in watch):
+        raise ProjectionError("INPUTS_CHANGED")
+    if applied == files["baseline.json"]:
+        state = "baseline"
+    elif applied == files["candidate.json"]:
+        state = "candidate"
+    else:
+        raise ProjectionError("WINDOW_RESULT_CONFIG_MISMATCH")
+    endpoint = metrics.applied_endpoint(json.loads(applied), paths.xray_metrics_socket)
+    return {"state": state, "metrics_transport": "unix" if isinstance(endpoint, Path) else "tcp"}
+
+
 def apply_rehearsal(
     applier: Applier, pair: Path, *, path_ready: Callable[[], bool],
 ) -> ApplyOutcome:
@@ -437,6 +459,8 @@ def main() -> int:
                         help="Write both Xray configs to a new directory under a private parent")
     action.add_argument("--verify-rehearsal", type=Path,
                         help="Verify a private rehearsal pair against fresh inputs")
+    action.add_argument("--verify-window-result", type=Path,
+                        help="Identify the installed file against a private rehearsal pair")
     action.add_argument("--rotation-preflight", action="store_true",
                         help="Compare plans against the same applied sing-box configuration")
     action.add_argument("--automatic-rotation-preflight", action="store_true",
@@ -469,6 +493,8 @@ def main() -> int:
             result = rotation_preflight(paths, include_automatic=args.automatic_rotation_preflight)
         elif args.verify_rehearsal is not None:
             result = verify_rehearsal(paths, args.verify_rehearsal)
+        elif args.verify_window_result is not None:
+            result = verify_window_result(paths, args.verify_window_result)
         elif args.export_rehearsal is None:
             result = compare(paths, include_reconcile=args.reconcile,
                              include_capture_sniffing=args.capture_sniffing)
