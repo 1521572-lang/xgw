@@ -283,6 +283,33 @@ def test_rotation_preflight_rejects_changed_singbox_snapshot(rotation_configs, m
         check.rotation_preflight(paths)
 
 
+@pytest.mark.parametrize("flag", ["--rotation-preflight", "--automatic-rotation-preflight"])
+@pytest.mark.parametrize("changed", ["xray", "settings", "panel", "probe-fallback"])
+def test_rotation_preflight_rejects_late_projection_input_changes(
+        rotation_configs, monkeypatch, capsys, flag, changed):
+    paths, applied, active = rotation_configs
+    _write_rotation_configs(paths, applied, active)
+    path, data = {
+        "xray": (paths.xray_config_file, "{}"),
+        "settings": (paths.config_file, "# updated settings"),
+        "panel": (check.managed.path_for(paths.config_file), "{}"),
+        "probe-fallback": (check.target._fallback_file(paths), "{}"),
+    }[changed]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    project_rotation = check.rotation_projection
+
+    def change_after_projection(*args, **kwargs):
+        result = project_rotation(*args, **kwargs)
+        path.write_text(data, encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(check, "rotation_projection", change_after_projection)
+    monkeypatch.setattr(sys, "argv", ["xray_restart_sections", "--root", str(paths.root), flag])
+    assert check.main() == 2
+    output = capsys.readouterr()
+    assert not output.out and output.err.strip() == "INPUTS_CHANGED"
+
+
 def test_automatic_preflight_with_only_spare_bridges(rotation_configs, monkeypatch, capsys):
     paths, applied, active = rotation_configs
     spare = applied["outbounds"][-1] | {"tag": "spare-nl-aabb1122"}

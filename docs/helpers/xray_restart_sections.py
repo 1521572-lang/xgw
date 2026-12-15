@@ -178,9 +178,13 @@ def reconcile(applied: dict, projected: dict, metrics_path: Path,
     return result
 
 
+def _projection_paths(paths: Paths) -> tuple[Path, ...]:
+    return (paths.config_file, managed.path_for(paths.config_file), paths.xray_config_file,
+            target._fallback_file(paths))
+
+
 def _projection_inputs(paths: Paths) -> tuple[bytes, dict, dict, config.Config]:
-    inputs = (paths.config_file, managed.path_for(paths.config_file), paths.xray_config_file,
-              target._fallback_file(paths))
+    inputs = _projection_paths(paths)
     before = tuple(_stamp(path) for path in inputs)
     try:
         original = paths.xray_config_file.read_bytes()
@@ -214,12 +218,13 @@ def compare(paths: Paths, *, include_reconcile: bool = False,
 def rotation_preflight(paths: Paths, *, include_automatic: bool = False) -> dict:
     """Read both configurations and compare plans without preparing a generation."""
     singbox_path = paths.singbox_config_file
-    stamp = _stamp(singbox_path)
-    inventory = engine.inventory_file(paths) if include_automatic else None
-    inventory_stamp = _stamp(inventory) if inventory is not None else None
+    inputs = (*_projection_paths(paths), singbox_path)
+    if include_automatic:
+        inputs += (engine.inventory_file(paths),)
+    before = {path: _stamp(path) for path in inputs}
     singbox = engine.read_json(singbox_path)
     _, applied, projected, cfg = _projection_inputs(paths)
-    if stamp != _stamp(singbox_path):
+    if before[singbox_path] != _stamp(singbox_path):
         raise ProjectionError("INPUTS_CHANGED")
     if not singbox:
         raise ProjectionError("SINGBOX_CONFIG_UNREADABLE")
@@ -230,16 +235,16 @@ def rotation_preflight(paths: Paths, *, include_automatic: bool = False) -> dict
     else:
         rotation = rotation_projection(cfg, singbox, applied, staged)
     result = {"reconcile": reconcile_plan, "rotation": rotation}
-    if inventory is not None:
+    if include_automatic:
         automatic = rotation
         if rotation["reason"] == "no_active_bridge":
             automatic = rotation_projection(
                 cfg, singbox, applied, staged, require_active_bridge=False,
             )
         admission = engine.singbox_admission(cfg, paths, applied, singbox)
-        if inventory_stamp != _stamp(inventory) or stamp != _stamp(singbox_path):
-            raise ProjectionError("INPUTS_CHANGED")
         result.update(automatic_rotation=automatic, admission=admission)
+    if before != {path: _stamp(path) for path in inputs}:
+        raise ProjectionError("INPUTS_CHANGED")
     return result
 
 
