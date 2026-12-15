@@ -75,6 +75,7 @@ class TrafficPage(QWidget):
         self.exits.setExpanded(True)
         self.table.hide()
         box.addWidget(self.table, 1)
+        main.client.linkChanged.connect(self._link_changed)
 
     def _clear(self) -> None:
         self._selection_version += 1
@@ -82,6 +83,14 @@ class TrafficPage(QWidget):
         self.last_attempt = None
         self.error = ""
         self.table.hide()
+        self._text(self.devices, listing.TrafficRow("Устройства", "", ""))
+        self._rows(self.devices, ())
+        self._rows(self.exits, ())
+
+    def _link_changed(self, link: str, _text: str) -> None:
+        if link == client.LINK_AUTH:
+            self._clear()
+            self._note(False)
 
     def _period(self, days: int) -> None:
         if days != self.days:
