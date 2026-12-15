@@ -380,6 +380,7 @@ class ServersPage(QWidget):
         self.query = ""
         self.pool: dict | None = None
         self.pool_key: tuple[str, str, float] | None = None
+        self.pool_error: tuple[tuple[str, str, float], str] | None = None
         self.pool_session = main.client.session
         self.confirm = lambda title, text, yes: confirm(self, title, text, yes)
         self.setObjectName("page")
@@ -510,6 +511,9 @@ class ServersPage(QWidget):
         if self.pool_session is not self.main.client.session:
             self.pool_session = self.main.client.session
             self.pool, self.pool_key = None, None
+            self.pool_error = None
+        if self.pool_error is not None and self.pool_error[0] != listing.pool_selection(state):
+            self.pool_error = None
         if self.stack.currentIndex() == 0:
             self._show_subs()
         else:
@@ -590,7 +594,7 @@ class ServersPage(QWidget):
         for frame, *_rest in self.removed_rows[len(rows):]:
             frame.hide()
 
-    def _show_pool(self) -> None:
+    def _show_pool(self, *, request: bool = True) -> None:
         state = self.state
         mode, text, flow = listing.pool_summary(state)
         set_text(self.pool_text, text)
@@ -606,7 +610,7 @@ class ServersPage(QWidget):
             self.pool is not None and not listing.pool_matches(self.pool, selection)
         ):
             self.pool, self.pool_key = None, None
-        if selection is not None and selection != self.pool_key and self.isVisible():
+        if request and selection is not None and selection != self.pool_key and self.isVisible():
             self.main.client.fetch("pool", "/api/pool", lambda data, error:
                                    self._pool_loaded(data, error, selection))
         groups = listing.pool_groups(state, self.pool, self.query) if self.pool else []
@@ -624,11 +628,16 @@ class ServersPage(QWidget):
         for source, widget in self.pool_groups.items():
             if source not in keep:
                 widget.hide()
-        empty = ("" if selection is None else
-                 "Загружаю список серверов…" if self.pool is None else
-                 "Источники ещё не дали серверов." if not groups else "")
-        set_text(self.pool_empty, empty)
-        self.pool_empty.setVisible(bool(empty))
+        if self.pool_error is not None:
+            message = self.pool_error[1]
+            if groups:
+                message += " " + listing.POOL_LAST_RECEIVED
+        else:
+            message = ("" if selection is None else
+                       "Загружаю список серверов…" if self.pool is None else
+                       "Источники ещё не дали серверов." if not groups else "")
+        set_text(self.pool_empty, message)
+        self.pool_empty.setVisible(bool(message))
 
     def _pool_loaded(self, data: dict | None, error: str,
                      selection: tuple[str, str, float]) -> None:
@@ -637,13 +646,17 @@ class ServersPage(QWidget):
                 self._show_pool()
             return
         if data is None:
-            set_text(self.pool_empty, f"Список серверов не получен: {error}")
-            return
-        if not listing.pool_matches(data, selection):
-            return
-        self.pool, self.pool_key = data, selection
+            message = listing.POOL_READ_FAILED
+            if error:
+                message += f": {error}"
+            self.pool_error = (selection, message)
+        elif not listing.pool_matches(data, selection):
+            self.pool_error = (selection, listing.POOL_RESPONSE_MISMATCH)
+        else:
+            self.pool, self.pool_key = data, selection
+            self.pool_error = None
         if self.stack.currentIndex() == 1:
-            self._show_pool()
+            self._show_pool(request=False)
 
     def recolor(self) -> None:
         for group in self.groups.values():

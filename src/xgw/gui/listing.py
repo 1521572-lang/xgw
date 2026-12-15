@@ -12,6 +12,9 @@ from ..usage import size
 from . import model
 
 MANUAL = "manual"  # ui/app.js MANUAL: отдельные ссылки серверов
+POOL_READ_FAILED = "Список серверов не получен"
+POOL_RESPONSE_MISMATCH = "Список серверов не соответствует текущей сводке."
+POOL_LAST_RECEIVED = "Показан последний полученный список."
 VERDICTS = {
     "OK": ("ok", "в порядке"), "SLOW": ("warn", "медленный"),
     "FROZEN": ("bad", "замораживается"), "BODY_RESET": ("bad", "обрывается"),

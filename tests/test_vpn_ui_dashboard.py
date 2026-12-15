@@ -282,7 +282,8 @@ def test_pool_sidebar_discards_previous_selection(dashboard, monkeypatch, mode, 
     assert pane.search.edit.text() == "учебный"
 
 
-def test_pool_sidebar_refreshes_new_summary_and_keeps_rows_after_read_error(dashboard, monkeypatch):
+@pytest.mark.parametrize("failure", ["http", "mismatch"])
+def test_pool_sidebar_keeps_read_warning_until_success(dashboard, monkeypatch, failure):
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar
     requests = open_pool(window, data, monkeypatch)
@@ -292,12 +293,24 @@ def test_pool_sidebar_refreshes_new_summary_and_keeps_rows_after_read_error(dash
     }}})
     bridge.fetch_pool()
     assert len(requests) == 1
-    requests.pop()(None, "Список недоступен")
-    assert "pool:before" in pane._rows and bridge.pool_error == "Список недоступен"
+    respond = requests.pop()
+    if failure == "http":
+        respond(None, "Список недоступен")
+        notice = "Список недоступен"
+    else:
+        respond(pool_catalog("observe", "US", "elsewhere"), "")
+        notice = "Список серверов не соответствует текущей сводке."
+    assert "pool:before" in pane._rows and not pane.empty.isHidden()
+    assert bridge.pool_error == notice
+    expected = f"{notice} Показан последний полученный список."
+    assert pane.empty.text() == expected
     bridge.pool_at -= 31
     bridge.fetch_pool()
+    bridge.render()
+    assert not pane.empty.isHidden() and pane.empty.text() == expected
     requests.pop()(pool_catalog("observe", "EU", "after"), "")
     assert "pool:after" in pane._rows and not bridge.pool_error
+    assert pane.empty.isHidden()
     bridge.on_state(data)
     bridge.fetch_pool()
     assert not pane._rows and not requests

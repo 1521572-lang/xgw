@@ -226,10 +226,12 @@ class XgwBridge(VpnUiBridge):
             if generation != self.pool_generation:
                 return
             self.pool_loading = False
-            if data is not None and listing.pool_matches(data, selection):
+            if data is None:
+                self.pool_error = error or listing.POOL_READ_FAILED
+            elif listing.pool_matches(data, selection):
                 self.pool, self.pool_error = data, ""
-            elif data is None:
-                self.pool_error = error
+            else:
+                self.pool_error = listing.POOL_RESPONSE_MISMATCH
             self.render()
 
         if not self.client.fetch("pool", "/api/pool", done):
