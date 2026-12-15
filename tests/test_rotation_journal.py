@@ -128,3 +128,66 @@ def test_cli_distinguishes_empty_current_journal(monkeypatch, capsys):
     with pytest.raises(SystemExit) as error:
         check.main()
     assert error.value.code == 2
+
+
+BOOT = "c" * 32
+
+
+def _rotation_error(stamp, *, boot=BOOT, **changes):
+    return _row("config: замена участника: private details", _BOOT_ID=boot,
+                __MONOTONIC_TIMESTAMP=stamp, **changes)
+
+
+def test_spacing_uses_monotonic_time_for_matching_rotation_errors():
+    rows = [
+        _rotation_error("1000000", __REALTIME_TIMESTAMP="6000000"),
+        _row(check.PREPARE_WARNING + "private"),
+        _rotation_error("60999999", __REALTIME_TIMESTAMP="4500000"),
+        _rotation_error("80000000", _SYSTEMD_UNIT="xgw-xray.service"),
+        _rotation_error("90000000", _SYSTEMD_INVOCATION_ID="b" * 32),
+        _rotation_error("120999999", __REALTIME_TIMESTAMP="5000000"),
+        _rotation_error("180999999", __REALTIME_TIMESTAMP="7000000"),
+    ]
+    options = {"window": (4_000_000, 7_000_000)}
+    legacy = check.summarize(rows, INVOCATION, **options)
+    result = check.summarize(rows, INVOCATION, include_spacing=True, **options)
+    assert result.pop("rotation_build_error_spacing") == {
+        "comparable_gaps": 2, "under_60_seconds": 1, "missing_clock": 0,
+        "clock_regressions": 0, "boot_changes": 0, "min_gap_us": 59_999_999,
+        "max_gap_us": 60_000_000,
+    }
+    assert result == legacy
+
+
+def test_spacing_breaks_on_missing_clocks_different_boots_and_reordered_records():
+    rows = [
+        _rotation_error("12000000"),
+        _rotation_error([]),
+        _rotation_error("15000000"),
+        _rotation_error("100", boot="d" * 32),
+        _rotation_error("50", boot="d" * 32),
+        _rotation_error("60", boot="d" * 32),
+        _rotation_error("70", boot="d" * 32),
+        _rotation_error("80", boot=["d" * 32]),
+        _rotation_error("90", boot="d" * 32),
+    ]
+    result = check.summarize(rows, INVOCATION, include_spacing=True)
+    assert result["events"]["rotation_build_error"] == 9
+    assert result["rotation_build_error_spacing"] == {
+        "comparable_gaps": 1, "under_60_seconds": 1, "missing_clock": 2,
+        "clock_regressions": 1, "boot_changes": 1, "min_gap_us": 10, "max_gap_us": 10,
+    }
+    serialized = json.dumps(result)
+    assert all(value not in serialized for value in (BOOT, "d" * 32, "private"))
+
+
+@pytest.mark.parametrize("data, expected_exit", [("", 2), (_rotation_error("10"), 0)])
+def test_spacing_cli_reports_unavailable_bounds(monkeypatch, capsys, data, expected_exit):
+    monkeypatch.setattr(
+        sys, "argv", ["rotation_journal", "--invocation", INVOCATION, "--include-spacing"],
+    )
+    monkeypatch.setattr(sys, "stdin", StringIO(data))
+    assert check.main() == expected_exit
+    output = json.loads(capsys.readouterr().out)["rotation_build_error_spacing"]
+    assert output["min_gap_us"] is None and output["max_gap_us"] is None
+    assert not any(output[key] for key in ("comparable_gaps", "under_60_seconds", "missing_clock"))

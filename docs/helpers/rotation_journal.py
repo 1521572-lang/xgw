@@ -7,6 +7,7 @@ import json
 import re
 import sys
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from xgw.apply.applier import ApplyOutcome
 from xgw.engine import describe
@@ -28,6 +29,7 @@ ROTATION_APPLY = "apply: замена участника: "
 APPLY_MODES = ("api", "restart", "restart_deferred", "rejected", "rollback", "failed")
 OUTCOMES = {mode: describe(ApplyOutcome(mode)) for mode in APPLY_MODES}
 PREPARE_WARNING = EVENTS["generation_prepare_failed"] + " "
+PREPARE_RETRY_US = 60_000_000  # The DEGRADED retry interval used by the daemon.
 PREPARE_REASONS = (
     ("core_unready", "новое поколение не прошло настоящий запрос через мост: sing-box не готов"),
     ("bridge_probe_failed", "новое поколение не прошло настоящий запрос через мост"),
@@ -42,8 +44,61 @@ PREPARE_REASONS = (
 )
 
 
+def _timestamp(value: object) -> int | None:
+    if isinstance(value, str) and 1 <= len(value) <= 20 and value.isascii() and value.isdigit():
+        return int(value)
+    return None
+
+
+@dataclass
+class _RotationErrorSpacing:
+    previous: tuple[str, int] | None = None
+    comparable_gaps: int = 0
+    under_60_seconds: int = 0
+    missing_clock: int = 0
+    clock_regressions: int = 0
+    boot_changes: int = 0
+    min_gap_us: int | None = None
+    max_gap_us: int | None = None
+
+    def observe(self, row: dict) -> None:
+        boot = row.get("_BOOT_ID")
+        stamp = _timestamp(row.get("__MONOTONIC_TIMESTAMP"))
+        if not isinstance(boot, str) or not re.fullmatch(r"[a-f0-9]{32}", boot) or stamp is None:
+            self.missing_clock += 1
+            self.previous = None
+            return
+        previous, self.previous = self.previous, (boot, stamp)
+        if previous is None:
+            return
+        if previous[0] != boot:
+            self.boot_changes += 1
+            return
+        gap = stamp - previous[1]
+        if gap < 0:
+            self.clock_regressions += 1
+            self.previous = None
+            return
+        self.comparable_gaps += 1
+        self.under_60_seconds += gap < PREPARE_RETRY_US
+        self.min_gap_us = gap if self.min_gap_us is None else min(self.min_gap_us, gap)
+        self.max_gap_us = gap if self.max_gap_us is None else max(self.max_gap_us, gap)
+
+    def summary(self) -> dict:
+        return {
+            "comparable_gaps": self.comparable_gaps,
+            "under_60_seconds": self.under_60_seconds,
+            "missing_clock": self.missing_clock,
+            "clock_regressions": self.clock_regressions,
+            "boot_changes": self.boot_changes,
+            "min_gap_us": self.min_gap_us,
+            "max_gap_us": self.max_gap_us,
+        }
+
+
 def summarize(
     lines: Iterable[str], invocation: str, *, window: tuple[int, int] | None = None,
+    include_spacing: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     counts = dict.fromkeys(EVENTS, 0)
@@ -54,6 +109,7 @@ def summarize(
     missing_timestamp = outside_window = 0
     first = last = None
     last_event = None
+    spacing = _RotationErrorSpacing() if include_spacing else None
     for line in lines:
         try:
             row = json.loads(line)
@@ -64,9 +120,7 @@ def summarize(
                 or row.get("_SYSTEMD_INVOCATION_ID") != invocation
                 or not isinstance(row.get("MESSAGE"), str)):
             continue
-        stamp = row.get("__REALTIME_TIMESTAMP")
-        timestamp = (int(stamp) if isinstance(stamp, str) and 1 <= len(stamp) <= 20
-                     and stamp.isascii() and stamp.isdigit() else None)
+        timestamp = _timestamp(row.get("__REALTIME_TIMESTAMP"))
         if window is not None:
             if timestamp is None:
                 missing_timestamp += 1
@@ -97,6 +151,8 @@ def summarize(
                 kind = next((kind for kind, text in PREPARE_REASONS if reason.startswith(text)),
                             "other")
                 failures[kind] += 1
+            if event == "rotation_build_error" and spacing is not None:
+                spacing.observe(row)
     result = {
         "records": records, "invalid_json": invalid, "timestamped_records": timestamped,
         "record_span_s": round((last - first) / 1_000_000, 1) if timestamped >= 2 else None,
@@ -109,6 +165,8 @@ def summarize(
             "outside_records": outside_window,
             "records_without_timestamp": missing_timestamp,
         }
+    if spacing is not None:
+        result["rotation_build_error_spacing"] = spacing.summary()
     return result
 
 
@@ -117,6 +175,8 @@ def main() -> int:
     parser.add_argument("--invocation", required=True, help="InvocationID of the running xgw unit")
     parser.add_argument("--window-seconds", type=int, help="Length of the journal window")
     parser.add_argument("--end-unix", type=int, help="Exclusive window end, in Unix seconds")
+    parser.add_argument("--include-spacing", action="store_true",
+                        help="Measure the time between rotation build errors on the same boot")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-f0-9]{32}", args.invocation) or args.invocation == "0" * 32:
         parser.error("invalid systemd invocation ID")
@@ -126,7 +186,9 @@ def main() -> int:
                 or not 0 < args.window_seconds <= args.end_unix):
             parser.error("--window-seconds and --end-unix require 0 < seconds <= end")
         window = ((args.end_unix - args.window_seconds) * 1_000_000, args.end_unix * 1_000_000)
-    result = summarize(sys.stdin, args.invocation, window=window)
+    result = summarize(
+        sys.stdin, args.invocation, window=window, include_spacing=args.include_spacing,
+    )
     print(json.dumps(result, sort_keys=True))
     return 0 if result["records"] else 2
 
