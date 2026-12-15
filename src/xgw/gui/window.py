@@ -531,6 +531,7 @@ class MainWindow(QMainWindow):
     def on_link(self, link: str, text: str) -> None:
         self.link = link
         if link == clienting.LINK_AUTH:
+            self.state, self.received = None, None
             self.stack.setCurrentWidget(self.login_page)
             self.login_page.set_error("" if self.client.session is None else
                                       "Вход устарел — войдите снова")

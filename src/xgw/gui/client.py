@@ -54,6 +54,7 @@ class ApiClient(QObject):
         super().__init__(parent)
         self.session = session
         self._session_generation = 0
+        self._session_expired = False
         self.network = QNetworkAccessManager(self)
         self.gate = model.PollGate()
         self.backoff = model.Backoff(rng) if rng is not None else model.Backoff()
@@ -79,15 +80,25 @@ class ApiClient(QObject):
 
     def set_session(self, session: model.Session | None) -> None:
         self.session = session
+        self._session_expired = False
+        self._discard_session_replies()
+        if self.running:
+            self.poll_soon(0.0)
+
+    def _discard_session_replies(self) -> None:
         self._session_generation += 1
+        self.timer.stop()
         self.gate.drop()
         self._poll_after_reply = False
         for gate in self.side.values():
             gate.drop()
         self.backoff.reset()
         self.state = None
-        if self.running:
-            self.poll_soon(0.0)
+
+    def _expire_session(self) -> None:
+        self._session_expired = True
+        self._discard_session_replies()
+        self._set_link(LINK_AUTH, model.error_text(401))
 
     def start(self) -> None:
         self.running = True
@@ -132,7 +143,7 @@ class ApiClient(QObject):
             self.poll_soon(0.0)
 
     def poll_soon(self, seconds: float) -> None:
-        if not self.running:
+        if not self.running or self._session_expired:
             return
         if seconds <= 0 and self.gate.busy:
             # F5, window restore and completed actions share one follow-up request.
@@ -144,7 +155,7 @@ class ApiClient(QObject):
         return model.POLL_VISIBLE if self.visible else model.POLL_HIDDEN
 
     def poll(self) -> None:
-        if not self.running or self.closed:
+        if not self.running or self.closed or self._session_expired:
             return
         if self.session is None:
             self._set_link(LINK_AUTH, model.HTTP_TEXTS[401])
@@ -181,7 +192,7 @@ class ApiClient(QObject):
                 return
             code, network = 0, "ответ панели — не JSON"
         if code == 401:
-            self._set_link(LINK_AUTH, model.error_text(401))
+            self._expire_session()
             return  # без входа опрашивать незачем: окно попросит войти
         delay = self.backoff.fail()
         self.poll_soon(0.0 if follow_up else delay)
@@ -198,7 +209,7 @@ class ApiClient(QObject):
     def act(self, name: str, body: dict | None = None, key: str | None = None) -> bool:
         """POST /api/<name>. False — такое действие уже идёт (или входа нет)."""
         key = key or name
-        if self.session is None or not self.actions.begin(key):
+        if self.session is None or self._session_expired or not self.actions.begin(key):
             return False
         generation = self._session_generation
         data = QByteArray(json.dumps(body or {}, ensure_ascii=False).encode("utf-8"))
@@ -227,7 +238,7 @@ class ApiClient(QObject):
             self.actionFinished.emit(key, ok, " ".join([text, *notes]))
         else:
             if code == 401:
-                self._set_link(LINK_AUTH, model.error_text(401))
+                self._expire_session()
             self.actionFinished.emit(key, False, model.error_text(
                 code, data.decode("utf-8", "replace"), network))
         self.poll_soon(0.0)  # итог действия — в состоянии демона: показать его сразу
@@ -236,10 +247,10 @@ class ApiClient(QObject):
 
     def fetch(self, kind: str, path: str, done: Callable[[dict | None, str], None]) -> bool:
         """GET /api/pool, /api/traffic…: один запрос каждого вида за раз; done(данные, ошибка)."""
-        gate = self.side.setdefault(kind, model.PollGate())
-        if self.session is None:
+        if self.session is None or self._session_expired:
             done(None, model.error_text(401))
             return False
+        gate = self.side.setdefault(kind, model.PollGate())
         number = gate.begin()
         if number is None:
             return False
@@ -254,7 +265,7 @@ class ApiClient(QObject):
             if not gate.finish(number):
                 return
             if code == 401:
-                self._set_link(LINK_AUTH, model.error_text(401))
+                self._expire_session()
             found = model.parse_json(data) if code == 200 else None
             if found is None:
                 done(None, model.error_text(code, data.decode("utf-8", "replace"), network))

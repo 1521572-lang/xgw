@@ -401,6 +401,22 @@ def test_wrong_cookie_asks_for_login_and_stops_polling(qapp, demo):
     assert links == [clienting.LINK_AUTH] and not client.timer.isActive()
 
 
+def test_builtin_window_clears_the_previous_snapshot_at_login(qapp, demo, tmp_path):
+    client = _client(demo.port)
+    win = _window(client, tmp_path)
+    win.show()
+    client.start()
+    try:
+        wait(qapp, lambda: win.state is not None)
+        client.stop()
+        assert win.received is not None
+        client.linkChanged.emit(clienting.LINK_AUTH, model.error_text(401))
+        assert win.stack.currentWidget() is win.login_page
+        assert win.state is None and win.received is None
+    finally:
+        win.close()
+
+
 def test_current_action_with_expired_login_asks_to_sign_in(qapp, demo):
     client = _client(demo.port, "0" * 64)
     done = []
