@@ -189,13 +189,18 @@ def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool
         state = None
     xray = snapshot.get("xray")
     capture = snapshot.get("capture")
+    capture = capture if isinstance(capture, dict) else {}
+    capture_on = capture.get("mode") == "on"
+    pending_restart = snapshot.get("pending_restart")
     checks = {
         "XGW_SNAPSHOT_NOT_FRESH": fresh,
         "XGW_DAEMON_NOT_CONFIRMED": snapshot.get("daemon") is True,
         "XGW_GATEWAY_NOT_HEALTHY": state is State.HEALTHY,
         "XGW_XRAY_NOT_CONFIRMED": isinstance(xray, dict) and xray.get("ok") is True,
-        "XGW_CAPTURE_NOT_ON": isinstance(capture, dict) and capture.get("mode") == "on",
-        "XGW_RESTART_PENDING": not snapshot.get("pending_restart"),
+        "XGW_CAPTURE_NOT_ON": capture_on,
+        "XGW_CAPTURE_NOT_CONNECTED": not capture_on or capture.get("lifecycle") == "connected",
+        "XGW_RESTART_PENDING": pending_restart is not True,
+        "XGW_RESTART_STATE_UNKNOWN": type(pending_restart) is bool,
     }
     reasons = [reason for reason, passed in checks.items() if not passed]
 

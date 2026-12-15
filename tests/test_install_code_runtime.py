@@ -69,7 +69,7 @@ def test_runtime_rejects_partial_or_contradictory_state(state, marker, summary, 
 
 def _gui_status(root, **changes):
     sample = {"daemon": True, "updated": 995, "state": "HEALTHY", "pending_restart": False,
-              "xray": {"ok": True}, "capture": {"mode": "on"}}
+              "xray": {"ok": True}, "capture": {"mode": "on", "lifecycle": "connected"}}
     _write(root, "run/xgw/status.json", json.dumps({**sample, **changes}).encode())
 
 
@@ -141,6 +141,34 @@ def test_gui_snapshot_reports_missing_prerequisites(tmp_path):
         "XGW_DAEMON_NOT_CONFIRMED", "XGW_GATEWAY_NOT_HEALTHY", "XGW_XRAY_NOT_CONFIRMED",
         "XGW_CAPTURE_NOT_ON", "XGW_RESTART_PENDING",
     ]
+
+
+@pytest.mark.parametrize("mode", ["gui-snapshot", "rotation-snapshot"])
+@pytest.mark.parametrize(("changes", "reason"), [
+    pytest.param({"capture": {"mode": "on", "lifecycle": "blocked"}, "pending_restart": False},
+                 "XGW_CAPTURE_NOT_CONNECTED", id="blocked"),
+    pytest.param({"capture": {"mode": "on", "lifecycle": "connecting"}, "pending_restart": False},
+                 "XGW_CAPTURE_NOT_CONNECTED", id="connecting"),
+    pytest.param({"capture": {"mode": "on"}, "pending_restart": False},
+                 "XGW_CAPTURE_NOT_CONNECTED", id="missing-lifecycle"),
+    pytest.param({}, "XGW_RESTART_STATE_UNKNOWN", id="missing-restart"),
+    pytest.param({"pending_restart": None}, "XGW_RESTART_STATE_UNKNOWN", id="null-restart"),
+    pytest.param({"pending_restart": 0}, "XGW_RESTART_STATE_UNKNOWN", id="numeric-restart"),
+    pytest.param({"pending_restart": "false"}, "XGW_RESTART_STATE_UNKNOWN", id="text-restart"),
+])
+def test_snapshot_cli_requires_connected_capture_and_known_restart_state(
+        tmp_path, monkeypatch, capsys, mode, changes, reason):
+    sample = {"daemon": True, "updated": 995, "state": "HEALTHY", "xray": {"ok": True},
+              "capture": {"mode": "on", "lifecycle": "connected"}}
+    _write(tmp_path, "run/xgw/status.json", json.dumps(sample | changes).encode())
+    monkeypatch.setattr(sys, "argv", ["check", mode, "--root", str(tmp_path)])
+    monkeypatch.setattr(check, "time", SimpleNamespace(time=lambda: 1000))
+
+    assert check.main() == 1
+    result = json.loads(capsys.readouterr().out)
+    assert result["ready"] is False
+    assert result["state"] == "HEALTHY"
+    assert result["reasons"] == [reason]
 
 
 def test_gui_snapshot_reports_an_unreadable_snapshot(tmp_path):
