@@ -19,6 +19,7 @@ HANDOVER_CANDIDATE = "77877ecde63c46392c739c0f8c4e80df4706f88a"
 KEYBOARD_CANDIDATE = "362c25dd76f297508ca88ec6c2e9bb2c58a7c609"
 F1_WAN_CANDIDATE = "19211a6708d009d82f5e04c1e9a07440332f0c7a"
 TRAFFIC_AUTH_CANDIDATE = "f75e21a0cd8167e9fdd45537c4d70a2297877bef"
+ROTATION_BUDGET_CANDIDATE = "a051a30db9d737076a52cca0b051bd348daa97c9"
 
 
 def test_handover_candidate_pins_the_accepted_archive():
@@ -45,11 +46,19 @@ def test_traffic_auth_candidate_pins_the_accepted_archive():
     )
 
 
+def test_rotation_budget_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[ROTATION_BUDGET_CANDIDATE] == (
+        "0d0238d11d7c3576254a99205eeda4f3b6369c2c94ff82218c97dd32b77f9465"
+    )
+
+
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize(
     "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE,
-                  KEYBOARD_CANDIDATE, F1_WAN_CANDIDATE, TRAFFIC_AUTH_CANDIDATE],
-    ids=["legacy", "previous", "current", "handover", "keyboard", "f1-wan", "traffic-auth"],
+                  KEYBOARD_CANDIDATE, F1_WAN_CANDIDATE, TRAFFIC_AUTH_CANDIDATE,
+                  ROTATION_BUDGET_CANDIDATE],
+    ids=["legacy", "previous", "current", "handover", "keyboard", "f1-wan", "traffic-auth",
+         "rotation-budget"],
 )
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
