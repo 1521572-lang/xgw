@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Подсказки GUI с клавиатуры
+# Следующие шаги · P2 · Немедленное закрытие подсказки F1
 
-**P2 · Подсказки GUI с клавиатуры.** Flash проверяет показ существующих подсказок по F1, сохранение фокуса и закрытие подсказки по Esc на главном экране, в настройках и во встроенном разделе. Проверки проходят в VM. [Кандидат `94620776`](https://github.com/1521572-lang/xgw/commit/946207764b0b053665d032639a3fab674d5a986f) · [ТЗ Flash `864467e5`](https://github.com/1521572-lang/xgw/blob/864467e54aa050f8c449e9df0fe5d57331f921bb/docs/handoff/P2-GUI-KEYBOARD-TOOLTIPS-THINKCENTRE-2026-12-15.md).
+**P2 · Немедленное закрытие подсказки F1.** Подсказка F1 теперь принадлежит окну XGW и закрывается при Esc или смене фокуса. Flash повторяет прогоны Qt offscreen и X11 и сверяет прежнее наведение мышью. [Кандидат `b8c00f55`](https://github.com/1521572-lang/xgw/commit/b8c00f55e90f5944ad0f2a63f5e3d90ece689fa3) · [ТЗ Flash `bb1c9432`](https://github.com/1521572-lang/xgw/blob/bb1c943269de822b93689113f199437a8229731a/docs/handoff/P2-GUI-KEYBOARD-TOOLTIPS-R2-THINKCENTRE-2026-12-15.md).
+
+На `94620776` по ТЗ `864467e5` показ F1, сохранение фокуса и подсказки мышью подтвердились. После Esc подсказка периодически оставалась видимой в offscreen и X11. Кандидат не принят. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f3f5b4931f97b57115165f7276c6d34f1d25f1f5/docs/reports/2026-12-15T0041Z_p2-gui-keyboard-tooltips.md).
 
 По ТЗ `2d266247` комплект, рабочая копия, SQLite и HTTPS совпали. Снимок возрастом 1,4 с показал `DEGRADED`, отвечают 2 из 5 участников. APPLY пропущен. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/a1e901d2407e94d858b2341570187d98bbb58656/docs/reports/2026-12-15T0002Z_p1-gui-live-window-362c25dd.md).
 
