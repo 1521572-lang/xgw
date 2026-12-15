@@ -123,6 +123,21 @@ def test_preview_cli_plans_a_rotation_without_writing(gateway, monkeypatch, caps
     assert not w.paths.lock_file.exists() and not p.state_path(w.paths).exists()
 
 
+def test_prepare_reports_restart_sections_before_starting_candidate(gateway, monkeypatch):
+    w = gateway
+    proposed = copy.deepcopy(w.xray)
+    proposed["policy"] = {"levels": {"0": {"connIdle": 80}}}
+    proposed["burstObservatory"]["pingConfig"] = {"destination": "https://private.example/"}
+    started = []
+    monkeypatch.setattr(p, "start", lambda *_args: started.append(True))
+    with pytest.raises(ValueError) as failure:
+        g.prepare(w.core, w.old, proposed)
+    assert not started and not p.read(w.paths)["pending"] and not w.api.calls
+    assert str(failure.value) == (
+        "смена поколения потребовала бы перезапуска Xray: секция policy, секция burstObservatory"
+    )
+
+
 @pytest.mark.parametrize("reason", ["standalone", "api_dirty", "xray_restart_pending", "generation_busy",
                                      "no_active_bridge", "bridge_config_mismatch",
                                      "wireguard", "active_config_mismatch",

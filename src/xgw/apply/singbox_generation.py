@@ -364,7 +364,8 @@ def prepare(core, config, xray, rank=None, usable=None, *, require_active_bridge
         candidate, routed = remap(core, config, xray, old)
         diff = diff_configs(previous_xray, routed)
         if diff.restart_reasons:
-            raise ValueError("смена поколения потребовала бы перезапуска Xray")
+            sections = ", ".join(diff.restart_reasons)
+            raise ValueError(f"смена поколения потребовала бы перезапуска Xray: {sections}")
         if core.validator(candidate)[0] is not True:
             raise ValueError("новый sing-box не прошёл check")
         slot = next(slot for slot in processes.SLOTS if slot != state["active"])
