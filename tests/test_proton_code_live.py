@@ -17,6 +17,7 @@ PREVIOUS_CANDIDATE = "d5026fb925b52c9f11c6c9590cfd45a9f559ad9e"
 CURRENT_CANDIDATE = "06fbbf65bd517adbe1fdcd47b5690b60ae564a6b"
 HANDOVER_CANDIDATE = "77877ecde63c46392c739c0f8c4e80df4706f88a"
 KEYBOARD_CANDIDATE = "362c25dd76f297508ca88ec6c2e9bb2c58a7c609"
+F1_WAN_CANDIDATE = "19211a6708d009d82f5e04c1e9a07440332f0c7a"
 
 
 def test_handover_candidate_pins_the_accepted_archive():
@@ -31,11 +32,17 @@ def test_keyboard_candidate_pins_the_accepted_archive():
     )
 
 
+def test_f1_wan_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[F1_WAN_CANDIDATE] == (
+        "d1fd2587c8e8f4b9db5499dd008a8b298df1d5ece217f63874f21f6e2d5039dc"
+    )
+
+
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize(
     "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE,
-                  KEYBOARD_CANDIDATE],
-    ids=["legacy", "previous", "current", "handover", "keyboard"],
+                  KEYBOARD_CANDIDATE, F1_WAN_CANDIDATE],
+    ids=["legacy", "previous", "current", "handover", "keyboard", "f1-wan"],
 )
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
