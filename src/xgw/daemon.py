@@ -45,6 +45,7 @@ from .apply.rotation import (
     REPLACEABLE_VERDICTS,
     PendingPromotion,
     Rotation,
+    RotationDecision,
     plan_promotion,
     plan_rotation,
     preferred_members,
@@ -966,6 +967,7 @@ class Daemon:
         self.next_all_dead = 0.0
         self.next_rescan = 0.0
         self._rotation_prepare_retry_at = 0.0
+        self._rotation_decision = RotationDecision.NOT_EVALUATED
         # Рейтинг (rating.py): итоги проверок по часам (отпечаток → {час: [удачи, сбои]}),
         # когда участник учтён последний раз, последняя перестановка по рейтингу и что из
         # рейтинга записано в базу (engine.load_scores, status.py).
@@ -1832,6 +1834,7 @@ class Daemon:
         """Один шаг watchdog. За шаг применяется не больше одного изменения конфига."""
         self._tick_spent = {}
         self._tick_detail_spent = {}
+        self._rotation_decision = RotationDecision.NOT_EVALUATED
         self._planned_scan_deferred = False
         self._scan_deferred_for_step = False
         self._queue_probe_count = 0
@@ -2114,6 +2117,8 @@ class Daemon:
             ):
                 with self._measure_detail("rotation"):
                     changed = self._rotate(view, observatory or {}, state, now)
+            else:
+                self._rotation_decision = RotationDecision.STATE_NOT_ELIGIBLE
             if not changed:
                 with self._measure_detail("rebalance"):
                     changed = self._rebalance(view, observatory or {}, state)
@@ -2124,6 +2129,16 @@ class Daemon:
                 with self._measure_detail("profile_checks"):
                     self._member_profiles(view, observatory or {})
                     changed = self._profile_step(view)
+        elif changed:
+            self._rotation_decision = RotationDecision.CHANGED_CONFIG
+        elif self.probe_target:
+            self._rotation_decision = RotationDecision.PROBE_TARGET_UNAVAILABLE
+        elif self._diag_partial:
+            self._rotation_decision = RotationDecision.PROBE_DIAGNOSTICS_PENDING
+        elif not signals.xray_ok:
+            self._rotation_decision = RotationDecision.XRAY_UNAVAILABLE
+        else:
+            self._rotation_decision = RotationDecision.PROVIDER_UNAVAILABLE
 
         at = self._spent("сканы и замены", at)
         if (not changed and signals.xray_ok and not self.stopping and not self.core_job
@@ -4179,13 +4194,19 @@ class Daemon:
         """Меняет участников, мёртвых дольше rotate_after_min, на проверенные запасные;
         не прошедших первую проверку (bad_members) — сразу."""
         if state is State.DEGRADED and now < self._rotation_prepare_retry_at:
+            self._rotation_decision = RotationDecision.PREPARE_RETRY_WAIT
             return False
         home = self._home_members(view)
-        if self.inventory is None or not (self.dead_since or self.bad_members or home):
+        if self.inventory is None:
+            self._rotation_decision = RotationDecision.INVENTORY_MISSING
+            return False
+        if not (self.dead_since or self.bad_members or home):
+            self._rotation_decision = RotationDecision.NO_TARGETS
             return False
         by_fingerprint = {node.fingerprint: node for node in self.inventory.nodes}
         members = [info for info in view if info.role == "proxy"]
         if any(info.fingerprint not in by_fingerprint for info in members):
+            self._rotation_decision = RotationDecision.MEMBERS_UNMAPPED
             return False  # состав ядра не сопоставлен с подпиской — менять вслепую нельзя
         # Замена — лучшим по рейтингу годным запасным из всех подписок (issue #2): без класса,
         # кроме серверов с рейтингом 0 (x100, квота подписки на исходе).
@@ -4207,6 +4228,7 @@ class Daemon:
         seconds = {i.tag: scans[i.probe_tag]["seconds"] for i, _ in pairs if i.probe_tag in scans}
         cfg = self.cfg
         if state is State.RESERVE and self.wall() - self.state_since < RESERVE_GRACE:
+            self._rotation_decision = RotationDecision.RESERVE_GRACE
             return False  # сбой может быть коротким: ядро вернёт трафик участникам само
         if state in (State.ALL_DEAD, State.RESERVE):
             # Живых нет вовсе (или трафик несёт резервный и тратит квоту) — ждать
@@ -4232,6 +4254,9 @@ class Daemon:
             ) or any(self.wall() - since >= overdue for since in dead_since.values())
             if waiting and pairs and not self.scan_queue and now >= self.next_rescan:
                 self._queue_scan(view, now)  # менять пора, а свежих сканов нет
+                self._rotation_decision = RotationDecision.RESCAN_REQUESTED
+            else:
+                self._rotation_decision = RotationDecision.NO_PLAN
             return False
         failed = dict(self.bad_members)
 
@@ -4271,6 +4296,7 @@ class Daemon:
                     self.vetted.add(node.fingerprint)
                 self.bad_members.pop(tag, None)
 
+        self._rotation_decision = RotationDecision.REQUEST_SUBMITTED
         return self._rebuild(
             preferred_members(members, rotation),
             urgent=state is State.ALL_DEAD,
@@ -8316,6 +8342,7 @@ class Daemon:
         if speed_wait := self.speed_wait:
             snapshot["speed_wait"] = speed_wait
         snapshot["selection"] = self._selection_status(view)  # разные пути запаса (п. 341)
+        snapshot["selection"]["rotation_decision"] = self._rotation_decision.value
         snapshot["media"] = self._media_status()  # выход для видео YouTube (п. 348, 353)
         snapshot["zapret2"] = self._zapret2_status(xray_ok)
         if standalone_path is not None:

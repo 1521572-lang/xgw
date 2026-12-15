@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from ..config import Config
 from ..generator.builder import NodeInfo
@@ -39,6 +40,24 @@ REPLACE_NOW_VERDICTS = ("CONNECT_FAIL", "FROZEN", "BODY_RESET")
 # Регион, ручной выбор, квота и политика владельца отсеяны раньше; единственного годного сервера
 # недостаток разнообразия не исключает.
 DIVERSE_SHARE = 0.85
+
+
+class RotationDecision(StrEnum):
+    NOT_EVALUATED = "not_evaluated"
+    CHANGED_CONFIG = "changed_config"
+    PROBE_TARGET_UNAVAILABLE = "probe_target_unavailable"
+    PROBE_DIAGNOSTICS_PENDING = "probe_diagnostics_pending"
+    XRAY_UNAVAILABLE = "xray_unavailable"
+    PROVIDER_UNAVAILABLE = "provider_unavailable"
+    STATE_NOT_ELIGIBLE = "state_not_eligible"
+    PREPARE_RETRY_WAIT = "prepare_retry_wait"
+    INVENTORY_MISSING = "inventory_missing"
+    NO_TARGETS = "no_targets"
+    MEMBERS_UNMAPPED = "members_unmapped"
+    RESERVE_GRACE = "reserve_grace"
+    NO_PLAN = "no_plan"
+    RESCAN_REQUESTED = "rescan_requested"
+    REQUEST_SUBMITTED = "request_submitted"
 
 
 def diversity(mine: tuple[str, str] | None, theirs: tuple[str, str] | None) -> int:

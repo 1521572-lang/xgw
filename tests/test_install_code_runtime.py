@@ -171,7 +171,7 @@ def test_rotation_snapshot_reports_daemon_eligibility_without_server_data(
         "dead_member_ages_known": 2, "oldest_dead_s": 900, "newest_dead_s": 10,
         "eligible_spares": 1, "eligible_paths": 1, "other_eligible_paths": 0,
         "last_rotation_age_s": 100, "assembly_state": "ready", "assembly_outcome": "rejected",
-        "watchdog_phase": "complete",
+        "watchdog_phase": "complete", "decision": None,
     }
 
 
@@ -186,6 +186,24 @@ def test_rotation_snapshot_omits_unknown_ages_and_arbitrary_labels(tmp_path, upd
     assert result["rotation"] == dict.fromkeys((
         "oldest_dead_s", "newest_dead_s", "eligible_spares", "eligible_paths",
         "other_eligible_paths", "last_rotation_age_s", "assembly_state", "assembly_outcome",
-        "watchdog_phase",
+        "watchdog_phase", "decision",
     )) | {"dead_member_ages_known": 0}
+    assert "rotation" not in check.gui_snapshot(tmp_path, 1000)
+
+
+@pytest.mark.parametrize(("updated", "phase", "value", "expected"), [
+    (999, "complete", "prepare_retry_wait", "prepare_retry_wait"),
+    (999, "complete", "request_submitted", "request_submitted"),
+    (999, "checks", "request_submitted", None),
+    (819, "complete", "prepare_retry_wait", None),
+    (999, "complete", "private reason", None),
+    (999, "complete", ["private reason"], None),
+])
+def test_rotation_decision_uses_only_fresh_completed_watchdog_status(
+        tmp_path, updated, phase, value, expected):
+    _gui_status(tmp_path, updated=updated, watchdog={"phase": phase},
+                selection={"rotation_decision": value})
+    result = check.gui_snapshot(tmp_path, 1000, include_rotation=True)
+    assert result["rotation"]["decision"] == expected
+    assert "private" not in json.dumps(result)
     assert "rotation" not in check.gui_snapshot(tmp_path, 1000)

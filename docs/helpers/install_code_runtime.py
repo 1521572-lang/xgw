@@ -112,6 +112,8 @@ def runtime(root: Path, now: float) -> tuple[str, int]:
 def rotation_details(snapshot: dict, members: list[dict], spare_count: int,
                      updated: float | None) -> dict:
     """Keep only closed sets of labels, relative times and aggregate counters."""
+    from xgw.apply.rotation import RotationDecision
+
     selection = snapshot.get("selection")
     selection = selection if isinstance(selection, dict) else {}
     last = selection.get("last")
@@ -132,6 +134,8 @@ def rotation_details(snapshot: dict, members: list[dict], spare_count: int,
     known_ages = [value for value in ages if value is not None]
     state, outcome = assembly.get("state"), assembly.get("outcome")
     phase = watchdog.get("phase")
+    decision = selection.get("rotation_decision")
+    allowed_decisions = tuple(item.value for item in RotationDecision)
     return {
         "dead_member_ages_known": len(known_ages),
         "oldest_dead_s": max(known_ages, default=None),
@@ -145,6 +149,10 @@ def rotation_details(snapshot: dict, members: list[dict], spare_count: int,
             "api", "restart", "restart_deferred", "unchanged", "rollback", "rejected", "failed",
         ) else None,
         "watchdog_phase": phase if phase in ("checks", "complete") else None,
+        "decision": (
+            decision if updated is not None and phase == "complete"
+            and decision in allowed_decisions else None
+        ),
     }
 
 
