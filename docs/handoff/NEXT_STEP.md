@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Предупреждение при чтении списка FreePool в Qt
+# Следующие шаги · P1 · Архив GUI с предупреждениями FreePool
 
-**P2 · Предупреждение при чтении списка FreePool в Qt.** Flash проверяет в VM встроенное и Proton-окно. После HTTP 503 или ответа для другого региона предупреждение остаётся видимым рядом с последним списком до успешного чтения. [Исправление `60620b98`](https://github.com/1521572-lang/xgw/commit/60620b9814da09f3375912fe69cd9e2dc49e9a95) · [ТЗ Flash `3168439e`](https://github.com/1521572-lang/xgw/blob/3168439e94623d0ee296c15653c2d78ebf17fa48/docs/handoff/P2-GUI-FREEPOOL-READ-WARNING-THINKCENTRE-2026-12-15.md).
+**P1 · Архив GUI с предупреждениями FreePool.** На принятую базу `af5c1409` перенесено исправление видимости предупреждений в двух окнах. Flash сравнивает две сборки, сверяет четыре файла поставки и проводит 35 проверок из временного префикса. Отдельно проверяет замену открытых окон, трей и возврат. [Кандидат `2e8e7e6e`](https://github.com/1521572-lang/xgw/commit/2e8e7e6e60bbdc8f9939b1835cfbfaab2970c907) · [ТЗ Flash `119f32ab`](https://github.com/1521572-lang/xgw/blob/119f32abbbc23fd10fe5ab0fbe751e5b7c137453/docs/handoff/P1-GUI-PACKAGED-FREEPOOL-READ-WARNING-THINKCENTRE-2026-12-15.md).
+
+На `60620b98` по ТЗ `3168439e` воспроизведены четыре отказа родителя. Прошли 105 проверок в полных группах и четыре повтора в X11. Оба окна сохраняют предупреждение при HTTP 503 и неверном регионе до подходящего ответа. Поиск сохраняется. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/75f48be86d60917e0c1a8fee6c64a6d097daeabc/docs/reports/2026-12-15T1134Z_p2-gui-freepool-read-warning.md).
 
 На `900127ab` по ТЗ `d3795be6` прошли 57 проверок и четыре сценария допуска `af5c1409`. Сверены рабочая база из 631 файла, копия для отката, SQLite и HTTPS. Снимок возрастом 15,5 с показал `DEGRADED`, отвечают 2 из 5 участников. `APPLY=SKIPPED`. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/4701ca6f0691f116630850934b6107000855f1f9/docs/reports/2026-12-15T1107Z_p1-gui-live-window-af5c1409-preflight.md).
 
