@@ -94,6 +94,7 @@ def verify_runtime(root: Path, before: dict[str, str], shared: dict, schema: int
     live.https(port)
     if live.units() != after or fingerprint(root, SHARED_PATHS) != shared:
         raise live.WindowError("POST_CONTROL_DRIFT")
+    healthy_status(root, not_before=since)
 
 
 def start(root: Path) -> float:

@@ -164,6 +164,13 @@ def test_install_requires_the_same_health_as_preflight(tmp_path, monkeypatch, ca
     _exercise_install(tmp_path, monkeypatch, capsys, outcome)
 
 
+@pytest.mark.parametrize("outcome", [
+    "degraded_during_precheck_https", "degraded_during_postcheck_https",
+])
+def test_install_rechecks_health_after_https(tmp_path, monkeypatch, capsys, outcome):
+    _exercise_install(tmp_path, monkeypatch, capsys, outcome)
+
+
 @pytest.mark.parametrize("outcome", ["changed_digest", "success"])
 def test_install_checks_frozen_manifest(tmp_path, monkeypatch, capsys, outcome):
     _exercise_install(tmp_path, monkeypatch, capsys, outcome)
@@ -261,17 +268,26 @@ def _exercise_install(tmp_path, monkeypatch, capsys, outcome):
         monkeypatch.setattr(window, "start", start_then_replace_snapshot)
 
     responses = iter((True, outcome != "https_failure", True))
+    calls_at_degradation = {
+        "degraded_during_precheck_https": [],
+        "degraded_during_postcheck_https": ["start"],
+    }
 
     def https(port):
         assert port == 10809
         if not next(responses):
             raise window.live.WindowError("HTTPS_CONTROL_FAILED")
+        if calls == calls_at_degradation.get(outcome):
+            snapshot = json.loads(status.read_text())
+            snapshot.update(state="DEGRADED", updated=time.time())
+            status.write_text(json.dumps(snapshot))
 
     monkeypatch.setattr(window.live, "https", https)
     if outcome == "blocked_capture_before_apply":
         snapshot = json.loads(status.read_text())
         snapshot["capture"]["lifecycle"] = "blocked"
         status.write_text(json.dumps(snapshot))
+    if outcome in ("blocked_capture_before_apply", "degraded_during_precheck_https"):
         with pytest.raises(window.live.WindowError, match="XGW_STATUS_UNREADY"):
             window.run_window(root, candidate, backup, work)
         assert not calls
