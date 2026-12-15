@@ -580,6 +580,44 @@ def test_gateway_metric_keeps_mouse_copy_and_skips_unavailable_values(dashboard)
         clipboard.setText(previous)
 
 
+@pytest.mark.parametrize("change", ["window-resize", "window-deactivate", "tooltip-text"])
+def test_f1_closes_help_when_geometry_or_content_changes(dashboard, change):
+    window, _data = dashboard
+    metric = window.details.speed
+    tip = window.findChild(QtWidgets.QLabel, "KeyboardTooltip")
+    window.resize(1180, 800)
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    metric.setFocus(Qt.FocusReason.TabFocusReason)
+    assert window.focusWidget() is metric
+
+    QTest.keyClick(metric, Qt.Key.Key_F1)
+    assert tip.isVisible() and tip.text() == metric.toolTip()
+    old_text = metric.toolTip()
+    if change == "window-resize":
+        window.resize(720, 600)
+    elif change == "window-deactivate":
+        event = QtCore.QEvent(QtCore.QEvent.Type.WindowDeactivate)
+        QtWidgets.QApplication.sendEvent(window, event)
+    else:
+        metric.setToolTip(old_text)
+        assert tip.isVisible()
+        metric.set_value("42 Мбит/с")
+        assert metric.toolTip() != old_text
+
+    assert not tip.isVisible()
+    if change == "window-deactivate":
+        window.activateWindow()
+        QtWidgets.QApplication.processEvents()
+        metric.setFocus(Qt.FocusReason.TabFocusReason)
+    assert window.focusWidget() is metric
+    QTest.keyClick(metric, Qt.Key.Key_F1)
+    assert tip.isVisible() and tip.text() == metric.toolTip()
+    assert window.rect().contains(tip.geometry())
+    QTest.keyClick(metric, Qt.Key.Key_Escape)
+    assert not tip.isVisible()
+
+
 def test_f1_leaves_a_control_without_help_alone(dashboard):
     window, _data = dashboard
     window.activateWindow()

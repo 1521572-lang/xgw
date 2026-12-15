@@ -25,6 +25,7 @@ class XgwWindow(MainWindow):
     def __init__(self, bridge, login, session_path, **kwargs):
         self.login, self.session_path = login, session_path
         self.theme_choice = "dark"
+        self._keyboard_tooltip_anchor: QtWidgets.QWidget | None = None
         super().__init__(bridge, title="XGW", **kwargs)
         self._keyboard_tooltip = QtWidgets.QLabel(self)
         self._keyboard_tooltip.setObjectName("KeyboardTooltip")
@@ -32,7 +33,7 @@ class XgwWindow(MainWindow):
         self._keyboard_tooltip.setWordWrap(True)
         self._keyboard_tooltip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._keyboard_tooltip.hide()
-        QtWidgets.QApplication.instance().focusChanged.connect(self._keyboard_tooltip.hide)
+        QtWidgets.QApplication.instance().focusChanged.connect(self._hide_control_help)
         self.map.enable_selection(country_name)
         self.map.country_clicked.connect(self._reveal_country)
         self.sidebar.markers_changed.connect(self.map.set_markers)
@@ -83,7 +84,26 @@ class XgwWindow(MainWindow):
         # The sidebar owns visible markers, including its source and search filters.
         self._refocus()
 
+    def _hide_control_help(self, *_focus_change) -> None:
+        anchor, self._keyboard_tooltip_anchor = self._keyboard_tooltip_anchor, None
+        if anchor is not None:
+            with suppress(RuntimeError):
+                anchor.removeEventFilter(self)
+        if hasattr(self, "_keyboard_tooltip"):
+            self._keyboard_tooltip.hide()
+
+    def eventFilter(self, watched, event):
+        if watched is self._keyboard_tooltip_anchor:
+            kind = event.type()
+            if kind in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Move, QtCore.QEvent.Type.Resize):
+                self._hide_control_help()
+            elif (kind == QtCore.QEvent.Type.ToolTipChange
+                    and watched.toolTip() != self._keyboard_tooltip.text()):
+                self._hide_control_help()
+        return super().eventFilter(watched, event)
+
     def _show_control_help(self) -> None:
+        self._hide_control_help()
         widget = self.focusWidget()
         if (widget is None or not widget.isVisible()
                 or QtWidgets.QApplication.activePopupWidget() is not None):
@@ -106,12 +126,14 @@ class XgwWindow(MainWindow):
         if y + tip.height() + edge > self.height():
             y = widget.mapTo(self, widget.rect().topLeft()).y() - tip.height()
         tip.move(x, max(edge, y))
+        self._keyboard_tooltip_anchor = widget
+        widget.installEventFilter(self)
         tip.raise_()
         tip.show()
 
     def _escape(self):
         if self._keyboard_tooltip.isVisible():
-            self._keyboard_tooltip.hide()
+            self._hide_control_help()
             return
         if self.sidebar.hide_details():
             return
@@ -398,8 +420,12 @@ class XgwWindow(MainWindow):
         super().showEvent(event)
         self.bridge.client.set_visible(not self.isMinimized())
 
+    def resizeEvent(self, event):
+        self._hide_control_help()
+        super().resizeEvent(event)
+
     def hideEvent(self, event):
-        self._keyboard_tooltip.hide()
+        self._hide_control_help()
         self.bridge.client.set_visible(False)
         self.bridge.clear_wan()
         super().hideEvent(event)
@@ -414,7 +440,10 @@ class XgwWindow(MainWindow):
 
     def changeEvent(self, event):
         super().changeEvent(event)
-        if event.type() == QtCore.QEvent.Type.WindowStateChange:
+        if event.type() == QtCore.QEvent.Type.WindowDeactivate:
+            self._hide_control_help()
+        elif event.type() == QtCore.QEvent.Type.WindowStateChange:
             self.bridge.client.set_visible(self.isVisible() and not self.isMinimized())
             if self.isMinimized():
+                self._hide_control_help()
                 self.bridge.clear_wan()
