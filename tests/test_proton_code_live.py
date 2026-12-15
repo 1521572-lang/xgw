@@ -21,6 +21,7 @@ F1_WAN_CANDIDATE = "19211a6708d009d82f5e04c1e9a07440332f0c7a"
 TRAFFIC_AUTH_CANDIDATE = "f75e21a0cd8167e9fdd45537c4d70a2297877bef"
 ROTATION_BUDGET_CANDIDATE = "a051a30db9d737076a52cca0b051bd348daa97c9"
 SESSION_EXPIRY_CANDIDATE = "af5c1409cb5a9af8fbdf0ab3f9bbb64db8d44938"
+FREEPOOL_WARNING_CANDIDATE = "2e8e7e6e60bbdc8f9939b1835cfbfaab2970c907"
 
 
 def test_handover_candidate_pins_the_accepted_archive():
@@ -59,13 +60,19 @@ def test_session_expiry_candidate_pins_the_accepted_archive():
     )
 
 
+def test_freepool_warning_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[FREEPOOL_WARNING_CANDIDATE] == (
+        "84736424d414509debdee6485fa79a405ae5bad873f5435b9f251b9608ff5dc6"
+    )
+
+
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize(
     "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE,
                   KEYBOARD_CANDIDATE, F1_WAN_CANDIDATE, TRAFFIC_AUTH_CANDIDATE,
-                  ROTATION_BUDGET_CANDIDATE, SESSION_EXPIRY_CANDIDATE],
+                  ROTATION_BUDGET_CANDIDATE, SESSION_EXPIRY_CANDIDATE, FREEPOOL_WARNING_CANDIDATE],
     ids=["legacy", "previous", "current", "handover", "keyboard", "f1-wan", "traffic-auth",
-         "rotation-budget", "session-expiry"],
+         "rotation-budget", "session-expiry", "freepool-warning"],
 )
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
