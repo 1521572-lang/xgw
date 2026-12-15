@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Закрытие подсказки F1 при изменении окна или значения
+# Следующие шаги · P2 · Повтор проверки закрытия подсказки F1
 
-**P2 · Закрытие подсказки F1 при изменении окна или значения.** В `801d9f7e` подсказка закрывается при изменении значения, размеров окна или его деактивации. Flash проверяет 71 сценарий в полных группах и три целевых повтора в X11. На шлюзе `APPLY=SKIPPED`. [Кандидат](https://github.com/1521572-lang/xgw/commit/801d9f7e820eb6c980ef006f1ada2b1f84ce0129) · [ТЗ Flash `0ae3d0a0`](https://github.com/1521572-lang/xgw/blob/0ae3d0a063231d8b7e63839033b9fbf857a4f506/docs/handoff/P2-GUI-F1-TOOLTIP-CONTEXT-THINKCENTRE-2026-12-16.md).
+**P2 · Повтор проверки закрытия подсказки F1.** В `e0b37e88` деактивация окна обрабатывается в `event()`. Flash повторяет прежние три сценария и полные Qt-группы в VM. На шлюзе `APPLY=SKIPPED`. [Кандидат](https://github.com/1521572-lang/xgw/commit/e0b37e881c6fd5889c900ceef8589adf3b6534d5) · [ТЗ Flash `3627dcf1`](https://github.com/1521572-lang/xgw/blob/3627dcf194f128f7a9d47d458d685322d4917344/docs/handoff/P2-GUI-F1-TOOLTIP-CONTEXT-R2-THINKCENTRE-2026-12-16.md).
+
+Первый проход на `801d9f7e` по ТЗ `0ae3d0a0` завершился `FAIL`. Закрытие после изменения размера и текста прошло. После деактивации подсказка оставалась открытой в offscreen и X11. Прошли DASHBOARD 43/44, WINDOW 9/9, SIDEBAR 18/18 и X11 2/3. `APPLY=SKIPPED`. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e925bde5f0fa6b6e6449de2cc4f77135fb0dd870/docs/reports/2026-12-15T2342Z_p2-gui-f1-tooltip-context.md).
 
 На `03b911fa` по ТЗ `6cd6296d` прошли 104 проверки и четыре сценария допуска `08330aec`. Сверены 631 файл рабочей базы, юнит, копия для отката, SQLite и HTTPS. В свежем снимке возрастом 20,8 с шлюз `DEGRADED`, отвечают 2 из 5 участников. `APPLY=SKIPPED`. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/fc6d7095a4e3419d22740b47dcbc83e40fbbd78e/docs/reports/2026-12-15T2315Z_p1-gui-live-window-08330aec-preflight.md).
 
