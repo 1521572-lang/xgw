@@ -462,6 +462,53 @@ def test_section_help_is_in_tooltips_only(dashboard, width, theme):
     assert not window.tools.findChildren(QtWidgets.QLabel, "ToolsSubtitle")
 
 
+@pytest.mark.parametrize("surface", ["home", "settings", "section"])
+def test_f1_shows_focused_control_help(dashboard, surface):
+    window, _data = dashboard
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    if surface == "settings":
+        window.open_settings(animate=False)
+        widget = window.drawer._links[0]
+    elif surface == "section":
+        window.open_section("diagnostics")
+        widget = window.tools.nav_buttons["diagnostics"]
+    else:
+        widget = window.widgets.settings_button
+    widget.setFocus(Qt.FocusReason.TabFocusReason)
+    assert widget.toolTip() and window.focusWidget() is widget
+    try:
+        QTest.keyClick(widget, Qt.Key.Key_F1)
+        assert QtWidgets.QToolTip.isVisible()
+        assert QtWidgets.QToolTip.text() == widget.toolTip()
+        assert window.focusWidget() is widget
+
+        QTest.keyClick(widget, Qt.Key.Key_Escape)
+        assert window.focusWidget() is widget
+        assert window.backdrop.isVisible() == (surface == "settings")
+        assert window.tools.isVisible() == (surface == "section")
+        QTest.qWait(420)
+        assert not QtWidgets.QToolTip.isVisible()
+        if surface != "home":
+            QTest.keyClick(widget, Qt.Key.Key_Escape)
+            assert not window.backdrop.isVisible() and not window.tools.isVisible()
+    finally:
+        QtWidgets.QToolTip.hideText()
+
+
+def test_f1_leaves_a_control_without_help_alone(dashboard):
+    window, _data = dashboard
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    button = window.widgets.settings_button
+    button.setToolTip("")
+    button.setFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(button, Qt.Key.Key_F1)
+    assert window.focusWidget() is button
+    assert not QtWidgets.QToolTip.isVisible()
+    assert not window.backdrop.isVisible() and not window.tools.isVisible()
+
+
 def _check_tab_cycle(window, scope, start, expected, viewport=None):
     for key, modifiers in (
         (Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier),
