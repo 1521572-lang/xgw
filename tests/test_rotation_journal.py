@@ -72,6 +72,52 @@ def test_prepare_failures_report_fixed_categories_without_details():
     assert "private" not in json.dumps(result)
 
 
+def test_window_counts_only_timestamped_records_inside_its_bounds():
+    failed = check.PREPARE_WARNING + "смена поколения потребовала бы перезапуска Xray"
+    rotation = "rotation: замена участников: private"
+    rows = [
+        _row(rotation, __REALTIME_TIMESTAMP="3999999"),
+        _row(failed, __REALTIME_TIMESTAMP="4000000"),
+        _row(rotation, __REALTIME_TIMESTAMP="6999999"),
+        _row(failed, __REALTIME_TIMESTAMP="7000000"),
+        _row(rotation, __REALTIME_TIMESTAMP=None),
+        _row(rotation, _SYSTEMD_INVOCATION_ID="b" * 32, __REALTIME_TIMESTAMP=None),
+    ]
+    result = check.summarize(rows, INVOCATION, window=(4_000_000, 7_000_000))
+    assert result["records"] == result["timestamped_records"] == 2
+    assert result["events"]["rotation_committed"] == 1
+    assert result["generation_prepare_failures"]["xray_restart_required"] == 1
+    assert result["window"] == {
+        "duration_s": 3, "outside_records": 2, "records_without_timestamp": 1,
+    }
+    assert "private" not in json.dumps(result)
+
+    legacy = check.summarize(rows, INVOCATION)
+    assert "window" not in legacy and legacy["records"] == 5
+    assert legacy["events"]["rotation_committed"] == 3
+
+
+def test_cli_accepts_a_fixed_window_and_preserves_no_records_exit(monkeypatch, capsys):
+    args = ["rotation_journal", "--invocation", INVOCATION,
+            "--window-seconds", "3", "--end-unix", "7"]
+    monkeypatch.setattr(sys, "argv", args)
+    monkeypatch.setattr(sys, "stdin", StringIO(_row("rotation: замена участников: private")))
+    assert check.main() == 0
+    assert json.loads(capsys.readouterr().out)["records"] == 1
+
+    monkeypatch.setattr(sys, "stdin", StringIO(_row(
+        "rotation: замена участников: private", __REALTIME_TIMESTAMP="7000000",
+    )))
+    assert check.main() == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["records"] == 0 and result["window"]["outside_records"] == 1
+
+    monkeypatch.setattr(sys, "argv", args[:-2])
+    with pytest.raises(SystemExit) as error:
+        check.main()
+    assert error.value.code == 2
+
+
 def test_cli_distinguishes_empty_current_journal(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["rotation_journal", "--invocation", INVOCATION])
     monkeypatch.setattr(sys, "stdin", StringIO(""))
