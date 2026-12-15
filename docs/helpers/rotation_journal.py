@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from xgw.apply.applier import ApplyOutcome
 from xgw.engine import describe
+from xgw.generator.diff import RESTART_SECTIONS
 
 from .background_build import log_body
 
@@ -29,11 +30,17 @@ ROTATION_APPLY = "apply: замена участника: "
 APPLY_MODES = ("api", "restart", "restart_deferred", "rejected", "rollback", "failed")
 OUTCOMES = {mode: describe(ApplyOutcome(mode)) for mode in APPLY_MODES}
 PREPARE_WARNING = EVENTS["generation_prepare_failed"] + " "
+XRAY_RESTART_REQUIRED = "смена поколения потребовала бы перезапуска Xray"
+XRAY_RESTART_SECTION_LABELS = {
+    **{f"секция {name}": name for name in (*RESTART_SECTIONS, "dns")},
+    "основные inbounds": "inbounds",
+    "основные outbounds": "outbounds",
+}
 PREPARE_RETRY_US = 60_000_000  # The DEGRADED retry interval used by the daemon.
 PREPARE_REASONS = (
     ("core_unready", "новое поколение не прошло настоящий запрос через мост: sing-box не готов"),
     ("bridge_probe_failed", "новое поколение не прошло настоящий запрос через мост"),
-    ("xray_restart_required", "смена поколения потребовала бы перезапуска Xray"),
+    ("xray_restart_required", XRAY_RESTART_REQUIRED),
     ("config_check_failed", "новый sing-box не прошёл check"),
     ("generation_busy", "предыдущее поколение ещё завершается или API требует восстановления"),
     ("missing_baseline", "нет исходного поколения sing-box"),
@@ -96,9 +103,18 @@ class _RotationErrorSpacing:
         }
 
 
+def _xray_restart_labels(reason: str) -> set[str | None]:
+    prefix = XRAY_RESTART_REQUIRED + ": "
+    if not reason.startswith(prefix):
+        return {None}
+    return {XRAY_RESTART_SECTION_LABELS.get(label.strip())
+            for label in reason.removeprefix(prefix).split(",")}
+
+
 def summarize(
     lines: Iterable[str], invocation: str, *, window: tuple[int, int] | None = None,
     include_spacing: bool = False, include_event_ages: bool = False,
+    include_restart_sections: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     if include_event_ages and window is None:
@@ -108,6 +124,8 @@ def summarize(
     outcomes = dict.fromkeys(APPLY_MODES, 0)
     failures = dict.fromkeys((kind for kind, _ in PREPARE_REASONS), 0)
     failures["other"] = 0
+    restart_sections = dict.fromkeys(XRAY_RESTART_SECTION_LABELS.values(), 0)
+    unclassified_restart_records = 0
     records = invalid = timestamped = 0
     missing_timestamp = outside_window = 0
     first = last = None
@@ -155,6 +173,12 @@ def summarize(
                 kind = next((kind for kind, text in PREPARE_REASONS if reason.startswith(text)),
                             "other")
                 failures[kind] += 1
+                if include_restart_sections and kind == "xray_restart_required":
+                    for section in _xray_restart_labels(reason):
+                        if section is None:
+                            unclassified_restart_records += 1
+                        else:
+                            restart_sections[section] += 1
             if latest is not None and timestamp is not None:
                 latest[event] = max(latest[event] or 0, timestamp)
                 if kind == "xray_restart_required":
@@ -182,6 +206,11 @@ def summarize(
             }
     if spacing is not None:
         result["rotation_build_error_spacing"] = spacing.summary()
+    if include_restart_sections:
+        result["xray_restart_required_sections"] = {
+            "counts": restart_sections,
+            "unclassified_records": unclassified_restart_records,
+        }
     return result
 
 
@@ -194,6 +223,8 @@ def main() -> int:
                         help="Measure the time between rotation build errors on the same boot")
     parser.add_argument("--include-event-ages", action="store_true",
                         help="Measure the age of the latest events relative to the window end")
+    parser.add_argument("--include-restart-sections", action="store_true",
+                        help="Count known config sections in Xray restart requirements")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-f0-9]{32}", args.invocation) or args.invocation == "0" * 32:
         parser.error("invalid systemd invocation ID")
@@ -208,6 +239,7 @@ def main() -> int:
     result = summarize(
         sys.stdin, args.invocation, window=window, include_spacing=args.include_spacing,
         include_event_ages=args.include_event_ages,
+        include_restart_sections=args.include_restart_sections,
     )
     print(json.dumps(result, sort_keys=True))
     return 0 if result["records"] else 2

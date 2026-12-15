@@ -245,3 +245,49 @@ def test_event_ages_require_an_explicit_window(monkeypatch, capsys):
     assert "--include-event-ages requires --window-seconds and --end-unix" in capsys.readouterr().err
     with pytest.raises(ValueError, match="event ages require a fixed window"):
         check.summarize([], INVOCATION, include_event_ages=True)
+
+
+def test_restart_sections_count_only_known_labels_once_per_observed_record():
+    required = check.PREPARE_WARNING + check.XRAY_RESTART_REQUIRED
+    rows = [
+        _row(required + ": секция metrics, основные inbounds, секция metrics"),
+        _row(required + ": основные outbounds, private value, private second value, секция dns"),
+        _row(required + ": секция policy, private value", __REALTIME_TIMESTAMP="7000000"),
+        _row(required + ": секция api", _SYSTEMD_UNIT="xgw-xray.service"),
+        _row(required + ": секция stats", _SYSTEMD_INVOCATION_ID="b" * 32),
+        _row(check.PREPARE_WARNING + "private: секция log"),
+    ]
+    options = {"window": (4_000_000, 7_000_000), "include_event_ages": True}
+    result = check.summarize(rows, INVOCATION, include_restart_sections=True, **options)
+    assert "private" not in json.dumps(result) and INVOCATION not in json.dumps(result)
+    sections = result.pop("xray_restart_required_sections")
+    assert result == check.summarize(rows, INVOCATION, **options)
+    assert result["generation_prepare_failures"]["xray_restart_required"] == 2
+    assert {name: count for name, count in sections["counts"].items() if count} == {
+        "metrics": 1, "inbounds": 1, "outbounds": 1, "dns": 1,
+    }
+    assert sections["unclassified_records"] == 1
+
+
+def test_restart_sections_count_missing_or_invalid_suffix_without_copying_it():
+    required = check.PREPARE_WARNING + check.XRAY_RESTART_REQUIRED
+    result = check.summarize([
+        _row(required),
+        _row(required + ": "),
+        _row(required + " private value: секция metrics"),
+    ], INVOCATION, include_restart_sections=True)
+    sections = result["xray_restart_required_sections"]
+    assert sections["unclassified_records"] == 3
+    assert not any(sections["counts"].values())
+    assert "private" not in json.dumps(result)
+
+
+def test_restart_sections_cli_keeps_empty_exit_and_zero_counts(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [
+        "rotation_journal", "--invocation", INVOCATION, "--include-restart-sections",
+    ])
+    monkeypatch.setattr(sys, "stdin", StringIO(""))
+    assert check.main() == 2
+    sections = json.loads(capsys.readouterr().out)["xray_restart_required_sections"]
+    assert sections["unclassified_records"] == 0
+    assert not any(sections["counts"].values())
