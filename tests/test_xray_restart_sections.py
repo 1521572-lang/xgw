@@ -11,6 +11,7 @@ import pytest
 
 from docs.helpers import xray_restart_sections as check
 from xgw.config import load
+from xgw.fetch import FetchError
 from xgw.generator import singbox, validate
 from xgw.paths import Paths
 
@@ -472,6 +473,7 @@ def test_verify_window_result_reports_exact_config_without_service_calls(
         pytest.fail("the read-only result check touched systemd")
 
     monkeypatch.setattr(check, "SystemdXrayService", forbidden)
+    monkeypatch.setattr(check.metrics, "fetch_metrics", forbidden)
     monkeypatch.setattr(sys, "argv", [
         "xray_restart_sections", "--root", str(paths.root), "--verify-window-result", str(pair),
     ])
@@ -481,6 +483,105 @@ def test_verify_window_result_reports_exact_config_without_service_calls(
     assert json.loads(output.out) == {"state": state, "metrics_transport": metrics_transport}
     assert not output.err
     assert {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()} == before
+
+
+@pytest.mark.parametrize(
+    ("state", "metrics_transport"), [("baseline", "tcp"), ("candidate", "unix")],
+)
+def test_verify_window_metrics_confirms_only_the_configured_endpoint(
+        rehearsal_pair, monkeypatch, capsys, state, metrics_transport):
+    paths, pair = rehearsal_pair
+    expected = (pair / f"{state}.json").read_bytes()
+    paths.xray_config_file.write_bytes(expected)
+    endpoint = check.metrics.applied_endpoint(json.loads(expected), paths.xray_metrics_socket)
+    calls = []
+
+    def fetch_metrics(address, *, timeout):
+        calls.append((address, timeout))
+        return {"stats": {"private-label": 123}, "other": "private-value"}
+
+    monkeypatch.setattr(check.metrics, "fetch_metrics", fetch_metrics)
+    monkeypatch.setattr(sys, "argv", [
+        "xray_restart_sections", "--root", str(paths.root), "--verify-window-result", str(pair),
+        "--expect-window-state", state, "--verify-window-metrics",
+    ])
+    before = {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()}
+    assert check.main() == 0
+    output = capsys.readouterr()
+    assert not output.err
+    assert json.loads(output.out) == {
+        "state": state, "metrics_transport": metrics_transport, "metrics": "confirmed",
+    }
+    assert calls == [(endpoint, 5.0)]
+    assert {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()} == before
+
+
+def test_verify_window_metrics_rejects_unexpected_file_before_probing(
+        rehearsal_pair, monkeypatch, capsys):
+    paths, pair = rehearsal_pair
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("the expected file was not installed")
+
+    monkeypatch.setattr(check.metrics, "fetch_metrics", forbidden)
+    monkeypatch.setattr(sys, "argv", [
+        "xray_restart_sections", "--root", str(paths.root), "--verify-window-result", str(pair),
+        "--expect-window-state", "candidate", "--verify-window-metrics",
+    ])
+    assert check.main() == 2
+    output = capsys.readouterr()
+    assert not output.out
+    assert output.err.strip() == "WINDOW_RESULT_UNEXPECTED_STATE"
+
+
+@pytest.mark.parametrize("response", [
+    {}, {"stats": []}, OSError("private endpoint"), FetchError("private endpoint"),
+])
+def test_verify_window_metrics_rejects_unconfirmed_metrics(
+        rehearsal_pair, monkeypatch, capsys, response):
+    paths, pair = rehearsal_pair
+
+    def fetch_metrics(address, *, timeout):
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    monkeypatch.setattr(check.metrics, "fetch_metrics", fetch_metrics)
+    monkeypatch.setattr(sys, "argv", [
+        "xray_restart_sections", "--root", str(paths.root), "--verify-window-result", str(pair),
+        "--verify-window-metrics",
+    ])
+    assert check.main() == 2
+    output = capsys.readouterr()
+    assert not output.out
+    assert output.err.strip() == "WINDOW_METRICS_UNCONFIRMED"
+
+
+@pytest.mark.parametrize("fetch_succeeds", [True, False])
+def test_verify_window_metrics_rechecks_inputs_after_the_probe(
+        rehearsal_pair, monkeypatch, fetch_succeeds):
+    paths, pair = rehearsal_pair
+
+    def fetch_metrics(address, *, timeout):
+        paths.xray_config_file.write_bytes((pair / "candidate.json").read_bytes())
+        if not fetch_succeeds:
+            raise OSError("endpoint disappeared")
+        return {"stats": {}}
+
+    monkeypatch.setattr(check.metrics, "fetch_metrics", fetch_metrics)
+    with pytest.raises(check.ProjectionError, match="INPUTS_CHANGED"):
+        check.verify_window_result(paths, pair, expected_state="baseline", require_metrics=True)
+
+
+@pytest.mark.parametrize("flags", [
+    ("--verify-window-metrics",), ("--expect-window-state", "baseline"),
+])
+def test_verify_window_metrics_flags_require_result_action(monkeypatch, capsys, flags):
+    monkeypatch.setattr(sys, "argv", ["xray_restart_sections", "--probe-window", *flags])
+    with pytest.raises(SystemExit) as exc:
+        check.main()
+    assert exc.value.code == 2
+    assert "require --verify-window-result" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("filename", ["baseline.json", "candidate.json"])

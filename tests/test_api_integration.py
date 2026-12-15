@@ -499,6 +499,13 @@ def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
                 scenario == "candidate_lost" and endpoint == paths.xray_metrics_socket
             )
 
+        if scenario == "success":
+            with pytest.raises(
+                xray_restart_sections.ProjectionError, match="WINDOW_METRICS_UNCONFIRMED",
+            ):
+                xray_restart_sections.verify_window_result(
+                    paths, pair, expected_state="baseline", require_metrics=True,
+                )
         service.start()
         original_process = service._proc
         if scenario == "input_changed":
@@ -528,14 +535,14 @@ def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
         else:
             assert outcome.mode == "restart", outcome
             assert endpoints == [metrics_port, paths.xray_metrics_socket]
-            assert xray_restart_sections.verify_window_result(paths, pair) == {
-                "state": "candidate", "metrics_transport": "unix",
-            }
+            assert xray_restart_sections.verify_window_result(
+                paths, pair, expected_state="candidate", require_metrics=True,
+            ) == {"state": "candidate", "metrics_transport": "unix", "metrics": "confirmed"}
             assert applier.rollback("runtime rehearsal").mode == "rollback"
         assert paths.xray_config_file.read_bytes() == original
-        assert xray_restart_sections.verify_window_result(paths, pair) == {
-            "state": "baseline", "metrics_transport": "tcp",
-        }
+        assert xray_restart_sections.verify_window_result(
+            paths, pair, expected_state="baseline", require_metrics=True,
+        ) == {"state": "baseline", "metrics_transport": "tcp", "metrics": "confirmed"}
         assert_runtime(metrics_port)
 
 

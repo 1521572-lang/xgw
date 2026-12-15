@@ -14,7 +14,7 @@ from copy import deepcopy
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from xgw import config, cores, engine, managed
+from xgw import config, cores, engine, fetch, managed
 from xgw.apply import singbox_process
 from xgw.apply.applier import Applier, ApplyOutcome, ApplySource
 from xgw.apply.singbox_generation import rotation_projection
@@ -341,7 +341,9 @@ def verify_rehearsal(paths: Paths, pair: Path) -> dict:
     return {"state": "verified", "reconcile": plan}
 
 
-def verify_window_result(paths: Paths, pair: Path) -> dict:
+def verify_window_result(
+    paths: Paths, pair: Path, *, expected_state: str | None = None, require_metrics: bool = False,
+) -> dict:
     """Identify which verified configuration is on disk at the end of the window."""
     watch = (paths.xray_config_file, paths.api_dirty_file, paths.pending_config_file)
     before = tuple(_stamp(path) for path in watch)
@@ -359,8 +361,21 @@ def verify_window_result(paths: Paths, pair: Path) -> dict:
         state = "candidate"
     else:
         raise ProjectionError("WINDOW_RESULT_CONFIG_MISMATCH")
+    if expected_state is not None and state != expected_state:
+        raise ProjectionError("WINDOW_RESULT_UNEXPECTED_STATE")
     endpoint = metrics.applied_endpoint(json.loads(applied), paths.xray_metrics_socket)
-    return {"state": state, "metrics_transport": "unix" if isinstance(endpoint, Path) else "tcp"}
+    result = {"state": state, "metrics_transport": "unix" if isinstance(endpoint, Path) else "tcp"}
+    if require_metrics:
+        try:
+            snapshot = metrics.fetch_metrics(endpoint, timeout=5.0)
+        except (fetch.FetchError, OSError, RuntimeError, ValueError):
+            snapshot = None
+        if before != tuple(_stamp(path) for path in watch):
+            raise ProjectionError("INPUTS_CHANGED")
+        if not isinstance(snapshot, dict) or not isinstance(snapshot.get("stats"), dict):
+            raise ProjectionError("WINDOW_METRICS_UNCONFIRMED")
+        result["metrics"] = "confirmed"
+    return result
 
 
 def apply_rehearsal(
@@ -471,7 +486,17 @@ def main() -> int:
                         help="Apply a private rehearsal pair in a confirmed maintenance window")
     parser.add_argument("--confirm-window", action="store_true",
                         help="Confirm explicit owner approval for the maintenance window")
+    parser.add_argument("--expect-window-state", choices=("baseline", "candidate"),
+                        help="Require a particular result from --verify-window-result")
+    parser.add_argument("--verify-window-metrics", action="store_true",
+                        help="Require a live metrics response with --verify-window-result")
     args = parser.parse_args()
+    if args.verify_window_result is None and (
+        args.expect_window_state or args.verify_window_metrics
+    ):
+        parser.error(
+            "--expect-window-state and --verify-window-metrics require --verify-window-result"
+        )
     exit_code = 0
     try:
         paths = Paths(root=args.root.resolve())
@@ -494,7 +519,10 @@ def main() -> int:
         elif args.verify_rehearsal is not None:
             result = verify_rehearsal(paths, args.verify_rehearsal)
         elif args.verify_window_result is not None:
-            result = verify_window_result(paths, args.verify_window_result)
+            result = verify_window_result(
+                paths, args.verify_window_result, expected_state=args.expect_window_state,
+                require_metrics=args.verify_window_metrics,
+            )
         elif args.export_rehearsal is None:
             result = compare(paths, include_reconcile=args.reconcile,
                              include_capture_sniffing=args.capture_sniffing)
