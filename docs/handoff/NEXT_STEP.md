@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Немедленное закрытие подсказки F1
+# Следующие шаги · P2 · График WAN после восстановления окна
 
-**P2 · Немедленное закрытие подсказки F1.** Подсказка F1 теперь принадлежит окну XGW и закрывается при Esc или смене фокуса. Flash повторяет прогоны Qt offscreen и X11 и сверяет прежнее наведение мышью. [Кандидат `b8c00f55`](https://github.com/1521572-lang/xgw/commit/b8c00f55e90f5944ad0f2a63f5e3d90ece689fa3) · [ТЗ Flash `bb1c9432`](https://github.com/1521572-lang/xgw/blob/bb1c943269de822b93689113f199437a8229731a/docs/handoff/P2-GUI-KEYBOARD-TOOLTIPS-R2-THINKCENTRE-2026-12-15.md).
+**P2 · График WAN после восстановления окна.** Запоздалый ответ сохраняет статус шлюза без устаревшего отсчёта WAN. Flash проверяет запрос до сворачивания, запрос при свёрнутом окне и появление графика после двух новых отсчётов. [Кандидат `13f5b77c`](https://github.com/1521572-lang/xgw/commit/13f5b77c8b18c44446fd6da22080e6a25df2edb9) · [ТЗ Flash `a7ec0127`](https://github.com/1521572-lang/xgw/blob/a7ec012772932a2ae1fbcfb829c4f9ee49273d81/docs/handoff/P2-GUI-WAN-RESUME-THINKCENTRE-2026-12-15.md).
+
+На `b8c00f55` по ТЗ `bb1c9432` принято немедленное закрытие подсказки F1. Девять сценариев прошли в трёх offscreen-прогонах и трёх сессиях X11. Полные группы дали 61 успешную проверку. Подтверждены закрытие при Esc и Tab, выход из панели по второму Esc и подсказки мышью. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/0a3a9c2ff732c5a19f5db28569827eddb47a65ab/docs/reports/2026-12-15T0109Z_p2-gui-keyboard-tooltips-r2.md).
 
 На `94620776` по ТЗ `864467e5` показ F1, сохранение фокуса и подсказки мышью подтвердились. После Esc подсказка периодически оставалась видимой в offscreen и X11. Кандидат не принят. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/f3f5b4931f97b57115165f7276c6d34f1d25f1f5/docs/reports/2026-12-15T0041Z_p2-gui-keyboard-tooltips.md).
 
