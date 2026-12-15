@@ -117,6 +117,7 @@ QFrame#GatewayMetric {{ background: {c.fill.qss}; border: 1px solid {c.border_we
     border-radius: {Metrics.ROW_RADIUS}px; }}
 QFrame#GatewayMetric:hover {{ background: {c.fill_hover.qss};
     border-color: {c.border_norm.qss}; }}
+QFrame#GatewayMetric:focus {{ border-color: {c.border_focus.qss}; }}
 
 QLabel#StatusTitle {{ {_font(BODY_STRONG)} }}
 QLabel#StatusDescription {{ color: {c.text_weak.qss}; {_font(BODY)} }}

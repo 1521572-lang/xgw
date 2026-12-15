@@ -138,30 +138,60 @@ class Metric(QtWidgets.QFrame):
         super().__init__(parent)
         self.setObjectName("GatewayMetric")
         self._base_tip = tooltip
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._detail = tooltip
+        self.setAccessibleName(title)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         box = QtWidgets.QVBoxLayout(self)
         box.setContentsMargins(12, 8, 12, 8)
         box.setSpacing(3)
         self.caption = plain_label("GatewayCaption")
         self.caption.setText(title)
         self.value = plain_label("GatewayValue")
-        self.value.setText("—")
-        self.setToolTip(tooltip)
         box.addWidget(self.caption)
         box.addWidget(self.value)
+        self.set_value("—")
 
-    def set_value(self, text):
+    def set_caption(self, text):
+        self.caption.setText(text)
+        self._update_help()
+
+    def set_value(self, text, *, detail=None):
         self.value.setText(text)
-        self.setToolTip(
-            f"{self.caption.text()}: {text}\n{self._base_tip} (нажмите для копирования)")
+        self._detail = self._base_tip if detail is None else detail
+        self._update_help()
+
+    def _copyable(self):
+        return self.value.text() not in ("", "—")
+
+    def _update_help(self):
+        value = self.value.text()
+        description = f"{value}\n{self._detail}"
+        copyable = self._copyable()
+        if copyable:
+            description += "\nEnter или щелчок — скопировать значение."
+        self.setAccessibleDescription(description)
+        self.setToolTip(f"{self.caption.text()}: {description}")
+        self.setCursor(Qt.CursorShape.PointingHandCursor if copyable else Qt.CursorShape.ArrowCursor)
+
+    def _copy_value(self):
+        if self._copyable():
+            QtGui.QGuiApplication.clipboard().setText(self.value.text())
+            QtWidgets.QToolTip.showText(self.mapToGlobal(QtCore.QPoint(12, -8)), "Скопировано", self)
+
+    def keyPressEvent(self, event):
+        activation = (
+            event.modifiers() in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.KeypadModifier)
+            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space)
+        )
+        if activation or event.matches(QtGui.QKeySequence.StandardKey.Copy):
+            self._copy_value()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.pos()):
-            text = self.value.text()
-            if text and text != "—":
-                QtGui.QGuiApplication.clipboard().setText(text)
-                QtWidgets.QToolTip.showText(self.mapToGlobal(QtCore.QPoint(12, -8)),
-                                            "Скопировано", self)
+            self._copy_value()
         super().mouseReleaseEvent(event)
 
 
@@ -242,9 +272,9 @@ class Details(QtWidgets.QFrame):
         if self._wide == layout:
             return
         self._wide = layout
-        self.speed.caption.setText("Последний замер" if wide else "Замер скорости")
-        self.rtt.caption.setText("Задержка RTT" if wide else "RTT")
-        self.core.caption.setText("Ядро сервера" if wide else "Ядро")
+        self.speed.set_caption("Последний замер" if wide else "Замер скорости")
+        self.rtt.set_caption("Задержка RTT" if wide else "RTT")
+        self.core.set_caption("Ядро сервера" if wide else "Ядро")
         for cell in (*self.cells, self.wan, self.quota):
             self.grid.removeWidget(cell)
         columns = 4 if wide and not extra else 2
@@ -311,8 +341,7 @@ class Details(QtWidgets.QFrame):
         self.rtt.set_value(view.rtt)
         self.core.set_value(view.core)
         guard = guard_status(b.state, b.stale)
-        self.policy.set_value(guard.text)
-        self.policy.setToolTip(guard.detail)
+        self.policy.set_value(guard.text, detail=guard.detail)
         self._show_quota(view.subscription)
 
 
