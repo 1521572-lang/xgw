@@ -517,6 +517,69 @@ def test_f1_shows_focused_control_help(dashboard, surface):
             QtWidgets.QToolTip.hideText()
 
 
+@pytest.mark.parametrize(("width", "key", "modifier"), [
+    (720, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    (1180, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier),
+    (1180, Qt.Key.Key_Enter, Qt.KeyboardModifier.KeypadModifier),
+    (720, Qt.Key.Key_Space, Qt.KeyboardModifier.NoModifier),
+])
+def test_gateway_metric_can_copy_from_keyboard(dashboard, width, key, modifier):
+    window, _data = dashboard
+    metric = window.details.speed
+    tip = window.findChild(QtWidgets.QLabel, "KeyboardTooltip")
+    clipboard = QtGui.QGuiApplication.clipboard()
+    previous = clipboard.text()
+    window.resize(width, 800)
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    assert metric.focusPolicy() & Qt.FocusPolicy.TabFocus
+    metric.setFocus(Qt.FocusReason.TabFocusReason)
+    try:
+        value = metric.value.text()
+        assert value != "—" and window.focusWidget() is metric
+        assert metric.accessibleName() == "Последний замер"
+        assert metric.toolTip().startswith(f"{metric.caption.text()}: {value}")
+        assert metric.accessibleDescription().startswith(value)
+        QTest.keyClick(metric, Qt.Key.Key_F1)
+        assert tip.isVisible() and tip.text() == metric.toolTip()
+        QTest.keyClick(metric, Qt.Key.Key_Escape)
+        assert not tip.isVisible()
+
+        clipboard.setText("до копирования")
+        QTest.keyClick(metric, key, modifier)
+        assert clipboard.text() == value and window.focusWidget() is metric
+    finally:
+        tip.hide()
+        QtWidgets.QToolTip.hideText()
+        clipboard.setText(previous)
+
+
+def test_gateway_metric_keeps_mouse_copy_and_skips_unavailable_values(dashboard):
+    window, data = dashboard
+    window.bridge.on_state({**data, "capture": {**data["capture"], "fail_mode": "closed"}})
+    policy = window.details.policy
+    metric = window.details.core
+    clipboard = QtGui.QGuiApplication.clipboard()
+    previous = clipboard.text()
+    try:
+        assert "При отказе шлюз закрывает доступ в интернет." in policy.toolTip()
+        clipboard.setText("до копирования")
+        policy.setFocus()
+        QTest.keyClick(policy, Qt.Key.Key_Return)
+        assert clipboard.text() == "Закрывать доступ"
+        QTest.mouseClick(metric, Qt.MouseButton.LeftButton)
+        assert clipboard.text() == "xray"
+
+        window.bridge.on_link(client.LINK_OFFLINE, "")
+        assert metric.value.text() == "—" and "скопировать" not in metric.toolTip()
+        QTest.keyClick(metric, Qt.Key.Key_Return)
+        QTest.mouseClick(metric, Qt.MouseButton.LeftButton)
+        assert clipboard.text() == "xray"
+    finally:
+        QtWidgets.QToolTip.hideText()
+        clipboard.setText(previous)
+
+
 def test_f1_leaves_a_control_without_help_alone(dashboard):
     window, _data = dashboard
     window.activateWindow()
