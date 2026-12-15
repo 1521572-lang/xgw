@@ -259,6 +259,40 @@ def test_preview_matches_members_to_direct_bridges_without_exposing_inventory(
     assert all(secret not in raw for secret in secrets)
 
 
+@pytest.mark.parametrize(("other_name", "resolved"), [
+    pytest.param("🇩🇪 alternative", True, id="unique-tag-country"),
+    pytest.param("NL alternative", False, id="same-country"),
+    pytest.param("alternative", False, id="unknown-country"),
+])
+def test_preview_and_direct_bridge_use_member_tag_country(
+        gateway, monkeypatch, capsys, other_name, resolved):
+    w = gateway
+    cfg = w.core.cfg
+    xray = w.xray | {"outbounds": [{"tag": "proxy-nl-aabb", "protocol": "blackhole"}]}
+    atomic_write_json(w.paths.xray_config_file, xray)
+    atomic_write_json(cli.engine.inventory_file(w.paths), {"servers": [
+        {"fingerprint": "aabb1122", "core": "dual", "name": "NL private member"},
+        {"fingerprint": "aabb3344", "core": "dual", "name": other_name},
+    ]})
+    monkeypatch.setattr(cli.desktop, "is_root", lambda: True)
+    monkeypatch.setattr(cli.engine, "make_singbox", lambda *_: w.core)
+
+    assert cli._cmd_singbox(SimpleNamespace(operation="preview"), cfg, w.paths, Mock()) == 1
+    raw = capsys.readouterr().out
+    output = json.loads(raw)
+    assert output["reason"] == "no_active_bridge"
+    assert output["bridge_admission"] == {
+        "total": 1, "unresolved": int(not resolved),
+        "eligible_dual": int(resolved), "prepared": int(resolved),
+    }
+    assert "bridge_unresolved_reasons" not in output
+    assert cli.engine.singbox_direct_candidates(cfg, w.paths, xray, w.old) == (
+        ["aabb1122"] if resolved else []
+    )
+    assert all(value not in raw for value in ("private", "aabb1122", "aabb3344", "22001"))
+    assert not w.api.calls
+
+
 def test_manual_rotate_refuses_missing_active_bridge_before_reaping(gateway, monkeypatch):
     w = gateway
     atomic_write_json(w.paths.xray_config_file, w.xray | {"outbounds": []})
