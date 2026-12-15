@@ -30,6 +30,7 @@ from .generator import profiles as profiling
 from .generator import singbox as singboxing
 from .model import (
     ServerNode,
+    country_from_name,
     needs_hysteria_migration,
     raw_to_node,
     remember_applied_hysteria,
@@ -211,15 +212,14 @@ def _singbox_members(
 ) -> tuple[dict, list[str], dict[str, int]]:
     """Identify applied Xray members with an eligible, configured direct sing-box inbound."""
     ports = singboxing.bridge_ports(singbox)
-    prefixes = [
-        node.fingerprint for node in builder.applied_nodes(xray) if node.role == "proxy"
-    ]
-    prefix_counts = Counter(prefixes)
+    members = [node for node in builder.applied_nodes(xray) if node.role == "proxy"]
+    prefix_counts = Counter(node.fingerprint for node in members)
     unresolved = dict.fromkeys(("duplicate_applied_prefix", "missing_inventory_match",
                                 "ambiguous_inventory_prefix"), 0)
-    counts = {"total": len(prefixes), "eligible_dual": 0}
+    counts = {"total": len(members), "eligible_dual": 0}
     prepared = []
-    for prefix in prefixes:
+    for member in members:
+        prefix = member.fingerprint
         if prefix_counts[prefix] > 1:
             unresolved["duplicate_applied_prefix"] += 1
             continue
@@ -228,8 +228,18 @@ def _singbox_members(
             unresolved["missing_inventory_match"] += 1
             continue
         if len(matches) > 1:
-            unresolved["ambiguous_inventory_prefix"] += 1
-            continue
+            # The tag builder uses the country inferred from the subscription name.
+            # An unknown country cannot rule out a competing inventory entry.
+            _, tag_country, _ = member.tag.split("-", 2)
+            names = (row.get("name") for row in matches)
+            countries = [country_from_name(name) if isinstance(name, str) else "xx"
+                         for name in names]
+            country_matches = [row for row, country in zip(matches, countries, strict=True)
+                               if country == tag_country]
+            if "xx" in countries or len(country_matches) != 1:
+                unresolved["ambiguous_inventory_prefix"] += 1
+                continue
+            matches = country_matches
         row = matches[0]
         if cfg.core.mode != "xray" and _inventory_core(cfg, row) == "dual":
             counts["eligible_dual"] += 1

@@ -383,6 +383,41 @@ def test_automatic_rotation_preflight_reports_unresolved_member_counts(
     assert not output.err
 
 
+@pytest.mark.parametrize(("competing_name", "resolved"), [
+    pytest.param("🇩🇪 private challenger", True, id="unique-tag-country"),
+    pytest.param("NL private challenger", False, id="same-country"),
+    pytest.param("private challenger", False, id="unknown-country"),
+    pytest.param(None, False, id="missing-name"),
+])
+def test_automatic_rotation_preflight_uses_tag_country_for_prefix_collisions(
+        rotation_configs, competing_name, resolved):
+    paths, applied, active = rotation_configs
+    applied["outbounds"][-1]["tag"] = "proxy-nl-aabb"
+    _write_rotation_configs(paths, applied, active)
+    inventory = check.engine.inventory_file(paths)
+    inventory.parent.mkdir(parents=True)
+    inventory.write_text(json.dumps({"servers": [
+        {"fingerprint": "aabb1122", "core": "dual", "name": "NL private member",
+         "endpoint_country": "DE"},
+        {"fingerprint": "aabb3344", "core": "dual", "name": competing_name,
+         "endpoint_country": "NL"},
+    ]}), encoding="utf-8")
+
+    result = check.rotation_preflight(paths, include_automatic=True)
+    admission = result["admission"]
+    assert admission["bridge_admission"] == {
+        "total": 1, "unresolved": int(not resolved),
+        "eligible_dual": int(resolved), "prepared": int(resolved),
+    }
+    assert admission["bridge_unresolved_reasons"]["ambiguous_inventory_prefix"] == int(not resolved)
+    cfg, _ = load(paths.config_file)
+    assert check.engine.singbox_direct_candidates(cfg, paths, applied, active) == (
+        ["aabb1122"] if resolved else []
+    )
+    summary = json.dumps(result)
+    assert all(value not in summary for value in ("private", "aabb1122", "aabb3344", "22001"))
+
+
 def test_automatic_rotation_preflight_rejects_spare_port_missing_from_singbox(rotation_configs):
     paths, applied, active = rotation_configs
     applied["outbounds"][-1]["tag"] = "spare-private-node"
