@@ -191,3 +191,57 @@ def test_spacing_cli_reports_unavailable_bounds(monkeypatch, capsys, data, expec
     output = json.loads(capsys.readouterr().out)["rotation_build_error_spacing"]
     assert output["min_gap_us"] is None and output["max_gap_us"] is None
     assert not any(output[key] for key in ("comparable_gaps", "under_60_seconds", "missing_clock"))
+
+
+def test_event_ages_use_latest_observed_time_and_preserve_counts():
+    committed = "rotation: замена участников: private"
+    failed = check.PREPARE_WARNING + "смена поколения потребовала бы перезапуска Xray"
+    rows = [
+        _row(committed, __REALTIME_TIMESTAMP="6999998"),
+        _row(committed, __REALTIME_TIMESTAMP="4400000"),
+        _row(committed, __REALTIME_TIMESTAMP="6999999", _SYSTEMD_UNIT="xgw-xray.service"),
+        _row(committed, __REALTIME_TIMESTAMP="6999999", _SYSTEMD_INVOCATION_ID="b" * 32),
+        _row(committed, __REALTIME_TIMESTAMP="7000000"),
+        _row(failed, __REALTIME_TIMESTAMP="6500000"),
+        _row(failed, __REALTIME_TIMESTAMP=None),
+        _row(check.PREPARE_WARNING + "private", __REALTIME_TIMESTAMP="6700000"),
+        _row("private", __REALTIME_TIMESTAMP="6999999"),
+        _row("сборка конфига начата — private", __REALTIME_TIMESTAMP="4000000"),
+        _row("шаг watchdog завершился ошибкой", __REALTIME_TIMESTAMP="3999999"),
+    ]
+    options = {"window": (4_000_000, 7_000_000), "include_spacing": True}
+    legacy = check.summarize(rows, INVOCATION, **options)
+    result = check.summarize(rows, INVOCATION, include_event_ages=True, **options)
+    assert "private" not in json.dumps(result) and INVOCATION not in json.dumps(result)
+    assert result.pop("last_event_age_us") == dict.fromkeys(check.EVENTS) | {
+        "build_started": 3_000_000, "generation_prepare_failed": 300_000,
+        "rotation_committed": 2, "xray_restart_required": 500_000,
+    }
+    assert result["window"].pop("newest_record_age_us") == 1
+    assert result["window"].pop("oldest_record_age_us") == 3_000_000
+    assert result == legacy
+
+
+def test_event_ages_are_unknown_for_an_empty_window(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [
+        "rotation_journal", "--invocation", INVOCATION,
+        "--window-seconds", "3", "--end-unix", "7", "--include-event-ages",
+    ])
+    monkeypatch.setattr(sys, "stdin", StringIO(""))
+    assert check.main() == 2
+    output = json.loads(capsys.readouterr().out)
+    assert output["last_event_age_us"] == dict.fromkeys((*check.EVENTS, "xray_restart_required"))
+    assert output["window"]["newest_record_age_us"] is None
+    assert output["window"]["oldest_record_age_us"] is None
+
+
+def test_event_ages_require_an_explicit_window(monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys, "argv", ["rotation_journal", "--invocation", INVOCATION, "--include-event-ages"],
+    )
+    with pytest.raises(SystemExit) as error:
+        check.main()
+    assert error.value.code == 2
+    assert "--include-event-ages requires --window-seconds and --end-unix" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="event ages require a fixed window"):
+        check.summarize([], INVOCATION, include_event_ages=True)
