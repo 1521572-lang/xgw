@@ -392,7 +392,10 @@ def test_automatic_rotation_preflight_reports_unresolved_member_counts(
 def test_automatic_rotation_preflight_uses_tag_country_for_prefix_collisions(
         rotation_configs, competing_name, resolved):
     paths, applied, active = rotation_configs
-    applied["outbounds"][-1]["tag"] = "proxy-nl-aabb"
+    bridge = applied["outbounds"][-1] | {"tag": "proxy-nl-aabb"}
+    applied["outbounds"] = [row for row in applied["outbounds"]
+                            if not row["tag"].startswith("proxy-")]
+    applied["outbounds"].append(bridge)
     _write_rotation_configs(paths, applied, active)
     inventory = check.engine.inventory_file(paths)
     inventory.parent.mkdir(parents=True)
