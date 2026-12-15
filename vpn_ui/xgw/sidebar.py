@@ -284,6 +284,7 @@ class Sidebar(QtWidgets.QFrame):
             tree.verticalScrollBar().valueChanged.connect(self._scroll_changed)
         column.addWidget(self.servers, 1)
         self.empty = QtWidgets.QLabel()
+        self.empty.setTextFormat(Qt.TextFormat.PlainText)
         self.empty.setWordWrap(True)
         column.addWidget(self.empty)
         self.choose = QtWidgets.QPushButton("Выбрать сервер")
@@ -798,8 +799,11 @@ class Sidebar(QtWidgets.QFrame):
             self.count.setText(f"За этот сеанс ({len(entries)})")
         if self._preview:
             self._show_details(self._preview, animate=False)
-        if pool_source and self.bridge.pool_error:
-            message = self.bridge.pool_error
+        pool_error = self.bridge.pool_error if pool_source else ""
+        if pool_error:
+            message = pool_error
+            if entries:
+                message += " " + listing.POOL_LAST_RECEIVED
         elif (pool_source and self.bridge.pool is None
               and listing.pool_selection(self.bridge.state) is not None):
             message = "Загрузка бесплатного пула…"
@@ -810,5 +814,5 @@ class Sidebar(QtWidgets.QFrame):
         else:
             message = "По выбранному фильтру серверов нет"
         self.empty.setText(message)
-        self.empty.setVisible(not entries)
+        self.empty.setVisible(bool(pool_error) or not entries)
         self.controls()

@@ -864,7 +864,8 @@ def test_pool_list_discards_the_old_region_and_keeps_the_search(qapp, demo, tmp_
         win.close()
 
 
-def test_pool_list_retries_a_service_unavailable_response(qapp, demo, tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure", ["http", "mismatch"])
+def test_pool_list_keeps_read_warning_until_success(qapp, demo, tmp_path, monkeypatch, failure):
     generation = 1
     failing = False
     attempts = []
@@ -877,11 +878,11 @@ def test_pool_list_retries_a_service_unavailable_response(qapp, demo, tmp_path, 
 
     def pool_servers():
         attempts.append(generation)
-        if failing:
+        if failing and failure == "http":
             raise paneling.Refused(
                 HTTPStatus.SERVICE_UNAVAILABLE, "Список серверов бесплатного пула недоступен",
             )
-        return {"mode": "observe", "region": "EU", "servers": [
+        return {"mode": "observe", "region": "US" if failing else "EU", "servers": [
             {"id": str(generation), "source": "mahdibland", "name": f"учебный {generation}"},
         ]}
 
@@ -905,11 +906,18 @@ def test_pool_list_retries_a_service_unavailable_response(qapp, demo, tmp_path, 
         wait(qapp, lambda: 2 in attempts and not client.side["pool"].busy)
         assert page.pool["servers"][0]["name"] == "учебный 1"
         assert page.pool_key == ("observe", "EU", 1)
+        prefix = ("Список серверов не получен" if failure == "http"
+                  else "Список серверов не соответствует текущей сводке.")
+        note = page.pool_empty.text()
+        assert not page.pool_empty.isHidden() and note.startswith(prefix)
+        assert "Показан последний полученный список." in note
 
         failing = False
         page.show_state(win.state)
+        assert not page.pool_empty.isHidden() and page.pool_empty.text() == note
         wait(qapp, lambda: page.pool_key == ("observe", "EU", 2))
         assert page.pool["servers"][0]["name"] == "учебный 2"
+        assert page.pool_empty.isHidden() and not page.pool_empty.text()
         assert page.search.text() == "учебный"
     finally:
         win.close()
