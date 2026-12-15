@@ -4557,6 +4557,51 @@ def test_generation_prepares_in_background_and_only_fresh_result_switches(
             daemon._build.done.wait(5)
 
 
+def test_generation_prepare_failure_delays_degraded_rotation_but_not_emergency(daemon, monkeypatch):
+    from xgw.apply import singbox_generation as generations
+
+    _started(daemon)
+    daemon.cfg.filters.rotate_after_min = 0
+    daemon._build_applied = False
+    daemon.refresh_wait = None
+    victim = daemon.tags("proxy")[0]
+    daemon.set_alive(**{victim.replace("-", "_"): False})
+    daemon.dead_since[victim] = daemon.wall() - 60
+    before = engine.read_json(daemon.paths.xray_config_file)
+    view = daemon.view()
+
+    def fail_prepare(*_args, **_kwargs):
+        raise ValueError("смена поколения потребовала бы перезапуска Xray")
+
+    monkeypatch.setattr(generations, "needed", lambda *_args: True)
+    monkeypatch.setattr(generations, "available", lambda *_args: True)
+    monkeypatch.setattr(generations, "prepare", fail_prepare)
+    assert not daemon._rotate(view, daemon.observatory, State.DEGRADED, daemon.clock())
+    job = daemon._build
+    assert job is not None and job.preparation_started and job.done.wait(5)
+    assert not daemon._finish_build()
+    assert daemon._build is None and daemon._selection is None
+    assert engine.read_json(daemon.paths.xray_config_file) == before
+    failure_events = [event for event in daemon.events() if event.startswith("config: замена")]
+    assert len(failure_events) == 1
+
+    orders = []
+
+    def rebuild(prefer, **options):
+        orders.append((prefer, options["urgent"]))
+        return False
+
+    monkeypatch.setattr(daemon, "_rebuild", rebuild)
+    daemon.t += 59
+    assert not daemon._rotate(view, daemon.observatory, State.DEGRADED, daemon.clock())
+    assert orders == []
+    assert not daemon._rotate(view, daemon.observatory, State.ALL_DEAD, daemon.clock())
+    assert len(orders) == 1 and orders[0][1] is True
+    daemon.t += 1
+    assert not daemon._rotate(view, daemon.observatory, State.DEGRADED, daemon.clock())
+    assert len(orders) == 2 and orders[1][1] is False
+
+
 def test_leak_reports_success_only_after_the_rules_are_confirmed(guarded, monkeypatch):
     """п. 347, A-06: при сбое загрузки или без подтверждения события об устранении нет, а
     сообщение о сбое — одно на смену состояния."""

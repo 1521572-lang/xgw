@@ -228,6 +228,7 @@ TCP_NETWORKS = frozenset(("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "s
 # (отчёт 0.1.13, наблюдения 2–3), а отсчёт PROFILE_RETRY и PROFILE_RECHECK начинался заново.
 TRIALS_META = profiling.TRIALS_META
 SINGBOX_RETRY = 1800.0  # sing-box не поднялся и серверы ушли на Xray — пробовать снова так часто
+ROTATION_PREPARE_RETRY = 60.0  # не повторять неудачную подготовку на каждом шаге DEGRADED
 # Обновление ядер из панели (cores.py): первая проверка выпусков на GitHub — через 5 минут после
 # запуска демона (сам срок, раз в сутки, хранится в cores-check.json и переживает перезапуски),
 # дальше демон сверяется с ним раз в 10 минут. В сутки наблюдения после обновления ядро,
@@ -964,6 +965,7 @@ class Daemon:
         self._conncheck_generation = 0
         self.next_all_dead = 0.0
         self.next_rescan = 0.0
+        self._rotation_prepare_retry_at = 0.0
         # Рейтинг (rating.py): итоги проверок по часам (отпечаток → {час: [удачи, сбои]}),
         # когда участник учтён последний раз, последняя перестановка по рейтингу и что из
         # рейтинга записано в базу (engine.load_scores, status.py).
@@ -1701,6 +1703,7 @@ class Daemon:
         self._singbox_retry_at = previous._singbox_retry_at
         self._singbox_resume_at = previous._singbox_resume_at
         self._singbox_resume_phase = previous._singbox_resume_phase
+        self._rotation_prepare_retry_at = previous._rotation_prepare_retry_at
         self._cores_thread = previous._cores_thread
         self._resume_netmon(previous)
         self._cores_next = previous._cores_next
@@ -3473,6 +3476,8 @@ class Daemon:
             if job.request.resume_singbox:
                 self._note_singbox_resume("assembly_failed")
             if isinstance(job.error, engine.EngineError):
+                if job.preparation_started and "rotation" in job.request.callbacks:
+                    self._rotation_prepare_retry_at = self.clock() + ROTATION_PREPARE_RETRY
                 self.notifier.event("config", f"{job.request.reason}: {job.error}", notify=True)
                 return False
             raise job.error
@@ -4166,6 +4171,8 @@ class Daemon:
     def _rotate(self, view: list[NodeInfo], observatory: dict, state: State, now: float) -> bool:
         """Меняет участников, мёртвых дольше rotate_after_min, на проверенные запасные;
         не прошедших первую проверку (bad_members) — сразу."""
+        if state is State.DEGRADED and now < self._rotation_prepare_retry_at:
+            return False
         home = self._home_members(view)
         if self.inventory is None or not (self.dead_since or self.bad_members or home):
             return False
@@ -4233,6 +4240,7 @@ class Daemon:
                          if tag not in active and node.fingerprint in fingerprints]
             if not completed:
                 return
+            self._rotation_prepare_retry_at = 0.0
             tags = {tag for tag, _ in completed}
             replacements = ", ".join(
                 f"{tag} → «{node.name}»"
