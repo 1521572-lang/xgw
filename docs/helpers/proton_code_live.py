@@ -20,6 +20,7 @@ from xgw.watch.status_snapshot import load_json_object
 
 from . import install_code_live as live
 from . import install_code_readiness as attestation
+from . import install_code_runtime as health
 from .proton_code_rehearsal import (
     BACKUP_PATHS,
     CODE_PATHS,
@@ -70,15 +71,10 @@ def db_version(root: Path) -> int:
 
 def healthy_status(root: Path, *, not_before: float) -> None:
     status = load_json_object(root / "run/xgw/status.json") or {}
-    updated = status.get("updated")
-    xray = status.get("xray")
-    capture = status.get("capture")
-    if (status.get("daemon") is not True or status.get("state") != "HEALTHY"
-            or type(updated) not in (int, float)
-            or not not_before <= updated <= time.time()
-            or not isinstance(xray, dict) or xray.get("ok") is not True
-            or not isinstance(capture, dict) or capture.get("mode") != "on"
-            or status.get("pending_restart")):
+    time_state = health.snapshot_time_state(
+        status.get("updated"), time.time(), not_before=not_before,
+    )
+    if health.snapshot_reasons(status, fresh=time_state == "fresh"):
         raise live.WindowError("XGW_STATUS_UNREADY")
 
 

@@ -131,7 +131,8 @@ def test_healthy_status_rejects_non_object_sections(tmp_path, section):
     status.parent.mkdir(parents=True)
     snapshot = {
         "daemon": True, "state": "HEALTHY", "updated": time.time(),
-        "xray": {"ok": True}, "capture": {"mode": "on"},
+        "xray": {"ok": True}, "capture": {"mode": "on", "lifecycle": "connected"},
+        "pending_restart": False,
     }
     if section == "root":
         snapshot = ["unexpected"]
@@ -140,6 +141,27 @@ def test_healthy_status_rejects_non_object_sections(tmp_path, section):
     status.write_text(json.dumps(snapshot))
     with pytest.raises(window.live.WindowError, match="XGW_STATUS_UNREADY"):
         window.healthy_status(tmp_path, not_before=0)
+
+
+@pytest.mark.parametrize(("updated", "accepted"), [(998, False), (999, True), (1001, False)])
+def test_healthy_status_respects_freshness_since_start(tmp_path, monkeypatch, updated, accepted):
+    status = tmp_path / "run/xgw/status.json"
+    status.parent.mkdir(parents=True)
+    status.write_text(json.dumps({
+        "daemon": True, "state": "HEALTHY", "updated": updated, "pending_restart": False,
+        "xray": {"ok": True}, "capture": {"mode": "on", "lifecycle": "connected"},
+    }))
+    monkeypatch.setattr(window.time, "time", lambda: 1000)
+    if accepted:
+        window.healthy_status(tmp_path, not_before=999)
+    else:
+        with pytest.raises(window.live.WindowError, match="XGW_STATUS_UNREADY"):
+            window.healthy_status(tmp_path, not_before=999)
+
+
+@pytest.mark.parametrize("outcome", ["blocked_capture_before_apply", "unknown_restart_after_start"])
+def test_install_requires_the_same_health_as_preflight(tmp_path, monkeypatch, capsys, outcome):
+    _exercise_install(tmp_path, monkeypatch, capsys, outcome)
 
 
 @pytest.mark.parametrize("outcome", ["changed_digest", "success"])
@@ -180,7 +202,8 @@ def _exercise_install(tmp_path, monkeypatch, capsys, outcome):
     def healthy():
         status.write_text(json.dumps({
             "daemon": True, "state": "HEALTHY", "updated": time.time(),
-            "xray": {"ok": True}, "capture": {"mode": "on"},
+            "xray": {"ok": True}, "capture": {"mode": "on", "lifecycle": "connected"},
+            "pending_restart": False,
         }))
 
     healthy()
@@ -221,13 +244,18 @@ def _exercise_install(tmp_path, monkeypatch, capsys, outcome):
         return ""
 
     monkeypatch.setattr(window.live, "run", run)
-    if outcome == "malformed_status":
+    if outcome in ("malformed_status", "unknown_restart_after_start"):
         start = window.start
 
         def start_then_replace_snapshot(root):
             since = start(root)
             if calls == ["start"]:
-                status.write_text('["unexpected"]')
+                if outcome == "malformed_status":
+                    status.write_text('["unexpected"]')
+                else:
+                    snapshot = json.loads(status.read_text())
+                    snapshot["pending_restart"] = None
+                    status.write_text(json.dumps(snapshot))
             return since
 
         monkeypatch.setattr(window, "start", start_then_replace_snapshot)
@@ -240,6 +268,15 @@ def _exercise_install(tmp_path, monkeypatch, capsys, outcome):
             raise window.live.WindowError("HTTPS_CONTROL_FAILED")
 
     monkeypatch.setattr(window.live, "https", https)
+    if outcome == "blocked_capture_before_apply":
+        snapshot = json.loads(status.read_text())
+        snapshot["capture"]["lifecycle"] = "blocked"
+        status.write_text(json.dumps(snapshot))
+        with pytest.raises(window.live.WindowError, match="XGW_STATUS_UNREADY"):
+            window.run_window(root, candidate, backup, work)
+        assert not calls
+        assert fingerprint(root, BACKUP_PATHS) == original
+        return
     if outcome == "success":
         window.run_window(root, candidate, backup, work)
         assert calls == ["start"]
@@ -255,7 +292,7 @@ def _exercise_install(tmp_path, monkeypatch, capsys, outcome):
         assert "INSTALLED_PAYLOAD_MISMATCH" in output
         assert calls == ["stop", "start"]
     else:
-        reason = "XGW_STATUS_UNREADY" if outcome == "malformed_status" else "HTTPS_CONTROL_FAILED"
+        reason = "HTTPS_CONTROL_FAILED" if outcome == "https_failure" else "XGW_STATUS_UNREADY"
         assert reason in output
         assert calls == ["start", "stop", "start"]
     assert fingerprint(root, BACKUP_PATHS) == original

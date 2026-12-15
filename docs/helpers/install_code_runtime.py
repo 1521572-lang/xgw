@@ -156,16 +156,38 @@ def rotation_details(snapshot: dict, members: list[dict], spare_count: int,
     }
 
 
-def _snapshot_time_state(updated: object, now: float) -> str:
+def snapshot_time_state(updated: object, now: float, *, not_before: float | None = None) -> str:
     if updated is None:
         return "missing"
     if type(updated) not in (int, float) or (type(updated) is float and not math.isfinite(updated)):
         return "invalid"
     if updated > now:
         return "future"
-    if updated < now - 180:
+    if updated < (now - 180 if not_before is None else not_before):
         return "expired"
     return "fresh"
+
+
+def snapshot_reasons(snapshot: dict, *, fresh: bool) -> list[str]:
+    """Report the readiness checks shared by the GUI preflight and installer."""
+    from xgw.watch.states import State
+
+    xray = snapshot.get("xray")
+    capture = snapshot.get("capture")
+    capture = capture if isinstance(capture, dict) else {}
+    capture_on = capture.get("mode") == "on"
+    pending_restart = snapshot.get("pending_restart")
+    checks = {
+        "XGW_SNAPSHOT_NOT_FRESH": fresh,
+        "XGW_DAEMON_NOT_CONFIRMED": snapshot.get("daemon") is True,
+        "XGW_GATEWAY_NOT_HEALTHY": snapshot.get("state") == State.HEALTHY,
+        "XGW_XRAY_NOT_CONFIRMED": isinstance(xray, dict) and xray.get("ok") is True,
+        "XGW_CAPTURE_NOT_ON": capture_on,
+        "XGW_CAPTURE_NOT_CONNECTED": not capture_on or capture.get("lifecycle") == "connected",
+        "XGW_RESTART_PENDING": pending_restart is not True,
+        "XGW_RESTART_STATE_UNKNOWN": type(pending_restart) is bool,
+    }
+    return [reason for reason, passed in checks.items() if not passed]
 
 
 def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool = False) -> dict:
@@ -181,28 +203,13 @@ def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool
     if now is None:
         now = time.time()
     updated = snapshot.get("updated")
-    time_state = _snapshot_time_state(updated, now)
+    time_state = snapshot_time_state(updated, now)
     fresh = time_state == "fresh"
     try:
         state = State(snapshot.get("state"))
     except (TypeError, ValueError):
         state = None
-    xray = snapshot.get("xray")
-    capture = snapshot.get("capture")
-    capture = capture if isinstance(capture, dict) else {}
-    capture_on = capture.get("mode") == "on"
-    pending_restart = snapshot.get("pending_restart")
-    checks = {
-        "XGW_SNAPSHOT_NOT_FRESH": fresh,
-        "XGW_DAEMON_NOT_CONFIRMED": snapshot.get("daemon") is True,
-        "XGW_GATEWAY_NOT_HEALTHY": state is State.HEALTHY,
-        "XGW_XRAY_NOT_CONFIRMED": isinstance(xray, dict) and xray.get("ok") is True,
-        "XGW_CAPTURE_NOT_ON": capture_on,
-        "XGW_CAPTURE_NOT_CONNECTED": not capture_on or capture.get("lifecycle") == "connected",
-        "XGW_RESTART_PENDING": pending_restart is not True,
-        "XGW_RESTART_STATE_UNKNOWN": type(pending_restart) is bool,
-    }
-    reasons = [reason for reason, passed in checks.items() if not passed]
+    reasons = snapshot_reasons(snapshot, fresh=fresh)
 
     member_rows, spare_rows = snapshot.get("members"), snapshot.get("spares")
     members = [row for row in (member_rows if isinstance(member_rows, list) else [])
