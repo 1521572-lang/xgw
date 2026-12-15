@@ -207,7 +207,6 @@ def tray(app, *, automatic=False):
     ui.quick_status.setText("ТЕСТ XGW · закройте клавишей Esc")
     ui.icon.setToolTip("XGW TEST · временный значок")
     ui.quick_action.triggered.connect(lambda: print("QUICK_MENU=YES", flush=True))
-    ui.icon.activated.connect(lambda reason: print("ACTIVATION=" + reason.name, flush=True))
     mark = QtGui.QPixmap(48, 48)
     mark.fill(QtGui.QColor("#713bdb"))
     painter = QtGui.QPainter(mark)
@@ -219,7 +218,17 @@ def tray(app, *, automatic=False):
     painter.end()
     ui.icon.setIcon(QtGui.QIcon(mark))
     opened = False
-    clicked = False
+    middle_clicked = False
+    click_attempts = 0
+    next_click = 0.0
+
+    def record_activation(reason):
+        nonlocal middle_clicked
+        if reason == QtWidgets.QSystemTrayIcon.ActivationReason.MiddleClick:
+            middle_clicked = True
+        print("ACTIVATION=" + reason.name, flush=True)
+
+    ui.icon.activated.connect(record_activation)
 
     def input_event(*args):
         try:
@@ -232,15 +241,19 @@ def tray(app, *, automatic=False):
             app.exit(1)
 
     def observe():
-        nonlocal opened, clicked
-        if automatic and not clicked:
+        nonlocal opened, click_attempts, next_click
+        now = time.monotonic()
+        if automatic and not middle_clicked and click_attempts < 3 and now >= next_click:
             icon = ui.icon.geometry()
             center = icon.center()
             screen = app.screenAt(center)
             if icon.isValid() and screen is not None and screen.geometry().contains(icon):
-                clicked = True
-                print("TRAY_ICON=DOCKED", flush=True)
+                if click_attempts == 0:
+                    print("TRAY_ICON=DOCKED", flush=True)
+                click_attempts += 1
+                print(f"TRAY_CLICK_ATTEMPT={click_attempts}", flush=True)
                 input_event("mousemove", str(center.x()), str(center.y()), "click", "2")
+                next_click = time.monotonic() + 1
         if ui.quick.isVisible():
             if not ui.quick.screen().availableGeometry().contains(ui.quick.frameGeometry()):
                 app.exit(1)
@@ -253,17 +266,25 @@ def tray(app, *, automatic=False):
             print("QUICK=CLOSED", flush=True)
             app.exit(0)
 
+    def timed_out():
+        if automatic:
+            waiting_for = "CLOSE" if opened else "OPEN" if middle_clicked else "ACTIVATION"
+            print(f"TRAY_TIMEOUT={waiting_for} ATTEMPTS={click_attempts}", flush=True)
+        app.exit(1 if automatic else 77)
+
     timer = QtCore.QTimer()
     timer.timeout.connect(observe)
     timer.start(100)
-    QtCore.QTimer.singleShot(
-        25000 if automatic else 150000, lambda: app.exit(1 if automatic else 77),
-    )
+    QtCore.QTimer.singleShot(25000 if automatic else 150000, timed_out)
     try:
         ui.icon.show()
         print("TRAY_TEST_READY", flush=True)
         result = app.exec()
-        return result if result else (0 if opened and not ui.quick.isVisible() else 77)
+        if result:
+            return result
+        if opened and not ui.quick.isVisible() and (not automatic or middle_clicked):
+            return 0
+        return 1 if automatic else 77
     finally:
         timer.stop()
         ui.close()
