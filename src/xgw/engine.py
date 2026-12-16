@@ -55,6 +55,7 @@ from .store import (
     subscription_expired,
 )
 from .watch import target
+from .xraycore import binary as xray_binary
 from .xraycore.api import ApiClient, server_address
 from .xraycore.service import PidfileXrayService, SystemdXrayService, XrayService, XrayServiceError
 
@@ -800,6 +801,7 @@ def assemble(
     nosb: set[str] = set()
     dead = quarantined()
     tunnel_hosts = ServerHostCache(paths.cache_dir).records()
+    flat_settings = xray_binary.requires_flat_settings(xray_bin)
     first = True
     while True:
         usable = [node for node in inventory.nodes if node.fingerprint not in rejected]
@@ -883,6 +885,7 @@ def assemble(
                              *(applied_ports or {}).values()},
                 api_listen=str(paths.xray_api_socket),
                 metrics_socket=paths.xray_metrics_socket,
+                flat_settings=flat_settings,
                 pool=pool_nodes, pool_devices=pool_devs, pool_all=pool_all,
                 media=None if cfg.media.youtube_mode == "off" else builder.MediaPlan(
                     media_tags(paths), tuple(cfg.media.youtube_domains)),

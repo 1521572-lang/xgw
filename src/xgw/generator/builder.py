@@ -20,6 +20,7 @@ from ..config import Config, service_ports
 from ..model import ServerNode
 from ..net import sysctl
 from ..net.tun import MTU as tun_mtu
+from ..parsers import convert
 from ..xraycore import metrics
 from . import fragment as fragmenting
 from . import profiles as profiling
@@ -974,6 +975,7 @@ def build(
     pool_devices: Sequence[str] = (),
     pool_all: bool = False,
     media: MediaPlan | None = None,
+    flat_settings: bool = False,
 ) -> BuildResult:
     """probe_password и probe_ports — из probe_state(применённый конфиг).
 
@@ -1420,6 +1422,11 @@ def build(
         # Контроллер повторяет этот шаг на готовом конфиге. Порядок входов и правил
         # должен совпасть, чтобы сверка не сбросила подтверждённую пробу.
         config = zapret2.patch(config, cfg)
+    if flat_settings:
+        try:
+            config["outbounds"] = [convert.xray_flat_outbound(item) for item in config["outbounds"]]
+        except convert.Unsupported as exc:
+            raise BuildError(str(exc)) from exc
     return BuildResult(
         config=config,
         nodes=nodes,

@@ -22,6 +22,7 @@ import zipfile
 import zlib
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 from .. import fetch
@@ -30,6 +31,8 @@ from ..config import XRAY_VERSION as PINNED_VERSION
 RELEASES_API = "https://api.github.com/repos/XTLS/Xray-core/releases"
 MIN_VERSION = (25, 7, 23)
 _MAX_EXTRACTED_BYTES = 128 * 1024 * 1024
+# Ошибка Xray #7599, добавленная после удаления вложенных выходов в #7505.
+_FLAT_SETTINGS_MARKER = b'SOCKS outbound "settings.servers"'
 PINNED_SHA256 = {
     ("linux", "x86_64"): "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82",
     ("linux", "aarch64"): "64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be",
@@ -122,18 +125,40 @@ def has_string(bin_path: Path | str, needle: bytes, *, chunk: int = 1 << 20) -> 
     Xray молча игнорирует незнакомые поля, и `xray run -test` такой конфиг
     принимает; имена полей при этом лежат в бинарнике открытым текстом.
     """
-    tail = b""
     try:
-        with open(bin_path, "rb") as handle:
-            while block := handle.read(chunk):
-                window = tail + block
-                if needle in window:
-                    return True
-                # Хвост — на случай, если строка легла на границу двух блоков.
-                tail = window[-(len(needle) - 1):] if len(needle) > 1 else b""
+        return _contains_string(bin_path, needle, chunk=chunk)
     except OSError:
         return False
+
+
+def _contains_string(bin_path: Path | str, needle: bytes, *, chunk: int = 1 << 20) -> bool:
+    tail = b""
+    with open(bin_path, "rb") as handle:
+        while block := handle.read(chunk):
+            window = tail + block
+            if needle in window:
+                return True
+            # Хвост — на случай, если строка легла на границу двух блоков.
+            tail = window[-(len(needle) - 1):] if len(needle) > 1 else b""
     return False
+
+
+@lru_cache(maxsize=8)
+def _requires_flat_settings(bin_path: Path, _stamp: tuple[int, ...]) -> bool:
+    return _contains_string(bin_path, _FLAT_SETTINGS_MARKER)
+
+
+def requires_flat_settings(bin_path: Path | None) -> bool:
+    """Выбирает формат по бинарнику, включая сборки с прежней строкой версии."""
+    if bin_path is None:
+        return False
+    try:
+        info = bin_path.stat()
+        return _requires_flat_settings(
+            bin_path, (info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns, info.st_size),
+        )
+    except OSError:
+        return False
 
 
 def platform_pair() -> tuple[str, str]:

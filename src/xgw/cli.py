@@ -510,7 +510,7 @@ def _cmd_singbox(args, cfg, paths, logger):
 def _cmd_generate(args, cfg: config.Config, paths: Paths, logger) -> int:
     mark = engine.bypass_mark(cfg, logger)
     inventory = engine.collect(cfg, paths, mark=mark, logger=logger)
-    xray_bin = None if args.no_validate else validate.find_xray(None, paths)
+    xray_bin = validate.find_xray(None, paths)
     try:
         assembly = engine.assemble(
             cfg, paths, inventory, mark=mark, logger=logger,

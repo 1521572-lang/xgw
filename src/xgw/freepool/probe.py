@@ -41,8 +41,10 @@ from pathlib import Path
 
 from .. import fetch, masking
 from ..config import Config
+from ..parsers import convert
 from ..watch import checks, shadow
 from ..watch.scan import ScanResult, scan_node
+from ..xraycore import binary
 from . import agent as agenting
 from .backend import Backend as Runtime
 from .backend import BackendError
@@ -278,6 +280,11 @@ def check_xray(
     outbound = shadow.outbound_for(variant.outbound, cfg)
     if outbound is None:
         return Outcome("UNTESTED", error="цепочка — не проверяется отдельно", stage="core_config")
+    if binary.requires_flat_settings(xray_bin):
+        try:
+            outbound = convert.xray_flat_outbound(outbound)
+        except convert.Unsupported as exc:
+            return Outcome("UNTESTED", error=str(exc), stage="core_config")
     port = _free_port()
     password = secrets.token_urlsafe(16)
     tls = (outbound.get("streamSettings") or {}).get("security") == "tls"

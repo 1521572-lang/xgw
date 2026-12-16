@@ -25,10 +25,61 @@ from .common import SingboxSpec
 # Отпечаток uTLS, если в ссылке его нет: Xray 26.10.10 без fp отправляет ClientHello как
 # Chrome (проверено), а sing-box без uTLS — как Go (по нему легко узнать клиента).
 DEFAULT_FINGERPRINT = "chrome"
+_XRAY_NESTED = {
+    "vless": "vnext", "vmess": "vnext", "trojan": "servers", "shadowsocks": "servers",
+    "socks": "servers", "http": "servers",
+}
+_XRAY_USERS = {"vless", "vmess", "socks", "http"}
+_XRAY_FLAT_FIELDS = {
+    "vless": {"id", "flow", "seed", "encryption", "multiplex", "reverse", "testpre", "testseed"},
+    "vmess": {"id", "security", "experiments", "multiplex"},
+    "trojan": {"password"},
+    "shadowsocks": {"method", "password"},
+    "socks": {"user", "pass"},
+    "http": {"user", "pass", "headers"},
+}
+_XRAY_ENDPOINT_FIELDS = {"address", "port", "level", "email"}
 
 
 class Unsupported(Exception):
     """Сервер так не записать."""
+
+
+def xray_flat_outbound(outbound: dict) -> dict:
+    """Переносит единственный сервер и его учётную запись в плоский settings Xray."""
+    protocol = str(outbound.get("protocol") or "")
+    key = _XRAY_NESTED.get(protocol)
+    settings = outbound.get("settings")
+    if key is None or not isinstance(settings, dict) or key not in settings:
+        return outbound
+    if "address" in settings or ({"vnext", "servers"} - {key}).intersection(settings):
+        raise Unsupported(f"{protocol}: смешаны форматы settings")
+    servers = settings[key]
+    if not isinstance(servers, list) or len(servers) != 1 or not isinstance(servers[0], dict):
+        raise Unsupported(f"{protocol}: нужен один сервер в settings.{key}")
+    server = servers[0].copy()
+    account = {}
+    if protocol in _XRAY_USERS:
+        users = server.pop("users", [])
+        if (not isinstance(users, list) or len(users) > 1
+                or (not users and key == "vnext") or (users and not isinstance(users[0], dict))):
+            raise Unsupported(f"{protocol}: неподдерживаемый список users для плоского settings")
+        if users:
+            account = users[0].copy()
+    flat = {name: value for name, value in settings.items() if name != key}
+    for fields in (server, account):
+        if any(flat[name] != fields[name] for name in flat.keys() & fields.keys()):
+            raise Unsupported(f"{protocol}: конфликт полей при переходе на плоский settings")
+        flat.update(fields)
+    if protocol in ("socks", "http") and (account or flat.get("pass")) and not flat.get("user"):
+        raise Unsupported(f"{protocol}: пустой логин нельзя перенести в плоский settings")
+    if protocol == "vmess" and flat.pop("alterId", 0) not in (0, "0"):
+        raise Unsupported("vmess: плоский settings не поддерживает ненулевой alterId")
+    if protocol == "trojan" and flat.pop("flow", "") != "":
+        raise Unsupported("trojan: плоский settings не поддерживает flow")
+    if flat.keys() - _XRAY_ENDPOINT_FIELDS - _XRAY_FLAT_FIELDS[protocol]:
+        raise Unsupported(f"{protocol}: есть поля вне плоского settings")
+    return {**outbound, "settings": flat}
 
 
 # --- Xray → sing-box -------------------------------------------------------------

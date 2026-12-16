@@ -32,6 +32,8 @@ from pathlib import Path
 from .. import fetch
 from ..config import Config
 from ..generator import builder
+from ..parsers import convert
+from ..xraycore import binary
 from .scan import ScanResult, scan_node
 
 START_WAIT = 5.0  # столько ждать, пока теневой Xray откроет порт
@@ -170,6 +172,11 @@ def probe(
     outbound_for. ShadowError — процесс не запустился."""
     if cancel is not None and cancel.is_set():
         return ScanResult("shadow", "CANCELLED", 0, 0.0, kind="cancelled")
+    if binary.requires_flat_settings(xray_bin):
+        try:
+            outbound = convert.xray_flat_outbound(outbound)
+        except convert.Unsupported as exc:
+            raise ShadowError(str(exc)) from exc
     port = _free_port()
     password = secrets.token_urlsafe(16)
     config = {
