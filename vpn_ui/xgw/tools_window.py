@@ -83,6 +83,7 @@ class ToolsWindow(QtWidgets.QFrame):
             button.clicked.connect(lambda _checked=False, k=key: self.open_section(k))
             self.nav_group.addButton(button)
             self.nav_buttons[key] = button
+            button.installEventFilter(self)
             rail_box.addWidget(button)
 
         rail_box.addStretch(1)
@@ -334,21 +335,35 @@ QStatusBar#ToolsStatusBar {{
         if "subscriptions" in self.pages:
             self.pages["subscriptions"].action_done(key, ok)
 
+    def eventFilter(self, watched: QtCore.QObject, event: QtCore.QEvent) -> bool:
+        if (event.type() != QtCore.QEvent.Type.KeyPress
+                or event.modifiers() != Qt.KeyboardModifier.NoModifier
+                or watched is not QtWidgets.QApplication.focusWidget()):
+            return super().eventFilter(watched, event)
+        key = event.key()
+        if key not in (Qt.Key.Key_Home, Qt.Key.Key_End, Qt.Key.Key_Up, Qt.Key.Key_Down):
+            return super().eventFilter(watched, event)
+
+        buttons = [button for button in self.nav_buttons.values()
+                   if button.isEnabled() and not button.visibleRegion().isEmpty()]
+        if watched not in buttons:
+            return super().eventFilter(watched, event)
+        if key == Qt.Key.Key_Home:
+            index = 0
+        elif key == Qt.Key.Key_End:
+            index = -1
+        else:
+            step = 1 if key == Qt.Key.Key_Down else -1
+            index = (buttons.index(watched) + step) % len(buttons)
+        buttons[index].setFocus(Qt.FocusReason.ShortcutFocusReason)
+        event.accept()
+        return True
+
     def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape:
             self.close_section()
             event.accept()
             return
-        if (event.key() in (Qt.Key.Key_Home, Qt.Key.Key_End)
-                and event.modifiers() == Qt.KeyboardModifier.NoModifier
-                and QtWidgets.QApplication.focusWidget() in self.nav_buttons.values()):
-            buttons = self.nav_buttons.values()
-            order = buttons if event.key() == Qt.Key.Key_Home else reversed(buttons)
-            for button in order:
-                if button.isEnabled() and not button.visibleRegion().isEmpty():
-                    button.setFocus(Qt.FocusReason.ShortcutFocusReason)
-                    event.accept()
-                    return
         super().keyPressEvent(event)
 
     def closeEvent(self, event):

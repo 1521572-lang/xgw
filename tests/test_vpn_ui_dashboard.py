@@ -759,6 +759,36 @@ def test_tools_home_and_end_move_focus_without_opening_a_section(
     assert tools.key == destination and target.isChecked()
 
 
+@pytest.mark.parametrize(("width", "start", "key", "unavailable", "destination"), [
+    (1002, "diagnostics", Qt.Key.Key_Up, "hidden", "devices"),
+    (720, "diagnostics", Qt.Key.Key_Down, "disabled", "servers"),
+    (720, "zapret2", Qt.Key.Key_Up, None, "extra"),
+    (1002, "extra", Qt.Key.Key_Down, None, "zapret2"),
+], ids=["up-hidden", "down-disabled", "up-wrap", "down-wrap"])
+def test_tools_arrows_move_focus_without_opening_a_section(
+        dashboard, width, start, key, unavailable, destination):
+    window, _data = dashboard
+    window.resize(width, 650)
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    window.open_section(start)
+    tools = window.tools
+    selected = tools.nav_buttons[start]
+    target = tools.nav_buttons[destination]
+    if unavailable == "hidden":
+        tools.nav_buttons["traffic"].hide()
+    elif unavailable == "disabled":
+        tools.nav_buttons["subscriptions"].setEnabled(False)
+    assert window.focusWidget() is selected
+
+    QTest.keyClick(selected, key)
+    assert tools.key == start and selected.isChecked() and not target.isChecked()
+    assert window.focusWidget() is target
+
+    QTest.keyClick(target, Qt.Key.Key_Return)
+    assert tools.key == destination and target.isChecked()
+
+
 def test_tools_return_focus_to_settings_after_opening_from_drawer(dashboard):
     window, _data = dashboard
     window.activateWindow()
