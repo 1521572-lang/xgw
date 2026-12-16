@@ -26,6 +26,7 @@ METRIC_KEYBOARD_CANDIDATE = "b66c9e45b91d83d9fef7f67a8f7b3ac91715b1b3"
 ROTATION_DECISION_CANDIDATE = "0389d54fdca732c3f5643252837d2f19637c04bf"
 XRAY_RESTART_SECTIONS_CANDIDATE = "fdc9174d2483a80666155da627ce7e69f665f896"
 XRAY_MEMBER_MATCH_CANDIDATE = "08330aecd80fcb8dd329af51f1bc7eceef9adcd3"
+F1_TOOLTIP_CONTEXT_CANDIDATE = "0545dfb10bebaa55252e958868f0169d676a4798"
 
 
 def test_handover_candidate_pins_the_accepted_archive():
@@ -94,16 +95,23 @@ def test_xray_member_match_candidate_pins_the_accepted_archive():
     )
 
 
+def test_f1_tooltip_context_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[F1_TOOLTIP_CONTEXT_CANDIDATE] == (
+        "b9115e57770d5830e47e2693fa2296cabe51060ddda2c104f9d3fc17f34635c7"
+    )
+
+
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize(
     "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE,
                   KEYBOARD_CANDIDATE, F1_WAN_CANDIDATE, TRAFFIC_AUTH_CANDIDATE,
                   ROTATION_BUDGET_CANDIDATE, SESSION_EXPIRY_CANDIDATE, FREEPOOL_WARNING_CANDIDATE,
                   METRIC_KEYBOARD_CANDIDATE, ROTATION_DECISION_CANDIDATE,
-                  XRAY_RESTART_SECTIONS_CANDIDATE, XRAY_MEMBER_MATCH_CANDIDATE],
+                  XRAY_RESTART_SECTIONS_CANDIDATE, XRAY_MEMBER_MATCH_CANDIDATE,
+                  F1_TOOLTIP_CONTEXT_CANDIDATE],
     ids=["legacy", "previous", "current", "handover", "keyboard", "f1-wan", "traffic-auth",
          "rotation-budget", "session-expiry", "freepool-warning", "metric-keyboard", "rotation-decision",
-         "xray-restart-sections", "xray-member-match"],
+         "xray-restart-sections", "xray-member-match", "f1-tooltip-context"],
 )
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
