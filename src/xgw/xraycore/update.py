@@ -12,15 +12,18 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import shutil
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from .. import cores, engine, fetch, log
 from ..config import XRAY_VERSION, Config
 from ..generator import validate
 from ..generator.builder import BALANCER_TAG
+from ..parsers import convert
 from ..paths import Paths, file_lock
 from . import binary
 from .api import ApiError
@@ -158,6 +161,84 @@ def check_new(new_bin, applied: dict | None) -> str:
         if verdict is False:
             return f"рабочий конфиг не проходит xray run -test: {output}"
     return ""
+
+
+def _stamp(path: Path) -> tuple[int, ...] | None:
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _preflight_verdict(config: dict, xray_bin: Path) -> str:
+    # Проверка формата не должна создавать TUN или открывать рабочие файлы журнала.
+    probe = {**config, "log": {"loglevel": "none"}}
+    if isinstance(config.get("inbounds"), list):
+        probe["inbounds"] = [item for item in config["inbounds"]
+                             if not isinstance(item, dict) or item.get("protocol") != "tun"]
+    try:
+        valid, _detail = validate.validate_config(probe, xray_bin)
+    except OSError:
+        return "unavailable"
+    return {True: "pass", False: "rejected", None: "unavailable"}[valid]
+
+
+def _preflight_file(path: Path, current: Path, candidate: Path, *, flat: bool,
+                    applied: bool) -> dict:
+    try:
+        config = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        return {"state": "unreadable"}
+    outbounds = config.get("outbounds") if isinstance(config, dict) else None
+    if not isinstance(outbounds, list) or not all(isinstance(item, dict) for item in outbounds):
+        return {"state": "invalid"}
+    try:
+        projected = [convert.xray_flat_outbound(item) for item in outbounds] if flat else outbounds
+    except convert.Unsupported:
+        return {"state": "unsupported_layout"}
+    changed = sum(before != after for before, after in zip(outbounds, projected, strict=True))
+    shared = {**config, "outbounds": projected} if changed else config
+    checks = {
+        "current": _preflight_verdict(shared, current),
+        "candidate": _preflight_verdict(shared, candidate),
+    }
+    if applied:
+        checks["original"] = _preflight_verdict(config, current) if changed else checks["current"]
+    return {"state": "pass" if all(item == "pass" for item in checks.values()) else "blocked",
+            "converted": changed, **checks}
+
+
+def preflight_transition(paths: Paths, candidate: Path) -> dict:
+    """Проверяет общую форму применённого, резервного и отложенного конфига на двух ядрах."""
+    current, candidate = paths.xray_bin.absolute(), candidate.absolute()
+    configs = {"applied": paths.xray_config_file, "last_good": paths.last_good_file,
+               "pending": paths.pending_config_file}
+    watched = (*configs.values(), paths.api_dirty_file, current, candidate)
+    files = {}
+    try:
+        if "xray" in cores.pending_updates(paths):
+            return {"ready": False, "reason": "core_update_pending", "files": files}
+        before = {path: _stamp(path) for path in watched}
+        if before[paths.api_dirty_file] is not None:
+            return {"ready": False, "reason": "api_dirty", "files": files}
+        for role, kernel in (("current", current), ("candidate", candidate)):
+            if before[kernel] is None or check_new(kernel, None):
+                return {"ready": False, "reason": f"{role}_binary_unavailable", "files": files}
+        flat = binary.requires_flat_settings(current) or binary.requires_flat_settings(candidate)
+        for name, path in configs.items():
+            if before[path] is None:
+                files[name] = {"state": "missing" if name == "applied" else "absent"}
+            else:
+                files[name] = _preflight_file(path, current, candidate, flat=flat,
+                                              applied=name == "applied")
+        after = {path: _stamp(path) for path in watched}
+        if before != after or "xray" in cores.pending_updates(paths):
+            return {"ready": False, "reason": "state_changed", "files": files}
+    except OSError:
+        return {"ready": False, "reason": "paths_unavailable", "files": files}
+    ready = all(item["state"] in ("pass", "absent") for item in files.values())
+    return {"ready": ready, "reason": "" if ready else "config_incompatible", "files": files}
 
 
 def restart_and_wait(service, api, wait: float) -> str | None:

@@ -181,6 +181,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     cores_back = cores_sub.add_parser("rollback", help="вернуть прежнюю рабочую версию ядра")
     cores_back.add_argument("core", choices=("xray", "sing-box"))
+    xray_preflight = cores_sub.add_parser(
+        "preflight-xray", help="проверить совместимость конфигов с обоими бинарниками Xray",
+    )
+    xray_preflight.add_argument("candidate", type=Path, help="путь к проверяемому бинарнику Xray")
     # Задание от панели — его выполняет служба xgw-core.service.
     cores_sub.add_parser("run-job", help=argparse.SUPPRESS)
     recover = cores_sub.add_parser("recover", help="восстановить прерванное обновление ядра")
@@ -355,6 +359,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.json or args.since is not None or args.invocation_id is not None:
             return _fail("--json, --since и --invocation-id используются с --shutdown", 2)
     paths = Paths.from_env()
+    if args.command == "cores" and args.cores_action == "preflight-xray":
+        from .xraycore.update import preflight_transition
+
+        report = preflight_transition(paths, args.candidate)
+        print(json.dumps(report, ensure_ascii=False))
+        return int(not report["ready"])
     if args.command == "diag" and args.saved_netcheck:
         return _cmd_saved_netcheck(paths, args.json)
     if args.command == "pool" and args.pool_action == "rollback-check":
