@@ -686,6 +686,38 @@ def test_f1_tooltip_closes_when_focus_moves(dashboard):
     assert not window._keyboard_tooltip.isVisible()
 
 
+@pytest.mark.parametrize("target", ["same", "other", "empty"])
+def test_f1_tooltip_yields_to_mouse_help(dashboard, target):
+    window, _data = dashboard
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    focused = window.widgets.settings_button
+    hovered = focused if target == "same" else window.widgets._by_key["diagnostics"]
+    if target == "empty":
+        hovered.setToolTip("")
+    tip = window.findChild(QtWidgets.QLabel, "KeyboardTooltip")
+    focused.setFocus(Qt.FocusReason.TabFocusReason)
+    QTest.keyClick(focused, Qt.Key.Key_F1)
+    assert tip.isVisible() and window.focusWidget() is focused
+
+    point = hovered.rect().center()
+    event = QtGui.QHelpEvent(QtCore.QEvent.Type.ToolTip, point, hovered.mapToGlobal(point))
+    try:
+        QtWidgets.QApplication.sendEvent(hovered, event)
+        assert window.focusWidget() is focused
+        if target == "empty":
+            assert tip.isVisible()
+        else:
+            assert QtWidgets.QToolTip.text() == hovered.toolTip()
+            assert not tip.isVisible()
+            QTest.keyClick(focused, Qt.Key.Key_F1)
+            assert tip.isVisible() and tip.text() == focused.toolTip()
+        QTest.keyClick(focused, Qt.Key.Key_Escape)
+        assert not tip.isVisible()
+    finally:
+        QtWidgets.QToolTip.hideText()
+
+
 def _check_tab_cycle(window, scope, start, expected, viewport=None):
     for key, modifiers in (
         (Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier),
