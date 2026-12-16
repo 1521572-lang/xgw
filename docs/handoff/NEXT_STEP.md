@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Архив GUI с исправленным закрытием подсказки F1
+# Следующие шаги · P1 · Подготовка рабочего окна GUI 0545dfb1
 
-**P1 · Архив GUI с исправленным закрытием подсказки F1.** Кандидат `0545dfb1` переносит принятое исправление на базу `08330aec`. Flash собирает два архива и выполняет 169 проверок из временного префикса, включая три сценария F1 в X11. [Кандидат `0545dfb1`](https://github.com/1521572-lang/xgw/commit/0545dfb10bebaa55252e958868f0169d676a4798) · [ТЗ Flash `d994b146`](https://github.com/1521572-lang/xgw/blob/d994b14693e3c11f9c3faa846ec8da836a5152c9/docs/handoff/P1-GUI-PACKAGED-F1-TOOLTIP-CONTEXT-THINKCENTRE-2026-12-16.md).
+**P1 · Подготовка рабочего окна GUI 0545dfb1.** В `99ed5a37` закреплён SHA-256 принятого архива `0545dfb1`. Flash проверяет допуск архива и условия отката в VM, затем сверяет рабочую базу и свежий снимок только чтением. `APPLY=SKIPPED` при любом результате. [Помощник `99ed5a37`](https://github.com/1521572-lang/xgw/commit/99ed5a37ff58ea1d39eba9c0f3b45bd60b926e64) · [ТЗ Flash `8d5562f1`](https://github.com/1521572-lang/xgw/blob/8d5562f1d77251c210580228a99129cee9ae23c0/docs/handoff/P1-GUI-LIVE-WINDOW-0545DFB1-PREFLIGHT-THINKCENTRE-2026-12-16.md).
+
+Архив `0545dfb1` принят по ТЗ `d994b146`. Две сборки совпали побайтно. Относительно `08330aec` изменился только `vpn_ui/xgw/window.py`. Прошли 169 проверок из установленного префикса, включая три сценария F1 в X11. Подтверждены открытые окна, трей и точный возврат. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/86baa759a92d5cc0d6edfb85204bfa94cae45f41/docs/reports/2026-12-16T0034Z_p1-gui-packaged-f1-tooltip-context.md).
 
 На `e0b37e88` по ТЗ `3627dcf1` прошли TARGET 3/3, DASHBOARD 44/44, WINDOW 9/9, SIDEBAR 18/18 и X11 3/3. Родитель воспроизвёл один ожидаемый отказ при деактивации окна. Подтверждены закрытие при деактивации и повторное открытие актуальной подсказки. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/df317774f921c671b5ff9ae4eb2802f64636e15a/docs/reports/2026-12-16T0001Z_p2-gui-f1-tooltip-context-r2.md).
 
