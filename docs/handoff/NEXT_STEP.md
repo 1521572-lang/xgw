@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Enter в навигации GUI
+# Следующие шаги · P1 · Архив GUI с навигацией по Enter
 
-**P2 · Enter в навигации GUI.** В `2d106f86` Enter активирует кнопку в фокусе на главной, в настройках и в панели разделов. Flash проверяет три сценария в offscreen, полные группы Qt и восемь сценариев в X11. [Кандидат `2d106f86`](https://github.com/1521572-lang/xgw/commit/2d106f86cb1371d196bd0679c34ac8c93f6e38c3) · [ТЗ Flash `65f3e473`](https://github.com/1521572-lang/xgw/blob/65f3e47316f70d94e84c6836166f2e88f499a26d/docs/handoff/P2-GUI-NAVIGATION-ENTER-THINKCENTRE-2026-12-16.md).
+**P1 · Архив GUI с навигацией по Enter.** Кандидат `7b6d8ca5` переносит принятое исправление на базу `9ed45471`. Flash собирает два архива и выполняет 174 проверки из временного префикса, включая три сценария Enter в X11. [Кандидат `7b6d8ca5`](https://github.com/1521572-lang/xgw/commit/7b6d8ca5ab09bceaed6fae47fbf0666431772f13) · [ТЗ Flash `217f88a0`](https://github.com/1521572-lang/xgw/blob/217f88a059a03011b380f2921eeaf0a9fd5c3b8d/docs/handoff/P1-GUI-PACKAGED-NAVIGATION-ENTER-THINKCENTRE-2026-12-16.md).
+
+На `2d106f86` по ТЗ `65f3e473` прошли TARGET 3/3, DASHBOARD 49/49, WINDOW 9/9, SIDEBAR 18/18 и X11 8/8. Родитель воспроизвёл три ожидаемых отказа по числу активаций. Подтверждены одиночное действие, ожидаемый фокус и отсутствие активации при Ctrl+Enter и автоповторе. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/39a740d43eb5fd8f93cc9e06702d1f8bd5ce59e0/docs/reports/2026-12-16T0242Z_p2-gui-navigation-enter.md).
 
 На `2e9d358b` по ТЗ `3e501b86` прошли 110 проверок и четыре сценария допуска `9ed45471`. Сверены 631 файл рабочей базы, юнит, копия для отката, SQLite и HTTPS. В снимке возрастом 7,0 с шлюз `DEGRADED`, отвечают 2 из 5 участников. `APPLY=SKIPPED`. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/4e8b31a3626f1c56e78e9524eecd21c4991a892e/docs/reports/2026-12-16T0216Z_p1-gui-live-window-9ed45471-preflight.md).
 
