@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Архив GUI с навигацией по Enter
+# Следующие шаги · P1 · Подготовка рабочего окна GUI 7b6d8ca5
 
-**P1 · Архив GUI с навигацией по Enter.** Кандидат `7b6d8ca5` переносит принятое исправление на базу `9ed45471`. Flash собирает два архива и выполняет 174 проверки из временного префикса, включая три сценария Enter в X11. [Кандидат `7b6d8ca5`](https://github.com/1521572-lang/xgw/commit/7b6d8ca5ab09bceaed6fae47fbf0666431772f13) · [ТЗ Flash `217f88a0`](https://github.com/1521572-lang/xgw/blob/217f88a059a03011b380f2921eeaf0a9fd5c3b8d/docs/handoff/P1-GUI-PACKAGED-NAVIGATION-ENTER-THINKCENTRE-2026-12-16.md).
+**P1 · Подготовка рабочего окна GUI 7b6d8ca5.** В `61a1b4ad` закреплён SHA-256 принятого архива `7b6d8ca5`. Flash проверяет допуск архива и условия отката в VM, затем сверяет рабочую базу и свежий снимок только чтением. `APPLY=SKIPPED` при любом результате. [Помощник `61a1b4ad`](https://github.com/1521572-lang/xgw/commit/61a1b4adf059a36d1a23bb8ba9d610586d0f5df0) · [ТЗ Flash `c8bd1d04`](https://github.com/1521572-lang/xgw/blob/c8bd1d04dc7abaad1881068baec2a5fc3b2b8145/docs/handoff/P1-GUI-LIVE-WINDOW-7B6D8CA5-PREFLIGHT-THINKCENTRE-2026-12-16.md).
+
+Архив `7b6d8ca5` принят по ТЗ `217f88a0`. Две сборки совпали побайтно. Относительно `9ed45471` изменился только `vpn_ui/xgw/window.py`. Прошли 174 проверки из установленного префикса, включая три сценария Enter и пять прежних сценариев F1. Подтверждены открытые окна, трей и точный возврат. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/b66cc09e21cd559be8d3e660fb09751f2815bb09/docs/reports/2026-12-16T0320Z_p1-gui-packaged-navigation-enter.md).
 
 На `2d106f86` по ТЗ `65f3e473` прошли TARGET 3/3, DASHBOARD 49/49, WINDOW 9/9, SIDEBAR 18/18 и X11 8/8. Родитель воспроизвёл три ожидаемых отказа по числу активаций. Подтверждены одиночное действие, ожидаемый фокус и отсутствие активации при Ctrl+Enter и автоповторе. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/39a740d43eb5fd8f93cc9e06702d1f8bd5ce59e0/docs/reports/2026-12-16T0242Z_p2-gui-navigation-enter.md).
 
