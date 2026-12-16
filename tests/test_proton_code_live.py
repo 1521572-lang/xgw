@@ -30,6 +30,7 @@ F1_TOOLTIP_CONTEXT_CANDIDATE = "0545dfb10bebaa55252e958868f0169d676a4798"
 F1_TOOLTIP_SCROLL_CANDIDATE = "9ed45471681bd0eb588ace7a864bfe6101a74be1"
 NAVIGATION_ENTER_CANDIDATE = "7b6d8ca5ab09bceaed6fae47fbf0666431772f13"
 NAVIGATION_HOME_END_CANDIDATE = "8b231684724531d10be054bee231b6e574147a8b"
+NAVIGATION_ARROWS_CANDIDATE = "722fa3f7cc7d1fde95d3c6525157e86e0b495dcb"
 
 
 def test_handover_candidate_pins_the_accepted_archive():
@@ -122,6 +123,12 @@ def test_navigation_home_end_candidate_pins_the_accepted_archive():
     )
 
 
+def test_navigation_arrows_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[NAVIGATION_ARROWS_CANDIDATE] == (
+        "d7579e73f08d088ad26fbb2aeb7f992e4c6108707ccd2c2bf15db7fad3af92a5"
+    )
+
+
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize(
     "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE,
@@ -130,11 +137,12 @@ def test_navigation_home_end_candidate_pins_the_accepted_archive():
                   METRIC_KEYBOARD_CANDIDATE, ROTATION_DECISION_CANDIDATE,
                   XRAY_RESTART_SECTIONS_CANDIDATE, XRAY_MEMBER_MATCH_CANDIDATE,
                   F1_TOOLTIP_CONTEXT_CANDIDATE, F1_TOOLTIP_SCROLL_CANDIDATE,
-                  NAVIGATION_ENTER_CANDIDATE, NAVIGATION_HOME_END_CANDIDATE],
+                  NAVIGATION_ENTER_CANDIDATE, NAVIGATION_HOME_END_CANDIDATE,
+                  NAVIGATION_ARROWS_CANDIDATE],
     ids=["legacy", "previous", "current", "handover", "keyboard", "f1-wan", "traffic-auth",
          "rotation-budget", "session-expiry", "freepool-warning", "metric-keyboard", "rotation-decision",
          "xray-restart-sections", "xray-member-match", "f1-tooltip-context",
-         "f1-tooltip-scroll", "navigation-enter", "navigation-home-end"],
+         "f1-tooltip-scroll", "navigation-enter", "navigation-home-end", "navigation-arrows"],
 )
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
