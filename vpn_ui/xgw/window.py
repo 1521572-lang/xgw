@@ -374,6 +374,26 @@ class XgwWindow(MainWindow):
             return self.tools
         return None
 
+    def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
+        if (event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+                and event.modifiers() in (Qt.KeyboardModifier.NoModifier,
+                                          Qt.KeyboardModifier.KeypadModifier)):
+            panel = self._active_panel()
+            if panel is self.drawer:
+                buttons = (self.drawer.close_button, *self.drawer._links)
+            elif panel is self.tools:
+                buttons = (self.tools.back_button, self.tools.close_button,
+                           self.tools.browser_button, *self.tools.nav_buttons.values())
+            else:
+                buttons = self.widgets.buttons
+            button = self.focusWidget()
+            if button in buttons and button.isEnabled() and not button.visibleRegion().isEmpty():
+                event.accept()
+                if not event.isAutoRepeat():
+                    button.click()
+                return
+        super().keyPressEvent(event)
+
     def focusNextPrevChild(self, forward: bool) -> bool:
         if not hasattr(self, "tools"):
             return super().focusNextPrevChild(forward)

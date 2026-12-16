@@ -779,6 +779,44 @@ def test_settings_return_focus_to_the_same_control_in_tools(dashboard):
     assert window.focusWidget() is opener
 
 
+@pytest.mark.parametrize(("surface", "key", "modifiers"), [
+    ("home", Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+    ("settings", Qt.Key.Key_Enter, Qt.KeyboardModifier.KeypadModifier),
+    ("section", Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+], ids=["home", "settings", "section"])
+def test_navigation_buttons_activate_with_enter(dashboard, surface, key, modifiers):
+    window, _data = dashboard
+    window.resize(720 if surface == "section" else 1180, 800)
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    if surface == "settings":
+        window.open_settings(animate=False)
+        button = window.drawer._links[0]
+    elif surface == "section":
+        window.open_section("diagnostics")
+        button = window.tools.nav_buttons["subscriptions"]
+    else:
+        button = window.widgets.settings_button
+    button.setFocus(Qt.FocusReason.TabFocusReason)
+    assert window.focusWidget() is button
+    clicks = []
+    button.clicked.connect(clicks.append)
+
+    QTest.keyClick(button, key, modifiers | Qt.KeyboardModifier.ControlModifier)
+    repeated = QtGui.QKeyEvent(QtCore.QEvent.Type.KeyPress, key, modifiers, "", True)
+    QtWidgets.QApplication.sendEvent(button, repeated)
+    assert clicks == [] and window.focusWidget() is button
+
+    QTest.keyClick(button, key, modifiers)
+    assert len(clicks) == 1
+    if surface == "home":
+        assert window.drawer.isVisible() and window.focusWidget() is window.drawer.close_button
+    else:
+        assert not window.backdrop.isVisible() and window.tools.isVisible()
+        assert window.tools.key == "subscriptions"
+        assert window.focusWidget() is window.tools.nav_buttons["subscriptions"]
+
+
 def test_setting_control_and_title_share_help(dashboard):
     from vpn_ui.views.settings_drawer_view import SettingsCard
 
