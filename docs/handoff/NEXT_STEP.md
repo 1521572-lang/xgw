@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Переход от подсказки F1 к подсказке мыши
+# Следующие шаги · P1 · Архив GUI с переходом между подсказками
 
-**P2 · Переход от подсказки F1 к подсказке мыши.** В `9fc1d80e` при появлении подсказки мыши закрывается подсказка F1. Клавиатурный фокус сохраняется. Flash проверяет три сценария в offscreen, полные группы Qt и 19 сценариев в X11. [Кандидат `9fc1d80e`](https://github.com/1521572-lang/xgw/commit/9fc1d80ef8885facc8dbd8b6b478aac65bc136ea) · [ТЗ Flash `81dae3d9`](https://github.com/1521572-lang/xgw/blob/81dae3d9c33b586a859abbba55226ea9a3e1b576/docs/handoff/P2-GUI-TOOLTIP-MOUSE-HANDOFF-THINKCENTRE-2026-12-16.md).
+**P1 · Архив GUI с переходом между подсказками.** Кандидат `2a1c0f0d` переносит принятое исправление на базу `722fa3f7`. Flash собирает два архива и выполняет 185 проверок из временного префикса, включая три сценария перехода между подсказками в X11. [Кандидат `2a1c0f0d`](https://github.com/1521572-lang/xgw/commit/2a1c0f0d03d1d7c3959cc193214c6089155a9e7c) · [ТЗ Flash `6ff56d32`](https://github.com/1521572-lang/xgw/blob/6ff56d32d1bcf63e56ef24af6b48d6349f1e8889/docs/handoff/P1-GUI-PACKAGED-TOOLTIP-MOUSE-HANDOFF-THINKCENTRE-2026-12-16.md).
+
+На `9fc1d80e` по ТЗ `81dae3d9` прошли TARGET 3/3, DASHBOARD 60/60, WINDOW 9/9, SIDEBAR 18/18 и X11 19/19. Родитель воспроизвёл два ожидаемых отказа по видимости F1. Подтверждены переход к подсказке мыши, сохранение фокуса и повторное открытие по F1. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/c95e9b332c21935feae3cd7358e9178c9b573f0c/docs/reports/2026-12-16T0608Z_p2-gui-tooltip-mouse-handoff.md).
 
 На `7e0cc7c5` по ТЗ `4b0d42da` прошли 119 проверок и четыре сценария допуска `722fa3f7`. Сверены 631 файл рабочей базы, юнит, копия для отката, SQLite и HTTPS. В снимке возрастом 12,9 с шлюз `DEGRADED`, отвечают 2 из 5 участников. `APPLY=SKIPPED`. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/499cb71ae520895ed7a874d8e930c6333abebf5e/docs/reports/2026-12-16T0555Z_p1-gui-live-window-722fa3f7-preflight.md).
 
