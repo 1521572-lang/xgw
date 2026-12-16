@@ -72,12 +72,14 @@ def test_pinned_singbox_is_in_the_preflight():
 
 
 @pytest.mark.parametrize("arch", ["amd64", "arm64"])
-def test_candidate_checks_its_archive_before_both_attestations(tmp_path, monkeypatch, capsys, arch):
+def test_reviewed_release_checks_its_archive_before_both_attestations(tmp_path, monkeypatch, capsys, arch):
     version = "1.14.9"
     archive = tmp_path / f"sing-box-{version}-linux-{arch}.tar.gz"
     other_arch = "arm64" if arch == "amd64" else "amd64"
-    commit, pins = check.CANDIDATE_ARCHIVES[version]
-    assert pins[arch] != pins[other_arch] and version not in check.SOURCE_COMMITS
+    commit = "45705f2fd5aaece9b64ee55802b5ec04e658c6a0"
+    assert check.SOURCE_COMMITS[version] == commit
+    pins = check.ARCHIVE_SHA256[version]
+    assert pins[arch] != pins[other_arch]
     machine = "x86_64" if arch == "amd64" else "aarch64"
     assert pins[arch] == REVIEWED_SHA256[version][("linux", machine)]
     data = b"candidate fixture " + arch.encode()
@@ -143,9 +145,10 @@ def test_reviewed_archives_require_every_download_and_signature(
     monkeypatch.setattr(check.sys, "argv", argv)
     assert check.main() == int(failed_phase is not None)
     expected_arches = (arch,) if arch else ("amd64", "arm64")
+    expected_versions = ("1.14.3", "1.14.5", "1.14.7", "1.14.9")
     assert [path.name for path in downloads] == [
         f"sing-box-{version}-linux-{architecture}.tar.gz"
-        for version in check.SOURCE_COMMITS for architecture in expected_arches
+        for version in expected_versions for architecture in expected_arches
     ]
     assert verified == (downloads[1:] if failed_phase == "download" else downloads)
     assert not any(archive.parent.exists() for archive in downloads)

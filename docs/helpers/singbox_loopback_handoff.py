@@ -47,7 +47,28 @@ def sockets(service, port):
     return bridge_sockets((pid, image(pid)), port)
 
 
-def wait_for_drain(w, held, fresh, switch_window, label):
+def process_resources(process):
+    pid, ident = process
+    proc = Path("/proc") / str(pid)
+    assert image(pid) == ident, "process changed before resource sample"
+    fd_count = sum(1 for _ in (proc / "fd").iterdir())
+    fields = dict(line.split(":", 1) for line in (proc / "status").read_text().splitlines()
+                  if ":" in line)
+    rss, unit = fields["VmRSS"].split()
+    assert unit == "kB" and image(pid) == ident, "invalid resource sample"
+    return {"fd": fd_count, "rss_kib": int(rss)}
+
+
+def report_resources(label, deadline, active, *, draining=None):
+    elapsed = time.monotonic() - (deadline - processes.DRAIN_SECONDS)
+    observed = {"phase": label, "elapsed_s": round(elapsed, 3),
+                "active": process_resources(active)}
+    if draining is not None:
+        observed["draining"] = process_resources(draining)
+    print("DRAIN_RESOURCES " + json.dumps(observed), flush=True)
+
+
+def wait_for_drain(w, held, fresh, switch_window, label, *, measure_resources=False):
     """Wait for the original monotonic deadline and use the watchdog's recovery path."""
     state = processes.read(w.paths)
     old = state["draining"]
@@ -61,6 +82,7 @@ def wait_for_drain(w, held, fresh, switch_window, label):
     original_sockets = bridge_sockets(proc, port)
     assert original_sockets
     assert processes.DRAIN_SECONDS == 300
+    active_process = (active_run[0], image(active_run[0])) if measure_resources else None
     deadline = old["until"]
     started, finished = switch_window
     assert started + 300 <= deadline <= finished + 300
@@ -73,6 +95,8 @@ def wait_for_drain(w, held, fresh, switch_window, label):
         assert processes.generation_run(slot) == previous_run
         assert exchange(held) == exchange(fresh) == b"Tx"
         assert original_sockets <= bridge_sockets(proc, port)
+        if active_process is not None:
+            report_resources(label, deadline, active_process, draining=proc)
         checks += 1
         time.sleep(min(15, max(0, deadline - 0.4 - time.monotonic())))
 
@@ -93,6 +117,8 @@ def wait_for_drain(w, held, fresh, switch_window, label):
     assert processes.generation_run(slot) is None
     assert processes.generation_run(active) == active_run and exchange(fresh) == b"Tx"
     assert_closed(held)
+    if active_process is not None:
+        report_resources(label + "_CLEANUP", deadline, active_process)
     print(f"{label}_CLEANUP=PASS deadline_s=300 old_flow=CLOSED", flush=True)
 
 
@@ -276,7 +302,8 @@ def reconcile_before_spare_handoff(w, stack, binary, api, baseline):
 
 
 def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=None,
-            https_proof=False, next_singbox_binary=None, spare_reconcile=False):
+            https_proof=False, next_singbox_binary=None, spare_reconcile=False,
+            measure_resources=False):
     real_run = processes.generation_run
     real_bridge_check = generations.bridge_check
     old_port, next_port, return_port, proxy_port, api_port = ports(5)
@@ -446,7 +473,8 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
                 assert exchange(fresh) == b"Tx" and sockets(services["green"], green_port)
                 print("HANDOFF_GREEN_PATH=PASS", flush=True)
                 if full_drain:
-                    wait_for_drain(w, held, fresh, (started, finished), "BLUE_DRAIN")
+                    wait_for_drain(w, held, fresh, (started, finished), "BLUE_DRAIN",
+                                   measure_resources=measure_resources)
                     assert image(xray.pid) == xray_run and generations.available(w.core)
 
                     green_sockets = sockets(services["green"], green_port)
@@ -470,7 +498,8 @@ def handoff(root, xray_binary, singbox_binary, *, full_drain=False, rollback=Non
                         assert exchange(fresh) == b"Tx"
                         assert green_sockets and green_sockets <= sockets(services["green"], green_port)
                         print("RETURN_BLUE_PATH=PASS", flush=True)
-                        wait_for_drain(w, fresh, new_blue, (started, finished), "GREEN_DRAIN")
+                        wait_for_drain(w, fresh, new_blue, (started, finished), "GREEN_DRAIN",
+                                       measure_resources=measure_resources)
                     assert image(xray.pid) == xray_run and generations.available(w.core)
                     print("FULL_DRAIN=PASS", flush=True)
                     return
@@ -523,7 +552,11 @@ def main():
     case.add_argument("--https-proof", action="store_true")
     case.add_argument("--spare-reconcile", action="store_true",
                       help="Reconcile Xray, then hand off an automatic spare-only generation")
+    parser.add_argument("--measure-resources", action="store_true",
+                        help="report FD count and RSS during a full drain")
     args = parser.parse_args()
+    if args.measure_resources and not args.full_drain:
+        parser.error("--measure-resources requires --full-drain")
     if args.next_singbox is not None:
         if not args.singbox.is_file() or not args.next_singbox.is_file():
             parser.error("--next-singbox requires two existing executables")
@@ -532,7 +565,7 @@ def main():
     args.root.mkdir(mode=0o700)
     handoff(args.root, args.xray, args.singbox, full_drain=args.full_drain, rollback=args.rollback,
             https_proof=args.https_proof, next_singbox_binary=args.next_singbox,
-            spare_reconcile=args.spare_reconcile)
+            spare_reconcile=args.spare_reconcile, measure_resources=args.measure_resources)
 
 
 if __name__ == "__main__":
