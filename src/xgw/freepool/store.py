@@ -147,7 +147,7 @@ class PoolStore:
         self.strict_reads = strict_reads
         self._background_path = self.dir / "background.json"
         self._background_fspath = os.fspath(self._background_path)
-        self._paused_cache: tuple[tuple[int, int, int] | None, bool] | None = None
+        self._paused_cache: tuple[tuple[int, int, int], bool] | None = None
 
     def _ensure(self) -> None:
         (self.dir / "snapshots").mkdir(parents=True, exist_ok=True)
@@ -156,18 +156,16 @@ class PoolStore:
     def background_paused(self) -> bool:
         try:
             info = os.stat(self._background_fspath)
-        except FileNotFoundError:
-            self._paused_cache = (None, False)
-            return False
         except OSError:
             return False
         stamp = (info.st_ino, info.st_mtime_ns, info.st_size)
         cached = self._paused_cache
         if cached is not None and cached[0] == stamp:
             return cached[1]
-        paused = _read(self._background_path).get("paused") is True
-        self._paused_cache = (stamp, paused)
-        return paused
+        paused = _read(self._background_path).get("paused")
+        if type(paused) is bool:
+            self._paused_cache = (stamp, paused)
+        return paused is True
 
     def set_background_paused(self, paused: bool) -> None:
         if self.background_paused() != paused:

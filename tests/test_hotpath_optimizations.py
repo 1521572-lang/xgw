@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 
 from xgw import config, cost, engine, fetch
 from xgw.freepool import providers
+from xgw.freepool import store as pool_store_mod
 from xgw.freepool.pool import _ExplorationCancel
 from xgw.freepool.store import PoolStore
 from xgw.generator import phone
@@ -65,10 +67,6 @@ def test_store_creates_and_uses_hot_indexes_for_new_and_legacy_v1_databases(tmp_
     # read_only не пишет в файл, а первая штатная запись создаёт недостающие индексы.
     legacy_path = tmp_path / "legacy_v1.db"
     with closing(sqlite3.connect(legacy_path)) as db, db:
-        for statement in (
-            s for s in Store.__module__ and ()
-        ):
-            db.execute(statement)
         db.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
         db.execute(
             "CREATE TABLE nodes (fingerprint TEXT PRIMARY KEY, tag TEXT, role TEXT, "
@@ -183,10 +181,6 @@ def test_pool_store_background_paused_caches_stat_and_tracks_updates(tmp_path, m
     paths = Paths(root=tmp_path)
     store = PoolStore(paths)
     reads = 0
-    real_read = providers  # keep module reference
-    del real_read
-    from xgw.freepool import store as pool_store_mod
-
     orig_read = pool_store_mod._read
 
     def counted_read(path, *, strict=False):
@@ -211,6 +205,47 @@ def test_pool_store_background_paused_caches_stat_and_tracks_updates(tmp_path, m
     # Внешняя атомарная запись другим процессом обновляет inode/размер и сразу видна.
     atomic_write_json(store.dir / "background.json", {"paused": False}, mode=0o600)
     assert not store.background_paused()
+
+
+def test_inventory_cache_retries_after_read_error_without_file_change(tmp_path, monkeypatch):
+    paths = Paths(root=tmp_path)
+    path = engine.inventory_file(paths)
+    row = {"fingerprint": "fp-current", "name": "NL"}
+    atomic_write_json(path, {"servers": [row]}, mode=0o600)
+    reads = _fail_first_read(path, monkeypatch)
+
+    assert engine.load_inventory(paths) == []
+    assert engine._singbox_inventory(paths) == [row]
+    assert engine.load_inventory(paths) == [row]
+    assert reads == [path, path]
+
+
+def test_freepool_pause_cache_retries_after_read_error_without_file_change(tmp_path, monkeypatch):
+    store = PoolStore(Paths(root=tmp_path))
+    store.set_background_paused(True)
+    path = store.dir / "background.json"
+    reads = _fail_first_read(path, monkeypatch)
+    cancel = _ExplorationCancel(store, None)
+
+    assert not cancel.is_set()
+    assert cancel.is_set()
+    assert store.background_paused()
+    assert reads == [path, path]
+
+
+def _fail_first_read(path, monkeypatch):
+    read_text = Path.read_text
+    reads = []
+
+    def read_once_with_error(self, *args, **kwargs):
+        if self == path:
+            reads.append(self)
+            if len(reads) == 1:
+                raise OSError("temporary read error")
+        return read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_once_with_error)
+    return reads
 
 
 def test_flat_xray_outbound_settings_validation_and_conversion():

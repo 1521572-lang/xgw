@@ -185,24 +185,29 @@ def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory) -> No
     )
 
 
-@functools.lru_cache(maxsize=4)
-def _read_inventory_cached(path: Path, _stamp: tuple[int, int, int]) -> tuple[dict, ...] | None:
+def _read_inventory_rows(path: Path) -> tuple[dict, ...]:
     servers = (read_json(path) or {}).get("servers")
     if not isinstance(servers, list):
-        return None
+        raise ValueError("Инвентарь не содержит список серверов")
     return tuple(dict(item) for item in servers if isinstance(item, dict))
+
+
+@functools.lru_cache(maxsize=4)
+def _read_inventory_cached(path: Path, _stamp: tuple[int, int, int]) -> tuple[dict, ...]:
+    # Ошибка чтения не должна оставаться в кеше до следующей записи файла.
+    return _read_inventory_rows(path)
 
 
 def _inventory_rows(paths: Paths) -> tuple[dict, ...] | None:
     path = inventory_file(paths)
     try:
-        info = path.stat()
-    except OSError:
-        servers = (read_json(path) or {}).get("servers")
-        if not isinstance(servers, list):
-            return None
-        return tuple(dict(item) for item in servers if isinstance(item, dict))
-    return _read_inventory_cached(path, (info.st_ino, info.st_mtime_ns, info.st_size))
+        try:
+            info = path.stat()
+        except OSError:
+            return _read_inventory_rows(path)
+        return _read_inventory_cached(path, (info.st_ino, info.st_mtime_ns, info.st_size))
+    except ValueError:
+        return None
 
 
 def load_inventory(paths: Paths) -> list[dict]:
