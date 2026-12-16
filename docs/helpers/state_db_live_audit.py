@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import sqlite3
 import sys
+import tempfile
+import time
 from contextlib import closing
 from pathlib import Path
 from typing import BinaryIO
 
 LIVE_DB = Path("/var/lib/xgw/state.db")
 MAX_SNAPSHOT_BYTES = 128 * 1024 * 1024
+SNAPSHOT_TIMEOUT_SECONDS = 30.0
 TABLES = ("meta", "nodes", "events", "scans", "scan_bodies", "usage")
 
 
@@ -19,25 +23,38 @@ class AuditError(ValueError):
 
 
 def export_snapshot(source: Path, output: BinaryIO, *, report_journal: bool = False) -> None:
-    with closing(sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True, timeout=2)) as db:
-        if report_journal:
-            mode = db.execute("PRAGMA journal_mode").fetchone()[0]
-            print(f"SOURCE_JOURNAL_MODE={mode}", file=sys.stderr)
-        page_size = db.execute("PRAGMA page_size").fetchone()[0]
+    deadline = time.monotonic() + SNAPSHOT_TIMEOUT_SECONDS
+    with tempfile.TemporaryDirectory(prefix="xgw-db-snapshot-") as work:
+        target = Path(work) / "snapshot.db"
+        uri = f"{source.resolve().as_uri()}?mode=ro"
+        with (
+            closing(sqlite3.connect(uri, uri=True, timeout=2)) as db,
+            closing(sqlite3.connect(target, timeout=2)) as snapshot,
+        ):
+            if report_journal:
+                mode = db.execute("PRAGMA journal_mode").fetchone()[0]
+                print(f"SOURCE_JOURNAL_MODE={mode}", file=sys.stderr)
+            page_size = db.execute("PRAGMA page_size").fetchone()[0]
 
-        def check_size(pages: int) -> None:
-            if pages * page_size > MAX_SNAPSHOT_BYTES:
-                raise AuditError("SNAPSHOT_SIZE_LIMIT")
+            def check_size(pages: int) -> None:
+                if pages * page_size > MAX_SNAPSHOT_BYTES:
+                    raise AuditError("SNAPSHOT_SIZE_LIMIT")
 
-        check_size(db.execute("PRAGMA page_count").fetchone()[0])
+            def progress(_status: int, _remaining: int, total: int) -> None:
+                if time.monotonic() >= deadline:
+                    raise AuditError("SNAPSHOT_TIMEOUT")
+                check_size(total)
 
-        def progress(_status: int, _remaining: int, total: int) -> None:
-            check_size(total)
-
-        with closing(sqlite3.connect(":memory:")) as snapshot:
+            check_size(db.execute("PRAGMA page_count").fetchone()[0])
             db.backup(snapshot, pages=128, progress=progress, sleep=0.05)
             check_size(snapshot.execute("PRAGMA page_count").fetchone()[0])
-            output.write(snapshot.serialize())
+            mode = snapshot.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
+            if mode != "delete":
+                raise AuditError("SNAPSHOT_JOURNAL_MODE")
+        if target.stat().st_size > MAX_SNAPSHOT_BYTES:
+            raise AuditError("SNAPSHOT_SIZE_LIMIT")
+        with target.open("rb") as stream:
+            shutil.copyfileobj(stream, output)
 
 
 def inspect_snapshot(path: Path) -> tuple[int, int]:
