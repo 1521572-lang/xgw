@@ -24,7 +24,7 @@ from docs.helpers.state_db_live_audit import inspect_snapshot
 from xgw import pin, zapret2
 from xgw.paths import Paths
 from xgw.store import Store, _sqlite_busy
-from xgw.watch.panel import PANEL_CONNECTIONS, Panel
+from xgw.watch.panel import PANEL_CONNECTIONS, Panel, _STATE_META_READ
 
 QUERIES = (
     ("SELECT value FROM meta WHERE key = ?", (pin.META,)),
@@ -42,19 +42,25 @@ class Sample:
 
 
 def select(read) -> tuple:
-    return tuple(tuple(tuple(row) for row in read(sql, args)) for sql, args in QUERIES)
+    def scalar(sql, args):
+        rows = read(sql, args)
+        return rows[0][0] if rows else None
+
+    return tuple(scalar(sql, args) for sql, args in QUERIES)
 
 
 class ProfilePanel(Panel):
-    def __init__(self, paths: Paths, *, reuse: bool) -> None:
+    def __init__(self, paths: Paths, *, reader: str) -> None:
         super().__init__(paths, paths.config_file, None, port=0,
                          status_reader=dict, desync_jobs=object())
-        self.reuse = reuse
+        self.reader = reader
         with closing(self._open_db()) as conn:
             self.expected = select(lambda sql, args: conn.execute(sql, args).fetchall())
 
     def read_pair(self) -> tuple:
-        if not self.reuse:
+        if self.reader == "combined":
+            return tuple(self._db_once(*_STATE_META_READ)[0])
+        if self.reader == "per_query":
             return select(self._db_once)
         with closing(self._open_db()) as conn:
             return select(lambda sql, args: conn.execute(sql, args).fetchall())
@@ -124,8 +130,8 @@ def latency(samples: list[int]) -> dict[str, float] | None:
     return {"median_us": round(median(samples) / 1000, 3), "p95_us": round(p95 / 1000, 3)}
 
 
-def lock_probe(paths: Paths, *, reuse: bool) -> bool:
-    panel = ProfilePanel(paths, reuse=reuse)
+def lock_probe(paths: Paths, *, reader: str) -> bool:
+    panel = ProfilePanel(paths, reader=reader)
     try:
         panel.start()
         with closing(sqlite3.connect(paths.db_file, timeout=2)) as writer:
@@ -135,15 +141,15 @@ def lock_probe(paths: Paths, *, reuse: bool) -> bool:
         recovered = request(panel.port)
         passed = locked.outcome == "busy" and recovered.outcome == "ok"
         print(f"LOCK_PROBE={'PASS' if passed else 'FAIL'} "
-              f"reader={'per_request' if reuse else 'per_query'} "
+              f"reader={reader} "
               f"locked={locked.outcome} recovered={recovered.outcome}", flush=True)
         return passed
     finally:
         panel.stop()
 
 
-def measure(paths: Paths, *, reuse: bool, requests: int, workers: int, write: bool) -> dict:
-    panel = ProfilePanel(paths, reuse=reuse)
+def measure(paths: Paths, *, reader: str, requests: int, workers: int, write: bool) -> dict:
+    panel = ProfilePanel(paths, reader=reader)
     before_fds = len(os.listdir("/proc/self/fd"))
     stop, ready = threading.Event(), threading.Event()
     writer_timings, writer_busy = [], 0
@@ -174,8 +180,9 @@ def measure(paths: Paths, *, reuse: bool, requests: int, workers: int, write: bo
     counts = Counter(sample.outcome for sample in samples)
     successful = [sample for sample in samples if sample.outcome == "ok"]
     return {"requests": requests, "workers": workers,
-            "reader": "per_request" if reuse else "per_query", "writer": write,
-            "read_connections_per_request": 1 if reuse else len(QUERIES),
+            "reader": reader, "writer": write,
+            "read_connections_per_request": len(QUERIES) if reader == "per_query" else 1,
+            "sql_statements_per_request": 1 if reader == "combined" else len(QUERIES),
             "outcomes": {name: counts[name] for name in (*STATUS, "http_error")},
             "warmup_failures": 4 - warmup["ok"],
             "http_version": "1.0", "http_all": latency([sample.http_ns for sample in samples]),
@@ -189,13 +196,14 @@ def measure(paths: Paths, *, reuse: bool, requests: int, workers: int, write: bo
             "fd_delta_after_stop": after_fds - before_fds}
 
 
-def profile(source: Path, root: Path, requests: int, workers: int) -> bool:
+def profile(source: Path, root: Path, requests: int, workers: int, *, combined: bool) -> bool:
     schema, _tables = inspect_snapshot(source)
     with closing(sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=2)) as conn:
         mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
         pages = conn.execute("PRAGMA page_count").fetchone()[0]
     print(f"SNAPSHOT_SCHEMA=PASS version={schema} journal_mode={mode} pages={pages}", flush=True)
 
+    order = ("per_query", "per_request", "combined") if combined else ("per_query", "per_request")
     passed = True
     for journal in ("delete", "wal"):
         paths = Paths(root / journal)
@@ -206,13 +214,13 @@ def profile(source: Path, root: Path, requests: int, workers: int) -> bool:
             if observed != journal:
                 raise RuntimeError(f"fixture journal mode is {observed}, expected {journal}")
         if journal == "delete":
-            for reuse in (False, True):
-                if not lock_probe(paths, reuse=reuse):
+            for reader in order:
+                if not lock_probe(paths, reader=reader):
                     passed = False
         for write in (False, True):
-            for batch, order in enumerate(((False, True), (True, False)), start=1):
-                for reuse in order:
-                    row = measure(paths, reuse=reuse, requests=requests, workers=workers, write=write)
+            for batch, readers in enumerate((order, order[::-1]), start=1):
+                for reader in readers:
+                    row = measure(paths, reader=reader, requests=requests, workers=workers, write=write)
                     row.update(journal=journal, batch=batch)
                     print("SQLITE_PROFILE " + json.dumps(row), flush=True)
                     counts = row["outcomes"]
@@ -228,6 +236,8 @@ def main() -> int:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--snapshot", type=Path)
     source.add_argument("--synthetic", action="store_true")
+    parser.add_argument("--combined", action="store_true",
+                        help="also measure the dashboard's single statement for both keys")
     parser.add_argument("--requests", type=int, default=128)
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
@@ -249,7 +259,7 @@ def main() -> int:
             if not args.snapshot.is_file():
                 parser.error("--snapshot must point to a complete SQLite backup")
             shutil.copyfile(args.snapshot, isolated_input)
-        passed = profile(isolated_input, root, args.requests, args.workers)
+        passed = profile(isolated_input, root, args.requests, args.workers, combined=args.combined)
     print("CLEANUP=PASS", flush=True)
     return 0 if passed else 1
 

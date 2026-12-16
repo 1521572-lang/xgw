@@ -116,6 +116,11 @@ PANEL_READ_DEADLINE = 20.0
 STATE_SLOW_SECONDS = 1.0
 STATE_TIMING_INTERVAL = 60.0
 SHUTDOWN_POLL = 0.1
+_STATE_META_READ = (
+    "SELECT (SELECT value FROM meta WHERE key = ?) AS pin, "
+    "(SELECT value FROM meta WHERE key = ?) AS probe_budget",
+    (pinning.META, zapret2.BUDGET),
+)
 _ORDER = {"member": 0, "spare": 1, "waiting": 2, "disabled": 3, "skipped": 4}
 _VERDICTS = {"OK": 0, "SLOW": 1, None: 2}  # запасные: сначала пригодные к замене
 _SERVER_WORDS = {
@@ -448,7 +453,11 @@ class Panel:
         """Ручной выбор сервера (pin.py): until — null, если бессрочный; down — выбранный
         не отвечает, трафик ведёт автовыбор."""
         rows = self._db("SELECT value FROM meta WHERE key = ?", (pinning.META,))
-        pin = pinning.read(rows[0]["value"] if rows else None, now)
+        return self._pin_view(rows[0]["value"] if rows else None, now)
+
+    @staticmethod
+    def _pin_view(raw: str | None, now: float) -> dict | None:
+        pin = pinning.read(raw, now)
         if pin is None:
             return None
         return {
@@ -456,6 +465,14 @@ class Panel:
             "until": None if pin.get("until") is None else float(pin["until"]),
             "down": pin.get("down") or None,
         }
+
+    def _state_meta(self, cfg: Config, now: float) -> tuple[dict | None, zapret2.ProbeBudget | None]:
+        rows = self._db(*_STATE_META_READ)
+        if not rows:
+            return None, None
+        row = rows[0]
+        return (self._pin_view(row["pin"], now),
+                zapret2.read_probe_budget(row["probe_budget"], cfg.zapret2.daily_probe_mb, now=now))
 
     def _selected(self, xray_ok: bool, now: float) -> list[str]:
         """Какой сервер сейчас выбран ядром (или закреплён)."""
@@ -732,6 +749,7 @@ class Panel:
         sources = [sub.name for sub in cfg.subscriptions if sub.url]
         if cfg.manual.links or any(row["source"] == MANUAL for row in servers):
             sources.append(MANUAL)
+        pin, probe_budget = self._state_meta(cfg, now)
         result = {
             "version": __version__,
             "now": now,
@@ -774,7 +792,7 @@ class Panel:
             "servers": servers,
             "removed": gone,
             "sources": sources,
-            "pin": self._pin(now),
+            "pin": pin,
             "subscriptions": subscriptions,
             "hidden_subscriptions": hidden,
             "links": links,
@@ -839,7 +857,9 @@ class Panel:
         # Карточка «Телефоны» — тоже мимо маскирования: в QR — адрес и одноразовый код.
         masked["phones"] = self._phones_card()
         mark("phones")
-        masked["zapret2"] = self._zapret2_card(cfg, snapshot, info, daemon is not None, now)
+        masked["zapret2"] = self._zapret2_card(
+            cfg, snapshot, info, daemon is not None, now, budget=probe_budget,
+        )
         masked["zapret2"]["job"] = self.desync_jobs.public()
         mark("zapret2")
         elapsed = previous - started
@@ -861,10 +881,10 @@ class Panel:
                                          now=time.time() if now is None else now)
                 if rows else None)
 
-    def _zapret2_card(self, cfg, snapshot, capture, daemon_ready, now):
+    def _zapret2_card(self, cfg, snapshot, capture, daemon_ready, now,
+                      *, budget: zapret2.ProbeBudget | None):
         from .zapret2_control import card
 
-        budget = self._probe_budget(cfg, now)
         return card(cfg, snapshot, capture, daemon_ready, now=now,
                     probe_budget=budget.status() if budget is not None else None)
 
@@ -896,7 +916,9 @@ class Panel:
         events = journal["events"]
         visible = 16
         public_fields = ("seq", "at", "phase", "unit", "queue", "generation")
-        card = self._zapret2_card(cfg, snapshot, capture, daemon_ready, now)
+        card = self._zapret2_card(
+            cfg, snapshot, capture, daemon_ready, now, budget=self._probe_budget(cfg, now),
+        )
         card["job"] = self.desync_jobs.public()
         return {
             "zapret2": card,

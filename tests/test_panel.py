@@ -4,6 +4,7 @@
 import datetime
 import http.client
 import json
+import sqlite3
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -951,6 +952,76 @@ def test_zapret2_overview_uses_panel_session_and_limits_state(rig, user):
     assert "policy_key" not in body and "probe_urls" not in body and TOKEN not in body
     response, _ = user.request("GET", "/api/zapret2/overview", host="foreign.test")
     assert response.status == 403
+
+
+def test_state_reads_pin_and_probe_budget_once_per_request(rig, user, monkeypatch):
+    now = time.time()
+    day = int(now // zapret2.PROBE_DAY_SECONDS)
+    monkeypatch.setattr(time, "time", lambda: now)
+    open_db = rig.panel._open_db
+    opened, queries, closed = [], [], []
+
+    class Reader:
+        def __init__(self):
+            self.conn = open_db()
+            opened.append(self)
+
+        def execute(self, query, args):
+            queries.append((query, args))
+            return self.conn.execute(query, args)
+
+        def close(self):
+            self.conn.close()
+            closed.append(self)
+
+    monkeypatch.setattr(rig.panel, "_open_db", Reader)
+    with actions.open_store(rig.paths) as store:
+        store.set_meta("pin", json.dumps({"tag": "proxy-nl-aaaa"}))
+        store.set_meta(zapret2.BUDGET, json.dumps({"day": day, "bytes": 128}))
+        first = user.state()
+        assert first["pin"]["tag"] == "proxy-nl-aaaa"
+        assert first["zapret2"]["probe_budget"]["spent_bytes"] == 128
+        assert opened == closed and len(opened) == len(queries) == 1
+        assert queries[0][1] == ("pin", zapret2.BUDGET)
+
+        store.set_meta("pin", json.dumps({"tag": "proxy-de-bbbb"}))
+        store.set_meta(zapret2.BUDGET, json.dumps({"day": day, "bytes": 256}))
+        second = user.state()
+        assert second["pin"]["tag"] == "proxy-de-bbbb"
+        assert second["zapret2"]["probe_budget"]["spent_bytes"] == 256
+    assert opened == closed and len(opened) == len(queries) == 2
+
+
+def test_state_keeps_missing_meta_distinct_from_a_sqlite_failure(rig, user, monkeypatch):
+    original = rig.panel._open_db
+
+    def busy():
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(rig.panel, "_open_db", busy)
+    unavailable = user.state()
+    assert unavailable["pin"] is None
+    assert unavailable["zapret2"]["probe_budget"] is None
+    monkeypatch.setattr(rig.panel, "_open_db", original)
+    empty = user.state()
+    assert empty["pin"] is None
+    assert empty["zapret2"]["probe_budget"]["spent_bytes"] == 0
+
+
+@pytest.mark.parametrize("broken", ["pin", zapret2.BUDGET])
+def test_state_validates_both_meta_fields_independently(rig, user, broken):
+    day = int(time.time() // zapret2.PROBE_DAY_SECONDS)
+    with actions.open_store(rig.paths) as store:
+        store.set_meta("pin", json.dumps({"tag": "proxy-nl-aaaa"}))
+        store.set_meta(zapret2.BUDGET, json.dumps({"day": day, "bytes": 256}))
+        store.set_meta(broken, "broken JSON")
+    state = user.state()
+    if broken == "pin":
+        assert state["pin"] is None
+        assert state["zapret2"]["probe_budget"]["spent_bytes"] == 256
+    else:
+        assert state["pin"]["tag"] == "proxy-nl-aaaa"
+        assert state["zapret2"]["probe_budget"] is None
 
 
 def test_zapret2_budget_matches_in_both_authenticated_views(rig, user, monkeypatch):
