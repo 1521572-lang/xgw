@@ -318,6 +318,8 @@ class Details(QtWidgets.QFrame):
                      and zapret.get("policy_matched") is True)
         tone = "warn" if view.warning else view.tone
         self.status.setText(view.warning or ("VPN и zapret2" if selective else view.status))
+        self.status.setToolTip(view.warning_detail)
+        self.status.setAccessibleDescription(view.warning_detail)
         self.status.setProperty("tone", "direct" if direct and tone == "ok" else tone)
         self.status.style().unpolish(self.status)
         self.status.style().polish(self.status)

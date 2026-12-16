@@ -87,6 +87,34 @@ def test_preview_renders_zapret2_on_open_and_refresh(dashboard, theme):
     assert page.jobs_note.text()
 
 
+@pytest.mark.parametrize(("results", "damaged", "summary"), [
+    ((True, True, False, False, False), False, "Отвечают 2 из 5. Не отвечают 3."),
+    ((True, True, False, None, "true"), False, "Отвечают 2 из 5. Не отвечают 1. Без результата 2."),
+    ((None, None, None, None, None), False, ""),
+    ((True, True, False, None, None), True, ""),
+], ids=["known", "pending", "no-results", "invalid-members"])
+def test_degraded_gateway_exposes_member_probe_counts(dashboard, results, damaged, summary):
+    window, data = dashboard
+    bridge, status = window.bridge, window.details.status
+    members = [{**row, "alive": result} for row, result in zip(data["members"], results, strict=True)]
+    if damaged:
+        members[-1] = None
+    degraded = {**data, "state": "DEGRADED", "members": members}
+    bridge.on_state(degraded)
+    assert status.text() == "Часть серверов недоступна"
+    assert status.toolTip() == status.accessibleDescription() == summary
+
+    bridge.on_state({**degraded, "now": data["updated"] + model.STALE_S + 1})
+    assert status.text() == "Данные устарели"
+    assert status.toolTip() == status.accessibleDescription() == ""
+
+    bridge.on_state(degraded)
+    assert status.toolTip() == status.accessibleDescription() == summary
+    bridge.on_state({**degraded, "state": "HEALTHY"})
+    assert status.text() == "Защищено"
+    assert status.toolTip() == status.accessibleDescription() == ""
+
+
 def test_map_opens_country_and_recents_only_record_confirmed_servers(dashboard):
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar

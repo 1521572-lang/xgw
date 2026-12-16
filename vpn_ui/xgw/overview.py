@@ -113,6 +113,24 @@ class Overview:
     protocol: str = ""
     subscription: str = ""
     warning: str = ""
+    warning_detail: str = ""
+
+
+def _member_probe_summary(state: dict) -> str:
+    members = state.get("members")
+    if not isinstance(members, list) or not all(isinstance(row, dict) for row in members):
+        return ""
+    alive = sum(row.get("alive") is True for row in members)
+    dead = sum(row.get("alive") is False for row in members)
+    if not (alive or dead):
+        return ""
+    pending = len(members) - alive - dead
+    parts = [f"Отвечают {alive} из {len(members)}."]
+    if dead:
+        parts.append(f"Не отвечают {dead}.")
+    if pending:
+        parts.append(f"Без результата {pending}.")
+    return " ".join(parts)
 
 
 def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
@@ -151,10 +169,11 @@ def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
         return Overview(status, tone, str(flow.get("server") or "Бесплатный пул"),
                         "Бесплатный пул · автовыбор XGW")
     warning = model.STATES["DEGRADED"][1] if state.get("state") == "DEGRADED" else ""
+    warning_detail = _member_probe_summary(state) if warning else ""
     main = model.main_server(state)
     if main is None:
         return Overview(status, tone, "Автовыбор XGW", "Единый активный сервер не указан",
-                        warning=warning)
+                        warning=warning, warning_detail=warning_detail)
     row = next((row for row in state.get("servers", []) if row.get("tag") == main.tag), {})
     source = str(row.get("source") or "")
     source = "Отдельная ссылка" if source == "manual" else source
@@ -163,4 +182,4 @@ def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
                     " · ".join(filter(None, (source, selection))),
                     model.mbps_text(main.speed_mbps), model.ms_text(main.rtt_ms),
                     main.core or "—", str(row.get("protocol") or ""),
-                    str(row.get("source") or ""), warning=warning)
+                    str(row.get("source") or ""), warning=warning, warning_detail=warning_detail)
