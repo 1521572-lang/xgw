@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Стрелки вверх и вниз в списке разделов GUI
+# Следующие шаги · P1 · Архив GUI с навигацией стрелками
 
-**P2 · Стрелки вверх и вниз в списке разделов GUI.** В `a0351353` стрелки перемещают фокус между доступными разделами, включая переход через край списка. Enter открывает раздел в фокусе. Flash проверяет четыре сценария в offscreen, полные группы Qt и 16 сценариев в X11. [Кандидат `a0351353`](https://github.com/1521572-lang/xgw/commit/a0351353c42c6b6fc0980f97922ac747ae6d4a28) · [ТЗ Flash `cc9a39d7`](https://github.com/1521572-lang/xgw/blob/cc9a39d78896eba7b24e30901501a63e2ad3d2fc/docs/handoff/P2-GUI-NAVIGATION-ARROWS-THINKCENTRE-2026-12-16.md).
+**P1 · Архив GUI с навигацией стрелками.** Кандидат `722fa3f7` переносит принятое изменение на базу `8b231684`. Flash собирает два архива и выполняет 182 проверки из временного префикса, включая четыре сценария навигации стрелками в X11. [Кандидат `722fa3f7`](https://github.com/1521572-lang/xgw/commit/722fa3f7cc7d1fde95d3c6525157e86e0b495dcb) · [ТЗ Flash `cbadb058`](https://github.com/1521572-lang/xgw/blob/cbadb058f81ced2a2a6c66eb90e1a2dfc0d7b2c5/docs/handoff/P1-GUI-PACKAGED-NAVIGATION-ARROWS-THINKCENTRE-2026-12-16.md).
+
+На `a0351353` по ТЗ `cc9a39d7` прошли TARGET 4/4, DASHBOARD 57/57, WINDOW 9/9, SIDEBAR 18/18 и X11 16/16. Родитель воспроизвёл четыре ожидаемых отказа. Подтверждены пропуск недоступных кнопок, переход через край и открытие раздела по Enter. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/242e5fe239780d24279f2b8a2e082b3d0444853b/docs/reports/2026-12-16T0508Z_p2-gui-navigation-arrows.md).
 
 На `fe67fc43` по ТЗ `d8057eb1` прошли 116 проверок и четыре сценария допуска `8b231684`. Сверены 631 файл рабочей базы, юнит, копия для отката, SQLite и HTTPS. В снимке возрастом 1,4 с шлюз `DEGRADED`, отвечают 2 из 5 участников. `APPLY=SKIPPED`. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/bc47cde18fe469a75face455f928d422c95f5d85/docs/reports/2026-12-16T0455Z_p1-gui-live-window-8b231684-preflight.md).
 
