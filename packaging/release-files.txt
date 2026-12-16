@@ -200,6 +200,7 @@ src/xgw/xraycore/api.py
 src/xgw/xraycore/binary.py
 src/xgw/xraycore/metrics.py
 src/xgw/xraycore/service.py
+src/xgw/xraycore/traffic_rpc.py
 src/xgw/xraycore/update.py
 src/xgw/zapret2.py
 src/xgw/zapret2_bundle.py

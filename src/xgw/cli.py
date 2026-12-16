@@ -1054,8 +1054,12 @@ def _cmd_run(args, cfg: config.Config, paths: Paths, logger) -> int:
             daemon = Daemon(cfg, paths, xray_bin=xray_bin, capture=capture, sinks=sinks)
             if args.once:
                 daemon.refresh_wait = None  # опрос подписок — до конца: шаг один
-                print(daemon.tick())
-                daemon.store.close()
+                try:
+                    print(daemon.tick())
+                finally:
+                    if cfg.watchdog.traffic_metrics_grpc:
+                        daemon.close_traffic_metrics()
+                    daemon.store.close()
                 return 0
             if previous is not None:
                 daemon.adopt(previous)

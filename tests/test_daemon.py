@@ -28,6 +28,7 @@ from xgw.watch.scan import ScanResult
 from xgw.watch.speed import MB, SpeedResult
 from xgw.watch.states import State
 from xgw.watch.youtube import CHECK_MAX_BYTES, OK, Verdict
+from xgw.xraycore import metrics
 from xgw.xraycore.api import ApiError, BalancerInfo
 
 ALL_LINKS = [*links.FULL_LINKS, links.TROJAN_INSECURE]
@@ -3964,6 +3965,33 @@ def test_late_probe_without_traffic_still_counts(daemon):
         daemon.tick()
         daemon.t += 20
     assert daemon.e2e_streak == 3 and daemon.machine.state is State.ALL_DEAD
+
+
+@pytest.mark.parametrize("stopping", [False, True])
+def test_daemon_closes_fresh_traffic_channel_on_exit(daemon, monkeypatch, stopping):
+    reader = Mock()
+    monkeypatch.setattr(daemon, "_fresh_traffic", reader)
+    stop = threading.Event()
+    if stopping:
+        stop.set()
+    daemon.run(stop, changed=lambda: not stopping)
+    reader.close.assert_called_once_with()
+
+
+def test_fresh_traffic_reader_does_not_replace_observatory(daemon, monkeypatch):
+    tag = "proxy-a"
+    counters = {"stats": {"outbound": {tag: {"uplink": 2, "downlink": 9}}}}
+    health = {"observatory": {tag: {"alive": True, "delay": 10}}}
+    reader = Mock()
+    reader.read.return_value = counters
+    http = Mock(return_value=health)
+    monkeypatch.setattr(daemon, "_fresh_traffic", reader)
+    monkeypatch.setattr(metrics, "fetch_applied", http)
+    assert Daemon._downlink_now(daemon, tag) == 9
+    assert Daemon._traffic_now(daemon, tag) == 11
+    assert Daemon._read_observatory(daemon) == {tag: {"alive": True, "delay": 0.01}}
+    assert reader.read.call_count == 2
+    http.assert_called_once_with(daemon.paths)
 
 
 def test_missing_metrics_do_not_supply_a_fresh_traffic_sample(daemon, monkeypatch):

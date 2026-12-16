@@ -391,6 +391,9 @@ xhttp_xmux = {}
 restart_window = "04:00-05:00"
 
 [watchdog]
+# Свежие счётчики отдельных выходов через локальный gRPC Xray. Требуется дополнение
+# xray-grpc в окружении Python. При недоступности используется HTTP метрик.
+traffic_metrics_grpc = false
 interval_s = 20
 fail_threshold = 3
 wan_check = "ya.ru:443"

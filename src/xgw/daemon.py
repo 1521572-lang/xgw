@@ -76,6 +76,7 @@ from .watch.states import Signals, State, StateMachine, action_text
 from .xraycore import binary, metrics
 from .xraycore.api import ApiError
 from .xraycore.service import SystemdXrayService, XrayServiceError, measurement_generation
+from .xraycore.traffic_rpc import FreshTraffic
 
 LEAK_INTERVAL = 300.0  # проверка утечки — раз в 5 минут
 WAN_DOWN_INTERVAL = 60.0  # при недоступном провайдере проверки раз в 60 с
@@ -1052,6 +1053,7 @@ class Daemon:
         self._main_pinned: bool | None = None
         # Когда снова пробовать выбранный вручную запасной, который перестал отвечать.
         self._pin_recheck_at = 0.0
+        self._fresh_traffic = FreshTraffic(paths) if cfg.watchdog.traffic_metrics_grpc else None
         self._metrics: dict = {}  # ответ /debug/vars для текущего опроса
         self._traffic: tuple[float, int] | None = None  # (clock, байт через серверы)
         self._own_traffic = 0  # сколько из них — собственные замеры скорости
@@ -1209,6 +1211,9 @@ class Daemon:
         if self._provider_dns_refresh is not None:
             with cleanup("cancel_provider_dns"):
                 self._provider_dns_refresh.cancel.set()
+        if self._fresh_traffic is not None:
+            with cleanup("close_traffic_metrics"):
+                self.close_traffic_metrics()
         with cleanup("retire_desync"):
             self.close_desync(keep_engine=not stop.is_set())
         if stop.is_set():
@@ -1228,6 +1233,10 @@ class Daemon:
         with cleanup("store"):
             self.store.close()
         self.log.info("демон XGW остановлен" if stop.is_set() else "настройки изменены")
+
+    def close_traffic_metrics(self) -> None:
+        if self._fresh_traffic is not None:
+            self._fresh_traffic.close()
 
     def _drain_background_on_stop(self) -> None:
         """Wait for owned workers once, without applying any pending result."""
@@ -2316,10 +2325,15 @@ class Daemon:
 
     # --- проверка с учётом трафика ---------------------------------------------------
 
+    def _read_fresh_traffic(self, tag: str) -> dict:
+        if self._fresh_traffic is not None:
+            return self._fresh_traffic.read(tag)
+        return metrics.fetch_applied(self.paths)
+
     def _downlink_now(self, tag: str) -> int | None:
-        """Счётчик downlink сервера сейчас (свежий ответ /debug/vars, без сброса)."""
+        """Счётчик downlink сервера сейчас (свежий отсчёт без сброса)."""
         try:
-            fresh = metrics.fetch_applied(self.paths)
+            fresh = self._read_fresh_traffic(tag)
         except Exception as exc:
             self.log.debug("счётчики трафика недоступны: %s", exc)
             return None
@@ -7849,9 +7863,9 @@ class Daemon:
         return result
 
     def _traffic_now(self, tag: str) -> int | None:
-        """Счётчик трафика сервера сейчас (uplink + downlink, свежий /debug/vars)."""
+        """Счётчик трафика сервера сейчас (uplink + downlink, свежий отсчёт без сброса)."""
         try:
-            fresh = metrics.fetch_applied(self.paths)
+            fresh = self._read_fresh_traffic(tag)
         except Exception as exc:
             self.log.debug("счётчики трафика недоступны: %s", exc)
             return None

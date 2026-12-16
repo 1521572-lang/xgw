@@ -572,6 +572,7 @@ class Watchdog:
     # провал не засчитывается (VPN_IMPROVEMENT_PLAN §2.3).
     busy_window_s: int = 10
     busy_bytes: int = 1048576
+    traffic_metrics_grpc: bool = False
 
 
 @dataclass
