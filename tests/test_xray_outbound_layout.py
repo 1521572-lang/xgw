@@ -107,7 +107,7 @@ def test_assembly_uses_the_selected_binary_layout(tmp_path, monkeypatch):
     cfg = Config()
     paths = Paths(root=tmp_path)
     paths.ensure()
-    raws, _, _ = parse_links_text(f"vless://{UUID}@203.0.113.10:443#Server", "fixture")
+    (raw,), _, _ = parse_links_text(f"vless://{UUID}@203.0.113.10:443#Server", "fixture")
     inventory = engine.Inventory([raw_to_node(raw, "fixture")])
     old = tmp_path / "stable"
     new = tmp_path / "modern"
