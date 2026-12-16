@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Повтор проверки закрытия подсказки F1
+# Следующие шаги · P1 · Архив GUI с исправленным закрытием подсказки F1
 
-**P2 · Повтор проверки закрытия подсказки F1.** В `e0b37e88` деактивация окна обрабатывается в `event()`. Flash повторяет прежние три сценария и полные Qt-группы в VM. На шлюзе `APPLY=SKIPPED`. [Кандидат](https://github.com/1521572-lang/xgw/commit/e0b37e881c6fd5889c900ceef8589adf3b6534d5) · [ТЗ Flash `3627dcf1`](https://github.com/1521572-lang/xgw/blob/3627dcf194f128f7a9d47d458d685322d4917344/docs/handoff/P2-GUI-F1-TOOLTIP-CONTEXT-R2-THINKCENTRE-2026-12-16.md).
+**P1 · Архив GUI с исправленным закрытием подсказки F1.** Кандидат `0545dfb1` переносит принятое исправление на базу `08330aec`. Flash собирает два архива и выполняет 169 проверок из временного префикса, включая три сценария F1 в X11. [Кандидат `0545dfb1`](https://github.com/1521572-lang/xgw/commit/0545dfb10bebaa55252e958868f0169d676a4798) · [ТЗ Flash `d994b146`](https://github.com/1521572-lang/xgw/blob/d994b14693e3c11f9c3faa846ec8da836a5152c9/docs/handoff/P1-GUI-PACKAGED-F1-TOOLTIP-CONTEXT-THINKCENTRE-2026-12-16.md).
+
+На `e0b37e88` по ТЗ `3627dcf1` прошли TARGET 3/3, DASHBOARD 44/44, WINDOW 9/9, SIDEBAR 18/18 и X11 3/3. Родитель воспроизвёл один ожидаемый отказ при деактивации окна. Подтверждены закрытие при деактивации и повторное открытие актуальной подсказки. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/df317774f921c671b5ff9ae4eb2802f64636e15a/docs/reports/2026-12-16T0001Z_p2-gui-f1-tooltip-context-r2.md).
 
 Первый проход на `801d9f7e` по ТЗ `0ae3d0a0` завершился `FAIL`. Закрытие после изменения размера и текста прошло. После деактивации подсказка оставалась открытой в offscreen и X11. Прошли DASHBOARD 43/44, WINDOW 9/9, SIDEBAR 18/18 и X11 2/3. `APPLY=SKIPPED`. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/e925bde5f0fa6b6e6449de2cc4f77135fb0dd870/docs/reports/2026-12-15T2342Z_p2-gui-f1-tooltip-context.md).
 
