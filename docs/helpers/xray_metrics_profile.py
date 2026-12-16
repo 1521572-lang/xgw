@@ -10,6 +10,8 @@ import resource
 import subprocess
 import tempfile
 import time
+from collections.abc import Iterable
+from contextlib import ExitStack, contextmanager
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -77,18 +79,47 @@ def query_counters(binary: Path, endpoint: Path, tags: tuple[str, ...], pattern:
     ], timeout=5.0)
     if rc:
         raise RuntimeError(f"statsquery failed with code {rc}: {stderr.strip()}")
+    rows = ((stat["name"], stat.get("value", 0)) for stat in json.loads(stdout)["stat"])
+    return collect_counters(rows, tags)
+
+
+def collect_counters(rows: Iterable[tuple[str, int | str]], tags: tuple[str, ...]) -> dict:
     result: dict[str, dict[str, int]] = {}
-    for stat in json.loads(stdout)["stat"]:
-        scope, tag, kind, direction = stat["name"].split(">>>")
+    for name, value in rows:
+        scope, tag, kind, direction = name.split(">>>")
         if scope != "outbound" or tag not in tags or kind != "traffic" or direction not in DIRECTIONS:
             raise RuntimeError("statsquery returned a counter outside the requested fixture scope")
-        value = stat.get("value", 0)
         if isinstance(value, str) and value.isascii() and value.isdecimal():
             value = int(value)
-        if metrics.byte_counter(value) is None or direction in result.get(tag, {}):
+        count = metrics.byte_counter(value)
+        if count is None or direction in result.get(tag, {}):
             raise RuntimeError("statsquery returned a malformed or duplicate counter")
-        result.setdefault(tag, {})[direction] = value
+        result.setdefault(tag, {})[direction] = count
     return result
+
+
+@contextmanager
+def open_stats_channel(endpoint: Path):
+    # The acceptance task generates these modules from the pinned Xray release proto.
+    import command_pb2
+    import command_pb2_grpc
+    import grpc
+
+    options = (("grpc.enable_retries", 0), ("grpc.enable_http_proxy", 0))
+    with grpc.insecure_channel(server_address(str(endpoint)), options=options) as channel:
+        grpc.channel_ready_future(channel).result(timeout=5.0)
+        stub = command_pb2_grpc.StatsServiceStub(channel)
+
+        def read(tags: tuple[str, ...], pattern: str) -> dict:
+            request = command_pb2.QueryStatsRequest(pattern=pattern, reset=False)
+            response = stub.QueryStats(request, timeout=4.0)
+            return collect_counters(((row.name, row.value) for row in response.stat), tags)
+
+        def sample_allocations() -> tuple[int, int]:
+            sample = stub.GetSysStats(command_pb2.SysStatsRequest(), timeout=4.0)
+            return sample.TotalAlloc, sample.Mallocs
+
+        yield read, sample_allocations
 
 
 def server_cpu(pid: int) -> float:
@@ -108,8 +139,8 @@ def allocations(paths: Paths) -> tuple[int, int]:
     return data["TotalAlloc"], data["Mallocs"]
 
 
-def measure(read, expected: dict, paths: Paths, pid: int, polls: int) -> dict:
-    alloc_bytes, alloc_count = allocations(paths)
+def measure(read, expected: dict, sample_allocations, pid: int, polls: int) -> dict:
+    alloc_bytes, alloc_count = sample_allocations()
     cpu = server_cpu(pid)
     own, child = client_cpu()
     durations = []
@@ -121,7 +152,7 @@ def measure(read, expected: dict, paths: Paths, pid: int, polls: int) -> dict:
             raise RuntimeError("the sampled counters differ from the quiescent fixture")
     cpu_delta = server_cpu(pid) - cpu
     own_after, child_after = client_cpu()
-    bytes_after, count_after = allocations(paths)
+    bytes_after, count_after = sample_allocations()
     return {"polls": polls, "median_us": round(median(durations) / 1000, 3),
             "total_ms": round(sum(durations) / 1e6, 3),
             "server_cpu_ms": round(cpu_delta * 1000, 3),
@@ -131,52 +162,68 @@ def measure(read, expected: dict, paths: Paths, pid: int, polls: int) -> dict:
             "server_alloc_count": count_after - alloc_count}
 
 
-def profile(binary: Path, root: Path, size: int, polls: int) -> None:
+def profile(binary: Path, root: Path, size: int, polls: int, *, persistent_grpc: bool) -> None:
     tags = tuple(f"proxy-{index:03d}" for index in range(size))
     one = tags[:1]
     paths = Paths(root / str(size))
     paths.ensure()
     paths.xray_metrics_socket.parent.mkdir()
-    proxy, = ports(1)
-    with serving(ThreadingHTTPServer((LOOPBACK, 0), ProbeOrigin)) as origin:
+    with ExitStack() as stack:
+        origin = stack.enter_context(serving(ThreadingHTTPServer((LOOPBACK, 0), ProbeOrigin)))
+        proxy, = ports(1)
         config = fixture(paths, tags, proxy, origin)
-        with xray_running(binary, paths.xray_config_dir, "config", config, proxy) as proc:
-            seed_traffic(proxy, tags)
-            full = partial(http_counters, paths, tags)
-            deadline = time.monotonic() + 4
+        proc = stack.enter_context(xray_running(binary, paths.xray_config_dir, "config", config, proxy))
+        seed_traffic(proxy, tags)
+        full = partial(http_counters, paths, tags)
+        deadline = time.monotonic() + 4
+        expected = full()
+        while not all(all(value is not None and value > 0 for value in directions.values())
+                      for directions in expected.values()):
+            if time.monotonic() >= deadline:
+                raise RuntimeError("loopback traffic did not fill every fixture counter")
+            time.sleep(0.05)
             expected = full()
-            while not all(all(value is not None and value > 0 for value in directions.values())
-                          for directions in expected.values()):
-                if time.monotonic() >= deadline:
-                    raise RuntimeError("loopback traffic did not fill every fixture counter")
-                time.sleep(0.05)
-                expected = full()
-            single = {one[0]: expected[one[0]]}
-            operations = [
-                ("HTTP_GROUP", full, expected),
-                ("QUERY_GROUP", partial(query_counters, binary, paths.xray_api_socket, tags,
-                                        PREFIX), expected),
-                ("HTTP_ONE", partial(http_counters, paths, one), single),
-                ("QUERY_ONE", partial(query_counters, binary, paths.xray_api_socket, one,
-                                      f"outbound>>>{one[0]}>>>"), single),
-            ]
-            for name, read, counters in operations:
-                if read() != counters:
-                    raise RuntimeError(f"{name} returned incompatible counters")
-            print(f"COUNTER_PARITY=PASS outbounds={size}", flush=True)
-            print(f"CPU_TICKS_PER_SECOND={os.sysconf('SC_CLK_TCK')}", flush=True)
-            for batch in range(4):
-                order = operations[batch:] + operations[:batch]
-                for name, read, counters in order:
-                    row = measure(read, counters, paths, proc.pid, polls)
-                    row.update(outbounds=size, batch=batch + 1, method=name)
-                    print("METRICS_PROFILE " + json.dumps(row), flush=True)
+        single = {one[0]: expected[one[0]]}
+        if persistent_grpc:
+            reader, sample = stack.enter_context(open_stats_channel(paths.xray_api_socket))
+            label = "GRPC"
+            if reader((), "outbound>>>proxy-missing>>>") != {}:
+                raise RuntimeError("the gRPC response for a missing counter was not empty")
+            snapshots = [sample() for _ in range(5)]
+            for before, after in zip(snapshots, snapshots[1:]):
+                row = {"outbounds": size, "server_alloc_bytes": after[0] - before[0],
+                       "server_alloc_count": after[1] - before[1]}
+                print("ALLOCATION_BASELINE " + json.dumps(row), flush=True)
+            print(f"GRPC_CHANNEL=PASS outbounds={size} missing_counter=empty", flush=True)
+        else:
+            reader = partial(query_counters, binary, paths.xray_api_socket)
+            sample = partial(allocations, paths)
+            label = "QUERY"
+        operations = [
+            ("HTTP_GROUP", full, expected),
+            (f"{label}_GROUP", partial(reader, tags, PREFIX), expected),
+            ("HTTP_ONE", partial(http_counters, paths, one), single),
+            (f"{label}_ONE", partial(reader, one, f"outbound>>>{one[0]}>>>"), single),
+        ]
+        for name, read, counters in operations:
+            if read() != counters:
+                raise RuntimeError(f"{name} returned incompatible counters")
+        print(f"COUNTER_PARITY=PASS outbounds={size}", flush=True)
+        print(f"CPU_TICKS_PER_SECOND={os.sysconf('SC_CLK_TCK')}", flush=True)
+        for batch in range(4):
+            order = operations[batch:] + operations[:batch]
+            for name, read, counters in order:
+                row = measure(read, counters, sample, proc.pid, polls)
+                row.update(outbounds=size, batch=batch + 1, method=name)
+                print("METRICS_PROFILE " + json.dumps(row), flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xray", type=Path, required=True)
     parser.add_argument("--polls", type=int, default=128)
+    parser.add_argument("--persistent-grpc", action="store_true",
+                        help="compare HTTP to one reused gRPC channel using the generated Xray stub")
     args = parser.parse_args()
     if not args.xray.is_absolute() or not args.xray.is_file() or not os.access(args.xray, os.X_OK):
         parser.error("--xray must point to a pinned executable")
@@ -189,7 +236,7 @@ def main() -> None:
         parser.error("start the VM without a network adapter")
     with tempfile.TemporaryDirectory(prefix="xgw-met-profile-", dir="/tmp") as work:
         for size in TARGETS:
-            profile(args.xray, Path(work), size, args.polls)
+            profile(args.xray, Path(work), size, args.polls, persistent_grpc=args.persistent_grpc)
     print("CLEANUP=PASS", flush=True)
 
 
