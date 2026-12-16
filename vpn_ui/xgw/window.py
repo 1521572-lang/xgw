@@ -85,16 +85,20 @@ class XgwWindow(MainWindow):
         self._refocus()
 
     def _hide_control_help(self, *_focus_change) -> None:
-        widgets, self._keyboard_tooltip_widgets = self._keyboard_tooltip_widgets, []
-        for widget in widgets:
-            with suppress(RuntimeError):
-                widget.removeEventFilter(self)
+        if self._keyboard_tooltip_widgets:
+            self._keyboard_tooltip_widgets.clear()
+            app = QtWidgets.QApplication.instance()
+            if app is not None:
+                app.removeEventFilter(self)
         if hasattr(self, "_keyboard_tooltip"):
             self._keyboard_tooltip.hide()
 
     def eventFilter(self, watched, event):
-        if watched in self._keyboard_tooltip_widgets:
-            kind = event.type()
+        kind = event.type()
+        if (kind == QtCore.QEvent.Type.ToolTip and isinstance(watched, QtWidgets.QWidget)
+                and watched.window() is self and watched.toolTip()):
+            self._hide_control_help()
+        elif watched in self._keyboard_tooltip_widgets:
             if kind in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Move,
                         QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.ParentChange):
                 self._hide_control_help()
@@ -128,12 +132,13 @@ class XgwWindow(MainWindow):
         if y + tip.height() + edge > self.height():
             y = widget.mapTo(self, widget.rect().topLeft()).y() - tip.height()
         tip.move(x, max(edge, y))
-        # A scroll area moves its contents while the focused control keeps its local position.
-        container: QtWidgets.QWidget | None = widget
+        # Track the focused control's containers and hover help elsewhere in this window.
+        self._keyboard_tooltip_widgets.append(widget)
+        container = widget.parentWidget()
         while container is not None and container is not self:
-            container.installEventFilter(self)
             self._keyboard_tooltip_widgets.append(container)
             container = container.parentWidget()
+        QtWidgets.QApplication.instance().installEventFilter(self)
         tip.raise_()
         tip.show()
 
