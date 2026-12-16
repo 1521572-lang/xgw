@@ -1,0 +1,197 @@
+"""Measure read-only Xray traffic queries on an isolated loopback fixture."""
+
+from __future__ import annotations
+
+import argparse
+import http.client
+import json
+import os
+import resource
+import subprocess
+import tempfile
+import time
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from statistics import median
+
+from docs.helpers.freepool_lifecycle import LOOPBACK, ProbeOrigin, ports, serving, xray_running
+from docs.helpers.r20_metrics_socket_vm import fixture_config
+from xgw.paths import Paths
+from xgw.xraycore import metrics
+from xgw.xraycore.api import bounded_run, server_address
+
+DIRECTIONS = ("uplink", "downlink")
+PREFIX = "outbound>>>proxy-"
+TARGETS = (16, 128)
+
+
+def fixture(paths: Paths, tags: tuple[str, ...], proxy: int, origin: int) -> dict:
+    conf = fixture_config(paths.xray_metrics_socket)
+    conf["inbounds"][0]["tag"] = metrics.INBOUND_TAG
+    conf["routing"]["rules"][0]["inboundTag"] = [metrics.INBOUND_TAG]
+    conf["api"] = {"tag": "api", "listen": str(paths.xray_api_socket),
+                   "services": ["StatsService"]}
+    conf["policy"] = {"system": {
+        "statsOutboundUplink": True, "statsOutboundDownlink": True,
+    }}
+    conf["inbounds"].append({
+        "tag": "fixture-http", "listen": LOOPBACK, "port": proxy, "protocol": "http",
+    })
+    for tag in tags:
+        conf["outbounds"].append({
+            "tag": tag, "protocol": "freedom", "settings": {"redirect": f"{LOOPBACK}:{origin}"},
+        })
+        conf["routing"]["rules"].append({
+            "type": "field", "inboundTag": ["fixture-http"], "domain": [f"full:{tag}.invalid"],
+            "outboundTag": tag,
+        })
+    return conf
+
+
+def seed_traffic(proxy: int, tags: tuple[str, ...]) -> None:
+    for tag in tags:
+        conn = http.client.HTTPConnection(LOOPBACK, proxy, timeout=4)
+        try:
+            conn.request("GET", f"http://{tag}.invalid/trace", headers={"Connection": "close"})
+            reply = conn.getresponse()
+            if reply.status != 200 or reply.read() != b"loc=DE\n":
+                raise RuntimeError(f"loopback request failed for {tag}: HTTP {reply.status}")
+        finally:
+            conn.close()
+
+
+def http_counters(paths: Paths, tags: tuple[str, ...]) -> dict:
+    snapshot = metrics.fetch_applied(paths)
+    counts = metrics.outbound_stats(snapshot)
+    if counts is None:
+        raise RuntimeError("metrics response has no outbound counters")
+    return {tag: {direction: metrics.byte_counter(counts.get(tag, {}).get(direction))
+                  for direction in DIRECTIONS} for tag in tags}
+
+
+def query_counters(binary: Path, endpoint: Path, tags: tuple[str, ...], pattern: str) -> dict:
+    rc, stdout, stderr = bounded_run([
+        str(binary), "api", "statsquery", "-s", server_address(str(endpoint)),
+        "-t", "4", "-pattern", pattern, "-reset=false",
+    ], timeout=5.0)
+    if rc:
+        raise RuntimeError(f"statsquery failed with code {rc}: {stderr.strip()}")
+    result: dict[str, dict[str, int]] = {}
+    for stat in json.loads(stdout)["stat"]:
+        scope, tag, kind, direction = stat["name"].split(">>>")
+        if scope != "outbound" or tag not in tags or kind != "traffic" or direction not in DIRECTIONS:
+            raise RuntimeError("statsquery returned a counter outside the requested fixture scope")
+        value = stat.get("value", 0)
+        if isinstance(value, str) and value.isascii() and value.isdecimal():
+            value = int(value)
+        if metrics.byte_counter(value) is None or direction in result.get(tag, {}):
+            raise RuntimeError("statsquery returned a malformed or duplicate counter")
+        result.setdefault(tag, {})[direction] = value
+    return result
+
+
+def server_cpu(pid: int) -> float:
+    # Fields 14 and 15 in /proc/<pid>/stat are user and system CPU time in clock ticks.
+    fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+def client_cpu() -> tuple[float, float]:
+    own = resource.getrusage(resource.RUSAGE_SELF)
+    children = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return own.ru_utime + own.ru_stime, children.ru_utime + children.ru_stime
+
+
+def allocations(paths: Paths) -> tuple[int, int]:
+    data = metrics.fetch_applied(paths)["memstats"]
+    return data["TotalAlloc"], data["Mallocs"]
+
+
+def measure(read, expected: dict, paths: Paths, pid: int, polls: int) -> dict:
+    alloc_bytes, alloc_count = allocations(paths)
+    cpu = server_cpu(pid)
+    own, child = client_cpu()
+    durations = []
+    for _ in range(polls):
+        started = time.perf_counter_ns()
+        actual = read()
+        durations.append(time.perf_counter_ns() - started)
+        if actual != expected:
+            raise RuntimeError("the sampled counters differ from the quiescent fixture")
+    cpu_delta = server_cpu(pid) - cpu
+    own_after, child_after = client_cpu()
+    bytes_after, count_after = allocations(paths)
+    return {"polls": polls, "median_us": round(median(durations) / 1000, 3),
+            "total_ms": round(sum(durations) / 1e6, 3),
+            "server_cpu_ms": round(cpu_delta * 1000, 3),
+            "python_cpu_ms": round((own_after - own) * 1000, 3),
+            "cli_cpu_ms": round((child_after - child) * 1000, 3),
+            "server_alloc_bytes": bytes_after - alloc_bytes,
+            "server_alloc_count": count_after - alloc_count}
+
+
+def profile(binary: Path, root: Path, size: int, polls: int) -> None:
+    tags = tuple(f"proxy-{index:03d}" for index in range(size))
+    one = tags[:1]
+    paths = Paths(root / str(size))
+    paths.ensure()
+    paths.xray_metrics_socket.parent.mkdir()
+    proxy, = ports(1)
+    with serving(ThreadingHTTPServer((LOOPBACK, 0), ProbeOrigin)) as origin:
+        config = fixture(paths, tags, proxy, origin)
+        with xray_running(binary, paths.xray_config_dir, "config", config, proxy) as proc:
+            seed_traffic(proxy, tags)
+            full = partial(http_counters, paths, tags)
+            deadline = time.monotonic() + 4
+            expected = full()
+            while not all(all(value is not None and value > 0 for value in directions.values())
+                          for directions in expected.values()):
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("loopback traffic did not fill every fixture counter")
+                time.sleep(0.05)
+                expected = full()
+            single = {one[0]: expected[one[0]]}
+            operations = [
+                ("HTTP_GROUP", full, expected),
+                ("QUERY_GROUP", partial(query_counters, binary, paths.xray_api_socket, tags,
+                                        PREFIX), expected),
+                ("HTTP_ONE", partial(http_counters, paths, one), single),
+                ("QUERY_ONE", partial(query_counters, binary, paths.xray_api_socket, one,
+                                      f"outbound>>>{one[0]}>>>"), single),
+            ]
+            for name, read, counters in operations:
+                if read() != counters:
+                    raise RuntimeError(f"{name} returned incompatible counters")
+            print(f"COUNTER_PARITY=PASS outbounds={size}", flush=True)
+            print(f"CPU_TICKS_PER_SECOND={os.sysconf('SC_CLK_TCK')}", flush=True)
+            for batch in range(4):
+                order = operations[batch:] + operations[:batch]
+                for name, read, counters in order:
+                    row = measure(read, counters, paths, proc.pid, polls)
+                    row.update(outbounds=size, batch=batch + 1, method=name)
+                    print("METRICS_PROFILE " + json.dumps(row), flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--xray", type=Path, required=True)
+    parser.add_argument("--polls", type=int, default=128)
+    args = parser.parse_args()
+    if not args.xray.is_absolute() or not args.xray.is_file() or not os.access(args.xray, os.X_OK):
+        parser.error("--xray must point to a pinned executable")
+    if not 32 <= args.polls <= 256:
+        parser.error("--polls must be between 32 and 256")
+    if os.geteuid() == 0:
+        parser.error("run as an ordinary account in a disposable VM")
+    subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], check=True, timeout=8)
+    if {path.name for path in Path("/sys/class/net").iterdir()} != {"lo"}:
+        parser.error("start the VM without a network adapter")
+    with tempfile.TemporaryDirectory(prefix="xgw-met-profile-", dir="/tmp") as work:
+        for size in TARGETS:
+            profile(args.xray, Path(work), size, args.polls)
+    print("CLEANUP=PASS", flush=True)
+
+
+if __name__ == "__main__":
+    main()
