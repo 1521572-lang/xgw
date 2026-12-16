@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Повтор приёмки предупреждения Tailscale SSH
+# Следующие шаги · P1 · Чтение плоских SOCKS-мостов Xray
 
-Flash повторяет приёмку на [`12e05819`](https://github.com/1521572-lang/xgw/commit/12e05819b4df4148d9022f31b59f0bd5e2c1e952) в Ubuntu 24.04 VM. Общая тестовая подмена отвечает на `tailscale debug prefs`, а целевые сценарии используют её вместо собственного runner. В одном прогоне воспроизведите шесть прежних отказов, проверьте TARGET, REGRESSION и CONSUMERS. [ТЗ ThinkCentre `80f56668`](https://github.com/1521572-lang/xgw/blob/80f56668b678e7688cb0a75b5e11b9d866531a73/docs/handoff/P2-TAILSCALE-SSH-ADVISORY-R2-THINKCENTRE-2026-12-16.md).
+Flash проверяет [`b3866232`](https://github.com/1521572-lang/xgw/commit/b386623269b86e706952031507613fb53eda1699) в Ubuntu 24.04 VM. Первый этап подготовки плоского `settings` охватывает чтение применённых SOCKS-мостов к sing-box, перенос портов между поколениями, удержание прежнего процесса, ключи замеров FreePool и страну сервера. Генератор продолжает писать вложенный формат для текущего Xray. [ТЗ ThinkCentre `6f8742b7`](https://github.com/1521572-lang/xgw/blob/6f8742b7910ae98984fb4013a3c026c329b46852/docs/handoff/P1-XRAY-FLAT-SINGBOX-BRIDGES-THINKCENTRE-2026-12-16.md).
+
+На `12e05819` по ТЗ `80f56668` принята диагностика Tailscale SSH. На родителе воспроизведены шесть отказов подмены CLI. Прошли TARGET 13/13, REGRESSION 155/155 и CONSUMERS 277 проверок с одним штатным пропуском. Лимит CONSUMERS увеличен с 12 до 45 минут, полный прогон занял 15:32. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт повторного прогона](https://github.com/1521572-lang/xgw/blob/b81d3778c1968195f6f5ec5baa61459111e0c757/docs/reports/2026-12-16T1620Z_p2-tailscale-ssh-advisory-r2.md).
 
 На `f5b55b61` по ТЗ `cecec65a` прошли TARGET 13/13 и завершение VM. REGRESSION дала 149 успешных проверок и шесть отказов из-за команды `tailscale debug prefs` в `FakeSystem`. Итог `FAIL`, `APPLY=SKIPPED`. [Отчёт первого прогона](https://github.com/1521572-lang/xgw/blob/ddaa0677ab29d97b6bb20367310a120a8bc69ae1/docs/reports/2026-12-16T1530Z_p2-tailscale-ssh-advisory.md).
 
