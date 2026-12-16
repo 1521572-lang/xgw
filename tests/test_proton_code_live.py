@@ -31,6 +31,7 @@ F1_TOOLTIP_SCROLL_CANDIDATE = "9ed45471681bd0eb588ace7a864bfe6101a74be1"
 NAVIGATION_ENTER_CANDIDATE = "7b6d8ca5ab09bceaed6fae47fbf0666431772f13"
 NAVIGATION_HOME_END_CANDIDATE = "8b231684724531d10be054bee231b6e574147a8b"
 NAVIGATION_ARROWS_CANDIDATE = "722fa3f7cc7d1fde95d3c6525157e86e0b495dcb"
+TOOLTIP_MOUSE_HANDOFF_CANDIDATE = "2a1c0f0d03d1d7c3959cc193214c6089155a9e7c"
 
 
 def test_handover_candidate_pins_the_accepted_archive():
@@ -129,6 +130,12 @@ def test_navigation_arrows_candidate_pins_the_accepted_archive():
     )
 
 
+def test_tooltip_mouse_handoff_candidate_pins_the_accepted_archive():
+    assert window.ACCEPTED_RELEASES[TOOLTIP_MOUSE_HANDOFF_CANDIDATE] == (
+        "d07884d4fa78696cc5e8c4504bd0de05c04cd49ef13b1fd27b1a3c45c7292f19"
+    )
+
+
 @pytest.mark.parametrize("changed", [False, True])
 @pytest.mark.parametrize(
     "candidate", [None, PREVIOUS_CANDIDATE, CURRENT_CANDIDATE, HANDOVER_CANDIDATE,
@@ -138,11 +145,12 @@ def test_navigation_arrows_candidate_pins_the_accepted_archive():
                   XRAY_RESTART_SECTIONS_CANDIDATE, XRAY_MEMBER_MATCH_CANDIDATE,
                   F1_TOOLTIP_CONTEXT_CANDIDATE, F1_TOOLTIP_SCROLL_CANDIDATE,
                   NAVIGATION_ENTER_CANDIDATE, NAVIGATION_HOME_END_CANDIDATE,
-                  NAVIGATION_ARROWS_CANDIDATE],
+                  NAVIGATION_ARROWS_CANDIDATE, TOOLTIP_MOUSE_HANDOFF_CANDIDATE],
     ids=["legacy", "previous", "current", "handover", "keyboard", "f1-wan", "traffic-auth",
          "rotation-budget", "session-expiry", "freepool-warning", "metric-keyboard", "rotation-decision",
          "xray-restart-sections", "xray-member-match", "f1-tooltip-context",
-         "f1-tooltip-scroll", "navigation-enter", "navigation-home-end", "navigation-arrows"],
+         "f1-tooltip-scroll", "navigation-enter", "navigation-home-end", "navigation-arrows",
+         "tooltip-mouse-handoff"],
 )
 def test_unpack_release_checks_digest_before_extraction(tmp_path, monkeypatch, changed, candidate):
     archive = tmp_path / "release.tar.gz"
