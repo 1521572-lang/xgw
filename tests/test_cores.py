@@ -7,6 +7,7 @@ import http.server
 import json
 import os
 import shutil
+import stat
 import threading
 import time
 from pathlib import Path
@@ -22,7 +23,7 @@ from xgw.fetch import FetchError, FetchResult
 from xgw.generator import singbox as singbox_generator
 from xgw.generator import validate as xray_validate
 from xgw.net.cmd import CommandError
-from xgw.paths import Paths, atomic_write_json
+from xgw.paths import Paths, atomic_write_bytes, atomic_write_json
 from xgw.sbcore import binary as sbbinary
 from xgw.sbcore import update as sbupdate
 from xgw.store import Store
@@ -873,11 +874,7 @@ def test_boot_recovery_does_not_wait_while_configuration_starts_a_core(gw):
     assert gw.xray.restarts == 0
 
 
-@pytest.mark.skipif(not os.environ.get("XGW_R05_HOST_NETNS"),
-                    reason="requires the isolated systemd recovery acceptance")
-@pytest.mark.parametrize("core", cores.CORES)
-@pytest.mark.parametrize("phase", ["activating", "verified"])
-def test_boot_recovery_with_restricted_systemd_unit(tmp_path, monkeypatch, core, phase):
+def _assert_boot_sandbox():
     status_text = Path("/proc/self/status").read_text(encoding="ascii")
     fields = dict(line.split(":", 1) for line in status_text.splitlines())
     assert fields["Umask"].strip() == "0077"
@@ -886,6 +883,13 @@ def test_boot_recovery_with_restricted_systemd_unit(tmp_path, monkeypatch, core,
         assert int(fields[field], 16) == 1 << 12  # CAP_NET_ADMIN
     assert Path("/proc/self/ns/net").stat().st_ino != int(os.environ["XGW_R05_HOST_NETNS"])
 
+
+@pytest.mark.skipif(not os.environ.get("XGW_R05_HOST_NETNS"),
+                    reason="requires the isolated systemd recovery acceptance")
+@pytest.mark.parametrize("core", cores.CORES)
+@pytest.mark.parametrize("phase", ["activating", "verified"])
+def test_boot_recovery_with_restricted_systemd_unit(tmp_path, monkeypatch, core, phase):
+    _assert_boot_sandbox()
     paths = _paths(tmp_path / "gateway")
     monkeypatch.setenv("XGW_ROOT", str(paths.root))
     job = cores.Job(config.Config(), paths)
@@ -961,6 +965,137 @@ def test_boot_recovery_with_restricted_systemd_unit(tmp_path, monkeypatch, core,
         assert request.read_bytes() == queued
     else:
         assert not request.exists()
+
+
+@pytest.mark.skipif(not os.environ.get("XGW_R05_TRANSITION_ROOT"),
+                    reason="requires the isolated Xray transition recovery acceptance")
+@pytest.mark.parametrize("stage", ["partial-config", "after-exchange", "conflict", "verified"])
+def test_boot_recovers_xray_transition_with_restricted_systemd_unit(monkeypatch, stage):
+    _assert_boot_sandbox()
+    paths = Paths(Path(os.environ["XGW_R05_TRANSITION_ROOT"]) / stage)
+    monkeypatch.setenv("XGW_ROOT", str(paths.root))
+    with pytest.raises(OSError) as exc:
+        (paths.etc / "outside-policy").touch()
+    assert exc.value.errno == errno.EROFS
+
+    target = paths.xray_dir
+    active = paths.xray_bin
+    stable = Path(os.environ["XGW_R05_XRAY_BIN"])
+    flat = Path(os.environ["XGW_R05_FLAT_XRAY_BIN"])
+    target.mkdir()
+    shutil.copyfile(stable, active)
+    active.chmod(0o755)
+    backup_inode = target.stat().st_ino
+    stable_version = cores.read_version("xray", active)
+    assert stable_version is not None
+    assert cores.read_version("xray", flat) == stable_version
+    assert not cores.binary.requires_flat_settings(active)
+    assert cores.binary.requires_flat_settings(flat)
+
+    configs = (paths.xray_config_file, paths.last_good_file, paths.pending_config_file)
+    modes = (0o640, 0o600, 0o640)
+    outbound = {"protocol": "socks", "settings": {
+        "servers": [{"address": "127.0.0.1", "port": 18000}],
+    }}
+    original = json.dumps({"outbounds": [outbound]}).encode()
+    for path, mode in zip(configs, modes, strict=True):
+        atomic_write_bytes(path, original, mode=mode)
+    group = paths.xray_config_dir.stat().st_gid
+    assert group != 0
+    assert [path.stat().st_gid for path in configs] == [group, 0, group]
+
+    class PowerLoss(BaseException):
+        pass
+
+    read_version = cores.read_version
+    exchange = cores._exchange_core_dirs
+    write = xrayupdate.atomic_write_bytes
+    fixture_version = (99, 0, 0)
+    candidate_inode = None
+
+    def download(_adapter, directory, version, _release, _route):
+        nonlocal candidate_inode
+        directory.mkdir()
+        downloaded = directory / active.name
+        shutil.copyfile(flat, downloaded)
+        downloaded.chmod(0o755)
+        candidate_inode = downloaded.stat().st_ino
+        return version, downloaded
+
+    def version(core, path):
+        # Both pinned ELFs print the same release. Only the job's identity check uses this alias.
+        if core == "xray" and path.is_file() and path.stat().st_ino == candidate_inode:
+            return fixture_version
+        return read_version(core, path)
+
+    def cut_during_write(path, data, **kwargs):
+        write(path, data, **kwargs)
+        raise PowerLoss
+
+    def cut_after_exchange(first, second):
+        exchange(first, second)
+        raise PowerLoss
+
+    def cut_after_verified(_first, _second):
+        raise PowerLoss
+
+    monkeypatch.setattr(cores, "read_version", version)
+    monkeypatch.setattr(cores.XrayAdapter, "release", lambda *_args: None)
+    monkeypatch.setattr(cores.XrayAdapter, "download", download)
+    monkeypatch.setattr(cores.XrayAdapter, "probe", lambda _self: None)
+    monkeypatch.setattr(cores.XrayAdapter, "restart", lambda _self: None)
+    job = cores.Job(config.Config(), paths, ways=[{}])
+    with monkeypatch.context() as patch:
+        if stage == "partial-config":
+            patch.setattr(xrayupdate, "atomic_write_bytes", cut_during_write)
+        elif stage == "verified":
+            patch.setattr(cores.Job, "_publish_previous", staticmethod(cut_after_verified))
+        else:
+            patch.setattr(cores, "_exchange_core_dirs", cut_after_exchange)
+        with pytest.raises(PowerLoss):
+            job.run("xray", "update", cores.version_text(fixture_version))
+
+    pending = cores._pending_update(paths, "xray")
+    staging = target.with_name("xray.new")
+    journal = pending.read_bytes()
+    assert stat.S_IMODE(pending.stat().st_mode) == 0o600
+    assert set(json.loads(journal)["xray_configs"]) == {"applied", "pending", "last_good"}
+    staged = [path.read_bytes() for path in configs]
+    assert [data != original for data in staged] == (
+        [True, False, False] if stage == "partial-config" else [True, True, True]
+    )
+    if stage == "conflict":
+        configs[1].write_bytes(original + b"\n")
+
+    monkeypatch.setattr(cores.XrayAdapter, "restart",
+                        lambda _self: pytest.fail("boot recovery restarted Xray"))
+    result = cli.main(["cores", "recover", "xray", "--before-start"])
+    assert result == (1 if stage == "conflict" else 0)
+    state = cores.load_state(paths)
+    assert state["job"]["reason"] == "boot"
+    assert stat.S_IMODE(cores._job_lock(paths).stat().st_mode) == 0o600
+    if stage == "conflict":
+        assert "Журнал сохранён" in state["job"]["text"]
+        assert pending.read_bytes() == journal
+        assert target.stat().st_ino == backup_inode
+        assert (staging / active.name).stat().st_ino == candidate_inode
+        assert [path.read_bytes() for path in configs] == [staged[0], original + b"\n", staged[2]]
+        return
+
+    assert not pending.exists() and not staging.exists()
+    assert state["job"]["state"] == "ok"
+    assert [stat.S_IMODE(path.stat().st_mode) for path in configs] == list(modes)
+    assert [(path.stat().st_uid, path.stat().st_gid) for path in configs] == [
+        (0, group), (0, 0), (0, group),
+    ]
+    if stage == "verified":
+        assert active.stat().st_ino == candidate_inode
+        assert cores.prev_dir(paths, "xray").stat().st_ino == backup_inode
+        assert [path.read_bytes() for path in configs] == staged
+    else:
+        assert target.stat().st_ino == backup_inode
+        assert [path.read_bytes() for path in configs] == [original] * len(configs)
+    assert xray_validate.validate_config(json.loads(configs[0].read_bytes()), active)[0] is True
 
 
 @pytest.mark.parametrize("previous_published", [False, True])
