@@ -96,9 +96,11 @@ def _xray_to_singbox(outbound: dict) -> dict:
         uuid = user.get("id") or entry.get("id")
         if not uuid:
             raise Unsupported("нет UUID")
+        alter_raw = user.get("alterId") if "alterId" in user else entry.get("alterId")
         body.update(
-            type="vmess", uuid=str(uuid), security=str(user.get("security") or "auto"),
-            alter_id=int(user.get("alterId") or 0), packet_encoding="xudp",
+            type="vmess", uuid=str(uuid),
+            security=str(user.get("security") or entry.get("security") or "auto"),
+            alter_id=int(alter_raw or 0), packet_encoding="xudp",
         )
     elif protocol == "trojan":
         password = entry.get("password") or user.get("password")
@@ -112,8 +114,10 @@ def _xray_to_singbox(outbound: dict) -> dict:
         body.update(type="shadowsocks", method=str(method), password=str(password))
     elif protocol == "socks":
         body.update(type="socks", version="5")
-        if user.get("user"):
-            body.update(username=str(user["user"]), password=str(user.get("pass") or ""))
+        sock_user = user.get("user") or entry.get("user")
+        if sock_user:
+            sock_pass = user.get("pass") if user.get("user") else entry.get("pass")
+            body.update(username=str(sock_user), password=str(sock_pass or ""))
     else:
         raise Unsupported(f"протокол {protocol}")
 

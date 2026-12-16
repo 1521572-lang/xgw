@@ -45,12 +45,16 @@ class PhoneConfigError(ValueError):
 
 
 def _bridge(outbound: Mapping) -> bool:
-    """Outbound к мосту sing-box на самом шлюзе."""
+    """Outbound к мосту sing-box на самом шлюзе (включая плоский settings)."""
     if outbound.get("protocol") != "socks":
         return False
-    servers = (outbound.get("settings") or {}).get("servers") or []
+    settings = outbound.get("settings")
+    if not isinstance(settings, Mapping):
+        return False
+    servers = settings.get("servers")
+    items = servers if isinstance(servers, list) and servers else [settings]
     return any(str(item.get("address")) in ("127.0.0.1", "::1", "localhost")
-               for item in servers if isinstance(item, dict))
+               for item in items if isinstance(item, Mapping))
 
 
 def _dialer(outbound: Mapping) -> str:

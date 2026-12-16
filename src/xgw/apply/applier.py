@@ -390,9 +390,10 @@ class Applier:
         self._write_current(text.encode("utf-8"), source=source, method=method)
         self._clear_pending()
 
-    def _write_current(self, data: bytes, *, source: ApplySource, method: str) -> None:
-        atomic_write_bytes(self.paths.xray_config_file, data)
-        fingerprint = hashlib.sha256(data).hexdigest()[:WRITE_FINGERPRINT_LENGTH]
+    def _write_current(self, data: bytes | str, *, source: ApplySource, method: str) -> None:
+        raw = data.encode("utf-8") if isinstance(data, str) else data
+        atomic_write_bytes(self.paths.xray_config_file, raw)
+        fingerprint = hashlib.sha256(raw).hexdigest()[:WRITE_FINGERPRINT_LENGTH]
         self.log.info("xray_config_write source=%s method=%s fingerprint=%s mono_ns=%d",
                       source.value, method, fingerprint, time.monotonic_ns())
 

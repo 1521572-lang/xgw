@@ -46,6 +46,37 @@ _sleep = time.sleep  # подменяется в тестах
 RESOLVER_PAUSE = 600.0
 _resolver_down: dict[str, float] = {}
 _resolver_lock = threading.Lock()
+_tls_lock = threading.Lock()
+_tls_cache: tuple[object, ssl.SSLContext] | None = None
+
+
+def _ca_bundle_stamp() -> tuple[object, str | None, str | None, tuple[int, int, int] | None]:
+    paths = ssl.get_default_verify_paths()
+    file_stamp: tuple[int, int, int] | None = None
+    if paths.cafile:
+        try:
+            info = os.stat(paths.cafile)
+        except OSError:
+            file_stamp = None
+        else:
+            file_stamp = (info.st_ino, info.st_mtime_ns, info.st_size)
+    return (ssl.create_default_context, paths.cafile, paths.capath, file_stamp)
+
+
+def default_tls_context() -> ssl.SSLContext:
+    """Общий SSLContext для HTTPS/DoH/DoT без повторного чтения системного набора CA."""
+    global _tls_cache
+    stamp = _ca_bundle_stamp()
+    cached = _tls_cache
+    if cached is not None and cached[0] == stamp:
+        return cached[1]
+    with _tls_lock:
+        cached = _tls_cache
+        if cached is not None and cached[0] == stamp:
+            return cached[1]
+        context = ssl.create_default_context()
+        _tls_cache = (stamp, context)
+        return context
 # Шифрованные резолверы: ответ DoH (https://) и DoT (tls://) подписан сертификатом резолвера,
 # и провайдер его не подменит. Обычный udp:// провайдер перехватывает на порту 53 и на имя
 # из реестра блокировок отвечает адресом заглушки — для доменов подписок такие резолверы не
@@ -648,7 +679,7 @@ def check_direct(
         host, port, timeout, mark, _Dns(bootstrap, strict=True, guard=True), cancel)
     try:
         address = str(sock.getpeername()[0])
-        context = ssl.create_default_context()
+        context = default_tls_context()
         sock = context.wrap_socket(sock, server_hostname=host, do_handshake_on_connect=False)
         wait_io(sock, sock.do_handshake, timeout, cancel)
     finally:
@@ -707,15 +738,15 @@ def open_tunnel(
             lines.append(f"Proxy-Authorization: Basic {token}")
         sock.settimeout(left())
         sock.sendall((CRLF.join(lines) + CRLF * 2).encode("ascii"))
-        head = b""
+        head = bytearray()
         while not head.endswith(HEAD_END):
             chunk = wait_io(sock, lambda: sock.recv(1), left(), cancel)
             if not chunk:
                 raise ProxyError("прокси закрыл соединение, не ответив на CONNECT")
-            head += chunk
+            head.extend(chunk)
             if len(head) > 16384:
                 raise ProxyError("слишком длинный ответ прокси на CONNECT")
-        status_line = head.split(CRLF.encode("ascii"), 1)[0].decode("latin-1")
+        status_line = bytes(head).split(CRLF.encode("ascii"), 1)[0].decode("latin-1")
         fields = status_line.split()
         if len(fields) < 2 or not fields[0].startswith("HTTP/1.") or not fields[1].isdigit():
             raise ProxyError("прокси ответил на CONNECT не по HTTP")
@@ -764,7 +795,7 @@ def _request_once(
             address = str(sock.getpeername()[0])
     try:
         if parts.scheme == "https":
-            context = ssl.create_default_context()
+            context = default_tls_context()
             sock = context.wrap_socket(sock, server_hostname=host, do_handshake_on_connect=False)
             wait_io(sock, sock.do_handshake, timeout, cancel)
         conn = http.client.HTTPConnection(host, port, timeout=timeout)
@@ -1002,7 +1033,7 @@ def dot_query(
     raw = (open_tunnel(proxy, server, port, timeout=timeout, cancel=cancel) if proxy is not None
            else marknet.connect_marked(server, port, timeout=timeout, mark=mark, connect=connect))
     try:
-        context = ssl.create_default_context()
+        context = default_tls_context()
         sock = context.wrap_socket(raw, server_hostname=server, do_handshake_on_connect=False)
     except BaseException:
         raw.close()

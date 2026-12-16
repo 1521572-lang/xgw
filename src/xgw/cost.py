@@ -19,6 +19,7 @@ daemon.Daemon._reserve_step).
 
 from __future__ import annotations
 
+import functools
 import re
 from collections.abc import Iterable, Mapping
 from typing import NamedTuple
@@ -38,11 +39,16 @@ class Klass(NamedTuple):
     cost: float  # 0 — квоту не тратит; иначе множитель расхода
 
 
+@functools.lru_cache(maxsize=32)
+def _compile_multiplier(pattern: str) -> re.Pattern[str]:
+    return re.compile(pattern)
+
+
 def multiplier(name: str, pattern: str | re.Pattern | None) -> float:
     """Множитель расхода из имени сервера; без отметки (или без шаблона) — 1."""
     if not pattern:
         return 1.0
-    compiled = re.compile(pattern) if isinstance(pattern, str) else pattern
+    compiled = _compile_multiplier(pattern) if isinstance(pattern, str) else pattern
     match = compiled.search(name or "")
     if not match:
         return 1.0
@@ -66,7 +72,8 @@ def limited_sources(quotas: Mapping[str, object]) -> set[str]:
 
 def cost_of(name: str, source: str, limited: Iterable[str], pattern) -> float:
     """Стоимость сервера: 0 — безлимитный, иначе его множитель."""
-    if source not in set(limited):
+    known = limited if isinstance(limited, (set, frozenset, Mapping)) else set(limited)
+    if source not in known:
         return 0.0
     return multiplier(name, pattern)
 
@@ -74,7 +81,7 @@ def cost_of(name: str, source: str, limited: Iterable[str], pattern) -> float:
 def costs(nodes: Iterable, quotas: Mapping[str, object], pattern) -> dict[str, float]:
     """Отпечаток → стоимость для серверов (ServerNode: fingerprint, name, source)."""
     limited = limited_sources(quotas)
-    compiled = re.compile(pattern) if isinstance(pattern, str) and pattern else pattern
+    compiled = _compile_multiplier(pattern) if isinstance(pattern, str) and pattern else pattern
     result: dict[str, float] = {}
     for node in nodes:
         if getattr(node, "keep_tag", None):

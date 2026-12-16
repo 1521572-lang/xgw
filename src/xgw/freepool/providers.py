@@ -326,11 +326,20 @@ def _ss2022_key_ok(password: str, size: int) -> bool:
 
 def xray_problem(outbound: dict) -> str:
     """Почему Xray не примет этот outbound (по проверенному списку выше); пусто — примет.
-    Значения секретов в причину не попадают."""
-    settings = outbound.get("settings") or {}
+    Значения секретов в причину не попадают. Поддерживает и классический vnext/servers,
+    и плоский формат settings новых версий Xray (#7599)."""
+    settings = outbound.get("settings")
+    settings = settings if isinstance(settings, dict) else {}
     protocol = str(outbound.get("protocol") or "")
     if protocol == "shadowsocks":
-        for server in settings.get("servers") or []:
+        servers = settings.get("servers")
+        if not isinstance(servers, list) or not servers:
+            servers = [settings] if (
+                "method" in settings or "password" in settings or settings.get("address")
+            ) else []
+        for server in servers:
+            if not isinstance(server, dict):
+                continue
             method = str(server.get("method") or "").lower()
             if method not in XRAY_SS_METHODS:
                 return f"шифр Shadowsocks {method[:32]} — Xray его не принимает"
@@ -340,12 +349,28 @@ def xray_problem(outbound: dict) -> str:
     stream = outbound.get("streamSettings") or {}
     secured = stream.get("security") in ("tls", "reality")
     if protocol == "vless":
-        for item in settings.get("vnext") or []:
-            for user in item.get("users") or []:
-                flow = str(user.get("flow") or "")
+        vnext = settings.get("vnext")
+        items = vnext if isinstance(vnext, list) and vnext else (
+            [settings] if (
+                settings.get("address") or "id" in settings or "flow" in settings
+                or "encryption" in settings or "users" in settings
+            ) else []
+        )
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            users = item.get("users")
+            accounts = users if isinstance(users, list) and users else [item]
+            for user in accounts:
+                if not isinstance(user, dict):
+                    continue
+                flow = str(user.get("flow") if "flow" in user else (item.get("flow") or ""))
                 if flow not in XRAY_FLOWS:
                     return f"flow VLESS {flow[:32]} — убран из Xray"
-                if not secured and str(user.get("encryption") or "none") == "none":
+                encryption = user.get("encryption")
+                if encryption is None:
+                    encryption = item.get("encryption")
+                if not secured and str(encryption or "none") == "none":
                     return "VLESS без TLS и шифрования — Xray не пускает к публичному адресу"
     if protocol == "trojan" and not secured:
         return "trojan без TLS — Xray не пускает к публичному адресу"

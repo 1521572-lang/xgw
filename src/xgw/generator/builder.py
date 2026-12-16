@@ -117,6 +117,7 @@ def _is_ipv6(address: str) -> bool:
 def skip_reason(
     node: ServerNode, cfg: Config, include_re=None, exclude_re=None,
     dead: Collection[str] = (), served: Collection[str] | None = None,
+    *, excluded: Collection[str] | None = None,
 ) -> str:
     """Почему сервер не попадёт в конфиг Xray; пусто — попадёт.
 
@@ -127,7 +128,10 @@ def skip_reason(
     сервер закреплён за Xray, нет sing-box, а при served — сервера нет среди тех, что
     sing-box сейчас ведёт).
     """
-    if node.fingerprint in cfg.managed.disabled or node.fingerprint in cfg.managed.removed:
+    if excluded is not None:
+        if node.fingerprint in excluded:
+            return "excluded"
+    elif node.fingerprint in cfg.managed.disabled or node.fingerprint in cfg.managed.removed:
         return "excluded"
     if node.capability == "singbox" and (
         cfg.core.mode == "xray" or cfg.managed.core.get(node.fingerprint) == "xray"
@@ -199,6 +203,7 @@ def select_nodes(
     )
     include_re = re.compile(cfg.filters.include_regex) if cfg.filters.include_regex else None
     exclude_re = re.compile(cfg.filters.exclude_regex) if cfg.filters.exclude_regex else None
+    excluded = frozenset(cfg.managed.disabled) | frozenset(cfg.managed.removed)
 
     chains: list[ServerNode] = []
     chain_tags: set[str] = set()
@@ -210,7 +215,9 @@ def select_nodes(
                 chains.append(node)
             continue
         stats["total"] += 1
-        reason = skip_reason(node, cfg, include_re, exclude_re, dead, served)
+        reason = skip_reason(
+            node, cfg, include_re, exclude_re, dead, served, excluded=excluded,
+        )
         if reason == "junk":
             warnings.append(
                 f"узел «{node.name}» отброшен: служебный адрес {node.address}:{node.port}"
@@ -1302,7 +1309,9 @@ def build(
     if query_strategy == "auto":
         query_strategy = "UseIP" if ipv6 else "UseIPv4"
     # В dns.hosts Xray строка #3 обозначает NXDOMAIN для точного имени.
-    discovery_hosts = dict.fromkeys(DOH_DISCOVERY_NAMES, "#3") if cfg.dns.suppress_doh_discovery else {}
+    discovery_hosts = (
+        dict.fromkeys(DOH_DISCOVERY_NAMES, "#3") if cfg.dns.suppress_doh_discovery else {}
+    )
     config = {
         "log": {"loglevel": "warning"},
         "api": {
@@ -1317,7 +1326,10 @@ def build(
             "system": {"statsOutboundUplink": True, "statsOutboundDownlink": True},
         },
         "dns": {
-            "hosts": {**{host: list(ips) for host, ips in sorted(hosts.items())}, **discovery_hosts},
+            "hosts": {
+                **{host: list(ips) for host, ips in sorted(hosts.items())},
+                **discovery_hosts,
+            },
             "servers": dns_servers,
             # auto допускает оба семейства при включённом IPv6-проксировании.
             # Явная стратегия определяет типы DNS-ответов независимо от перехвата.

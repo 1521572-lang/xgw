@@ -40,12 +40,14 @@ SCHEMA = (
         port INTEGER,
         updated INTEGER
     )""",
+    "CREATE INDEX IF NOT EXISTS nodes_tag ON nodes(tag)",
     """CREATE TABLE IF NOT EXISTS events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ts REAL,
         kind TEXT,
         detail TEXT
     )""",
+    "CREATE INDEX IF NOT EXISTS events_kind_id ON events(kind, id)",
     """CREATE TABLE IF NOT EXISTS scans (
         probe_tag TEXT PRIMARY KEY,
         verdict TEXT,
@@ -111,8 +113,9 @@ def _valid_pending_scan(item: _ScanBody) -> bool:
             and isinstance(item.origin, str) and type(item.size) is int
             and -(2**63) <= item.size < 2**63
             and isinstance(item.source, (str, type(None)))
-            and (item.quota_bytes is None or type(item.quota_bytes) is int
-                 and -(2**63) <= item.quota_bytes < 2**63)
+            and (item.quota_bytes is None or (
+                type(item.quota_bytes) is int and -(2**63) <= item.quota_bytes < 2**63
+            ))
             and isinstance(item.purpose, (str, type(None))))
 
 
@@ -120,6 +123,7 @@ class Store:
     def __init__(self, path: Path, *, read_only: bool = False) -> None:
         self.path = path
         self._read_only = read_only
+        self._indexes_ensured = False
         self._scan_pending = path.with_name(f"{path.name}.scan-pending")
         if read_only:
             self.conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
@@ -156,6 +160,22 @@ class Store:
             if "purpose" not in columns:
                 self.conn.execute("ALTER TABLE scan_bodies ADD COLUMN purpose TEXT")
             self.conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            self._indexes_ensured = True
+
+    def _ensure_hot_indexes(self) -> None:
+        if self._indexes_ensured or self._read_only or self.conn.in_transaction:
+            return
+        row = self.conn.execute(
+            "SELECT COUNT(*) FROM sqlite_master "
+            "WHERE type = 'index' AND name IN ('nodes_tag', 'events_kind_id')"
+        ).fetchone()
+        if row and row[0] == 2:
+            self._indexes_ensured = True
+            return
+        with self.conn:
+            self.conn.execute("CREATE INDEX IF NOT EXISTS nodes_tag ON nodes(tag)")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS events_kind_id ON events(kind, id)")
+        self._indexes_ensured = True
 
     def close(self) -> None:
         self.conn.close()
@@ -183,6 +203,7 @@ class Store:
 
     def set_meta_with_event(self, key: str, value: str, kind: str, detail: str) -> None:
         """Зафиксировать значение и соответствующее событие одной транзакцией."""
+        self._ensure_hot_indexes()
         with self.conn:
             self._write_meta(key, value)
             self._insert_event(kind, detail)
@@ -199,19 +220,21 @@ class Store:
         return row["value"] if row else None
 
     def upsert_nodes(self, entries: list[dict]) -> None:
-        self.conn.executemany(
-            "INSERT INTO nodes (fingerprint, tag, role, name, source, address, port, updated) "
-            "VALUES (:fingerprint, :tag, :role, :name, :source, :address, :port, :updated) "
-            "ON CONFLICT(fingerprint) DO UPDATE SET tag=excluded.tag, role=excluded.role, "
-            "name=excluded.name, source=excluded.source, address=excluded.address, "
-            "port=excluded.port, updated=excluded.updated",
-            entries,
-        )
-        self.conn.commit()
+        self._ensure_hot_indexes()
+        with self.conn:
+            self.conn.executemany(
+                "INSERT INTO nodes (fingerprint, tag, role, name, source, address, port, updated) "
+                "VALUES (:fingerprint, :tag, :role, :name, :source, :address, :port, :updated) "
+                "ON CONFLICT(fingerprint) DO UPDATE SET tag=excluded.tag, role=excluded.role, "
+                "name=excluded.name, source=excluded.source, address=excluded.address, "
+                "port=excluded.port, updated=excluded.updated",
+                entries,
+            )
 
     def replace_nodes(self, entries: list[dict]) -> None:
         """Таблица узлов отражает последний сгенерированный конфиг целиком:
         серверы, пропавшие из подписки, в ней не остаются."""
+        self._ensure_hot_indexes()
         with self.conn:
             self.conn.execute("DELETE FROM nodes")
             self.conn.executemany(
@@ -225,8 +248,9 @@ class Store:
         return [dict(row) for row in rows]
 
     def add_event(self, kind: str, detail: str) -> None:
-        self._insert_event(kind, detail)
-        self.conn.commit()
+        self._ensure_hot_indexes()
+        with self.conn:
+            self._insert_event(kind, detail)
 
     def _insert_event(self, kind: str, detail: str) -> None:
         self.conn.execute(
@@ -345,12 +369,15 @@ class Store:
             self._replay_scan_bodies(now)
         purpose_expr = "COALESCE(purpose, 'scan')"
         if self._read_only and self._schema_version() == 0:
-            columns = {row[1].lower() for row in self.conn.execute("PRAGMA table_info(scan_bodies)")}
+            columns = {
+                row[1].lower() for row in self.conn.execute("PRAGMA table_info(scan_bodies)")
+            }
             if "purpose" not in columns:
                 purpose_expr = "'scan'"
         rows = self.conn.execute(
             f"SELECT source, {purpose_expr}, SUM(bytes), SUM(quota_bytes), COUNT(*) "
-            "FROM scan_bodies WHERE ts > ? AND ts <= ? GROUP BY 1, 2", (now - SCAN_BODY_WINDOW, now),
+            "FROM scan_bodies WHERE ts > ? AND ts <= ? GROUP BY 1, 2",
+            (now - SCAN_BODY_WINDOW, now),
         ).fetchall()
         quotas, purposes = {}, {}
         total, attempts = 0, 0

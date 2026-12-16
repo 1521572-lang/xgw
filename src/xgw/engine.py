@@ -7,10 +7,12 @@
 
 from __future__ import annotations
 
+import functools
 import ipaddress
 import json
 import logging
 import os
+import re
 import socket
 import threading
 import time
@@ -155,10 +157,16 @@ def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory) -> No
     served = {node.fingerprint for node in inventory.nodes if node.singbox is not None}
     if not singbox_available(cfg, paths):
         served = set()
+    dead = quarantined()
+    include_re = re.compile(cfg.filters.include_regex) if cfg.filters.include_regex else None
+    exclude_re = re.compile(cfg.filters.exclude_regex) if cfg.filters.exclude_regex else None
+    excluded = frozenset(cfg.managed.disabled) | frozenset(cfg.managed.removed)
     for node in inventory.nodes:
         if node.keep_tag:
             continue  # звенья цепочек — не самостоятельные серверы
-        reason = builder.skip_reason(node, cfg, dead=quarantined(), served=served)
+        reason = builder.skip_reason(
+            node, cfg, include_re, exclude_re, dead=dead, served=served, excluded=excluded,
+        )
         row = {
             "fingerprint": node.fingerprint,
             "name": node.name,
@@ -177,10 +185,29 @@ def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory) -> No
     )
 
 
+@functools.lru_cache(maxsize=4)
+def _read_inventory_cached(path: Path, _stamp: tuple[int, int, int]) -> tuple[dict, ...] | None:
+    servers = (read_json(path) or {}).get("servers")
+    if not isinstance(servers, list):
+        return None
+    return tuple(dict(item) for item in servers if isinstance(item, dict))
+
+
+def _inventory_rows(paths: Paths) -> tuple[dict, ...] | None:
+    path = inventory_file(paths)
+    try:
+        info = path.stat()
+    except OSError:
+        servers = (read_json(path) or {}).get("servers")
+        if not isinstance(servers, list):
+            return None
+        return tuple(dict(item) for item in servers if isinstance(item, dict))
+    return _read_inventory_cached(path, (info.st_ino, info.st_mtime_ns, info.st_size))
+
+
 def load_inventory(paths: Paths) -> list[dict]:
-    loaded = read_json(inventory_file(paths)) or {}
-    servers = loaded.get("servers")
-    return [item for item in servers if isinstance(item, dict)] if isinstance(servers, list) else []
+    rows = _inventory_rows(paths)
+    return [dict(item) for item in rows] if rows is not None else []
 
 
 def _inventory_core(cfg: config.Config, node: dict) -> str | None:
@@ -251,12 +278,12 @@ def _singbox_members(
 
 
 def _singbox_inventory(paths: Paths) -> list[dict] | None:
-    servers = (read_json(inventory_file(paths)) or {}).get("servers")
-    if not isinstance(servers, list):
+    rows = _inventory_rows(paths)
+    if rows is None:
         return None
     return [
-        row for row in servers
-        if isinstance(row, dict) and isinstance(row.get("fingerprint"), str)
+        dict(row) for row in rows
+        if isinstance(row.get("fingerprint"), str)
     ]
 
 

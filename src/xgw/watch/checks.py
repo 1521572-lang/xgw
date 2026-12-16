@@ -198,7 +198,7 @@ def http_get_via_proxy(
             if on_connect is not None:
                 on_connect(sock.getsockname())
             phase = "tls"
-            context = tls_context or ssl.create_default_context()
+            context = tls_context or fetch.default_tls_context()
             try:
                 sock = context.wrap_socket(
                     sock, server_hostname=host, do_handshake_on_connect=False

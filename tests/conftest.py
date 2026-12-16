@@ -210,13 +210,13 @@ def _no_dns(monkeypatch):
 def snapshot_beyond_json_nesting() -> bytes:
     """Return a fresh-looking status document the current JSON decoder rejects."""
     header = json.dumps({"updated": time.time(), "daemon": True, "xray": {"ok": True}})
-    for depth in (16_384, 32_768):
+    for depth in (16_384, 32_768, 65_536, 131_072):
         payload = header[:-1] + ',"extra":' + "[" * depth + "0" + "]" * depth + "}"
         try:
             json.loads(payload)
         except RecursionError:
             return payload.encode("utf-8")
-    pytest.fail("JSON decoder accepted both nesting depths in the status fixture")
+    pytest.fail("JSON decoder accepted all tested nesting depths in the status fixture")
 
 
 REGEN = os.environ.get("XGW_REGEN_GOLDEN") == "1"
