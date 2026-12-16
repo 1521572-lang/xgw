@@ -1,6 +1,6 @@
 # Реестр критериев и результатов XGW
 
-## Состояние на 16 декабря 2026 года
+## Состояние на 17 декабря 2026 года
 
 **P2 · Tailscale SSH.** На `12e05819` по ТЗ `80f56668` принята диагностика Tailscale SSH. На родителе воспроизведены шесть отказов подмены CLI. Прошли TARGET 13/13, REGRESSION 155/155 и CONSUMERS 277 проверок с одним штатным пропуском. Лимит CONSUMERS увеличен с 12 до 45 минут, полный прогон занял 15:32. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт повторного прогона](https://github.com/1521572-lang/xgw/blob/b81d3778c1968195f6f5ec5baa61459111e0c757/docs/reports/2026-12-16T1620Z_p2-tailscale-ssh-advisory-r2.md).
 
@@ -12,7 +12,9 @@
 
 **P1 · Совместимость конфигураций при смене Xray.** На `17636650` по ТЗ `8de1480c` принята предварительная проверка перехода и возврата Xray. Прошли TARGET 6/6, REGRESSION 274 проверки с шестью штатными пропусками и NATIVE 2/2. Оба ядра приняли общую форму трёх конфигов в обоих направлениях. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/66c3f5daac3b0c582a7666fa1f9d7d1245758901/docs/reports/2026-12-16T1835Z_p1-xray-transition-preflight.md).
 
-Flash проверяет [`c370d62b`](https://github.com/1521572-lang/xgw/commit/c370d62ba985489ff2201ca9d7d4128088d9bdb0). В отдельной Ubuntu 24.04 VM сверьте счётчики Xray и стоимость чтения через `/debug/vars` и `StatsService.QueryStats` для одного выхода и группы. Измеряются время, CPU и аллокации с учётом запуска CLI. Штатный опрос состояния участников использует `/debug/vars`. [ТЗ ThinkCentre `25820b7e`](https://github.com/1521572-lang/xgw/blob/25820b7ef9436fd90d31ace8d5c4d3d7d625b997/docs/handoff/P2-XRAY-METRICS-PROFILE-THINKCENTRE-2026-12-16.md).
+Flash проверяет [`f0b06d04`](https://github.com/1521572-lang/xgw/commit/f0b06d044adbd13704729e725160345e7ec869bc). В Ubuntu 24.04 VM сравниваются штатный HTTP и постоянный gRPC-канал к Xray 26.11.9. Проверяются точность счётчиков, задержка, CPU и аллокации без запуска дочернего CLI при постоянном канале. [ТЗ ThinkCentre `b57cbbe4`](https://github.com/1521572-lang/xgw/blob/b57cbbe4c3e89eece630255f08f3e0287a5d2270/docs/handoff/P2-XRAY-METRICS-GRPC-PROFILE-THINKCENTRE-2026-12-17.md).
+
+На `c370d62b` по ТЗ `25820b7e` принят профиль чтения счётчиков Xray. Счётчики совпали на 16 и 128 тегах, получены 32 пачки по 128 запросов, REGRESSION 338/338. На стенде HTTP отвечал в 9,5–22,8 раза быстрее запуска CLI на каждый запрос. На 128 тегах серверные аллокации у QueryStats были ниже. Рабочий опрос остаётся на HTTP. SHUTDOWN=PASS, APPLY=SKIPPED. [Отчёт ThinkCentre `9e62bf9a`](https://github.com/1521572-lang/xgw/blob/9e62bf9a201a8e484486295a76bf6303fd24d84b/docs/reports/2026-12-16T2105Z_p2-xray-metrics-profile.md).
 
 На `c1a5d8a9` по ТЗ `ab03a0c1` приняты регулярные аттестации sing-box 1.14.9 и сравнение ресурсов при смене поколений. ATTESTATIONS 8/8, TARGET 12/12, REGRESSION 160/160. Оба стенда прошли переключение и возврат. FD оставался 14, разница медиан RSS с контролем в пределах 0,5 МиБ. SHUTDOWN=PASS, APPLY=SKIPPED. В обоих ELF sing-box указан Go 1.26.11. Смена базы с 1.14.7 ожидает разбора бюллетеня Go и решения владельца. [Отчёт ThinkCentre `9cde32f3`](https://github.com/1521572-lang/xgw/blob/9cde32f3980b75b3f9ec69232f3d65d6cfa72760/docs/reports/2026-12-16T2035Z_p1-singbox-reviewed-handoff.md).
 
