@@ -727,6 +727,38 @@ def test_tools_keep_tab_navigation_and_restore_the_opener(dashboard, width):
     assert window.focusWidget() is opener
 
 
+@pytest.mark.parametrize(("width", "key", "unavailable", "destination"), [
+    (1002, Qt.Key.Key_Home, None, "zapret2"),
+    (720, Qt.Key.Key_End, None, "extra"),
+    (720, Qt.Key.Key_Home, "disabled", "devices"),
+    (1002, Qt.Key.Key_End, "hidden", "servers"),
+], ids=["home", "end", "home-disabled", "end-hidden"])
+def test_tools_home_and_end_move_focus_without_opening_a_section(
+        dashboard, width, key, unavailable, destination):
+    window, _data = dashboard
+    window.resize(width, 650)
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    window.open_section("diagnostics")
+    tools = window.tools
+    selected = tools.nav_buttons["diagnostics"]
+    target = tools.nav_buttons[destination]
+    if unavailable == "disabled":
+        tools.nav_buttons["zapret2"].setEnabled(False)
+    elif unavailable == "hidden":
+        tools.nav_buttons["extra"].hide()
+    assert window.focusWidget() is selected
+
+    QTest.keyClick(selected, key, Qt.KeyboardModifier.ControlModifier)
+    assert window.focusWidget() is selected
+    QTest.keyClick(selected, key)
+    assert window.focusWidget() is target
+    assert tools.key == "diagnostics" and selected.isChecked() and not target.isChecked()
+
+    QTest.keyClick(target, Qt.Key.Key_Return)
+    assert tools.key == destination and target.isChecked()
+
+
 def test_tools_return_focus_to_settings_after_opening_from_drawer(dashboard):
     window, _data = dashboard
     window.activateWindow()
