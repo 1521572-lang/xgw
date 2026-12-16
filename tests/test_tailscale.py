@@ -485,7 +485,9 @@ def test_diag_service_state(box):
     assert service.level == WARN and "нужен вход" in service.text
     assert "https://login.tailscale.com/a/abc123" in service.advice
     box.tailscaled()
-    assert box.checks()["Tailscale"][0].level == OK
+    checks = box.checks()
+    assert checks["Tailscale"][0].level == OK
+    assert "Tailscale: SSH" not in checks
 
 
 def test_tailscale_status_diag_separates_control_plane_from_backend(box):
@@ -517,21 +519,15 @@ def test_tailscale_status_diag_separates_control_plane_from_backend(box):
 ])
 def test_diag_tailscale_ssh_session_memory_warning(box, backend, version, prefs, expected):
     box.tailscaled(backend, Version=version, ClientVersion={"LatestVersion": "1.106.6"})
-    calls = []
+    if isinstance(prefs, cmd.CommandError):
+        box.system.refuse["tailscale debug prefs"] = str(prefs)
+    elif prefs is not None:
+        box.system.tailscale_prefs = prefs
 
-    def runner(argv, **kwargs):
-        if argv == ["tailscale", "debug", "prefs"]:
-            calls.append(argv)
-            if isinstance(prefs, cmd.CommandError):
-                raise prefs
-            assert prefs is not None
-            return prefs
-        return box.system(argv, **kwargs)
-
-    checks = box.checks(runner=runner)
+    checks = box.checks()
     warnings = checks.get("Tailscale: SSH", [])
     assert len(warnings) == int(expected is not None)
-    assert len(calls) == int(prefs is not None)
+    assert len(box.system.commands("tailscale", "debug", "prefs")) == int(prefs is not None)
     if expected is not None:
         warning, = warnings
         assert warning.level == WARN

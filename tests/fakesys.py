@@ -57,6 +57,7 @@ class FakeSystem:
         self.nft_flowtables: list[dict] = []  # и flowtable
         self.time_synced = True
         self.tailscale_status = ""  # вывод `tailscale status --json`
+        self.tailscale_prefs = '{"RunSSH": false}'  # вывод `tailscale debug prefs`
         self.tailscale_netcheck = ""  # вывод `tailscale netcheck`
         self.resolved: dict[str, str] = {}  # интерфейс → `resolvectl status ИНТЕРФЕЙС`
         self.resolved_dns: dict[str, str] = {}  # интерфейс → `resolvectl dns ИНТЕРФЕЙС`
@@ -157,6 +158,8 @@ class FakeSystem:
     def _tailscale(self, args, command, check) -> str:
         if args == ["status", "--json"]:
             return self.tailscale_status
+        if args == ["debug", "prefs"]:
+            return self.tailscale_prefs
         if args == ["netcheck"]:
             return self.tailscale_netcheck
         raise AssertionError(f"неожиданная команда: {command}")
