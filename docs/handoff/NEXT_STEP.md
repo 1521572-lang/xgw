@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Подсказка F1 при прокрутке настроек
+# Следующие шаги · P1 · Архив GUI с подсказкой F1 при прокрутке настроек
 
-**P2 · Подсказка F1 при прокрутке настроек.** В `2e4124fd` изменение положения содержимого закрывает справку. F1 доступна для видимой кнопки, после прокрутки фокус сохраняется. Flash проверяет два сценария в offscreen, полные группы Qt и пять сценариев в X11. [Кандидат `2e4124fd`](https://github.com/1521572-lang/xgw/commit/2e4124fdf4182beb1ec0498c17c8308880228339) · [ТЗ Flash `15de1cf7`](https://github.com/1521572-lang/xgw/blob/15de1cf763cbeb046316acd0b75536029ef7694b/docs/handoff/P2-GUI-F1-TOOLTIP-SCROLL-THINKCENTRE-2026-12-16.md).
+**P1 · Архив GUI с подсказкой F1 при прокрутке настроек.** Кандидат `9ed45471` переносит принятое исправление на базу `0545dfb1`. Flash собирает два архива и выполняет 171 проверку из временного префикса, включая два сценария прокрутки в X11. [Кандидат `9ed45471`](https://github.com/1521572-lang/xgw/commit/9ed45471681bd0eb588ace7a864bfe6101a74be1) · [ТЗ Flash `1eb9d1b4`](https://github.com/1521572-lang/xgw/blob/1eb9d1b4498fab98b2bb831b2e1fa6e104d6e33f/docs/handoff/P1-GUI-PACKAGED-F1-TOOLTIP-SCROLL-THINKCENTRE-2026-12-16.md).
+
+На `2e4124fd` по ТЗ `15de1cf7` прошли TARGET 2/2, DASHBOARD 46/46, WINDOW 9/9, SIDEBAR 18/18 и X11 5/5. Родитель воспроизвёл два ожидаемых отказа по видимости подсказки. Подтверждены закрытие при прокрутке, сохранение фокуса и повторное открытие после возврата кнопки в видимую область. VM завершилась штатно. `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/641aa8e826737e46f40d7cd5717ad13f86322ee4/docs/reports/2026-12-16T0121Z_p2-gui-f1-tooltip-scroll.md).
 
 На `99ed5a37` по ТЗ `8d5562f1` прошли 107 проверок и четыре сценария допуска `0545dfb1`. Сверены 631 файл рабочей базы, юнит, копия для отката, SQLite и HTTPS. В снимке возрастом 21,6 с шлюз `DEGRADED`, отвечают 2 из 5 участников. `APPLY=SKIPPED`. VM завершилась штатно. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/c6d5b413a201decf664de461fda1f8d6e50ae72b/docs/reports/2026-12-16T0056Z_p1-gui-live-window-0545dfb1-preflight.md).
 
