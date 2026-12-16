@@ -334,11 +334,21 @@ QStatusBar#ToolsStatusBar {{
         if "subscriptions" in self.pages:
             self.pages["subscriptions"].action_done(key, ok)
 
-    def keyPressEvent(self, event):
+    def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape:
             self.close_section()
             event.accept()
             return
+        if (event.key() in (Qt.Key.Key_Home, Qt.Key.Key_End)
+                and event.modifiers() == Qt.KeyboardModifier.NoModifier
+                and QtWidgets.QApplication.focusWidget() in self.nav_buttons.values()):
+            buttons = self.nav_buttons.values()
+            order = buttons if event.key() == Qt.Key.Key_Home else reversed(buttons)
+            for button in order:
+                if button.isEnabled() and not button.visibleRegion().isEmpty():
+                    button.setFocus(Qt.FocusReason.ShortcutFocusReason)
+                    event.accept()
+                    return
         super().keyPressEvent(event)
 
     def closeEvent(self, event):
