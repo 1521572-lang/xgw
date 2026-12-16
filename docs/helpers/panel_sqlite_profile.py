@@ -13,15 +13,17 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, nullcontext
+from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
 from docs.helpers.state_db_live_audit import inspect_snapshot
 from xgw import pin, zapret2
 from xgw.paths import Paths
-from xgw.store import Store
+from xgw.store import Store, _sqlite_busy
 from xgw.watch.panel import PANEL_CONNECTIONS, Panel
 
 QUERIES = (
@@ -29,13 +31,14 @@ QUERIES = (
     ("SELECT (SELECT value FROM meta WHERE key = ?) AS value", (zapret2.BUDGET,)),
 )
 WRITE_KEY = "_xgw_panel_profile"
-PAYLOAD = b"ok"
+STATUS = {"ok": 200, "busy": 503, "sqlite_error": 500, "mismatch": 500}
 
 
-def open_reader(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2)
-    conn.row_factory = sqlite3.Row
-    return conn
+@dataclass(frozen=True)
+class Sample:
+    outcome: str
+    http_ns: int
+    sqlite_ns: int | None
 
 
 def select(read) -> tuple:
@@ -47,13 +50,13 @@ class ProfilePanel(Panel):
         super().__init__(paths, paths.config_file, None, port=0,
                          status_reader=dict, desync_jobs=object())
         self.reuse = reuse
-        with closing(open_reader(paths.db_file)) as conn:
+        with closing(self._open_db()) as conn:
             self.expected = select(lambda sql, args: conn.execute(sql, args).fetchall())
 
     def read_pair(self) -> tuple:
         if not self.reuse:
-            return select(self._db)
-        with closing(open_reader(self.paths.db_file)) as conn:
+            return select(self._db_once)
+        with closing(self._open_db()) as conn:
             return select(lambda sql, args: conn.execute(sql, args).fetchall())
 
     def handle(self, handler, method: str) -> None:
@@ -66,60 +69,88 @@ class ProfilePanel(Panel):
         started = time.perf_counter_ns()
         try:
             rows = self.read_pair()
-        except sqlite3.Error:
-            handler.send_error(503)
-            return
+        except sqlite3.Error as exc:
+            outcome = "busy" if _sqlite_busy(exc) else "sqlite_error"
+        else:
+            outcome = "ok" if rows == self.expected else "mismatch"
         elapsed = time.perf_counter_ns() - started
-        if rows != self.expected:
-            handler.send_error(503)
-            return
-        handler.send_response(200)
-        handler.send_header("Content-Length", str(len(PAYLOAD)))
+        payload = outcome.encode("ascii")
+        handler.send_response(STATUS[outcome])
+        handler.send_header("Content-Length", str(len(payload)))
         handler.send_header("X-Fixture-Read-Ns", str(elapsed))
         handler.end_headers()
-        handler.wfile.write(PAYLOAD)
+        handler.wfile.write(payload)
 
 
-def request(port: int) -> tuple[int, int]:
-    with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=6)) as client:
-        started = time.perf_counter_ns()
-        client.request("GET", "/sqlite-profile")
-        with client.getresponse() as response:
-            if response.status != 200 or response.read() != PAYLOAD:
-                raise RuntimeError(f"profile request failed: HTTP {response.status}")
-            if response.version != 10 or not response.will_close:
-                raise RuntimeError("panel HTTP handling no longer closes after each response")
-            end_to_end = time.perf_counter_ns() - started
-            return end_to_end, int(response.headers["X-Fixture-Read-Ns"])
+def request(port: int) -> Sample:
+    started = time.perf_counter_ns()
+    try:
+        with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=6)) as client:
+            client.request("GET", "/sqlite-profile")
+            with client.getresponse() as response:
+                outcome = response.read(32).decode("ascii")
+                if (STATUS.get(outcome) == response.status and response.version == 10
+                        and response.will_close):
+                    sqlite_ns = int(response.headers["X-Fixture-Read-Ns"])
+                    return Sample(outcome, time.perf_counter_ns() - started, sqlite_ns)
+    except (OSError, http.client.HTTPException, TypeError, ValueError):
+        pass
+    return Sample("http_error", time.perf_counter_ns() - started, None)
 
 
-def writes(path: Path, stop: threading.Event, ready: threading.Event) -> list[int]:
+def writes(path: Path, stop: threading.Event, ready: threading.Event) -> tuple[list[int], int]:
     timings = []
+    busy = 0
     with closing(Store(path)) as store:
         while not stop.is_set():
             started = time.perf_counter_ns()
-            store.set_meta(WRITE_KEY, str(len(timings)))
-            timings.append(time.perf_counter_ns() - started)
+            try:
+                store.set_meta(WRITE_KEY, str(len(timings)))
+            except sqlite3.Error as exc:
+                if not _sqlite_busy(exc):
+                    raise
+                busy += 1
+            else:
+                timings.append(time.perf_counter_ns() - started)
             ready.set()
             stop.wait(0.01)
-    return timings
+    return timings, busy
 
 
-def latency(samples: list[int]) -> dict[str, float]:
+def latency(samples: list[int]) -> dict[str, float] | None:
+    if not samples:
+        return None
     p95 = sorted(samples)[math.ceil(len(samples) * 0.95) - 1]
     return {"median_us": round(median(samples) / 1000, 3), "p95_us": round(p95 / 1000, 3)}
+
+
+def lock_probe(paths: Paths, *, reuse: bool) -> bool:
+    panel = ProfilePanel(paths, reuse=reuse)
+    try:
+        panel.start()
+        with closing(sqlite3.connect(paths.db_file, timeout=2)) as writer:
+            writer.execute("BEGIN EXCLUSIVE")
+            locked = request(panel.port)
+            writer.rollback()
+        recovered = request(panel.port)
+        passed = locked.outcome == "busy" and recovered.outcome == "ok"
+        print(f"LOCK_PROBE={'PASS' if passed else 'FAIL'} "
+              f"reader={'per_request' if reuse else 'per_query'} "
+              f"locked={locked.outcome} recovered={recovered.outcome}", flush=True)
+        return passed
+    finally:
+        panel.stop()
 
 
 def measure(paths: Paths, *, reuse: bool, requests: int, workers: int, write: bool) -> dict:
     panel = ProfilePanel(paths, reuse=reuse)
     before_fds = len(os.listdir("/proc/self/fd"))
     stop, ready = threading.Event(), threading.Event()
-    writer_timings = []
+    writer_timings, writer_busy = [], 0
     panel.start()
     try:
         # Validate the routes and warm filesystem caches before starting the timed workload.
-        for _ in range(4):
-            request(panel.port)
+        warmup = Counter(request(panel.port).outcome for _ in range(4))
         writer_pool = ThreadPoolExecutor(max_workers=1) if write else nullcontext()
         with writer_pool as pool:
             writer = pool.submit(writes, paths.db_file, stop, ready) if write else None
@@ -127,7 +158,7 @@ def measure(paths: Paths, *, reuse: bool, requests: int, workers: int, write: bo
                 if writer is not None and not ready.wait(timeout=12):
                     if writer.done():
                         writer.result()
-                    raise RuntimeError("SQLite fixture writer did not commit")
+                    raise RuntimeError("SQLite fixture writer did not start writing")
                 started = time.perf_counter_ns()
                 with ThreadPoolExecutor(max_workers=workers) as clients:
                     submitted = [clients.submit(request, panel.port) for _ in range(requests)]
@@ -136,28 +167,36 @@ def measure(paths: Paths, *, reuse: bool, requests: int, workers: int, write: bo
             finally:
                 stop.set()
                 if writer is not None:
-                    writer_timings = writer.result(timeout=12)
+                    writer_timings, writer_busy = writer.result(timeout=12)
     finally:
         panel.stop()
     after_fds = len(os.listdir("/proc/self/fd"))
-    http_times, sqlite_times = zip(*samples, strict=True)
+    counts = Counter(sample.outcome for sample in samples)
+    successful = [sample for sample in samples if sample.outcome == "ok"]
     return {"requests": requests, "workers": workers,
             "reader": "per_request" if reuse else "per_query", "writer": write,
             "read_connections_per_request": 1 if reuse else len(QUERIES),
-            "http_version": "1.0", "http": latency(list(http_times)),
-            "sqlite_pair": latency(list(sqlite_times)),
+            "outcomes": {name: counts[name] for name in (*STATUS, "http_error")},
+            "warmup_failures": 4 - warmup["ok"],
+            "http_version": "1.0", "http_all": latency([sample.http_ns for sample in samples]),
+            "http_ok": latency([sample.http_ns for sample in successful]),
+            "sqlite_pair_ok": latency([sample.sqlite_ns for sample in successful
+                                        if sample.sqlite_ns is not None]),
+            "sqlite_pair_busy": latency([sample.sqlite_ns for sample in samples
+                                          if sample.outcome == "busy" and sample.sqlite_ns is not None]),
             "batch_ms": round(elapsed / 1e6, 3), "writer_commits": len(writer_timings),
-            "writer_latency": latency(writer_timings) if writer_timings else None,
+            "writer_busy": writer_busy, "writer_latency": latency(writer_timings),
             "fd_delta_after_stop": after_fds - before_fds}
 
 
-def profile(source: Path, root: Path, requests: int, workers: int) -> None:
+def profile(source: Path, root: Path, requests: int, workers: int) -> bool:
     schema, _tables = inspect_snapshot(source)
-    with closing(open_reader(source)) as conn:
+    with closing(sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=2)) as conn:
         mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
         pages = conn.execute("PRAGMA page_count").fetchone()[0]
     print(f"SNAPSHOT_SCHEMA=PASS version={schema} journal_mode={mode} pages={pages}", flush=True)
 
+    passed = True
     for journal in ("delete", "wal"):
         paths = Paths(root / journal)
         paths.ensure()
@@ -166,22 +205,25 @@ def profile(source: Path, root: Path, requests: int, workers: int) -> None:
             observed = conn.execute(f"PRAGMA journal_mode={journal}").fetchone()[0]
             if observed != journal:
                 raise RuntimeError(f"fixture journal mode is {observed}, expected {journal}")
-        # A missing SELECT result is also the panel's failure sentinel. Seed an absent
-        # key only in the scratch database so a read error cannot look like success.
-        with closing(Store(paths.db_file)) as store:
-            for key in (pin.META, zapret2.BUDGET):
-                if store.get_meta(key) is None:
-                    store.set_meta(key, "{}")
+        if journal == "delete":
+            for reuse in (False, True):
+                if not lock_probe(paths, reuse=reuse):
+                    passed = False
         for write in (False, True):
             for batch, order in enumerate(((False, True), (True, False)), start=1):
                 for reuse in order:
                     row = measure(paths, reuse=reuse, requests=requests, workers=workers, write=write)
                     row.update(journal=journal, batch=batch)
                     print("SQLITE_PROFILE " + json.dumps(row), flush=True)
+                    counts = row["outcomes"]
+                    unexpected = counts["sqlite_error"] + counts["mismatch"] + counts["http_error"]
+                    if unexpected or row["warmup_failures"] or (not write and counts["busy"]):
+                        passed = False
         inspect_snapshot(paths.db_file)
+    return passed
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--snapshot", type=Path)
@@ -207,9 +249,10 @@ def main() -> None:
             if not args.snapshot.is_file():
                 parser.error("--snapshot must point to a complete SQLite backup")
             shutil.copyfile(args.snapshot, isolated_input)
-        profile(isolated_input, root, args.requests, args.workers)
+        passed = profile(isolated_input, root, args.requests, args.workers)
     print("CLEANUP=PASS", flush=True)
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

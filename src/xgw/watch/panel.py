@@ -428,21 +428,21 @@ class Panel:
     def _capture(self, cfg: Config | None = None) -> Capture:
         return self.capture_factory(self.cfg if cfg is None else cfg, self.paths, logger=self.log)
 
+    def _open_db(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(f"{self.paths.db_file.as_uri()}?mode=ro", uri=True, timeout=2)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _db_once(self, query: str, args: tuple) -> list[sqlite3.Row]:
+        with contextlib.closing(self._open_db()) as conn:
+            return conn.execute(query, args).fetchall()
+
     def _db(self, query: str, args: tuple = ()) -> list[sqlite3.Row]:
         """Чтение состояния отдельным соединением только для чтения."""
         try:
-            conn = sqlite3.connect(
-                f"{self.paths.db_file.as_uri()}?mode=ro", uri=True, timeout=2
-            )
+            return self._db_once(query, args)
         except sqlite3.Error:
             return []
-        try:
-            conn.row_factory = sqlite3.Row
-            return conn.execute(query, args).fetchall()
-        except sqlite3.Error:
-            return []
-        finally:
-            conn.close()
 
     def _pin(self, now: float) -> dict | None:
         """Ручной выбор сервера (pin.py): until — null, если бессрочный; down — выбранный
