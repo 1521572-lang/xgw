@@ -18,8 +18,11 @@ class AuditError(ValueError):
     """A database check did not meet its acceptance criteria."""
 
 
-def export_snapshot(source: Path, output: BinaryIO) -> None:
+def export_snapshot(source: Path, output: BinaryIO, *, report_journal: bool = False) -> None:
     with closing(sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True, timeout=2)) as db:
+        if report_journal:
+            mode = db.execute("PRAGMA journal_mode").fetchone()[0]
+            print(f"SOURCE_JOURNAL_MODE={mode}", file=sys.stderr)
         page_size = db.execute("PRAGMA page_size").fetchone()[0]
 
         def check_size(pages: int) -> None:
@@ -59,13 +62,15 @@ def inspect_snapshot(path: Path) -> tuple[int, int]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("snapshot")
+    snapshot = commands.add_parser("snapshot")
+    snapshot.add_argument("--report-journal", action="store_true",
+                          help="record the read-only source journal mode on stderr")
     commands.add_parser("inspect").add_argument("path", type=Path)
     args = parser.parse_args()
 
     try:
         if args.action == "snapshot":
-            export_snapshot(LIVE_DB, sys.stdout.buffer)
+            export_snapshot(LIVE_DB, sys.stdout.buffer, report_journal=args.report_journal)
         else:
             version, tables = inspect_snapshot(args.path)
             print(f"SCHEMA=PASS VERSION={version} TABLES={tables} QUICK_CHECK=OK SCAN_PURPOSE=OK")
