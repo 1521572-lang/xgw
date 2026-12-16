@@ -14,7 +14,7 @@ from fakesys import FakeSystem
 from xgw import config, tailscale
 from xgw.config import Config
 from xgw.diag import FAIL, OK, WARN, Diag
-from xgw.net import nft, sysctl
+from xgw.net import cmd, nft, sysctl
 from xgw.net.capture import Capture
 from xgw.paths import Paths
 
@@ -497,6 +497,47 @@ def test_tailscale_status_diag_separates_control_plane_from_backend(box):
     assert online.level == OK and "Есть связь" in online.text
     box.tailscaled(Self={"LastProtocol": "prior"})
     assert "статус связи неизвестен" in box.checks()["Tailscale"][0].text
+
+
+@pytest.mark.parametrize(("backend", "version", "prefs", "expected"), [
+    pytest.param("Running", "1.104.3", '{"RunSSH": true}', "1.104.3", id="old"),
+    pytest.param("Running", "1.104.1-t1234abcd-g5678abcd", '{"RunSSH": true}', "1.104.1",
+                 id="old-stamped"),
+    pytest.param("Running", "1.104.4", None, None, id="fixed"),
+    pytest.param("Running", "v1.104.4-t1234abcd", None, None, id="fixed-stamped"),
+    pytest.param("Running", "1.106.5", None, None, id="newer"),
+    pytest.param("Running", "1.104.3", '{"RunSSH": false}', None, id="ssh-off"),
+    pytest.param("Running", "1.104.3", '{}', None, id="ssh-missing"),
+    pytest.param("Running", "1.104.3", '{"RunSSH": "true"}', None, id="ssh-string"),
+    pytest.param("Running", "1.104.3", 'not json', None, id="prefs-invalid"),
+    pytest.param("Running", "1.104.3", cmd.CommandError("private detail"), None, id="prefs-denied"),
+    pytest.param("Running", None, None, None, id="version-missing"),
+    pytest.param("Running", "1.104.4-rc1", None, None, id="version-unknown"),
+    pytest.param("Stopped", "1.104.3", None, None, id="stopped"),
+])
+def test_diag_tailscale_ssh_session_memory_warning(box, backend, version, prefs, expected):
+    box.tailscaled(backend, Version=version, ClientVersion={"LatestVersion": "1.106.6"})
+    calls = []
+
+    def runner(argv, **kwargs):
+        if argv == ["tailscale", "debug", "prefs"]:
+            calls.append(argv)
+            if isinstance(prefs, cmd.CommandError):
+                raise prefs
+            assert prefs is not None
+            return prefs
+        return box.system(argv, **kwargs)
+
+    checks = box.checks(runner=runner)
+    warnings = checks.get("Tailscale: SSH", [])
+    assert len(warnings) == int(expected is not None)
+    assert len(calls) == int(prefs is not None)
+    if expected is not None:
+        warning, = warnings
+        assert warning.level == WARN
+        assert f"tailscaled {expected}" in warning.text and "TS-2026-015" in warning.text
+        assert warning.advice == "обновите Tailscale до 1.104.4 или новее"
+    assert all("private detail" not in str(check) for group in checks.values() for check in group)
 
 
 def test_diag_fails_when_tailscale_runs_without_the_exceptions(box):

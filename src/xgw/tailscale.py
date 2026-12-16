@@ -48,6 +48,10 @@ FUNNEL_PORT = 443  # API приложения XGW для Android: https://<шл�
 LOGIN_WAIT = "15m"  # столько `tailscale login` ждёт входа в браузере, потом выходит сам
 COMMAND_TIMEOUT = 20.0
 NETFILTER_OFF = 0  # prefs NetfilterMode: 0 — off, 1 — nodivert, 2 — on
+SSH_SESSION_MEMORY_FIXED_VERSION = (1, 104, 4)  # TS-2026-015
+_DAEMON_VERSION = re.compile(
+    r"v?([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})(?:-t[0-9a-f]+(?:-g[0-9a-f]+)?)?"
+)
 
 
 def socket_path(paths: Paths) -> Path:
@@ -90,6 +94,7 @@ class Status:
     exit_approved: bool | None = None
     relay: str = ""  # Self.Relay — код домашнего региона DERP («fra»); пусто — не известен
     self_online: bool | None = None
+    daemon_version: tuple[int, int, int] | None = None  # Version из ответа tailscaled
 
 
 def _text(value: object) -> str:
@@ -130,6 +135,7 @@ def parse_status(text: str) -> Status | None:
     self_online = _online(me) if backend == "Running" else None
     magic = tailnet.get("MagicDNSEnabled")
     allowed = me.get("AllowedIPs")
+    version = _DAEMON_VERSION.fullmatch(_text(data.get("Version")))
     return Status(
         backend=backend,
         auth_url=_text(data.get("AuthURL")),
@@ -141,6 +147,7 @@ def parse_status(text: str) -> Status | None:
         exit_approved="0.0.0.0/0" in allowed if isinstance(allowed, list) else None,
         relay=_text(me.get("Relay")),
         self_online=self_online,
+        daemon_version=tuple(map(int, version.groups())) if version else None,
     )
 
 

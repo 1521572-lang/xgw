@@ -1240,6 +1240,7 @@ class Diag:
                 result.append(Check(name, OK, "Есть связь с сервером управления Tailscale"))
             else:
                 result.append(Check(name, OK, "tailscaled работает, статус связи неизвестен"))
+            result += self._tailscale_ssh(state.daemon_version)
         elif state.backend == "NeedsLogin":
             result.append(Check(
                 name, WARN, "tailscaled работает, но нужен вход в tailnet",
@@ -1257,6 +1258,21 @@ class Diag:
         result += self._tailscale_cgnat()
         result += self._tailscale_dns()
         return result
+
+    def _tailscale_ssh(self, version: tuple[int, int, int] | None) -> list[Check]:
+        if version is None or version >= ts.SSH_SESSION_MEMORY_FIXED_VERSION:
+            return []
+        prefs = ts.prefs(self.runner)
+        if prefs is None or prefs.ssh is not True:
+            return []
+        installed = ".".join(map(str, version))
+        fixed = ".".join(map(str, ts.SSH_SESSION_MEMORY_FIXED_VERSION))
+        return [Check(
+            "Tailscale: SSH", WARN,
+            f"в tailscaled {installed} включён Tailscale SSH с риском исчерпания памяти "
+            "(TS-2026-015)",
+            f"обновите Tailscale до {fixed} или новее",
+        )]
 
     def _tailscale_rules(self) -> list[Check]:
         """Исключения Tailscale в правилах XGW загружены (как v6_guard в Ф1)."""
