@@ -59,6 +59,8 @@ ACCEPTED_RELEASES = {
         "25ae1350b9b46410f2b74f5c8be45b072a54cbc64d5d39295fec9f24850d17c2",
     "0545dfb10bebaa55252e958868f0169d676a4798":
         "b9115e57770d5830e47e2693fa2296cabe51060ddda2c104f9d3fc17f34635c7",
+    "9ed45471681bd0eb588ace7a864bfe6101a74be1":
+        "d494d1fbe98357addcc9c166247078cab255f8e5eb2901257924db6b2a9698ce",
 }
 SHARED_PATHS = (
     Path("etc/xgw/config.toml"), Path("etc/xgw/panel.json"), BACKUP_PATHS[-1],
