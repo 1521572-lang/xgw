@@ -190,6 +190,13 @@ def test_bridge_outbound_is_recognised_by_the_login_it_carries():
     assert singbox.bridge_password(plan.config) == plan.password
 
 
+def test_flat_bridge_outbound_is_recognised_by_the_login_it_carries():
+    settings = {"address": singbox.LOCAL, "port": 22005, "user": "xgw-f", "pass": "fixture"}
+    assert singbox.bridge_variant({"protocol": "socks", "settings": settings}) == "f"
+    for fields in ({"address": "203.0.113.1"}, {"user": "guest"}, {"user": "xgw-fake"}):
+        assert not singbox.bridge_variant({"protocol": "socks", "settings": settings | fields})
+
+
 def test_profile_letters_and_tags_agree():
     assert profiles.LETTERS == {
         profiles.SB_DEFAULT: "d", profiles.SB_FRAGMENT: "f", profiles.SB_MUX: "m"}

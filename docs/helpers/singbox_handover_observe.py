@@ -197,8 +197,11 @@ def observe(result):
         raise Partial("BUSY")
     routed = json.loads(paths.xray_config_file.read_text())
     password, _ = builder.probe_state(routed)
-    bridges = {o["tag"]: o["settings"]["servers"][0]["port"] for o in routed["outbounds"]
-               if singbox.bridge_variant(o)}
+    bridges = {}
+    for outbound in routed["outbounds"]:
+        if singbox.bridge_variant(outbound):
+            settings = outbound["settings"]
+            bridges[outbound["tag"]] = (settings.get("servers") or [settings])[0]["port"]
     live = sample(processes, expected, uid, "before", result)
     if set(live) != {old}:
         raise Partial("BASELINE_PROCESS")
@@ -241,8 +244,11 @@ def observe(result):
         if set(live) != {old, new} or live[old] != old_process:
             raise Partial("GENERATION_CHANGED")
         current = json.loads(paths.xray_config_file.read_text())
-        new_port = next((o["settings"]["servers"][0]["port"] for o in current["outbounds"]
-                         if o.get("tag") == node.tag and singbox.bridge_variant(o)), None)
+        outbound = next((o for o in current["outbounds"] if o.get("tag") == node.tag), {})
+        new_port = None
+        if singbox.bridge_variant(outbound):
+            settings = outbound["settings"]
+            new_port = (settings.get("servers") or [settings])[0]["port"]
         same_entry = any(n.tag == node.tag and n.probe_port == node.probe_port
                          for n in builder.applied_nodes(current))
         if (not new_port or new_port == port or not same_entry

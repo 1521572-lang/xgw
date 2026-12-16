@@ -76,16 +76,17 @@ def applied_countries(paths: Paths, tags: set[str]) -> dict[str, str]:
         tag = outbound.get("tag")
         if tag not in tags:
             continue
-        endpoints = _xray_endpoints(outbound)
-        letter = singbox.bridge_variant(outbound)
-        if letter:
+        bridge = singbox.bridge_target(outbound)
+        if bridge is not None:
+            target, letter = bridge
             if peers is None:
                 box = _config(paths.singbox_config_file)
                 box_hosts = next((server.get("predefined") or {}
                                   for server in (box.get("dns") or {}).get("servers") or []
                                   if server.get("tag") == "hosts"), {})
                 peers = _singbox_peers(box, box_hosts, index)
-            result[tag] = peers.get((endpoints[0].get("port"), letter), "")
+            result[tag] = peers.get((target.get("port"), letter), "")
         else:
+            endpoints = _xray_endpoints(outbound)
             result[tag] = _country(index, [item.get("address") or "" for item in endpoints], hosts)
     return result

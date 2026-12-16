@@ -64,3 +64,25 @@ def test_applied_country_uses_host_pins_and_never_exposes_address(tmp_path):
     paths.api_dirty_file.parent.mkdir(parents=True, exist_ok=True)
     paths.api_dirty_file.touch()
     assert server_geo.applied_countries(paths, {"proxy-nl-a"}) == {}
+
+
+def test_applied_country_uses_remote_peer_from_flat_singbox_bridge(tmp_path):
+    from test_geodat import write_geoip
+
+    from xgw.paths import Paths, atomic_write_json
+
+    paths = Paths(root=tmp_path)
+    paths.xray_dir.mkdir(parents=True, exist_ok=True)
+    asset = write_geoip(paths.xray_dir / "geoip-ui.dat", {"JP": [("8.8.8.0", 24)]})
+    tag = "proxy-nl-aabb1122"
+    atomic_write_json(paths.xray_config_file, {"outbounds": [{
+        "tag": tag, "protocol": "socks", "settings": {
+            "address": "127.0.0.1", "port": 22001, "user": "xgw-d", "pass": "fixture",
+        },
+    }]})
+    atomic_write_json(paths.singbox_config_file, {
+        "inbounds": [{"tag": "sb-in-aabb1122-d", "listen_port": 22001}],
+        "outbounds": [{"tag": "sb-out-aabb1122-d", "server": "8.8.8.8"}],
+    })
+    geodat.countries(asset)
+    assert server_geo.applied_countries(paths, {tag}) == {tag: "JP"}

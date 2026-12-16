@@ -81,7 +81,8 @@ def bridged(builder, sb):
     for info in builder.applied_nodes(applied):
         outbound = outbounds.get(info.tag) or {}
         if sb.bridge_variant(outbound) and info.probe_port:
-            port = outbound["settings"]["servers"][0]["port"]
+            settings = outbound["settings"]
+            port = (settings.get("servers") or [settings])[0]["port"]
             found.append((info.tag, info.probe_port, password, port, builder.PROBE_USER))
     return found
 
@@ -90,7 +91,8 @@ def bridge_port(sb, tag):
     applied = json.loads(APPLIED.read_bytes())
     for item in applied.get("outbounds") or []:
         if item.get("tag") == tag and sb.bridge_variant(item):
-            return item["settings"]["servers"][0]["port"]
+            settings = item["settings"]
+            return (settings.get("servers") or [settings])[0]["port"]
     return None
 
 

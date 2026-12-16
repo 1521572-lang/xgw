@@ -1052,8 +1052,29 @@ def test_unused_marker_is_cleared_after_legacy_recovery(gateway):
     assert not p.marker_path(w.paths).exists()
 
 
-def test_reap_keeps_previous_service_until_drain_prerequisites_are_confirmed(gateway, monkeypatch):
+def test_remap_flat_xray_bridge_preserves_credentials_and_disjoint_port(gateway):
     w = gateway
+    settings = {"address": sb.LOCAL, "port": 22001, "user": "xgw-d", "pass": "fake"}
+    w.xray["outbounds"][0]["settings"] = settings
+    original = copy.deepcopy(w.xray)
+    candidate, routed = g.remap(w.core.cfg, w.old, w.xray, w.old)
+
+    port, = p.ports(candidate)
+    assert port != 22001
+    assert routed["outbounds"][0]["settings"] == settings | {"port": port}
+    assert p.xray_ports(routed) == {port}
+    assert w.xray == original
+
+
+@pytest.mark.parametrize("layout", ["nested", "flat"])
+def test_reap_keeps_previous_service_until_drain_prerequisites_are_confirmed(
+    gateway, monkeypatch, layout,
+):
+    w = gateway
+    if layout == "flat":
+        settings = {"address": sb.LOCAL, "port": 22001, "user": "xgw-d", "pass": "fake"}
+        w.xray["outbounds"][0]["settings"] = settings
+        atomic_write_json(w.paths.xray_config_file, w.xray)
     w.alive.add(p.unit("blue"))
     old = {"slot": "legacy", "until": 20, "ports": [22001]}
     state = {"active": "blue", "draining": old, "pending": None}
@@ -1071,6 +1092,10 @@ def test_reap_keeps_previous_service_until_drain_prerequisites_are_confirmed(gat
     check(20, "api_dirty")
     w.paths.api_dirty_file.unlink()
     check(20, "old_bridge_referenced")
+    if layout == "flat":
+        settings.pop("port")
+        atomic_write_json(w.paths.xray_config_file, w.xray)
+        check(20, "config_unavailable")
     for config in (None, {}, {"outbounds": [None]}):
         atomic_write_json(w.paths.xray_config_file, config)
         check(20, "config_unavailable")

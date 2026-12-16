@@ -207,7 +207,8 @@ def main():
             max_total=30, min_body=config.probe_bytes(cfg.probe.url) or 1,
             user_agent=cfg.probe.user_agent)
         if check.ok:
-            chosen = info, outbound["settings"]["servers"][0]["port"]
+            settings = outbound["settings"]
+            chosen = info, (settings.get("servers") or [settings])[0]["port"]
             break
     if chosen is None:
         result["stage"] = "NO_WORKING_SINGBOX_ROUTE"
@@ -258,7 +259,8 @@ def main():
             if second is None and result["rotate_rc"] == 0:
                 current = json.loads(paths.xray_config_file.read_text())
                 outbound = next(o for o in current["outbounds"] if o.get("tag") == info.tag)
-                new_port = outbound["settings"]["servers"][0]["port"]
+                settings = outbound["settings"]
+                new_port = (settings.get("servers") or [settings])[0]["port"]
                 if new_port != old_port:
                     second = start_stream(info.probe_port, password, url, cfg.probe.user_agent)
             if second and second["receiving"].is_set() and established(new_port):

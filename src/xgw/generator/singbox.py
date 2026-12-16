@@ -188,19 +188,33 @@ def clash_port(config: Mapping | None, default: int) -> int:
         return default
 
 
+def bridge_target(outbound: Mapping) -> tuple[Mapping, str] | None:
+    """Запись с портом SOCKS-моста Xray и буква варианта sing-box."""
+    if outbound.get("protocol") != "socks":
+        return None
+    settings = outbound.get("settings")
+    if not isinstance(settings, Mapping):
+        return None
+    target = account = settings
+    if "servers" in settings:
+        servers = settings["servers"]
+        if not isinstance(servers, list) or not servers or not isinstance(servers[0], Mapping):
+            return None
+        target = servers[0]
+        users = target.get("users")
+        if not isinstance(users, list) or not users or not isinstance(users[0], Mapping):
+            return None
+        account = users[0]
+    if target.get("address") != LOCAL:
+        return None
+    match = _USER.match(str(account.get("user") or ""))
+    return (target, match.group(1)) if match else None
+
+
 def bridge_variant(outbound: Mapping) -> str:
     """Буква варианта, если outbound Xray — мост к sing-box; иначе пусто."""
-    if outbound.get("protocol") != "socks":
-        return ""
-    settings = outbound.get("settings")
-    servers = settings.get("servers") if isinstance(settings, Mapping) else None
-    first = servers[0] if isinstance(servers, list) and servers else None
-    if not isinstance(first, Mapping) or first.get("address") != LOCAL:
-        return ""
-    users = first.get("users")
-    user = users[0] if isinstance(users, list) and users and isinstance(users[0], Mapping) else {}
-    match = _USER.match(str(user.get("user") or ""))
-    return match.group(1) if match else ""
+    bridge = bridge_target(outbound)
+    return bridge[1] if bridge is not None else ""
 
 
 def bridge_outbound(port: int, letter: str, password: str) -> dict:

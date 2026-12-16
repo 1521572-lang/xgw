@@ -202,8 +202,9 @@ def stopped(slot):
 
 def xray_ports(config):
     return {
-        outbound["settings"]["servers"][0]["port"]
-        for outbound in (config or {}).get("outbounds", []) if sb.bridge_variant(outbound)
+        bridge[0]["port"]
+        for bridge in map(sb.bridge_target, (config or {}).get("outbounds", []))
+        if bridge is not None
     }
 
 

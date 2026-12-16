@@ -1317,6 +1317,25 @@ def test_pool_outbound_keys_require_the_applied_probe_route():
     assert set(builder.pool_outbound_keys(config)) == {a}
 
 
+def test_flat_singbox_bridge_needs_its_pool_context():
+    tag = "pool-de-aaaa"
+    applied = {"outbounds": [{"tag": tag, "protocol": "socks", "settings": {
+        "address": "127.0.0.1", "port": 21001, "user": "xgw-d", "pass": "fixture",
+    }}]}
+    assert builder.pool_outbound_keys(applied) == {}
+    assert builder.pool_outbound_keys(applied, bridge_contexts=lambda: {
+        (21001, "d"): ("b" * 32, "foreign"),
+    }) == {}
+    first = builder.pool_outbound_keys(applied, bridge_contexts=lambda: {
+        (21001, "d"): ("a" * 32, "blue"),
+    })
+    second = builder.pool_outbound_keys(applied, bridge_contexts=lambda: {
+        (21001, "d"): ("a" * 32, "green"),
+    })
+    assert set(first) == set(second) == {tag}
+    assert first[tag] != second[tag]
+
+
 def test_singbox_bridge_depends_on_serving_context_only_for_its_outbound(paths, monkeypatch):
     from xgw.generator import singbox
     from xgw.watch import speed

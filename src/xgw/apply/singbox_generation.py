@@ -189,9 +189,10 @@ def remap(cfg, config, xray, old):
         raise ValueError("нет порта API нового поколения sing-box")
     candidate["experimental"]["clash_api"]["external_controller"] = f"{sb.LOCAL}:{api_port}"
     for outbound in routed.get("outbounds", []):
-        if sb.bridge_variant(outbound):
-            server = outbound["settings"]["servers"][0]
-            server["port"] = replacement[server["port"]]
+        bridge = sb.bridge_target(outbound)
+        if bridge is not None:
+            target, _letter = bridge
+            target["port"] = replacement[target["port"]]
     return candidate, routed
 
 

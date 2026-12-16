@@ -113,14 +113,15 @@ def test_existing_alternative_and_no_retry_after_summary(helper, monkeypatch, tm
         probe=SimpleNamespace(url="https://example.invalid/probe", user_agent="test"))
     monkeypatch.setattr(config, "load", lambda path: (cfg, []))
     monkeypatch.setattr(Paths, "xray_config_file", property(lambda self: tmp_path / "xray.json"))
-    (tmp_path / "xray.json").write_text(json.dumps({"outbounds": [
-        {"tag": "private", "settings": {"servers": [{"port": 1234}]}}]}))
+    bridge = {"protocol": "socks", "settings": {
+        "address": singbox.LOCAL, "port": 1234, "user": "xgw-d", "pass": "fixture",
+    }}
+    (tmp_path / "xray.json").write_text(json.dumps({"outbounds": [{"tag": "private", **bridge}]}))
     monkeypatch.setattr(singbox_process, "read", lambda paths: {
         "active": "blue", "draining": None, "pending": None})
     monkeypatch.setattr(builder, "probe_state", lambda routed: ("secret", {}))
     monkeypatch.setattr(builder, "applied_nodes", lambda routed: [
         SimpleNamespace(tag="private", probe_port=1235)])
-    monkeypatch.setattr(singbox, "bridge_variant", lambda outbound: True)
     monkeypatch.setattr(checks, "http_get_via_proxy", lambda *a, **kw: SimpleNamespace(ok=True))
     monkeypatch.setattr(helper, "established", lambda port: True)
     urls = []
