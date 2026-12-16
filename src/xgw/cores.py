@@ -671,13 +671,14 @@ class XrayAdapter(Adapter):
     def download(self, dest, version, release, route):
         return binary.download_release(dest, version, release=release, **route)
 
-    def precheck(self, new_bin, expected):
+    def precheck(self, new_bin, expected, *, check_applied=True):
         from .xraycore import update
 
         found = self.version(new_bin)
         if found is not None and found != expected:
             return f"это Xray {version_text(found)}, а не {version_text(expected)}"
-        return update.check_new(new_bin, engine.read_json(self.paths.xray_config_file))
+        applied = engine.read_json(self.paths.xray_config_file) if check_applied else None
+        return update.check_new(new_bin, applied)
 
     def configured(self):
         return self.paths.xray_config_file.exists()
@@ -971,6 +972,8 @@ class Job:
     # --- шаги ----------------------------------------------------------------------
 
     def update(self, core: str, version: str, reason: str) -> str:
+        from .xraycore import update as xray_update
+
         adapter, title = self.cores[core], TITLES[core]
         target = core_dir(self.paths, core)
         prev = prev_dir(self.paths, core)
@@ -1001,7 +1004,11 @@ class Job:
             raise JobError(f"{title} {version} не загружен: {exc}. Стоит прежний {old}") from exc
 
         self._stage(f"проверяю {title} {version} на рабочем конфиге")
-        problem = adapter.precheck(new_bin, wanted)
+        flat_transition = (
+            isinstance(adapter, XrayAdapter) and binary.requires_flat_settings(new_bin)
+        )
+        problem = (adapter.precheck(new_bin, wanted, check_applied=False) if flat_transition
+                   else adapter.precheck(new_bin, wanted))
         if problem:
             shutil.rmtree(staging, ignore_errors=True)
             self._reject(core, version, problem)
@@ -1013,6 +1020,16 @@ class Job:
         os.chmod(new_bin, 0o755)
         sync_bundle(staging)
         with file_lock(self.paths.lock_file):
+            changes = {}
+            if flat_transition:
+                try:
+                    if adapter.configured() != configured:
+                        raise JobError("Xray: применённый конфиг изменился перед обновлением")
+                    if configured:
+                        changes = xray_update.prepare_transition(self.paths, new_bin)
+                except JobError:
+                    shutil.rmtree(staging, ignore_errors=True)
+                    raise
             # Прежний комплект мог быть установлен до появления журнала обновлений.
             sync_bundle(target)
             # Пока запись существует, .new может содержать последнее рабочее ядро.
@@ -1020,10 +1037,16 @@ class Job:
                 "from": old, "to": version_text(wanted), "phase": "activating",
                 "old_inode": target.stat().st_ino, "new_inode": staging.stat().st_ino,
             }
-            atomic_write_json(pending, journal, mode=0o644, strict_sync=True)
+            config_records = {name: change.journal() for name, change in changes.items()}
+            if config_records:
+                journal["xray_configs"] = config_records
+            journal_mode = 0o600 if config_records else 0o644
+            atomic_write_json(pending, journal, mode=journal_mode, strict_sync=True)
             try:
+                xray_update.apply_transition(changes)
                 _exchange_core_dirs(target, staging)
             except OSError as exc:
+                xray_update.restore_transition(self.paths, config_records)
                 self._finish_update(pending, staging)
                 raise JobError(f"файлы {title} не заменены ({exc}). Стоит прежний {old}") from exc
             # После обмена ошибка fsync оставляет журнал и оба комплекта для восстановления.
@@ -1040,15 +1063,16 @@ class Job:
         with file_lock(self.paths.lock_file):
             if error is None:
                 journal.update(phase="verified", watch=configured)
-                atomic_write_json(pending, journal, mode=0o644, strict_sync=True)
+                atomic_write_json(pending, journal, mode=journal_mode, strict_sync=True)
                 try:
                     self._publish_previous(staging, prev)
                 except OSError as exc:
                     journal["phase"] = "activating"
-                    atomic_write_json(pending, journal, mode=0o644, strict_sync=True)
+                    atomic_write_json(pending, journal, mode=journal_mode, strict_sync=True)
                     error = f"не удалось сохранить рабочую версию в .prev ({exc})"
             if error is not None:
-                self._restore_after_update(core, adapter, configured, old, version, error)
+                self._restore_after_update(core, adapter, configured, old, version, error,
+                                           config_records=config_records)
             else:
                 sync_directory(target.parent)
                 self._accept_update(core, version, old, configured)
@@ -1087,6 +1111,8 @@ class Job:
         shutil.rmtree(staging, ignore_errors=True)
 
     def _recover_update(self, core: str, *, before_start: bool) -> str:
+        from .xraycore import update as xray_update
+
         title, adapter = TITLES[core], self.cores[core]
         target = core_dir(self.paths, core)
         staging = target.with_name(target.name + ".new")
@@ -1105,6 +1131,9 @@ class Job:
             if old is None or wanted is None or old == wanted or phase not in ("activating", "verified"):
                 raise bad_layout
             old_inode, new_inode = journal.get("old_inode"), journal.get("new_inode")
+            config_records = journal.get("xray_configs", {})
+            if not isinstance(config_records, dict) or config_records and core != "xray":
+                raise bad_layout
             if "phase" in journal and any(type(inode) is not int or inode <= 0 for inode in (old_inode, new_inode)):
                 raise bad_layout
             if phase == "verified" and type(journal.get("watch")) is not bool:
@@ -1139,6 +1168,7 @@ class Job:
                 raise bad_layout
 
             sync_directory(target.parent)
+            xray_update.restore_transition(self.paths, config_records)
             error = (self._restart_problem(adapter)
                      if not before_start and adapter.configured() else None)
             if error is not None:
@@ -1166,7 +1196,10 @@ class Job:
 
     def _restore_after_update(
         self, core: str, adapter: Adapter, configured: bool, old: str, version: str, error: str,
+        *, config_records: dict,
     ) -> None:
+        from .xraycore import update as xray_update
+
         title = TITLES[core]
         target = core_dir(self.paths, core)
         staging = target.with_name(target.name + ".new")
@@ -1182,6 +1215,7 @@ class Job:
                 f"каталоге .new. Требуется сверить запущенное ядро."
             ) from exc
         sync_directory(target.parent)
+        xray_update.restore_transition(self.paths, config_records)
         again = self._restart_problem(adapter) if configured else None
         self._reject(core, version, error, stop_watching=again is not None)
         if again is None:

@@ -534,6 +534,149 @@ def gw(tmp_path):
     return Gateway(tmp_path)
 
 
+@pytest.fixture
+def xray_format_upgrade(gw, monkeypatch):
+    class TransitionCore(FakeCore, cores.XrayAdapter):
+        def precheck(self, new_bin, expected, *, check_applied=True):
+            return cores.XrayAdapter.precheck(self, new_bin, expected, check_applied=check_applied)
+
+    gw.xray = TransitionCore(gw.paths, "xray")
+    gw.xray.install("26.11.9")
+    paths = (gw.paths.xray_config_file, gw.paths.last_good_file, gw.paths.pending_config_file)
+    outbound = {"protocol": "socks", "settings": {"servers": [{
+        "address": "127.0.0.1", "port": 18000,
+        "users": [{"user": "fixture", "pass": "secret-fixture"}],
+    }]}}
+    for path in paths:
+        atomic_write_json(path, {"outbounds": [outbound]}, mode=0o600)
+
+    def requires_flat(path):
+        return gw.xray.version(path) == (26, 12, 1)
+
+    def validate(cfg, path):
+        if requires_flat(path) and "servers" in cfg["outbounds"][0]["settings"]:
+            return False, "nested settings removed"
+        return True, ""
+
+    def check_new(path, applied):
+        return validate(applied, path)[1] if applied is not None else ""
+
+    monkeypatch.setattr(cores.binary, "requires_flat_settings", requires_flat)
+    monkeypatch.setattr(xrayupdate, "check_new", check_new)
+    monkeypatch.setattr(xrayupdate.validate, "validate_config", validate)
+    return gw, paths, [path.read_bytes() for path in paths]
+
+
+def test_xray_format_upgrade_sets_shared_configs_before_restart(xray_format_upgrade):
+    gw, paths, before = xray_format_upgrade
+    pending = cores._pending_update(gw.paths, "xray")
+
+    def watch_restart():
+        assert gw.xray.installed() == "26.12.1"
+        assert pending.stat().st_mode & 0o777 == 0o600
+        assert json.loads(pending.read_bytes())["xray_configs"].keys() == {
+            "applied", "pending", "last_good",
+        }
+        for path in paths:
+            assert json.loads(path.read_bytes())["outbounds"][0]["settings"] == {
+                "address": "127.0.0.1", "port": 18000, "user": "fixture", "pass": "secret-fixture",
+            }
+            assert path.stat().st_mode & 0o777 == 0o600
+
+    gw.xray.on_restart = watch_restart
+    assert gw.job().run("xray", "update", "26.12.1") == 0
+    shared = [path.read_bytes() for path in paths]
+    assert shared != before and not pending.exists()
+    gw.xray.on_restart = lambda: None
+    assert gw.job().run("xray", "rollback") == 0
+    assert gw.xray.installed() == "26.11.9"
+    assert [path.read_bytes() for path in paths] == shared
+
+
+def test_xray_format_upgrade_restores_bytes_when_candidate_does_not_start(xray_format_upgrade):
+    gw, paths, before = xray_format_upgrade
+    gw.xray.restart_errors = ["candidate did not start", None]
+    seen = []
+    gw.xray.on_restart = lambda: seen.append((gw.xray.installed(), [p.read_bytes() for p in paths]))
+    assert gw.job().run("xray", "update", "26.12.1") == 1
+    assert seen[0][0] == "26.12.1" and seen[0][1] != before
+    assert seen[1] == ("26.11.9", before)
+    assert not cores._pending_update(gw.paths, "xray").exists()
+
+
+def test_xray_format_upgrade_restores_bytes_if_exchange_fails(xray_format_upgrade, monkeypatch):
+    gw, paths, before = xray_format_upgrade
+
+    def fail(_target, _staging):
+        assert [path.read_bytes() for path in paths] != before
+        raise OSError("fixture exchange failure")
+
+    monkeypatch.setattr(cores, "_exchange_core_dirs", fail)
+    assert gw.job().run("xray", "update", "26.12.1") == 1
+    assert gw.xray.installed() == "26.11.9" and gw.xray.restarts == 0
+    assert [path.read_bytes() for path in paths] == before
+    assert not cores._pending_update(gw.paths, "xray").exists()
+
+
+@pytest.mark.parametrize("stage", ["partial-config", "before-exchange", "after-exchange"])
+def test_xray_format_upgrade_recovers_config_bytes_after_interruption(
+    xray_format_upgrade, monkeypatch, stage,
+):
+    gw, paths, before = xray_format_upgrade
+    exchange = cores._exchange_core_dirs
+    write = xrayupdate.atomic_write_bytes
+
+    class PowerLoss(BaseException):
+        pass
+
+    def interrupt(target, staging):
+        if stage == "after-exchange":
+            exchange(target, staging)
+        raise PowerLoss
+
+    def interrupt_write(path, data, **kwargs):
+        write(path, data, **kwargs)
+        raise PowerLoss
+
+    job = gw.job()
+    with monkeypatch.context() as patch:
+        if stage == "partial-config":
+            patch.setattr(xrayupdate, "atomic_write_bytes", interrupt_write)
+        else:
+            patch.setattr(cores, "_exchange_core_dirs", interrupt)
+        with pytest.raises(PowerLoss):
+            job.run("xray", "update", "26.12.1")
+    assert [path.read_bytes() for path in paths] != before
+    if stage == "partial-config":
+        assert [path.read_bytes() for path in paths[1:]] == before[1:]
+    assert job.recover("xray", before_start=True) == 0
+    assert gw.xray.installed() == "26.11.9" and gw.xray.restarts == 0
+    assert [path.read_bytes() for path in paths] == before
+    assert not cores._pending_update(gw.paths, "xray").exists()
+
+
+def test_xray_format_upgrade_preserves_concurrent_config_and_recovery_journal(xray_format_upgrade):
+    gw, paths, _ = xray_format_upgrade
+    concurrent = {"outbounds": [{"protocol": "freedom"}]}
+    gw.xray.on_restart = lambda: atomic_write_json(paths[1], concurrent, mode=0o600)
+    gw.xray.verify_error = "fixture verification failure"
+    assert gw.job().run("xray", "update", "26.12.1") == 1
+    assert json.loads(paths[1].read_bytes()) == concurrent
+    assert cores._pending_update(gw.paths, "xray").exists()
+    assert (gw.paths.opt / "xray.new" / gw.xray.name).is_file()
+    assert gw.xray.restarts == 1
+
+
+def test_xray_format_upgrade_stops_on_unreadable_pending_config(xray_format_upgrade):
+    gw, paths, before = xray_format_upgrade
+    paths[2].write_bytes(b"not a config")
+    assert gw.job().run("xray", "update", "26.12.1") == 1
+    assert gw.xray.installed() == "26.11.9" and gw.xray.restarts == 0
+    assert [path.read_bytes() for path in paths] == [*before[:2], b"not a config"]
+    assert not cores._pending_update(gw.paths, "xray").exists()
+    assert not (gw.paths.opt / "xray.new").exists()
+
+
 def test_update_keeps_the_previous_version_next_to_the_new_one(gw):
     assert gw.job().run("xray", "update", "26.10.30") == 0
     assert gw.xray.installed() == "26.10.30" and gw.xray.restarts == 1

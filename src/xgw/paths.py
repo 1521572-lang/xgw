@@ -265,6 +265,7 @@ def secret_tempdir() -> str | None:
 
 def atomic_write_bytes(
     path: Path, data: bytes, *, mode: int = 0o640, strict_sync: bool = False,
+    owner: tuple[int, int] | None = None,
 ) -> None:
     """Атомарная запись: временный файл рядом, fsync, os.replace, fsync каталога.
 
@@ -279,10 +280,16 @@ def atomic_write_bytes(
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), mode)
     try:
         with os.fdopen(fd, "wb") as handle:
+            if owner is not None:
+                os.fchmod(fd, mode)
+                info = os.fstat(fd)
+                if owner != (info.st_uid, info.st_gid):
+                    os.fchown(fd, *owner)
             handle.write(data)
             handle.flush()
-            with contextlib.suppress(OSError):
-                os.fchmod(handle.fileno(), mode)  # явный mode важнее umask после публикации
+            if owner is None:
+                with contextlib.suppress(OSError):
+                    os.fchmod(fd, mode)  # явный mode важнее umask после публикации
             os.fsync(handle.fileno())
         os.replace(tmp, path)
     except BaseException:

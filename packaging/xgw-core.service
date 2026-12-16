@@ -19,7 +19,7 @@ RestartSec=3s
 # Загрузка архива (sing-box — до 5 минут), проверки, перезапуск и возврат — с запасом.
 TimeoutStartSec=900
 ProtectSystem=strict
-ReadWritePaths=/opt/xgw /var/lib/xgw -/run/xgw
+ReadWritePaths=/opt/xgw /var/lib/xgw -/run/xgw -/etc/xgw/xray
 PrivateTmp=true
 NoNewPrivileges=true
 # CAP_NET_ADMIN — метка SO_MARK: на GitHub напрямую, мимо перехвата (как xgw update-xray).
