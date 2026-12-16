@@ -25,7 +25,7 @@ class XgwWindow(MainWindow):
     def __init__(self, bridge, login, session_path, **kwargs):
         self.login, self.session_path = login, session_path
         self.theme_choice = "dark"
-        self._keyboard_tooltip_anchor: QtWidgets.QWidget | None = None
+        self._keyboard_tooltip_widgets: list[QtWidgets.QWidget] = []
         super().__init__(bridge, title="XGW", **kwargs)
         self._keyboard_tooltip = QtWidgets.QLabel(self)
         self._keyboard_tooltip.setObjectName("KeyboardTooltip")
@@ -85,19 +85,21 @@ class XgwWindow(MainWindow):
         self._refocus()
 
     def _hide_control_help(self, *_focus_change) -> None:
-        anchor, self._keyboard_tooltip_anchor = self._keyboard_tooltip_anchor, None
-        if anchor is not None:
+        widgets, self._keyboard_tooltip_widgets = self._keyboard_tooltip_widgets, []
+        for widget in widgets:
             with suppress(RuntimeError):
-                anchor.removeEventFilter(self)
+                widget.removeEventFilter(self)
         if hasattr(self, "_keyboard_tooltip"):
             self._keyboard_tooltip.hide()
 
     def eventFilter(self, watched, event):
-        if watched is self._keyboard_tooltip_anchor:
+        if watched in self._keyboard_tooltip_widgets:
             kind = event.type()
-            if kind in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Move, QtCore.QEvent.Type.Resize):
+            if kind in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Move,
+                        QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.ParentChange):
                 self._hide_control_help()
             elif (kind == QtCore.QEvent.Type.ToolTipChange
+                    and watched is self._keyboard_tooltip_widgets[0]
                     and watched.toolTip() != self._keyboard_tooltip.text()):
                 self._hide_control_help()
         return super().eventFilter(watched, event)
@@ -105,7 +107,7 @@ class XgwWindow(MainWindow):
     def _show_control_help(self) -> None:
         self._hide_control_help()
         widget = self.focusWidget()
-        if (widget is None or not widget.isVisible()
+        if (widget is None or widget.visibleRegion().isEmpty()
                 or QtWidgets.QApplication.activePopupWidget() is not None):
             return
         panel = self._active_panel()
@@ -126,8 +128,12 @@ class XgwWindow(MainWindow):
         if y + tip.height() + edge > self.height():
             y = widget.mapTo(self, widget.rect().topLeft()).y() - tip.height()
         tip.move(x, max(edge, y))
-        self._keyboard_tooltip_anchor = widget
-        widget.installEventFilter(self)
+        # A scroll area moves its contents while the focused control keeps its local position.
+        container: QtWidgets.QWidget | None = widget
+        while container is not None and container is not self:
+            container.installEventFilter(self)
+            self._keyboard_tooltip_widgets.append(container)
+            container = container.parentWidget()
         tip.raise_()
         tip.show()
 

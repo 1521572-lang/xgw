@@ -618,6 +618,46 @@ def test_f1_closes_help_when_geometry_or_content_changes(dashboard, change):
     assert not tip.isVisible()
 
 
+@pytest.mark.parametrize("fully_clipped", [False, True], ids=["scroll", "clipped"])
+def test_f1_respects_settings_scroll_visibility(dashboard, fully_clipped):
+    window, _data = dashboard
+    window.resize(window.minimumSize())
+    window.activateWindow()
+    QtWidgets.QApplication.processEvents()
+    window.open_settings(animate=False)
+    scroll = window.drawer.scroll_area
+    viewport = scroll.viewport()
+    scroll.widget().setMinimumHeight(2 * viewport.height())
+    QtWidgets.QApplication.processEvents()
+    widget = window.drawer._links[0]
+    tip = window.findChild(QtWidgets.QLabel, "KeyboardTooltip")
+    widget.setFocus(Qt.FocusReason.TabFocusReason)
+    bar = scroll.verticalScrollBar()
+    bar.setValue(bar.minimum())
+    assert window.focusWidget() is widget and not widget.visibleRegion().isEmpty()
+
+    before_y = widget.mapTo(viewport, widget.rect().topLeft()).y()
+    if not fully_clipped:
+        QTest.keyClick(widget, Qt.Key.Key_F1)
+        assert tip.isVisible()
+    distance = before_y + widget.height() if fully_clipped else 12
+    assert bar.maximum() >= bar.minimum() + distance
+    bar.setValue(bar.minimum() + distance)
+    assert widget.mapTo(viewport, widget.rect().topLeft()).y() == before_y - distance
+    assert window.focusWidget() is widget
+    assert widget.visibleRegion().isEmpty() == fully_clipped
+    if fully_clipped:
+        QTest.keyClick(widget, Qt.Key.Key_F1)
+    assert not tip.isVisible()
+
+    bar.setValue(bar.minimum())
+    QTest.keyClick(widget, Qt.Key.Key_F1)
+    assert tip.isVisible() and tip.text() == widget.toolTip()
+    assert window.rect().contains(tip.geometry()) and window.focusWidget() is widget
+    QTest.keyClick(widget, Qt.Key.Key_Escape)
+    assert not tip.isVisible() and window.drawer.isVisible()
+
+
 def test_f1_leaves_a_control_without_help_alone(dashboard):
     window, _data = dashboard
     window.activateWindow()
