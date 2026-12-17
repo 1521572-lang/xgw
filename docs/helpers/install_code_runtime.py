@@ -6,10 +6,12 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 import time
 import tomllib
+from collections.abc import Iterable
 from pathlib import Path
 
 STATE = Path("run/xgw/singbox-generations.json")
@@ -190,18 +192,19 @@ def snapshot_reasons(snapshot: dict, *, fresh: bool) -> list[str]:
     return [reason for reason, passed in checks.items() if not passed]
 
 
-def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool = False) -> dict:
-    """Explain whether the last saved daemon status is ready for the GUI window."""
-    from xgw.apply.rotation import REPLACEABLE_VERDICTS
-    from xgw.watch.states import State
+def read_snapshot(root: Path) -> dict:
     from xgw.watch.status_snapshot import load_json_object
 
     snapshot = load_json_object(root / "run/xgw/status.json")
     if snapshot is None:
         raise StateError("XGW_SNAPSHOT_UNREADABLE")
-    # Демон мог обновить файл между запуском команды и чтением снимка.
-    if now is None:
-        now = time.time()
+    return snapshot
+
+
+def snapshot_summary(snapshot: dict, now: float, *, include_rotation: bool) -> dict:
+    from xgw.apply.rotation import REPLACEABLE_VERDICTS
+    from xgw.watch.states import State
+
     updated = snapshot.get("updated")
     time_state = snapshot_time_state(updated, now)
     fresh = time_state == "fresh"
@@ -236,21 +239,68 @@ def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool
     return result
 
 
+def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool = False) -> dict:
+    """Explain whether the last saved daemon status is ready for the GUI window."""
+    snapshot = read_snapshot(root)
+    return snapshot_summary(snapshot, time.time() if now is None else now,
+                            include_rotation=include_rotation)
+
+
+def rotation_evidence(
+    root: Path, journal: Iterable[str], invocation: str, now: float | None = None,
+) -> dict:
+    """Pair a rotation snapshot with the preceding 30 minutes of the same invocation."""
+    from .rotation_journal import summarize
+
+    snapshot = read_snapshot(root)
+    result = snapshot_summary(snapshot, time.time() if now is None else now, include_rotation=True)
+    result["journal"] = None
+    rotation = result["rotation"]
+    if result["snapshot_time_state"] != "fresh":
+        rotation["decision_status"] = "snapshot_not_fresh"
+        return result
+    selection = snapshot.get("selection")
+    if rotation["watchdog_phase"] != "complete":
+        rotation["decision_status"] = "watchdog_incomplete"
+    elif rotation["decision"] is not None:
+        rotation["decision_status"] = "reported"
+    elif isinstance(selection, dict) and "rotation_decision" in selection:
+        rotation["decision_status"] = "unrecognized"
+    else:
+        rotation["decision_status"] = "not_reported"
+    end = int(snapshot["updated"] * 1_000_000)
+    result["journal"] = summarize(
+        journal, invocation, window=(end - 30 * 60 * 1_000_000, end),
+        include_event_ages=True, include_restart_sections=True,
+    )
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode",
-                        choices=("settings", "runtime", "gui-snapshot", "rotation-snapshot"))
+    parser.add_argument("mode", choices=("settings", "runtime", "gui-snapshot", "rotation-snapshot",
+                                         "rotation-evidence"))
     parser.add_argument("--root", type=Path, default=Path("/"))
+    parser.add_argument("--invocation",
+                        help="InvocationID to match in journalctl JSON on stdin")
     args = parser.parse_args()
+    if args.mode == "rotation-evidence":
+        if not re.fullmatch(r"[a-f0-9]{32}", args.invocation or "") or args.invocation == "0" * 32:
+            parser.error("rotation-evidence requires a valid --invocation")
+    elif args.invocation is not None:
+        parser.error("--invocation applies only to rotation-evidence")
     try:
         if args.mode == "settings":
             print(json.dumps(settings(args.root), sort_keys=True))
-        elif args.mode in ("gui-snapshot", "rotation-snapshot"):
-            result = gui_snapshot(args.root, include_rotation=args.mode == "rotation-snapshot")
+        elif args.mode == "runtime":
+            print(*runtime(args.root, time.time()))
+        else:
+            if args.mode == "rotation-evidence":
+                result = rotation_evidence(args.root, sys.stdin, args.invocation)
+            else:
+                result = gui_snapshot(args.root, include_rotation=args.mode == "rotation-snapshot")
             print(json.dumps(result, sort_keys=True))
             return 0 if result["ready"] else 1
-        else:
-            print(*runtime(args.root, time.time()))
     except StateError as exc:
         print(str(exc), file=sys.stderr)
         return 1

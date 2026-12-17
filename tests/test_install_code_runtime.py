@@ -235,3 +235,44 @@ def test_rotation_decision_uses_only_fresh_completed_watchdog_status(
     assert result["rotation"]["decision"] == expected
     assert "private" not in json.dumps(result)
     assert "rotation" not in check.gui_snapshot(tmp_path, 1000)
+
+
+@pytest.mark.parametrize(("updated", "phase", "selection", "status", "decision"), [
+    (2000, "complete", {}, "not_reported", None),
+    (2000, "complete", {"rotation_decision": "private reason"}, "unrecognized", None),
+    (2000, "complete", {"rotation_decision": "no_plan"}, "reported", "no_plan"),
+    (2000, "checks", {"rotation_decision": "no_plan"}, "watchdog_incomplete", None),
+    (1800, "complete", {}, "snapshot_not_fresh", None),
+])
+def test_rotation_evidence_separates_decision_and_preceding_journal(
+        tmp_path, monkeypatch, capsys, updated, phase, selection, status, decision):
+    _gui_status(tmp_path, updated=updated, state="DEGRADED", selection=selection,
+                watchdog={"phase": phase})
+    invocation, other = "a" * 32, "b" * 32
+
+    def row(timestamp, source=invocation):
+        return json.dumps({
+            "_SYSTEMD_UNIT": "xgw.service", "_SYSTEMD_INVOCATION_ID": source,
+            "__REALTIME_TIMESTAMP": str(timestamp),
+            "MESSAGE": "подготовка поколения sing-box не выполнена: "
+                       "смена поколения потребовала бы перезапуска Xray: private",
+        })
+
+    monkeypatch.setattr(sys, "argv", ["check", "rotation-evidence", "--root", str(tmp_path),
+                                     "--invocation", invocation])
+    monkeypatch.setattr(sys, "stdin", [row(199_999_999), row(200_000_000), row(1_999_999_999),
+                                      row(2_000_000_000), row(1_999_999_998, other)])
+    monkeypatch.setattr(check, "time", SimpleNamespace(time=lambda: 2001))
+    assert check.main() == 1
+    raw = capsys.readouterr().out
+    assert "private" not in raw and invocation not in raw and other not in raw
+    result = json.loads(raw)
+    assert result["rotation"]["decision_status"] == status
+    assert result["rotation"]["decision"] == decision
+    if status == "snapshot_not_fresh":
+        assert result["journal"] is None
+    else:
+        journal = result["journal"]
+        assert journal["records"] == 2 and journal["window"]["outside_records"] == 2
+        assert journal["generation_prepare_failures"]["xray_restart_required"] == 2
+        assert journal["last_event_age_us"]["xray_restart_required"] == 1
