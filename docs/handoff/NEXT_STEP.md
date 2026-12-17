@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Всплывающие подсказки веб-панели
+# Следующие шаги · P1 · Новый Linux-архив с веб-панелью
 
-Flash проверяет [`b2974c1c`](https://github.com/1521572-lang/xgw/commit/b2974c1cbd52cba1036a34c55c032113a461274e). У пяти действий веб-панели появились всплывающие подсказки при наведении и фокусе. Проверка охватывает Escape, переход указателя на текст подсказки и узкий экран. [ТЗ ThinkCentre `8cb9494c`](https://github.com/1521572-lang/xgw/blob/8cb9494c52ce97ee5ea476ca1ee4e45b3f32e18f/docs/handoff/P2-PANEL-ACTION-TOOLTIPS-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`e3791c78`](https://github.com/1521572-lang/xgw/commit/e3791c789a214f7f90eed5b59a7a20632356aca6). Две сборки Linux-архива включат принятые вкладки и подсказки веб-панели. В Firefox и Chromium Flash повторит сценарии из временной установки и сверит байты трёх ресурсов по HTTP. [ТЗ ThinkCentre `0b9134fe`](https://github.com/1521572-lang/xgw/blob/0b9134fe50f453aa4d538ac2004e3e93bc467b83/docs/handoff/P1-PANEL-WEB-RELEASE-THINKCENTRE-2026-12-17.md).
+
+**P2 · Всплывающие подсказки действий веб-панели.** На `b2974c1c` по ТЗ `8cb9494c` Firefox и Chromium подтвердили показ по фокусу и наведению, перемещение указателя на текст, Escape и ширину 390 px. Прошли NODE 53/53 и REGRESSION 341/341. Области статуса сохранились. `APPLY=SKIPPED`. [Отчёт ThinkCentre `2d7a1d4b`](https://github.com/1521572-lang/xgw/blob/2d7a1d4ba55741766c8cc90de5164ecaa6569de8/docs/reports/2026-12-17T1115Z_p2-panel-action-tooltips.md).
 
 **P2 · Браузерная приёмка вкладок серверов.** На `6820d9cd` по ТЗ `ae35075f` Firefox 162.0 и Chromium 160.0.8195.19 подтвердили различие фокуса и активации, вход в открытую панель через Tab, активацию через Enter, пробел и щелчок. GET списка появляется после активации вкладки. `APPLY=SKIPPED`. [Отчёт ThinkCentre `00c983d8`](https://github.com/1521572-lang/xgw/blob/00c983d80ee7bd15a85484928354d17306dde342/docs/reports/2026-12-17T1035Z_p2-panel-server-tabs-browser.md).
 
