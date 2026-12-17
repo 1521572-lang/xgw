@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Репетиция возврата полного Linux-архива
+# Следующие шаги · P1 · Повтор репетиции возврата Linux-архива
 
-Flash проверяет [`9da6ccda`](https://github.com/1521572-lang/xgw/commit/9da6ccda577195b70e8fabb5efa574592eee7dfd). В изолированной VM проверяется замена файлов из принятого архива `5709e261` и возврат к сохранённой копии. Проверка охватывает код, десять unit-файлов, установочный журнал и комплекты zapret2. [ТЗ ThinkCentre `18de1678`](https://github.com/1521572-lang/xgw/blob/18de16784582f131a0771a196aede19f4c9afb05/docs/handoff/P1-RELEASE-ARCHIVE-ROLLBACK-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`60d504c5`](https://github.com/1521572-lang/xgw/commit/60d504c51d1faa6a2cf9eeb8408f7da85b4268ed). В репетиции разрешена штатная компиляция Python в подготовленном каталоге. Затем смоделированные команды systemd проверяются в прежнем порядке. Flash повторит файловое обновление и возврат для принятого архива `5709e261`. [ТЗ ThinkCentre `c660c4df`](https://github.com/1521572-lang/xgw/blob/c660c4df3af9dead571ad23101cfeebe76ee8b28/docs/handoff/P1-RELEASE-ARCHIVE-ROLLBACK-R2-THINKCENTRE-2026-12-17.md).
+
+**P1 · Первый прогон файлового возврата.** На `9da6ccda` по ТЗ `18de1678` совпали байты архива и базовая раскладка из 631 файла. REGRESSION 112/112. Репетиция остановилась до переключения кода, потому что тестовая обвязка отклонила штатный `compileall`. Замена файлов, возврат и проверка SQLite ожидают повторного прогона. `APPLY=SKIPPED`. [Отчёт ThinkCentre `4c044f9b`](https://github.com/1521572-lang/xgw/blob/4c044f9b54aa530cf9e9712c83d6b4231766ecab/docs/reports/2026-12-17T0905Z_p1-release-archive-rollback.md).
 
 **P1 · Снимок и журнал ротации.** На `cd5ac857` по ТЗ `6777e8d7` прошли TARGET 5/5 и REGRESSION 72/72. Свежий снимок показал `DEGRADED`, отвечают 2 из 5 участников. Рабочий демон ещё не публикует решение ротации. В 102 записях за предшествующие 30 минут событий `xray_restart_required` и завершённых замен не обнаружено. `APPLY=SKIPPED`. [Отчёт ThinkCentre `8cea9876`](https://github.com/1521572-lang/xgw/blob/8cea98768e66f30c991f3b8db7ba3633055da1d4/docs/reports/2026-12-17T0830Z_p1-rotation-evidence.md).
 
