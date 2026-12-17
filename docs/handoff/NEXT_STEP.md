@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Новый Linux-архив с веб-панелью
+# Следующие шаги · P1 · Допуск веб-ресурсов к публикации
 
-Flash проверяет [`e3791c78`](https://github.com/1521572-lang/xgw/commit/e3791c789a214f7f90eed5b59a7a20632356aca6). Две сборки Linux-архива включат принятые вкладки и подсказки веб-панели. В Firefox и Chromium Flash повторит сценарии из временной установки и сверит байты трёх ресурсов по HTTP. [ТЗ ThinkCentre `0b9134fe`](https://github.com/1521572-lang/xgw/blob/0b9134fe50f453aa4d538ac2004e3e93bc467b83/docs/handoff/P1-PANEL-WEB-RELEASE-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`ad22f8a7`](https://github.com/1521572-lang/xgw/commit/ad22f8a7c1e90bfed01087fbdd95994fb3bb1b14). Сборщик требует все десять файлов веб-панели в манифесте и повторно сверяет их наличие после распаковки подготовленного архива. Тесты подтверждают сохранность опубликованного архива при пропущенном или пустом файле. [ТЗ ThinkCentre `20fb6fb9`](https://github.com/1521572-lang/xgw/blob/20fb6fb97fd2f6e629f6ed7dd5ea0ffbfaf4aef9/docs/handoff/P1-PANEL-ASSETS-ARCHIVE-THINKCENTRE-2026-12-17.md).
+
+**P1 · Linux-архив с принятой веб-панелью.** На `e3791c78` по ТЗ `0b9134fe` две независимые сборки дали SHA-256 `981d02d16976728d79307f520e71070caff71ae6f45fd9ea742cfa5c885a0732`. Firefox и Chromium подтвердили вкладки, подсказки и выдачу трёх файлов веб-панели по HTTP из временной установки на 636 файлов. `APPLY=SKIPPED`. [Отчёт ThinkCentre `3773bc13`](https://github.com/1521572-lang/xgw/blob/3773bc1334f61ebc675f0f92c9c80193297833ec/docs/reports/2026-12-17T1155Z_p1-panel-web-release.md).
 
 **P2 · Всплывающие подсказки действий веб-панели.** На `b2974c1c` по ТЗ `8cb9494c` Firefox и Chromium подтвердили показ по фокусу и наведению, перемещение указателя на текст, Escape и ширину 390 px. Прошли NODE 53/53 и REGRESSION 341/341. Области статуса сохранились. `APPLY=SKIPPED`. [Отчёт ThinkCentre `2d7a1d4b`](https://github.com/1521572-lang/xgw/blob/2d7a1d4ba55741766c8cc90de5164ecaa6569de8/docs/reports/2026-12-17T1115Z_p2-panel-action-tooltips.md).
 
