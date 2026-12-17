@@ -109,6 +109,46 @@ def check_candidate(page, panel) -> None:
     print("CANDIDATE=PASS KEYBOARD=PASS NO_REQUEST_ON_FOCUS=PASS CLICK=PASS", flush=True)
 
 
+def check_action_tooltips(page, panel) -> None:
+    from playwright.sync_api import expect
+
+    page.set_viewport_size({"width": 390, "height": 800})
+    reads, writes, errors = open_demo(page, panel)
+    refresh = page.locator("#refresh")
+    refresh_tip = page.locator("#refresh-tip")
+    expect(refresh_tip).to_be_hidden()
+    refresh.focus()
+    expect(refresh_tip).to_be_visible()
+    expect(refresh).to_have_accessible_description("Заново загрузить списки серверов из подписок.")
+    expect(refresh).to_have_attribute("aria-describedby", "refresh-tip refresh-wait")
+    expect(page.locator("#refresh-wait")).to_have_attribute("role", "status")
+    page.keyboard.press("Escape")
+    expect(refresh).to_be_focused()
+    expect(refresh_tip).to_be_hidden()
+    page.locator("#tab-subs").focus()
+    refresh.focus()
+    expect(refresh_tip).to_be_visible()
+
+    page.locator("#tab-subs").focus()
+    scan, scan_tip = page.locator("#scan"), page.locator("#scan-tip")
+    scan.hover()
+    expect(scan_tip).to_be_visible()
+    scan_tip.hover()
+    expect(scan_tip).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(scan_tip).to_be_hidden()
+    page.locator("#tab-subs").hover()
+    scan.hover()
+    expect(scan_tip).to_be_visible()
+    bounds = scan_tip.bounding_box()
+    assert bounds and 0 <= bounds["x"] < bounds["x"] + bounds["width"] <= 390
+    page.locator("#tab-subs").hover()
+    expect(scan_tip).to_be_hidden()
+    expect(page.locator("#unpin-tip")).to_be_hidden()
+    assert not reads and not writes and not errors
+    print("TOOLTIPS=PASS FOCUS=PASS HOVER=PASS ESCAPE=PASS MOBILE_WIDTH=PASS", flush=True)
+
+
 def main() -> None:
     from playwright.sync_api import sync_playwright
 
@@ -133,6 +173,8 @@ def main() -> None:
                         check_baseline(context.new_page(), panel, args.baseline)
                     with closing(browser.new_context()) as context:
                         check_candidate(context.new_page(), panel)
+                    with closing(browser.new_context()) as context:
+                        check_action_tooltips(context.new_page(), panel)
         finally:
             panel.stop()
 

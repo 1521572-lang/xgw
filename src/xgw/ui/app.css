@@ -335,6 +335,31 @@ button, textarea, input { font: inherit; color: inherit; }
   animation: spin .8s linear infinite;
 }
 
+.action-help { position: relative; display: inline-flex; }
+.action-help:has(> button[hidden]) { display: none; }
+.main-box > .action-help { margin-inline-start: auto; }
+.action-tooltip {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 3;
+  inline-size: max-content;
+  max-inline-size: min(17rem, calc(100vw - 3.75rem));
+  padding: .5rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card-2);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: .87rem;
+  text-align: start;
+  white-space: normal;
+  visibility: hidden;
+}
+.action-help:not([data-dismissed]):is(:hover, :focus-within) > .action-tooltip {
+  visibility: visible;
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }

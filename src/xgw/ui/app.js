@@ -2458,6 +2458,21 @@
     "DNS-запросы шлюза снова пойдут через VPN. Имена MagicDNS (*.ts.net) на самом шлюзе перестанут разрешаться; на других устройствах всё останется.",
     () => act("tailscale/fix", { name: "dns" }, $("ts-k6-fix")), "Не принимать"));
 
+  const actionHelp = document.querySelectorAll(".action-help");
+  for (const wrapper of actionHelp) {
+    wrapper.addEventListener("pointerleave", () => {
+      if (!wrapper.matches(":focus-within")) delete wrapper.dataset.dismissed;
+    });
+    wrapper.addEventListener("focusout", () => {
+      if (!wrapper.matches(":hover")) delete wrapper.dataset.dismissed;
+    });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    for (const wrapper of actionHelp) {
+      if (wrapper.matches(":hover, :focus-within")) wrapper.dataset.dismissed = "";
+    }
+  });
   $("unpin").addEventListener("click", () => act("unpin", {}, $("unpin")));
   $("refresh").addEventListener("click", () => act("refresh", {}));
   $("scan").addEventListener("click", () => act("scan", {}));
