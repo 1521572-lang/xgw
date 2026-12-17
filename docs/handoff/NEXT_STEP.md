@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Клавиатурные вкладки серверов
+# Следующие шаги · P2 · Браузерная приёмка вкладок серверов
 
-Flash проверяет [`d60bcda8`](https://github.com/1521572-lang/xgw/commit/d60bcda8d342248fd879460c89db259d92fe3f3d). В веб-панели стрелки, Home и End перемещают фокус между вкладками серверов. Enter, пробел и щелчок открывают вкладку. Результат проверяется в демо-панели независимо от рабочего окна. [ТЗ ThinkCentre `3d002a7c`](https://github.com/1521572-lang/xgw/blob/3d002a7c2d75aa5359c94f716cfcf9ec4f8b7d19/docs/handoff/P2-PANEL-SERVER-TABS-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`6820d9cd`](https://github.com/1521572-lang/xgw/commit/6820d9cdd7591788692ef79b95d421b0fddb9303). В одноразовой VM готовится Playwright с Firefox и Chromium. Браузерная проверка сопоставит прежнее и новое поведение клавиатурных вкладок демо-панели. [ТЗ ThinkCentre `ae35075f`](https://github.com/1521572-lang/xgw/blob/ae35075f6f9a7ca07d068a2b0164afda2208a721/docs/handoff/P2-PANEL-SERVER-TABS-BROWSER-THINKCENTRE-2026-12-17.md).
+
+**P2 · Клавиатурные вкладки серверов веб-панели.** На `d60bcda8` по ТЗ `3d002a7c` прошли TARGET 1/1, NODE 53/53 и REGRESSION 341/341. Подтверждены отдельное перемещение фокуса и отсутствие запросов до активации. `BROWSER=BLOCKED`, в госте отсутствуют Firefox и Playwright. `APPLY=SKIPPED`. [Отчёт ThinkCentre `1141d341`](https://github.com/1521572-lang/xgw/blob/1141d3415e68be8ed6fba91e2e268601856fd5b0/docs/reports/2026-12-17T0955Z_p2-panel-server-tabs.md).
 
 **P1 · Файловый возврат полного Linux-архива.** На `60d504c5` по ТЗ `c660c4df` прошли TARGET 1/1 и REGRESSION 113/113. Из архива `5709e261` во временном префиксе установлены 636 файлов, 10 unit-файлов и zapret2 1.0.9. Репетиция с моделированием systemd подтвердила возврат байтов и режимов, сохранность 1.0.8 и настроек, SQLite `quick_check=ok`. `APPLY=SKIPPED`. [Отчёт ThinkCentre `c2446d47`](https://github.com/1521572-lang/xgw/blob/c2446d47cd57dc88d1c65b947a60d385236e0f48/docs/reports/2026-12-17T0925Z_p1-release-archive-rollback-r2.md).
 
