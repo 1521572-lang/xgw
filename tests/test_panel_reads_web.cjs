@@ -115,6 +115,7 @@ function page(storage = new Map(), clipboard) {
       renderRequestWait(state, "speed");
     };
     globalThis.poll = wantUsage;
+    globalThis.initServerTabs = () => showTab(tab);
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
     globalThis.showNotes = renderNotes;
     globalThis.showNetcheck = renderNetcheck;
@@ -129,6 +130,7 @@ function page(storage = new Map(), clipboard) {
   `), context);
   return {
     requests, element, poll: context.poll, reloads: () => reloads,
+    initServerTabs: context.initServerTabs,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
     showEvents: context.showEvents,
@@ -595,6 +597,58 @@ test("the speed wait note covers a single queued server and clears after recover
 
 const poolState = (mode, region, computed_at) => ({mode, summary: {region, computed_at}});
 const poolRows = (mode, region) => ({mode, region, servers: [{name: region}]});
+
+test("server tabs move focus separately from activation and restore the active tab stop", () => {
+  const storage = new Map();
+  const browser = page(storage);
+  const subs = browser.element("tab-subs");
+  const pool = browser.element("tab-pool");
+  const tabs = subs.parentElement;
+  const subsPanel = browser.element("servers-card");
+  const poolPanel = browser.element("pool-card");
+  tabs.contains = target => target === subs || target === pool;
+  let focused = subs;
+  for (const control of [subs, pool]) control.focus = () => { focused = control; };
+  const press = (key, options = {}) => {
+    let prevented = false;
+    tabs.events.keydown({
+      key, target: focused, preventDefault() { prevented = true; }, ...options,
+    });
+    return prevented;
+  };
+  browser.currentState().free_pool = poolState("observe", "EU", 42);
+  browser.initServerTabs();
+
+  assert.equal(press("End"), true);
+  assert.equal(focused, pool);
+  assert.deepEqual([subs.tabIndex, pool.tabIndex], [-1, 0]);
+  assert.deepEqual([subs.attrs["aria-selected"], pool.attrs["aria-selected"]], ["true", "false"]);
+  assert.deepEqual([subsPanel.hidden, poolPanel.hidden], [false, true]);
+  assert.equal(storage.get("xgw-tab"), "subs");
+  assert.equal(browser.requests.length, 0);
+
+  assert.equal(press("ArrowRight"), true);
+  assert.equal(focused, subs);
+  assert.equal(press("ArrowLeft"), true);
+  assert.equal(focused, pool);
+  assert.equal(press("Home"), true);
+  assert.equal(focused, subs);
+  assert.equal(press("ArrowDown"), false);
+  assert.equal(press("End", {ctrlKey: true}), false);
+  assert.equal(focused, subs);
+
+  press("End");
+  tabs.events.focusout({relatedTarget: subsPanel});
+  assert.deepEqual([subs.tabIndex, pool.tabIndex], [0, -1]);
+  assert.equal(browser.requests.length, 0);
+
+  pool.events.click();
+  assert.equal(storage.get("xgw-tab"), "pool");
+  assert.deepEqual([subs.attrs["aria-selected"], pool.attrs["aria-selected"]], ["false", "true"]);
+  assert.deepEqual([subsPanel.hidden, poolPanel.hidden], [true, false]);
+  assert.deepEqual([subs.tabIndex, pool.tabIndex], [-1, 0]);
+  assert.deepEqual(browser.requests.map(request => request.url), ["/api/pool"]);
+});
 
 test("the budget note shows recorded traffic when the forecast is incomplete", () => {
   const ui = page();

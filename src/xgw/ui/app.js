@@ -70,6 +70,7 @@
 
   // Вкладка «Подписки» или «Бесплатные серверы»: выбор помнит этот браузер (если даст).
   const TAB_KEY = "xgw-tab";
+  const SERVER_TABS = ["subs", "pool"];
   let tab = "subs";
   try {
     if (localStorage.getItem(TAB_KEY) === "pool") tab = "pool";
@@ -1859,15 +1860,19 @@
     render();
   }
 
+  function setTabStop(name) {
+    for (const key of SERVER_TABS) $(`tab-${key}`).tabIndex = key === name ? 0 : -1;
+  }
+
   function showTab(name) {
     tab = name;
     try {
       localStorage.setItem(TAB_KEY, name);
     } catch (error) { /* не запомнилось — в следующий раз откроется «Подписки» */ }
-    for (const [id, key] of [["tab-subs", "subs"], ["tab-pool", "pool"]]) {
-      $(id).setAttribute("aria-selected", String(key === name));
-      $(id).tabIndex = key === name ? 0 : -1;
+    for (const key of SERVER_TABS) {
+      $(`tab-${key}`).setAttribute("aria-selected", String(key === name));
     }
+    setTabStop(name);
     $("servers-card").hidden = name !== "subs";
     $("pool-card").hidden = name !== "pool";
     if (state) render();
@@ -2415,14 +2420,28 @@
       if (state) wantUsage(true);
     });
   }
-  $("tab-subs").addEventListener("click", () => showTab("subs"));
-  $("tab-pool").addEventListener("click", () => showTab("pool"));
-  // Стрелки влево и вправо переключают вкладки, как у вкладок в программах.
-  $("tab-subs").parentElement.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const next = tab === "subs" ? "pool" : "subs";
-    showTab(next);
-    $(`tab-${next}`).focus();
+  for (const key of SERVER_TABS) $(`tab-${key}`).addEventListener("click", () => showTab(key));
+  const serverTabList = $("tab-subs").parentElement;
+  serverTabList.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    const current = SERVER_TABS.findIndex((key) => $(`tab-${key}`) === event.target);
+    if (current < 0) return;
+    const last = SERVER_TABS.length - 1;
+    let next;
+    switch (event.key) {
+      case "ArrowLeft": next = current === 0 ? last : current - 1; break;
+      case "ArrowRight": next = current === last ? 0 : current + 1; break;
+      case "Home": next = 0; break;
+      case "End": next = last; break;
+      default: return;
+    }
+    event.preventDefault();
+    const key = SERVER_TABS[next];
+    setTabStop(key);
+    $(`tab-${key}`).focus();
+  });
+  serverTabList.addEventListener("focusout", (event) => {
+    if (!serverTabList.contains(event.relatedTarget)) setTabStop(tab);
   });
   $("phones-cancel").addEventListener("click", () => act("phones/cancel", {}, $("phones-cancel")));
   $("ts-route").addEventListener("change", () => {
