@@ -308,6 +308,9 @@ def check_subscription_dialog_focus(page, panel, baseline: Path | None = None) -
         print("SOURCE_EDIT_FOCUS_BASELINE=REPRODUCED", flush=True)
         return
     expect(edit).to_be_focused()
+    sub["host"] = "after-escape.example.test"
+    expect(page.locator("#subs")).to_contain_text("after-escape.example.test", timeout=15_000)
+    expect(edit).to_be_focused()
 
     remove = page.get_by_role("button", name="Убрать подписку Проверочная")
     confirm = page.locator("#confirm-dialog")
@@ -317,7 +320,11 @@ def check_subscription_dialog_focus(page, panel, baseline: Path | None = None) -
     expect(page.locator("#subs")).not_to_contain_text("Проверочная", timeout=15_000)
     confirm.get_by_role("button", name="Отмена").click()
     expect(confirm).to_be_hidden()
-    expect(page.locator("#add-text")).to_be_focused()
+    add = page.locator("#add-text")
+    expect(add).to_be_focused()
+    state["subscriptions"] = [sub]
+    expect(page.locator("#subs")).to_contain_text("after-escape.example.test", timeout=15_000)
+    expect(add).to_be_focused()
     assert not reads and not writes and not errors
     print("SOURCE_EDIT_FOCUS=PASS DRAFT=PASS REMOVED_SOURCE_FALLBACK=PASS NO_WRITES=PASS",
           flush=True)

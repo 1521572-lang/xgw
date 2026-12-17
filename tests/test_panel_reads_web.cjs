@@ -364,10 +364,11 @@ test("escaping a reopened subscription editor does not reuse Save", async () => 
   await escape;
 });
 
-for (const [scenario, movesFocus, reopens, expected] of [
-  ["after native focus clears", false, false, 1],
-  ["when another control has focus", true, false, 0],
-  ["when the editor reopens", false, true, 0],
+for (const [scenario, activeAfterClose, reopens, expected] of [
+  ["after native focus clears", "body", false, 1],
+  ["while the closed editor still has focus", "editor", false, 1],
+  ["when another control has focus", "add-text", false, 0],
+  ["when the editor reopens", "body", true, 0],
 ]) {
   test("subscription dialog focus: " + scenario, async () => {
     const browser = page();
@@ -378,7 +379,10 @@ for (const [scenario, movesFocus, reopens, expected] of [
     const edit = () => list.children[0].children[1].children[0];
     update(selected);
     edit().events.click();
-    browser.setActive(browser.element("edit-sub-body").children[0].children[1]);
+    const editor = browser.element("edit-sub-body");
+    const field = editor.children[0].children[1];
+    dialog.append(editor);
+    browser.setActive(field);
     update({...selected, host: "after.example.test"});
     const replacement = edit();
     list.querySelectorAll = () => [replacement];
@@ -388,7 +392,7 @@ for (const [scenario, movesFocus, reopens, expected] of [
     await dialog.events.close();
     assert.equal(restored, 0);
 
-    browser.setActive(browser.element(movesFocus ? "add-text" : "body"));
+    browser.setActive(activeAfterClose === "editor" ? field : browser.element(activeAfterClose));
     if (reopens) {
       edit().events.click();
       dialog.open = true;
@@ -398,6 +402,28 @@ for (const [scenario, movesFocus, reopens, expected] of [
     assert.equal(browser.requests.length, 0);
   });
 }
+
+test("subscription dialog focus: missing trigger while the closed confirmation still has focus", () => {
+  const browser = page();
+  const dialog = browser.element("confirm-dialog");
+  const list = browser.element("subs");
+  const selected = {name: "fixture", managed: true};
+  browser.showSubscriptions({subscriptions: [selected], links: []});
+  list.children[0].children[1].children.at(-1).events.click();
+  const cancel = new Element();
+  dialog.append(cancel);
+  browser.setActive(cancel);
+  browser.showSubscriptions({subscriptions: [], links: []});
+  const add = browser.element("add-text");
+  let restored = 0;
+  add.focus = () => { restored++; };
+  dialog.returnValue = "cancel";
+  dialog.events.close();
+
+  browser.advance(0);
+  assert.equal(restored, 1);
+  assert.equal(browser.requests.length, 0);
+});
 
 test("removing the last subscription requires confirming the updated warning", async () => {
   const browser = page();

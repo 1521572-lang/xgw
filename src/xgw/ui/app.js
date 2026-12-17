@@ -184,10 +184,11 @@
     return active && list.contains(active) ? active : null;
   }
 
-  function restoreListFocus(list, previous, fallback) {
+  function restoreListFocus(list, previous, fallback, closedDialog) {
     if (!previous || !fallback) return;
     const active = document.activeElement;
-    if (!active || (active !== previous && active !== document.body)) return;
+    if (!active) return;
+    if (active !== previous && active !== document.body && !closedDialog?.contains(active)) return;
     const action = previous.dataset.listAction;
     let target = list.contains(previous) ? previous : null;
     if (action) {
@@ -2405,9 +2406,9 @@
 
   function restoreSourceDialogFocus(dialog, origin) {
     if (!origin) return;
-    // Активный элемент может оставаться внутри закрытого диалога до конца события close.
+    // После закрытия браузер может ещё удерживать фокус внутри этого диалога.
     setTimeout(() => {
-      if (!dialog.open) restoreListFocus(origin.list, origin.button, $("add-text"));
+      if (!dialog.open) restoreListFocus(origin.list, origin.button, $("add-text"), dialog);
     }, 0);
   }
 
