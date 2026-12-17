@@ -70,9 +70,11 @@ def cli_version(prefix: Path, cwd: Path) -> str:
     ).strip()
 
 
-def restore_code(prefix: Path, saved: Path, staging: Path) -> None:
-    """Restore the archived code and keep the replaced files in private staging."""
-    for relative in CODE_PATHS:
+def restore_code(
+    prefix: Path, saved: Path, staging: Path, *, paths: tuple[Path, ...] = CODE_PATHS,
+) -> None:
+    """Restore the saved paths and keep the replaced files in private staging."""
+    for relative in paths:
         target = prefix / relative
         replacement = saved / relative
         previous = staging / relative
