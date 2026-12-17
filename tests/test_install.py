@@ -864,6 +864,74 @@ def test_retry_recovers_interrupted_code_install_before_new_preparation(
     assert not (paths.opt / "packaging.new").exists()
 
 
+@pytest.mark.parametrize("failure", ["next_preparation", "stop", "restore", "journal"])
+def test_reinstall_recovers_code_only_while_daemon_is_stopped(box, monkeypatch, failure):
+    assert box.install() == 0
+    installer = box.installer()
+    paths = box.paths
+    target = paths.lib_dir / "xgw"
+    backup = target.with_name("xgw.old")
+    pending = installer._code_pending()
+    daemon = target / "daemon.py"
+    previous = daemon.read_bytes()
+    config = paths.config_file.read_bytes()
+    launcher = paths.launcher.read_bytes()
+    target.rename(backup)
+    target.mkdir()
+    daemon.write_bytes(b"# interrupted generation\n")
+    record = (b'{"package": true, "launcher": true}'
+              if failure != "journal" else b'{"launcher": true}')
+    pending.write_bytes(record)
+
+    active = box.system.units["xgw.service"]
+    replace = os.replace
+    activity_at_restore = []
+
+    def restore(source, destination):
+        if source == backup:
+            activity_at_restore.append(active["active"])
+            if failure == "restore":
+                raise OSError("files could not be restored")
+        replace(source, destination)
+
+    def prepare(*, before_switch):
+        assert failure == "next_preparation"
+        assert not pending.exists()
+        assert daemon.read_bytes() == previous
+        raise OSError("next preparation failed")
+
+    box.system.calls.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", restore)
+        patch.setattr(installer, "_install_code", prepare)
+        if failure == "stop":
+            patch.setitem(box.system.refuse, "systemctl stop xgw.service", "stop failed")
+        assert installer.run(assume_yes=True) == 1
+
+    assert paths.config_file.read_bytes() == config
+    assert paths.launcher.read_bytes() == launcher
+    stop = ("systemctl", "stop", "xgw.service")
+    start = ("systemctl", "start", "xgw.service")
+    if failure == "next_preparation":
+        assert activity_at_restore == [False]
+        assert not pending.exists() and not backup.exists()
+        assert box.system.calls.index(stop) < box.system.calls.index(start)
+        assert active["active"]
+    else:
+        assert pending.read_bytes() == record and (backup / "daemon.py").read_bytes() == previous
+        assert start not in box.system.calls
+        assert (stop in box.system.calls) == (failure != "journal")
+        assert active["active"] == (failure != "restore")
+        if failure == "restore":
+            assert activity_at_restore == [False]
+            assert "восстановление файлов XGW не завершено" in box.text()
+            assert box.install() == 0
+            assert active["active"] and not pending.exists() and not backup.exists()
+        else:
+            assert not activity_at_restore
+            assert daemon.read_bytes() == b"# interrupted generation\n"
+
+
 def test_code_asset_sync_failure_stops_before_pausing_daemon(durability_box, monkeypatch):
     installer = durability_box.installer()
     installer._code()

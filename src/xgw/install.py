@@ -789,6 +789,10 @@ class Installer:
     def _resume_paused_daemon(self) -> None:
         if not self._daemon_paused:
             return
+        if os.path.lexists(self._code_pending()):
+            self._warn("запуск демона отложен: восстановление файлов XGW не завершено. "
+                       "Устраните ошибку и повторите установку.")
+            return
         try:
             self.runner(["systemctl", "start", "xgw.service"], timeout=DAEMON_STOP_WAIT)
             self._daemon_paused = False
@@ -869,7 +873,8 @@ class Installer:
     def _code(self, *, before_switch: Callable[[], None] | None = None) -> None:
         try:
             with file_lock(self.paths.opt / ".install-code.lock", mode=0o600):
-                self._recover_code_files()
+                before_restore = self._pause_daemon if before_switch is not None else None
+                self._recover_code_files(before_restore=before_restore)
                 self._install_code(before_switch=before_switch)
         except LockTimeout as exc:
             raise InstallError(str(exc)) from exc
@@ -881,7 +886,7 @@ class Installer:
     def _code_pending(self) -> Path:
         return self.paths.opt / ".install-code-pending.json"
 
-    def _recover_code_files(self) -> None:
+    def _recover_code_files(self, *, before_restore: Callable[[], None] | None = None) -> None:
         pending = self._code_pending()
         try:
             saved = json.loads(pending.read_text(encoding="utf-8"))
@@ -904,6 +909,9 @@ class Installer:
                 or not saved.keys() <= targets.keys()
                 or any(type(existed) is not bool for existed in saved.values())):
             raise InstallError("повреждена запись прерванного обновления XGW")
+        # A daemon started since the interruption may still be reading the live paths.
+        if before_restore is not None:
+            before_restore()
         for key in reversed(targets):
             if key not in saved:
                 continue
