@@ -4,15 +4,20 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import shutil
+import socket
 import subprocess
 import sys
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import UUID
 
 from xgw.watch.panel import PANEL_UI_FILES, require_ui_files
 
 from .gui_dashboard_prefix import stage
+from .noble_browser_image import PLAYWRIGHT
 from .release_archive_gui import prepare_archive
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,9 +37,30 @@ main()
 """
 
 
+def noble_browser_env(root: Path) -> dict[str, str]:
+    release = platform.freedesktop_os_release()
+    guest = (release.get("ID"), release.get("VERSION_ID"), platform.machine())
+    if guest != ("ubuntu", "24.04", "x86_64"):
+        raise ValueError("The browser cache requires an Ubuntu 24.04 x86_64 guest")
+    subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], timeout=5, check=True)
+    if {name for _, name in socket.if_nameindex()} != {"lo"}:
+        raise ValueError("The browser cache requires a guest with only the loopback interface")
+    root = root.resolve(strict=True)
+    if Path(sys.prefix).resolve() != root / "venv":
+        raise ValueError("Use the Python interpreter from the cached browser environment")
+    if version("playwright") != PLAYWRIGHT:
+        raise ValueError(f"The browser cache requires Playwright {PLAYWRIGHT}")
+    browsers = root / "browsers"
+    if not browsers.is_dir():
+        raise ValueError("Cached browser binaries are missing")
+    boot_id = UUID(Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip())
+    print(f"BROWSER_CACHE=PASS PLAYWRIGHT={PLAYWRIGHT} BOOT_ID={boot_id}", flush=True)
+    return {"PLAYWRIGHT_BROWSERS_PATH": str(browsers)}
+
+
 def rehearse(
     archive: Path, checksum: str, baseline: Path, browser: str, work: Path,
-    *, focus_baseline: Path | None = None,
+    *, focus_baseline: Path | None = None, browser_env: dict[str, str] | None = None,
 ) -> None:
     unpacked, prefix = work / "unpacked", work / "prefix"
     fixtures = work / "fixtures/tests"
@@ -52,6 +78,7 @@ def rehearse(
     print(f"INSTALLED_ASSETS=PASS FILES={len(PANEL_UI_FILES)}", flush=True)
     env = {
         **os.environ,
+        **(browser_env or {}),
         "PYTHONPATH": os.pathsep.join(map(str, (installed, fixtures))),
         "XGW_ROOT": str(prefix),
     }
@@ -72,15 +99,23 @@ def main() -> None:
     parser.add_argument("--focus-baseline", type=Path,
                         help="Directory with panel assets before both server-list focus fixes")
     parser.add_argument("--browser", choices=("firefox", "chromium"), default="firefox")
+    parser.add_argument("--noble-browser-root", type=Path,
+                        help="Use the prepared browser cache in an offline Noble VM")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("run as an ordinary user in the disposable VM")
+    browser_env = None
+    if args.noble_browser_root is not None:
+        try:
+            browser_env = noble_browser_env(args.noble_browser_root)
+        except (OSError, PackageNotFoundError, ValueError, subprocess.SubprocessError) as error:
+            parser.exit(1, f"BROWSER_CACHE=FAIL {error}\n")
     output = args.output.resolve(strict=True)
     focus_baseline = args.focus_baseline.resolve() if args.focus_baseline is not None else None
     with TemporaryDirectory(prefix="release-web-", dir=output) as temp:
         rehearse(args.archive.resolve(), args.sha256, args.baseline.resolve(), args.browser,
-                 Path(temp), focus_baseline=focus_baseline)
+                 Path(temp), focus_baseline=focus_baseline, browser_env=browser_env)
 
 
 if __name__ == "__main__":
