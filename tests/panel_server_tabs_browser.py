@@ -65,10 +65,24 @@ def check_baseline(page, panel, baseline: Path) -> None:
     print("BASELINE=REPRODUCED ARROW_OPENS_POOL=YES", flush=True)
 
 
-def check_candidate(page, panel) -> None:
+def check_served_assets(page, panel, reference: Path) -> None:
+    base = f"http://127.0.0.1:{panel.port}"
+    for path, name in (("/", "index.html"), ("/app.css", "app.css"), ("/app.js", "app.js")):
+        response = page.request.get(base + path)
+        try:
+            if not response.ok or response.body() != (reference / name).read_bytes():
+                raise ValueError(f"served asset differs from the release archive: {path}")
+        finally:
+            response.dispose()
+    print("SERVED_ASSETS=PASS FILES=3", flush=True)
+
+
+def check_candidate(page, panel, reference_ui: Path | None = None) -> None:
     from playwright.sync_api import expect
 
     reads, writes, errors = open_demo(page, panel)
+    if reference_ui is not None:
+        check_served_assets(page, panel, reference_ui)
     subs, pool = page.locator("#tab-subs"), page.locator("#tab-pool")
     subscriptions, free_pool = page.locator("#servers-card"), page.locator("#pool-card")
     expect(subscriptions).to_be_visible()
@@ -156,6 +170,8 @@ def main() -> None:
     parser.add_argument("--browser", choices=("firefox", "chromium"), default="firefox")
     parser.add_argument("--baseline", type=Path, required=True,
                         help="Directory containing index.html and app.js from the old revision")
+    parser.add_argument("--reference-ui", type=Path,
+                        help="Directory of extracted release assets for byte comparison over HTTP")
     args = parser.parse_args()
     for name in ("index.html", "app.js"):
         if not (args.baseline / name).is_file():
@@ -172,7 +188,7 @@ def main() -> None:
                     with closing(browser.new_context()) as context:
                         check_baseline(context.new_page(), panel, args.baseline)
                     with closing(browser.new_context()) as context:
-                        check_candidate(context.new_page(), panel)
+                        check_candidate(context.new_page(), panel, args.reference_ui)
                     with closing(browser.new_context()) as context:
                         check_action_tooltips(context.new_page(), panel)
         finally:
