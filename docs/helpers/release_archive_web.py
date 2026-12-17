@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from xgw.watch.panel import PANEL_UI_FILES, require_ui_files
+
 from .gui_dashboard_prefix import stage
 from .release_archive_gui import prepare_archive
 
@@ -44,6 +46,9 @@ def rehearse(
         shutil.copyfile(ROOT / "tests" / name, fixtures / name)
 
     installed = prefix / "opt/xgw/lib"
+    reference = source / "src/xgw/ui"
+    require_ui_files(installed / "xgw/ui")
+    print(f"INSTALLED_ASSETS=PASS FILES={len(PANEL_UI_FILES)}", flush=True)
     env = {
         **os.environ,
         "PYTHONPATH": os.pathsep.join(map(str, (installed, fixtures))),
@@ -52,7 +57,7 @@ def rehearse(
     subprocess.run(
         [sys.executable, "-B", "-P", "-c", DRIVER, str(installed),
          "--browser", browser, "--baseline", str(baseline),
-         "--reference-ui", str(source / "src/xgw/ui")],
+         "--reference-ui", str(reference)],
         cwd=work, env=env, timeout=180, check=True,
     )
 

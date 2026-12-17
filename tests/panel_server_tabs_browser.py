@@ -72,14 +72,23 @@ def check_baseline(page, panel, baseline: Path) -> None:
 
 def check_served_assets(page, panel, reference: Path) -> None:
     base = f"http://127.0.0.1:{panel.port}"
-    for path, name in (("/", "index.html"), ("/app.css", "app.css"), ("/app.js", "app.js")):
-        response = page.request.get(base + path)
+    static_files = ("app.css", "app.js", "icon.svg", "zapret2.css", "zapret2.js")
+    signed_in = (("/", "index.html"), ("/zapret2", "zapret2.html"),
+                 *((f"/{name}", name) for name in static_files))
+
+    def check_bytes(request, path: str, name: str) -> None:
+        response = request.get(base + path)
         try:
             if not response.ok or response.body() != (reference / name).read_bytes():
-                raise ValueError(f"served asset differs from the release archive: {path}")
+                raise ValueError(f"served asset differs from the release archive: {name}")
         finally:
             response.dispose()
-    print("SERVED_ASSETS=PASS FILES=3", flush=True)
+
+    for path, name in signed_in:
+        check_bytes(page.request, path, name)
+    with closing(page.context.browser.new_context()) as signed_out:
+        check_bytes(signed_out.request, "/", "login.html")
+    print(f"SERVED_ASSETS=PASS FILES={len(signed_in) + 1}", flush=True)
 
 
 def check_candidate(page, panel, reference_ui: Path | None = None) -> None:
