@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Восстановление fq_codel
+# Следующие шаги · P2 · Восстановление таймеров fq_codel
 
-Flash проверяет [`1542f0d9`](https://github.com/1521572-lang/xgw/commit/1542f0d92c2021c42cf8d936bef4a71e1fea1f4f). Перед полевым сравнением очередь `fq_codel` с нестандартными параметрами восстанавливается после смены дисциплины на veth в госте. На ThinkCentre проверяется возможность подготовить план возврата по снимкам `tc` без смены рабочей очереди. [ТЗ ThinkCentre `c70ae866`](https://github.com/1521572-lang/xgw/blob/c70ae866a7326ca8cb51f217eb108a9851293559/docs/handoff/P2-FQ-CODEL-RESTORE-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`f3202db4`](https://github.com/1521572-lang/xgw/commit/f3202db44c46518fe3a55be937873470c70420e8). Кандидат восстанавливает такты CoDel для `target`, `interval` и `ce_threshold` из снимка `tc`. В гостевой VM проверяются по два отката для округляемых и точных значений и строгое совпадение конфигурации после каждого. [ТЗ ThinkCentre `c29bd176`](https://github.com/1521572-lang/xgw/blob/c29bd176190de088f9fd753aeefbfff6c8d3913d/docs/handoff/P2-FQ-CODEL-RESTORE-R2-THINKCENTRE-2026-12-17.md).
+
+**P2 · Первый прогон восстановления fq_codel.** На `1542f0d9` по ТЗ `c70ae866` прошли TARGET 16/16, REGRESSION 21/21, CAKE_SWITCH и SHUTDOWN. NATIVE дал `queue_changed`: однократное повторное применение нормализованных значений уменьшило `target`, `interval` и `ce_threshold` на 1 мкс. Рабочий WAN дал план `kernel_default` при чтении, APPLY=SKIPPED. [Отчёт ThinkCentre `172f0ab8`](https://github.com/1521572-lang/xgw/blob/172f0ab8f8801b7eca5ffd88bfe3549d09dc0ecc/docs/reports/2026-12-17T0220Z_p2-fq-codel-restore.md).
 
 **P2 · Парное сравнение CAKE и fq_codel.** На `a53b39f2` по ТЗ `3b422b6a` прошли TARGET 11/11, REGRESSION 10/10, REPLAY и SHUTDOWN. Повтор расчёта по шести округлённым строкам синтетического опыта дал медианы CAKE относительно fq_codel: полоса −14,957 %, p95 RTT −73,4 мс, потери 0 п.п. Полевой замер остаётся открытым. APPLY=SKIPPED. [Отчёт ThinkCentre `f9f5b98e`](https://github.com/1521572-lang/xgw/blob/f9f5b98ec66219a6b7264ebe582dc5366b52e2b8/docs/reports/2026-12-17T0200Z_p2-wan-sqm-compare.md).
 
