@@ -11,6 +11,8 @@ from pathlib import Path
 from xgw.net.lan import valid_interface
 
 UINT32 = 2**32 - 1
+CODEL_TICK_NS = 1 << 10
+NANOSECONDS_PER_MICROSECOND = 1000
 HANDLE = re.compile(r"[0-9a-f]{1,4}:")
 REQUIRED = ("limit", "flows", "quantum", "target", "interval", "memory_limit", "drop_batch")
 OPTIONAL = {"ecn", "ce_threshold", "ce_threshold_selector", "ce_threshold_mask"}
@@ -70,6 +72,19 @@ def parse_queue(data: object, interface: str) -> Queue:
     return Queue(handle, parsed)
 
 
+def _restore_time(dumped_us: int, maximum_us: int = UINT32) -> str:
+    """Return a tc time setting that encodes the exact dumped CoDel tick."""
+    # sch_fq_codel rounds down in both directions. Recover the tick first,
+    # then find the smallest whole-microsecond tc argument that encodes it.
+    dumped_ns = dumped_us * NANOSECONDS_PER_MICROSECOND
+    ticks = (dumped_ns + CODEL_TICK_NS - 1) // CODEL_TICK_NS
+    tick_ns = ticks * CODEL_TICK_NS
+    requested_us = (tick_ns + NANOSECONDS_PER_MICROSECOND - 1) // NANOSECONDS_PER_MICROSECOND
+    if tick_ns // NANOSECONDS_PER_MICROSECOND != dumped_us or requested_us > maximum_us:
+        raise SnapshotError("unrepresentable_time")
+    return f"{requested_us}us"
+
+
 def restore_plan(queue: Queue, filters: object, interface: str, default_qdisc: str) -> dict:
     if filters != []:
         raise SnapshotError("expected_empty_root_filters")
@@ -83,11 +98,12 @@ def restore_plan(queue: Queue, filters: object, interface: str, default_qdisc: s
     options = queue.options
     argv = [*command, "replace", *device, "handle", queue.handle, "fq_codel"]
     for key in REQUIRED:
-        unit = "us" if key in {"target", "interval"} else ""
-        argv.extend((key, f"{options[key]}{unit}"))
+        value = _restore_time(options[key]) if key in {"target", "interval"} else str(options[key])
+        argv.extend((key, value))
     argv.append("ecn" if options["ecn"] else "noecn")
     if "ce_threshold" in options:
-        argv.extend(("ce_threshold", f"{options['ce_threshold']}us"))
+        # iproute2 reserves UINT32_MAX as its absent ce_threshold sentinel.
+        argv.extend(("ce_threshold", _restore_time(options["ce_threshold"], UINT32 - 1)))
     if "ce_threshold_selector" in options:
         selector = options["ce_threshold_selector"]
         mask = options["ce_threshold_mask"]

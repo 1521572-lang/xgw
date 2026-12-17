@@ -16,11 +16,11 @@ def baseline():
             "limit": 2048,
             "flows": 512,
             "quantum": 1000,
-            "target": 7000,
-            "interval": 110000,
+            "target": 6999,
+            "interval": 109999,
             "memory_limit": 4194304,
             "drop_batch": 32,
-            "ce_threshold": 2000,
+            "ce_threshold": 1999,
             "ce_threshold_selector": 1,
             "ce_threshold_mask": 3,
         },
@@ -38,6 +38,27 @@ def test_explicit_queue_preserves_handle_units_and_disabled_ecn(baseline):
             "ce_threshold", "2000us", "ce_threshold_selector", "0x1/0x3",
         ],
     }
+
+
+def test_exact_tick_and_zero_ce_threshold_need_no_adjustment(baseline):
+    baseline[0]["options"].update(target=128, interval=12800, ce_threshold=0)
+    queue = restore.parse_queue(baseline, "wan0")
+    argv = restore.restore_plan(queue, [], "wan0", "")["restore_argv"]
+    assert argv[argv.index("target") + 1] == "128us"
+    assert argv[argv.index("interval") + 1] == "12800us"
+    assert argv[argv.index("ce_threshold") + 1] == "0us"
+
+
+@pytest.mark.parametrize(("field", "dumped_us"), [
+    ("target", 42),
+    ("interval", 2**32 - 1),
+    ("ce_threshold", 2**32 - 2),
+])
+def test_unrepresentable_time_blocks_plan(baseline, field, dumped_us):
+    baseline[0]["options"][field] = dumped_us
+    queue = restore.parse_queue(baseline, "wan0")
+    with pytest.raises(ValueError, match="unrepresentable_time"):
+        restore.restore_plan(queue, [], "wan0", "")
 
 
 def test_default_queue_requires_matching_kernel_default(baseline):
@@ -86,7 +107,7 @@ def test_additional_qdisc_or_filter_blocks_restore(baseline):
         restore.restore_plan(queue, [{"kind": "flower"}], "wan0", "")
 
 
-@pytest.mark.parametrize("changed", [False, True])
+@pytest.mark.parametrize("changed", [None, "ecn", "target"])
 def test_verify_ignores_counters_but_checks_queue_options(
     tmp_path, baseline, capsys, monkeypatch, changed,
 ):
@@ -97,14 +118,16 @@ def test_verify_ignores_counters_but_checks_queue_options(
     previous_filters.write_text("[]")
     baseline[0]["refcnt"] = 1
     baseline[0]["drops"] = 5
-    if changed:
+    if changed == "ecn":
         baseline[0]["options"]["ecn"] = True
+    if changed == "target":
+        baseline[0]["options"]["target"] -= 1
     restored.write_text(json.dumps(baseline))
     monkeypatch.setattr("sys.argv", [
         "fq_codel_restore", "--interface", "wan0", "--filters", str(previous_filters),
         "--restored", str(restored), str(original),
     ])
-    assert restore.main() == int(changed)
+    assert restore.main() == int(changed is not None)
     assert json.loads(capsys.readouterr().out) == (
         {"status": "blocked", "reason": "queue_changed"} if changed else {"status": "restored"}
     )
