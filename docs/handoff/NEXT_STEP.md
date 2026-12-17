@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Подтверждение причины остановки ротации
+# Следующие шаги · P1 · Репетиция возврата полного Linux-архива
 
-Flash проверяет [`cd5ac857`](https://github.com/1521572-lang/xgw/commit/cd5ac85732dfa5f6e2189aee9c92f13b7ae9a82d). Помощник сопоставляет снимок ротации с журналом того же запуска демона за предшествующие 30 минут. Он отдельно показывает наличие решения в снимке и недавние отказы подготовки, в том числе требование перезапуска Xray. [ТЗ ThinkCentre `6777e8d7`](https://github.com/1521572-lang/xgw/blob/6777e8d77b5886cc7e2aa01084618698eceba2fd/docs/handoff/P1-ROTATION-EVIDENCE-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`9da6ccda`](https://github.com/1521572-lang/xgw/commit/9da6ccda577195b70e8fabb5efa574592eee7dfd). В изолированной VM проверяется замена файлов из принятого архива `5709e261` и возврат к сохранённой копии. Проверка охватывает код, десять unit-файлов, установочный журнал и комплекты zapret2. [ТЗ ThinkCentre `18de1678`](https://github.com/1521572-lang/xgw/blob/18de16784582f131a0771a196aede19f4c9afb05/docs/handoff/P1-RELEASE-ARCHIVE-ROLLBACK-THINKCENTRE-2026-12-17.md).
+
+**P1 · Снимок и журнал ротации.** На `cd5ac857` по ТЗ `6777e8d7` прошли TARGET 5/5 и REGRESSION 72/72. Свежий снимок показал `DEGRADED`, отвечают 2 из 5 участников. Рабочий демон ещё не публикует решение ротации. В 102 записях за предшествующие 30 минут событий `xray_restart_required` и завершённых замен не обнаружено. `APPLY=SKIPPED`. [Отчёт ThinkCentre `8cea9876`](https://github.com/1521572-lang/xgw/blob/8cea98768e66f30c991f3b8db7ba3633055da1d4/docs/reports/2026-12-17T0830Z_p1-rotation-evidence.md).
 
 **P1 · Происхождение отличий unit-файлов.** На `ed1a014c` по ТЗ `94e6b20f` прошли TARGET 1/1 и REGRESSION 78/78. `xgw-core.service` на шлюзе совпал с прежним пакетом. Три остальных различия относятся к прежним версиям шаблонов. Уникальных локальных директив и drop-in не обнаружено. Свежий снимок показал `DEGRADED`, отвечают 2 из 5 участников. `APPLY=SKIPPED`. [Отчёт ThinkCentre `e1ea91da`](https://github.com/1521572-lang/xgw/blob/e1ea91da84a80c9bd64f7ff87b130aa6a213c7de/docs/reports/2026-12-17T0805Z_p1-release-unit-provenance.md).
 
