@@ -28,10 +28,18 @@ from pathlib import Path
 
 from xgw.config import Config
 from xgw.install import UNITS, Installer
+from xgw.net import cmd
 from xgw.paths import Paths
 
 source, prefix = map(Path, sys.argv[1:])
+paths = Paths(root=prefix)
+installed = str(paths.lib_dir / "xgw")
+staging = str(paths.lib_dir / "xgw.new")
+compile_command = [
+    sys.executable, "-I", "-m", "compileall", "-q", "-s", staging, "-p", installed, staging,
+]
 expected = iter([
+    (compile_command, None),
     (["systemctl", "is-active", "xgw.service"], "active"),
     (["systemctl", "stop", "xgw.service"], ""),
     (["systemctl", "is-active", "xgw.service"], "inactive"),
@@ -43,9 +51,13 @@ def runner(args, **kwargs):
     call = next(expected, None)
     if call is None or list(args) != call[0]:
         raise RuntimeError(f"Unexpected installer command: {args}")
+    if call[1] is None:
+        output = cmd.run(args, **kwargs)
+        print("CODE_COMPILE=PASS", flush=True)
+        return output
     return call[1]
 
-installer = Installer(Config(), Paths(root=prefix), source_root=source, runner=runner)
+installer = Installer(Config(), paths, source_root=source, runner=runner)
 installer._code(before_switch=installer._prepare_code_switch)
 installer._units()
 if next(expected, None) is not None:
