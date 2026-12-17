@@ -1,0 +1,141 @@
+"""Verify server tab keyboard behavior in a real browser against the loopback demo."""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+
+from panel_demo import build
+
+from xgw.watch.panel import new_login
+
+
+def open_demo(page, panel, baseline: Path | None = None) -> tuple[list[str], list[str], list[str]]:
+    base = f"http://127.0.0.1:{panel.port}"
+    reads, writes, errors = [], [], []
+
+    def route_demo(route):
+        request = route.request
+        url = urlsplit(request.url)
+        if not request.url.startswith(base + "/"):
+            route.abort()
+        elif request.method not in ("GET", "HEAD"):
+            writes.append(request.method)
+            route.abort()
+        elif baseline and url.path == "/" and not url.query:
+            route.fulfill(path=baseline / "index.html", content_type="text/html; charset=utf-8")
+        elif baseline and url.path == "/app.js":
+            route.fulfill(path=baseline / "app.js",
+                          content_type="text/javascript; charset=utf-8")
+        elif url.path == "/api/state":
+            response = route.fetch()
+            state = response.json()
+            state["free_pool"] = {
+                "mode": "observe", "summary": {"region": "EU", "computed_at": 42},
+            }
+            route.fulfill(status=response.status, json=state)
+        elif url.path == "/api/pool":
+            reads.append(url.path)
+            route.fulfill(json={"mode": "observe", "region": "EU", "servers": []})
+        else:
+            route.continue_()
+
+    page.on("pageerror", lambda error: errors.append(type(error).__name__))
+    page.route("**/*", route_demo)
+    with page.expect_response(lambda response: response.url == base + "/api/state" and response.ok):
+        page.goto(base + "/?login=" + new_login(panel.paths), wait_until="domcontentloaded")
+    return reads, writes, errors
+
+
+def check_baseline(page, panel, baseline: Path) -> None:
+    from playwright.sync_api import expect
+
+    reads, writes, errors = open_demo(page, panel, baseline)
+    subs, pool = page.locator("#tab-subs"), page.locator("#tab-pool")
+    subs.focus()
+    with page.expect_response("**/api/pool"):
+        page.keyboard.press("ArrowRight")
+    expect(pool).to_be_focused()
+    expect(pool).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#pool-card")).to_be_visible()
+    assert reads == ["/api/pool"] and not writes and not errors
+    print("BASELINE=REPRODUCED ARROW_OPENS_POOL=YES", flush=True)
+
+
+def check_candidate(page, panel) -> None:
+    from playwright.sync_api import expect
+
+    reads, writes, errors = open_demo(page, panel)
+    subs, pool = page.locator("#tab-subs"), page.locator("#tab-pool")
+    subscriptions, free_pool = page.locator("#servers-card"), page.locator("#pool-card")
+    expect(subscriptions).to_be_visible()
+    expect(subscriptions).to_have_accessible_name("Подписки")
+    expect(free_pool).to_be_hidden()
+    subs.focus()
+    page.keyboard.press("ArrowLeft")
+    expect(pool).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    expect(subs).to_be_focused()
+    page.keyboard.press("End")
+    expect(pool).to_be_focused()
+    expect(subs).to_have_attribute("aria-selected", "true")
+    expect(free_pool).to_be_hidden()
+    assert reads == []
+    page.keyboard.press("Tab")
+    expect(subscriptions).to_be_focused()
+    expect(subs).to_have_attribute("tabindex", "0")
+    page.keyboard.press("Shift+Tab")
+    expect(subs).to_be_focused()
+
+    page.keyboard.press("End")
+    with page.expect_response("**/api/pool"):
+        page.keyboard.press("Enter")
+    expect(free_pool).to_be_visible()
+    expect(free_pool).to_have_accessible_name("Бесплатные серверы")
+    expect(pool).to_have_attribute("aria-selected", "true")
+    page.keyboard.press("Home")
+    expect(subs).to_be_focused()
+    expect(free_pool).to_be_visible()
+    assert reads == ["/api/pool"]
+    page.keyboard.press("Space")
+    expect(subscriptions).to_be_visible()
+    expect(free_pool).to_be_hidden()
+    pool.click()
+    expect(free_pool).to_be_visible()
+    assert not writes and not errors
+    print("CANDIDATE=PASS KEYBOARD=PASS NO_REQUEST_ON_FOCUS=PASS CLICK=PASS", flush=True)
+
+
+def main() -> None:
+    from playwright.sync_api import sync_playwright
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", choices=("firefox", "chromium"), default="firefox")
+    parser.add_argument("--baseline", type=Path, required=True,
+                        help="Directory containing index.html and app.js from the old revision")
+    args = parser.parse_args()
+    for name in ("index.html", "app.js"):
+        if not (args.baseline / name).is_file():
+            parser.error(f"baseline asset missing: {name}")
+
+    with TemporaryDirectory(prefix="xgw-panel-tabs-browser-") as directory:
+        panel = build(Path(directory), 0, "work")
+        panel.start()
+        try:
+            with sync_playwright() as playwright:
+                engine = getattr(playwright, args.browser)
+                with closing(engine.launch()) as browser:
+                    print(f"BROWSER={engine.name} VERSION={browser.version}", flush=True)
+                    with closing(browser.new_context()) as context:
+                        check_baseline(context.new_page(), panel, args.baseline)
+                    with closing(browser.new_context()) as context:
+                        check_candidate(context.new_page(), panel)
+        finally:
+            panel.stop()
+
+
+if __name__ == "__main__":
+    main()
