@@ -2403,8 +2403,12 @@
   let confirmed = null;
   let editSub = null;
 
-  function restoreSourceDialogFocus(origin) {
-    if (origin) restoreListFocus(origin.list, origin.button, $("add-text"));
+  function restoreSourceDialogFocus(dialog, origin) {
+    if (!origin) return;
+    // Активный элемент может оставаться внутри закрытого диалога до конца события close.
+    setTimeout(() => {
+      if (!dialog.open) restoreListFocus(origin.list, origin.button, $("add-text"));
+    }, 0);
   }
 
   function confirmRemove(title, text, action, yes = "Убрать", tone = "danger", origin = null) {
@@ -2421,17 +2425,19 @@
   // --- события страницы -----------------------------------------------------
 
   $("confirm-dialog").addEventListener("close", () => {
+    const dialog = $("confirm-dialog");
     const { action, origin } = confirmed || {};
     confirmed = null;
-    restoreSourceDialogFocus(origin);
-    if ($("confirm-dialog").returnValue === "yes") action?.();
+    restoreSourceDialogFocus(dialog, origin);
+    if (dialog.returnValue === "yes") action?.();
   });
 
   $("edit-sub-dialog").addEventListener("close", async () => {
+    const dialog = $("edit-sub-dialog");
     const { save, origin } = editSub || {};
     editSub = null;
-    restoreSourceDialogFocus(origin);
-    if ($("edit-sub-dialog").returnValue === "save") {
+    restoreSourceDialogFocus(dialog, origin);
+    if (dialog.returnValue === "save") {
       await save?.();
     }
   });

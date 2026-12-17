@@ -27,6 +27,9 @@ class Element {
   }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
+  contains(element) {
+    return this === element || this.children.some(child => child.contains(element));
+  }
   querySelectorAll() { return []; }
   focus() {}
   showModal() {}
@@ -51,6 +54,7 @@ function page(storage = new Map(), clipboard) {
   const documentEvents = new Map();
   const windowEvents = new Map();
   const document = {
+    body: element("body"),
     getElementById: element,
     querySelectorAll: selector => selector === ".usage-period" ? periods.map(element) : [],
     hasFocus: () => true,
@@ -130,6 +134,7 @@ function page(storage = new Map(), clipboard) {
   `), context);
   return {
     requests, element, poll: context.poll, reloads: () => reloads,
+    setActive: node => { document.activeElement = node; },
     initServerTabs: context.initServerTabs,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
@@ -358,6 +363,41 @@ test("escaping a reopened subscription editor does not reuse Save", async () => 
   assert.equal(browser.requests.length, 2);
   await escape;
 });
+
+for (const [scenario, movesFocus, reopens, expected] of [
+  ["after native focus clears", false, false, 1],
+  ["when another control has focus", true, false, 0],
+  ["when the editor reopens", false, true, 0],
+]) {
+  test("subscription dialog focus: " + scenario, async () => {
+    const browser = page();
+    const dialog = browser.element("edit-sub-dialog");
+    const list = browser.element("subs");
+    const selected = {name: "fixture", host: "before.example.test", managed: true};
+    const update = sub => browser.showSubscriptions({subscriptions: [sub], links: []});
+    const edit = () => list.children[0].children[1].children[0];
+    update(selected);
+    edit().events.click();
+    browser.setActive(browser.element("edit-sub-body").children[0].children[1]);
+    update({...selected, host: "after.example.test"});
+    const replacement = edit();
+    list.querySelectorAll = () => [replacement];
+    replacement.getClientRects = () => [{}];
+    let restored = 0;
+    replacement.focus = () => { restored++; };
+    await dialog.events.close();
+    assert.equal(restored, 0);
+
+    browser.setActive(browser.element(movesFocus ? "add-text" : "body"));
+    if (reopens) {
+      edit().events.click();
+      dialog.open = true;
+    }
+    browser.advance(0);
+    assert.equal(restored, expected);
+    assert.equal(browser.requests.length, 0);
+  });
+}
 
 test("removing the last subscription requires confirming the updated warning", async () => {
   const browser = page();
