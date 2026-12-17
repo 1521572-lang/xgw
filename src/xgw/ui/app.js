@@ -2040,6 +2040,7 @@
     if (pinned) {
       return el("button", {
         class: "btn small-btn choose", type: "button", text: "Автовыбор",
+        "data-pool-action": JSON.stringify([row.id, "unpin"]),
         title: "Сервер бесплатного пула снова выбирает шлюз",
         onclick: (event) => act("freepool/pin", { id: "" }, event.currentTarget),
       });
@@ -2047,6 +2048,7 @@
     if (row.why || !flow) return null;
     return el("button", {
       class: "btn small-btn choose", type: "button", text: "Выбрать",
+        "data-pool-action": JSON.stringify([row.id, "pin"]),
       title: `Трафик бесплатного пула — через «${row.name}», пока он отвечает`,
       "aria-label": `Выбрать ${row.name}`,
       onclick: (event) => act("freepool/pin", { id: row.id }, event.currentTarget),
@@ -2072,10 +2074,27 @@
     return node;
   }
 
+  function restorePoolFocus(groups, previous) {
+    if (!previous || tab !== "pool") return;
+    const active = document.activeElement;
+    if (active !== previous && active !== document.body) return;
+    const action = previous.dataset.poolAction;
+    let target = groups.contains(previous) ? previous : null;
+    if (action) {
+      target = [...groups.querySelectorAll("button[data-pool-action]")]
+        .find((button) => button.dataset.poolAction === action);
+    }
+    const visible = target && !target.disabled && target.getClientRects().length;
+    (visible ? target : $("tab-pool")).focus({ preventScroll: true });
+  }
+
   // Серверы пула по источникам, как серверы подписок: в шапке источника — итог его опроса.
   function renderPoolGroups(s, sum) {
-    if (!poolList) {
-      $("pool-groups").replaceChildren();
+    const list = $("pool-groups");
+    const previous = list.contains(document.activeElement) ? document.activeElement : null;
+    if (!sum || !poolList) {
+      list.replaceChildren();
+      restorePoolFocus(list, previous);
       return;
     }
     const rows = poolList.servers || [];
@@ -2120,7 +2139,8 @@
       nodes.push(node);
     }
     for (const source of [...poolGroups.keys()]) if (!sources.includes(source)) poolGroups.delete(source);
-    $("pool-groups").replaceChildren(...nodes);
+    list.replaceChildren(...nodes);
+    restorePoolFocus(list, previous);
   }
 
   function renderPool(s) {
@@ -2148,7 +2168,7 @@
       $("pool-text").textContent = on
         ? "Наблюдение включено: первый опрос источников — в ближайшую минуту."
         : "Альтернативный режим: бесплатные серверы (списки GitHub, VPN Gate, VPNBook) вместо подписки. Наблюдение собирает их списки через подписку и проверяет серверы, а трафик идёт как прежде — через подписку. Включите его — и здесь появятся серверы по источникам: страна, протокол, итог проверки шлюза и задержка, как у серверов подписок.";
-      $("pool-groups").replaceChildren();
+      renderPoolGroups(s, null);
       return;
     }
     const regionsText = Object.entries(sum.by_region || {}).map(([name, count]) => `${name} ${count}`).join(", ");

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,7 +15,9 @@ from xgw.watch.panel import new_login
 
 
 def open_demo(
-    page, panel, baseline: Path | None = None, *, fail_first_pool_read: bool = False,
+    page, panel, baseline: Path | None = None, *,
+    pool_read: Callable[[int], tuple[int, dict]] | None = None,
+    pool_state: dict | None = None,
 ) -> tuple[list[str], list[str], list[str]]:
     base = f"http://127.0.0.1:{panel.port}"
     reads, writes, errors = [], [], []
@@ -35,16 +38,15 @@ def open_demo(
         elif url.path == "/api/state":
             response = route.fetch()
             state = response.json()
-            state["free_pool"] = {
+            state["free_pool"] = pool_state if pool_state is not None else {
                 "mode": "observe", "summary": {"region": "EU", "computed_at": 42},
             }
             route.fulfill(status=response.status, json=state)
         elif url.path == "/api/pool":
             reads.append(url.path)
-            if fail_first_pool_read and len(reads) == 1:
-                route.fulfill(status=503, json={"error": "fixture"})
-            else:
-                route.fulfill(json={"mode": "observe", "region": "EU", "servers": []})
+            status, data = (pool_read(len(reads)) if pool_read is not None
+                            else (200, {"mode": "observe", "region": "EU", "servers": []}))
+            route.fulfill(status=status, json=data)
         else:
             route.continue_()
 
@@ -180,7 +182,12 @@ def check_action_tooltips(page, panel) -> None:
 def check_pool_status(page, panel) -> None:
     from playwright.sync_api import expect
 
-    reads, writes, errors = open_demo(page, panel, fail_first_pool_read=True)
+    def pool_read(count):
+        if count == 1:
+            return 503, {"error": "fixture"}
+        return 200, {"mode": "observe", "region": "EU", "servers": []}
+
+    reads, writes, errors = open_demo(page, panel, pool_read=pool_read)
     tab = page.locator("#tab-pool")
     notice = page.locator("#pool-empty")
     tab.focus()
@@ -196,6 +203,51 @@ def check_pool_status(page, panel) -> None:
     print("POOL_STATUS=PASS UNAVAILABLE=PASS EMPTY=PASS FOCUS=PASS", flush=True)
 
 
+def check_pool_focus_refresh(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    summary = {"region": "EU", "computed_at": 1, "traffic": {"all": True}}
+    data = {"mode": "observe", "region": "EU", "servers": [{
+        "id": "test-eu-1", "name": "Первый", "source": "vpngate", "protocol": "sstp",
+        "verdict": "OK", "checked_at": 1, "delay_ms": 10,
+    }]}
+    reads, writes, errors = open_demo(
+        page, panel, baseline,
+        pool_read=lambda _: (200, data), pool_state={"mode": "observe", "summary": summary},
+    )
+    tab = page.locator("#tab-pool")
+    choice = page.get_by_role("button", name="Выбрать Первый")
+    tab.click()
+    expect(choice).to_be_visible(timeout=15_000)
+    choice.focus()
+    expect(choice).to_be_focused()
+    summary["computed_at"] = 2
+    data["servers"][0]["delay_ms"] = 21
+    expect(page.locator("#pool-groups")).to_contain_text("21 мс", timeout=15_000)
+    if baseline is not None:
+        expect(choice).not_to_be_focused()
+        assert not writes and not errors
+        print("POOL_FOCUS_BASELINE=REPRODUCED", flush=True)
+        return
+    expect(choice).to_be_focused()
+
+    summary["computed_at"] = 3
+    servers = data["servers"]
+    data["servers"] = []
+    expect(choice).to_have_count(0, timeout=15_000)
+    expect(tab).to_be_focused()
+
+    refresh = page.locator("#pool-refresh")
+    refresh.focus()
+    summary["computed_at"] = 4
+    data["servers"] = servers
+    expect(choice).to_be_visible(timeout=15_000)
+    expect(refresh).to_be_focused()
+    assert len(reads) == 4 and not writes and not errors
+    print("POOL_FOCUS=PASS SAME_ACTION=PASS FALLBACK=PASS OUTSIDE_FOCUS=PASS NO_WRITES=PASS",
+          flush=True)
+
+
 def main() -> None:
     from playwright.sync_api import sync_playwright
 
@@ -205,10 +257,14 @@ def main() -> None:
                         help="Directory containing index.html and app.js from the old revision")
     parser.add_argument("--reference-ui", type=Path,
                         help="Directory of extracted release assets for byte comparison over HTTP")
+    parser.add_argument("--pool-focus-baseline", type=Path,
+                        help="Directory with the panel resources before the focus fix")
     args = parser.parse_args()
-    for name in ("index.html", "app.js"):
-        if not (args.baseline / name).is_file():
-            parser.error(f"baseline asset missing: {name}")
+    for baseline in (args.baseline, args.pool_focus_baseline):
+        if baseline is not None:
+            for name in ("index.html", "app.js"):
+                if not (baseline / name).is_file():
+                    parser.error(f"baseline asset missing: {baseline / name}")
 
     with TemporaryDirectory(prefix="xgw-panel-tabs-browser-") as directory:
         panel = build(Path(directory), 0, "work")
@@ -226,6 +282,12 @@ def main() -> None:
                         check_action_tooltips(context.new_page(), panel)
                     with closing(browser.new_context()) as context:
                         check_pool_status(context.new_page(), panel)
+                    if args.pool_focus_baseline is not None:
+                        with closing(browser.new_context()) as context:
+                            check_pool_focus_refresh(context.new_page(), panel,
+                                                     args.pool_focus_baseline)
+                    with closing(browser.new_context()) as context:
+                        check_pool_focus_refresh(context.new_page(), panel)
         finally:
             panel.stop()
 
