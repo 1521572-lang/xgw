@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Браузерная приёмка вкладок серверов
+# Следующие шаги · P2 · Всплывающие подсказки веб-панели
 
-Flash проверяет [`6820d9cd`](https://github.com/1521572-lang/xgw/commit/6820d9cdd7591788692ef79b95d421b0fddb9303). В одноразовой VM готовится Playwright с Firefox и Chromium. Браузерная проверка сопоставит прежнее и новое поведение клавиатурных вкладок демо-панели. [ТЗ ThinkCentre `ae35075f`](https://github.com/1521572-lang/xgw/blob/ae35075f6f9a7ca07d068a2b0164afda2208a721/docs/handoff/P2-PANEL-SERVER-TABS-BROWSER-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`b2974c1c`](https://github.com/1521572-lang/xgw/commit/b2974c1cbd52cba1036a34c55c032113a461274e). У пяти действий веб-панели появились всплывающие подсказки при наведении и фокусе. Проверка охватывает Escape, переход указателя на текст подсказки и узкий экран. [ТЗ ThinkCentre `8cb9494c`](https://github.com/1521572-lang/xgw/blob/8cb9494c52ce97ee5ea476ca1ee4e45b3f32e18f/docs/handoff/P2-PANEL-ACTION-TOOLTIPS-THINKCENTRE-2026-12-17.md).
+
+**P2 · Браузерная приёмка вкладок серверов.** На `6820d9cd` по ТЗ `ae35075f` Firefox 162.0 и Chromium 160.0.8195.19 подтвердили различие фокуса и активации, вход в открытую панель через Tab, активацию через Enter, пробел и щелчок. GET списка появляется после активации вкладки. `APPLY=SKIPPED`. [Отчёт ThinkCentre `00c983d8`](https://github.com/1521572-lang/xgw/blob/00c983d80ee7bd15a85484928354d17306dde342/docs/reports/2026-12-17T1035Z_p2-panel-server-tabs-browser.md).
 
 **P2 · Клавиатурные вкладки серверов веб-панели.** На `d60bcda8` по ТЗ `3d002a7c` прошли TARGET 1/1, NODE 53/53 и REGRESSION 341/341. Подтверждены отдельное перемещение фокуса и отсутствие запросов до активации. `BROWSER=BLOCKED`, в госте отсутствуют Firefox и Playwright. `APPLY=SKIPPED`. [Отчёт ThinkCentre `1141d341`](https://github.com/1521572-lang/xgw/blob/1141d3415e68be8ed6fba91e2e268601856fd5b0/docs/reports/2026-12-17T0955Z_p2-panel-server-tabs.md).
 
