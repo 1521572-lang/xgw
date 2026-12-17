@@ -1229,8 +1229,10 @@ def test_uninstall_returns_the_system_to_its_original_state(gw):
 def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     """Проверяет опубликованный архив и возврат на прежний выпуск в отдельной системе."""
     from xgw import cores, zapret2_bundle
+    from xgw.generator.singbox import bridge_target
     from xgw.install import UNIT_FILES
     from xgw.paths import Paths
+    from xgw.watch.panel import PANEL_UI_FILES
 
     allow_newer = os.environ.get("XGW_TEST_ALLOW_NEWER_CORES") == "1"
     candidates = {"xray": XRAY_BIN}
@@ -1268,6 +1270,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     previous_source = Path(_PREVIOUS_SOURCE).resolve()
     for name in ("src", "packaging"):
         shutil.copytree(previous_source / name, previous / name)
+    if (previous_source / "src/xgw/gui/proton-files.txt").is_file():
+        shutil.copytree(previous_source / "vpn_ui", previous / "vpn_ui")
     shutil.copyfile(previous_source / "config.example.toml", previous / "config.example.toml")
 
     def put_cores():
@@ -1296,8 +1300,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             assert member["core"] == "sing-box" and member["tag"].startswith("proxy-hk-")
             xray = json.loads(paths.xray_config_file.read_text(encoding="utf-8"))
             outbound, = (row for row in xray["outbounds"] if row["tag"] == member["tag"])
-            assert outbound["protocol"] == "socks"
-            peer, = outbound["settings"]["servers"]
+            bridge = bridge_target(outbound)
+            assert bridge is not None
+            peer, _variant = bridge
             singbox = json.loads(paths.singbox_config_file.read_text(encoding="utf-8"))
             inbound, = (row for row in singbox["inbounds"]
                         if (row.get("listen"), row.get("listen_port"))
@@ -1312,14 +1317,24 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             if versions[core] != cores.baseline(core):
                 assert cores.accepted(paths, core) == cores.parse(versions[core])
 
-    def check_release():
-        expected = (release / "src/xgw/gui/proton-files.txt").read_text().splitlines()
+    def check_gui(source):
+        manifest = source / "src/xgw/gui/proton-files.txt"
+        if not manifest.is_file():
+            assert not installed_gui.exists()
+            return
+        expected = manifest.read_text().splitlines()
         actual = sorted(p.relative_to(installed_gui).as_posix()
                         for p in installed_gui.rglob("*")
                         if p.is_file() and "__pycache__" not in p.parts)
         assert actual == sorted(expected)
         for name in expected:
-            assert (installed_gui / name).read_bytes() == (release / "vpn_ui" / name).read_bytes()
+            assert (installed_gui / name).read_bytes() == (source / "vpn_ui" / name).read_bytes()
+
+    def check_release():
+        check_gui(release)
+        for name in PANEL_UI_FILES:
+            asset = (release / "src/xgw/ui" / name).read_bytes()
+            assert asset and (installed_code / "ui" / name).read_bytes() == asset, name
         for name in UNIT_FILES:
             assert (box.root / "etc/systemd/system" / name).read_bytes() == (
                 release / "packaging" / name
@@ -1350,14 +1365,39 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
 
     put_cores()
     install(previous)
-    assert not installed_gui.exists()
+    check_gui(previous)
+    if os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1":
+        def daemon_pid():
+            return int(box.run("systemctl", "show", "xgw.service", "-p", "MainPID", "--value")
+                       .stdout.strip())
+
+        pid = daemon_pid()
+        active = _active(gw)
+        installed_index = installed_code / "ui/index.html"
+        before_index = installed_index.read_bytes()
+        index = release / "src/xgw/ui/index.html"
+        content = index.read_bytes()
+        index.unlink()
+        try:
+            rejected = box.run("sh", str(release / "packaging/install.sh"), "--yes", "--force",
+                               check=False, timeout=60)
+            assert rejected.returncode == 1, rejected.stdout + rejected.stderr
+            assert "веб-панели" in rejected.stdout and "index.html" in rejected.stdout
+        finally:
+            index.write_bytes(content)
+        assert pid > 0 and daemon_pid() == pid and _active(gw) == active
+        assert installed_index.read_bytes() == before_index
+        assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
+        assert _exit_ip(gw) == VIA_VPN
+        print("RELEASE_INCOMPLETE_PANEL_REJECTED", flush=True)
+
     install(release)
     check_release()
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
     print("RELEASE_UPGRADE_OK", flush=True)
 
     install(previous)
-    assert not installed_gui.exists()
+    check_gui(previous)
     assert (installed_code / "install.py").read_bytes() == (
         previous / "src/xgw/install.py"
     ).read_bytes()
