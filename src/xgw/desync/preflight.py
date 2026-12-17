@@ -13,10 +13,14 @@ from ..net import cmd
 from ..zapret2_bundle import COMMIT, VERSION
 
 MANAGED_ROOT = Path("/opt/xgw/zapret2")
-# Keep the previous pin for configurations that explicitly name the installed release.
+# Keep previous pins for configurations that explicitly name an installed release.
 # Each pair comes from that release's third_party/zapret2/UPSTREAM.json.
 MANAGED_RELEASES = {
     VERSION: (COMMIT, {
+        "zapret-lib.lua": "e5a0e83ca363f8df8ff8e7460fa1dc5e3b4a930932be1048593a9465fffbd944",
+        "zapret-antidpi.lua": "89f7185d50f9313fd0678ee71edfee96b1d5a88925226067824ee0396f2d9bee",
+    }),
+    "1.0.8": ("93fbe9af8110107f44b70dba1ee956a0902f65b6", {
         "zapret-lib.lua": "79046853613128d8fcba19921a90ec91187f877ead6b893b155c1d7f7804e74e",
         "zapret-antidpi.lua": "ff6165a12d37915a98caef6462fe5bdd0138e567e447d1f65e33b5bb4e398424",
     }),

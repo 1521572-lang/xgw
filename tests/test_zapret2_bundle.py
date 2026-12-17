@@ -12,6 +12,7 @@ from test_install import Box
 from docs.helpers import zapret2_bundle_evidence as evidence
 from xgw import zapret2_bundle as bundle
 from xgw.config import load
+from xgw.desync import preflight
 
 
 def make_bundle(root):
@@ -26,6 +27,35 @@ def make_bundle(root):
                           for p in root.rglob("*") if p.is_file()}}
     (root / "bundle.json").write_text(json.dumps(manifest))
     return root
+
+
+def test_managed_lua_pins_match_the_build_inputs():
+    root = Path(__file__).resolve().parents[1]
+    upstream = json.loads((root / "third_party/zapret2/UPSTREAM.json").read_text())
+    commit, lua = preflight.MANAGED_RELEASES[bundle.VERSION]
+    assert (upstream["version"], upstream["commit"]) == (bundle.VERSION, commit)
+    for name in ("zapret-antidpi.lua", "zapret-lib.lua"):
+        assert lua[name] == upstream["files"][f"lua/{name}"]
+    config, _ = load(root / "config.example.toml")
+    assert config.zapret2.binary == f"/opt/xgw/{bundle.RELATIVE}/nfqws2"
+    assert config.zapret2.lua_dir == f"/opt/xgw/{bundle.RELATIVE}/lua"
+
+
+def test_install_keeps_the_previous_version_at_its_original_path(tmp_path):
+    opt = tmp_path / "opt"
+    old = make_bundle(opt / "zapret2/1.0.8")
+    manifest = json.loads((old / "bundle.json").read_text())
+    manifest["version"] = "1.0.8"
+    manifest["commit"] = "93fbe9af8110107f44b70dba1ee956a0902f65b6"
+    (old / "bundle.json").write_text(json.dumps(manifest))
+    before = {path: path.read_bytes() for path in old.rglob("*") if path.is_file()}
+
+    source = make_bundle(tmp_path / "source")
+    installed = bundle.install(source, opt)
+
+    assert installed == opt / bundle.RELATIVE and installed != old
+    assert bundle.validate(installed)["version"] == bundle.VERSION
+    assert {path: path.read_bytes() for path in old.rglob("*") if path.is_file()} == before
 
 
 def test_install_is_idempotent_and_wont_replace_different_bundle(tmp_path):
@@ -228,7 +258,8 @@ def test_installer_copies_bundle_and_preserves_config(tmp_path):
     assert not box.system.commands("systemctl", "start", "xgw-zapret2.service")
 
 
-def test_explicit_external_paths_survive_config_loading(tmp_path):
+@pytest.mark.parametrize("legacy_version", ["1.0.7", "1.0.8"])
+def test_explicit_external_paths_survive_config_loading(tmp_path, legacy_version):
     path = tmp_path / "config.toml"
     path.write_text('[zapret2]\nbinary="/opt/zapret2/nfqws2"\nlua_dir="/opt/zapret2/lua"\n')
     cfg, _ = load(path)
@@ -237,8 +268,8 @@ def test_explicit_external_paths_survive_config_loading(tmp_path):
     path.write_text("")
     cfg, _ = load(path)
     assert cfg.zapret2.binary == f"/opt/xgw/zapret2/{bundle.VERSION}/nfqws2"
-    path.write_text('[zapret2]\nbinary="/opt/xgw/zapret2/1.0.7/nfqws2"\n'
-                    'lua_dir="/opt/xgw/zapret2/1.0.7/lua"\n')
+    prefix = f"/opt/xgw/zapret2/{legacy_version}"
+    path.write_text(f'[zapret2]\nbinary="{prefix}/nfqws2"\nlua_dir="{prefix}/lua"\n')
     cfg, _ = load(path)
-    assert cfg.zapret2.binary == "/opt/xgw/zapret2/1.0.7/nfqws2"
-    assert cfg.zapret2.lua_dir == "/opt/xgw/zapret2/1.0.7/lua"
+    assert cfg.zapret2.binary == f"{prefix}/nfqws2"
+    assert cfg.zapret2.lua_dir == f"{prefix}/lua"

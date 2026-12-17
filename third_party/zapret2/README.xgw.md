@@ -1,6 +1,6 @@
 # zapret2 в XGW
 
-Закреплён v1.0.7, коммит 038c97e5819df10f8e8c22a2f1fffe57f2f7379b.
+Закреплён v1.0.9, коммит 7ed891086e276c9b749825d4d4b4d4e23180a593.
 Источник https://github.com/bol-van/zapret2. UPSTREAM.json содержит SHA-256 каждого файла.
 Скопированы исходники nfq2 (C, заголовки, Makefile), Lua-библиотеки zapret-lib,
 zapret-antidpi и zapret-auto, а также docs/LICENSE.txt. Содержимое upstream сохранено

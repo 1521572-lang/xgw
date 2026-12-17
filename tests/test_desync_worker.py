@@ -556,16 +556,18 @@ def test_managed_lua_mismatch_stops_before_executing_binary(monkeypatch, tmp_pat
     runner.assert_not_called()
 
 
-@pytest.mark.parametrize("lua_version", ["1.0.7", worker_preflight.VERSION])
-def test_managed_legacy_binary_requires_its_own_lua(monkeypatch, tmp_path, lua_version):
+@pytest.mark.parametrize("legacy_version", ["1.0.7", "1.0.8"])
+@pytest.mark.parametrize("same_version", [True, False])
+def test_managed_legacy_binary_requires_its_own_lua(
+        monkeypatch, tmp_path, legacy_version, same_version):
     monkeypatch.setattr(worker_preflight, "MANAGED_ROOT", tmp_path)
     monkeypatch.setattr(worker_preflight, "trusted_file", lambda path: path)
-    legacy_version = "1.0.7"
+    lua_version = legacy_version if same_version else worker_preflight.VERSION
     binary = tmp_path / legacy_version / "nfqws2"
     lua = tmp_path / lua_version / "lua" / "zapret-lib.lua"
     commit, lua_hashes = worker_preflight.MANAGED_RELEASES[lua_version]
     monkeypatch.setattr(worker_preflight, "_digest", lambda _path: lua_hashes[lua.name])
-    runner = Mock(return_value=f"github version v1.0.7 ({commit[:8]}) lua_compat_ver 4")
+    runner = Mock(return_value=f"github version v{legacy_version} ({commit[:8]}) lua_compat_ver 4")
     args = [str(binary), f"--lua-init=@{lua}"]
     if lua_version == legacy_version:
         assert worker_preflight.prepare(args, runner) == args
