@@ -15,7 +15,7 @@ from docs.helpers.wan_sqm_snapshot import SYS_NET, read_link
 PROC = Path("/proc")
 
 
-def _identity(interface: str, sys_net: Path, proc: Path) -> dict:
+def read_identity(interface: str, sys_net: Path, proc: Path) -> dict:
     link = read_link(sys_net, interface)
     if not link.has_device or link.index != link.lower_index:
         raise restore.SnapshotError("expected_direct_device")
@@ -44,14 +44,14 @@ def capture(
     default_path = proc / "sys/net/core/default_qdisc"
     if default_path.read_text().strip() != "fq_codel":
         raise restore.SnapshotError("kernel_default_is_not_fq_codel")
-    identity = _identity(interface, sys_net, proc)
+    identity = read_identity(interface, sys_net, proc)
     queue = _read_queue(interface, runner)
     filters = runner(["tc", "-j", "filter", "show", "dev", interface, "root"], timeout=3)
     if json.loads(filters) != []:
         raise restore.SnapshotError("expected_empty_root_filters")
     current_queue = _read_queue(interface, runner)
     current_default = default_path.read_text().strip()
-    if _identity(interface, sys_net, proc) != identity:
+    if read_identity(interface, sys_net, proc) != identity:
         raise restore.SnapshotError("device_changed")
     if current_queue != queue or current_default != "fq_codel":
         raise restore.SnapshotError("queue_changed_during_capture")
