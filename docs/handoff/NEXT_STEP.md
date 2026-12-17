@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Фокус при обновлении серверов подписок
+# Следующие шаги · P1 · Linux-архив с исправлениями фокуса
 
-Flash проверяет [`2e945035`](https://github.com/1521572-lang/xgw/commit/2e945035091d318b6206da5da97a7527827a8ad1). Список серверов подписок сохраняет фокус на прежнем действии при обновлении. Если действие исчезло, фокус возвращается на вкладку «Подписки». [ТЗ ThinkCentre `8b69219d`](https://github.com/1521572-lang/xgw/blob/8b69219d2151c7348ad2722176de8b40733dd5af/docs/handoff/P2-PANEL-SUBSCRIPTION-REFRESH-FOCUS-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`9607f12a`](https://github.com/1521572-lang/xgw/commit/9607f12a8f25c480be8cc4ef7c45f23eeb36b3b2). В Linux-архив вошли принятые исправления фокуса в списках подписок и FreePool. Оба сценария проверяются из временной установки с контрольной веб-панелью `096cc5a1`. [ТЗ ThinkCentre `ef885629`](https://github.com/1521572-lang/xgw/blob/ef885629cb2b79b9b9c2b76f243e2bb77ee076ce/docs/handoff/P1-PANEL-SERVER-FOCUS-RELEASE-THINKCENTRE-2026-12-17.md).
+
+**P2 · Фокус при обновлении серверов подписок.** На `2e945035` по ТЗ `8b69219d` Firefox и Chromium воспроизвели потерю фокуса на родителе. На кандидате изменение приоритета сохранило фокус, исчезновение элемента вернуло фокус на вкладку. Прежние сценарии FreePool прошли. NODE 54/54, REGRESSION 341/341, `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre `82a36bca`](https://github.com/1521572-lang/xgw/blob/82a36bca33fc20b0e48042322a4447ccfc7be701/docs/reports/2026-12-17T1832Z_p2-panel-subscription-refresh-focus.md).
 
 **P2 · Фокус при обновлении списка FreePool.** На `8f3f2203` по ТЗ `06a2027b` Firefox и Chromium воспроизвели потерю фокуса на родителе. На кандидате подтверждены сохранение той же кнопки, возврат к вкладке при её исчезновении и сохранение внешнего фокуса. Прошли NODE 54/54 и REGRESSION 341/341. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre `2a58083c`](https://github.com/1521572-lang/xgw/blob/2a58083c7818c5efa1f8d1997b913ea805bc8c1b/docs/reports/2026-12-17T1753Z_p2-panel-freepool-refresh-focus.md).
 
