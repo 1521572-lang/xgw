@@ -529,9 +529,6 @@ direct_servers = {direct_dns}
 bootstrap = ["udp://{self.inet_ip}:{self.dns_port}"]
 
 [xray]
-# Закреплённая базовая версия. Xray в отдельной системе берётся из XGW_XRAY_BIN.
-# Релизный сценарий с новым ядром воспроизводит запись о приёмке внутри стенда.
-version = "26.10.21"
 metrics_port = {self.ports['metrics']}
 socks_port = {self.ports['socks']}
 http_port = {self.ports['http']}
