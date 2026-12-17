@@ -52,3 +52,34 @@ def test_rejects_wrong_playwright_version(noble_guest, monkeypatch):
     monkeypatch.setattr(release, "version", lambda name: "0.0")
     with pytest.raises(ValueError, match="requires Playwright"):
         release.noble_browser_env(noble_guest)
+
+
+@pytest.mark.parametrize("check_dialogs", (False, True))
+def test_archive_driver_uses_installed_prefix_and_baselines(tmp_path, monkeypatch, check_dialogs):
+    dialogs = tmp_path / "dialogs" if check_dialogs else None
+    keyboard = tmp_path / "keyboard"
+    focus = tmp_path / "focus"
+    monkeypatch.setattr(release, "prepare_archive", lambda *args: None)
+    monkeypatch.setattr(release, "stage", lambda *args: None)
+    monkeypatch.setattr(release, "require_ui_files", lambda path: None)
+    calls = []
+
+    def run(command, **options):
+        calls.append((command, options))
+
+    monkeypatch.setattr(release.subprocess, "run", run)
+    release.rehearse(tmp_path / "archive.tar.gz", "sum", keyboard, "firefox", tmp_path,
+                    focus_baseline=focus, source_focus_baseline=dialogs)
+    assert len(calls) == 1
+    command, options = calls[0]
+    assert command[command.index("--baseline") + 1] == str(keyboard)
+    assert command[command.index("--pool-focus-baseline") + 1] == str(focus)
+    assert command[command.index("--subscription-focus-baseline") + 1] == str(focus)
+    assert command[command.index("--reference-ui") + 1] == str(tmp_path / "unpacked/xgw/src/xgw/ui")
+    assert command[command.index("--browser") - 1] == str(tmp_path / "prefix/opt/xgw/lib")
+    if check_dialogs:
+        assert command[command.index("--source-focus-baseline") + 1] == str(dialogs)
+        assert options["timeout"] == 240
+    else:
+        assert "--source-focus-baseline" not in command
+        assert options["timeout"] == 180

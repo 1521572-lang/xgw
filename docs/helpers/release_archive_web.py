@@ -60,7 +60,8 @@ def noble_browser_env(root: Path) -> dict[str, str]:
 
 def rehearse(
     archive: Path, checksum: str, baseline: Path, browser: str, work: Path,
-    *, focus_baseline: Path | None = None, browser_env: dict[str, str] | None = None,
+    *, focus_baseline: Path | None = None, source_focus_baseline: Path | None = None,
+    browser_env: dict[str, str] | None = None,
 ) -> None:
     unpacked, prefix = work / "unpacked", work / "prefix"
     fixtures = work / "fixtures/tests"
@@ -88,7 +89,10 @@ def rehearse(
     if focus_baseline is not None:
         command.extend(["--pool-focus-baseline", str(focus_baseline),
                         "--subscription-focus-baseline", str(focus_baseline)])
-    subprocess.run(command, cwd=work, env=env, timeout=180, check=True)
+    if source_focus_baseline is not None:
+        command.extend(["--source-focus-baseline", str(source_focus_baseline)])
+    timeout = 240 if source_focus_baseline is not None else 180
+    subprocess.run(command, cwd=work, env=env, timeout=timeout, check=True)
 
 
 def main() -> None:
@@ -98,6 +102,8 @@ def main() -> None:
     parser.add_argument("--baseline", required=True, type=Path)
     parser.add_argument("--focus-baseline", type=Path,
                         help="Directory with panel assets before both server-list focus fixes")
+    parser.add_argument("--source-focus-baseline", type=Path,
+                        help="Directory with panel assets before source dialog focus fixes")
     parser.add_argument("--browser", choices=("firefox", "chromium"), default="firefox")
     parser.add_argument("--noble-browser-root", type=Path,
                         help="Use the prepared browser cache in an offline Noble VM")
@@ -113,9 +119,13 @@ def main() -> None:
             parser.exit(1, f"BROWSER_CACHE=FAIL {error}\n")
     output = args.output.resolve(strict=True)
     focus_baseline = args.focus_baseline.resolve() if args.focus_baseline is not None else None
+    dialog_baseline = args.source_focus_baseline
+    if dialog_baseline is not None:
+        dialog_baseline = dialog_baseline.resolve()
     with TemporaryDirectory(prefix="release-web-", dir=output) as temp:
         rehearse(args.archive.resolve(), args.sha256, args.baseline.resolve(), args.browser,
-                 Path(temp), focus_baseline=focus_baseline, browser_env=browser_env)
+                 Path(temp), focus_baseline=focus_baseline, source_focus_baseline=dialog_baseline,
+                 browser_env=browser_env)
 
 
 if __name__ == "__main__":
