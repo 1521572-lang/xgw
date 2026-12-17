@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Возврат fq_codel по таймеру
+# Следующие шаги · P2 · Парные замеры исходящего трафика
 
-Flash проверяет [`e219cd2c`](https://github.com/1521572-lang/xgw/commit/e219cd2c0c8e918711afc807788746ed8ba25795). В изолированной VM таймер systemd запускает откат после завершения процесса, переключившего очередь на CAKE. Проверяются возврат исходного fq_codel с handle `0:`, повторный вызов и сохранность очереди с другим handle. [ТЗ ThinkCentre `6d8e7d6b`](https://github.com/1521572-lang/xgw/blob/6d8e7d6be23b17b369af98c4e304991cd3265138/docs/handoff/P2-FQ-CODEL-ROLLBACK-GUARD-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`22a701a2`](https://github.com/1521572-lang/xgw/commit/22a701a21281f9cc5a81d6f291b3810d78044ffe). Помощник измеряет исходящий TCP и параллельный ICMP, сверяет маршрут и очередь и сохраняет запись для парного сравнения. В гостевой VM проверяются калибровка и шесть замеров на собственном сервере в отдельном пространстве имён. Полевой замер ждёт контрольного сервера и согласованного окна. [ТЗ ThinkCentre `07c97191`](https://github.com/1521572-lang/xgw/blob/07c971914e2cc2dd06ed8d60423a7d59a272259d/docs/handoff/P2-SQM-UPLOAD-TRIAL-THINKCENTRE-2026-12-17.md).
+
+**P2 · Возврат fq_codel по таймеру.** На `e219cd2c` по ТЗ `6d8e7d6b` прошли TARGET 10/10, REGRESSION 53/53 и SHUTDOWN. В изолированной VM таймер вернул исходную очередь после `SIGKILL`, повторный вызов дал `already_restored`, а чужая очередь с handle `3a:` сохранилась. APPLY=SKIPPED. [Отчёт ThinkCentre `b88f5b6b`](https://github.com/1521572-lang/xgw/blob/b88f5b6bd34db0d6596ee6d4290155b425ae3eac/docs/reports/2026-12-17T0440Z_p2-fq-codel-rollback-guard.md).
 
 **P2 · Возврат очереди fq_codel, назначенной ядром.** На `a4af1749` по ТЗ `ee2cde91` прошли TARGET 11/11, REGRESSION 42/42, SHUTDOWN и два цикла возврата fq_codel с handle `0:` после CAKE на изолированном e1000. На рабочем WAN read-only снимок дал `captured`, APPLY=SKIPPED. [Отчёт ThinkCentre `045b808f`](https://github.com/1521572-lang/xgw/blob/045b808fda601f6b9af4587ba248410570e4dce7/docs/reports/2026-12-17T0310Z_p2-fq-codel-kernel-default.md).
 
