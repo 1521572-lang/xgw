@@ -97,6 +97,7 @@ def verify_upstream_sources(root: Path, git_dir: Path) -> int:
 def stage_sources(root: Path, tree: Path) -> None:
     """Скопировать заявленные исходники и проверить именно те байты, которые будут собраны."""
     from xgw.install import UNIT_FILES
+    from xgw.watch.panel import PANEL_UI_FILES
 
     names = source_file(root, SOURCE_MANIFEST).read_text(encoding="utf-8").splitlines()
     gui = source_file(root, GUI_MANIFEST).read_text(encoding="utf-8").splitlines()
@@ -106,6 +107,7 @@ def stage_sources(root: Path, tree: Path) -> None:
                 "pyproject.toml",
                 "src/xgw/apply/singbox_probe.py", "src/xgw/freepool/selection.py"}
     required.update(f"packaging/{unit}" for unit in UNIT_FILES)
+    required.update(f"src/xgw/ui/{name}" for name in PANEL_UI_FILES)
     required.update(path.relative_to(root).as_posix()
                     for path in (root / "src/xgw").rglob("*.py") if path.is_file())
     missing = required.difference(names)
@@ -205,7 +207,7 @@ def write_archive(tree: Path, archive: Path) -> None:
 
 
 def check_archive_runtime(archive: Path, unpacked: Path) -> None:
-    """Проверить CLI, файлы GUI и комплект zapret2 после распаковки архива."""
+    """Проверить CLI, интерфейсы и комплект zapret2 после распаковки архива."""
     with tarfile.open(archive, mode="r:gz") as payload:
         payload.extractall(unpacked, filter="data")
     subprocess.run(
@@ -221,9 +223,14 @@ import xgw.daemon
 from xgw import zapret2_bundle
 from xgw.cli import main
 from xgw.gui.bundle import source_files
+from xgw.watch.panel import PANEL_UI_FILES, UI_DIR
 
 source_files(root / "vpn_ui")
 zapret2_bundle.validate(root / zapret2_bundle.RELATIVE)
+for name in PANEL_UI_FILES:
+    asset = UI_DIR / name
+    if asset.resolve() != asset or not asset.is_file() or not asset.stat().st_size:
+        raise ValueError(f"Отсутствует обычный непустой файл веб-панели: {asset}")
 raise SystemExit(main(["--help"]))
 """,
          str(unpacked.resolve() / "xgw")],

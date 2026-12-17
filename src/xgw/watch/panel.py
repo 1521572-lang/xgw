@@ -136,6 +136,11 @@ _STATIC = {
     "/zapret2.css": ("zapret2.css", "text/css; charset=utf-8"),
     "/zapret2.js": ("zapret2.js", "text/javascript; charset=utf-8"),
 }
+PANEL_UI_FILES = (
+    "index.html", "login.html", "zapret2.html",
+    *(name for name, _content_type in _STATIC.values()),
+    "zapret2.LICENSE.txt", "zapret2.NOTICE.txt",
+)
 _CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"

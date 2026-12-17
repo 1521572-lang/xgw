@@ -138,6 +138,9 @@ def test_missing_gui_resource_stops_staging(checkout, tmp_path):
     "src/xgw/apply/singbox_probe.py",
     "src/xgw/freepool/selection.py",
     "src/xgw/desync/schema.py",
+    "src/xgw/ui/index.html",
+    "src/xgw/ui/app.js",
+    "src/xgw/ui/zapret2.NOTICE.txt",
     "src/xgw/watch/panel_netcheck.py",
     "src/xgw/watch/panel_pool.py",
     "src/xgw/watch/panel_server_requests.py",
@@ -168,6 +171,8 @@ def test_new_python_source_must_be_declared_in_release(checkout, tmp_path):
 @pytest.mark.parametrize(("path", "replacement", "error"), [
     ("src/xgw/daemon.py", None, "No module named 'xgw.daemon'"),
     ("vpn_ui/assets/world-map.svg", None, "world-map.svg"),
+    ("src/xgw/ui/index.html", None, "index.html"),
+    ("src/xgw/ui/app.js", b"", "app.js"),
     (release.bundle.RELATIVE / "bundle.json", None, "bundle.json"),
     (release.bundle.RELATIVE / "nfqws2", b"changed", "контрольная сумма не совпала"),
 ])
