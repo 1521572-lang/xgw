@@ -179,6 +179,26 @@
     list.replaceChildren(...(items.length ? items : empty ? [el("li", { class: "empty", text: empty })] : []));
   }
 
+  function focusedListItem(list) {
+    const active = document.activeElement;
+    return list.contains(active) ? active : null;
+  }
+
+  function restoreListFocus(list, previous, tabName) {
+    if (!previous || tab !== tabName) return;
+    const active = document.activeElement;
+    if (active !== previous && active !== document.body) return;
+    const action = previous.dataset.listAction;
+    let target = list.contains(previous) ? previous : null;
+    if (action) {
+      const matches = [...list.querySelectorAll("[data-list-action]")]
+        .filter((control) => control.dataset.listAction === action);
+      target = matches.length === 1 ? matches[0] : null;
+    }
+    const visible = target && !target.disabled && target.getClientRects().length;
+    (visible ? target : $("tab-" + tabName)).focus({ preventScroll: true });
+  }
+
   function setBusy(node, busy) {
     if (busy) node.dataset.busy = "1";
     else delete node.dataset.busy;
@@ -775,6 +795,7 @@
     const button = iconButton("remeasure", `Замерить скорость «${server.name}»`,
       (event) => act("speed/one", { tag: server.tag }, event.currentTarget));
     button.classList.add("speed-btn");
+    button.dataset.listAction = serverAction(server, "speed");
     button.title = busy ? "Скорость этого сервера замеряется…" : "Замерить скорость только этого сервера";
     if (busy) {
       button.dataset.busy = "1";
@@ -847,6 +868,8 @@
   // Пока шлюз не сопоставил сервер с подпиской, у него нет полного отпечатка —
   // отключить или убрать такой сервер нельзя (это длится до первого опроса подписок).
   const editable = (server) => server.fingerprint.length === 8;
+  const serverAction = (server, action) =>
+    JSON.stringify([server.source, server.fingerprint || server.tag, action]);
 
   // Ядро, которое ведёт сервер, и профиль обхода (generator/profiles.py): «Xray» — обычное
   // соединение, остальное — то, до чего сервер довела блокировка провайдера.
@@ -880,6 +903,7 @@
     if (server.status === "skipped" || !editable(server) || (server.capability || "dual") !== "dual") return null;
     const pin = server.core_pin || "auto";
     const node = el("select", {
+      "data-list-action": serverAction(server, "core"),
       class: "prio", "aria-label": `Ядро ${server.name}`,
       title: "Ядро сервера: «Авто» — шлюз выбирает сам (Xray, а при блокировке — sing-box); «Xray» или «sing-box» — только это ядро",
       onchange: () => act("core", { fingerprint: server.fingerprint, core: node.value }, node)
@@ -893,6 +917,7 @@
     if (server.status === "skipped" || !editable(server)) return null;
     const level = server.priority || "medium";
     const node = el("select", {
+      "data-list-action": serverAction(server, "priority"),
       class: `prio ${level}`, "aria-label": `Приоритет ${server.name}`,
       title: "Приоритет: шлюз берёт серверы самого высокого уровня, на котором есть живые",
       onchange: () => act("priority", { fingerprints: [server.fingerprint], level: node.value }, node)
@@ -908,6 +933,7 @@
     const label = `${on ? "Отключить" : "Включить"} ${server.name}`;
     return el("button", {
       class: "switch", type: "button", role: "switch", "aria-checked": String(on),
+      "data-list-action": serverAction(server, on ? "disable" : "enable"),
       "aria-label": label, title: on ? "Отключить: шлюз перестанет к нему обращаться" : "Включить",
       onclick: () => setServers([server.fingerprint], on ? "disabled" : "enabled"),
     });
@@ -920,6 +946,7 @@
     if (pinned || (server.status !== "member" && server.status !== "spare")) return null;
     return el("button", {
       class: "btn small-btn choose", type: "button", text: "Выбрать",
+      "data-list-action": serverAction(server, "pin"),
       title: `Весь трафик — через «${server.name}», пока не нажмёте «Автовыбор»`,
       "aria-label": `Выбрать ${server.name}`,
       onclick: (event) => act("pin", { tag: server.tag, ttl: "forever" }, event.currentTarget),
@@ -960,6 +987,14 @@
     const classes = ["server"];
     if (server.selected || pinned || main) classes.push("selected");
     if (server.status === "disabled" || server.status === "skipped") classes.push("off");
+    let remove = null;
+    if (editable(server)) {
+      remove = iconButton("remove", `Убрать ${server.name} из списка`, () => confirmRemove(
+        `Убрать сервер «${server.name}» из списка?`,
+        "Шлюз перестанет к нему обращаться, и при обновлении подписки он не вернётся. Вернуть можно в разделе «Убранные» внизу списка.",
+        () => setServers([server.fingerprint], "removed")));
+      remove.dataset.listAction = serverAction(server, "remove");
+    }
     // Две строки (app.css, «.server»): имя с метками, скорость и задержка, под ними —
     // состояние и кнопки. В одной строке с кнопками имени места не оставалось.
     return el("li", { class: classes.join(" ") },
@@ -972,10 +1007,7 @@
         coreNode(server),
         priorityNode(server),
         switchNode(server),
-        editable(server) ? iconButton("remove", `Убрать ${server.name} из списка`, () => confirmRemove(
-          `Убрать сервер «${server.name}» из списка?`,
-          "Шлюз перестанет к нему обращаться, и при обновлении подписки он не вернётся. Вернуть можно в разделе «Убранные» внизу списка.",
-          () => setServers([server.fingerprint], "removed"))) : null));
+        remove));
   }
 
   function groupNode(source) {
@@ -1068,6 +1100,8 @@
   }
 
   function renderServers(s) {
+    const list = $("groups");
+    const previous = focusedListItem(list);
     renderReserve(s);
     const used = s.servers.filter((server) => server.status !== "skipped");
     $("members-count").textContent = used.length ? String(used.length) : "";
@@ -1118,7 +1152,8 @@
       nodes.push(node);
     }
     for (const source of [...groups.keys()]) if (!sources.includes(source)) groups.delete(source);
-    $("groups").replaceChildren(...nodes);
+    list.replaceChildren(...nodes);
+    restoreListFocus(list, previous, "subs");
     const hasSources = s.subscriptions.length || s.links.length;
     $("servers-empty").hidden = nodes.length > 0;
     $("servers-empty").textContent = hasSources
@@ -1134,13 +1169,20 @@
   }
 
   function renderRemoved(s) {
+    const list = $("removed");
+    const previous = focusedListItem(list);
     $("removed-box").hidden = !s.removed.length;
     $("removed-count").textContent = String(s.removed.length);
-    fill($("removed"), s.removed.map((server) => el("li", { class: "off" },
+    fill(list, s.removed.map((server) => el("li", { class: "off" },
       el("div", { class: "row-main" },
         el("div", { class: "row-title" }, el("span", { text: server.name, title: server.name })),
         el("div", { class: "row-sub", text: sourceName(server.source) })),
-      el("button", { class: "btn ghost", type: "button", text: "Вернуть", onclick: () => setServers([server.fingerprint], "enabled") }))));
+      el("button", {
+        class: "btn ghost", type: "button", text: "Вернуть",
+        "data-list-action": serverAction(server, "restore"),
+        onclick: () => setServers([server.fingerprint], "enabled"),
+      }))));
+    restoreListFocus(list, previous, "subs");
   }
 
   // --- подписки, устройства, события ----------------------------------------
@@ -2040,7 +2082,7 @@
     if (pinned) {
       return el("button", {
         class: "btn small-btn choose", type: "button", text: "Автовыбор",
-        "data-pool-action": JSON.stringify([row.id, "unpin"]),
+        "data-list-action": JSON.stringify([row.id, "unpin"]),
         title: "Сервер бесплатного пула снова выбирает шлюз",
         onclick: (event) => act("freepool/pin", { id: "" }, event.currentTarget),
       });
@@ -2048,7 +2090,7 @@
     if (row.why || !flow) return null;
     return el("button", {
       class: "btn small-btn choose", type: "button", text: "Выбрать",
-        "data-pool-action": JSON.stringify([row.id, "pin"]),
+      "data-list-action": JSON.stringify([row.id, "pin"]),
       title: `Трафик бесплатного пула — через «${row.name}», пока он отвечает`,
       "aria-label": `Выбрать ${row.name}`,
       onclick: (event) => act("freepool/pin", { id: row.id }, event.currentTarget),
@@ -2074,27 +2116,13 @@
     return node;
   }
 
-  function restorePoolFocus(groups, previous) {
-    if (!previous || tab !== "pool") return;
-    const active = document.activeElement;
-    if (active !== previous && active !== document.body) return;
-    const action = previous.dataset.poolAction;
-    let target = groups.contains(previous) ? previous : null;
-    if (action) {
-      target = [...groups.querySelectorAll("button[data-pool-action]")]
-        .find((button) => button.dataset.poolAction === action);
-    }
-    const visible = target && !target.disabled && target.getClientRects().length;
-    (visible ? target : $("tab-pool")).focus({ preventScroll: true });
-  }
-
   // Серверы пула по источникам, как серверы подписок: в шапке источника — итог его опроса.
   function renderPoolGroups(s, sum) {
     const list = $("pool-groups");
-    const previous = list.contains(document.activeElement) ? document.activeElement : null;
+    const previous = focusedListItem(list);
     if (!sum || !poolList) {
       list.replaceChildren();
-      restorePoolFocus(list, previous);
+      restoreListFocus(list, previous, "pool");
       return;
     }
     const rows = poolList.servers || [];
@@ -2140,7 +2168,7 @@
     }
     for (const source of [...poolGroups.keys()]) if (!sources.includes(source)) poolGroups.delete(source);
     list.replaceChildren(...nodes);
-    restorePoolFocus(list, previous);
+    restoreListFocus(list, previous, "pool");
   }
 
   function renderPool(s) {

@@ -18,6 +18,7 @@ def open_demo(
     page, panel, baseline: Path | None = None, *,
     pool_read: Callable[[int], tuple[int, dict]] | None = None,
     pool_state: dict | None = None,
+    state_overrides: dict | None = None,
 ) -> tuple[list[str], list[str], list[str]]:
     base = f"http://127.0.0.1:{panel.port}"
     reads, writes, errors = [], [], []
@@ -41,6 +42,8 @@ def open_demo(
             state["free_pool"] = pool_state if pool_state is not None else {
                 "mode": "observe", "summary": {"region": "EU", "computed_at": 42},
             }
+            if state_overrides is not None:
+                state.update(state_overrides)
             route.fulfill(status=response.status, json=state)
         elif url.path == "/api/pool":
             reads.append(url.path)
@@ -248,6 +251,36 @@ def check_pool_focus_refresh(page, panel, baseline: Path | None = None) -> None:
           flush=True)
 
 
+def check_subscription_focus_refresh(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    row = {
+        "tag": "proxy-eu-1234", "fingerprint": "12345678", "name": "Проверочный",
+        "status": "member", "source": "Подписка стенда", "priority": "medium", "alive": True,
+    }
+    reads, writes, errors = open_demo(
+        page, panel, baseline, state_overrides={"servers": [row], "sources": [row["source"]]},
+    )
+    priority = page.get_by_role("combobox", name="Приоритет Проверочный")
+    expect(priority).to_be_visible(timeout=15_000)
+    priority.focus()
+    expect(priority).to_be_focused()
+    row["priority"] = "high"
+    expect(priority).to_have_value("high", timeout=15_000)
+    if baseline is not None:
+        expect(priority).not_to_be_focused()
+        assert not reads and not writes and not errors
+        print("SUBS_FOCUS_BASELINE=REPRODUCED", flush=True)
+        return
+    expect(priority).to_be_focused()
+
+    row["status"] = "skipped"
+    expect(priority).to_have_count(0, timeout=15_000)
+    expect(page.locator("#tab-subs")).to_be_focused()
+    assert not reads and not writes and not errors
+    print("SUBS_FOCUS=PASS SAME_CONTROL=PASS FALLBACK=PASS NO_WRITES=PASS", flush=True)
+
+
 def main() -> None:
     from playwright.sync_api import sync_playwright
 
@@ -259,8 +292,10 @@ def main() -> None:
                         help="Directory of extracted release assets for byte comparison over HTTP")
     parser.add_argument("--pool-focus-baseline", type=Path,
                         help="Directory with the panel resources before the focus fix")
+    parser.add_argument("--subscription-focus-baseline", type=Path,
+                        help="Directory with the panel assets before subscription focus retention")
     args = parser.parse_args()
-    for baseline in (args.baseline, args.pool_focus_baseline):
+    for baseline in (args.baseline, args.pool_focus_baseline, args.subscription_focus_baseline):
         if baseline is not None:
             for name in ("index.html", "app.js"):
                 if not (baseline / name).is_file():
@@ -288,6 +323,12 @@ def main() -> None:
                                                      args.pool_focus_baseline)
                     with closing(browser.new_context()) as context:
                         check_pool_focus_refresh(context.new_page(), panel)
+                    if args.subscription_focus_baseline is not None:
+                        with closing(browser.new_context()) as context:
+                            check_subscription_focus_refresh(context.new_page(), panel,
+                                                             args.subscription_focus_baseline)
+                    with closing(browser.new_context()) as context:
+                        check_subscription_focus_refresh(context.new_page(), panel)
         finally:
             panel.stop()
 
