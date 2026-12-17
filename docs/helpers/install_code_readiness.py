@@ -134,6 +134,24 @@ def registered_units(candidate: Path, root: Path, names: list[str]) -> dict:
             "missing": missing, "modified": modified}
 
 
+def release_bundle_status(candidate: Path, root: Path) -> dict[str, str]:
+    """Inspect the same versioned target as the full installer, without writing it."""
+    from xgw import zapret2_bundle
+
+    version = zapret2_bundle.VERSION
+    try:
+        manifest = zapret2_bundle.validate(candidate / zapret2_bundle.RELATIVE)
+    except (OSError, ValueError, TypeError, KeyError):
+        return {"version": version, "source": "INVALID", "target": "NOT_CHECKED"}
+    try:
+        installed = zapret2_bundle.check_install_target(root.resolve() / "opt/xgw", manifest)
+    except (OSError, ValueError, TypeError, KeyError):
+        target = "BLOCKED"
+    else:
+        target = "MATCH" if installed is not None else "ABSENT"
+    return {"version": version, "source": "VALID", "target": target}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
@@ -141,11 +159,19 @@ def main() -> int:
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--unit", action="append", default=[],
                         help="installed systemd unit listed by the candidate installer")
+    parser.add_argument("--release-bundle", action="store_true",
+                        help="also inspect the bundled zapret2 target and all managed units")
     args = parser.parse_args()
     try:
         result = readiness(args.baseline, args.candidate, args.root)
-        if args.unit:
-            result["registered_units"] = registered_units(args.candidate, args.root, args.unit)
+        units = args.unit
+        if args.release_bundle:
+            from xgw.install import UNIT_FILES
+
+            result["release_bundle"] = release_bundle_status(args.candidate, args.root)
+            units = units or list(UNIT_FILES)
+        if units:
+            result["registered_units"] = registered_units(args.candidate, args.root, units)
     except (OSError, ValueError):
         print("Не удалось прочитать или сверить деревья XGW", file=sys.stderr)
         return 2

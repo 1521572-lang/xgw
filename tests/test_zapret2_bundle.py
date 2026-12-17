@@ -10,6 +10,7 @@ import pytest
 from test_install import Box
 
 from docs.helpers import zapret2_bundle_evidence as evidence
+from docs.helpers.install_code_readiness import release_bundle_status
 from xgw import zapret2_bundle as bundle
 from xgw.config import load
 from xgw.desync import preflight
@@ -27,6 +28,40 @@ def make_bundle(root):
                           for p in root.rglob("*") if p.is_file()}}
     (root / "bundle.json").write_text(json.dumps(manifest))
     return root
+
+
+@pytest.mark.parametrize("target_state", ["ABSENT", "MATCH", "BLOCKED"])
+def test_release_bundle_status_matches_installer_without_writing(tmp_path, target_state):
+    candidate, root = tmp_path / "candidate", tmp_path / "root"
+    source = make_bundle(candidate / bundle.RELATIVE)
+    opt = root / "opt/xgw"
+    # A previous version in the same prefix must not count as a conflict.
+    previous = opt / "zapret2/1.0.8/nfqws2"
+    previous.parent.mkdir(parents=True)
+    previous.write_bytes(b"previous")
+    target = opt / bundle.RELATIVE
+    if target_state != "ABSENT":
+        shutil.copytree(source, target)
+        if target_state == "BLOCKED":
+            (target / "nfqws2").write_bytes(b"changed")
+    before = {path: path.read_bytes() for path in opt.rglob("*") if path.is_file()}
+
+    assert release_bundle_status(candidate, root) == {
+        "version": bundle.VERSION, "source": "VALID", "target": target_state,
+    }
+    assert {path: path.read_bytes() for path in opt.rglob("*") if path.is_file()} == before
+    assert target.exists() == (target_state != "ABSENT")
+
+
+def test_release_bundle_status_skips_target_for_invalid_source(tmp_path, monkeypatch):
+    candidate = tmp_path / "candidate"
+    source = make_bundle(candidate / bundle.RELATIVE)
+    (source / "bundle.json").unlink()
+    monkeypatch.setattr(bundle, "check_install_target", lambda *_: pytest.fail("target checked"))
+
+    assert release_bundle_status(candidate, tmp_path / "root") == {
+        "version": bundle.VERSION, "source": "INVALID", "target": "NOT_CHECKED",
+    }
 
 
 def test_managed_lua_pins_match_the_build_inputs():
