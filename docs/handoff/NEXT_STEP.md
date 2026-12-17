@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Фокус при обновлении списка FreePool
+# Следующие шаги · P2 · Фокус при обновлении серверов подписок
 
-Flash проверяет [`8f3f2203`](https://github.com/1521572-lang/xgw/commit/8f3f22033e8e48cc0b64a9a625c856b8e82e7130). При обновлении списка FreePool фокус остаётся на действии того же участника. Если действие исчезло, фокус возвращается на вкладку. Фокус вне списка сохраняется. [ТЗ ThinkCentre `06a2027b`](https://github.com/1521572-lang/xgw/blob/06a2027bba4b810f4f08ef4684f328d24f21b838/docs/handoff/P2-PANEL-FREEPOOL-REFRESH-FOCUS-THINKCENTRE-2026-12-17.md).
+Flash проверяет [`2e945035`](https://github.com/1521572-lang/xgw/commit/2e945035091d318b6206da5da97a7527827a8ad1). Список серверов подписок сохраняет фокус на прежнем действии при обновлении. Если действие исчезло, фокус возвращается на вкладку «Подписки». [ТЗ ThinkCentre `8b69219d`](https://github.com/1521572-lang/xgw/blob/8b69219d2151c7348ad2722176de8b40733dd5af/docs/handoff/P2-PANEL-SUBSCRIPTION-REFRESH-FOCUS-THINKCENTRE-2026-12-17.md).
+
+**P2 · Фокус при обновлении списка FreePool.** На `8f3f2203` по ТЗ `06a2027b` Firefox и Chromium воспроизвели потерю фокуса на родителе. На кандидате подтверждены сохранение той же кнопки, возврат к вкладке при её исчезновении и сохранение внешнего фокуса. Прошли NODE 54/54 и REGRESSION 341/341. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre `2a58083c`](https://github.com/1521572-lang/xgw/blob/2a58083c7818c5efa1f8d1997b913ea805bc8c1b/docs/reports/2026-12-17T1753Z_p2-panel-freepool-refresh-focus.md).
 
 **P1 · Linux-архив с принятым статусом списка FreePool.** На `096cc5a1` по ТЗ `cb936cfe` две сборки совпали с SHA-256 `5cb441ab89a507d2667ecf7596a43060e9a573dc40c2f47c13a2dc495cd408d0`. Во временной установке сверены 636 файлов, 10 ресурсов панели и восемь ответов по HTTP. Firefox и Chromium подтвердили статус FreePool, подсказки и клавиатурные вкладки. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre `ecc3d574`](https://github.com/1521572-lang/xgw/blob/ecc3d574c52fc72ed0103e60bdb947a3b475d536/docs/reports/2026-12-17T1717Z_p1-panel-freepool-read-release.md).
 
