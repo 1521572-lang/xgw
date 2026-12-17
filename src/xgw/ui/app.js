@@ -80,6 +80,7 @@
   let poolList = null;
   let poolAt = null;
   let poolLoading = false;
+  let poolErrorKey = null;
   // Расход трафика (/api/traffic, usage.py) — тоже отдельно: раз в минуту и при смене периода.
   const USAGE_KEY = "xgw-usage-days";
   const USAGE_REFRESH_MS = 60000;
@@ -1815,6 +1816,24 @@
     return data?.mode === selection.mode && (!selection.region || data.region === selection.region);
   }
 
+  function renderPoolStatus(selection) {
+    let text = "";
+    if (selection) {
+      if (poolErrorKey === selection.key) {
+        text = poolList
+          ? "Не удалось обновить список. Показаны предыдущие данные."
+          : "Не удалось загрузить список. Панель повторит запрос.";
+      } else if (!poolList) {
+        text = "Загружаю список серверов…";
+      } else if (!poolList.servers.length) {
+        text = "Источники ещё не дали серверов: их списки шлюз получает через подписку при опросе.";
+      }
+    }
+    const status = $("pool-empty");
+    status.hidden = !text;
+    if (status.textContent !== text) status.textContent = text;
+  }
+
   // Строки серверов пула — только пока открыта вкладка; заново — при смене сводки или режима.
   function wantPool(s) {
     const selection = poolSelection(s);
@@ -1822,6 +1841,8 @@
       poolList = null;
       poolAt = null;
     }
+    if (poolErrorKey !== selection?.key) poolErrorKey = null;
+    renderPoolStatus(selection);
     if (!selection || gone || document.hidden || tab !== "pool" || poolLoading
         || selection.key === poolAt) return;
     loadPool(selection);
@@ -1854,7 +1875,12 @@
       wantPool(state);
       return;
     }
-    if (!poolMatches(data, current) || !Array.isArray(data.servers)) return;
+    if (!poolMatches(data, current) || !Array.isArray(data.servers)) {
+      poolErrorKey = current.key;
+      renderPoolStatus(current);
+      return;
+    }
+    poolErrorKey = null;
     poolList = data;
     poolAt = current.key;
     render();
@@ -2048,11 +2074,8 @@
 
   // Серверы пула по источникам, как серверы подписок: в шапке источника — итог его опроса.
   function renderPoolGroups(s, sum) {
-    const empty = $("pool-empty");
     if (!poolList) {
       $("pool-groups").replaceChildren();
-      empty.hidden = false;
-      empty.textContent = "Загружаю список серверов…";
       return;
     }
     const rows = poolList.servers || [];
@@ -2098,8 +2121,6 @@
     }
     for (const source of [...poolGroups.keys()]) if (!sources.includes(source)) poolGroups.delete(source);
     $("pool-groups").replaceChildren(...nodes);
-    empty.hidden = rows.length > 0;
-    empty.textContent = "Источники ещё не дали серверов: их списки шлюз получает через подписку при опросе.";
   }
 
   function renderPool(s) {
@@ -2128,7 +2149,6 @@
         ? "Наблюдение включено: первый опрос источников — в ближайшую минуту."
         : "Альтернативный режим: бесплатные серверы (списки GitHub, VPN Gate, VPNBook) вместо подписки. Наблюдение собирает их списки через подписку и проверяет серверы, а трафик идёт как прежде — через подписку. Включите его — и здесь появятся серверы по источникам: страна, протокол, итог проверки шлюза и задержка, как у серверов подписок.";
       $("pool-groups").replaceChildren();
-      $("pool-empty").hidden = true;
       return;
     }
     const regionsText = Object.entries(sum.by_region || {}).map(([name, count]) => `${name} ${count}`).join(", ");

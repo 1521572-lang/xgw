@@ -13,7 +13,9 @@ from panel_demo import build
 from xgw.watch.panel import new_login
 
 
-def open_demo(page, panel, baseline: Path | None = None) -> tuple[list[str], list[str], list[str]]:
+def open_demo(
+    page, panel, baseline: Path | None = None, *, fail_first_pool_read: bool = False,
+) -> tuple[list[str], list[str], list[str]]:
     base = f"http://127.0.0.1:{panel.port}"
     reads, writes, errors = [], [], []
 
@@ -39,7 +41,10 @@ def open_demo(page, panel, baseline: Path | None = None) -> tuple[list[str], lis
             route.fulfill(status=response.status, json=state)
         elif url.path == "/api/pool":
             reads.append(url.path)
-            route.fulfill(json={"mode": "observe", "region": "EU", "servers": []})
+            if fail_first_pool_read and len(reads) == 1:
+                route.fulfill(status=503, json={"error": "fixture"})
+            else:
+                route.fulfill(json={"mode": "observe", "region": "EU", "servers": []})
         else:
             route.continue_()
 
@@ -163,6 +168,25 @@ def check_action_tooltips(page, panel) -> None:
     print("TOOLTIPS=PASS FOCUS=PASS HOVER=PASS ESCAPE=PASS MOBILE_WIDTH=PASS", flush=True)
 
 
+def check_pool_status(page, panel) -> None:
+    from playwright.sync_api import expect
+
+    reads, writes, errors = open_demo(page, panel, fail_first_pool_read=True)
+    tab = page.locator("#tab-pool")
+    notice = page.locator("#pool-empty")
+    tab.focus()
+    with page.expect_response(lambda response: response.url.endswith("/api/pool")
+                              and response.status == 503):
+        tab.click()
+    expect(notice).to_have_attribute("role", "status")
+    expect(notice).to_have_text("Не удалось загрузить список. Панель повторит запрос.")
+    expect(notice).to_be_visible()
+    expect(notice).to_contain_text("Источники ещё не дали серверов", timeout=15_000)
+    expect(tab).to_be_focused()
+    assert reads == ["/api/pool", "/api/pool"] and not writes and not errors
+    print("POOL_STATUS=PASS UNAVAILABLE=PASS EMPTY=PASS FOCUS=PASS", flush=True)
+
+
 def main() -> None:
     from playwright.sync_api import sync_playwright
 
@@ -191,6 +215,8 @@ def main() -> None:
                         check_candidate(context.new_page(), panel, args.reference_ui)
                     with closing(browser.new_context()) as context:
                         check_action_tooltips(context.new_page(), panel)
+                    with closing(browser.new_context()) as context:
+                        check_pool_status(context.new_page(), panel)
         finally:
             panel.stop()
 

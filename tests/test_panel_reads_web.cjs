@@ -859,10 +859,13 @@ test("the server list follows region and mode even when the summary timestamp re
 
 test("a list without a summary timestamp retries after a timeout", async () => {
   const browser = page();
+  const notice = browser.element("pool-empty");
   const oldSummary = poolState("observe", "EU");
   browser.showPool(oldSummary);
+  assert.equal(notice.textContent, "Загружаю список серверов…");
   browser.advance(10000);
   await settle();
+  assert.equal(notice.textContent, "Не удалось загрузить список. Панель повторит запрос.");
   browser.showPool(oldSummary);
   assert.equal(browser.requests.length, 2);
   browser.requests[1].respond(200, poolRows("observe", "EU"));
@@ -870,10 +873,12 @@ test("a list without a summary timestamp retries after a timeout", async () => {
   browser.showPool(oldSummary);
   assert.equal(browser.poolReport().region, "EU");
   assert.equal(browser.requests.length, 2);
+  assert.equal(notice.hidden, true);
 });
 
 test("a pool read failure keeps the last list and retries the same summary", async () => {
   const browser = page();
+  const notice = browser.element("pool-empty");
   browser.showPool(poolState("observe", "EU", 41));
   browser.requests[0].respond(200, {
     ...poolRows("observe", "EU"), servers: [{name: "previous"}],
@@ -884,11 +889,32 @@ test("a pool read failure keeps the last list and retries the same summary", asy
   browser.requests[1].respond(503);
   await settle();
   assert.equal(browser.poolReport().servers[0].name, "previous");
+  assert.equal(notice.textContent, "Не удалось обновить список. Показаны предыдущие данные.");
   browser.showPool(summary);
   assert.equal(browser.requests.length, 3);
   browser.requests[2].respond(200, poolRows("observe", "EU"));
   await settle();
   assert.equal(browser.poolReport().servers[0].name, "EU");
+  assert.equal(notice.hidden, true);
+});
+
+test("the pool status clears an obsolete error and distinguishes an empty catalog", async () => {
+  const browser = page();
+  const notice = browser.element("pool-empty");
+  browser.showPool(poolState("observe", "EU", 41));
+  browser.requests[0].respond(503);
+  await settle();
+  assert.equal(notice.textContent, "Не удалось загрузить список. Панель повторит запрос.");
+
+  browser.showPool(poolState("observe", "US", 42));
+  assert.equal(notice.textContent, "Загружаю список серверов…");
+  browser.requests[1].respond(200, {...poolRows("observe", "US"), servers: []});
+  await settle();
+  assert.equal(notice.hidden, false);
+  assert.match(notice.textContent, /^Источники ещё не дали серверов/);
+
+  browser.showPool({mode: "off"});
+  assert.equal(notice.hidden, true);
 });
 
 test("the yielding tab stays quiet while old requests finish", async () => {
