@@ -149,6 +149,17 @@ _LINK_SCHEMES = ("vless://", "vmess://", "trojan://", "ss://", "hysteria2://", "
 PAGE_SIGNALS = ("seen", "focused", "hidden", "closed")  # вкладка панели — для tray.open_panel
 
 
+def require_ui_files(directory: Path) -> None:
+    """Validate the files served by the packaged panel."""
+    directory = directory.absolute()
+    if not directory.is_dir() or directory.resolve() != directory:
+        raise OSError(f"Отсутствует обычный каталог веб-панели: {directory}")
+    for name in PANEL_UI_FILES:
+        asset = directory / name
+        if asset.is_symlink() or not asset.is_file() or not asset.stat().st_size:
+            raise OSError(f"Отсутствует обычный непустой файл веб-панели: {asset}")
+
+
 def token_file(paths: Paths) -> Path:
     return paths.panel_token_file
 

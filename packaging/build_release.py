@@ -223,14 +223,11 @@ import xgw.daemon
 from xgw import zapret2_bundle
 from xgw.cli import main
 from xgw.gui.bundle import source_files
-from xgw.watch.panel import PANEL_UI_FILES, UI_DIR
+from xgw.watch.panel import UI_DIR, require_ui_files
 
 source_files(root / "vpn_ui")
 zapret2_bundle.validate(root / zapret2_bundle.RELATIVE)
-for name in PANEL_UI_FILES:
-    asset = UI_DIR / name
-    if asset.resolve() != asset or not asset.is_file() or not asset.stat().st_size:
-        raise ValueError(f"Отсутствует обычный непустой файл веб-панели: {asset}")
+require_ui_files(UI_DIR)
 raise SystemExit(main(["--help"]))
 """,
          str(unpacked.resolve() / "xgw")],

@@ -644,6 +644,7 @@ class Installer:
                 self.out(f"Установка не начата: конфликт установленного комплекта zapret2 ({exc})")
                 return 1
         try:
+            panel.require_ui_files(panel.UI_DIR)
             if self._replacing_code():
                 gui_bundle.source_files(self.source_root / "vpn_ui")
             self._read_units()
@@ -984,6 +985,7 @@ class Installer:
                 if dest == target:
                     exclude = shutil.ignore_patterns("__pycache__", "_desktop")
                     shutil.copytree(source, stage, ignore=exclude)
+                    panel.require_ui_files(stage / "ui")
                     gui_bundle.copy_to_stage(self.source_root / "vpn_ui", stage / "_desktop/vpn_ui")
                 elif source.is_dir():
                     shutil.copytree(source, stage)

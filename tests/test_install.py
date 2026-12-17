@@ -705,6 +705,58 @@ def test_reinstall_rejects_invalid_python_without_stopping_daemon(box, tmp_path)
     _gateway_works(box)
 
 
+@pytest.mark.parametrize(("damage", "name"), [
+    ("missing", "index.html"),
+    ("empty", "app.js"),
+    ("symlink", "app.css"),
+])
+def test_install_rejects_incomplete_panel_before_preparing_machine(
+    box, tmp_path, monkeypatch, damage, name,
+):
+    assets = tmp_path / "web"
+    shutil.copytree(install_module.panel.UI_DIR, assets)
+    asset = assets / name
+    asset.unlink()
+    if damage == "empty":
+        asset.touch()
+    elif damage == "symlink":
+        asset.symlink_to(install_module.panel.UI_DIR / name)
+    monkeypatch.setattr(install_module.panel, "UI_DIR", assets)
+
+    before = box.paths.config_file.read_bytes()
+    assert box.install(force=True) == 1
+    assert "файл веб-панели" in box.text() and name in box.text()
+    assert not box.system.calls
+    assert not box.paths.launcher.exists() and not box.paths.journal_file.exists()
+    assert box.paths.config_file.read_bytes() == before
+
+
+def test_reinstall_rejects_missing_staged_panel_before_pausing_daemon(box, monkeypatch):
+    assert box.install() == 0
+    target = box.paths.lib_dir / "xgw"
+    staged = target.with_name("xgw.new")
+    asset = Path("ui/index.html")
+    copytree = shutil.copytree
+    previous = (target / asset).read_bytes()
+
+    def omit_file(source, destination, *args, **kwargs):
+        result = copytree(source, destination, *args, **kwargs)
+        if destination == staged:
+            (destination / asset).unlink()
+        return result
+
+    box.system.calls.clear()
+    monkeypatch.setattr(shutil, "copytree", omit_file)
+    assert box.install() == 1
+    assert "файл веб-панели" in box.text() and asset.name in box.text()
+    assert not box.system.commands("systemctl", "stop", "xgw.service")
+    assert not box.system.commands("systemctl", "start", "xgw.service")
+    assert (target / asset).read_bytes() == previous
+    assert not staged.exists() and not box.installer()._code_pending().exists()
+    assert box.system.units["xgw.service"]["active"]
+    _gateway_works(box)
+
+
 @pytest.mark.parametrize("stop_fails", [False, True])
 def test_reinstall_compiles_before_stopping_daemon(box, stop_fails):
     assert box.install() == 0
