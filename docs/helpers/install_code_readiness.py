@@ -110,28 +110,52 @@ def _compare(old: dict[Path, str], new: dict[Path, str], root: Path) -> dict:
             "matched_baseline": matched_old, "matched_candidate": matched_new}
 
 
-def registered_units(candidate: Path, root: Path, names: list[str]) -> dict:
+def registered_units(
+    candidate: Path, root: Path, names: list[str], *, baseline: Path | None = None,
+) -> dict:
     """Compare only the unit files managed by the installer."""
     if len(set(names)) != len(names) or any(
         not re.fullmatch(r"xgw(?:-[a-z0-9_.@-]+)?\.(?:service|socket)", name) for name in names
     ):
         raise ValueError("invalid managed unit names")
-    missing = []
-    modified = []
+    package = candidate.resolve() / "packaging"
+    previous_package = baseline.resolve() / "packaging" if baseline is not None else None
+    installed = root.resolve() / SYSTEMD
+    missing, modified = [], []
+    differences: dict[str, list[str]] = {
+        "matches_baseline": [], "differs_from_both": [], "baseline_unavailable": [],
+        "installed_unreadable": [],
+    }
     for name in sorted(names):
-        expected = digest(candidate.resolve() / "packaging" / name)
-        target = root.resolve() / SYSTEMD / name
+        expected = digest(package / name)
+        target = installed / name
         if not target.exists() and not target.is_symlink():
             missing.append(name)
             continue
         try:
-            matches = digest(target) == expected
+            actual = digest(target)
         except (OSError, ValueError):
-            matches = False
-        if not matches:
-            modified.append(name)
-    return {"expected": len(names), "matched": len(names) - len(missing) - len(modified),
-            "missing": missing, "modified": modified}
+            actual = None
+        if actual == expected:
+            continue
+        modified.append(name)
+        if previous_package is None:
+            continue
+        if actual is None:
+            differences["installed_unreadable"].append(name)
+            continue
+        try:
+            previous = digest(previous_package / name)
+        except (OSError, ValueError):
+            differences["baseline_unavailable"].append(name)
+        else:
+            key = "matches_baseline" if actual == previous else "differs_from_both"
+            differences[key].append(name)
+    result = {"expected": len(names), "matched": len(names) - len(missing) - len(modified),
+              "missing": missing, "modified": modified}
+    if baseline is not None:
+        result["differences"] = differences
+    return result
 
 
 def release_bundle_status(candidate: Path, root: Path) -> dict[str, str]:
@@ -160,7 +184,7 @@ def main() -> int:
     parser.add_argument("--unit", action="append", default=[],
                         help="installed systemd unit listed by the candidate installer")
     parser.add_argument("--release-bundle", action="store_true",
-                        help="also inspect the bundled zapret2 target and all managed units")
+                        help="also inspect the zapret2 target and compare units to both releases")
     args = parser.parse_args()
     try:
         result = readiness(args.baseline, args.candidate, args.root)
@@ -171,7 +195,10 @@ def main() -> int:
             result["release_bundle"] = release_bundle_status(args.candidate, args.root)
             units = units or list(UNIT_FILES)
         if units:
-            result["registered_units"] = registered_units(args.candidate, args.root, units)
+            result["registered_units"] = registered_units(
+                args.candidate, args.root, units,
+                baseline=args.baseline if args.release_bundle else None,
+            )
     except (OSError, ValueError):
         print("Не удалось прочитать или сверить деревья XGW", file=sys.stderr)
         return 2

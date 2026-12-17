@@ -115,6 +115,38 @@ def test_registered_units_distinguish_modified_and_missing_files(tmp_path):
     ]
 
 
+def test_registered_unit_differences_compare_both_package_versions(tmp_path):
+    baseline, candidate, root = (tmp_path / name for name in ("old", "new", "installed"))
+    package_units = Path("packaging")
+    managed = [
+        "xgw-core.service", "xgw-net.service", "xgw-panel-read.socket",
+        "xgw.service", "xgw-core-recover@.service", "xgw-singbox.service",
+    ]
+    for name in managed:
+        _write(candidate, package_units / name, "candidate")
+    for name in ("xgw-core.service", "xgw-net.service", "xgw.service", "xgw-singbox.service"):
+        _write(baseline, package_units / name, "baseline")
+    _write(root, check.SYSTEMD / "xgw-core.service", "baseline")
+    _write(root, check.SYSTEMD / "xgw-net.service", "local configuration")
+    _write(root, check.SYSTEMD / "xgw-panel-read.socket", "unknown version")
+    _write(root, check.SYSTEMD / "xgw-singbox.service", "candidate")
+    link = root / check.SYSTEMD / "xgw.service"
+    link.symlink_to(candidate / package_units / "xgw.service")
+
+    result = check.registered_units(candidate, root, managed, baseline=baseline)
+    assert result["expected"] == 6 and result["matched"] == 1
+    assert result["missing"] == ["xgw-core-recover@.service"]
+    assert result["modified"] == [
+        "xgw-core.service", "xgw-net.service", "xgw-panel-read.socket", "xgw.service",
+    ]
+    assert result["differences"] == {
+        "matches_baseline": ["xgw-core.service"],
+        "differs_from_both": ["xgw-net.service"],
+        "baseline_unavailable": ["xgw-panel-read.socket"],
+        "installed_unreadable": ["xgw.service"],
+    }
+
+
 @pytest.mark.parametrize("names", [["../../xgw.service"], ["systemd-user.service"], ["xgw.service"] * 2])
 def test_registered_units_rejects_nonmanaged_or_ambiguous_names(tmp_path, names):
     with pytest.raises(ValueError, match="invalid managed unit names"):
