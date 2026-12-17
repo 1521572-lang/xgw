@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("build_release", ROOT / "packaging/build_release.py")
 release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
+BUNDLE_FILES = ("nfqws2", "lua/zapret-lib.lua", "lua/zapret-antidpi.lua", "LICENSE.txt")
 
 
 @pytest.fixture
@@ -35,9 +36,17 @@ def checkout(tmp_path):
 @pytest.fixture
 def release_builder(checkout, monkeypatch):
     def compile_fixture(tree, workspace):
-        target = tree / release.bundle.RELATIVE / "nfqws2"
-        target.parent.mkdir(parents=True)
-        target.write_bytes(b"unit-test binary")
+        target = tree / release.bundle.RELATIVE
+        files = {}
+        for name in BUNDLE_FILES:
+            path = target / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            content = f"fixture: {name}".encode()
+            path.write_bytes(content)
+            files[name] = hashlib.sha256(content).hexdigest()
+        manifest = {"version": release.bundle.VERSION, "commit": release.bundle.COMMIT,
+                    "machine": release.platform.machine(), "system": "Linux", "files": files}
+        (target / "bundle.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     monkeypatch.setattr(release, "ROOT", checkout)
     monkeypatch.setattr(release.platform, "system", lambda: "Linux")
@@ -61,7 +70,8 @@ def test_release_archive_contains_only_declared_sources(checkout, tmp_path, rele
     expected.update(f"vpn_ui/{name}" for name in gui)
     upstream = json.loads((checkout / release.UPSTREAM_MANIFEST).read_text())
     expected.update(f"third_party/zapret2/{name}" for name in upstream["files"])
-    expected.add((release.bundle.RELATIVE / "nfqws2").as_posix())
+    expected.update((release.bundle.RELATIVE / name).as_posix()
+                    for name in (*BUNDLE_FILES, "bundle.json"))
     with tarfile.open(archive) as tar:
         actual = [member.name for member in tar if member.isfile()]
     assert sorted(actual) == sorted("xgw/" + name for name in expected)
@@ -155,22 +165,33 @@ def test_new_python_source_must_be_declared_in_release(checkout, tmp_path):
     assert not stage.exists()
 
 
-def test_missing_daemon_in_archive_preserves_previous_release(checkout, tmp_path, monkeypatch,
-                                                              release_builder):
+@pytest.mark.parametrize(("path", "replacement", "error"), [
+    ("src/xgw/daemon.py", None, "No module named 'xgw.daemon'"),
+    ("vpn_ui/assets/world-map.svg", None, "world-map.svg"),
+    (release.bundle.RELATIVE / "bundle.json", None, "bundle.json"),
+    (release.bundle.RELATIVE / "nfqws2", b"changed", "контрольная сумма не совпала"),
+])
+def test_invalid_archive_preserves_previous_release(checkout, tmp_path, monkeypatch, capfd,
+                                                    release_builder, path, replacement, error):
     output = tmp_path / "dist"
     archive = release_builder(output)
     checksum = archive.with_name(archive.name + ".sha256")
     previous = archive.read_bytes(), checksum.read_bytes()
     write_archive = release.write_archive
 
-    def write_incomplete_archive(tree, staged):
-        (tree / "src/xgw/daemon.py").unlink()
+    def write_corrupted_archive(tree, staged):
+        member = tree / path
+        if replacement is None:
+            member.unlink()
+        else:
+            member.write_bytes(replacement)
         write_archive(tree, staged)
 
     monkeypatch.setenv("PYTHONPATH", str(checkout / "src"))
-    monkeypatch.setattr(release, "write_archive", write_incomplete_archive)
+    monkeypatch.setattr(release, "write_archive", write_corrupted_archive)
     with pytest.raises(subprocess.CalledProcessError):
         release_builder(output)
+    assert error in capfd.readouterr().err
     assert (archive.read_bytes(), checksum.read_bytes()) == previous
     assert set(output.iterdir()) == {archive, checksum}
 

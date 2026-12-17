@@ -205,14 +205,28 @@ def write_archive(tree: Path, archive: Path) -> None:
 
 
 def check_archive_runtime(archive: Path, unpacked: Path) -> None:
-    """Запустить Python из распакованной поставки в изолированном интерпретаторе."""
+    """Проверить CLI, файлы GUI и комплект zapret2 после распаковки архива."""
     with tarfile.open(archive, mode="r:gz") as payload:
         payload.extractall(unpacked, filter="data")
     subprocess.run(
         [sys.executable, "-I", "-S", "-B", "-c",
-         "import sys; sys.path.insert(0, sys.argv[1]); "
-         "import xgw.daemon; from xgw.cli import main; raise SystemExit(main(['--help']))",
-         str(unpacked / "xgw" / "src")],
+         """\
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root / "src"))
+
+import xgw.daemon
+from xgw import zapret2_bundle
+from xgw.cli import main
+from xgw.gui.bundle import source_files
+
+source_files(root / "vpn_ui")
+zapret2_bundle.validate(root / zapret2_bundle.RELATIVE)
+raise SystemExit(main(["--help"]))
+""",
+         str(unpacked.resolve() / "xgw")],
         cwd=unpacked, check=True, stdout=subprocess.DEVNULL, timeout=30,
     )
 
