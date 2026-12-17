@@ -34,6 +34,7 @@ main()
 
 def rehearse(
     archive: Path, checksum: str, baseline: Path, browser: str, work: Path,
+    *, focus_baseline: Path | None = None,
 ) -> None:
     unpacked, prefix = work / "unpacked", work / "prefix"
     fixtures = work / "fixtures/tests"
@@ -54,12 +55,13 @@ def rehearse(
         "PYTHONPATH": os.pathsep.join(map(str, (installed, fixtures))),
         "XGW_ROOT": str(prefix),
     }
-    subprocess.run(
-        [sys.executable, "-B", "-P", "-c", DRIVER, str(installed),
-         "--browser", browser, "--baseline", str(baseline),
-         "--reference-ui", str(reference)],
-        cwd=work, env=env, timeout=180, check=True,
-    )
+    command = [sys.executable, "-B", "-P", "-c", DRIVER, str(installed),
+               "--browser", browser, "--baseline", str(baseline),
+               "--reference-ui", str(reference)]
+    if focus_baseline is not None:
+        command.extend(["--pool-focus-baseline", str(focus_baseline),
+                        "--subscription-focus-baseline", str(focus_baseline)])
+    subprocess.run(command, cwd=work, env=env, timeout=180, check=True)
 
 
 def main() -> None:
@@ -67,15 +69,18 @@ def main() -> None:
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--baseline", required=True, type=Path)
+    parser.add_argument("--focus-baseline", type=Path,
+                        help="Directory with panel assets before both server-list focus fixes")
     parser.add_argument("--browser", choices=("firefox", "chromium"), default="firefox")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("run as an ordinary user in the disposable VM")
     output = args.output.resolve(strict=True)
+    focus_baseline = args.focus_baseline.resolve() if args.focus_baseline is not None else None
     with TemporaryDirectory(prefix="release-web-", dir=output) as temp:
         rehearse(args.archive.resolve(), args.sha256, args.baseline.resolve(), args.browser,
-                 Path(temp))
+                 Path(temp), focus_baseline=focus_baseline)
 
 
 if __name__ == "__main__":
