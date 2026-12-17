@@ -181,13 +181,13 @@
 
   function focusedListItem(list) {
     const active = document.activeElement;
-    return list.contains(active) ? active : null;
+    return active && list.contains(active) ? active : null;
   }
 
-  function restoreListFocus(list, previous, tabName) {
-    if (!previous || tab !== tabName) return;
+  function restoreListFocus(list, previous, fallback) {
+    if (!previous || !fallback) return;
     const active = document.activeElement;
-    if (active !== previous && active !== document.body) return;
+    if (!active || (active !== previous && active !== document.body)) return;
     const action = previous.dataset.listAction;
     let target = list.contains(previous) ? previous : null;
     if (action) {
@@ -196,7 +196,7 @@
       target = matches.length === 1 ? matches[0] : null;
     }
     const visible = target && !target.disabled && target.getClientRects().length;
-    (visible ? target : $("tab-" + tabName)).focus({ preventScroll: true });
+    (visible ? target : fallback).focus({ preventScroll: true });
   }
 
   function setBusy(node, busy) {
@@ -1153,7 +1153,7 @@
     }
     for (const source of [...groups.keys()]) if (!sources.includes(source)) groups.delete(source);
     list.replaceChildren(...nodes);
-    restoreListFocus(list, previous, "subs");
+    restoreListFocus(list, previous, tab === "subs" && $("tab-subs"));
     const hasSources = s.subscriptions.length || s.links.length;
     $("servers-empty").hidden = nodes.length > 0;
     $("servers-empty").textContent = hasSources
@@ -1182,7 +1182,7 @@
         "data-list-action": serverAction(server, "restore"),
         onclick: () => setServers([server.fingerprint], "enabled"),
       }))));
-    restoreListFocus(list, previous, "subs");
+    restoreListFocus(list, previous, tab === "subs" && $("tab-subs"));
   }
 
   // --- подписки, устройства, события ----------------------------------------
@@ -1207,6 +1207,8 @@
   }
 
   function renderSubs(s) {
+    const list = $("subs");
+    const previous = focusedListItem(list);
     const rows = s.subscriptions.map((sub) => {
       const title = el("div", { class: "row-title" }, el("span", { text: sub.name, title: sub.name }));
       if (!sub.secure) title.append(el("span", { class: "tag warn", text: "http, без шифрования" }));
@@ -1220,9 +1222,15 @@
         : sub.fetched ? el("div", { class: "row-sub", text: "Безлимитная: лимит трафика подписка не сообщает" }) : null;
       if (quota) main.append(quota);
       const actions = el("div", { class: "row-actions" });
-      if (sub.managed) actions.append(iconButton("edit", `Изменить подписку ${sub.name}`, () => editSubscription(sub)));
+      if (sub.managed) {
+        const edit = iconButton("edit", `Изменить подписку ${sub.name}`, () => editSubscription(sub, edit));
+        edit.dataset.listAction = JSON.stringify(["edit", sub.name]);
+        actions.append(edit);
+      }
       // Убрать можно и подписку из config.toml (п. 337): файл цел, вернуть — в списке убранных.
-      actions.append(iconButton("remove", `Убрать подписку ${sub.name}`, () => removeSubscription(sub)));
+      const remove = iconButton("remove", `Убрать подписку ${sub.name}`, () => removeSubscription(sub, remove));
+      remove.dataset.listAction = JSON.stringify(["remove", sub.name]);
+      actions.append(remove);
       return el("li", {}, main, actions);
     });
     for (const gone of s.hidden_subscriptions || []) {
@@ -1231,12 +1239,17 @@
           el("div", { class: "row-title" }, el("span", { text: gone.name, title: gone.name }),
             el("span", { class: "tag", text: "убрана · из config.toml" })),
           el("div", { class: "row-sub", text: gone.host })),
-        el("button", { class: "btn ghost", type: "button", text: "Вернуть", onclick: () => act("subscription/restore", { name: gone.name }) })));
+        el("button", {
+          class: "btn ghost", type: "button", text: "Вернуть",
+          "data-list-action": JSON.stringify(["restore", gone.name]),
+          onclick: () => act("subscription/restore", { name: gone.name }),
+        })));
     }
-    fill($("subs"), rows, s.links.length ? "" : "Подписок пока нет. Вставьте адрес подписки в поле выше и нажмите «Добавить».");
+    fill(list, rows, s.links.length ? "" : "Подписок пока нет. Вставьте адрес подписки в поле выше и нажмите «Добавить».");
+    restoreListFocus(list, previous, $("add-text"));
   }
 
-  function removeSubscription(sub) {
+  function removeSubscription(sub, button) {
     const onlySource = state.subscriptions.length === 1 && !state.links.length;
     confirmRemove(`Убрать подписку «${sub.name}»?`,
       "Её серверы пропадут из списка при следующем обновлении." +
@@ -1250,10 +1263,10 @@
           return;
         }
         act("subscription/remove", { name: sub.name });
-      });
+      }, "Убрать", "danger", { list: $("subs"), button });
   }
 
-  function editSubscription(sub) {
+  function editSubscription(sub, button) {
     const uaId = "edit-sub-ua";
     const headersId = "edit-sub-headers";
     const ua = el("input", {
@@ -1287,7 +1300,7 @@
     if (sub.http) body.append(el("label", {}, allowHttp, " Разрешить HTTP для этой подписки"));
     $("edit-sub-title").textContent = `Изменить подписку «${sub.name}»`;
     $("edit-sub-body").replaceChildren(body);
-    editSubCallback = async () => {
+    const save = async () => {
       const headerObj = {};
       for (const line of headers.value.split("\n")) {
         const idx = line.indexOf(":");
@@ -1304,18 +1317,21 @@
         ...(sub.http ? { allow_http: allowHttp.checked } : {}),
       });
     };
+    editSub = { save, origin: button ? { list: $("subs"), button } : null };
     const dialog = $("edit-sub-dialog");
     dialog.returnValue = "";
     dialog.showModal();
   }
 
   function renderLinks(s) {
-    fill($("links"), s.links.map((link) => {
+    const list = $("links");
+    const previous = focusedListItem(list);
+    fill(list, s.links.map((link) => {
       const title = el("div", { class: "row-title" }, el("span", { text: link.label, title: link.label }));
       if (!link.managed) title.append(el("span", { class: "tag", text: "из config.toml" }));
-      return el("li", {},
-        el("div", { class: "row-main" }, title, el("div", { class: "row-sub", text: "отдельная ссылка сервера" })),
-        link.managed ? iconButton("remove", "Убрать ссылку сервера", () => confirmRemove(
+      let remove = null;
+      if (link.managed) {
+        remove = iconButton("remove", "Убрать ссылку сервера", () => confirmRemove(
           "Убрать ссылку сервера?", link.label, () => {
             if (gone) return;
             if (state.links.some(item => item.id === link.id && item.managed)) {
@@ -1323,8 +1339,14 @@
             } else {
               toast("Список ссылок изменился. Откройте подтверждение снова.", [], true);
             }
-          })) : null);
+          }, "Убрать", "danger", { list, button: remove }));
+        remove.dataset.listAction = JSON.stringify(["remove", link.id]);
+      }
+      return el("li", {},
+        el("div", { class: "row-main" }, title, el("div", { class: "row-sub", text: "отдельная ссылка сервера" })),
+        remove);
     }));
+    restoreListFocus(list, previous, $("add-text"));
   }
 
   function renderDevices(s) {
@@ -2122,7 +2144,7 @@
     const previous = focusedListItem(list);
     if (!sum || !poolList) {
       list.replaceChildren();
-      restoreListFocus(list, previous, "pool");
+      restoreListFocus(list, previous, tab === "pool" && $("tab-pool"));
       return;
     }
     const rows = poolList.servers || [];
@@ -2168,7 +2190,7 @@
     }
     for (const source of [...poolGroups.keys()]) if (!sources.includes(source)) poolGroups.delete(source);
     list.replaceChildren(...nodes);
-    restoreListFocus(list, previous, "pool");
+    restoreListFocus(list, previous, tab === "pool" && $("tab-pool"));
   }
 
   function renderPool(s) {
@@ -2379,14 +2401,18 @@
   // --- окна -----------------------------------------------------------------
 
   let confirmed = null;
-  let editSubCallback = null;
+  let editSub = null;
 
-  function confirmRemove(title, text, action, yes = "Убрать", tone = "danger") {
+  function restoreSourceDialogFocus(origin) {
+    if (origin) restoreListFocus(origin.list, origin.button, $("add-text"));
+  }
+
+  function confirmRemove(title, text, action, yes = "Убрать", tone = "danger", origin = null) {
     $("confirm-title").textContent = plain(title);
     $("confirm-text").textContent = plain(text);
     $("confirm-yes").textContent = yes;
     $("confirm-yes").className = `btn ${tone === "primary" ? "primary" : "danger"}`;
-    confirmed = action;
+    confirmed = { action, origin };
     const dialog = $("confirm-dialog");
     dialog.returnValue = "";
     dialog.showModal();
@@ -2395,16 +2421,18 @@
   // --- события страницы -----------------------------------------------------
 
   $("confirm-dialog").addEventListener("close", () => {
-    const action = confirmed;
+    const { action, origin } = confirmed || {};
     confirmed = null;
-    if ($("confirm-dialog").returnValue === "yes" && action) action();
+    restoreSourceDialogFocus(origin);
+    if ($("confirm-dialog").returnValue === "yes") action?.();
   });
 
   $("edit-sub-dialog").addEventListener("close", async () => {
-    const cb = editSubCallback;
-    editSubCallback = null;
-    if ($("edit-sub-dialog").returnValue === "save" && cb) {
-      await cb();
+    const { save, origin } = editSub || {};
+    editSub = null;
+    restoreSourceDialogFocus(origin);
+    if ($("edit-sub-dialog").returnValue === "save") {
+      await save?.();
     }
   });
 

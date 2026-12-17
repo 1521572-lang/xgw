@@ -281,6 +281,87 @@ def check_subscription_focus_refresh(page, panel, baseline: Path | None = None) 
     print("SUBS_FOCUS=PASS SAME_CONTROL=PASS FALLBACK=PASS NO_WRITES=PASS", flush=True)
 
 
+def check_subscription_dialog_focus(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    sub = {
+        "name": "Проверочная", "host": "first.example.test", "servers": 1,
+        "secure": True, "managed": True,
+    }
+    state = {"subscriptions": [sub], "links": []}
+    reads, writes, errors = open_demo(page, panel, baseline, state_overrides=state)
+    edit = page.get_by_role("button", name="Изменить подписку Проверочная")
+    editor = page.locator("#edit-sub-dialog")
+    edit.press("Enter")
+    expect(editor).to_be_visible()
+    agent = editor.get_by_label("User-Agent")
+    agent.fill("Draft/1.0")
+    sub["host"] = "changed.example.test"
+    expect(page.locator("#subs")).to_contain_text("changed.example.test", timeout=15_000)
+    expect(agent).to_have_value("Draft/1.0")
+    expect(agent).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(editor).to_be_hidden()
+    if baseline is not None:
+        expect(edit).not_to_be_focused()
+        assert not reads and not writes and not errors
+        print("SOURCE_EDIT_FOCUS_BASELINE=REPRODUCED", flush=True)
+        return
+    expect(edit).to_be_focused()
+
+    remove = page.get_by_role("button", name="Убрать подписку Проверочная")
+    confirm = page.locator("#confirm-dialog")
+    remove.press("Enter")
+    expect(confirm).to_be_visible()
+    state["subscriptions"] = []
+    expect(page.locator("#subs")).not_to_contain_text("Проверочная", timeout=15_000)
+    confirm.get_by_role("button", name="Отмена").click()
+    expect(confirm).to_be_hidden()
+    expect(page.locator("#add-text")).to_be_focused()
+    assert not reads and not writes and not errors
+    print("SOURCE_EDIT_FOCUS=PASS DRAFT=PASS REMOVED_SOURCE_FALLBACK=PASS NO_WRITES=PASS",
+          flush=True)
+
+
+def check_link_dialog_focus(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    one = {"id": "0123456789ab", "label": "Первый", "managed": True}
+    other = {"id": "fedcba987654", "label": "Другой", "managed": True}
+    state = {"links": [one, other]}
+    reads, writes, errors = open_demo(page, panel, baseline, state_overrides=state)
+    links = page.locator("#links li")
+    confirm = page.locator("#confirm-dialog")
+    first = links.filter(has_text="Первый").get_by_role("button", name="Убрать ссылку сервера")
+    first.press("Enter")
+    expect(confirm).to_be_visible()
+    one["label"] = "Обновлённый"
+    state["links"] = [other, one]
+    updated = links.filter(has_text="Обновлённый")
+    expect(updated).to_have_count(1, timeout=15_000)
+    confirm.get_by_role("button", name="Отмена").click()
+    expect(confirm).to_be_hidden()
+    remove = updated.get_by_role("button", name="Убрать ссылку сервера")
+    if baseline is not None:
+        expect(remove).not_to_be_focused()
+        assert not reads and not writes and not errors
+        print("SOURCE_LINK_FOCUS_BASELINE=REPRODUCED", flush=True)
+        return
+    expect(remove).to_be_focused()
+
+    one["label"] = "После опроса"
+    target = links.filter(has_text="После опроса")
+    expect(target.get_by_role("button", name="Убрать ссылку сервера")).to_be_focused(timeout=15_000)
+    outside = page.locator("#add-text")
+    outside.focus()
+    state["links"] = [other]
+    expect(target).to_have_count(0, timeout=15_000)
+    expect(outside).to_be_focused()
+    assert not reads and not writes and not errors
+    print("SOURCE_LINK_FOCUS=PASS SAME_LINK=PASS POLL=PASS OUTSIDE_FOCUS=PASS NO_WRITES=PASS",
+          flush=True)
+
+
 def main() -> None:
     from playwright.sync_api import sync_playwright
 
@@ -294,8 +375,12 @@ def main() -> None:
                         help="Directory with the panel resources before the focus fix")
     parser.add_argument("--subscription-focus-baseline", type=Path,
                         help="Directory with the panel assets before subscription focus retention")
+    parser.add_argument("--source-focus-baseline", type=Path,
+                        help="Also test focus after source dialogs against these older assets")
     args = parser.parse_args()
-    for baseline in (args.baseline, args.pool_focus_baseline, args.subscription_focus_baseline):
+    baselines = (args.baseline, args.pool_focus_baseline, args.subscription_focus_baseline,
+                 args.source_focus_baseline)
+    for baseline in baselines:
         if baseline is not None:
             for name in ("index.html", "app.js"):
                 if not (baseline / name).is_file():
@@ -329,6 +414,12 @@ def main() -> None:
                                                              args.subscription_focus_baseline)
                     with closing(browser.new_context()) as context:
                         check_subscription_focus_refresh(context.new_page(), panel)
+                    if args.source_focus_baseline is not None:
+                        for check in (check_subscription_dialog_focus, check_link_dialog_focus):
+                            with closing(browser.new_context()) as context:
+                                check(context.new_page(), panel, args.source_focus_baseline)
+                            with closing(browser.new_context()) as context:
+                                check(context.new_page(), panel)
         finally:
             panel.stop()
 
