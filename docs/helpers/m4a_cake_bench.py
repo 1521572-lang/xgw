@@ -96,11 +96,17 @@ def ping(namespace: str, count: int) -> dict:
                      "-i", "0.1", "-W", "1", SERVER_IP, check=False)
     if result.returncode not in (0, 1):
         raise RuntimeError(result.stderr.strip())
-    samples = sorted(float(value) for value in re.findall(r"time[=<]([\d.]+) ms", result.stdout))
-    summary = re.search(r"(\d+) packets transmitted, (\d+) received", result.stdout)
+    return summarize_ping(result.stdout)
+
+
+def summarize_ping(output: str, *, check_counts: bool = False) -> dict:
+    samples = sorted(float(value) for value in re.findall(r"time[=<]([\d.]+) ms", output))
+    summary = re.search(r"(\d+) packets transmitted, (\d+) received", output)
     if summary is None:
-        raise RuntimeError(f"No ping statistics: {result.stdout}")
+        raise RuntimeError(f"No ping statistics: {output}")
     sent, received = map(int, summary.groups())
+    if check_counts and len(samples) != received:
+        raise RuntimeError("Ping reply count differs from the RTT samples")
     return {
         "sent": sent,
         "received": received,
