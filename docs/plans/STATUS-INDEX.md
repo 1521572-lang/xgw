@@ -1,6 +1,6 @@
 # Реестр критериев и результатов XGW
 
-## Состояние на 17 декабря 2026 года
+## Состояние на 18 декабря 2026 года
 
 **P2 · Tailscale SSH.** На `12e05819` по ТЗ `80f56668` принята диагностика Tailscale SSH. На родителе воспроизведены шесть отказов подмены CLI. Прошли TARGET 13/13, REGRESSION 155/155 и CONSUMERS 277 проверок с одним штатным пропуском. Лимит CONSUMERS увеличен с 12 до 45 минут, полный прогон занял 15:32. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт повторного прогона](https://github.com/1521572-lang/xgw/blob/b81d3778c1968195f6f5ec5baa61459111e0c757/docs/reports/2026-12-16T1620Z_p2-tailscale-ssh-advisory-r2.md).
 
@@ -12,7 +12,9 @@
 
 **P1 · Совместимость конфигураций при смене Xray.** На `17636650` по ТЗ `8de1480c` принята предварительная проверка перехода и возврата Xray. Прошли TARGET 6/6, REGRESSION 274 проверки с шестью штатными пропусками и NATIVE 2/2. Оба ядра приняли общую форму трёх конфигов в обоих направлениях. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/66c3f5daac3b0c582a7666fa1f9d7d1245758901/docs/reports/2026-12-16T1835Z_p1-xray-transition-preflight.md).
 
-Flash проверяет [`89cece96`](https://github.com/1521572-lang/xgw/commit/89cece96765b7b4f792133a36b4c420b18cfb932). Независимая контрольная сумма связывает проверку свежести и результата окна с принятой парой Xray. Стенд проверяет, что подмена пары во время проверок отклоняется до записи рабочего файла. ThinkCentre только читает сохранённую пару. [ТЗ ThinkCentre `5493dab3`](https://github.com/1521572-lang/xgw/blob/5493dab377a0ebb0d884a45da13e59d39799c224/docs/handoff/P1-XRAY-WINDOW-PAIR-PIN-THINKCENTRE-2026-12-18.md).
+Flash проверяет [`46ef3bb6`](https://github.com/1521572-lang/xgw/commit/46ef3bb6042e377847852da49a43e7cd11915f88). Кандидат исправляет передачу `manifest_sha256` в тесте PROJECTION. В одноразовой VM Flash воспроизводит исходный сбой, затем проверяет исправленный сценарий, TARGET 7/7 и PROJECTION 78/78. [ТЗ ThinkCentre `d4feed2b`](https://github.com/1521572-lang/xgw/blob/d4feed2b5a4567365ee91632ebeecffc7893ed9e/docs/handoff/P1-XRAY-WINDOW-PAIR-PIN-R2-THINKCENTRE-2026-12-18.md).
+
+**P1 · Сверка принятой пары Xray перед рабочим окном.** На `89cece96` по ТЗ `5493dab3` прошли TARGET 7/7, RUNTIME 6/6 и HOST_VERIFY. PROJECTION дал 77/78 из-за несовместимой сигнатуры тестовой обёртки. SHA-256 трёх изменённых путей совпал, список в исходной карточке пропустил один путь. В повторной карточке список и SHA-256 сверены. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre `a37009ed`](https://github.com/1521572-lang/xgw/blob/a37009edb8fe1feb744e9b9c7b25f11cfae0035f/docs/reports/2026-12-18T0120Z_p1-xray-window-pair-pin.md).
 
 **P1 · Нативная проверка текущей пары конфигураций Xray.** На `04f66acf` по ТЗ `6b90afb1` прошли TARGET 5/5 и PROJECTION 76/76. Исходная копия совпала с рабочим файлом. Xray 26.11.9 в отдельной VM принял обе конфигурации, побайтный файловый возврат прошёл. Приватная пара сохранена локально. `APPLY=SKIPPED`. [Отчёт ThinkCentre `a5257a3d`](https://github.com/1521572-lang/xgw/blob/a5257a3dc139b783a1966444ab16584bf64063d8/docs/reports/2026-12-18T0057Z_p1-xray-current-pair-validation.md).
 
