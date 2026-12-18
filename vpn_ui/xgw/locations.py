@@ -8,6 +8,7 @@ from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme import svg_loader
 
 IDENTITY = Qt.ItemDataRole.UserRole
+COUNTRY = IDENTITY.value + 1
 
 
 def short_name(name: str, country: str) -> str:
@@ -69,6 +70,8 @@ class Locations(QtWidgets.QTreeWidget):
         changed = layout_key != self._layout_key
         current = self.currentItem()
         selected = current.data(0, IDENTITY) if current else None
+        selected_country = current.data(0, COUNTRY) if current else None
+        previous_countries = set(self.groups)
         expanded = {code for code, row in self.groups.items() if row.isExpanded()}
         scroll = self.verticalScrollBar()
         offset = scroll.value()
@@ -78,9 +81,10 @@ class Locations(QtWidgets.QTreeWidget):
                 group.setForeground(0, QtGui.QBrush(theme.qcolor(palette.text)))
             if changed:
                 if self._layout_key is None or self._layout_key[:2] != layout_key[:2]:
+                    previous_countries.clear()
                     expanded.clear()
                     offset = 0
-                    selected = None
+                    selected = selected_country = None
                 self.clear()
                 self.rows.clear()
                 self.groups.clear()
@@ -93,6 +97,7 @@ class Locations(QtWidgets.QTreeWidget):
                     if group is None:
                         group = self.groups[entry.country] = QtWidgets.QTreeWidgetItem(self)
                         group.setText(0, country)
+                        group.setData(0, COUNTRY, entry.country)
                         group.setSizeHint(0, QtCore.QSize(0, 42))
                 row = self.rows.get(entry.id)
                 if row is None:
@@ -117,9 +122,10 @@ class Locations(QtWidgets.QTreeWidget):
                     row.setIcon(0, QtGui.QIcon(svg_loader.flag_pixmap(entry.country, 27, 18)))
                 elif active:
                     group.setForeground(0, QtGui.QBrush(theme.qcolor(palette.vpn_green)))
-                    if changed:
+                    if changed and (active_id != self._active
+                                    or entry.country not in previous_countries):
                         expanded.add(entry.country)
-            if grouped and self._active != active_id and active_id in self.rows:
+            if not changed and grouped and self._active != active_id and active_id in self.rows:
                 self.rows[active_id].parent().setExpanded(True)
             self._active = active_id
             for code, group in self.groups.items():
@@ -129,6 +135,9 @@ class Locations(QtWidgets.QTreeWidget):
                     group.setExpanded(searching or code in expanded)
                 self._chevron(group)
             if changed:
-                self.setCurrentItem(self.rows.get(selected))
+                row = (
+                    self.rows.get(selected) if selected is not None else self.groups.get(selected_country)
+                )
+                self.setCurrentItem(row)
                 self.doItemsLayout()
                 scroll.setValue(offset)

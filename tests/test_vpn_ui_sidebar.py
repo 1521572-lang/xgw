@@ -356,6 +356,64 @@ def test_source_list_handles_structural_refresh(qapp, close_qt, change):
         close_qt(parent, bridge)
 
 
+@pytest.mark.parametrize("country", ["DE", ""], ids=["country", "unknown"])
+def test_country_refresh_preserves_selected_heading(qapp, close_qt, country):
+    bridge = Bridge()
+    bridge.entries = [replace(bridge.entries[0], country=country)]
+    parent = QtWidgets.QWidget()
+    parent.resize(900, 640)
+    sidebar = Sidebar(bridge, parent)
+    sidebar.setGeometry(10, 10, 320, 610)
+    sidebar.set_group("countries")
+    tree = sidebar.locations
+    try:
+        parent.show()
+        parent.activateWindow()
+        tree.setFocus()
+        qapp.processEvents()
+        tree.setCurrentItem(tree.groups[country])
+        assert not tree.groups[country].isExpanded()
+
+        bridge.entries.append(replace(bridge.entries[0], id="new", country="AT"))
+        bridge.gateway_changed.emit()
+        qapp.processEvents()
+
+        heading = tree.groups[country]
+        assert tree.currentItem() is heading and not heading.isExpanded()
+        assert qapp.focusWidget() is tree
+        QTest.keyClick(tree, Qt.Key.Key_Return)
+        assert heading.isExpanded() and sidebar.current_entry() is None
+        assert not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
+@pytest.mark.parametrize("new_active", [False, True], ids=["same-active", "new-active"])
+def test_country_refresh_respects_expansion(qapp, close_qt, new_active):
+    bridge = Bridge()
+    first, second = bridge.entries[:2]
+    bridge.entries = [first, replace(second, country="DE")]
+    bridge.active_id = first.id
+    parent = QtWidgets.QWidget()
+    sidebar = Sidebar(bridge, parent)
+    tree = sidebar.locations
+    try:
+        sidebar.set_group("countries")
+        assert tree.groups["NL"].isExpanded() and not tree.groups["DE"].isExpanded()
+        tree.groups["NL"].setExpanded(False)
+
+        bridge.entries.append(replace(second, id="new", country="DE"))
+        if new_active:
+            bridge.active_id = second.id
+        bridge.gateway_changed.emit()
+
+        assert not tree.groups["NL"].isExpanded()
+        assert tree.groups["DE"].isExpanded() == new_active
+        assert not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
 @pytest.mark.parametrize(("button", "pool", "changed", "expected"), [
     ("На 10 минут", False, False, [("pin", {"tag": "0", "ttl": "10m"})]),
     ("Бессрочно", False, False, ["0"]),
