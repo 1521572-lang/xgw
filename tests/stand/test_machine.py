@@ -1269,6 +1269,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     sidebar_check = os.environ.get("XGW_TEST_RELEASE_GUI_SIDEBAR") == "1"
     gui_assets = os.environ.get("XGW_TEST_RELEASE_GUI_ASSETS") == "1"
     gui_window = os.environ.get("XGW_TEST_RELEASE_GUI_WINDOW") == "1"
+    gui_locations = os.environ.get("XGW_TEST_RELEASE_GUI_LOCATIONS") == "1"
     assert not installed_code.exists()
     release = box.share / "archive"
     previous = box.share / "previous"
@@ -1432,13 +1433,15 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
 
     def check_installed_interfaces(source, phase):
         check_panel_http(source, phase)
-        if not (sidebar_check or gui_assets or gui_window):
+        if not (sidebar_check or gui_assets or gui_window or gui_locations):
             return
         files = {}
         if sidebar_check:
             files["SIDEBAR"] = ("vpn_ui/xgw/sidebar.py", "_desktop/vpn_ui/xgw/sidebar.py")
         if gui_window:
             files["GUI_WINDOW"] = ("vpn_ui/xgw/window.py", "_desktop/vpn_ui/xgw/window.py")
+        if gui_locations:
+            files["GUI_LOCATIONS"] = ("vpn_ui/xgw/locations.py", "_desktop/vpn_ui/xgw/locations.py")
         if gui_assets:
             files.update({
                 "LAUNCHER": ("vpn_ui/main_xgw.py", "_desktop/vpn_ui/main_xgw.py"),
@@ -1447,8 +1450,14 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             })
         expected = {}
         for label, (original, installed) in files.items():
-            contents = (source / original).read_bytes()
-            assert contents and (installed_code / installed).read_bytes() == contents, (phase, label)
+            original_path = source / original
+            installed_path = installed_code / installed
+            if label == "GUI_LOCATIONS" and source == previous and not original_path.is_file():
+                assert not installed_path.exists() and not installed_path.is_symlink(), (phase, label)
+                expected[label] = None
+                continue
+            contents = original_path.read_bytes()
+            assert contents and installed_path.read_bytes() == contents, (phase, label)
             expected[label] = hashlib.sha256(contents).hexdigest()
 
         probe = """
@@ -1466,11 +1475,21 @@ root = import_root()
 assert root == package / "_desktop"
 sys.path.insert(0, str(root))
 paths = {label: package / name for label, name in json.loads(sys.argv[1]).items()}
-observed = {label: hashlib.sha256(path.read_bytes()).hexdigest() for label, path in paths.items()}
-for label, module in (("SIDEBAR", "vpn_ui.xgw.sidebar"), ("GUI_WINDOW", "vpn_ui.xgw.window")):
+observed = {
+    label: hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    for label, path in paths.items()
+}
+for label, module in (
+    ("SIDEBAR", "vpn_ui.xgw.sidebar"),
+    ("GUI_WINDOW", "vpn_ui.xgw.window"),
+    ("GUI_LOCATIONS", "vpn_ui.xgw.locations"),
+):
     if label not in paths:
         continue
     spec = find_spec(module)
+    if observed[label] is None:
+        assert spec is None
+        continue
     assert spec is not None and spec.origin is not None
     assert Path(spec.origin).resolve() == paths[label]
 if "LAUNCHER" in paths:
@@ -1494,7 +1513,8 @@ print(json.dumps(observed))
             print(f"RELEASE_GUI_STAMP {phase} {stamp or 'LEGACY'}", flush=True)
         assert observed == expected, phase
         for label, checksum in observed.items():
-            print(f"RELEASE_{label} {phase} SHA256={checksum}", flush=True)
+            state = "ABSENT" if checksum is None else f"SHA256={checksum}"
+            print(f"RELEASE_{label} {phase} {state}", flush=True)
 
     def check_rejected_asset(asset, phase, marker):
         def daemon_pid():
@@ -1575,6 +1595,9 @@ print(json.dumps(observed))
     if gui_window:
         check_rejected_asset(release / "vpn_ui/xgw/window.py", "REJECTED_GUI_WINDOW",
                              "RELEASE_INCOMPLETE_GUI_WINDOW_REJECTED")
+    if gui_locations:
+        check_rejected_asset(release / "vpn_ui/xgw/locations.py", "REJECTED_GUI_LOCATIONS",
+                             "RELEASE_INCOMPLETE_GUI_LOCATIONS_REJECTED")
 
     install(release)
     check_release()
