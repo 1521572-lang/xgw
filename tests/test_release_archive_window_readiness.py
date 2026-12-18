@@ -9,7 +9,8 @@ from test_zapret2_bundle import make_bundle
 from docs.helpers import install_code_readiness as files
 from docs.helpers import release_archive_window_readiness as check
 from xgw import zapret2_bundle
-from xgw.install import UNIT_FILES
+from xgw.install import DESKTOP_ENTRY, LAUNCHER, UNIT_FILES
+from xgw.paths import Paths
 
 
 @pytest.mark.parametrize(("state", "changes", "daemon_case", "blocked_by"), [
@@ -82,12 +83,77 @@ def test_release_window_observations_are_read_only(
     result = check.assess(baseline, candidate, root, inspect_systemd=inspect_systemd)
 
     assert result["blocked_by"] == blocked_by
+    assert "desktop_entrypoints" not in result
     assert result.get("systemd") == (registration if inspect_systemd else None)
     assert result.get("daemon_snapshot") == ("current" if daemon_case == "overrides" else daemon_case)
     assert result["release_bundle"]["target"] == ("BLOCKED" if changes else "ABSENT")
     output = json.dumps(result)
     assert "private-server" not in output and invocation not in output
     assert {path: path.read_bytes() for path in root.rglob("*") if path.is_file()} == before
+    if state == "HEALTHY" and daemon_case is None:
+        result = check.assess(baseline, candidate, root, inspect_desktop_entrypoints=True)
+        assert result["installed"]["state"] == "BASELINE"
+        assert result["desktop_entrypoints"] == {"launcher": "MISSING", "desktop_file": "MISSING"}
+        assert result["blocked_by"] == list(check.ENTRYPOINT_BLOCKERS.values())
+
+
+@pytest.mark.parametrize(("problem", "launcher", "shortcut"), [
+    ("none", "MATCH", "MATCH"),
+    ("launcher-missing", "MISSING", "MATCH"),
+    ("launcher-mode", "NOT_EXECUTABLE", "MATCH"),
+    ("launcher-other-root", "DIFFERENT", "MATCH"),
+    ("launcher-symlink", "UNCONFIRMED", "MATCH"),
+    ("shortcut-missing", "MATCH", "MISSING"),
+    ("shortcut-symlink", "MATCH", "UNCONFIRMED"),
+    ("shortcut-malformed", "MATCH", "UNCONFIRMED"),
+    ("shortcut-other-command", "MATCH", "DIFFERENT"),
+    ("shortcut-other-browser", "MATCH", "DIFFERENT"),
+    ("shortcut-external-url", "MATCH", "DIFFERENT"),
+    ("shortcut-hidden", "MATCH", "DIFFERENT"),
+    ("shortcut-actions", "MATCH", "DIFFERENT"),
+    ("shortcut-dbus", "MATCH", "DIFFERENT"),
+])
+def test_desktop_entrypoints_check_system_files_without_using_them(
+    tmp_path, problem, launcher, shortcut,
+):
+    paths = Paths(tmp_path)
+    paths.launcher.parent.mkdir(parents=True)
+    paths.desktop_file.parent.mkdir(parents=True)
+    entry = DESKTOP_ENTRY.format(launcher=paths.launcher.as_posix(), icon="xgw",
+                                 url="http://127.0.0.1:48921/")
+    target_lib = ("/other/install/lib" if problem == "launcher-other-root"
+                  else paths.lib_dir.as_posix())
+    paths.launcher.write_text(LAUNCHER.format(lib=target_lib), encoding="utf-8")
+    paths.launcher.chmod(0o644 if problem == "launcher-mode" else 0o755)
+    alterations = {
+        "shortcut-malformed": ("[Desktop Entry]", "[Desktop Entry"),
+        "shortcut-other-command": (" tray --window", " tray --open"),
+        "shortcut-other-browser": (
+            "tray --open http://127.0.0.1:48921/", "tray --open http://127.0.0.1:8/",
+        ),
+        "shortcut-external-url": ("http://127.0.0.1:48921/", "https://private.example/"),
+        "shortcut-hidden": ("Type=Application", "Type=Application\nHidden=true"),
+        "shortcut-actions": ("Actions=browser;login;", "Actions=login;"),
+        "shortcut-dbus": ("Type=Application", "Type=Application\nDBusActivatable=true"),
+    }
+    if problem in alterations:
+        entry = entry.replace(*alterations[problem])
+    paths.desktop_file.write_text(entry, encoding="utf-8")
+    for label, path in (("launcher", paths.launcher), ("shortcut", paths.desktop_file)):
+        if problem == f"{label}-missing":
+            path.unlink()
+        if problem == f"{label}-symlink":
+            copy = path.with_suffix(".source")
+            path.rename(copy)
+            path.symlink_to(copy)
+
+    before = {path: (path.lstat().st_mode, path.read_bytes())
+              for path in tmp_path.rglob("*") if path.is_file()}
+    result = check.desktop_entrypoints(tmp_path)
+    assert result == {"launcher": launcher, "desktop_file": shortcut}
+    assert "private.example" not in json.dumps(result) and "48921" not in json.dumps(result)
+    assert {path: (path.lstat().st_mode, path.read_bytes())
+            for path in tmp_path.rglob("*") if path.is_file()} == before
 
 
 @pytest.mark.parametrize("drift", (False, True))

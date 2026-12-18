@@ -4,16 +4,20 @@ import argparse
 import json
 import os
 import re
+import shlex
+import stat
 import subprocess
 import sys
 import time
 from collections import defaultdict
+from configparser import ConfigParser, Error as ConfigError
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import NamedTuple
 
-from xgw.install import UNIT_FILES
+from xgw.install import LAUNCHER, UNIT_FILES
+from xgw.paths import Paths
 
 from . import install_code_readiness as files
 from . import install_code_runtime as runtime
@@ -35,6 +39,10 @@ SYSTEMD_BLOCKERS = {
     "reload_pending": "SYSTEMD_RELOAD_PENDING",
 }
 UNIT_SECTIONS = frozenset({"Unit", "Service", "Socket", "Install"})
+ENTRYPOINT_BLOCKERS = {
+    "launcher": "XGW_LAUNCHER_NOT_CONFIRMED",
+    "desktop_file": "XGW_DESKTOP_ENTRY_NOT_CONFIRMED",
+}
 
 
 class DaemonIdentity(NamedTuple):
@@ -168,9 +176,70 @@ def unit_directive_changes(baseline: Path, source: Path, root: Path, names: list
     return result
 
 
+def _entrypoint_bytes(path: Path) -> tuple[str, bytes]:
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or path.resolve() != path or info.st_size > 16_384:
+            return "UNCONFIRMED", b""
+        with path.open("rb") as stream:
+            body = stream.read(16_385)
+    except FileNotFoundError:
+        return "MISSING", b""
+    except (OSError, RuntimeError):
+        return "UNCONFIRMED", b""
+    if len(body) > 16_384:
+        return "UNCONFIRMED", b""
+    return "READ", body
+
+
+def desktop_entrypoints(root: Path) -> dict[str, str]:
+    paths = Paths(root.resolve())
+    launcher, contents = _entrypoint_bytes(paths.launcher)
+    if launcher == "READ":
+        expected = LAUNCHER.format(lib=paths.lib_dir.as_posix()).encode()
+        if contents != expected:
+            launcher = "DIFFERENT"
+        else:
+            launcher = "MATCH" if os.access(paths.launcher, os.X_OK) else "NOT_EXECUTABLE"
+
+    shortcut, contents = _entrypoint_bytes(paths.desktop_file)
+    if shortcut == "READ":
+        parser = ConfigParser(interpolation=None)
+        parser.optionxform = str
+        try:
+            parser.read_string(contents.decode("utf-8"))
+            entry = parser["Desktop Entry"]
+            commands = (entry["Exec"], parser["Desktop Action browser"]["Exec"],
+                        parser["Desktop Action login"]["Exec"])
+            if parser.defaults() or any("\n" in command for command in commands):
+                raise ValueError("invalid desktop entry")
+            window, browser, login = map(shlex.split, commands)
+            command = paths.launcher.as_posix()
+            url = (re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})/", window[3])
+                   if len(window) == 4 else None)
+            matches = (
+                entry.get("Type") == "Application"
+                and {"browser", "login"} <= set(entry.get("Actions", "").split(";"))
+                and not entry.getboolean("Hidden", fallback=False)
+                and not entry.getboolean("NoDisplay", fallback=False)
+                and not entry.getboolean("DBusActivatable", fallback=False)
+                and entry.get("TryExec", command) == command
+                and len(window) == len(browser) == 4
+                and window[:3] == [command, "tray", "--window"]
+                and browser[:3] == [command, "tray", "--open"]
+                and url is not None and 0 < int(url[1]) <= 65_535 and window[3] == browser[3]
+                and login == [command, "panel", "--login"]
+            )
+        except (ConfigError, KeyError, ValueError):
+            shortcut = "UNCONFIRMED"
+        else:
+            shortcut = "MATCH" if matches else "DIFFERENT"
+    return {"launcher": launcher, "desktop_file": shortcut}
+
+
 def assess(
     baseline: Path, source: Path, root: Path, *, inspect_systemd: bool = False,
-    inspect_unit_directives: bool = False,
+    inspect_unit_directives: bool = False, inspect_desktop_entrypoints: bool = False,
 ) -> dict:
     installed = files.readiness(baseline, source, root)
     units = files.registered_units(source, root, list(UNIT_FILES), baseline=baseline)
@@ -202,6 +271,11 @@ def assess(
     }
     if inspect_unit_directives:
         result["unit_directives"] = unit_directive_changes(baseline, source, root, units["modified"])
+    if inspect_desktop_entrypoints:
+        entrypoints = desktop_entrypoints(root)
+        result["desktop_entrypoints"] = entrypoints
+        reasons.extend(ENTRYPOINT_BLOCKERS[key] for key, state in entrypoints.items()
+                       if state != "MATCH")
     if inspect_systemd:
         result["systemd"] = registration
         reasons.extend(reason for key, reason in SYSTEMD_BLOCKERS.items() if registration[key])
@@ -231,6 +305,8 @@ def main() -> int:
                         help="Also read effective systemd units on the current system")
     parser.add_argument("--unit-directives", action="store_true",
                         help="Summarize textual assignment differences without showing values")
+    parser.add_argument("--desktop-entrypoints", action="store_true",
+                        help="Read the installed command and system desktop entry")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for this read-only check")
@@ -244,7 +320,8 @@ def main() -> int:
             with redirect_stdout(sys.stderr):
                 prepare_archive(args.archive, args.sha256, dest)
             result = assess(args.baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
-                            inspect_unit_directives=args.unit_directives)
+                            inspect_unit_directives=args.unit_directives,
+                            inspect_desktop_entrypoints=args.desktop_entrypoints)
     except (OSError, ValueError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2
