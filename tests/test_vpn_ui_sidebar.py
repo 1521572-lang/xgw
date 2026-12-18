@@ -276,6 +276,86 @@ def test_empty_search_points_to_other_sources(qapp, close_qt):
         close_qt(parent, bridge)
 
 
+@pytest.mark.parametrize("section", ["subscriptions", "countries"])
+def test_source_metadata_refresh_keeps_rows_and_pending_source(qapp, close_qt, section):
+    bridge = Bridge()
+    bridge.sources = [Source("sub:A", "Основная", "включено 1 · 4 ГБ"),
+                      Source("sub:B", "Запасная", "включено 2 · 2 ГБ")]
+    bridge.entries.append(replace(bridge.entries[0], id="backup", source="sub:B"))
+    parent = QtWidgets.QWidget()
+    parent.resize(900, 640)
+    sidebar = Sidebar(bridge, parent)
+    sidebar.setGeometry(10, 10, 320, 610)
+    sidebar.set_group(section)
+    sidebar.sources.setCurrentRow(1)
+    sidebar.search.edit.setText("Имя")
+    picker = sidebar.source_picker
+    pending = QtCore.QPersistentModelIndex(picker.model().index(0, 0))
+    selected = sidebar.sources.currentItem()
+    parent.show()
+    parent.activateWindow()
+    qapp.processEvents()
+    try:
+        if section == "countries":
+            picker.setFocus()
+            picker.showPopup()
+            qapp.processEvents()
+            assert picker.view().isVisible()
+            picker.view().setCurrentIndex(picker.model().index(0, 0))
+        else:
+            sidebar.sources.setFocus()
+        bridge.sources = [replace(bridge.sources[0], name="Новая основная", detail="включено 3 · 4 ГБ"),
+                          replace(bridge.sources[1], detail="включено 2 · 1 ГБ")]
+        bridge.gateway_changed.emit()
+        qapp.processEvents()
+
+        assert pending.isValid() and pending.data(Qt.ItemDataRole.UserRole) == "sub:A"
+        assert sidebar.sources.currentItem() is selected
+        assert sidebar.sources.item(0).text() == "Новая основная"
+        assert picker.itemText(0) == "Новая основная  ·  включено 3"
+        assert selected.toolTip() == "Запасная\nвключено 2 · 1 ГБ"
+        assert picker.currentData() == "sub:B"
+        assert sidebar.search.edit.text() == "Имя"
+        if section == "countries":
+            assert picker.view().isVisible()
+            assert picker.view().currentIndex().data(Qt.ItemDataRole.UserRole) == "sub:A"
+            QTest.keyClick(picker.view(), Qt.Key.Key_Return)
+            qapp.processEvents()
+            assert not picker.view().isVisible() and picker.currentData() == "sub:A"
+            assert not sidebar.search.edit.text()
+        else:
+            assert qapp.focusWidget() is sidebar.sources
+        assert not bridge.sent
+    finally:
+        picker.hidePopup()
+        close_qt(parent, bridge)
+
+
+@pytest.mark.parametrize("change", ["reorder", "remove"])
+def test_source_list_handles_structural_refresh(qapp, close_qt, change):
+    bridge = Bridge()
+    bridge.sources.append(Source("sub:B", "Запасная", ""))
+    parent = QtWidgets.QWidget()
+    sidebar = Sidebar(bridge, parent)
+    try:
+        sidebar.sources.setCurrentRow(1)
+        sidebar.search.edit.setText("Имя")
+        previous = QtCore.QPersistentModelIndex(sidebar.source_picker.model().index(1, 0))
+        if change == "reorder":
+            bridge.sources.reverse()
+            expected = "sub:B"
+        else:
+            bridge.sources.pop()
+            expected = "sub:A"
+        bridge.gateway_changed.emit()
+        assert not previous.isValid()
+        assert sidebar.source_picker.currentIndex() == sidebar.sources.currentRow() == 0
+        assert sidebar.source_picker.currentData() == expected
+        assert sidebar.search.edit.text() == "Имя" and not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
 @pytest.mark.parametrize(("button", "pool", "changed", "expected"), [
     ("На 10 минут", False, False, [("pin", {"tag": "0", "ttl": "10m"})]),
     ("Бессрочно", False, False, ["0"]),

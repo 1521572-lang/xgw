@@ -10,7 +10,7 @@ from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme import svg_loader
 from ..theme.tokens import Metrics
 from ..views.sidebar_view import NavButton, SearchBox
-from .catalog import POOL, filtered
+from .catalog import POOL, Source, filtered
 from .locations import Locations
 from .overview import SECTION_INFO
 
@@ -144,6 +144,7 @@ class Sidebar(QtWidgets.QFrame):
         self.group = "subscriptions"
         self._markers = None
         self._key = None
+        self._sources_key: tuple[Source, ...] | None = None
         self._source = ""
         self._preview = ""
         self._details_locked = False
@@ -728,34 +729,45 @@ class Sidebar(QtWidgets.QFrame):
             scroll.setValue(scroll.value() + self.servers.visualItemRect(rows[anchor]).top() - y)
         self.servers.blockSignals(False)
 
-    def render(self, *_args):
-        sources = self.bridge.sources
-        # Не пересоздавать строки при каждом опросе: сохраняются прокрутка, выбор и фокус.
-        source_key = tuple(sources)
-        if source_key != getattr(self, "_sources_key", None):
-            self._sources_key = source_key
-            self.sources.blockSignals(True)
-            self.sources.clear()
-            self.source_picker.clear()
-            for source in sources:
+    def _update_sources(self, sources: list[Source]) -> None:
+        updated = tuple(sources)
+        previous = self._sources_key
+        if updated == previous:
+            return
+        self._sources_key = updated
+        rebuild = previous is None or tuple(item.id for item in previous) != tuple(
+            item.id for item in updated)
+        with QtCore.QSignalBlocker(self.sources):
+            if rebuild:
+                self.sources.clear()
+                self.source_picker.clear()
+            for index, source in enumerate(updated):
                 label = source.name
                 if source.detail.startswith("включено "):
                     label += "  ·  " + source.detail.split(" · ", 1)[0]
-                self.source_picker.addItem(label, source.id)
-                row = QtWidgets.QListWidgetItem(source.name)
+                if rebuild:
+                    self.source_picker.addItem(label, source.id)
+                    row = QtWidgets.QListWidgetItem(self.sources)
+                    row.setData(Qt.ItemDataRole.UserRole, source.id)
+                    if source.id == self._source:
+                        self.sources.setCurrentItem(row)
+                else:
+                    self.source_picker.setItemText(index, label)
+                    row = self.sources.item(index)
+                row.setText(source.name)
                 row.setToolTip(source.name + "\n" + source.detail)
-                row.setData(Qt.ItemDataRole.UserRole, source.id)
-                self.sources.addItem(row)
-                if source.id == self._source:
-                    self.sources.setCurrentItem(row)
-            height = max(24, self.sources.sizeHintForRow(0))
-            self.sources.setFixedHeight(height * max(1, min(3, len(sources))) + 4)
-            if self.sources.currentRow() < 0 and sources:
-                self.sources.setCurrentRow(0)
-            current = self.sources.currentItem()
-            self._source = current.data(Qt.ItemDataRole.UserRole) if current else ""
-            self.bridge.pool_visible = self._source == POOL
-            self.sources.blockSignals(False)
+            if rebuild:
+                height = max(24, self.sources.sizeHintForRow(0))
+                self.sources.setFixedHeight(height * max(1, min(3, len(updated))) + 4)
+                if self.sources.currentRow() < 0 and updated:
+                    self.sources.setCurrentRow(0)
+                current = self.sources.currentItem()
+                self._source = current.data(Qt.ItemDataRole.UserRole) if current else ""
+                self.bridge.pool_visible = self._source == POOL
+
+    def render(self, *_args):
+        sources = self.bridge.sources
+        self._update_sources(sources)
         source = next((item for item in sources if item.id == self._source), None)
         detail = source.detail if source else "Добавьте подписку или ссылку сервера"
         self.source_picker.setCurrentIndex(self.sources.currentRow())
