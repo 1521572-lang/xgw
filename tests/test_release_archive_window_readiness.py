@@ -287,3 +287,31 @@ def test_unit_directive_changes_reports_unclassified_inputs(tmp_path, problem):
         assert result[name]["release"]["changed_values"] == []
     else:
         assert result == {name: {"state": "unclassified"}}
+
+
+@pytest.mark.parametrize("problem", ["none", "installed", "baseline", "release"])
+def test_readiness_blocks_incomplete_unit_directive_comparison(tmp_path, monkeypatch, problem):
+    baseline, release, root, name, (installed, old, updated) = _unit_paths(tmp_path)
+    for path in (installed, old, updated):
+        path.write_text("[Service]\nRestart=always\n", encoding="utf-8")
+    if problem != "none":
+        paths = {"installed": installed, "baseline": old, "release": updated}
+        paths[problem].unlink()
+    monkeypatch.setattr(files, "readiness", lambda *_args: {"state": "BASELINE"})
+    monkeypatch.setattr(files, "registered_units", lambda *_args, **_kwargs: {
+        "modified": [name], "missing": [], "differences": {"installed_unreadable": []},
+    })
+    monkeypatch.setattr(files, "release_bundle_status", lambda *_args: {
+        "source": "VALID", "target": "ABSENT",
+    })
+    monkeypatch.setattr(check.runtime, "read_snapshot", lambda _root: {})
+    monkeypatch.setattr(check.runtime, "snapshot_summary", lambda *_args, **_kwargs: {"reasons": []})
+
+    observation = check.assess(baseline, release, root, inspect_unit_directives=True)
+
+    expected = [] if problem == "none" else ["SYSTEMD_UNIT_DIRECTIVES_UNCONFIRMED"]
+    assert observation["blocked_by"] == expected
+    assert observation["unit_directives"][name]["state"] == (
+        "unclassified" if problem == "installed" else "observed"
+    )
+    assert check.assess(baseline, release, root)["blocked_by"] == []

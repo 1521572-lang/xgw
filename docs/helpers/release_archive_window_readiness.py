@@ -270,7 +270,11 @@ def assess(
         "blocked_by": reasons,
     }
     if inspect_unit_directives:
-        result["unit_directives"] = unit_directive_changes(baseline, source, root, units["modified"])
+        directives = unit_directive_changes(baseline, source, root, units["modified"])
+        result["unit_directives"] = directives
+        if any(row.get("baseline") is None or row.get("release") is None
+               for row in directives.values()):
+            reasons.append("SYSTEMD_UNIT_DIRECTIVES_UNCONFIRMED")
     if inspect_desktop_entrypoints:
         entrypoints = desktop_entrypoints(root)
         result["desktop_entrypoints"] = entrypoints
