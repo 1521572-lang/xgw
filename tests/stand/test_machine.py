@@ -1343,21 +1343,33 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         zapret2_bundle.validate(box.root / "opt/xgw" / zapret2_bundle.RELATIVE)
         assert _panel_state(gw)["zapret2"]["mode"] == "off"
 
-    def check_panel_script(source, phase):
+    def check_panel_http(source, phase):
         if os.environ.get("XGW_TEST_RELEASE_PANEL_HTTP") != "1":
             return
-        expected = (source / "src/xgw/ui/app.js").read_bytes()
-        assert expected and (installed_code / "ui/app.js").read_bytes() == expected, phase
-        response_body = box.share / "served-app.js"
-        response = box.run(
-            "curl", "--noproxy", "*", "--fail", "--silent", "--show-error",
-            "--retry", "5", "--retry-connrefused", "--retry-max-time", "15",
-            "--max-time", "10", "--output", str(response_body), "--write-out", "%{http_code}",
-            f"http://127.0.0.1:{PANEL_PORT}/app.js", timeout=30,
-        )
-        assert response.stdout.strip() == "200", phase
-        assert response_body.read_bytes() == expected, phase
-        print(f"RELEASE_PANEL_JS {phase} SHA256={hashlib.sha256(expected).hexdigest()}", flush=True)
+        panel_url = f"http://127.0.0.1:{PANEL_PORT}"
+
+        def check_asset(name, url, kind, *options):
+            expected = (source / "src/xgw/ui" / name).read_bytes()
+            assert expected and (installed_code / "ui" / name).read_bytes() == expected, (phase, name)
+            response_body = box.share / f"served-{name}"
+            response = box.run(
+                "curl", "--noproxy", "*", "--fail", "--silent", "--show-error",
+                "--retry", "5", "--retry-connrefused", "--retry-max-time", "15",
+                "--max-time", "10", "--output", str(response_body), "--write-out", "%{http_code}",
+                *options, url, check=False, timeout=30,
+            )
+            status = response.stdout.strip()
+            assert response.returncode == 0 and status == "200", (phase, name, response.returncode, status)
+            assert response_body.read_bytes() == expected, (phase, name)
+            print(f"RELEASE_PANEL_{kind} {phase} SHA256={hashlib.sha256(expected).hexdigest()}", flush=True)
+
+        check_asset("app.js", f"{panel_url}/app.js", "JS")
+        login = _xgw(gw, "panel", timeout=30)
+        assert login.returncode == 0, (phase, "one-time panel URL")
+        urls = [word for word in login.stdout.split() if word.startswith(f"{panel_url}/?login=")]
+        assert len(urls) == 1, (phase, "one-time panel URL")
+        check_asset("index.html", urls[0], "HTML", "--location", "--max-redirs", "1",
+                    "--cookie-jar", "/dev/null")
 
     def uninstall():
         run = _xgw(gw, "uninstall", "--yes", timeout=300)
@@ -1376,7 +1388,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
 
     install(release)
     check_release()
-    check_panel_script(release, "FRESH")
+    check_panel_http(release, "FRESH")
     print("RELEASE_FRESH_OK", flush=True)
     uninstall()
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
@@ -1384,7 +1396,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     put_cores()
     install(previous)
     check_gui(previous)
-    check_panel_script(previous, "PREVIOUS")
+    check_panel_http(previous, "PREVIOUS")
     if os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1":
         def daemon_pid():
             return int(box.run("systemctl", "show", "xgw.service", "-p", "MainPID", "--value")
@@ -1408,18 +1420,18 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         assert installed_index.read_bytes() == before_index
         assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
         assert _exit_ip(gw) == VIA_VPN
-        check_panel_script(previous, "REJECTED")
+        check_panel_http(previous, "REJECTED")
         print("RELEASE_INCOMPLETE_PANEL_REJECTED", flush=True)
 
     install(release)
     check_release()
-    check_panel_script(release, "UPGRADE")
+    check_panel_http(release, "UPGRADE")
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
     print("RELEASE_UPGRADE_OK", flush=True)
 
     install(previous)
     check_gui(previous)
-    check_panel_script(previous, "RESTORE")
+    check_panel_http(previous, "RESTORE")
     assert (installed_code / "install.py").read_bytes() == (
         previous / "src/xgw/install.py"
     ).read_bytes()
