@@ -320,3 +320,58 @@ def test_rotation_evidence_rejects_snapshot_older_than_invocation(tmp_path):
 def test_rotation_evidence_rejects_unbounded_journal_request(tmp_path, seconds):
     with pytest.raises(ValueError, match="journal window"):
         check.rotation_evidence(tmp_path, (), "a" * 32, window_seconds=seconds)
+
+
+@pytest.mark.parametrize(("updated", "failure", "expected"), [
+    (2000, None, "projected"),
+    (2000, "inputs", "unavailable"),
+    (2000, "private", "unavailable"),
+    (1800, None, "skipped"),
+])
+def test_rotation_evidence_keeps_current_plan_and_observed_events_distinct(
+    tmp_path, monkeypatch, updated, failure, expected,
+):
+    from docs.helpers import xray_restart_sections as projector
+
+    _gui_status(tmp_path, updated=updated, state="DEGRADED", watchdog={"phase": "complete"})
+    projected_root = tmp_path / "live"
+    invocation = "a" * 32
+    inputs = [json.dumps({
+        "_SYSTEMD_UNIT": "xgw.service", "_SYSTEMD_INVOCATION_ID": invocation,
+        "__REALTIME_TIMESTAMP": str((updated - 1) * 1_000_000),
+        "MESSAGE": "подготовка поколения sing-box не выполнена: "
+                   "смена поколения потребовала бы перезапуска Xray",
+    })]
+    plan = {"automatic_rotation": {"baseline_restart_reasons": ["секция metrics"],
+                                   "reconciled_restart_reasons": []}}
+    calls = []
+
+    def preflight(paths, *, include_automatic):
+        calls.append((paths.root, include_automatic))
+        if failure == "inputs":
+            raise projector.ProjectionError("INPUTS_CHANGED")
+        if failure == "private":
+            raise projector.config.ConfigError("private path")
+        return plan
+
+    monkeypatch.setattr(projector, "rotation_preflight", preflight)
+    evidence = check.rotation_evidence(tmp_path, inputs, invocation, 2001,
+                                       projection_root=projected_root)
+    projection = evidence["current_projection"]
+    assert projection["state"] == expected
+
+    if expected == "skipped":
+        assert calls == [] and evidence["journal"] is None
+        assert projection["reason"] == "SNAPSHOT_NOT_FRESH"
+        return
+    assert calls == [(projected_root, True)]
+    assert evidence["rotation"]["decision_status"] == "not_reported"
+    assert evidence["journal"]["xray_restart_required_sections"]["unclassified_records"] == 1
+    assert evidence["journal"]["xray_restart_required_sections"]["counts"]["metrics"] == 0
+    if expected == "projected":
+        assert projection["plan"] == plan
+    else:
+        assert projection["reason"] == (
+            "INPUTS_CHANGED" if failure == "inputs" else "XRAY_PROJECTION_UNAVAILABLE"
+        )
+        assert "private" not in json.dumps(evidence)

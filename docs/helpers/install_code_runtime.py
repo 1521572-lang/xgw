@@ -251,6 +251,7 @@ def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool
 def rotation_evidence(
     root: Path, journal: Iterable[str], invocation: str, now: float | None = None,
     *, window_seconds: int = ROTATION_WINDOW_SECONDS, invocation_start_unix: int | None = None,
+    projection_root: Path | None = None,
 ) -> dict:
     """Pair a rotation snapshot with a bounded journal window of the same invocation."""
     from .rotation_journal import summarize
@@ -265,6 +266,8 @@ def rotation_evidence(
     rotation = result["rotation"]
     if result["snapshot_time_state"] != "fresh":
         rotation["decision_status"] = "snapshot_not_fresh"
+        if projection_root is not None:
+            result["current_projection"] = {"state": "skipped", "reason": "SNAPSHOT_NOT_FRESH"}
         return result
     selection = snapshot.get("selection")
     if rotation["watchdog_phase"] != "complete":
@@ -291,7 +294,27 @@ def rotation_evidence(
         result["journal"]["window"].update(
             requested_duration_s=window_seconds, clipped_to_invocation=start != requested_start,
         )
+    if projection_root is not None:
+        result["current_projection"] = rotation_projection(projection_root)
     return result
+
+
+def rotation_projection(root: Path) -> dict:
+    """Keep the plan from today's configuration separate from journal events."""
+    from xgw import config
+    from xgw.generator import builder
+    from xgw.paths import Paths
+
+    from .xray_restart_sections import ProjectionError, rotation_preflight
+
+    try:
+        plan = rotation_preflight(Paths(root=root.resolve()), include_automatic=True)
+    except ProjectionError as error:
+        return {"state": "unavailable", "reason": str(error)}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError,
+            config.ConfigError, builder.BuildError):
+        return {"state": "unavailable", "reason": "XRAY_PROJECTION_UNAVAILABLE"}
+    return {"state": "projected", "plan": plan}
 
 
 def main() -> int:
@@ -305,6 +328,8 @@ def main() -> int:
                         help="Journal window for rotation evidence, default 1800, max 86400")
     parser.add_argument("--invocation-start-unix", type=int,
                         help="Unix start time of the same xgw.service invocation")
+    parser.add_argument("--projection-root", type=Path,
+                        help="Compare the current rotation plan under this root")
     args = parser.parse_args()
     if args.mode == "rotation-evidence":
         if not re.fullmatch(r"[a-f0-9]{32}", args.invocation or "") or args.invocation == "0" * 32:
@@ -315,8 +340,8 @@ def main() -> int:
         if args.invocation_start_unix is not None and args.invocation_start_unix <= 0:
             parser.error("--invocation-start-unix must be positive")
     elif any(value is not None for value in (args.invocation, args.window_seconds,
-                                             args.invocation_start_unix)):
-        parser.error("journal options apply only to rotation-evidence")
+                                             args.invocation_start_unix, args.projection_root)):
+        parser.error("journal and projection options apply only to rotation-evidence")
     try:
         if args.mode == "settings":
             print(json.dumps(settings(args.root), sort_keys=True))
@@ -329,6 +354,7 @@ def main() -> int:
                     window_seconds=(ROTATION_WINDOW_SECONDS if args.window_seconds is None
                                     else args.window_seconds),
                     invocation_start_unix=args.invocation_start_unix,
+                    projection_root=args.projection_root,
                 )
             else:
                 result = gui_snapshot(args.root, include_rotation=args.mode == "rotation-snapshot")
