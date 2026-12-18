@@ -776,10 +776,6 @@ class Sidebar(QtWidgets.QFrame):
         entries = filtered(self.bridge.entries, self._source, query,
                            self.filter.tabData(self.filter.currentIndex()), order,
                            country_name=country_name, descending=self._descending)
-        markers = sorted({entry.country for entry in entries if entry.country})
-        if markers != self._markers:
-            self._markers = markers
-            self.markers_changed.emit(markers)
         if self.group == "recent":
             by_key = {(e.source, e.id): e for e in entries}
             entries = [by_key[key] for key in self.bridge.recent if key in by_key]
@@ -797,6 +793,10 @@ class Sidebar(QtWidgets.QFrame):
                 self.locations.populate(entries, grouped=self.group == "countries",
                                         active_id=active, searching=bool(query.strip()),
                                         source=self._source)
+        markers = sorted({entry.country for entry in entries if entry.country})
+        if markers != self._markers:
+            self._markers = markers
+            self.markers_changed.emit(markers)
         if self.group == "countries":
             self.count.setText(f"Страны ({len(markers)})")
             title = ("Название", "Скорость", "Рейтинг")[self._sort_column]

@@ -144,6 +144,55 @@ def test_map_opens_country_and_recents_only_record_confirmed_servers(dashboard):
     assert not bridge.recent and not pane.locations.rows and not bridge.active_id
 
 
+@pytest.mark.parametrize("scenario", ["history", "search", "source", "new-session"])
+def test_map_markers_follow_visible_recent_servers(dashboard, scenario):
+    window, data = dashboard
+    bridge, pane = window.bridge, window.sidebar
+    first, second = [row["tag"] for row in data["servers"][:2]]
+    servers = [{**row, "endpoint_country": "PL"} if row.get("tag") == "spare-pl-f6f6" else row
+               for row in data["servers"]]
+    changed = {**data, "servers": servers, "pin": {"tag": second, "until": None}}
+    bridge.on_state(changed)
+    assert bridge.recent == [("sub:main", second), ("sub:main", first)]
+    assert "PL" in window.map.markers
+    pane.nav["recent"].click()
+
+    if scenario == "search":
+        pane.search.edit.setText("Польша")
+        assert bridge.active_id == second
+    elif scenario == "source":
+        index = pane.source_picker.findData("sub:запасная")
+        assert index >= 0
+        pane.source_picker.setCurrentIndex(index)
+        pane.source_picker.activated.emit(index)
+        assert pane.source_picker.currentData() == "sub:запасная"
+    elif scenario == "new-session":
+        bridge.on_link(client.LINK_AUTH, "")
+        bridge.on_link(client.LINK_OK, "")
+        bridge.on_state({**changed, "capture": {**changed["capture"], "blocked": True}})
+        main_source = pane.source_picker.findData("sub:main")
+        assert main_source >= 0
+        pane.sources.setCurrentRow(main_source)
+        assert not bridge.recent
+        assert not bridge.active_id
+
+    assert list(pane.locations.rows) == ([second, first] if scenario == "history" else [])
+    assert window.map.markers == (["DE", "NL"] if scenario == "history" else [])
+    if scenario == "history":
+        assert window.map.focus_code == "DE"
+        pane.nav["countries"].click()
+        assert "PL" in window.map.markers
+        assert window.map.focus_code == "DE"
+    elif scenario == "search":
+        pane.search.edit.clear()
+        assert list(pane.locations.rows) == [second, first]
+        assert window.map.markers == ["DE", "NL"]
+    elif scenario == "new-session":
+        bridge.on_state(changed)
+        assert list(pane.locations.rows) == [second]
+        assert window.map.markers == ["DE"]
+
+
 def test_degraded_gateway_keeps_confirmed_vpn_details(dashboard):
     window, data = dashboard
     bridge, card, details = window.bridge, window.card, window.details
