@@ -97,75 +97,93 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
 @pytest.mark.parametrize(("enabled", "xcb_rc", "expected"), [
     (False, 0, 0), (True, 0, 0), (True, 77, 77), (True, 1, 1), (True, 0, None),
 ])
-@pytest.mark.parametrize(("option", "module", "input_file", "groups", "diagnostic"), [
+@pytest.mark.parametrize(("option", "modules", "input_file", "groups"), [
     pytest.param(
-        "compact_server_focus", "vpn_ui/xgw/window.py", release.TEST_FILE,
+        "compact_server_focus", (("vpn_ui/xgw/window.py", r"installed vpn_ui/xgw/window\.py differs"),),
+        release.TEST_FILE,
         (("PACKED_COMPACT_FOCUS", "test_compact_server_pane_restores_focus",
           ("expand", "search", "countries", "shortcut", "disabled-opener", "outside")),),
-        r"installed vpn_ui/xgw/window\.py differs", id="compact",
+        id="compact",
     ),
     pytest.param(
-        "recent_map_markers", "vpn_ui/xgw/sidebar.py", release.TEST_FILE,
+        "recent_map_markers", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),), release.TEST_FILE,
         (("PACKED_RECENT_MAP", "test_map_markers_follow_visible_recent_servers",
           ("history", "search", "source", "new-session")),),
-        "installed sidebar differs", id="recent",
+        id="recent",
     ),
     pytest.param(
-        "source_refresh", "vpn_ui/xgw/sidebar.py", release.SIDEBAR_TEST_FILE,
+        "source_refresh", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
+        release.SIDEBAR_TEST_FILE,
         (
             ("PACKED_SOURCE_REFRESH", "test_source_metadata_refresh_keeps_rows_and_pending_source",
              ("subscriptions", "countries")),
             ("PACKED_SOURCE_STRUCTURE", "test_source_list_handles_structural_refresh",
              ("reorder", "remove")),
         ),
-        "installed sidebar differs", id="source-refresh",
+        id="source-refresh",
     ),
     pytest.param(
-        "country_refresh", "vpn_ui/xgw/locations.py", release.SIDEBAR_TEST_FILE,
+        "country_refresh", (("vpn_ui/xgw/locations.py", "installed locations module differs"),),
+        release.SIDEBAR_TEST_FILE,
         (
             ("PACKED_COUNTRY_HEADING", "test_country_refresh_preserves_selected_heading",
              ("country", "unknown")),
             ("PACKED_COUNTRY_EXPANSION", "test_country_refresh_respects_expansion",
              ("same-active", "new-active")),
         ),
-        "installed locations module differs", id="country-refresh",
+        id="country-refresh",
     ),
     pytest.param(
-        "country_search", "vpn_ui/xgw/locations.py", release.SIDEBAR_TEST_FILE,
+        "country_search", (("vpn_ui/xgw/locations.py", "installed locations module differs"),),
+        release.SIDEBAR_TEST_FILE,
         (
             ("PACKED_COUNTRY_SEARCH", "test_country_search_restores_expansion",
              ("same-active", "new-active")),
             ("PACKED_COUNTRY_SEARCH_DEFAULTS", "test_country_search_starts_with_default_expansion",
              ("initial", "other-source")),
         ),
-        "installed locations module differs", id="country-search",
+        id="country-search",
     ),
     pytest.param(
-        "location_scroll", "vpn_ui/xgw/locations.py", release.SIDEBAR_TEST_FILE,
+        "location_scroll", (("vpn_ui/xgw/locations.py", "installed locations module differs"),),
+        release.SIDEBAR_TEST_FILE,
         (
             ("PACKED_LOCATION_SCROLL", "test_location_refresh_retains_first_visible_row",
              ("country-server", "country-heading", "recent-server")),
             ("PACKED_LOCATION_SCROLL_FALLBACK", "test_recent_refresh_keeps_newest_visible_or_falls_back",
              ("top", "removed")),
         ),
-        "installed locations module differs", id="location-scroll",
+        id="location-scroll",
+    ),
+    pytest.param(
+        "search_shortcut", (
+            ("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),
+            ("vpn_ui/xgw/window.py", r"installed vpn_ui/xgw/window\.py differs"),
+        ),
+        release.TEST_FILE,
+        (("PACKED_SEARCH_SHORTCUT", "test_search_shortcut_reselects_current_query",
+          ("wide-shortcut", "compact-shortcut", "compact-button")),),
+        id="search-shortcut",
     ),
 ])
 def test_gui_rehearsals_check_installed_modules(
-    monkeypatch, tmp_path, enabled, xcb_rc, expected, option, module, input_file, groups, diagnostic,
+    monkeypatch, tmp_path, enabled, xcb_rc, expected, option, modules, input_file, groups,
 ):
     body = b"# exact release module\n"
     phases = []
+    drift = None
 
     def prepare(_archive, _checksum, unpacked):
-        source = unpacked / "xgw" / module
-        source.parent.mkdir(parents=True)
-        source.write_bytes(body)
+        for module, _ in modules:
+            source = unpacked / "xgw" / module
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(body)
 
     def stage(source, prefix, _env):
-        installed = prefix / "opt/xgw/lib/xgw/_desktop" / module
-        installed.parent.mkdir(parents=True)
-        installed.write_bytes(b"# drift\n" if expected is None else (source / module).read_bytes())
+        for module, _ in modules:
+            installed = prefix / "opt/xgw/lib/xgw/_desktop" / module
+            installed.parent.mkdir(parents=True, exist_ok=True)
+            installed.write_bytes(b"# drift\n" if module == drift else (source / module).read_bytes())
 
     def check(phase, platform, test, selected, prefix, checks, output, env,
               *, test_file=release.TEST_FILE):
@@ -178,7 +196,8 @@ def test_gui_rehearsals_check_installed_modules(
             assert test_file == release.TEST_FILE
             return 0
         assert test_file == input_file
-        assert (prefix / "opt/xgw/lib/xgw/_desktop" / module).read_bytes() == body
+        for module, _ in modules:
+            assert (prefix / "opt/xgw/lib/xgw/_desktop" / module).read_bytes() == body
         stem = phase.removesuffix("_X11")
         expected_cases = {phase_stem: (node, cases) for phase_stem, node, cases in groups}
         assert (test, selected) == expected_cases[stem]
@@ -187,13 +206,15 @@ def test_gui_rehearsals_check_installed_modules(
     monkeypatch.setattr(release, "prepare_archive", prepare)
     monkeypatch.setattr(release, "stage", stage)
     monkeypatch.setattr(release, "check_gui", check)
-    args = (tmp_path / "archive.tar.gz", "sum", tmp_path / "logs")
+    archive = tmp_path / "archive.tar.gz"
     if expected is None:
-        with pytest.raises(ValueError, match=diagnostic):
-            release.rehearse(*args, **{option: enabled})
+        for module, diagnostic in modules:
+            drift = module
+            with pytest.raises(ValueError, match=diagnostic):
+                release.rehearse(archive, "sum", tmp_path / Path(module).stem, **{option: enabled})
         assert not phases
         return
-    assert release.rehearse(*args, **{option: enabled}) == expected
+    assert release.rehearse(archive, "sum", tmp_path / "logs", **{option: enabled}) == expected
     expected_phases = [("PACKED_DEGRADED", "offscreen"), ("PACKED_MOUSE_HANDOFF", "xcb")]
     if enabled:
         for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):

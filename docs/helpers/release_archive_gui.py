@@ -108,7 +108,7 @@ def rehearse(
     *, server_action_focus: bool = False, asset_handover: bool = False,
     compact_server_focus: bool = False, recent_map_markers: bool = False,
     source_refresh: bool = False, country_refresh: bool = False, country_search: bool = False,
-    location_scroll: bool = False,
+    location_scroll: bool = False, search_shortcut: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -130,7 +130,7 @@ def rehearse(
         check_locations = country_refresh or country_search or location_scroll
         if server_action_focus or source_refresh or check_locations:
             inputs.append(SIDEBAR_TEST_FILE)
-        if server_action_focus or recent_map_markers or source_refresh:
+        if server_action_focus or recent_map_markers or source_refresh or search_shortcut:
             sidebar = Path("vpn_ui/xgw/sidebar.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
             expected = (source / sidebar).read_bytes()
@@ -155,7 +155,7 @@ def rehearse(
                 if not packed or installed.read_bytes() != packed:
                     raise ValueError(f"the installed {relative} differs from the release archive")
             print("PACKED_LAUNCHER_BYTES=MATCH PACKED_GUI_MANIFEST_BYTES=MATCH", flush=True)
-        if compact_server_focus:
+        if compact_server_focus or search_shortcut:
             window = Path("vpn_ui/xgw/window.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / window
             expected = (source / window).read_bytes()
@@ -258,6 +258,14 @@ def rehearse(
                     ("top", "removed"), prefix, checks, output, env,
                     test_file=SIDEBAR_TEST_FILE,
                 ))
+        if search_shortcut:
+            for phase, platform in (("PACKED_SEARCH_SHORTCUT", "offscreen"),
+                                    ("PACKED_SEARCH_SHORTCUT_X11", "xcb")):
+                outcomes.append(check_gui(
+                    phase, platform, "test_search_shortcut_reselects_current_query",
+                    ("wide-shortcut", "compact-shortcut", "compact-button"),
+                    prefix, checks, output, env,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -283,6 +291,8 @@ def main() -> int:
                         help="Also verify restoration of country groups after clearing search")
     parser.add_argument("--location-scroll", action="store_true",
                         help="Also verify scroll position after country and recent lists refresh")
+    parser.add_argument("--search-shortcut", action="store_true",
+                        help="Also verify replacing the current query with Ctrl+F")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
@@ -293,7 +303,8 @@ def main() -> int:
                           source_refresh=args.source_refresh,
                           country_refresh=args.country_refresh,
                           country_search=args.country_search,
-                          location_scroll=args.location_scroll)
+                          location_scroll=args.location_scroll,
+                          search_shortcut=args.search_shortcut)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1
