@@ -108,6 +108,7 @@ def rehearse(
     *, server_action_focus: bool = False, asset_handover: bool = False,
     compact_server_focus: bool = False, recent_map_markers: bool = False,
     source_refresh: bool = False, country_refresh: bool = False, country_search: bool = False,
+    location_scroll: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -126,7 +127,8 @@ def rehearse(
         stage(source, prefix, {**env, "XGW_ROOT": str(prefix)})
         print("PREFIX=PASS", flush=True)
         inputs = list(INPUT_FILES)
-        if server_action_focus or source_refresh or country_refresh or country_search:
+        check_locations = country_refresh or country_search or location_scroll
+        if server_action_focus or source_refresh or check_locations:
             inputs.append(SIDEBAR_TEST_FILE)
         if server_action_focus or recent_map_markers or source_refresh:
             sidebar = Path("vpn_ui/xgw/sidebar.py")
@@ -135,7 +137,7 @@ def rehearse(
             if not expected or installed.read_bytes() != expected:
                 raise ValueError("the installed sidebar differs from the release archive")
             print("PACKED_SIDEBAR_BYTES=MATCH", flush=True)
-        if country_refresh or country_search:
+        if check_locations:
             locations = Path("vpn_ui/xgw/locations.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / locations
             expected = (source / locations).read_bytes()
@@ -242,6 +244,20 @@ def rehearse(
                     ("initial", "other-source"), prefix, checks, output, env,
                     test_file=SIDEBAR_TEST_FILE,
                 ))
+        if location_scroll:
+            for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
+                outcomes.append(check_gui(
+                    f"PACKED_LOCATION_SCROLL{suffix}", platform,
+                    "test_location_refresh_retains_first_visible_row",
+                    ("country-server", "country-heading", "recent-server"),
+                    prefix, checks, output, env, test_file=SIDEBAR_TEST_FILE,
+                ))
+                outcomes.append(check_gui(
+                    f"PACKED_LOCATION_SCROLL_FALLBACK{suffix}", platform,
+                    "test_recent_refresh_keeps_newest_visible_or_falls_back",
+                    ("top", "removed"), prefix, checks, output, env,
+                    test_file=SIDEBAR_TEST_FILE,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -265,6 +281,8 @@ def main() -> int:
                         help="Also verify country selection and expansion during refresh")
     parser.add_argument("--country-search", action="store_true",
                         help="Also verify restoration of country groups after clearing search")
+    parser.add_argument("--location-scroll", action="store_true",
+                        help="Also verify scroll position after country and recent lists refresh")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
@@ -274,7 +292,8 @@ def main() -> int:
                           recent_map_markers=args.recent_map_markers,
                           source_refresh=args.source_refresh,
                           country_refresh=args.country_refresh,
-                          country_search=args.country_search)
+                          country_search=args.country_search,
+                          location_scroll=args.location_scroll)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1

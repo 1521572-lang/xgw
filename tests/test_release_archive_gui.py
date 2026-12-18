@@ -140,6 +140,16 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         ),
         "installed locations module differs", id="country-search",
     ),
+    pytest.param(
+        "location_scroll", "vpn_ui/xgw/locations.py", release.SIDEBAR_TEST_FILE,
+        (
+            ("PACKED_LOCATION_SCROLL", "test_location_refresh_retains_first_visible_row",
+             ("country-server", "country-heading", "recent-server")),
+            ("PACKED_LOCATION_SCROLL_FALLBACK", "test_recent_refresh_keeps_newest_visible_or_falls_back",
+             ("top", "removed")),
+        ),
+        "installed locations module differs", id="location-scroll",
+    ),
 ])
 def test_gui_rehearsals_check_installed_modules(
     monkeypatch, tmp_path, enabled, xcb_rc, expected, option, module, input_file, groups, diagnostic,
