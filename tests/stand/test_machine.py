@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import tarfile
 import time
@@ -1232,7 +1233,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     from xgw import cores, zapret2_bundle
     from xgw.generator.singbox import bridge_target
     from xgw.install import UNIT_FILES
-    from xgw.paths import Paths
+    from xgw.paths import Paths, atomic_write_bytes
     from xgw.watch.panel import PANEL_UI_FILES
 
     allow_newer = os.environ.get("XGW_TEST_ALLOW_NEWER_CORES") == "1"
@@ -1263,7 +1264,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     installed_code = box.root / "opt/xgw/lib/xgw"
     installed_gui = installed_code / "_desktop/vpn_ui"
     unit_dir = box.root / "etc/systemd/system"
-    unit_transition = os.environ.get("XGW_TEST_RELEASE_UNIT_TRANSITION") == "1"
+    local_rollback = os.environ.get("XGW_TEST_RELEASE_LOCAL_UNIT_ROLLBACK") == "1"
+    unit_transition = os.environ.get("XGW_TEST_RELEASE_UNIT_TRANSITION") == "1" or local_rollback
     assert not installed_code.exists()
     release = box.share / "archive"
     previous = box.share / "previous"
@@ -1347,6 +1349,18 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
 
     def installed_units():
         return {name: (unit_dir / name).read_bytes() for name in UNIT_FILES}
+
+    def unit_metadata(directory):
+        result = {}
+        for name in UNIT_FILES:
+            info = (directory / name).stat()
+            result[name] = (stat.S_IMODE(info.st_mode), info.st_uid, info.st_gid)
+        return result
+
+    def copy_units(destination, contents, metadata):
+        for name, body in contents.items():
+            mode, uid, gid = metadata[name]
+            atomic_write_bytes(destination / name, body, mode=mode, owner=(uid, gid), strict_sync=True)
 
     def model_local_fragments():
         omitted = {
@@ -1440,6 +1454,13 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     if unit_transition:
         model_local_fragments()
         local_units = installed_units()
+        if local_rollback:
+            local_metadata = unit_metadata(unit_dir)
+            unit_backup = tmp_path / "local-units"
+            unit_backup.mkdir(mode=0o700)
+            copy_units(unit_backup, local_units, local_metadata)
+            assert unit_metadata(unit_backup) == local_metadata
+            print("RELEASE_UNITS_BACKUP_OK", flush=True)
     if os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1":
         def daemon_pid():
             return int(box.run("systemctl", "show", "xgw.service", "-p", "MainPID", "--value")
@@ -1486,6 +1507,19 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         assert restored_units == baseline_units
         assert restored_units != local_units
         print("RELEASE_UNITS_BASELINE_OK", flush=True)
+    if local_rollback:
+        saved = {name: (unit_backup / name).read_bytes() for name in UNIT_FILES}
+        assert saved == local_units and unit_metadata(unit_backup) == local_metadata
+        copy_units(unit_dir, saved, local_metadata)
+        box.reboot(timeout=120)
+        assert installed_units() == local_units and unit_metadata(unit_dir) == local_metadata
+        assert wait_for(lambda: _active(gw) == dict.fromkeys(UNITS, "active"), 60), _active(gw)
+        assert wait_for(lambda: _state(gw) == "HEALTHY", 90), _xgw(gw, "status").stdout
+        assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 30)
+        if "sing-box" in staged:
+            _singbox_system_pid(box)
+        check_panel_http(previous, "LOCAL_RESTORE")
+        print("RELEASE_UNITS_LOCAL_RESTORE_OK", flush=True)
     assert (installed_code / "install.py").read_bytes() == (
         previous / "src/xgw/install.py"
     ).read_bytes()
