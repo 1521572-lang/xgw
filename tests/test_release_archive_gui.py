@@ -1,0 +1,47 @@
+from pathlib import Path
+
+import pytest
+
+from docs.helpers import release_archive_gui as release
+
+
+@pytest.mark.parametrize(("enabled", "focus_rc", "expected"), [
+    (False, 0, 0), (True, 0, 0), (True, 77, 77), (True, 1, 1),
+])
+def test_server_focus_rehearsal_runs_from_installed_prefix(monkeypatch, tmp_path, enabled, focus_rc, expected):
+    sidebar = Path("vpn_ui/xgw/sidebar.py")
+    body = b"# exact release sidebar\n"
+    phases = []
+
+    def prepare(_archive, _checksum, unpacked):
+        source = unpacked / "xgw" / sidebar
+        source.parent.mkdir(parents=True)
+        source.write_bytes(body)
+
+    def stage(source, prefix, _env):
+        installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
+        installed.parent.mkdir(parents=True)
+        installed.write_bytes((source / sidebar).read_bytes())
+
+    def check(phase, platform, test, cases, prefix, checks, output, env, *, test_file=release.TEST_FILE):
+        phases.append((phase, platform))
+        assert (prefix / "opt/xgw/lib/xgw/_desktop" / sidebar).read_bytes() == body
+        if phase.startswith("PACKED_SERVER_FOCUS"):
+            assert test_file == release.SIDEBAR_TEST_FILE and (checks / test_file).is_file()
+            assert test == "test_server_action_focus_after_refresh"
+            assert cases == ("removed-tree", "empty-search", "session_unavailable-tree",
+                             "updated-choose", "outside-outside")
+            return focus_rc if platform == "xcb" else 0
+        assert test_file == release.TEST_FILE
+        assert (checks / release.SIDEBAR_TEST_FILE).is_file() == enabled
+        return 0
+
+    monkeypatch.setattr(release, "prepare_archive", prepare)
+    monkeypatch.setattr(release, "stage", stage)
+    monkeypatch.setattr(release, "check_gui", check)
+    assert release.rehearse(tmp_path / "archive.tar.gz", "sum", tmp_path / "logs",
+                            server_action_focus=enabled) == expected
+    expected_phases = [("PACKED_DEGRADED", "offscreen"), ("PACKED_MOUSE_HANDOFF", "xcb")]
+    if enabled:
+        expected_phases.extend([("PACKED_SERVER_FOCUS", "offscreen"), ("PACKED_SERVER_FOCUS_X11", "xcb")])
+    assert phases == expected_phases

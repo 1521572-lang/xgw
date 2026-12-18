@@ -19,6 +19,9 @@ from .gui_dashboard_prefix import stage
 ROOT = Path(__file__).resolve().parents[2]
 TEST_FILE = "tests/test_vpn_ui_dashboard.py"
 INPUT_FILES = (TEST_FILE, "tests/conftest.py", "tests/fixtures/gui/state-work.json")
+SIDEBAR_TEST_FILE = "tests/test_vpn_ui_sidebar.py"
+SIDEBAR_CASES = ("removed-tree", "empty-search", "session_unavailable-tree",
+                 "updated-choose", "outside-outside")
 X11_TOOLS = ("xvfb-run", "Xvfb", "xauth", "dbus-run-session")
 TEST_DRIVER = """
 import sys
@@ -30,11 +33,11 @@ lib, checks, junit, tests = map(Path, sys.argv[1:5])
 desktop = lib / "xgw/_desktop"
 sys.path[:0] = [str(lib), str(desktop)]
 
-from vpn_ui.xgw import overview, panels, window
+from vpn_ui.xgw import overview, panels, sidebar, window
 from xgw.gui import client
 
 for module, root in ((client, lib / "xgw"), (overview, desktop), (panels, desktop),
-                     (window, desktop)):
+                     (sidebar, desktop), (window, desktop)):
     if not Path(module.__file__).resolve().is_relative_to(root):
         raise RuntimeError(f"Imported {module.__name__} outside the installed prefix")
 
@@ -59,6 +62,7 @@ def prepare_archive(archive: Path, checksum: str, unpacked: Path) -> None:
 def check_gui(
     phase: str, platform: str, test: str, cases: tuple[str, ...],
     prefix: Path, checks: Path, output: Path, env: dict[str, str],
+    *, test_file: str = TEST_FILE,
 ) -> int:
     command = []
     if platform == "xcb":
@@ -71,7 +75,7 @@ def check_gui(
     junit = output / f"{phase}.xml"
     command += [
         sys.executable, "-I", "-B", "-c", TEST_DRIVER, str(prefix / "opt/xgw/lib"),
-        str(checks), str(junit), str(checks / TEST_FILE), test,
+        str(checks), str(junit), str(checks / test_file), test,
     ]
     try:
         with (output / f"{phase}.log").open("w", encoding="utf-8") as log:
@@ -95,7 +99,7 @@ def check_gui(
     return 0
 
 
-def rehearse(archive: Path, checksum: str, output: Path) -> int:
+def rehearse(archive: Path, checksum: str, output: Path, *, server_action_focus: bool = False) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
         work = Path(temp)
@@ -109,9 +113,18 @@ def rehearse(archive: Path, checksum: str, output: Path) -> int:
             directory = work / key
             directory.mkdir(mode=0o700)
             env[key] = str(directory)
-        stage(unpacked / "xgw", prefix, {**env, "XGW_ROOT": str(prefix)})
+        source = unpacked / "xgw"
+        stage(source, prefix, {**env, "XGW_ROOT": str(prefix)})
         print("PREFIX=PASS", flush=True)
-        for name in INPUT_FILES:
+        inputs = (*INPUT_FILES, SIDEBAR_TEST_FILE) if server_action_focus else INPUT_FILES
+        if server_action_focus:
+            sidebar = Path("vpn_ui/xgw/sidebar.py")
+            installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
+            expected = (source / sidebar).read_bytes()
+            if not expected or installed.read_bytes() != expected:
+                raise ValueError("the installed sidebar differs from the release archive")
+            print("PACKED_SIDEBAR_BYTES=MATCH", flush=True)
+        for name in inputs:
             target = checks / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
@@ -123,7 +136,14 @@ def rehearse(archive: Path, checksum: str, output: Path) -> int:
             "PACKED_MOUSE_HANDOFF", "xcb", "test_f1_tooltip_yields_to_mouse_help",
             ("same", "other", "empty"), prefix, checks, output, env,
         )
-    return 1 if 1 in (status, mouse) else max(status, mouse)
+        outcomes = [status, mouse]
+        if server_action_focus:
+            for phase, platform in (("PACKED_SERVER_FOCUS", "offscreen"), ("PACKED_SERVER_FOCUS_X11", "xcb")):
+                outcomes.append(check_gui(
+                    phase, platform, "test_server_action_focus_after_refresh", SIDEBAR_CASES,
+                    prefix, checks, output, env, test_file=SIDEBAR_TEST_FILE,
+                ))
+    return 1 if 1 in outcomes else max(outcomes)
 
 
 def main() -> int:
@@ -132,9 +152,12 @@ def main() -> int:
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--output", required=True, type=Path,
                         help="new directory for logs and JUnit")
+    parser.add_argument("--server-action-focus", action="store_true",
+                        help="Also verify server action focus from the installed Qt sidebar")
     args = parser.parse_args()
     try:
-        result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute())
+        result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
+                          server_action_focus=args.server_action_focus)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1
