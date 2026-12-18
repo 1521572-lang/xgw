@@ -802,8 +802,8 @@ def test_verify_window_result_detects_config_replaced_during_read(rehearsal_pair
     paths, pair = rehearsal_pair
     read_pair = check._read_rehearsal
 
-    def change_config(pair):
-        files = read_pair(pair)
+    def change_config(pair, *, manifest_sha256=None):
+        files = read_pair(pair, manifest_sha256=manifest_sha256)
         paths.xray_config_file.write_bytes(files["candidate.json"])
         return files
 
