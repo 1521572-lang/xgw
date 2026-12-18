@@ -1262,6 +1262,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     panel_file = etc / "panel.json"
     installed_code = box.root / "opt/xgw/lib/xgw"
     installed_gui = installed_code / "_desktop/vpn_ui"
+    unit_dir = box.root / "etc/systemd/system"
+    unit_transition = os.environ.get("XGW_TEST_RELEASE_UNIT_TRANSITION") == "1"
     assert not installed_code.exists()
     release = box.share / "archive"
     previous = box.share / "previous"
@@ -1337,11 +1339,49 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             asset = (release / "src/xgw/ui" / name).read_bytes()
             assert asset and (installed_code / "ui" / name).read_bytes() == asset, name
         for name in UNIT_FILES:
-            assert (box.root / "etc/systemd/system" / name).read_bytes() == (
+            assert (unit_dir / name).read_bytes() == (
                 release / "packaging" / name
             ).read_bytes()
         zapret2_bundle.validate(box.root / "opt/xgw" / zapret2_bundle.RELATIVE)
         assert _panel_state(gw)["zapret2"]["mode"] == "off"
+
+    def installed_units():
+        return {name: (unit_dir / name).read_bytes() for name in UNIT_FILES}
+
+    def model_local_fragments():
+        omitted = {
+            "xgw.service": {"MemoryDenyWriteExecute", "SystemCallErrorNumber", "SystemCallFilter", "UMask"},
+            "xgw-core-recover@.service": {"CapabilityBoundingSet", "PrivateNetwork", "UMask"},
+        }
+        for name, keys in omitted.items():
+            path = unit_dir / name
+            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+            assert keys <= {line.partition("=")[0] for line in lines}
+            path.write_text("".join(line for line in lines if line.partition("=")[0] not in keys),
+                            encoding="utf-8")
+        net = unit_dir / "xgw-net.service"
+        net.write_bytes(net.read_bytes() + b"\n# Simulated local comment.\n")
+        box.run("systemctl", "daemon-reload")
+        print("RELEASE_UNITS_LOCAL_MODEL_OK", flush=True)
+
+    def check_release_unit_properties():
+        def properties(unit, *keys):
+            output = box.run("systemctl", "show", unit, *("-p" + key for key in keys)).stdout
+            return dict(line.split("=", 1) for line in output.splitlines())
+
+        assert properties("xgw.service", "ActiveState", "UMask", "MemoryDenyWriteExecute",
+                          "NeedDaemonReload") == {
+            "ActiveState": "active", "UMask": "0077", "MemoryDenyWriteExecute": "yes",
+            "NeedDaemonReload": "no",
+        }
+        for kind in ("xray", "sing-box"):
+            unit = f"xgw-core-recover@{kind}.service"
+            effective = properties(unit, "PrivateNetwork", "UMask", "ReadWritePaths", "NeedDaemonReload")
+            assert effective["PrivateNetwork"] == "yes" and effective["UMask"] == "0077", unit
+            assert effective["NeedDaemonReload"] == "no", unit
+            writable = {path.removeprefix("-") for path in effective["ReadWritePaths"].split()}
+            assert "/etc/xgw/xray" in writable, unit
+        print("RELEASE_UNITS_EFFECTIVE_OK", flush=True)
 
     def check_panel_http(source, phase):
         if os.environ.get("XGW_TEST_RELEASE_PANEL_HTTP") != "1":
@@ -1397,6 +1437,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     install(previous)
     check_gui(previous)
     check_panel_http(previous, "PREVIOUS")
+    if unit_transition:
+        model_local_fragments()
+        local_units = installed_units()
     if os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1":
         def daemon_pid():
             return int(box.run("systemctl", "show", "xgw.service", "-p", "MainPID", "--value")
@@ -1418,6 +1461,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             index.write_bytes(content)
         assert pid > 0 and daemon_pid() == pid and _active(gw) == active
         assert installed_index.read_bytes() == before_index
+        if unit_transition:
+            assert installed_units() == local_units
+            print("RELEASE_UNITS_REJECTED_UNCHANGED", flush=True)
         assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
         assert _exit_ip(gw) == VIA_VPN
         check_panel_http(previous, "REJECTED")
@@ -1425,6 +1471,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
 
     install(release)
     check_release()
+    if unit_transition:
+        check_release_unit_properties()
     check_panel_http(release, "UPGRADE")
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
     print("RELEASE_UPGRADE_OK", flush=True)
@@ -1432,6 +1480,12 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     install(previous)
     check_gui(previous)
     check_panel_http(previous, "RESTORE")
+    if unit_transition:
+        restored_units = installed_units()
+        baseline_units = {name: (previous / "packaging" / name).read_bytes() for name in UNIT_FILES}
+        assert restored_units == baseline_units
+        assert restored_units != local_units
+        print("RELEASE_UNITS_BASELINE_OK", flush=True)
     assert (installed_code / "install.py").read_bytes() == (
         previous / "src/xgw/install.py"
     ).read_bytes()
