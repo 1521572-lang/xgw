@@ -294,7 +294,7 @@ def export_rehearsal(paths: Paths, output: Path) -> dict:
     return plan
 
 
-def _read_rehearsal(pair: Path) -> dict[str, bytes]:
+def _read_rehearsal(pair: Path, *, manifest_sha256: str | None = None) -> dict[str, bytes]:
     try:
         directory = os.open(pair, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
@@ -317,10 +317,14 @@ def _read_rehearsal(pair: Path) -> dict[str, bytes]:
     manifest = files.pop("configs.sha256")
     if manifest != _rehearsal_manifest(files):
         raise ProjectionError("PAIR_CHECKSUM_MISMATCH")
+    if manifest_sha256 is not None and hashlib.sha256(manifest).hexdigest() != manifest_sha256:
+        raise ProjectionError("PAIR_MANIFEST_PIN_MISMATCH")
     return files
 
 
-def _verified_rehearsal(paths: Paths, pair: Path) -> tuple[dict[str, bytes], dict]:
+def _verified_rehearsal(
+    paths: Paths, pair: Path, *, manifest_sha256: str | None = None,
+) -> tuple[dict[str, bytes], dict]:
     markers = (paths.api_dirty_file, paths.pending_config_file, singbox_process.state_path(paths))
     stamps = tuple(_stamp(path) for path in markers)
     if stamps[0] is not None:
@@ -334,7 +338,7 @@ def _verified_rehearsal(paths: Paths, pair: Path) -> tuple[dict[str, bytes], dic
     if generation.get("pending") or generation.get("draining"):
         raise ProjectionError("GENERATION_BUSY")
 
-    files = _read_rehearsal(pair)
+    files = _read_rehearsal(pair, manifest_sha256=manifest_sha256)
     current, plan = _rehearsal_payload(paths)
     if stamps != tuple(_stamp(path) for path in markers):
         raise ProjectionError("INPUTS_CHANGED")
@@ -345,17 +349,15 @@ def _verified_rehearsal(paths: Paths, pair: Path) -> tuple[dict[str, bytes], dic
     return files, plan
 
 
-def verify_rehearsal(paths: Paths, pair: Path) -> dict:
+def verify_rehearsal(paths: Paths, pair: Path, *, manifest_sha256: str | None = None) -> dict:
     """Verify a prepared pair against current inputs without applying either file."""
-    _, plan = _verified_rehearsal(paths, pair)
+    _, plan = _verified_rehearsal(paths, pair, manifest_sha256=manifest_sha256)
     return {"state": "verified", "reconcile": plan}
 
 
 def validate_rehearsal(pair: Path, manifest_sha256: str, xray: Path, assets: Path) -> dict:
     """Run the pinned Xray config test on snapshots of both private files."""
-    configs = _read_rehearsal(pair)
-    if hashlib.sha256(_rehearsal_manifest(configs)).hexdigest() != manifest_sha256:
-        raise ProjectionError("PAIR_MANIFEST_PIN_MISMATCH")
+    configs = _read_rehearsal(pair, manifest_sha256=manifest_sha256)
     xray = xray.resolve(strict=True)
     assets = assets.resolve(strict=True)
     if not xray.is_file() or not assets.is_dir():
@@ -386,6 +388,7 @@ def validate_rehearsal(pair: Path, manifest_sha256: str, xray: Path, assets: Pat
 
 def verify_window_result(
     paths: Paths, pair: Path, *, expected_state: str | None = None, require_metrics: bool = False,
+    manifest_sha256: str | None = None,
 ) -> dict:
     """Identify which verified configuration is on disk at the end of the window."""
     watch = (paths.xray_config_file, paths.api_dirty_file, paths.pending_config_file)
@@ -394,7 +397,7 @@ def verify_window_result(
         raise ProjectionError("XRAY_API_DIRTY")
     if before[2] is not None:
         raise ProjectionError("XRAY_RESTART_PENDING")
-    files = _read_rehearsal(pair)
+    files = _read_rehearsal(pair, manifest_sha256=manifest_sha256)
     applied = paths.xray_config_file.read_bytes()
     if before != tuple(_stamp(path) for path in watch):
         raise ProjectionError("INPUTS_CHANGED")
@@ -423,6 +426,7 @@ def verify_window_result(
 
 def apply_rehearsal(
     applier: Applier, pair: Path, *, path_ready: Callable[[], bool],
+    manifest_sha256: str | None = None,
 ) -> ApplyOutcome:
     """Apply a verified pair under the XGW lock and restore it if traffic fails."""
     source = ApplySource.RECONCILE_WINDOW
@@ -437,13 +441,13 @@ def apply_rehearsal(
             return False
 
     with applier._lock():
-        files, _ = _verified_rehearsal(applier.paths, pair)
+        files, _ = _verified_rehearsal(applier.paths, pair, manifest_sha256=manifest_sha256)
         candidate = json.loads(files["candidate.json"])
         if applier.validator(candidate)[0] is not True:
             return ApplyOutcome("rejected", detail="CANDIDATE_KERNEL_REJECTED")
         if not traffic_confirmed():
             return ApplyOutcome("rejected", detail="BASELINE_TRAFFIC_UNCONFIRMED")
-        confirmed, _ = _verified_rehearsal(applier.paths, pair)
+        confirmed, _ = _verified_rehearsal(applier.paths, pair, manifest_sha256=manifest_sha256)
         if confirmed != files:
             raise ProjectionError("INPUTS_CHANGED")
         outcome = applier._apply_locked(candidate, restart_now=True, source=source)
@@ -473,7 +477,9 @@ def window_https(paths: Paths, cfg: config.Config) -> bool:
     return proof.ok and proof.status == 200 and proof.downloaded > 0
 
 
-def apply_window(paths: Paths, pair: Path, *, confirmed: bool) -> ApplyOutcome:
+def apply_window(
+    paths: Paths, pair: Path, *, confirmed: bool, manifest_sha256: str | None = None,
+) -> ApplyOutcome:
     """Run the verified transaction for the installed Xray during an approved window."""
     if not confirmed:
         raise ProjectionError("WINDOW_CONFIRMATION_REQUIRED")
@@ -503,7 +509,7 @@ def apply_window(paths: Paths, pair: Path, *, confirmed: bool) -> ApplyOutcome:
         return (daemon_paused() and "xray" not in cores.pending_updates(paths)
                 and installed_xray_running() and window_https(paths, cfg))
 
-    return apply_rehearsal(applier, pair, path_ready=path_ready)
+    return apply_rehearsal(applier, pair, path_ready=path_ready, manifest_sha256=manifest_sha256)
 
 
 def main() -> int:
@@ -540,11 +546,16 @@ def main() -> int:
                         help="Require a live metrics response with --verify-window-result")
     args = parser.parse_args()
     if args.validate_rehearsal is not None:
-        if not (re.fullmatch(r"[a-f0-9]{64}", args.pair_sha256 or "")
-                and args.xray_bin is not None and args.xray_assets is not None):
+        if any(value is None for value in (args.pair_sha256, args.xray_bin, args.xray_assets)):
             parser.error("Pass --pair-sha256, --xray-bin and --xray-assets with --validate-rehearsal")
-    elif any(value is not None for value in (args.pair_sha256, args.xray_bin, args.xray_assets)):
-        parser.error("pair and binary options require --validate-rehearsal")
+    elif args.xray_bin is not None or args.xray_assets is not None:
+        parser.error("binary options require --validate-rehearsal")
+    if args.pair_sha256 is not None:
+        if not re.fullmatch(r"[a-f0-9]{64}", args.pair_sha256):
+            parser.error("--pair-sha256 requires a full lowercase SHA-256")
+        if all(action is None for action in (args.validate_rehearsal, args.verify_rehearsal,
+                                             args.verify_window_result, args.apply_window)):
+            parser.error("--pair-sha256 requires a pair verification, validation or application")
     if args.verify_window_result is None and (
         args.expect_window_state or args.verify_window_metrics
     ):
@@ -555,7 +566,8 @@ def main() -> int:
     try:
         paths = Paths(root=args.root.resolve())
         if args.apply_window is not None:
-            outcome = apply_window(paths, args.apply_window, confirmed=args.confirm_window)
+            outcome = apply_window(paths, args.apply_window, confirmed=args.confirm_window,
+                                   manifest_sha256=args.pair_sha256)
             safe_reasons = {
                 "BASELINE_TRAFFIC_UNCONFIRMED", "CANDIDATE_KERNEL_REJECTED",
                 "CANDIDATE_TRAFFIC_UNCONFIRMED", "ROLLBACK_TRAFFIC_UNCONFIRMED",
@@ -571,7 +583,9 @@ def main() -> int:
         elif args.rotation_preflight or args.automatic_rotation_preflight:
             result = rotation_preflight(paths, include_automatic=args.automatic_rotation_preflight)
         elif args.verify_rehearsal is not None:
-            result = verify_rehearsal(paths, args.verify_rehearsal)
+            result = verify_rehearsal(
+                paths, args.verify_rehearsal, manifest_sha256=args.pair_sha256,
+            )
         elif args.validate_rehearsal is not None:
             result = validate_rehearsal(
                 args.validate_rehearsal, args.pair_sha256, args.xray_bin, args.xray_assets,
@@ -581,6 +595,7 @@ def main() -> int:
             result = verify_window_result(
                 paths, args.verify_window_result, expected_state=args.expect_window_state,
                 require_metrics=args.verify_window_metrics,
+                manifest_sha256=args.pair_sha256,
             )
         elif args.export_rehearsal is None:
             result = compare(paths, include_reconcile=args.reconcile,

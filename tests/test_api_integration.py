@@ -8,6 +8,7 @@
 import base64
 import copy
 import datetime
+import hashlib
 import json
 import os
 import time
@@ -440,7 +441,7 @@ def test_adrules_replaces_routing(runtime):
 
 
 @pytest.mark.parametrize("scenario", [
-    "success", "candidate_lost", "rollback_lost", "baseline_lost", "input_changed",
+    "success", "candidate_lost", "rollback_lost", "baseline_lost", "input_changed", "pair_changed",
 ])
 def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
     binary = Path(XRAY_BIN).resolve()
@@ -468,6 +469,7 @@ def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
         monkeypatch.setattr(xray_restart_sections, "_project", lambda _paths, _cfg: desired)
         pair = paths.root / "pair"
         xray_restart_sections.export_rehearsal(paths, pair)
+        manifest_sha256 = hashlib.sha256((pair / "configs.sha256").read_bytes()).hexdigest()
 
         service = ProcessXrayService(binary, paths.xray_config_file)
         stack.callback(service.stop)
@@ -493,6 +495,13 @@ def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
             endpoints.append(endpoint)
             if scenario == "input_changed":
                 paths.xray_config_file.write_bytes(reformatted)
+            if scenario == "pair_changed":
+                configs = xray_restart_sections._read_rehearsal(pair)
+                configs["candidate.json"] += b"\n"
+                (pair / "candidate.json").write_bytes(configs["candidate.json"])
+                (pair / "configs.sha256").write_bytes(
+                    xray_restart_sections._rehearsal_manifest(configs),
+                )
             if scenario == "rollback_lost":
                 return len(endpoints) == 1
             return scenario != "baseline_lost" and not (
@@ -505,18 +514,35 @@ def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
             ):
                 xray_restart_sections.verify_window_result(
                     paths, pair, expected_state="baseline", require_metrics=True,
+                    manifest_sha256=manifest_sha256,
                 )
         service.start()
         original_process = service._proc
         if scenario == "input_changed":
             with pytest.raises(xray_restart_sections.ProjectionError, match="BASELINE_CHANGED"):
-                xray_restart_sections.apply_rehearsal(applier, pair, path_ready=verify_traffic)
+                xray_restart_sections.apply_rehearsal(
+                    applier, pair, path_ready=verify_traffic, manifest_sha256=manifest_sha256,
+                )
             assert paths.xray_config_file.read_bytes() == reformatted
             assert endpoints == [metrics_port] and service._proc is original_process
             assert not paths.last_good_file.exists()
             return
 
-        outcome = xray_restart_sections.apply_rehearsal(applier, pair, path_ready=verify_traffic)
+        if scenario == "pair_changed":
+            with pytest.raises(
+                xray_restart_sections.ProjectionError, match="PAIR_MANIFEST_PIN_MISMATCH",
+            ):
+                xray_restart_sections.apply_rehearsal(
+                    applier, pair, path_ready=verify_traffic, manifest_sha256=manifest_sha256,
+                )
+            assert endpoints == [metrics_port] and service._proc is original_process
+            assert paths.xray_config_file.read_bytes() == original
+            assert not paths.last_good_file.exists()
+            return
+
+        outcome = xray_restart_sections.apply_rehearsal(
+            applier, pair, path_ready=verify_traffic, manifest_sha256=manifest_sha256,
+        )
         if scenario == "baseline_lost":
             assert outcome.mode == "rejected" and outcome.detail == "BASELINE_TRAFFIC_UNCONFIRMED"
             assert endpoints == [metrics_port] and service._proc is original_process
@@ -537,11 +563,13 @@ def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
             assert endpoints == [metrics_port, paths.xray_metrics_socket]
             assert xray_restart_sections.verify_window_result(
                 paths, pair, expected_state="candidate", require_metrics=True,
+                manifest_sha256=manifest_sha256,
             ) == {"state": "candidate", "metrics_transport": "unix", "metrics": "confirmed"}
             assert applier.rollback("runtime rehearsal").mode == "rollback"
         assert paths.xray_config_file.read_bytes() == original
         assert xray_restart_sections.verify_window_result(
             paths, pair, expected_state="baseline", require_metrics=True,
+            manifest_sha256=manifest_sha256,
         ) == {"state": "baseline", "metrics_transport": "tcp", "metrics": "confirmed"}
         assert_runtime(metrics_port)
 

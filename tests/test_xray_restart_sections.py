@@ -556,6 +556,25 @@ def test_verify_rehearsal_uses_fresh_inputs_without_writes(rehearsal_pair, monke
     assert {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()} == before
 
 
+@pytest.mark.parametrize("action", ("--verify-rehearsal", "--verify-window-result"))
+def test_window_verification_binds_to_pair(rehearsal_pair, monkeypatch, capsys, action):
+    paths, pair = rehearsal_pair
+    pin = hashlib.sha256((pair / "configs.sha256").read_bytes()).hexdigest()
+    monkeypatch.setattr(sys, "argv", ["check", "--root", str(paths.root), action, str(pair),
+                                     "--pair-sha256", pin])
+    assert check.main() == 0
+    capsys.readouterr()
+
+    candidate = pair / "candidate.json"
+    candidate.write_bytes(candidate.read_bytes() + b"\n")
+    configs = {name: (pair / name).read_bytes() for name in ("baseline.json", "candidate.json")}
+    (pair / "configs.sha256").write_bytes(check._rehearsal_manifest(configs))
+    assert check.main() == 2
+    output = capsys.readouterr()
+    assert output.err.strip() == "PAIR_MANIFEST_PIN_MISMATCH"
+    assert not output.out
+
+
 @pytest.mark.parametrize(("candidate", "exit_code"), [
     ("accepted", 0), ("rejected", 3), ("timeout", 3),
 ])
@@ -859,7 +878,8 @@ def test_apply_window_requires_confirmation_before_service_queries(monkeypatch, 
         pytest.fail("the command queried systemd before window confirmation")
 
     monkeypatch.setattr(check, "SystemdXrayService", forbidden)
-    monkeypatch.setattr(sys, "argv", ["xray_restart_sections", "--apply-window", "/private/pair"])
+    monkeypatch.setattr(sys, "argv", ["xray_restart_sections", "--apply-window", "/private/pair",
+                                     "--pair-sha256", "a" * 64])
     assert check.main() == 2
     assert capsys.readouterr().err.strip() == "WINDOW_CONFIRMATION_REQUIRED"
 
