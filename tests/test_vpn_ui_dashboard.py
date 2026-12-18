@@ -1049,6 +1049,38 @@ def test_compact_server_pane_restores_focus(dashboard, qapp, scenario):
     assert expected.isVisible() and expected.isEnabled()
 
 
+@pytest.mark.parametrize("entry_point", ["wide-shortcut", "compact-shortcut", "compact-button"])
+def test_search_shortcut_reselects_current_query(dashboard, qapp, entry_point):
+    window, _data = dashboard
+    pane = window.sidebar
+    search = pane.search.edit
+    window.resize(980 if entry_point == "wide-shortcut" else 720, 650)
+    window.activateWindow()
+    qapp.processEvents()
+    assert pane.compact == (entry_point != "wide-shortcut")
+    search.setText("DE")
+    outside = window.widgets.settings_button
+    opener = pane.compact_nav["search"] if entry_point == "compact-button" else outside
+    opener.setFocus()
+    qapp.processEvents()
+    assert qapp.focusWidget() is opener
+    if entry_point == "compact-button":
+        QTest.keyClick(opener, Qt.Key.Key_Space)
+    else:
+        QTest.keyClick(opener, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    qapp.processEvents()
+    assert not pane.compact and qapp.focusWidget() is search
+
+    search.setCursorPosition(len(search.text()))
+    assert search.text() == "DE" and not search.hasSelectedText()
+    QTest.keyClick(search, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    assert search.selectedText() == "DE"
+
+    QTest.keyClicks(search, "NL")
+    assert search.text() == "NL"
+    assert set(pane.locations.groups) == {"NL"}
+
+
 def test_compact_navigation_and_theme_selection(dashboard):
     window, _data = dashboard
     window.resize(720, 650)

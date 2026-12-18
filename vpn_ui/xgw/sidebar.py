@@ -482,8 +482,10 @@ class Sidebar(QtWidgets.QFrame):
         self._sort_column = column
         self.render()
 
-    def focus_search(self):
+    def focus_search(self, *, select_query: bool = True):
         self.search.edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        if select_query:
+            self.search.edit.selectAll()
 
     def source_changed(self, current, _previous=None):
         self.hide_details()
@@ -513,7 +515,7 @@ class Sidebar(QtWidgets.QFrame):
             if self.tree.topLevelItemCount():
                 self.tree.setFocus(Qt.FocusReason.OtherFocusReason)
             else:
-                self.focus_search()
+                self.focus_search(select_query=False)
 
     def choose_current(self):
         item = self.current_entry()

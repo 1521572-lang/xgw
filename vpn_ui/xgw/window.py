@@ -84,7 +84,7 @@ class XgwWindow(MainWindow):
             self._sidebar_previous_focus = focused
         super().set_overlay(shown)
         if opening and self._overlay and focused is self.sidebar.expand_button:
-            self.sidebar.focus_search()
+            self.sidebar.focus_search(select_query=False)
         if closing:
             previous, self._sidebar_previous_focus = self._sidebar_previous_focus, None
             if focused is not None and (focused is self.sidebar or self.sidebar.isAncestorOf(focused)):
