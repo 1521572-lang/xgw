@@ -54,9 +54,16 @@ def test_rejects_wrong_playwright_version(noble_guest, monkeypatch):
         release.noble_browser_env(noble_guest)
 
 
-@pytest.mark.parametrize("check_dialogs", (False, True))
-def test_archive_driver_uses_installed_prefix_and_baselines(tmp_path, monkeypatch, check_dialogs):
+@pytest.mark.parametrize(("check_dialogs", "check_devices", "timeout"), (
+    (False, False, 180),
+    (True, False, 240),
+    (False, True, 360),
+    (True, True, 360),
+))
+def test_archive_driver_uses_installed_prefix_and_baselines(
+        tmp_path, monkeypatch, check_dialogs, check_devices, timeout):
     dialogs = tmp_path / "dialogs" if check_dialogs else None
+    devices = tmp_path / "devices" if check_devices else None
     keyboard = tmp_path / "keyboard"
     focus = tmp_path / "focus"
     monkeypatch.setattr(release, "prepare_archive", lambda *args: None)
@@ -69,7 +76,7 @@ def test_archive_driver_uses_installed_prefix_and_baselines(tmp_path, monkeypatc
 
     monkeypatch.setattr(release.subprocess, "run", run)
     release.rehearse(tmp_path / "archive.tar.gz", "sum", keyboard, "firefox", tmp_path,
-                    focus_baseline=focus, source_focus_baseline=dialogs)
+                    focus_baseline=focus, source_focus_baseline=dialogs, device_focus_baseline=devices)
     assert len(calls) == 1
     command, options = calls[0]
     assert command[command.index("--baseline") + 1] == str(keyboard)
@@ -79,7 +86,10 @@ def test_archive_driver_uses_installed_prefix_and_baselines(tmp_path, monkeypatc
     assert command[command.index("--browser") - 1] == str(tmp_path / "prefix/opt/xgw/lib")
     if check_dialogs:
         assert command[command.index("--source-focus-baseline") + 1] == str(dialogs)
-        assert options["timeout"] == 240
     else:
         assert "--source-focus-baseline" not in command
-        assert options["timeout"] == 180
+    if check_devices:
+        assert command[command.index("--device-focus-baseline") + 1] == str(devices)
+    else:
+        assert "--device-focus-baseline" not in command
+    assert options["timeout"] == timeout

@@ -61,6 +61,7 @@ def noble_browser_env(root: Path) -> dict[str, str]:
 def rehearse(
     archive: Path, checksum: str, baseline: Path, browser: str, work: Path,
     *, focus_baseline: Path | None = None, source_focus_baseline: Path | None = None,
+    device_focus_baseline: Path | None = None,
     browser_env: dict[str, str] | None = None,
 ) -> None:
     unpacked, prefix = work / "unpacked", work / "prefix"
@@ -89,9 +90,13 @@ def rehearse(
     if focus_baseline is not None:
         command.extend(["--pool-focus-baseline", str(focus_baseline),
                         "--subscription-focus-baseline", str(focus_baseline)])
+    timeout = 180
     if source_focus_baseline is not None:
         command.extend(["--source-focus-baseline", str(source_focus_baseline)])
-    timeout = 240 if source_focus_baseline is not None else 180
+        timeout = 240
+    if device_focus_baseline is not None:
+        command.extend(["--device-focus-baseline", str(device_focus_baseline)])
+        timeout = 360
     subprocess.run(command, cwd=work, env=env, timeout=timeout, check=True)
 
 
@@ -104,6 +109,8 @@ def main() -> None:
                         help="Directory with panel assets before both server-list focus fixes")
     parser.add_argument("--source-focus-baseline", type=Path,
                         help="Directory with panel assets before source dialog focus fixes")
+    parser.add_argument("--device-focus-baseline", type=Path,
+                        help="Directory with panel assets before device and recording list focus fixes")
     parser.add_argument("--browser", choices=("firefox", "chromium"), default="firefox")
     parser.add_argument("--noble-browser-root", type=Path,
                         help="Use the prepared browser cache in an offline Noble VM")
@@ -122,9 +129,13 @@ def main() -> None:
     dialog_baseline = args.source_focus_baseline
     if dialog_baseline is not None:
         dialog_baseline = dialog_baseline.resolve()
+    device_baseline = args.device_focus_baseline
+    if device_baseline is not None:
+        device_baseline = device_baseline.resolve()
     with TemporaryDirectory(prefix="release-web-", dir=output) as temp:
         rehearse(args.archive.resolve(), args.sha256, args.baseline.resolve(), args.browser,
                  Path(temp), focus_baseline=focus_baseline, source_focus_baseline=dialog_baseline,
+                 device_focus_baseline=device_baseline,
                  browser_env=browser_env)
 
 
