@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Linux-архив с исправлением фокуса действий Qt
+# Следующие шаги · P1 · Установка и откат архива с исправлением фокуса Qt
 
-Flash проверяет [`c13d02f7`](https://github.com/1521572-lang/xgw/commit/c13d02f775c74a4e870a95626b671490941b4ed3). Соберите два побайтно одинаковых архива, сверьте установленный `sidebar.py` и повторите пять проверок фокуса в offscreen и X11 из временной установки. `APPLY=SKIPPED`. [ТЗ ThinkCentre `f8b9d7c8`](https://github.com/1521572-lang/xgw/blob/f8b9d7c81524b7cf74872e34f280f717b8d81807/docs/handoff/P1-GUI-SERVER-ACTION-FOCUS-RELEASE-THINKCENTRE-2026-12-18.md).
+Flash проверяет [`3862be4c`](https://github.com/1521572-lang/xgw/commit/3862be4c82ae486b9a46d611fd6647cc0813b569). В отдельной VM проверьте установку, отдельные отказы неполной веб-панели и Qt-комплекта, обновление и откат. Сверьте выбранный загрузчиком `sidebar.py` и файлы панели на семи этапах. `APPLY=SKIPPED`. [ТЗ ThinkCentre `43e39f9f`](https://github.com/1521572-lang/xgw/blob/43e39f9f60252418a2b26c90521c982d95184968/docs/handoff/P1-GUI-SERVER-ACTION-FOCUS-SYSTEM-THINKCENTRE-2026-12-18.md).
+
+**P1 · Linux-архив с исправлением фокуса действий Qt принят.** На `c13d02f7` по ТЗ `f8b9d7c8` две независимые сборки дали один архив размером 2 209 560 байт с SHA-256 `20e87e85d2b7f90cf4605cae37fab27d5c28d4be534717414bf88dd77badba9f`. TARGET 4/4 и REGRESSION 16/16. Установленный `sidebar.py` совпал с архивом, все 17 проверок упакованного Qt прошли. `APPLY=SKIPPED`. [Отчёт ThinkCentre `0477df34`](https://github.com/1521572-lang/xgw/blob/0477df34acf621940b5ecd8cf9f24d26d9b0acbb/docs/reports/2026-12-18T0737Z_p1-gui-server-action-focus-release.md).
 
 **P2 · Фокус действий в списке серверов Qt принят.** На `4638226c` по ТЗ `3d62a6bc` воспроизвели три сброса на родителе. Прошли TARGET 5/5, DASHBOARD 64/64, WINDOW 9/9, SIDEBAR 23/23 и X11 8/8. При потере действия фокус переходит к списку или поиску. Запросов на шлюз не было. `APPLY=SKIPPED`. [Отчёт ThinkCentre `c83806a5`](https://github.com/1521572-lang/xgw/blob/c83806a5b879958c5ea65b4ffa7cac3ffeb1f542/docs/reports/2026-12-18T0708Z_p2-gui-server-action-focus.md).
 
