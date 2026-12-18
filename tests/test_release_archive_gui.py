@@ -45,3 +45,50 @@ def test_server_focus_rehearsal_runs_from_installed_prefix(monkeypatch, tmp_path
     if enabled:
         expected_phases.extend([("PACKED_SERVER_FOCUS", "offscreen"), ("PACKED_SERVER_FOCUS_X11", "xcb")])
     assert phases == expected_phases
+
+
+@pytest.mark.parametrize(("enabled", "xcb_rc", "expected"), [
+    (False, 0, 0), (True, 0, 0), (True, 77, 77), (True, 1, 1),
+])
+def test_asset_handover_rehearsal_runs_from_installed_prefix(
+    monkeypatch, tmp_path, enabled, xcb_rc, expected,
+):
+    phases = []
+    files = {
+        "vpn_ui/main_xgw.py": "_desktop/vpn_ui/main_xgw.py",
+        "src/xgw/gui/proton-files.txt": "gui/proton-files.txt",
+    }
+
+    def prepare(_archive, _checksum, unpacked):
+        for name in files:
+            path = unpacked / "xgw" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name, encoding="utf-8")
+
+    def stage(source, prefix, _env):
+        for name, installed in files.items():
+            path = prefix / "opt/xgw/lib/xgw" / installed
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((source / name).read_bytes())
+
+    def check(phase, platform, test, cases, prefix, checks, output, env, *, test_file=release.TEST_FILE):
+        phases.append((phase, platform))
+        assert (checks / release.ASSET_TEST_FILE).is_file() == enabled
+        if phase.startswith("PACKED_ASSET_HANDOVER"):
+            assert test_file == release.ASSET_TEST_FILE
+            assert test == "test_installed_asset_handover"
+            assert cases == ("map", "icon", "illustration", "missing-icon")
+            return xcb_rc if platform == "xcb" else 0
+        assert test_file == release.TEST_FILE
+        return 0
+
+    monkeypatch.setattr(release, "prepare_archive", prepare)
+    monkeypatch.setattr(release, "stage", stage)
+    monkeypatch.setattr(release, "check_gui", check)
+    assert release.rehearse(tmp_path / "archive.tar.gz", "sum", tmp_path / "logs",
+                            asset_handover=enabled) == expected
+    expected_phases = [("PACKED_DEGRADED", "offscreen"), ("PACKED_MOUSE_HANDOFF", "xcb")]
+    if enabled:
+        expected_phases.extend([("PACKED_ASSET_HANDOVER", "offscreen"),
+                                ("PACKED_ASSET_HANDOVER_X11", "xcb")])
+    assert phases == expected_phases

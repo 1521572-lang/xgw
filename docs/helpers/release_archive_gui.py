@@ -22,6 +22,8 @@ INPUT_FILES = (TEST_FILE, "tests/conftest.py", "tests/fixtures/gui/state-work.js
 SIDEBAR_TEST_FILE = "tests/test_vpn_ui_sidebar.py"
 SIDEBAR_CASES = ("removed-tree", "empty-search", "session_unavailable-tree",
                  "updated-choose", "outside-outside")
+ASSET_TEST_FILE = "docs/helpers/release_archive_asset_session.py"
+ASSET_CASES = ("map", "icon", "illustration", "missing-icon")
 X11_TOOLS = ("xvfb-run", "Xvfb", "xauth", "dbus-run-session")
 TEST_DRIVER = """
 import sys
@@ -99,7 +101,10 @@ def check_gui(
     return 0
 
 
-def rehearse(archive: Path, checksum: str, output: Path, *, server_action_focus: bool = False) -> int:
+def rehearse(
+    archive: Path, checksum: str, output: Path,
+    *, server_action_focus: bool = False, asset_handover: bool = False,
+) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
         work = Path(temp)
@@ -116,14 +121,26 @@ def rehearse(archive: Path, checksum: str, output: Path, *, server_action_focus:
         source = unpacked / "xgw"
         stage(source, prefix, {**env, "XGW_ROOT": str(prefix)})
         print("PREFIX=PASS", flush=True)
-        inputs = (*INPUT_FILES, SIDEBAR_TEST_FILE) if server_action_focus else INPUT_FILES
+        inputs = list(INPUT_FILES)
         if server_action_focus:
+            inputs.append(SIDEBAR_TEST_FILE)
             sidebar = Path("vpn_ui/xgw/sidebar.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
             expected = (source / sidebar).read_bytes()
             if not expected or installed.read_bytes() != expected:
                 raise ValueError("the installed sidebar differs from the release archive")
             print("PACKED_SIDEBAR_BYTES=MATCH", flush=True)
+        if asset_handover:
+            inputs.append(ASSET_TEST_FILE)
+            lib = prefix / "opt/xgw/lib/xgw"
+            for relative, installed in (
+                ("vpn_ui/main_xgw.py", lib / "_desktop/vpn_ui/main_xgw.py"),
+                ("src/xgw/gui/proton-files.txt", lib / "gui/proton-files.txt"),
+            ):
+                packed = (source / relative).read_bytes()
+                if not packed or installed.read_bytes() != packed:
+                    raise ValueError(f"the installed {relative} differs from the release archive")
+            print("PACKED_LAUNCHER_BYTES=MATCH PACKED_GUI_MANIFEST_BYTES=MATCH", flush=True)
         for name in inputs:
             target = checks / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -143,6 +160,13 @@ def rehearse(archive: Path, checksum: str, output: Path, *, server_action_focus:
                     phase, platform, "test_server_action_focus_after_refresh", SIDEBAR_CASES,
                     prefix, checks, output, env, test_file=SIDEBAR_TEST_FILE,
                 ))
+        if asset_handover:
+            for phase, platform in (("PACKED_ASSET_HANDOVER", "offscreen"),
+                                    ("PACKED_ASSET_HANDOVER_X11", "xcb")):
+                outcomes.append(check_gui(
+                    phase, platform, "test_installed_asset_handover", ASSET_CASES,
+                    prefix, checks, output, env, test_file=ASSET_TEST_FILE,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -154,10 +178,13 @@ def main() -> int:
                         help="new directory for logs and JUnit")
     parser.add_argument("--server-action-focus", action="store_true",
                         help="Also verify server action focus from the installed Qt sidebar")
+    parser.add_argument("--asset-handover", action="store_true",
+                        help="Also verify Qt instance replacement after installed assets change")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
-                          server_action_focus=args.server_action_focus)
+                          server_action_focus=args.server_action_focus,
+                          asset_handover=args.asset_handover)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1
