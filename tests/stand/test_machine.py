@@ -1266,6 +1266,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     unit_dir = box.root / "etc/systemd/system"
     local_rollback = os.environ.get("XGW_TEST_RELEASE_LOCAL_UNIT_ROLLBACK") == "1"
     unit_transition = os.environ.get("XGW_TEST_RELEASE_UNIT_TRANSITION") == "1" or local_rollback
+    sidebar_check = os.environ.get("XGW_TEST_RELEASE_GUI_SIDEBAR") == "1"
     assert not installed_code.exists()
     release = box.share / "archive"
     previous = box.share / "previous"
@@ -1425,6 +1426,65 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         check_asset("index.html", urls[0], "HTML", "--location", "--max-redirs", "1",
                     "--cookie-jar", "/dev/null")
 
+    def check_installed_sidebar(source, phase):
+        if not sidebar_check:
+            return
+        expected = (source / "vpn_ui/xgw/sidebar.py").read_bytes()
+        assert expected and (installed_gui / "xgw/sidebar.py").read_bytes() == expected, phase
+        probe = """
+import hashlib
+import sys
+from importlib.util import find_spec
+from pathlib import Path
+
+sys.path.insert(0, "/opt/xgw/lib")
+from xgw.gui.bundle import import_root
+
+root = import_root()
+assert root == Path("/opt/xgw/lib/xgw/_desktop")
+sys.path.insert(0, str(root))
+spec = find_spec("vpn_ui.xgw.sidebar")
+path = root / "vpn_ui/xgw/sidebar.py"
+assert spec is not None and spec.origin is not None and Path(spec.origin).resolve() == path
+print(hashlib.sha256(path.read_bytes()).hexdigest())
+"""
+        installed_sha = box.run("python3", "-I", "-B", "-c", probe, timeout=30).stdout.strip()
+        expected_sha = hashlib.sha256(expected).hexdigest()
+        assert installed_sha == expected_sha, phase
+        print(f"RELEASE_SIDEBAR {phase} SHA256={expected_sha}", flush=True)
+
+    def check_rejected_asset(asset, phase, marker):
+        def daemon_pid():
+            return int(box.run("systemctl", "show", "xgw.service", "-p", "MainPID", "--value")
+                       .stdout.strip())
+
+        pid = daemon_pid()
+        active = _active(gw)
+        installed_index = installed_code / "ui/index.html"
+        before_index = installed_index.read_bytes()
+        contents = asset.read_bytes()
+        asset.unlink()
+        try:
+            rejected = box.run("sh", str(release / "packaging/install.sh"), "--yes", "--force",
+                               check=False, timeout=60)
+            details = rejected.stdout + rejected.stderr
+            assert rejected.returncode == 1 and asset.name in details, details
+            if phase == "REJECTED":
+                assert "веб-панели" in details, details
+        finally:
+            asset.write_bytes(contents)
+        assert pid > 0 and daemon_pid() == pid and _active(gw) == active
+        assert installed_index.read_bytes() == before_index
+        if unit_transition:
+            assert installed_units() == local_units
+            if phase == "REJECTED":
+                print("RELEASE_UNITS_REJECTED_UNCHANGED", flush=True)
+        assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
+        assert _exit_ip(gw) == VIA_VPN
+        check_panel_http(previous, phase)
+        check_installed_sidebar(previous, phase)
+        print(marker, flush=True)
+
     def uninstall():
         run = _xgw(gw, "uninstall", "--yes", timeout=300)
         assert run.returncode == 0, run.stdout + run.stderr
@@ -1443,6 +1503,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     install(release)
     check_release()
     check_panel_http(release, "FRESH")
+    check_installed_sidebar(release, "FRESH")
     print("RELEASE_FRESH_OK", flush=True)
     uninstall()
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
@@ -1451,6 +1512,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     install(previous)
     check_gui(previous)
     check_panel_http(previous, "PREVIOUS")
+    check_installed_sidebar(previous, "PREVIOUS")
     if unit_transition:
         model_local_fragments()
         local_units = installed_units()
@@ -1462,45 +1524,25 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             assert unit_metadata(unit_backup) == local_metadata
             print("RELEASE_UNITS_BACKUP_OK", flush=True)
     if os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1":
-        def daemon_pid():
-            return int(box.run("systemctl", "show", "xgw.service", "-p", "MainPID", "--value")
-                       .stdout.strip())
-
-        pid = daemon_pid()
-        active = _active(gw)
-        installed_index = installed_code / "ui/index.html"
-        before_index = installed_index.read_bytes()
-        index = release / "src/xgw/ui/index.html"
-        content = index.read_bytes()
-        index.unlink()
-        try:
-            rejected = box.run("sh", str(release / "packaging/install.sh"), "--yes", "--force",
-                               check=False, timeout=60)
-            assert rejected.returncode == 1, rejected.stdout + rejected.stderr
-            assert "веб-панели" in rejected.stdout and "index.html" in rejected.stdout
-        finally:
-            index.write_bytes(content)
-        assert pid > 0 and daemon_pid() == pid and _active(gw) == active
-        assert installed_index.read_bytes() == before_index
-        if unit_transition:
-            assert installed_units() == local_units
-            print("RELEASE_UNITS_REJECTED_UNCHANGED", flush=True)
-        assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
-        assert _exit_ip(gw) == VIA_VPN
-        check_panel_http(previous, "REJECTED")
-        print("RELEASE_INCOMPLETE_PANEL_REJECTED", flush=True)
+        check_rejected_asset(release / "src/xgw/ui/index.html", "REJECTED",
+                             "RELEASE_INCOMPLETE_PANEL_REJECTED")
+    if sidebar_check:
+        check_rejected_asset(release / "vpn_ui/xgw/sidebar.py", "REJECTED_SIDEBAR",
+                             "RELEASE_INCOMPLETE_GUI_REJECTED")
 
     install(release)
     check_release()
     if unit_transition:
         check_release_unit_properties()
     check_panel_http(release, "UPGRADE")
+    check_installed_sidebar(release, "UPGRADE")
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
     print("RELEASE_UPGRADE_OK", flush=True)
 
     install(previous)
     check_gui(previous)
     check_panel_http(previous, "RESTORE")
+    check_installed_sidebar(previous, "RESTORE")
     if unit_transition:
         restored_units = installed_units()
         baseline_units = {name: (previous / "packaging" / name).read_bytes() for name in UNIT_FILES}
@@ -1519,6 +1561,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         if "sing-box" in staged:
             _singbox_system_pid(box)
         check_panel_http(previous, "LOCAL_RESTORE")
+        check_installed_sidebar(previous, "LOCAL_RESTORE")
         print("RELEASE_UNITS_LOCAL_RESTORE_OK", flush=True)
     assert (installed_code / "install.py").read_bytes() == (
         previous / "src/xgw/install.py"
