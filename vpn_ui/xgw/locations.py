@@ -66,6 +66,9 @@ class Locations(QtWidgets.QTreeWidget):
             self.scrollToItem(country)
             self.setFocus()
 
+    def _item_for(self, identifier, country):
+        return self.rows.get(identifier) if identifier is not None else self.groups.get(country)
+
     def populate(self, entries, *, grouped, active_id, searching, source):
         layout_key = (source, grouped, searching, tuple((e.country, e.id) for e in entries))
         changed = layout_key != self._layout_key
@@ -77,6 +80,13 @@ class Locations(QtWidgets.QTreeWidget):
         previous_active = self._active
         scroll = self.verticalScrollBar()
         offset = scroll.value()
+        anchor = None
+        if (changed and offset and not searching and self._layout_key is not None
+                and self._layout_key[:3] == layout_key[:3]):
+            first = self.itemAt(self.viewport().rect().center().x(), 0)
+            if first is not None:
+                anchor = (first.data(0, IDENTITY), first.data(0, COUNTRY),
+                          self.visualItemRect(first).top())
         palette = theme.palette()
         with QtCore.QSignalBlocker(self):
             for group in self.groups.values():
@@ -143,9 +153,12 @@ class Locations(QtWidgets.QTreeWidget):
                     group.setExpanded(searching or code in expanded)
                 self._chevron(group)
             if changed:
-                row = (
-                    self.rows.get(selected) if selected is not None else self.groups.get(selected_country)
-                )
-                self.setCurrentItem(row)
+                self.setCurrentItem(self._item_for(selected, selected_country))
                 self.doItemsLayout()
+                if anchor is not None:
+                    identifier, country, top = anchor
+                    row = self._item_for(identifier, country)
+                    if row is not None and (row.parent() is None or row.parent().isExpanded()):
+                        self.scrollToItem(row, QtWidgets.QAbstractItemView.ScrollHint.PositionAtTop)
+                        offset = scroll.value() - top
                 scroll.setValue(offset)

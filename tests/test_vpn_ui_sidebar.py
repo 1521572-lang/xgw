@@ -483,6 +483,90 @@ def test_country_search_starts_with_default_expansion(qapp, close_qt, entry_poin
         close_qt(parent, bridge)
 
 
+@pytest.mark.parametrize("view", ["country-server", "country-heading", "recent-server"])
+def test_location_refresh_retains_first_visible_row(qapp, close_qt, view):
+    bridge = Bridge()
+    bridge.recent = [(item.source, item.id) for item in bridge.entries]
+    grouped = view != "recent-server"
+    heading = view == "country-heading"
+    if heading:
+        bridge.entries.extend(
+            replace(item, id=f"de-{item.id}", country="DE") for item in bridge.entries[:8]
+        )
+    parent = QtWidgets.QWidget()
+    parent.resize(900, 640)
+    sidebar = Sidebar(bridge, parent)
+    sidebar.setGeometry(10, 10, 320, 610)
+    sidebar.set_group("countries" if grouped else "recent")
+    tree = sidebar.locations
+    try:
+        parent.show()
+        for group in tree.groups.values():
+            group.setExpanded(True)
+        qapp.processEvents()
+        tree.setCurrentItem(tree.rows["16"])
+        first = tree.groups["NL"] if heading else tree.rows["12"]
+        tree.scrollToItem(first, QtWidgets.QAbstractItemView.ScrollHint.PositionAtTop)
+        scroll = tree.verticalScrollBar()
+        scroll.setValue(scroll.value() + 7)
+        qapp.processEvents()
+        x = tree.viewport().rect().center().x()
+        top = tree.visualItemRect(first).top()
+        offset = scroll.value()
+        assert offset > 0 and top < 0 and tree.itemAt(x, 0) is first
+
+        added = replace(
+            bridge.entries[0], id="new", name="000 Новый", country="DE" if heading else "NL",
+        )
+        bridge.entries.append(added)
+        bridge.recent.insert(0, (added.source, added.id))
+        bridge.gateway_changed.emit()
+        qapp.processEvents()
+
+        first = tree.groups["NL"] if heading else tree.rows["12"]
+        assert tree.itemAt(x, 0) is first and tree.visualItemRect(first).top() == top
+        assert scroll.value() > offset and tree.currentItem() is tree.rows["16"]
+        assert not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
+@pytest.mark.parametrize("scroll_position", ["top", "removed"])
+def test_recent_refresh_keeps_newest_visible_or_falls_back(qapp, close_qt, scroll_position):
+    bridge = Bridge()
+    bridge.recent = [(item.source, item.id) for item in bridge.entries]
+    parent = QtWidgets.QWidget()
+    parent.resize(900, 640)
+    sidebar = Sidebar(bridge, parent)
+    sidebar.setGeometry(10, 10, 320, 610)
+    sidebar.set_group("recent")
+    tree = sidebar.locations
+    try:
+        parent.show()
+        qapp.processEvents()
+        scroll = tree.verticalScrollBar()
+        if scroll_position == "removed":
+            tree.scrollToItem(tree.rows["12"], QtWidgets.QAbstractItemView.ScrollHint.PositionAtTop)
+            qapp.processEvents()
+            bridge.recent.remove(("sub:A", "12"))
+        else:
+            added = replace(bridge.entries[0], id="new")
+            bridge.entries.append(added)
+            bridge.recent.insert(0, (added.source, added.id))
+        offset = scroll.value()
+
+        bridge.gateway_changed.emit()
+        qapp.processEvents()
+
+        x = tree.viewport().rect().center().x()
+        expected = "13" if scroll_position == "removed" else "new"
+        assert scroll.value() == offset
+        assert tree.itemAt(x, 0) is tree.rows[expected]
+        assert not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
 @pytest.mark.parametrize(("button", "pool", "changed", "expected"), [
     ("На 10 минут", False, False, [("pin", {"tag": "0", "ttl": "10m"})]),
     ("Бессрочно", False, False, ["0"]),
