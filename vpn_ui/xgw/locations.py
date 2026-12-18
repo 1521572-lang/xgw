@@ -46,6 +46,7 @@ class Locations(QtWidgets.QTreeWidget):
         self.rows = {}
         self._layout_key = None
         self._active = ""
+        self._search_expansion: tuple[set[str], set[str], str] | None = None
 
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -73,6 +74,7 @@ class Locations(QtWidgets.QTreeWidget):
         selected_country = current.data(0, COUNTRY) if current else None
         previous_countries = set(self.groups)
         expanded = {code for code, row in self.groups.items() if row.isExpanded()}
+        previous_active = self._active
         scroll = self.verticalScrollBar()
         offset = scroll.value()
         palette = theme.palette()
@@ -85,6 +87,12 @@ class Locations(QtWidgets.QTreeWidget):
                     expanded.clear()
                     offset = 0
                     selected = selected_country = None
+                    self._search_expansion = (set(), set(), "") if grouped and searching else None
+                elif grouped and searching and not self._layout_key[2]:
+                    self._search_expansion = (previous_countries, expanded.copy(), previous_active)
+                elif grouped and not searching and self._search_expansion is not None:
+                    previous_countries, expanded, previous_active = self._search_expansion
+                    self._search_expansion = None
                 self.clear()
                 self.rows.clear()
                 self.groups.clear()
@@ -122,7 +130,7 @@ class Locations(QtWidgets.QTreeWidget):
                     row.setIcon(0, QtGui.QIcon(svg_loader.flag_pixmap(entry.country, 27, 18)))
                 elif active:
                     group.setForeground(0, QtGui.QBrush(theme.qcolor(palette.vpn_green)))
-                    if changed and (active_id != self._active
+                    if changed and (active_id != previous_active
                                     or entry.country not in previous_countries):
                         expanded.add(entry.country)
             if not changed and grouped and self._active != active_id and active_id in self.rows:

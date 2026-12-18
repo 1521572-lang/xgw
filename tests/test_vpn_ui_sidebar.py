@@ -414,6 +414,75 @@ def test_country_refresh_respects_expansion(qapp, close_qt, new_active):
         close_qt(parent, bridge)
 
 
+@pytest.mark.parametrize("new_active", [False, True], ids=["same-active", "new-active"])
+def test_country_search_restores_expansion(qapp, close_qt, new_active):
+    bridge = Bridge()
+    nl, de, at, fr = bridge.entries[:4]
+    bridge.entries = [
+        nl, replace(de, country="DE"), replace(at, country="AT"), replace(fr, country="FR"),
+    ]
+    bridge.active_id = nl.id
+    parent = QtWidgets.QWidget()
+    sidebar = Sidebar(bridge, parent)
+    tree = sidebar.locations
+    try:
+        sidebar.set_group("countries")
+        tree.groups["NL"].setExpanded(False)
+        tree.groups["DE"].setExpanded(True)
+
+        sidebar.search.edit.setText("Австрия")
+        assert set(tree.groups) == {"AT"} and tree.groups["AT"].isExpanded()
+        if new_active:
+            bridge.active_id = at.id
+            bridge.gateway_changed.emit()
+        sidebar.search.edit.setText("Франция")
+        assert set(tree.groups) == {"FR"} and tree.groups["FR"].isExpanded()
+        sidebar.search.edit.clear()
+
+        assert {code for code, group in tree.groups.items() if group.isExpanded()} == (
+            {"AT", "DE"} if new_active else {"DE"}
+        )
+        assert not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
+@pytest.mark.parametrize("entry_point", ["initial", "other-source"])
+def test_country_search_starts_with_default_expansion(qapp, close_qt, entry_point):
+    bridge = Bridge()
+    nl, at = bridge.entries[:2]
+    bridge.entries = [nl, replace(at, country="AT")]
+    bridge.active_id = nl.id
+    parent = QtWidgets.QWidget()
+    sidebar = Sidebar(bridge, parent)
+    tree = sidebar.locations
+    try:
+        if entry_point == "other-source":
+            bridge.sources.append(Source("sub:B", "Запасная", ""))
+            bridge.entries.extend([
+                replace(nl, id="other-nl", source="sub:B"),
+                replace(at, id="other-at", source="sub:B", country="AT"),
+            ])
+            sidebar.set_group("countries")
+            tree.groups["AT"].setExpanded(True)
+        sidebar.search.edit.setText("Австрия")
+        if entry_point == "initial":
+            sidebar.set_group("countries")
+            assert set(tree.groups) == {"AT"} and tree.groups["AT"].isExpanded()
+            sidebar.search.edit.clear()
+            expected = {"NL"}
+        else:
+            sidebar.sources.setCurrentRow(1)
+            assert not sidebar.search.edit.text()
+            expected = set()
+
+        assert set(tree.groups) == {"AT", "NL"}
+        assert {code for code, group in tree.groups.items() if group.isExpanded()} == expected
+        assert not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
 @pytest.mark.parametrize(("button", "pool", "changed", "expected"), [
     ("На 10 минут", False, False, [("pin", {"tag": "0", "ttl": "10m"})]),
     ("Бессрочно", False, False, ["0"]),
