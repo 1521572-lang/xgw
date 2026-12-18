@@ -90,6 +90,57 @@ def test_preview_is_anchored_and_refresh_keeps_scroll_and_selection(qapp, close_
         close_qt(parent, bridge)
 
 
+@pytest.mark.parametrize(("scenario", "expected"), [
+    ("removed", "tree"),
+    ("empty", "search"),
+    ("session_unavailable", "tree"),
+    ("updated", "choose"),
+    ("outside", "outside"),
+])
+def test_server_action_focus_after_refresh(qapp, close_qt, scenario, expected):
+    bridge = Bridge()
+    bridge.entries = bridge.entries[:2]
+    parent = QtWidgets.QWidget()
+    parent.resize(800, 640)
+    sidebar = Sidebar(bridge, parent)
+    sidebar.setGeometry(8, 8, 300, 610)
+    outside = QtWidgets.QLineEdit(parent)
+    outside.setGeometry(350, 8, 230, 34)
+    parent.show()
+    parent.activateWindow()
+    qapp.processEvents()
+    try:
+        tree = sidebar.servers
+        tree.setCurrentItem(tree.topLevelItem(0))
+        assert sidebar.choose.isEnabled() and sidebar.auto.isEnabled()
+        focus = outside if scenario == "outside" else (
+            sidebar.auto if scenario == "session_unavailable" else sidebar.choose
+        )
+        focus.setFocus()
+        qapp.processEvents()
+        assert qapp.focusWidget() is focus
+
+        if scenario == "empty":
+            bridge.entries.clear()
+        elif scenario == "session_unavailable":
+            bridge.can_select = False
+        elif scenario == "updated":
+            bridge.entries[0] = replace(bridge.entries[0], speed=37)
+        else:
+            bridge.entries.pop(0)
+        bridge.gateway_changed.emit()
+        qapp.processEvents()
+
+        target = {"tree": tree, "search": sidebar.search.edit, "choose": sidebar.choose,
+                  "outside": outside}[expected]
+        assert qapp.focusWidget() is target
+        if expected in ("tree", "search"):
+            QTest.keyClick(target, Qt.Key.Key_Return)
+        assert not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
 @pytest.mark.parametrize("width", [280, 340])
 def test_header_clicks_sort_without_selecting_server(qapp, close_qt, width):
     bridge = Bridge()

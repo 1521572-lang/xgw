@@ -504,9 +504,15 @@ class Sidebar(QtWidgets.QFrame):
         return next((item for item in self.bridge.entries if item.id == identifier), None)
 
     def controls(self, *_args):
+        focused = QtWidgets.QApplication.focusWidget()
         item = self.current_entry()
         self.choose.setEnabled(bool(item and item.choosable and self.bridge.can_select))
         self.auto.setEnabled(self.bridge.can_select)
+        if focused in (self.choose, self.auto) and not focused.isEnabled():
+            if self.tree.topLevelItemCount():
+                self.tree.setFocus(Qt.FocusReason.OtherFocusReason)
+            else:
+                self.focus_search()
 
     def choose_current(self):
         item = self.current_entry()
