@@ -97,23 +97,32 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
 @pytest.mark.parametrize(("enabled", "xcb_rc", "expected"), [
     (False, 0, 0), (True, 0, 0), (True, 77, 77), (True, 1, 1), (True, 0, None),
 ])
-@pytest.mark.parametrize(("option", "module", "phase_stem", "node", "cases", "diagnostic"), [
+@pytest.mark.parametrize(("option", "module", "input_file", "groups", "diagnostic"), [
     pytest.param(
-        "compact_server_focus", "vpn_ui/xgw/window.py", "PACKED_COMPACT_FOCUS",
-        "test_compact_server_pane_restores_focus",
-        ("expand", "search", "countries", "shortcut", "disabled-opener", "outside"),
+        "compact_server_focus", "vpn_ui/xgw/window.py", release.TEST_FILE,
+        (("PACKED_COMPACT_FOCUS", "test_compact_server_pane_restores_focus",
+          ("expand", "search", "countries", "shortcut", "disabled-opener", "outside")),),
         r"installed vpn_ui/xgw/window\.py differs", id="compact",
     ),
     pytest.param(
-        "recent_map_markers", "vpn_ui/xgw/sidebar.py", "PACKED_RECENT_MAP",
-        "test_map_markers_follow_visible_recent_servers",
-        ("history", "search", "source", "new-session"),
+        "recent_map_markers", "vpn_ui/xgw/sidebar.py", release.TEST_FILE,
+        (("PACKED_RECENT_MAP", "test_map_markers_follow_visible_recent_servers",
+          ("history", "search", "source", "new-session")),),
         "installed sidebar differs", id="recent",
     ),
+    pytest.param(
+        "source_refresh", "vpn_ui/xgw/sidebar.py", release.SIDEBAR_TEST_FILE,
+        (
+            ("PACKED_SOURCE_REFRESH", "test_source_metadata_refresh_keeps_rows_and_pending_source",
+             ("subscriptions", "countries")),
+            ("PACKED_SOURCE_STRUCTURE", "test_source_list_handles_structural_refresh",
+             ("reorder", "remove")),
+        ),
+        "installed sidebar differs", id="source-refresh",
+    ),
 ])
-def test_dashboard_rehearsals_check_installed_modules(
-    monkeypatch, tmp_path, enabled, xcb_rc, expected, option, module, phase_stem, node, cases,
-    diagnostic,
+def test_gui_rehearsals_check_installed_modules(
+    monkeypatch, tmp_path, enabled, xcb_rc, expected, option, module, input_file, groups, diagnostic,
 ):
     body = b"# exact release module\n"
     phases = []
@@ -131,12 +140,19 @@ def test_dashboard_rehearsals_check_installed_modules(
     def check(phase, platform, test, selected, prefix, checks, output, env,
               *, test_file=release.TEST_FILE):
         phases.append((phase, platform))
-        assert test_file == release.TEST_FILE and (checks / test_file).is_file()
-        if phase.startswith(phase_stem):
-            assert (prefix / "opt/xgw/lib/xgw/_desktop" / module).read_bytes() == body
-            assert test == node and selected == cases
-            return xcb_rc if platform == "xcb" else 0
-        return 0
+        assert (checks / test_file).is_file()
+        assert (checks / release.SIDEBAR_TEST_FILE).is_file() == (
+            enabled and input_file == release.SIDEBAR_TEST_FILE
+        )
+        if phase in ("PACKED_DEGRADED", "PACKED_MOUSE_HANDOFF"):
+            assert test_file == release.TEST_FILE
+            return 0
+        assert test_file == input_file
+        assert (prefix / "opt/xgw/lib/xgw/_desktop" / module).read_bytes() == body
+        stem = phase.removesuffix("_X11")
+        expected_cases = {phase_stem: (node, cases) for phase_stem, node, cases in groups}
+        assert (test, selected) == expected_cases[stem]
+        return xcb_rc if platform == "xcb" else 0
 
     monkeypatch.setattr(release, "prepare_archive", prepare)
     monkeypatch.setattr(release, "stage", stage)
@@ -150,5 +166,6 @@ def test_dashboard_rehearsals_check_installed_modules(
     assert release.rehearse(*args, **{option: enabled}) == expected
     expected_phases = [("PACKED_DEGRADED", "offscreen"), ("PACKED_MOUSE_HANDOFF", "xcb")]
     if enabled:
-        expected_phases.extend([(phase_stem, "offscreen"), (f"{phase_stem}_X11", "xcb")])
+        for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
+            expected_phases.extend((f"{phase}{suffix}", platform) for phase, _, _ in groups)
     assert phases == expected_phases

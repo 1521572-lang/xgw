@@ -107,6 +107,7 @@ def rehearse(
     archive: Path, checksum: str, output: Path,
     *, server_action_focus: bool = False, asset_handover: bool = False,
     compact_server_focus: bool = False, recent_map_markers: bool = False,
+    source_refresh: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -125,9 +126,9 @@ def rehearse(
         stage(source, prefix, {**env, "XGW_ROOT": str(prefix)})
         print("PREFIX=PASS", flush=True)
         inputs = list(INPUT_FILES)
-        if server_action_focus:
+        if server_action_focus or source_refresh:
             inputs.append(SIDEBAR_TEST_FILE)
-        if server_action_focus or recent_map_markers:
+        if server_action_focus or recent_map_markers or source_refresh:
             sidebar = Path("vpn_ui/xgw/sidebar.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
             expected = (source / sidebar).read_bytes()
@@ -192,6 +193,20 @@ def rehearse(
                     phase, platform, "test_map_markers_follow_visible_recent_servers",
                     RECENT_MAP_CASES, prefix, checks, output, env,
                 ))
+        if source_refresh:
+            for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
+                outcomes.append(check_gui(
+                    f"PACKED_SOURCE_REFRESH{suffix}", platform,
+                    "test_source_metadata_refresh_keeps_rows_and_pending_source",
+                    ("subscriptions", "countries"), prefix, checks, output, env,
+                    test_file=SIDEBAR_TEST_FILE,
+                ))
+                outcomes.append(check_gui(
+                    f"PACKED_SOURCE_STRUCTURE{suffix}", platform,
+                    "test_source_list_handles_structural_refresh",
+                    ("reorder", "remove"), prefix, checks, output, env,
+                    test_file=SIDEBAR_TEST_FILE,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -209,13 +224,16 @@ def main() -> int:
                         help="Also verify keyboard focus in the installed compact Qt server pane")
     parser.add_argument("--recent-map-markers", action="store_true",
                         help="Also compare installed Qt map markers with recent server rows")
+    parser.add_argument("--source-refresh", action="store_true",
+                        help="Also verify source selection during refresh in the installed Qt sidebar")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
                           server_action_focus=args.server_action_focus,
                           asset_handover=args.asset_handover,
                           compact_server_focus=args.compact_server_focus,
-                          recent_map_markers=args.recent_map_markers)
+                          recent_map_markers=args.recent_map_markers,
+                          source_refresh=args.source_refresh)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1
