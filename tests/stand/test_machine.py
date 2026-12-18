@@ -1267,6 +1267,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     local_rollback = os.environ.get("XGW_TEST_RELEASE_LOCAL_UNIT_ROLLBACK") == "1"
     unit_transition = os.environ.get("XGW_TEST_RELEASE_UNIT_TRANSITION") == "1" or local_rollback
     sidebar_check = os.environ.get("XGW_TEST_RELEASE_GUI_SIDEBAR") == "1"
+    gui_assets = os.environ.get("XGW_TEST_RELEASE_GUI_ASSETS") == "1"
     assert not installed_code.exists()
     release = box.share / "archive"
     previous = box.share / "previous"
@@ -1426,32 +1427,69 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         check_asset("index.html", urls[0], "HTML", "--location", "--max-redirs", "1",
                     "--cookie-jar", "/dev/null")
 
-    def check_installed_sidebar(source, phase):
-        if not sidebar_check:
+    gui_stamps = {}
+
+    def check_installed_interfaces(source, phase):
+        check_panel_http(source, phase)
+        if not (sidebar_check or gui_assets):
             return
-        expected = (source / "vpn_ui/xgw/sidebar.py").read_bytes()
-        assert expected and (installed_gui / "xgw/sidebar.py").read_bytes() == expected, phase
+        files = {}
+        if sidebar_check:
+            files["SIDEBAR"] = ("vpn_ui/xgw/sidebar.py", "_desktop/vpn_ui/xgw/sidebar.py")
+        if gui_assets:
+            files.update({
+                "LAUNCHER": ("vpn_ui/main_xgw.py", "_desktop/vpn_ui/main_xgw.py"),
+                "GUI_MANIFEST": ("src/xgw/gui/proton-files.txt", "gui/proton-files.txt"),
+                "GUI_MAP": ("vpn_ui/assets/map_points.json", "_desktop/vpn_ui/assets/map_points.json"),
+            })
+        expected = {}
+        for label, (original, installed) in files.items():
+            contents = (source / original).read_bytes()
+            assert contents and (installed_code / installed).read_bytes() == contents, (phase, label)
+            expected[label] = hashlib.sha256(contents).hexdigest()
+
         probe = """
 import hashlib
+import json
 import sys
 from importlib.util import find_spec
 from pathlib import Path
 
 sys.path.insert(0, "/opt/xgw/lib")
-from xgw.gui.bundle import import_root
+from xgw.gui.bundle import MANIFEST, import_root
 
+package = Path("/opt/xgw/lib/xgw")
 root = import_root()
-assert root == Path("/opt/xgw/lib/xgw/_desktop")
+assert root == package / "_desktop"
 sys.path.insert(0, str(root))
-spec = find_spec("vpn_ui.xgw.sidebar")
-path = root / "vpn_ui/xgw/sidebar.py"
-assert spec is not None and spec.origin is not None and Path(spec.origin).resolve() == path
-print(hashlib.sha256(path.read_bytes()).hexdigest())
+paths = {label: package / name for label, name in json.loads(sys.argv[1]).items()}
+observed = {label: hashlib.sha256(path.read_bytes()).hexdigest() for label, path in paths.items()}
+if "SIDEBAR" in paths:
+    spec = find_spec("vpn_ui.xgw.sidebar")
+    assert spec is not None and spec.origin is not None
+    assert Path(spec.origin).resolve() == paths["SIDEBAR"]
+if "LAUNCHER" in paths:
+    from vpn_ui import main_xgw
+
+    assert Path(main_xgw.__file__).resolve() == paths["LAUNCHER"]
+    assert MANIFEST == paths["GUI_MANIFEST"]
+    stamp = getattr(main_xgw, "_instance_stamp", None)
+    observed["STAMP"] = stamp(False) if stamp is not None else None
+print(json.dumps(observed))
 """
-        installed_sha = box.run("python3", "-I", "-B", "-c", probe, timeout=30).stdout.strip()
-        expected_sha = hashlib.sha256(expected).hexdigest()
-        assert installed_sha == expected_sha, phase
-        print(f"RELEASE_SIDEBAR {phase} SHA256={expected_sha}", flush=True)
+        arguments = json.dumps({label: installed for label, (_, installed) in files.items()})
+        observed = json.loads(box.run("python3", "-I", "-B", "-c", probe, arguments, timeout=30).stdout)
+        if gui_assets:
+            stamp = observed.pop("STAMP")
+            if source == release:
+                assert isinstance(stamp, str) and re.fullmatch(r"[a-f0-9]{16}", stamp), phase
+                assert gui_stamps.setdefault(source, stamp) == stamp, phase
+            else:
+                assert stamp is None, phase
+            print(f"RELEASE_GUI_STAMP {phase} {stamp or 'LEGACY'}", flush=True)
+        assert observed == expected, phase
+        for label, checksum in observed.items():
+            print(f"RELEASE_{label} {phase} SHA256={checksum}", flush=True)
 
     def check_rejected_asset(asset, phase, marker):
         def daemon_pid():
@@ -1481,8 +1519,7 @@ print(hashlib.sha256(path.read_bytes()).hexdigest())
                 print("RELEASE_UNITS_REJECTED_UNCHANGED", flush=True)
         assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
         assert _exit_ip(gw) == VIA_VPN
-        check_panel_http(previous, phase)
-        check_installed_sidebar(previous, phase)
+        check_installed_interfaces(previous, phase)
         print(marker, flush=True)
 
     def uninstall():
@@ -1502,8 +1539,7 @@ print(hashlib.sha256(path.read_bytes()).hexdigest())
 
     install(release)
     check_release()
-    check_panel_http(release, "FRESH")
-    check_installed_sidebar(release, "FRESH")
+    check_installed_interfaces(release, "FRESH")
     print("RELEASE_FRESH_OK", flush=True)
     uninstall()
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
@@ -1511,8 +1547,7 @@ print(hashlib.sha256(path.read_bytes()).hexdigest())
     put_cores()
     install(previous)
     check_gui(previous)
-    check_panel_http(previous, "PREVIOUS")
-    check_installed_sidebar(previous, "PREVIOUS")
+    check_installed_interfaces(previous, "PREVIOUS")
     if unit_transition:
         model_local_fragments()
         local_units = installed_units()
@@ -1529,20 +1564,21 @@ print(hashlib.sha256(path.read_bytes()).hexdigest())
     if sidebar_check:
         check_rejected_asset(release / "vpn_ui/xgw/sidebar.py", "REJECTED_SIDEBAR",
                              "RELEASE_INCOMPLETE_GUI_REJECTED")
+    if gui_assets:
+        check_rejected_asset(release / "vpn_ui/assets/map_points.json", "REJECTED_GUI_MAP",
+                             "RELEASE_INCOMPLETE_GUI_MAP_REJECTED")
 
     install(release)
     check_release()
     if unit_transition:
         check_release_unit_properties()
-    check_panel_http(release, "UPGRADE")
-    check_installed_sidebar(release, "UPGRADE")
+    check_installed_interfaces(release, "UPGRADE")
     assert (config_file.read_bytes(), panel_file.read_bytes()) == settings
     print("RELEASE_UPGRADE_OK", flush=True)
 
     install(previous)
     check_gui(previous)
-    check_panel_http(previous, "RESTORE")
-    check_installed_sidebar(previous, "RESTORE")
+    check_installed_interfaces(previous, "RESTORE")
     if unit_transition:
         restored_units = installed_units()
         baseline_units = {name: (previous / "packaging" / name).read_bytes() for name in UNIT_FILES}
@@ -1560,8 +1596,7 @@ print(hashlib.sha256(path.read_bytes()).hexdigest())
         assert wait_for(lambda: _exit_ip(gw) == VIA_VPN, 30)
         if "sing-box" in staged:
             _singbox_system_pid(box)
-        check_panel_http(previous, "LOCAL_RESTORE")
-        check_installed_sidebar(previous, "LOCAL_RESTORE")
+        check_installed_interfaces(previous, "LOCAL_RESTORE")
         print("RELEASE_UNITS_LOCAL_RESTORE_OK", flush=True)
     assert (installed_code / "install.py").read_bytes() == (
         previous / "src/xgw/install.py"
