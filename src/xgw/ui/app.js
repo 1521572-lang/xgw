@@ -1351,6 +1351,10 @@
   }
 
   function renderDevices(s) {
+    const devices = $("devices");
+    const files = $("records");
+    const activeDeviceControl = focusedListItem(devices);
+    const activeRecordControl = focusedListItem(files);
     $("devices-card").hidden = !s.lan.interface;
     $("devices-count").textContent = s.devices.length ? String(s.devices.length) : "";
     $("devices-note").textContent = s.lan.gateway ? `сеть ${s.lan.interface}, шлюз ${s.lan.gateway}` : "";
@@ -1368,10 +1372,13 @@
       on: freePool.mode !== "off", all: freePool.mode === "on",
       flow: (freePool.summary || {}).traffic || null,
     };
-    fill($("devices"), s.devices.map((device) => deviceRow(device, records.active, s.now, choices, direct, pool)),
+    fill(devices, s.devices.map((device) => deviceRow(device, records.active, s.now, choices, direct, pool)),
     "Устройств пока нет: адреса выдаются, когда устройство подключается к Wi-Fi роутера.");
     $("records-block").hidden = !records.files.length;
-    fill($("records"), records.files.map(recordRow));
+    fill(files, records.files.map(recordRow));
+    const fallback = s.lan.interface ? $("devices-title") : $("usage-title");
+    restoreListFocus(devices, activeDeviceControl, fallback);
+    restoreListFocus(files, activeRecordControl, fallback);
   }
 
   // Российские адреса ядром мимо Xray (Ф6) у этого компьютера и контейнеров: переключатель и
@@ -1394,6 +1401,7 @@
     const name = device.name || device.mac;
     const select = el("select", { class: "prio route", "aria-label": `Российские адреса устройства ${name}`,
       title: "Российские сайты этого устройства: через Xray (его выход «напрямую») или ядром шлюза, мимо Xray — меньше нагрузка, соединения не рвутся при перезапуске Xray" });
+    select.dataset.listAction = JSON.stringify(["direct", device.mac]);
     select.append(el("option", { value: "", text: "Российские: через Xray" }));
     select.append(el("option", { value: "on", text: "Российские: мимо Xray" }));
     const before = device.kernel ? "on" : "";
@@ -1419,12 +1427,15 @@
   function recordTool(device, active, now) {
     const name = device.name || device.mac;
     if (active && active.mac === device.mac) {
-      return iconButton("stop", `Остановить запись трафика «${name}»`, () => act("record/stop", {}));
+      const stop = iconButton("stop", `Остановить запись трафика «${name}»`, () => act("record/stop", {}));
+      stop.dataset.listAction = JSON.stringify(["stop", device.mac]);
+      return stop;
     }
     const button = iconButton("record", `Записать трафик «${name}»`, () => confirmRemove(
       `Записать трафик «${name}»?`,
       `Шлюз ${RECORD_SECONDS / 60} минут пишет все пакеты этого устройства в сети дома в файл для Wireshark (не больше 100 МБ). В файле видно, куда и сколько устройство отправляет; содержимое сайтов обычно зашифровано (HTTPS). Файл хранится на шлюзе — последние три записи; остановить можно раньше.`,
       () => act("record/start", { mac: device.mac, seconds: RECORD_SECONDS }), "Записать"));
+    button.dataset.listAction = JSON.stringify(["record", device.mac]);
     button.classList.add("rec-btn");
     if (active) {
       button.disabled = true;
@@ -1436,16 +1447,18 @@
   function recordRow(file) {
     const when = new Date(file.ended * 1000);
     const link = el("a", { class: "icon-btn", href: `/records/${encodeURIComponent(file.name)}`,
-      download: `xgw-${file.name}`, title: "Скачать запись (.pcap)", "aria-label": "Скачать запись" });
+      download: `xgw-${file.name}`, title: "Скачать запись (.pcap)", "aria-label": "Скачать запись",
+      "data-list-action": JSON.stringify(["download", file.name]) });
     link.append(icon("download"));
+    const remove = iconButton("remove", "Удалить запись", () => confirmRemove(
+      "Удалить запись трафика?", `${file.label || file.mac}, ${when.toLocaleString("ru-RU")}`,
+      () => act("record/remove", { name: file.name })));
+    remove.dataset.listAction = JSON.stringify(["remove", file.name]);
     return el("li", {},
       el("div", { class: "row-main" },
         el("div", { class: "row-title" }, el("span", { text: file.label || file.mac })),
         el("div", { class: "row-sub", text: `${when.toLocaleString("ru-RU")} · ${megabytes(file.bytes)} · пакетов ${file.packets}${file.why ? ` · ${file.why}` : ""}` })),
-      el("div", { class: "row-tools" }, link,
-        iconButton("remove", "Удалить запись", () => confirmRemove(
-          "Удалить запись трафика?", `${file.label || file.mac}, ${when.toLocaleString("ru-RU")}`,
-          () => act("record/remove", { name: file.name })))));
+      el("div", { class: "row-tools" }, link, remove));
   }
 
   // Переключатель — «VPN для этого устройства»: включён по умолчанию. Устройство,
@@ -1459,6 +1472,7 @@
     const name = device.name || device.mac;
     const select = el("select", { class: "prio route", "aria-label": `Сервер для устройства ${name}`,
       title: "Через какой сервер идёт это устройство. Недоступен — временно через основной" });
+    select.dataset.listAction = JSON.stringify(["route", device.mac]);
     select.append(el("option", { value: "", text: "Сервер: авто" }));
     if (pool.on || device.route === "pool") {
       select.append(el("option", { value: "pool", text: "Бесплатные серверы" }));
@@ -1516,6 +1530,7 @@
       control = el("button", {
         class: "switch", type: "button", role: "switch", "aria-checked": String(vpn),
         "aria-label": `VPN для устройства ${name}`,
+        "data-list-action": JSON.stringify(["vpn", device.mac]),
         title: vpn ? "Пустить это устройство мимо VPN" : "Вернуть это устройство в VPN",
         onclick: () => {
           if (!vpn) return setDevice(device.mac, false);

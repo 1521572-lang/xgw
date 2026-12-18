@@ -369,6 +369,79 @@ def check_link_dialog_focus(page, panel, baseline: Path | None = None) -> None:
           flush=True)
 
 
+def check_device_focus_refresh(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    device = {"mac": "02:00:00:00:00:01", "ip": "192.0.2.11", "name": "Устройство стенда"}
+    other = {"mac": "02:00:00:00:00:02", "ip": "192.0.2.12", "name": "Второе устройство"}
+    recording = {"name": "demo.pcap", "label": "Запись стенда", "ended": 1,
+                 "bytes": 1000, "packets": 1}
+    state = {"lan": {"interface": "demo0"}, "devices": [device, other],
+             "records": {"files": [recording]}, "kernel_direct": {}}
+    reads, writes, errors = open_demo(page, panel, baseline, state_overrides=state)
+    card = page.locator("#devices-card")
+    route = card.get_by_role("combobox", name="Сервер для устройства Устройство стенда")
+    expect(route).to_be_visible(timeout=15_000)
+    route.focus()
+    expect(route).to_be_focused()
+    device["name"] = "Новое имя"
+    renamed = card.get_by_role("combobox", name="Сервер для устройства Новое имя")
+    expect(renamed).to_be_visible(timeout=15_000)
+    if baseline is not None:
+        expect(renamed).not_to_be_focused()
+    else:
+        expect(renamed).to_be_focused()
+
+    recorded = page.locator("#records").get_by_role("listitem").filter(has_text="Запись стенда")
+    download = recorded.get_by_role("link", name="Скачать запись")
+    download.focus()
+    expect(download).to_be_focused()
+    recording["label"] = "Обновлённая запись"
+    updated = page.locator("#records").get_by_role("listitem").filter(has_text="Обновлённая запись")
+    updated_download = updated.get_by_role("link", name="Скачать запись")
+    expect(updated_download).to_be_visible(timeout=15_000)
+    if baseline is not None:
+        expect(updated_download).not_to_be_focused()
+        assert not reads and not writes and not errors
+        print("DEVICE_FOCUS_BASELINE=REPRODUCED DEVICE_CONTROL=LOST RECORD_LINK=LOST", flush=True)
+        return
+
+    expect(updated_download).to_be_focused()
+    state["records"] = {"files": []}
+    heading = page.locator("#devices-title")
+    expect(heading).to_be_focused(timeout=15_000)
+
+    direct = card.get_by_role("combobox", name="Российские адреса устройства Новое имя")
+    direct.focus()
+    expect(direct).to_be_focused()
+    state["kernel_direct"] = {"reason": "Недоступно в стенде"}
+    expect(direct).to_be_disabled(timeout=15_000)
+    expect(heading).to_be_focused()
+
+    renamed.focus()
+    expect(renamed).to_be_focused()
+    state["devices"] = [other]
+    expect(renamed).to_have_count(0, timeout=15_000)
+    expect(heading).to_be_focused()
+
+    outside = page.locator("#add-text")
+    outside.focus()
+    other["name"] = "Устройство после опроса"
+    remaining = card.get_by_role("switch", name="VPN для устройства Устройство после опроса")
+    expect(remaining).to_be_visible(timeout=15_000)
+    expect(outside).to_be_focused()
+
+    remaining.focus()
+    expect(remaining).to_be_focused()
+    state["lan"] = {}
+    expect(card).to_be_hidden(timeout=15_000)
+    expect(page.locator("#usage-title")).to_be_focused()
+    assert not reads and not writes and not errors
+    print("DEVICE_FOCUS=PASS SAME_DEVICE=PASS SAME_RECORD=PASS RECORD_REMOVED=PASS "
+          "CONTROL_DISABLED=PASS DEVICE_REMOVED=PASS OUTSIDE_FOCUS=PASS LAN_REMOVED=PASS "
+          "NO_WRITES=PASS", flush=True)
+
+
 def main() -> None:
     from playwright.sync_api import sync_playwright
 
@@ -384,9 +457,11 @@ def main() -> None:
                         help="Directory with the panel assets before subscription focus retention")
     parser.add_argument("--source-focus-baseline", type=Path,
                         help="Also test focus after source dialogs against these older assets")
+    parser.add_argument("--device-focus-baseline", type=Path,
+                        help="Also test device and recording list focus against these older assets")
     args = parser.parse_args()
     baselines = (args.baseline, args.pool_focus_baseline, args.subscription_focus_baseline,
-                 args.source_focus_baseline)
+                 args.source_focus_baseline, args.device_focus_baseline)
     for baseline in baselines:
         if baseline is not None:
             for name in ("index.html", "app.js"):
@@ -427,6 +502,12 @@ def main() -> None:
                                 check(context.new_page(), panel, args.source_focus_baseline)
                             with closing(browser.new_context()) as context:
                                 check(context.new_page(), panel)
+                    if args.device_focus_baseline is not None:
+                        with closing(browser.new_context()) as context:
+                            check_device_focus_refresh(context.new_page(), panel,
+                                                       args.device_focus_baseline)
+                        with closing(browser.new_context()) as context:
+                            check_device_focus_refresh(context.new_page(), panel)
         finally:
             panel.stop()
 
