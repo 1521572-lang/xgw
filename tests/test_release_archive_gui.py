@@ -97,30 +97,44 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
 @pytest.mark.parametrize(("enabled", "xcb_rc", "expected"), [
     (False, 0, 0), (True, 0, 0), (True, 77, 77), (True, 1, 1), (True, 0, None),
 ])
-def test_compact_focus_rehearsal_checks_installed_window(
-    monkeypatch, tmp_path, enabled, xcb_rc, expected,
+@pytest.mark.parametrize(("option", "module", "phase_stem", "node", "cases", "diagnostic"), [
+    pytest.param(
+        "compact_server_focus", "vpn_ui/xgw/window.py", "PACKED_COMPACT_FOCUS",
+        "test_compact_server_pane_restores_focus",
+        ("expand", "search", "countries", "shortcut", "disabled-opener", "outside"),
+        r"installed vpn_ui/xgw/window\.py differs", id="compact",
+    ),
+    pytest.param(
+        "recent_map_markers", "vpn_ui/xgw/sidebar.py", "PACKED_RECENT_MAP",
+        "test_map_markers_follow_visible_recent_servers",
+        ("history", "search", "source", "new-session"),
+        "installed sidebar differs", id="recent",
+    ),
+])
+def test_dashboard_rehearsals_check_installed_modules(
+    monkeypatch, tmp_path, enabled, xcb_rc, expected, option, module, phase_stem, node, cases,
+    diagnostic,
 ):
-    window = Path("vpn_ui/xgw/window.py")
-    body = b"# exact release window\n"
+    body = b"# exact release module\n"
     phases = []
 
     def prepare(_archive, _checksum, unpacked):
-        source = unpacked / "xgw" / window
+        source = unpacked / "xgw" / module
         source.parent.mkdir(parents=True)
         source.write_bytes(body)
 
     def stage(source, prefix, _env):
-        installed = prefix / "opt/xgw/lib/xgw/_desktop" / window
+        installed = prefix / "opt/xgw/lib/xgw/_desktop" / module
         installed.parent.mkdir(parents=True)
-        installed.write_bytes(b"# drift\n" if expected is None else (source / window).read_bytes())
+        installed.write_bytes(b"# drift\n" if expected is None else (source / module).read_bytes())
 
-    def check(phase, platform, test, cases, prefix, checks, output, env, *, test_file=release.TEST_FILE):
+    def check(phase, platform, test, selected, prefix, checks, output, env,
+              *, test_file=release.TEST_FILE):
         phases.append((phase, platform))
         assert test_file == release.TEST_FILE and (checks / test_file).is_file()
-        if phase.startswith("PACKED_COMPACT_FOCUS"):
-            assert (prefix / "opt/xgw/lib/xgw/_desktop" / window).read_bytes() == body
-            assert test == "test_compact_server_pane_restores_focus"
-            assert cases == ("expand", "search", "countries", "shortcut", "disabled-opener", "outside")
+        if phase.startswith(phase_stem):
+            assert (prefix / "opt/xgw/lib/xgw/_desktop" / module).read_bytes() == body
+            assert test == node and selected == cases
             return xcb_rc if platform == "xcb" else 0
         return 0
 
@@ -129,13 +143,12 @@ def test_compact_focus_rehearsal_checks_installed_window(
     monkeypatch.setattr(release, "check_gui", check)
     args = (tmp_path / "archive.tar.gz", "sum", tmp_path / "logs")
     if expected is None:
-        with pytest.raises(ValueError, match=r"installed vpn_ui/xgw/window\.py differs"):
-            release.rehearse(*args, compact_server_focus=enabled)
+        with pytest.raises(ValueError, match=diagnostic):
+            release.rehearse(*args, **{option: enabled})
         assert not phases
         return
-    assert release.rehearse(*args, compact_server_focus=enabled) == expected
+    assert release.rehearse(*args, **{option: enabled}) == expected
     expected_phases = [("PACKED_DEGRADED", "offscreen"), ("PACKED_MOUSE_HANDOFF", "xcb")]
     if enabled:
-        expected_phases.extend([("PACKED_COMPACT_FOCUS", "offscreen"),
-                                ("PACKED_COMPACT_FOCUS_X11", "xcb")])
+        expected_phases.extend([(phase_stem, "offscreen"), (f"{phase_stem}_X11", "xcb")])
     assert phases == expected_phases

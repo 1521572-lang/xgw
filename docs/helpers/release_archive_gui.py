@@ -25,6 +25,7 @@ SIDEBAR_CASES = ("removed-tree", "empty-search", "session_unavailable-tree",
 ASSET_TEST_FILE = "docs/helpers/release_archive_asset_session.py"
 ASSET_CASES = ("map", "icon", "illustration", "missing-icon")
 COMPACT_CASES = ("expand", "search", "countries", "shortcut", "disabled-opener", "outside")
+RECENT_MAP_CASES = ("history", "search", "source", "new-session")
 X11_TOOLS = ("xvfb-run", "Xvfb", "xauth", "dbus-run-session")
 TEST_DRIVER = """
 import sys
@@ -105,7 +106,7 @@ def check_gui(
 def rehearse(
     archive: Path, checksum: str, output: Path,
     *, server_action_focus: bool = False, asset_handover: bool = False,
-    compact_server_focus: bool = False,
+    compact_server_focus: bool = False, recent_map_markers: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -126,6 +127,7 @@ def rehearse(
         inputs = list(INPUT_FILES)
         if server_action_focus:
             inputs.append(SIDEBAR_TEST_FILE)
+        if server_action_focus or recent_map_markers:
             sidebar = Path("vpn_ui/xgw/sidebar.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
             expected = (source / sidebar).read_bytes()
@@ -183,6 +185,13 @@ def rehearse(
                     phase, platform, "test_compact_server_pane_restores_focus", COMPACT_CASES,
                     prefix, checks, output, env,
                 ))
+        if recent_map_markers:
+            for phase, platform in (("PACKED_RECENT_MAP", "offscreen"),
+                                    ("PACKED_RECENT_MAP_X11", "xcb")):
+                outcomes.append(check_gui(
+                    phase, platform, "test_map_markers_follow_visible_recent_servers",
+                    RECENT_MAP_CASES, prefix, checks, output, env,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -198,12 +207,15 @@ def main() -> int:
                         help="Also verify Qt instance replacement after installed assets change")
     parser.add_argument("--compact-server-focus", action="store_true",
                         help="Also verify keyboard focus in the installed compact Qt server pane")
+    parser.add_argument("--recent-map-markers", action="store_true",
+                        help="Also compare installed Qt map markers with recent server rows")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
                           server_action_focus=args.server_action_focus,
                           asset_handover=args.asset_handover,
-                          compact_server_focus=args.compact_server_focus)
+                          compact_server_focus=args.compact_server_focus,
+                          recent_map_markers=args.recent_map_markers)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1
