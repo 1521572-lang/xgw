@@ -26,6 +26,7 @@ class XgwWindow(MainWindow):
         self.login, self.session_path = login, session_path
         self.theme_choice = "dark"
         self._keyboard_tooltip_widgets: list[QtWidgets.QWidget] = []
+        self._sidebar_previous_focus: QtWidgets.QWidget | None = None
         super().__init__(bridge, title="XGW", **kwargs)
         self._keyboard_tooltip = QtWidgets.QLabel(self)
         self._keyboard_tooltip.setObjectName("KeyboardTooltip")
@@ -74,6 +75,20 @@ class XgwWindow(MainWindow):
     def focus_search(self):
         if not self.drawer.isVisible() and not self.tools.isVisible():
             super().focus_search()
+
+    def set_overlay(self, shown: bool) -> None:
+        focused = self.focusWidget()
+        opening = shown and self.sidebar.compact
+        closing = not shown and self._overlay
+        if opening:
+            self._sidebar_previous_focus = focused
+        super().set_overlay(shown)
+        if opening and self._overlay and focused is self.sidebar.expand_button:
+            self.sidebar.focus_search()
+        if closing:
+            previous, self._sidebar_previous_focus = self._sidebar_previous_focus, None
+            if focused is not None and (focused is self.sidebar or self.sidebar.isAncestorOf(focused)):
+                self._restore_focus(previous, self.sidebar.expand_button)
 
     def _reveal_country(self, code):
         if self.sidebar.compact:

@@ -950,6 +950,56 @@ def test_setting_control_and_title_share_help(dashboard):
     assert card.findChildren(QtWidgets.QLabel) == [card.title]
 
 
+@pytest.mark.parametrize("scenario", [
+    "expand", "search", "countries", "shortcut", "disabled-opener", "outside",
+])
+def test_compact_server_pane_restores_focus(dashboard, qapp, scenario):
+    window, _data = dashboard
+    pane = window.sidebar
+    window.resize(720, 650)
+    window.activateWindow()
+    qapp.processEvents()
+    assert pane.compact
+    outside = window.widgets.settings_button
+    QTest.mouseMove(outside, outside.rect().center())
+    opener = {
+        "expand": pane.expand_button,
+        "search": pane.compact_nav["search"],
+        "countries": pane.compact_nav["countries"],
+        "shortcut": outside,
+        "disabled-opener": pane.compact_nav["search"],
+        "outside": pane.compact_nav["search"],
+    }[scenario]
+    opener.setFocus()
+    qapp.processEvents()
+    assert qapp.focusWidget() is opener
+    if scenario == "shortcut":
+        QTest.keyClick(opener, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    else:
+        QTest.keyClick(opener, Qt.Key.Key_Space)
+    qapp.processEvents()
+
+    assert not pane.compact
+    interior = pane.tree if scenario == "countries" else pane.search.edit
+    assert qapp.focusWidget() is interior
+    receiver = interior
+    expected = opener
+    if scenario == "outside":
+        outside.setFocus()
+        qapp.processEvents()
+        assert qapp.focusWidget() is outside
+        receiver = expected = outside
+    elif scenario == "disabled-opener":
+        opener.setEnabled(False)
+        expected = pane.expand_button
+    QTest.keyClick(receiver, Qt.Key.Key_Escape)
+    qapp.processEvents()
+
+    assert pane.compact
+    assert qapp.focusWidget() is expected
+    assert expected.isVisible() and expected.isEnabled()
+
+
 def test_compact_navigation_and_theme_selection(dashboard):
     window, _data = dashboard
     window.resize(720, 650)
