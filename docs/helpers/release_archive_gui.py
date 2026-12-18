@@ -37,11 +37,11 @@ lib, checks, junit, tests = map(Path, sys.argv[1:5])
 desktop = lib / "xgw/_desktop"
 sys.path[:0] = [str(lib), str(desktop)]
 
-from vpn_ui.xgw import overview, panels, sidebar, window
+from vpn_ui.xgw import locations, overview, panels, sidebar, window
 from xgw.gui import client
 
-for module, root in ((client, lib / "xgw"), (overview, desktop), (panels, desktop),
-                     (sidebar, desktop), (window, desktop)):
+for module, root in ((client, lib / "xgw"), (locations, desktop), (overview, desktop),
+                     (panels, desktop), (sidebar, desktop), (window, desktop)):
     if not Path(module.__file__).resolve().is_relative_to(root):
         raise RuntimeError(f"Imported {module.__name__} outside the installed prefix")
 
@@ -107,7 +107,7 @@ def rehearse(
     archive: Path, checksum: str, output: Path,
     *, server_action_focus: bool = False, asset_handover: bool = False,
     compact_server_focus: bool = False, recent_map_markers: bool = False,
-    source_refresh: bool = False,
+    source_refresh: bool = False, country_refresh: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -126,7 +126,7 @@ def rehearse(
         stage(source, prefix, {**env, "XGW_ROOT": str(prefix)})
         print("PREFIX=PASS", flush=True)
         inputs = list(INPUT_FILES)
-        if server_action_focus or source_refresh:
+        if server_action_focus or source_refresh or country_refresh:
             inputs.append(SIDEBAR_TEST_FILE)
         if server_action_focus or recent_map_markers or source_refresh:
             sidebar = Path("vpn_ui/xgw/sidebar.py")
@@ -135,6 +135,13 @@ def rehearse(
             if not expected or installed.read_bytes() != expected:
                 raise ValueError("the installed sidebar differs from the release archive")
             print("PACKED_SIDEBAR_BYTES=MATCH", flush=True)
+        if country_refresh:
+            locations = Path("vpn_ui/xgw/locations.py")
+            installed = prefix / "opt/xgw/lib/xgw/_desktop" / locations
+            expected = (source / locations).read_bytes()
+            if not expected or installed.read_bytes() != expected:
+                raise ValueError("the installed locations module differs from the release archive")
+            print("PACKED_LOCATIONS_BYTES=MATCH", flush=True)
         if asset_handover:
             inputs.append(ASSET_TEST_FILE)
             lib = prefix / "opt/xgw/lib/xgw"
@@ -207,6 +214,20 @@ def rehearse(
                     ("reorder", "remove"), prefix, checks, output, env,
                     test_file=SIDEBAR_TEST_FILE,
                 ))
+        if country_refresh:
+            for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
+                outcomes.append(check_gui(
+                    f"PACKED_COUNTRY_HEADING{suffix}", platform,
+                    "test_country_refresh_preserves_selected_heading",
+                    ("country", "unknown"), prefix, checks, output, env,
+                    test_file=SIDEBAR_TEST_FILE,
+                ))
+                outcomes.append(check_gui(
+                    f"PACKED_COUNTRY_EXPANSION{suffix}", platform,
+                    "test_country_refresh_respects_expansion",
+                    ("same-active", "new-active"), prefix, checks, output, env,
+                    test_file=SIDEBAR_TEST_FILE,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -226,6 +247,8 @@ def main() -> int:
                         help="Also compare installed Qt map markers with recent server rows")
     parser.add_argument("--source-refresh", action="store_true",
                         help="Also verify source selection during refresh in the installed Qt sidebar")
+    parser.add_argument("--country-refresh", action="store_true",
+                        help="Also verify country selection and expansion during refresh")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
@@ -233,7 +256,8 @@ def main() -> int:
                           asset_handover=args.asset_handover,
                           compact_server_focus=args.compact_server_focus,
                           recent_map_markers=args.recent_map_markers,
-                          source_refresh=args.source_refresh)
+                          source_refresh=args.source_refresh,
+                          country_refresh=args.country_refresh)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1

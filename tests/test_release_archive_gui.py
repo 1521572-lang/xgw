@@ -120,6 +120,16 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         ),
         "installed sidebar differs", id="source-refresh",
     ),
+    pytest.param(
+        "country_refresh", "vpn_ui/xgw/locations.py", release.SIDEBAR_TEST_FILE,
+        (
+            ("PACKED_COUNTRY_HEADING", "test_country_refresh_preserves_selected_heading",
+             ("country", "unknown")),
+            ("PACKED_COUNTRY_EXPANSION", "test_country_refresh_respects_expansion",
+             ("same-active", "new-active")),
+        ),
+        "installed locations module differs", id="country-refresh",
+    ),
 ])
 def test_gui_rehearsals_check_installed_modules(
     monkeypatch, tmp_path, enabled, xcb_rc, expected, option, module, input_file, groups, diagnostic,
