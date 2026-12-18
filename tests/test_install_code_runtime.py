@@ -276,3 +276,47 @@ def test_rotation_evidence_separates_decision_and_preceding_journal(
         assert journal["records"] == 2 and journal["window"]["outside_records"] == 2
         assert journal["generation_prepare_failures"]["xray_restart_required"] == 2
         assert journal["last_event_age_us"]["xray_restart_required"] == 1
+
+
+@pytest.mark.parametrize(("started", "start", "clipped"), [
+    (1000, 3600, False),
+    (8000, 8000, True),
+])
+def test_rotation_evidence_uses_a_bounded_journal_window(tmp_path, started, start, clipped):
+    end = 90_000
+    _gui_status(tmp_path, updated=end, state="DEGRADED", watchdog={"phase": "complete"})
+    invocation, other = "a" * 32, "b" * 32
+
+    def row(at, source=invocation):
+        return json.dumps({
+            "_SYSTEMD_UNIT": "xgw.service", "_SYSTEMD_INVOCATION_ID": source,
+            "__REALTIME_TIMESTAMP": str(at),
+            "MESSAGE": "rotation: замена участников: private",
+        })
+
+    lines = [row(start * 1_000_000 - 1), row(start * 1_000_000),
+             row(end * 1_000_000 - 1), row(end * 1_000_000), row(end * 1_000_000 - 1, other)]
+    result = check.rotation_evidence(
+        tmp_path, lines, invocation, end + 1, window_seconds=86_400, invocation_start_unix=started,
+    )
+    journal = result["journal"]
+    assert journal["records"] == journal["events"]["rotation_committed"] == 2
+    assert journal["window"] == {
+        "duration_s": end - start, "outside_records": 2, "records_without_timestamp": 0,
+        "oldest_record_age_us": (end - start) * 1_000_000, "newest_record_age_us": 1,
+        "requested_duration_s": 86_400, "clipped_to_invocation": clipped,
+    }
+    assert journal["last_event_age_us"]["rotation_committed"] == 1
+    assert "private" not in json.dumps(result)
+
+
+def test_rotation_evidence_rejects_snapshot_older_than_invocation(tmp_path):
+    _gui_status(tmp_path, updated=1000)
+    with pytest.raises(check.StateError, match="XGW_SNAPSHOT_PREDATES_INVOCATION"):
+        check.rotation_evidence(tmp_path, (), "a" * 32, 1002, invocation_start_unix=1001)
+
+
+@pytest.mark.parametrize("seconds", (0, 86_401))
+def test_rotation_evidence_rejects_unbounded_journal_request(tmp_path, seconds):
+    with pytest.raises(ValueError, match="journal window"):
+        check.rotation_evidence(tmp_path, (), "a" * 32, window_seconds=seconds)

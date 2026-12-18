@@ -20,6 +20,8 @@ BASE_CONFIG = Path("etc/xgw/sing-box/config.json")
 MANAGED = ("blue", "green")
 SERVICE = {"legacy": "xgw-singbox.service",
            **{slot: f"xgw-singbox-{slot}.service" for slot in MANAGED}}
+ROTATION_WINDOW_SECONDS = 30 * 60
+MAX_ROTATION_WINDOW_SECONDS = 24 * 60 * 60
 
 
 class StateError(ValueError):
@@ -248,10 +250,15 @@ def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool
 
 def rotation_evidence(
     root: Path, journal: Iterable[str], invocation: str, now: float | None = None,
+    *, window_seconds: int = ROTATION_WINDOW_SECONDS, invocation_start_unix: int | None = None,
 ) -> dict:
-    """Pair a rotation snapshot with the preceding 30 minutes of the same invocation."""
+    """Pair a rotation snapshot with a bounded journal window of the same invocation."""
     from .rotation_journal import summarize
 
+    if not 0 < window_seconds <= MAX_ROTATION_WINDOW_SECONDS:
+        raise ValueError("the journal window must be between 1 second and 24 hours")
+    if invocation_start_unix is not None and invocation_start_unix <= 0:
+        raise ValueError("the invocation start must be a positive Unix timestamp")
     snapshot = read_snapshot(root)
     result = snapshot_summary(snapshot, time.time() if now is None else now, include_rotation=True)
     result["journal"] = None
@@ -268,11 +275,22 @@ def rotation_evidence(
         rotation["decision_status"] = "unrecognized"
     else:
         rotation["decision_status"] = "not_reported"
-    end = int(snapshot["updated"] * 1_000_000)
+    updated = snapshot["updated"]
+    end = int(updated * 1_000_000)
+    start = end - window_seconds * 1_000_000
+    requested_start = start
+    if invocation_start_unix is not None:
+        if updated < invocation_start_unix:
+            raise StateError("XGW_SNAPSHOT_PREDATES_INVOCATION")
+        start = max(start, invocation_start_unix * 1_000_000)
     result["journal"] = summarize(
-        journal, invocation, window=(end - 30 * 60 * 1_000_000, end),
+        journal, invocation, window=(start, end),
         include_event_ages=True, include_restart_sections=True,
     )
+    if invocation_start_unix is not None:
+        result["journal"]["window"].update(
+            requested_duration_s=window_seconds, clipped_to_invocation=start != requested_start,
+        )
     return result
 
 
@@ -283,12 +301,22 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path("/"))
     parser.add_argument("--invocation",
                         help="InvocationID to match in journalctl JSON on stdin")
+    parser.add_argument("--window-seconds", type=int,
+                        help="Journal window for rotation evidence, default 1800, max 86400")
+    parser.add_argument("--invocation-start-unix", type=int,
+                        help="Unix start time of the same xgw.service invocation")
     args = parser.parse_args()
     if args.mode == "rotation-evidence":
         if not re.fullmatch(r"[a-f0-9]{32}", args.invocation or "") or args.invocation == "0" * 32:
             parser.error("rotation-evidence requires a valid --invocation")
-    elif args.invocation is not None:
-        parser.error("--invocation applies only to rotation-evidence")
+        if (args.window_seconds is not None
+                and not 0 < args.window_seconds <= MAX_ROTATION_WINDOW_SECONDS):
+            parser.error("--window-seconds must be between 1 and 86400")
+        if args.invocation_start_unix is not None and args.invocation_start_unix <= 0:
+            parser.error("--invocation-start-unix must be positive")
+    elif any(value is not None for value in (args.invocation, args.window_seconds,
+                                             args.invocation_start_unix)):
+        parser.error("journal options apply only to rotation-evidence")
     try:
         if args.mode == "settings":
             print(json.dumps(settings(args.root), sort_keys=True))
@@ -296,7 +324,12 @@ def main() -> int:
             print(*runtime(args.root, time.time()))
         else:
             if args.mode == "rotation-evidence":
-                result = rotation_evidence(args.root, sys.stdin, args.invocation)
+                result = rotation_evidence(
+                    args.root, sys.stdin, args.invocation,
+                    window_seconds=(ROTATION_WINDOW_SECONDS if args.window_seconds is None
+                                    else args.window_seconds),
+                    invocation_start_unix=args.invocation_start_unix,
+                )
             else:
                 result = gui_snapshot(args.root, include_rotation=args.mode == "rotation-snapshot")
             print(json.dumps(result, sort_keys=True))
