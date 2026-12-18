@@ -1,0 +1,218 @@
+# ThinkCentre · P1 · Установка и откат архива с исправлением фокуса устройств
+
+Проверьте принятый Linux-архив `210c3f9b` в отдельной VM с вложенным systemd-nspawn. Выполните чистую установку, переход с базы `1914cda3`, отказ для неполного архива, обновление, возврат к базе и удаление. На пяти этапах сравните `/app.js` и авторизованный HTTP-ответ `/` с установленными файлами и нужной ревизией. Проверка HTML использует обычный одноразовый вход тестовой панели. Для рабочего шлюза `APPLY=SKIPPED`.
+
+[Приёмка Linux-архива](https://github.com/1521572-lang/xgw/blob/ef247b91f38cd3edab4fdc6aa31e10d6634d6142/docs/reports/2026-12-18T0259Z_p1-panel-device-focus-release.md) · [Принятый системный прогон предыдущего архива](https://github.com/1521572-lang/xgw/blob/4a22a44abb8aa1339147757d49e6ea82c2d0eff6/docs/reports/2026-12-17T2338Z_p1-release-panel-dialog-system.md).
+
+| Поле | Закреплённое значение |
+| --- | --- |
+| ID | `p1-release-panel-device-system-2026-12-18-e7970735` |
+| Предыдущий отчёт очереди | `ef247b91f38cd3edab4fdc6aa31e10d6634d6142` |
+| Поставляемая ревизия | `210c3f9b412e010679c6c2347397439449957ee6` |
+| Кандидат со стендом | `e797073531dde4480f358ac6ee2c23f749e49e1d` |
+| Родитель и предок бандла | `4641e607ff317d9f92b4dff3ddf05ab9063a7fec` |
+| Ветка бандла | `refs/heads/codex/release-panel-device-system-20261218` |
+| SHA-256 бандла | `bcfa2369e12a87278b942414ad931b0c145d2813c0cf86b3ff7700b002c51778` |
+| SHA-256 candidate.tar | `319f4b058ea1cfae5e7caafe1772823fcf4d99eacfb893a6907f01c0089cdde7` |
+| SHA-256 списка изменённых путей | `d3c323fa1673127b6e64bc430012ae06fe299f4db5505a5bec47ede75a5d5467` |
+| Рабочая база | `1914cda32d140b71616a1557dafd83abffc46d3e` |
+| SHA-256 baseline.tar | `f7e74d061394de0d5862bc598d8cf729982163088ec864592ade7b8a2b94a31d` |
+| SHA-256 Linux-архива | `2119d50233f846e6d54d1a84f285a51209bb1568efeee842319480b04e90c3fd` |
+| SHA-256 исходников Linux-архива | `0df327657f33c502d8347e697a470b3771aca3fd75d30a036b8e4d06c9afff82` |
+| SHA-256 нового `app.js` | `57bc686809c75afd6ceede465010d9950fafebf182fdb7ad60866efd977c9657` |
+| SHA-256 `app.js` базы | `af2bf8754a4170e9beab387691690a6f065fc3b0a89177808df2a8e3e181fafd` |
+| SHA-256 нового `index.html` | `cd03f1422be04cf348b439a877cebc390c384b92379490356b06159c9eb805c2` |
+| SHA-256 `index.html` базы | `0d1b63813f34c4683d56f91601fae139428510bed353681c595fb8de18cb20ed` |
+| SHA-256 архива Xray 26.11.9 amd64 | `b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82` |
+| SHA-256 архива sing-box 1.14.7 amd64 | `f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a` |
+| SHA-256 принятого qcow2 | `b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747` |
+| Помощник завершения VM | `5644b5528aecd11b822af64de93e36363aadd1c9` |
+
+## A. Закрепление исходников
+
+На хосте задайте полный `TASK_SHA` коммита публикации карточки и абсолютный `XGW_ACCEPTED_VM_IMAGE`. Передайте `candidate.tar`, `baseline.tar` и `sources.sha256` гостю на отдельном диске только для чтения. Запустите копию Ubuntu 24.04 без сетевого адаптера и ведите последовательный журнал с загрузки.
+
+~~~bash
+set -euo pipefail
+umask 077
+task=${TASK_SHA:?Укажите полный SHA ТЗ}
+image=${XGW_ACCEPTED_VM_IMAGE:?Укажите принятый qcow2}
+[[ "$task" =~ ^[0-9a-f]{40}$ && "$EUID" != 0 && "$image" = /* && -f "$image" ]]
+code=e797073531dde4480f358ac6ee2c23f749e49e1d
+parent=4641e607ff317d9f92b4dff3ddf05ab9063a7fec
+report=ef247b91f38cd3edab4fdc6aa31e10d6634d6142
+ref=refs/heads/codex/release-panel-device-system-20261218
+card=docs/handoff/P1-RELEASE-PANEL-DEVICE-SYSTEM-THINKCENTRE-2026-12-18.md
+artifact=docs/handoff/artifacts/xgw-p1-release-panel-device-system.bundle
+pin_dir=$(mktemp -d /tmp/xgw-release-panel-device-system-pins.XXXXXXXX)
+git fetch --no-tags origin "$task"
+git cat-file -e "$parent^{commit}" || git fetch --no-tags origin "$parent"
+git merge-base --is-ancestor "$report" "$task"
+for file in "$card" "$artifact"; do
+    test "$(git log -1 --format=%H "$task" -- "$file")" = "$task"
+done
+git show "$task:$artifact" >"$pin_dir/code.bundle"
+printf '%s  %s\n' bcfa2369e12a87278b942414ad931b0c145d2813c0cf86b3ff7700b002c51778 "$pin_dir/code.bundle" | sha256sum --strict -c -
+git bundle verify "$pin_dir/code.bundle"
+test "$(git bundle list-heads "$pin_dir/code.bundle")" = "$code $ref"
+git fetch --no-tags "$pin_dir/code.bundle" "$ref"
+test "$(git rev-parse FETCH_HEAD)" = "$code"
+test "$(git rev-parse "$code^")" = "$parent"
+git diff --name-only "$parent" "$code" >"$pin_dir/changed-files.txt"
+test "$(cat "$pin_dir/changed-files.txt")" = tests/stand/test_machine.py
+printf '%s  %s\n' d3c323fa1673127b6e64bc430012ae06fe299f4db5505a5bec47ede75a5d5467 "$pin_dir/changed-files.txt" | sha256sum --strict -c -
+git -c tar.umask=0002 archive --format=tar -o "$pin_dir/candidate.tar" "$code"
+baseline=1914cda32d140b71616a1557dafd83abffc46d3e
+release=210c3f9b412e010679c6c2347397439449957ee6
+for revision in "$baseline" "$release"; do
+    git cat-file -e "$revision^{commit}" || git fetch --no-tags origin "$revision"
+done
+git diff --exit-code "$release" "$code" -- README.md pyproject.toml config.example.toml src packaging vpn_ui third_party
+test "$(git show "$code:src/xgw/ui/app.js" | sha256sum | cut -d' ' -f1)" = 57bc686809c75afd6ceede465010d9950fafebf182fdb7ad60866efd977c9657
+test "$(git show "$baseline:src/xgw/ui/app.js" | sha256sum | cut -d' ' -f1)" = af2bf8754a4170e9beab387691690a6f065fc3b0a89177808df2a8e3e181fafd
+test "$(git show "$code:src/xgw/ui/index.html" | sha256sum | cut -d' ' -f1)" = cd03f1422be04cf348b439a877cebc390c384b92379490356b06159c9eb805c2
+test "$(git show "$baseline:src/xgw/ui/index.html" | sha256sum | cut -d' ' -f1)" = 0d1b63813f34c4683d56f91601fae139428510bed353681c595fb8de18cb20ed
+git -c tar.umask=0002 archive --format=tar -o "$pin_dir/baseline.tar" "$baseline"
+printf '%s  %s\n' 319f4b058ea1cfae5e7caafe1772823fcf4d99eacfb893a6907f01c0089cdde7 candidate.tar \
+    f7e74d061394de0d5862bc598d8cf729982163088ec864592ade7b8a2b94a31d baseline.tar >"$pin_dir/sources.sha256"
+(cd "$pin_dir" && sha256sum --strict -c -- sources.sha256)
+git show 5644b5528aecd11b822af64de93e36363aadd1c9:docs/helpers/noble_vm_shutdown.py >"$pin_dir/shutdown.py"
+printf 'PIN=PASS\n'
+printf '%s  %s\n' b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747 "$image" >"$pin_dir/accepted-image.sha256"
+sha256sum --strict -c "$pin_dir/accepted-image.sha256"
+qemu-img create -f qcow2 -F qcow2 -b "$image" "$pin_dir/noble-release-panel-device-system.qcow2"
+printf 'IMAGE=PASS WORK=%s\n' "$pin_dir"
+~~~
+
+Изменён только `tests/stand/test_machine.py`. Прежняя сверка JavaScript дополнена побайтной проверкой авторизованного ответа с HTML.
+
+## B. Входные архивы и ядра
+
+Сверьте принятый Linux-архив. В отчёте 02:59 UTC подтверждено, что локальная сборка на 2 209 494 байта сохранена. Если файл недоступен, воспроизведите сборку из `210c3f9b` по инструкциям двух сборок в разделе B ТЗ `d8e4e4ec`. Для этого создайте `candidate.tar` командой `git -c tar.umask=0002 archive --format=tar "$release"` и сверьте хеш исходников из таблицы. Для системного прогона используйте архив с закреплённым SHA-256. При отличии запишите полученную сумму и версии системных библиотек. [ТЗ приёмки сборки](https://github.com/1521572-lang/xgw/blob/d8e4e4ec4c5d228b948703c2d092629064903c0e/docs/handoff/P1-PANEL-DEVICE-FOCUS-RELEASE-THINKCENTRE-2026-12-18.md).
+
+Положите на диск входов для VM `candidate.tar`, `baseline.tar`, `sources.sha256`, Linux-архив XGW, `Xray-linux-64.zip` и `sing-box-1.14.7-linux-amd64.tar.gz`. Ядра берите из доверенного кеша или соответствующих официальных выпусков. [Проверка Xray 26.11.9](https://github.com/1521572-lang/xgw/blob/92b47b9a29e9cce987498bb7285f03af391fffa3/docs/reports/2026-12-05T212800Z_a2-xray-linux-26-11-9.md) · [Проверка sing-box 1.14.7](https://github.com/1521572-lang/xgw/blob/a1276e909bd100dc8cc1db0dc2ff74f4e399aff7/docs/reports/2026-12-05T223800Z_a2-singbox-1-14-7.md).
+
+## C. Прогон стенда внутри одноразовой VM
+
+В госте задайте XGW_INPUT_DIR и TEST_PY. В госте нужны пакеты из первого прогона, включая пять библиотек запуска nfqws2. Проверьте их заранее. Подготовку пакетов выполните по схеме принятого системного прогона. Измерительный гость запускается с `-nic none`, диск входов передаётся с `readonly=on` и монтируется с `ro`. Команды sudo направлены в эту VM, тест создаёт вложенный контейнер с отдельной сетью и утилизирует его. Если подготовка вложенного стенда недоступна, укажите причину и выполните фазу D.
+
+~~~bash
+set -euo pipefail
+umask 077
+[[ "$EUID" != 0 && "${XGW_INPUT_DIR:?}" = /* && "${TEST_PY:?}" = /* && -x "$TEST_PY" ]]
+systemd-detect-virt --vm --quiet
+interfaces=(/sys/class/net/*)
+[[ "${#interfaces[@]}" -eq 1 && "${interfaces[0]}" = /sys/class/net/lo && "$(uname -m)" = x86_64 ]]
+[[ ! -e /opt/xgw && ! -e /usr/local/bin/xgw ]]
+[[ "$(findmnt -n -o OPTIONS --target "$XGW_INPUT_DIR")" =~ (^|,)ro(,|$) ]]
+work=$(mktemp -d /var/tmp/xgw-release-panel-device-system.XXXXXXXX)
+printf 'WORK=%s\n' "$work"
+names=(xgw-0.2.0-linux-x86_64-zapret2.tar.gz Xray-linux-64.zip sing-box-1.14.7-linux-amd64.tar.gz)
+printf '%s  %s\n' 2119d50233f846e6d54d1a84f285a51209bb1568efeee842319480b04e90c3fd "${names[0]}" b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82 "${names[1]}" f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a "${names[2]}" >"$work/inputs.sha256"
+(cd "$XGW_INPUT_DIR" && sha256sum --strict -c -- sources.sha256 "$work/inputs.sha256")
+mkdir -m 700 -- "$work/candidate" "$work/baseline" "$work/xray" "$work/sing-box"
+tar -xf "$XGW_INPUT_DIR/candidate.tar" -C "$work/candidate"
+tar -xf "$XGW_INPUT_DIR/baseline.tar" -C "$work/baseline"
+unzip -qj "$XGW_INPUT_DIR/${names[1]}" xray geoip.dat geosite.dat -d "$work/xray"
+tar -xzf "$XGW_INPUT_DIR/${names[2]}" -C "$work/sing-box" --strip-components=1 \
+    sing-box-1.14.7-linux-amd64/sing-box
+chmod 0700 -- "$work/xray/xray" "$work/sing-box/sing-box"
+cd "$work/candidate"
+bash docs/helpers/noble_vm_baseline.sh 2>&1 | tee "$work/PACKAGES.log"
+(
+    set -euo pipefail
+    for package in systemd-container network-manager iproute2 nftables ufw dnsmasq-base \
+        sstp-client curl dnsutils openssl liblua5.4-0 libnetfilter-queue1 libnfnetlink0 libmnl0 zlib1g; do
+        status=$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || true)
+        if [[ "$status" != installed ]]; then
+            printf 'Отсутствует пакет %s\n' "$package"
+            exit 1
+        fi
+    done
+    for tool in systemd-nspawn machinectl nsenter ip nft nmcli ufw dnsmasq sstpc curl; do
+        command -v "$tool"
+    done
+    machine_root="/var/lib/xgw-release-panel-device-system.${work##*.}"
+    clear_stand() {
+        if sudo -n /usr/bin/machinectl show xgwm >/dev/null 2>&1 ||
+           ip netns list | awk '{print $1}' | rg -x 'xgwm-(inet|lan)' ||
+           ip link show dev xgwm-wan >/dev/null 2>&1 ||
+           ip link show dev xgwm-lan >/dev/null 2>&1 ||
+           mountpoint -q "$machine_root" || mountpoint -q "$machine_root/root"; then
+            printf 'Ресурс стенда уже занят или не удалён\n'
+            return 1
+        fi
+    }
+    sudo -n /usr/bin/machinectl --version >/dev/null
+    clear_stand
+    [[ ! -e "$machine_root" ]]
+    rc=0
+    sudo -n /usr/bin/timeout -k 30s 20m /usr/bin/env \
+        "PYTHONPATH=$work/candidate/src:$work/candidate" PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+        "XGW_XRAY_BIN=$work/xray/xray" "XGW_SINGBOX_BIN=$work/sing-box/sing-box" \
+        "XGW_MACHINE_DIR=$machine_root" "XGW_TEST_PREVIOUS_SOURCE=$work/baseline" \
+        "XGW_TEST_RELEASE_ARCHIVE=$XGW_INPUT_DIR/${names[0]}" XGW_TEST_RELEASE_PANEL_GATE=1 \
+        XGW_TEST_RELEASE_PANEL_HTTP=1 \
+        "$TEST_PY" -B -P -u -m pytest -o addopts= -p no:cacheprovider -ra -s --tb=short \
+        --basetemp="$work/pytest" --junitxml="$work/SYSTEM.xml" \
+        tests/stand/test_machine.py::test_release_archive_install_upgrade_and_restore || rc=$?
+    clear_stand
+    printf 'CLEANUP=PASS\n'
+    test "$rc" -eq 0
+) 2>&1 | tee "$work/SYSTEM.log"
+for marker in 'RELEASE_CORE xray ' 'RELEASE_CORE sing-box ' RELEASE_FRESH_OK \
+    RELEASE_INCOMPLETE_PANEL_REJECTED RELEASE_UPGRADE_OK RELEASE_RESTORE_OK \
+    RELEASE_LAN_SINGBOX_OK RELEASE_REMOVAL_OK; do
+    rg -F "$marker" "$work/SYSTEM.log"
+done
+for phase in FRESH UPGRADE; do
+    rg -Fx "RELEASE_PANEL_JS $phase SHA256=57bc686809c75afd6ceede465010d9950fafebf182fdb7ad60866efd977c9657" "$work/SYSTEM.log"
+    rg -Fx "RELEASE_PANEL_HTML $phase SHA256=cd03f1422be04cf348b439a877cebc390c384b92379490356b06159c9eb805c2" "$work/SYSTEM.log"
+done
+for phase in PREVIOUS REJECTED RESTORE; do
+    rg -Fx "RELEASE_PANEL_JS $phase SHA256=af2bf8754a4170e9beab387691690a6f065fc3b0a89177808df2a8e3e181fafd" "$work/SYSTEM.log"
+    rg -Fx "RELEASE_PANEL_HTML $phase SHA256=0d1b63813f34c4683d56f91601fae139428510bed353681c595fb8de18cb20ed" "$work/SYSTEM.log"
+done
+test "$(rg -c '1 passed' "$work/SYSTEM.log")" -ge 1
+(cd "$XGW_INPUT_DIR" && sha256sum --strict -c -- sources.sha256 "$work/inputs.sha256")
+~~~
+
+Для `SYSTEM=PASS` нужны один прошедший тест, все метки установки и совпадение двух SHA-256 на каждом из пяти этапов. Для HTML сравнивается ответ после входа, чтобы отличить страницу панели от страницы входа. `RELEASE_INCOMPLETE_PANEL_REJECTED` также подтверждает прежний PID, доступность тестового LAN и сохранность настроек. Запишите версии обоих ядер и способ подготовки пакетов в VM.
+
+## D. Файловая репетиция при недоступном вложенном стенде
+
+В той же VM выполните проверку во временном префиксе от обычного пользователя. Она дополняет отчёт результатом файлового возврата с тем же архивом.
+
+~~~bash
+set -euo pipefail
+[[ "$EUID" != 0 && "$work" = /var/tmp/xgw-release-panel-device-system.* ]]
+systemd-detect-virt --vm --quiet
+interfaces=(/sys/class/net/*)
+[[ "${#interfaces[@]}" -eq 1 && "${interfaces[0]}" = /sys/class/net/lo ]]
+mkdir -m 700 -- "$work/rehearsal"
+cd "$work/candidate"
+PYTHONPATH=.:src timeout -k 5s 6m "$TEST_PY" -B -P \
+    -m docs.helpers.release_archive_rollback --archive "$XGW_INPUT_DIR/xgw-0.2.0-linux-x86_64-zapret2.tar.gz" \
+    --sha256 2119d50233f846e6d54d1a84f285a51209bb1568efeee842319480b04e90c3fd --baseline "$work/baseline" \
+    --output "$work/rehearsal" 2>&1 | tee "$work/FILES.log"
+(cd "$XGW_INPUT_DIR" && sha256sum --strict -c -- sources.sha256 "$work/inputs.sha256")
+~~~
+
+## E. Завершение гостя и отчёт
+
+Выключите измеримого гостя одним `sudo -n systemctl poweroff` и дождитесь процесса QEMU в том же Bash. Дайте гостю до 480 секунд на штатное выключение. При тайм-ауте сохраните последовательный журнал. Подставьте на хосте фактические `QEMU_RC` и `XGW_SERIAL_LOG`.
+
+~~~bash
+set -euo pipefail
+[[ "${QEMU_RC:?}" =~ ^[0-9]+$ ]]
+[[ "${XGW_SERIAL_LOG:?}" = /* && -f "$XGW_SERIAL_LOG" ]]
+image_rc=0
+qemu-img check -f qcow2 "$pin_dir/noble-release-panel-device-system.qcow2" \
+    2>&1 | tee "$pin_dir/IMAGE-CHECK.log" || image_rc=$?
+/usr/bin/python3 -B -P "$pin_dir/shutdown.py" --serial-log "$XGW_SERIAL_LOG" \
+    --qemu-exit "$QEMU_RC" --image-check-exit "$image_rc" \
+    | tee "$pin_dir/SHUTDOWN.json" || printf 'SHUTDOWN RC=%s\n' "$?"
+sha256sum --strict -c "$pin_dir/accepted-image.sha256"
+~~~
+
+Опубликуйте один обезличенный `docs/reports/<UTC>_p1-release-panel-device-system.md` при любом исходе. Приведите закреплённые SHA ТЗ, кандидата, родителя и базы, SHA-256 входов, `PIN`, `IMAGE`, `PACKAGES`, `SYSTEM`, `PANEL_HTTP`, `CLEANUP`, `SHUTDOWN` и `APPLY=SKIPPED` для рабочего шлюза. Для `PANEL_HTTP` перечислите обе суммы каждого из пяти этапов. Одноразовые ссылки и cookies в отчёт не включайте. Если выполнена файловая репетиция, укажите результат отдельно. При первом незавершённом этапе запишите точный блокер.
