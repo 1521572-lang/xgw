@@ -130,6 +130,16 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         ),
         "installed locations module differs", id="country-refresh",
     ),
+    pytest.param(
+        "country_search", "vpn_ui/xgw/locations.py", release.SIDEBAR_TEST_FILE,
+        (
+            ("PACKED_COUNTRY_SEARCH", "test_country_search_restores_expansion",
+             ("same-active", "new-active")),
+            ("PACKED_COUNTRY_SEARCH_DEFAULTS", "test_country_search_starts_with_default_expansion",
+             ("initial", "other-source")),
+        ),
+        "installed locations module differs", id="country-search",
+    ),
 ])
 def test_gui_rehearsals_check_installed_modules(
     monkeypatch, tmp_path, enabled, xcb_rc, expected, option, module, input_file, groups, diagnostic,
