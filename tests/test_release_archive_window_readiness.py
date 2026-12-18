@@ -153,3 +153,71 @@ def test_daemon_identity_requires_a_live_invocation_and_start_time(monkeypatch, 
     monkeypatch.setattr(check.subprocess, "check_output", show)
     expected = check.DaemonIdentity("a" * 32, 123, 1234.125) if problem is None else None
     assert check.daemon_identity() == expected
+
+
+def _unit_paths(tmp_path):
+    baseline, release, root = (tmp_path / name for name in ("baseline", "release", "root"))
+    name = "xgw.service"
+    paths = (root / files.SYSTEMD / name, baseline / "packaging" / name, release / "packaging" / name)
+    for path in paths:
+        path.parent.mkdir(parents=True)
+    return baseline, release, root, name, paths
+
+
+def test_unit_directive_changes_compares_both_revisions_without_values(tmp_path):
+    baseline, release, root, name, (installed, old, updated) = _unit_paths(tmp_path)
+    installed.write_text(
+        "[Service]\nEnvironment=SECRET=local-value\nEnvironment=\nReadWritePaths=/private/local\n",
+    )
+    old.write_text("[Service]\nEnvironment=SECRET=old-value\nRestart=always\n")
+    updated.write_text(
+        "[Service]\nEnvironment=\nEnvironment=SECRET=local-value\nReadWritePaths=/private/release\n",
+    )
+    result = check.unit_directive_changes(baseline, release, root, [name])
+    assert result[name] == {
+        "state": "observed",
+        "baseline": {
+            "added_locally": ["Service.ReadWritePaths"],
+            "missing_locally": ["Service.Restart"],
+            "changed_values": ["Service.Environment"],
+            "reordered_only": False,
+        },
+        "release": {
+            "added_locally": [],
+            "missing_locally": [],
+            "changed_values": ["Service.Environment", "Service.ReadWritePaths"],
+            "reordered_only": False,
+        },
+    }
+    assert "SECRET" not in json.dumps(result) and "/private/" not in json.dumps(result)
+
+
+def test_unit_directive_changes_ignores_comments_and_reports_pure_reordering(tmp_path):
+    baseline, release, root, name, (installed, old, updated) = _unit_paths(tmp_path)
+    installed.write_text("[Unit]\nDescription = XGW\nWants=one\\\n# private comment\n  two\n")
+    old.write_text("[Unit]\nDescription=XGW\nWants=one two\n")
+    updated.write_text("[Unit]\nWants=one two\nDescription=XGW\n")
+    result = check.unit_directive_changes(baseline, release, root, [name])
+    expected = {"added_locally": [], "missing_locally": [], "changed_values": [], "reordered_only": False}
+    assert result[name]["baseline"] == expected
+    assert result[name]["release"] == {**expected, "reordered_only": True}
+
+
+@pytest.mark.parametrize("problem", ("symlink", "incomplete", "missing_baseline"))
+def test_unit_directive_changes_reports_unclassified_inputs(tmp_path, problem):
+    baseline, release, root, name, (installed, old, updated) = _unit_paths(tmp_path)
+    content = "[Unit]\nDescription=XGW\n"
+    updated.write_text(content)
+    if problem == "missing_baseline":
+        installed.write_text(content)
+    elif problem == "symlink":
+        installed.symlink_to(updated)
+    else:
+        installed.write_text(content + "Wants=one\\")
+    result = check.unit_directive_changes(baseline, release, root, [name])
+    if problem == "missing_baseline":
+        assert result[name]["state"] == "observed"
+        assert result[name]["baseline"] is None
+        assert result[name]["release"]["changed_values"] == []
+    else:
+        assert result == {name: {"state": "unclassified"}}

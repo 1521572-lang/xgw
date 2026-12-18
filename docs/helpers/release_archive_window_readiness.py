@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import time
+from collections import defaultdict
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -33,6 +34,7 @@ SYSTEMD_BLOCKERS = {
     "drop_ins": "SYSTEMD_UNIT_OVERRIDES_PRESENT",
     "reload_pending": "SYSTEMD_RELOAD_PENDING",
 }
+UNIT_SECTIONS = frozenset({"Unit", "Service", "Socket", "Install"})
 
 
 class DaemonIdentity(NamedTuple):
@@ -100,7 +102,76 @@ def daemon_identity() -> DaemonIdentity | None:
     return DaemonIdentity(invocation, pid, since / 1_000_000)
 
 
-def assess(baseline: Path, source: Path, root: Path, *, inspect_systemd: bool = False) -> dict:
+def _unit_assignments(path: Path) -> list[tuple[str, str]]:
+    if not path.is_file() or path.resolve() != path:
+        raise ValueError("expected a regular unit fragment")
+    assignments = []
+    section = pending = ""
+    for physical in path.read_text(encoding="utf-8").split("\n"):
+        line = physical.strip()
+        if not line or line.startswith(("#", ";")):
+            continue
+        line = pending + line
+        pending = ""
+        if line.endswith("\\"):
+            pending = line[:-1] + " "
+        elif line.startswith("[") and line.endswith("]"):
+            section = line[1:-1]
+            if section not in UNIT_SECTIONS:
+                raise ValueError("unknown unit section")
+        else:
+            key, eq, value = line.partition("=")
+            key = key.strip()
+            if not section or not eq or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]{0,63}", key):
+                raise ValueError("unrecognized unit assignment")
+            assignments.append((f"{section}.{key}", value.strip()))
+    if pending or not section:
+        raise ValueError("incomplete unit fragment")
+    return assignments
+
+
+def _assignment_delta(installed: list[tuple[str, str]], reference: list[tuple[str, str]]) -> dict:
+    groups: tuple[dict[str, list[str]], dict[str, list[str]]] = (defaultdict(list), defaultdict(list))
+    for assignments, values in zip((installed, reference), groups, strict=True):
+        for key, value in assignments:
+            values[key].append(value)
+    actual, expected = groups
+    added = sorted(actual.keys() - expected.keys())
+    removed = sorted(expected.keys() - actual.keys())
+    changed = sorted(key for key in actual.keys() & expected.keys() if actual[key] != expected[key])
+    return {
+        "added_locally": added,
+        "missing_locally": removed,
+        "changed_values": changed,
+        "reordered_only": not (added or removed or changed) and installed != reference,
+    }
+
+
+def unit_directive_changes(baseline: Path, source: Path, root: Path, names: list[str]) -> dict:
+    registered, old, release = root.resolve() / files.SYSTEMD, baseline.resolve(), source.resolve()
+    result = {}
+    for name in names:
+        try:
+            installed = _unit_assignments(registered / name)
+        except (OSError, ValueError):
+            result[name] = {"state": "unclassified"}
+            continue
+        comparisons = {}
+        for label, checkout in (("baseline", old), ("release", release)):
+            try:
+                reference = _unit_assignments(checkout / "packaging" / name)
+            except (OSError, ValueError):
+                comparisons[label] = None
+            else:
+                comparisons[label] = _assignment_delta(installed, reference)
+        result[name] = {"state": "observed", **comparisons}
+    return result
+
+
+def assess(
+    baseline: Path, source: Path, root: Path, *, inspect_systemd: bool = False,
+    inspect_unit_directives: bool = False,
+) -> dict:
     installed = files.readiness(baseline, source, root)
     units = files.registered_units(source, root, list(UNIT_FILES), baseline=baseline)
     bundle = files.release_bundle_status(source, root)
@@ -129,6 +200,8 @@ def assess(baseline: Path, source: Path, root: Path, *, inspect_systemd: bool = 
         "snapshot": snapshot,
         "blocked_by": reasons,
     }
+    if inspect_unit_directives:
+        result["unit_directives"] = unit_directive_changes(baseline, source, root, units["modified"])
     if inspect_systemd:
         result["systemd"] = registration
         reasons.extend(reason for key, reason in SYSTEMD_BLOCKERS.items() if registration[key])
@@ -156,6 +229,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--systemd", action="store_true",
                         help="Also read effective systemd units on the current system")
+    parser.add_argument("--unit-directives", action="store_true",
+                        help="Summarize textual assignment differences without showing values")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for this read-only check")
@@ -168,7 +243,8 @@ def main() -> int:
             dest = Path(work)
             with redirect_stdout(sys.stderr):
                 prepare_archive(args.archive, args.sha256, dest)
-            result = assess(args.baseline, dest / "xgw", args.root, inspect_systemd=args.systemd)
+            result = assess(args.baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
+                            inspect_unit_directives=args.unit_directives)
     except (OSError, ValueError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2
