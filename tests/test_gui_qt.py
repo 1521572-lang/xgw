@@ -732,6 +732,106 @@ def test_new_version_replaces_the_open_window_of_the_old_one(qapp):
     assert len(gui_app.code_stamp()) == 16
 
 
+@pytest.fixture
+def proton_launch_stamp(tmp_path, monkeypatch, qapp):
+    from vpn_ui import main_xgw
+    from vpn_ui.views import main_window
+    from xgw.gui import bundle
+
+    tree = tmp_path / "vpn_ui"
+    assets = ("assets/map_points.json", "assets/icons/InfoCircle_16.svg",
+              "assets/illustrations/dark/settings.png")
+    for name in (*assets, "main_xgw.py"):
+        path = tree / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"old")
+    manifest = tmp_path / "proton-files.txt"
+    manifest.write_text("\n".join((*assets, "main_xgw.py")), encoding="utf-8")
+    monkeypatch.setattr(bundle, "MANIFEST", manifest)
+    monkeypatch.setattr(main_xgw, "__file__", str(tree / "main_xgw.py"))
+    monkeypatch.setattr(main_window, "prepare_application", lambda _app: None)
+    monkeypatch.setattr(gui_app, "code_stamp", lambda: "base-code")
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+
+    def launch(*args):
+        stamps = []
+
+        def capture(instance):
+            stamps.append(instance.stamp)
+            return True
+
+        with monkeypatch.context() as patch:
+            patch.setattr(gui_app.SingleInstance, "notify_desktop", capture)
+            assert main_xgw.main(list(args)) == 0
+        stamp, = stamps
+        return stamp
+
+    return tree, launch
+
+
+@pytest.mark.parametrize("name", (
+    "assets/map_points.json",
+    "assets/icons/InfoCircle_16.svg",
+    "assets/illustrations/dark/settings.png",
+))
+def test_proton_launch_stamp_changes_with_packaged_asset(proton_launch_stamp, name):
+    tree, launch = proton_launch_stamp
+    before = launch()
+    path = tree / name
+    stat = path.stat()
+    path.write_bytes(b"new")
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    assert launch() != before
+    path.write_bytes(b"old")
+    assert launch() == before
+
+
+def test_proton_launch_stamp_tracks_optional_packaged_asset_presence(proton_launch_stamp):
+    tree, launch = proton_launch_stamp
+    before = launch()
+    path = tree / "assets/icons/InfoCircle_16.svg"
+    path.unlink()
+    assert launch() != before
+    path.write_bytes(b"old")
+    assert launch() == before
+
+
+def test_proton_launch_stamp_keeps_existing_code_and_frame_rules(proton_launch_stamp):
+    tree, launch = proton_launch_stamp
+    before = launch()
+    (tree / "assets/local-preview.svg").write_bytes(b"not in manifest")
+    (tree / "README.md").write_bytes(b"notes")
+    os.utime(tree / "assets/map_points.json", (1, 1))
+    assert launch("--theme", "light") == before
+    assert launch("--native-titlebar") != before
+    (tree / "main_xgw.py").write_bytes(b"new")
+    assert launch() != before
+
+
+def test_proton_asset_update_replaces_open_instance(qapp, proton_launch_stamp):
+    tree, launch = proton_launch_stamp
+    raised, replaced = [], []
+    with TemporaryDirectory(prefix="xgw-ipc-") as temp:
+        name = str(Path(temp) / "gui.sock")
+        old = gui_app.SingleInstance(name, launch())
+        try:
+            assert old.listen(lambda: raised.append(True), lambda: replaced.append(True))
+            assert gui_app.SingleInstance(name, launch()).notify_running()
+            wait(qapp, lambda: raised)
+            (tree / "assets/map_points.json").write_bytes(b"new")
+            fresh = gui_app.SingleInstance(name, launch())
+            try:
+                assert not fresh.notify_running()
+                assert replaced == [True] and not old.server.isListening()
+                assert fresh.listen(lambda: raised.append(True))
+                assert gui_app.SingleInstance(name, launch()).notify_running()
+                wait(qapp, lambda: len(raised) == 2)
+            finally:
+                fresh.server.close()
+        finally:
+            old.server.close()
+
+
 def test_status_word_hint_covers_the_row_and_closing_quits(qapp, demo, tmp_path):
     """У строки — карточка с параметрами, у узкой правой колонки — короткое состояние."""
     import faulthandler

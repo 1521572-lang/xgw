@@ -8,6 +8,35 @@ import sys
 from pathlib import Path
 
 
+def _instance_stamp(native_titlebar: bool) -> str:
+    """Include the packaged assets cached by a running Proton window."""
+    from xgw.gui.app import code_stamp
+    from xgw.gui.bundle import MANIFEST
+
+    root = Path(__file__).resolve().parent
+    paths = {path.relative_to(root) for path in root.rglob("*.py")}
+    for name in MANIFEST.read_text(encoding="utf-8").splitlines():
+        path = Path(name)
+        if (path.parts[:1] == ("assets",) and ".." not in path.parts
+                and path.suffix in {".svg", ".png", ".json"}):
+            paths.add(path)
+
+    digest = hashlib.sha256(code_stamp().encode())
+    if native_titlebar:
+        digest.update(b"native-titlebar")
+    for path in sorted(paths):
+        try:
+            data = (root / path).read_bytes()
+        except FileNotFoundError:
+            if path.suffix == ".py":
+                raise
+            # Optional assets can be absent, for example when the UI uses a fallback flag.
+            continue
+        digest.update(os.fsencode(path.as_posix()) + b"\0")
+        digest.update(hashlib.sha256(data).digest())
+    return digest.hexdigest()[:16]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Новое окно XGW с настоящим API панели")
     parser.add_argument("--theme", choices=("light", "dark", "system"))
@@ -24,7 +53,7 @@ def main(argv=None):
     from vpn_ui.xgw.window import XgwWindow
     from xgw import trayapp
     from xgw.gui import login, model
-    from xgw.gui.app import SingleInstance, _watch_exit, code_stamp, server_name
+    from xgw.gui.app import SingleInstance, _watch_exit, server_name
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([sys.argv[0]])
     app.setApplicationName("XGW")
@@ -32,12 +61,7 @@ def main(argv=None):
     app.setDesktopFileName("xgw-panel")
     app.setWindowIcon(trayapp.icon(QtGui, QtCore, "ok"))
     prepare_application(app)
-    digest = hashlib.sha256(code_stamp().encode())
-    if args.native_titlebar:
-        digest.update(b"native-titlebar")
-    for path in sorted(Path(__file__).resolve().parent.rglob("*.py")):
-        digest.update(path.read_bytes())
-    single = SingleInstance(server_name(), digest.hexdigest()[:16])
+    single = SingleInstance(server_name(), _instance_stamp(args.native_titlebar))
     if single.notify_desktop():
         return 0
     session_path = model.session_file()
