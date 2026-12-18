@@ -6,12 +6,15 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
+import subprocess
 import sys
 from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from xgw import config, cores, engine, fetch, managed
@@ -348,6 +351,39 @@ def verify_rehearsal(paths: Paths, pair: Path) -> dict:
     return {"state": "verified", "reconcile": plan}
 
 
+def validate_rehearsal(pair: Path, manifest_sha256: str, xray: Path, assets: Path) -> dict:
+    """Run the pinned Xray config test on snapshots of both private files."""
+    configs = _read_rehearsal(pair)
+    if hashlib.sha256(_rehearsal_manifest(configs)).hexdigest() != manifest_sha256:
+        raise ProjectionError("PAIR_MANIFEST_PIN_MISMATCH")
+    xray = xray.resolve(strict=True)
+    assets = assets.resolve(strict=True)
+    if not xray.is_file() or not assets.is_dir():
+        raise ProjectionError("XRAY_REHEARSAL_RUNTIME_UNAVAILABLE")
+    results = {}
+    with TemporaryDirectory(prefix="xgw-xray-rehearsal-") as work:
+        for name, data in configs.items():
+            path = Path(work) / name
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+            try:
+                verdict = subprocess.run(
+                    [str(xray), "run", "-test", "-c", str(path)], cwd=work, timeout=60,
+                    env={**os.environ, "XRAY_LOCATION_ASSET": str(assets)},
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                results[path.stem] = "accepted" if verdict.returncode == 0 else "rejected"
+            except subprocess.TimeoutExpired:
+                results[path.stem] = "timeout"
+            except OSError:
+                results[path.stem] = "unavailable"
+    if configs != _read_rehearsal(pair):
+        raise ProjectionError("PAIR_CHANGED_DURING_VALIDATION")
+    return {"state": "verified" if set(results.values()) == {"accepted"} else "failed",
+            "configs": results}
+
+
 def verify_window_result(
     paths: Paths, pair: Path, *, expected_state: str | None = None, require_metrics: bool = False,
 ) -> dict:
@@ -481,6 +517,11 @@ def main() -> int:
                         help="Write both Xray configs to a new directory under a private parent")
     action.add_argument("--verify-rehearsal", type=Path,
                         help="Verify a private rehearsal pair against fresh inputs")
+    action.add_argument("--validate-rehearsal", type=Path,
+                        help="Test both private Xray configs in a disposable guest")
+    parser.add_argument("--pair-sha256", help="SHA-256 of configs.sha256 recorded at export")
+    parser.add_argument("--xray-bin", type=Path, help="Verified Xray executable for validation")
+    parser.add_argument("--xray-assets", type=Path, help="Verified Xray assets for validation")
     action.add_argument("--verify-window-result", type=Path,
                         help="Identify the installed file against a private rehearsal pair")
     action.add_argument("--rotation-preflight", action="store_true",
@@ -498,6 +539,12 @@ def main() -> int:
     parser.add_argument("--verify-window-metrics", action="store_true",
                         help="Require a live metrics response with --verify-window-result")
     args = parser.parse_args()
+    if args.validate_rehearsal is not None:
+        if not (re.fullmatch(r"[a-f0-9]{64}", args.pair_sha256 or "")
+                and args.xray_bin is not None and args.xray_assets is not None):
+            parser.error("Pass --pair-sha256, --xray-bin and --xray-assets with --validate-rehearsal")
+    elif any(value is not None for value in (args.pair_sha256, args.xray_bin, args.xray_assets)):
+        parser.error("pair and binary options require --validate-rehearsal")
     if args.verify_window_result is None and (
         args.expect_window_state or args.verify_window_metrics
     ):
@@ -525,6 +572,11 @@ def main() -> int:
             result = rotation_preflight(paths, include_automatic=args.automatic_rotation_preflight)
         elif args.verify_rehearsal is not None:
             result = verify_rehearsal(paths, args.verify_rehearsal)
+        elif args.validate_rehearsal is not None:
+            result = validate_rehearsal(
+                args.validate_rehearsal, args.pair_sha256, args.xray_bin, args.xray_assets,
+            )
+            exit_code = 0 if result["state"] == "verified" else 3
         elif args.verify_window_result is not None:
             result = verify_window_result(
                 paths, args.verify_window_result, expected_state=args.expect_window_state,

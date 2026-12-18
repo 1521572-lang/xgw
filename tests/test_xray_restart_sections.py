@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import stat
+import subprocess
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -553,6 +554,79 @@ def test_verify_rehearsal_uses_fresh_inputs_without_writes(rehearsal_pair, monke
     assert result["reconcile"]["remaining_restart_reasons"] == []
     assert "sha256" not in output.out and not output.err
     assert {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()} == before
+
+
+@pytest.mark.parametrize(("candidate", "exit_code"), [
+    ("accepted", 0), ("rejected", 3), ("timeout", 3),
+])
+def test_validate_rehearsal_checks_exact_bytes(
+    rehearsal_pair, tmp_path, monkeypatch, capsys, candidate, exit_code,
+):
+    _, pair = rehearsal_pair
+    expected = check._read_rehearsal(pair)
+    pin = hashlib.sha256((pair / "configs.sha256").read_bytes()).hexdigest()
+    xray = tmp_path / "xray"
+    xray.touch()
+    assets = tmp_path / "private-assets"
+    assets.mkdir()
+    checked = []
+
+    def run(command, **options):
+        assert command[:4] == [str(xray), "run", "-test", "-c"]
+        path = Path(command[4])
+        assert path.parent != pair
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert path.read_bytes() == expected[path.name]
+        assert options["env"]["XRAY_LOCATION_ASSET"] == str(assets)
+        assert options["stdout"] == options["stderr"] == subprocess.DEVNULL
+        checked.append(path.name)
+        if path.stem == "candidate" and candidate == "timeout":
+            raise subprocess.TimeoutExpired(command, options["timeout"])
+        return subprocess.CompletedProcess(command, int(path.stem == "candidate"
+                                                        and candidate == "rejected"))
+
+    monkeypatch.setattr(check.subprocess, "run", run)
+    monkeypatch.setattr(sys, "argv",
+                        ["check", "--validate-rehearsal", str(pair), "--pair-sha256", pin,
+                         "--xray-bin", str(xray), "--xray-assets", str(assets)])
+    assert check.main() == exit_code
+    output = capsys.readouterr()
+    assert "private" not in output.out and not output.err
+    assert json.loads(output.out) == {
+        "state": "verified" if exit_code == 0 else "failed",
+        "configs": {"baseline": "accepted", "candidate": candidate},
+    }
+    assert checked == ["baseline.json", "candidate.json"]
+    assert check._read_rehearsal(pair) == expected
+
+
+@pytest.mark.parametrize("when", ("before", "during"))
+def test_validate_rehearsal_rejects_replaced_pair_even_with_new_manifest(
+    rehearsal_pair, tmp_path, monkeypatch, when,
+):
+    _, pair = rehearsal_pair
+    pin = hashlib.sha256((pair / "configs.sha256").read_bytes()).hexdigest()
+    xray = tmp_path / "xray"
+    xray.touch()
+
+    def replace_pair():
+        candidate = pair / "candidate.json"
+        candidate.write_bytes(candidate.read_bytes() + b"\n")
+        configs = {name: (pair / name).read_bytes() for name in ("baseline.json", "candidate.json")}
+        (pair / "configs.sha256").write_bytes(check._rehearsal_manifest(configs))
+
+    def run(command, **options):
+        if when == "before":
+            pytest.fail("the validator must reject changed inputs before invoking Xray")
+        replace_pair()
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(check.subprocess, "run", run)
+    if when == "before":
+        replace_pair()
+    reason = "PAIR_MANIFEST_PIN_MISMATCH" if when == "before" else "PAIR_CHANGED_DURING_VALIDATION"
+    with pytest.raises(check.ProjectionError, match=reason):
+        check.validate_rehearsal(pair, pin, xray, tmp_path)
 
 
 def test_verify_rehearsal_detects_new_baseline_even_when_json_is_equal(rehearsal_pair):
