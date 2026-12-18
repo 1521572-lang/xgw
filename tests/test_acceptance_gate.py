@@ -59,6 +59,48 @@ def test_empty_or_ambiguous_junit_is_rejected(tmp_path):
         gate.read(path, tmp_path)
 
 
+@pytest.mark.parametrize(("report", "error"), [
+    pytest.param(
+        '<testsuite tests="2"><testcase classname="a" name="one"/></testsuite>',
+        "junit_unrepresented_case", id="missing-case",
+    ),
+    pytest.param(
+        '<testsuite tests="1" skipped="1"><testcase classname="a" name="one"/></testsuite>',
+        "junit_unrepresented_skip", id="missing-skip",
+    ),
+    pytest.param(
+        '<testsuites tests="2"><testsuite tests="2"><testcase classname="a" name="one"/>'
+        '</testsuite><testsuite tests="0"><testcase classname="b" name="two"/>'
+        '</testsuite></testsuites>',
+        "junit_unrepresented_case", id="inconsistent-groups",
+    ),
+    pytest.param(
+        '<testsuites tests="3"><testsuite tests="2" skipped="1"><testcase classname="a" name="one">'
+        '<skipped/></testcase><testcase classname="a" name="two"/></testsuite></testsuites>',
+        "junit_unrepresented_case", id="inconsistent-total",
+    ),
+])
+def test_incomplete_junit_counters_are_rejected(tmp_path, report, error):
+    path = tmp_path / "report.xml"
+    path.write_text(report, encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        gate.read(path, tmp_path)
+
+
+def test_junit_accepts_matching_totals_and_suite_counters(tmp_path):
+    path = tmp_path / "report.xml"
+    path.write_text(
+        '<testsuites tests="2" skipped="1">'
+        '<testsuite tests="1" skipped="0"><testcase classname="a" name="one"/></testsuite>'
+        '<testsuite tests="1" skipped="1"><testcase classname="b" name="two"><skipped/>'
+        '</testcase></testsuite></testsuites>',
+        encoding="utf-8",
+    )
+    assert {node: row["outcome"] for node, row in gate.read(path, tmp_path).items()} == {
+        "a::one": "passed",
+        "b::two": "skipped",
+    }
+
 
 @pytest.mark.parametrize("xml, error", [
     ("<testsuite/>", "coverage_root"),

@@ -49,6 +49,18 @@ def read(path: Path, checkout: Path) -> dict:
         result[identity] = {"outcome": outcome, "signature": signature}
     if not result:
         raise ValueError("junit_empty")
+    for suite in (root, *root.iterfind(".//testsuite")):
+        declared_tests = suite.get("tests")
+        declared_skips = suite.get("skipped")
+        if declared_tests is None and declared_skips is None:
+            continue
+        cases = list(suite.iter("testcase"))
+        if declared_tests is not None and int(declared_tests) != len(cases):
+            raise ValueError("junit_unrepresented_case")
+        if declared_skips is not None and int(declared_skips) != sum(
+            case.find("skipped") is not None for case in cases
+        ):
+            raise ValueError("junit_unrepresented_skip")
     # A collection/internal error outside a testcase cannot be ignored.
     suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
     for attribute, outcome in (("errors", "error"), ("failures", "failure")):
