@@ -24,6 +24,7 @@ SIDEBAR_CASES = ("removed-tree", "empty-search", "session_unavailable-tree",
                  "updated-choose", "outside-outside")
 ASSET_TEST_FILE = "docs/helpers/release_archive_asset_session.py"
 ASSET_CASES = ("map", "icon", "illustration", "missing-icon")
+COMPACT_CASES = ("expand", "search", "countries", "shortcut", "disabled-opener", "outside")
 X11_TOOLS = ("xvfb-run", "Xvfb", "xauth", "dbus-run-session")
 TEST_DRIVER = """
 import sys
@@ -104,6 +105,7 @@ def check_gui(
 def rehearse(
     archive: Path, checksum: str, output: Path,
     *, server_action_focus: bool = False, asset_handover: bool = False,
+    compact_server_focus: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -141,6 +143,13 @@ def rehearse(
                 if not packed or installed.read_bytes() != packed:
                     raise ValueError(f"the installed {relative} differs from the release archive")
             print("PACKED_LAUNCHER_BYTES=MATCH PACKED_GUI_MANIFEST_BYTES=MATCH", flush=True)
+        if compact_server_focus:
+            window = Path("vpn_ui/xgw/window.py")
+            installed = prefix / "opt/xgw/lib/xgw/_desktop" / window
+            expected = (source / window).read_bytes()
+            if not expected or installed.read_bytes() != expected:
+                raise ValueError(f"the installed {window} differs from the release archive")
+            print("PACKED_WINDOW_BYTES=MATCH", flush=True)
         for name in inputs:
             target = checks / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -167,6 +176,13 @@ def rehearse(
                     phase, platform, "test_installed_asset_handover", ASSET_CASES,
                     prefix, checks, output, env, test_file=ASSET_TEST_FILE,
                 ))
+        if compact_server_focus:
+            for phase, platform in (("PACKED_COMPACT_FOCUS", "offscreen"),
+                                    ("PACKED_COMPACT_FOCUS_X11", "xcb")):
+                outcomes.append(check_gui(
+                    phase, platform, "test_compact_server_pane_restores_focus", COMPACT_CASES,
+                    prefix, checks, output, env,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -180,11 +196,14 @@ def main() -> int:
                         help="Also verify server action focus from the installed Qt sidebar")
     parser.add_argument("--asset-handover", action="store_true",
                         help="Also verify Qt instance replacement after installed assets change")
+    parser.add_argument("--compact-server-focus", action="store_true",
+                        help="Also verify keyboard focus in the installed compact Qt server pane")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
                           server_action_focus=args.server_action_focus,
-                          asset_handover=args.asset_handover)
+                          asset_handover=args.asset_handover,
+                          compact_server_focus=args.compact_server_focus)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1
