@@ -1,6 +1,8 @@
-# Следующие шаги · P2 · Фокус действий в списке серверов Qt
+# Следующие шаги · P1 · Linux-архив с исправлением фокуса действий Qt
 
-Flash проверяет [`4638226c`](https://github.com/1521572-lang/xgw/commit/4638226c66662869981b149180d3e2a31b2906aa). В Qt после обновления снимка фокус недоступного действия переходит к списку серверов или поиску. Проверьте прежний фокус, отсутствие действий на шлюзе, offscreen и X11. [ТЗ ThinkCentre `3d62a6bc`](https://github.com/1521572-lang/xgw/blob/3d62a6bc989fe0564e76dd3e31baed1de98a2442/docs/handoff/P2-GUI-SERVER-ACTION-FOCUS-THINKCENTRE-2026-12-18.md).
+Flash проверяет [`c13d02f7`](https://github.com/1521572-lang/xgw/commit/c13d02f775c74a4e870a95626b671490941b4ed3). Соберите два побайтно одинаковых архива, сверьте установленный `sidebar.py` и повторите пять проверок фокуса в offscreen и X11 из временной установки. `APPLY=SKIPPED`. [ТЗ ThinkCentre `f8b9d7c8`](https://github.com/1521572-lang/xgw/blob/f8b9d7c81524b7cf74872e34f280f717b8d81807/docs/handoff/P1-GUI-SERVER-ACTION-FOCUS-RELEASE-THINKCENTRE-2026-12-18.md).
+
+**P2 · Фокус действий в списке серверов Qt принят.** На `4638226c` по ТЗ `3d62a6bc` воспроизвели три сброса на родителе. Прошли TARGET 5/5, DASHBOARD 64/64, WINDOW 9/9, SIDEBAR 23/23 и X11 8/8. При потере действия фокус переходит к списку или поиску. Запросов на шлюз не было. `APPLY=SKIPPED`. [Отчёт ThinkCentre `c83806a5`](https://github.com/1521572-lang/xgw/blob/c83806a5b879958c5ea65b4ffa7cac3ffeb1f542/docs/reports/2026-12-18T0708Z_p2-gui-server-action-focus.md).
 
 **P1 · Возврат локальных юнитов из копии принят в VM.** На `97183339` по ТЗ `3c5b261b` прошли TARGET 10/10, SYSTEM 1/1 и PANEL_HTTP 12/12. После загрузки контейнера совпали байты, права, владельцы и группы восстановленных файлов. Стенд вернулся в `HEALTHY`, панель и LAN работали. Очистка подтверждена до выключения. Для рабочего шлюза `APPLY=SKIPPED`. [Отчёт ThinkCentre `dc9c3a70`](https://github.com/1521572-lang/xgw/blob/dc9c3a70c983b28d52bd454dc3b44ad75dd83cec/docs/reports/2026-12-18T0636Z_p1-release-device-local-unit-rollback.md).
 
