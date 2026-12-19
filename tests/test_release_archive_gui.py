@@ -172,6 +172,13 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
           ("wide", "compact", "outside")),),
         id="search-escape",
     ),
+    pytest.param(
+        "search_results_focus", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
+        release.TEST_FILE,
+        (("PACKED_SEARCH_RESULTS_FOCUS", "test_search_down_focuses_first_result",
+          ("countries", "compact", "subscriptions", "recent", "no-match", "empty")),),
+        id="search-results-focus",
+    ),
 ])
 def test_gui_rehearsals_check_installed_modules(
     monkeypatch, tmp_path, enabled, xcb_rc, expected, option, modules, input_file, groups,

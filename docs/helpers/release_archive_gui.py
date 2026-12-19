@@ -109,6 +109,7 @@ def rehearse(
     compact_server_focus: bool = False, recent_map_markers: bool = False,
     source_refresh: bool = False, country_refresh: bool = False, country_search: bool = False,
     location_scroll: bool = False, search_shortcut: bool = False, search_escape: bool = False,
+    search_results_focus: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -130,7 +131,8 @@ def rehearse(
         check_locations = country_refresh or country_search or location_scroll
         if server_action_focus or source_refresh or check_locations:
             inputs.append(SIDEBAR_TEST_FILE)
-        if server_action_focus or recent_map_markers or source_refresh or search_shortcut:
+        if (server_action_focus or recent_map_markers or source_refresh
+                or search_shortcut or search_results_focus):
             sidebar = Path("vpn_ui/xgw/sidebar.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
             expected = (source / sidebar).read_bytes()
@@ -272,6 +274,13 @@ def rehearse(
                     f"PACKED_SEARCH_ESCAPE{suffix}", platform, "test_search_escape_clears_only_focused_query",
                     ("wide", "compact", "outside"), prefix, checks, output, env,
                 ))
+        if search_results_focus:
+            for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
+                outcomes.append(check_gui(
+                    f"PACKED_SEARCH_RESULTS_FOCUS{suffix}", platform, "test_search_down_focuses_first_result",
+                    ("countries", "compact", "subscriptions", "recent", "no-match", "empty"),
+                    prefix, checks, output, env,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -301,6 +310,8 @@ def main() -> int:
                         help="Also verify replacing the current query with Ctrl+F")
     parser.add_argument("--search-escape", action="store_true",
                         help="Also verify Escape and focus in the installed Qt server search")
+    parser.add_argument("--search-results-focus", action="store_true",
+                        help="Also verify moving focus to installed Qt search results with Down Arrow")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
@@ -313,7 +324,8 @@ def main() -> int:
                           country_search=args.country_search,
                           location_scroll=args.location_scroll,
                           search_shortcut=args.search_shortcut,
-                          search_escape=args.search_escape)
+                          search_escape=args.search_escape,
+                          search_results_focus=args.search_results_focus)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1
