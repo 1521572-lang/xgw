@@ -168,6 +168,7 @@ class Sidebar(QtWidgets.QFrame):
         self.search = SearchBox(page)
         self.search.edit.setPlaceholderText("Страна или сервер")
         self.search.edit.textChanged.connect(self.render)
+        self.search.edit.installEventFilter(self)
         column.addWidget(self.search)
         self.nav = {}
         self.shortcuts = []
@@ -622,6 +623,19 @@ class Sidebar(QtWidgets.QFrame):
 
     def eventFilter(self, watched, event):
         kind = event.type()
+        if (kind == QtCore.QEvent.Type.KeyPress and watched is self.search.edit
+                and event.key() == Qt.Key.Key_Down
+                and event.modifiers() == Qt.KeyboardModifier.NoModifier
+                and self.search.edit.text().strip()):
+            tree = self.tree
+            row = tree.topLevelItem(0)
+            if row is not None:
+                if row.isExpanded() and row.childCount():
+                    row = row.child(0)
+                tree.setCurrentItem(row)
+                tree.scrollToItem(row)
+                tree.setFocus(Qt.FocusReason.ShortcutFocusReason)
+                return True
         if watched is getattr(self, "source_note", None) and self.stack.count() and kind in (
             QtCore.QEvent.Type.FontChange, QtCore.QEvent.Type.StyleChange,
         ):

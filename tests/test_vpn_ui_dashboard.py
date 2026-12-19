@@ -1126,6 +1126,51 @@ def test_search_escape_clears_only_focused_query(dashboard, qapp, scenario):
         assert pane.compact and qapp.focusWidget() is opener
 
 
+@pytest.mark.parametrize(("width", "group", "query", "server_index"), [
+    (980, "countries", "DE", 1),
+    (720, "countries", "DE", 1),
+    (980, "subscriptions", "DE", 1),
+    (980, "recent", "NL", 0),
+    (980, "countries", "no-matching-server", None),
+    (980, "countries", "", None),
+], ids=["countries", "compact", "subscriptions", "recent", "no-match", "empty"])
+def test_search_down_focuses_first_result(dashboard, qapp, width, group, query, server_index):
+    window, data = dashboard
+    pane = window.sidebar
+    search = pane.search.edit
+    window.resize(width, 650)
+    window.activateWindow()
+    pane.set_group(group)
+    qapp.processEvents()
+    assert pane.compact == (width == 720)
+
+    opener = window.widgets.settings_button
+    QTest.mouseMove(opener, opener.rect().center())
+    opener.setFocus()
+    QTest.keyClick(opener, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    qapp.processEvents()
+    assert not pane.compact and qapp.focusWidget() is search
+
+    search.setText(query)
+    tree = pane.tree
+    assert bool(tree.topLevelItemCount()) == (query != "no-matching-server")
+    previous = tree.currentItem()
+    QTest.keyClick(search, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)
+    qapp.processEvents()
+    assert qapp.focusWidget() is search and tree.currentItem() is previous
+
+    QTest.keyClick(search, Qt.Key.Key_Down)
+    qapp.processEvents()
+    assert search.text() == query
+    assert not pane.info.isVisible() and window.bridge.active_id == data["pin"]["tag"]
+    if server_index is None:
+        assert qapp.focusWidget() is search and tree.currentItem() is previous
+    else:
+        assert qapp.focusWidget() is tree
+        assert pane.current_entry().id == data["servers"][server_index]["tag"]
+        assert tree.viewport().rect().intersects(tree.visualItemRect(tree.currentItem()))
+
+
 def test_compact_navigation_and_theme_selection(dashboard):
     window, _data = dashboard
     window.resize(720, 650)
