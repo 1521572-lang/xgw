@@ -40,8 +40,34 @@ def selected_cases(baseline: dict, selector: str) -> set[str]:
     return selected
 
 
+def verify_skip_partition(previous: dict, all_groups: dict) -> dict:
+    """Require the combined acceptance groups to cover every original skip once."""
+    skipped = {case for case, row in previous.items() if row["outcome"] == "skipped"}
+    selected = set()
+    duplicates = set()
+    wrong_counts = {}
+    for selectors in all_groups.values():
+        for selector, count in selectors:
+            cases = selected_cases(previous, selector)
+            if len(cases) != count:
+                wrong_counts[selector] = {"expected": count, "found": len(cases)}
+            duplicates.update(selected & cases)
+            selected.update(cases)
+    missing = skipped - selected
+    unexpected = selected - skipped
+    return {
+        "ok": not (missing or unexpected or duplicates or wrong_counts),
+        "previously_skipped": len(skipped),
+        "selected": len(selected),
+        "missing": sorted(missing),
+        "not_previously_skipped": sorted(unexpected),
+        "duplicates": sorted(duplicates),
+        "wrong_counts": wrong_counts,
+    }
+
+
 def verify_inventory(baseline: Path, reports: Path, checkout: Path, *,
-                     expected_groups: dict = GROUPS) -> dict:
+                     expected_groups: dict = GROUPS, all_groups: dict | None = None) -> dict:
     previous = read(baseline, checkout)
     groups = {}
     seen = set()
@@ -72,12 +98,18 @@ def verify_inventory(baseline: Path, reports: Path, checkout: Path, *,
             "not_passed": sorted(not_passed),
             "duplicates": sorted(duplicates),
         }
-    return {"ok": all(row["ok"] for row in groups.values()), "groups": groups,
-            "expected": sum(row["expected"] for row in groups.values()),
-            "passed": sum(row["passed"] for row in groups.values())}
+    result = {"ok": all(row["ok"] for row in groups.values()), "groups": groups,
+              "expected": sum(row["expected"] for row in groups.values()),
+              "passed": sum(row["passed"] for row in groups.values())}
+    if all_groups is not None:
+        partition = verify_skip_partition(previous, all_groups)
+        result["partition"] = partition
+        result["ok"] = result["ok"] and partition["ok"]
+    return result
 
 
-def main(groups: dict = GROUPS, description: str = __doc__) -> int:
+def main(groups: dict = GROUPS, description: str = __doc__, *,
+         all_groups: dict | None = None) -> int:
     parser = argparse.ArgumentParser(description=description)
     commands = parser.add_subparsers(dest="action", required=True)
     selectors = commands.add_parser("selectors")
@@ -90,7 +122,8 @@ def main(groups: dict = GROUPS, description: str = __doc__) -> int:
         print(*(selector for selector, _ in groups[args.group]), sep="\n")
         return 0
     try:
-        result = verify_inventory(args.baseline, args.reports, Path.cwd(), expected_groups=groups)
+        result = verify_inventory(args.baseline, args.reports, Path.cwd(),
+                                  expected_groups=groups, all_groups=all_groups)
     except (OSError, ValueError, ET.ParseError):
         result = {"ok": False, "error": "invalid_or_incomplete_native_reports"}
     print(json.dumps(result, sort_keys=True))

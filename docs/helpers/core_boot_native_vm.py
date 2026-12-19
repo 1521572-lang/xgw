@@ -77,12 +77,14 @@ def prepare_transition_roots(root: Path, read_write: str) -> list[str]:
 
 def run_contracts(
     lab: Path, python: Path, xray: Path, secondary: Path, junit: Path, *, transition: bool,
+    boot_only: bool = False,
 ) -> int:
     source = lab / "source"
     state = lab / "state"
     state.mkdir()
     for folder in ("src", "tests"):
         shutil.copytree(ROOT / folder, source / folder, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copyfile(ROOT / "pyproject.toml", source / "pyproject.toml")
     second_name = "flat-xray" if transition else "sing-box"
     for original, filename in ((xray, "xray"), (secondary, second_name)):
         shutil.copyfile(original, lab / filename)
@@ -99,7 +101,7 @@ def run_contracts(
         tests = (TRANSITION_TEST,)
     else:
         variables = [f"--setenv=XGW_R05_SINGBOX_BIN={lab / second_name}"]
-        tests = (SANDBOX_TEST, XRAY_TEST)
+        tests = (SANDBOX_TEST,) if boot_only else (SANDBOX_TEST, XRAY_TEST)
     unit = f"{lab.name}.service"
     report = state / "cores.xml"
     try:
@@ -124,9 +126,16 @@ def run_contracts(
     return result.returncode
 
 
-def verify_junit(junit: Path, *, transition: bool) -> None:
-    expected = ({f"{TRANSITION_TEST}[{stage}]": 1 for stage in TRANSITION_STAGES}
-                if transition else {SANDBOX_TEST: 4, XRAY_TEST: 1})
+def verify_junit(junit: Path, *, transition: bool, boot_only: bool = False) -> None:
+    if transition:
+        expected = {f"{TRANSITION_TEST}[{stage}]": 1 for stage in TRANSITION_STAGES}
+        detail = "xray_transition=4"
+    else:
+        expected = {SANDBOX_TEST: 4}
+        detail = "boot_sandbox=4"
+        if not boot_only:
+            expected[XRAY_TEST] = 1
+            detail += " xray_precheck=1"
     counts = dict.fromkeys(expected, 0)
     for case in ET.parse(junit).findall(".//testcase"):
         case_name = case.get("name", "")
@@ -137,7 +146,6 @@ def verify_junit(junit: Path, *, transition: bool) -> None:
         counts[name] += 1
     if counts != expected:
         raise RuntimeError(f"Native core contract counts differ: {counts}")
-    detail = "xray_transition=4" if transition else "boot_sandbox=4 xray_precheck=1"
     print(f"CORE_NATIVE=PASS {detail}", flush=True)
 
 
@@ -148,7 +156,11 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--sing-box", type=Path)
     mode.add_argument("--xray-flat", type=Path)
+    parser.add_argument("--boot-only", action="store_true",
+                        help="run only the four boot recovery cases with --sing-box")
     args = parser.parse_args()
+    if args.boot_only and args.xray_flat is not None:
+        parser.error("--boot-only requires --sing-box")
     if os.geteuid() != 0 or subprocess.run(["systemd-detect-virt", "--vm", "--quiet"]).returncode:
         parser.error("run as root inside a dedicated disposable VM")
     if not Path("/run/systemd/system").is_dir():
@@ -166,6 +178,7 @@ def main() -> int:
             lab = Path(directory)
             status = run_contracts(
                 lab, args.python, args.xray, secondary, args.junit, transition=transition,
+                boot_only=args.boot_only,
             )
         if lab.exists():
             raise RuntimeError("The temporary VM directory still exists")
@@ -173,7 +186,7 @@ def main() -> int:
         if status:
             print(f"CORE_NATIVE=FAIL systemd_rc={status}", file=sys.stderr, flush=True)
             return status
-        verify_junit(args.junit, transition=transition)
+        verify_junit(args.junit, transition=transition, boot_only=args.boot_only)
     except (OSError, KeyError, RuntimeError, subprocess.SubprocessError, ET.ParseError) as exc:
         print(f"CORE_NATIVE=FAIL {exc}", file=sys.stderr, flush=True)
         return 2
