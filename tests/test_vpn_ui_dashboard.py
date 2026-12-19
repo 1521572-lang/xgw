@@ -1171,6 +1171,83 @@ def test_search_down_focuses_first_result(dashboard, qapp, width, group, query, 
         assert tree.viewport().rect().intersects(tree.visualItemRect(tree.currentItem()))
 
 
+@pytest.mark.parametrize(("width", "group", "collapsed"), [
+    (980, "countries", False),
+    (720, "countries", False),
+    (980, "countries", True),
+    (980, "subscriptions", False),
+    (980, "recent", False),
+], ids=["countries", "compact", "collapsed", "subscriptions", "recent"])
+def test_search_up_returns_focus_at_top_of_results(dashboard, qapp, width, group, collapsed):
+    window, data = dashboard
+    pane = window.sidebar
+    search = pane.search.edit
+    window.resize(width, 650)
+    window.activateWindow()
+    pane.set_group(group)
+    qapp.processEvents()
+
+    opener = window.widgets.settings_button
+    QTest.mouseMove(opener, opener.rect().center())
+    opener.setFocus()
+    QTest.keyClick(opener, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    qapp.processEvents()
+    assert not pane.compact and qapp.focusWidget() is search
+
+    query = "NL" if group == "recent" else "DE"
+    search.setText(query)
+    tree = pane.tree
+    first = tree.topLevelItem(0)
+    assert first is not None
+    if collapsed:
+        first.setExpanded(False)
+    QTest.keyClick(search, Qt.Key.Key_Down)
+    qapp.processEvents()
+    assert qapp.focusWidget() is tree
+
+    if group == "countries" and not collapsed:
+        assert tree.currentItem() is first.child(0)
+        QTest.keyClick(tree, Qt.Key.Key_Up)
+        assert qapp.focusWidget() is tree
+    assert tree.currentItem() is first
+    QTest.keyClick(tree, Qt.Key.Key_Up, Qt.KeyboardModifier.ControlModifier)
+    assert qapp.focusWidget() is tree
+    tree.setCurrentItem(first)
+
+    QTest.keyClick(tree, Qt.Key.Key_Up)
+    qapp.processEvents()
+    assert qapp.focusWidget() is search
+    assert search.text() == query and tree.currentItem() is first
+    assert not pane.compact and not pane.info.isVisible()
+    assert window.bridge.active_id == data["pin"]["tag"]
+    QTest.keyClick(search, Qt.Key.Key_Down)
+    qapp.processEvents()
+    assert qapp.focusWidget() is tree and not pane.info.isVisible()
+
+
+@pytest.mark.parametrize("group", ["countries", "subscriptions"])
+def test_search_up_leaves_unfiltered_tree_navigation_unchanged(dashboard, qapp, group):
+    window, _data = dashboard
+    pane = window.sidebar
+    window.resize(980, 650)
+    window.activateWindow()
+    pane.set_group(group)
+    qapp.processEvents()
+    assert pane.search.edit.text() == ""
+    QTest.mouseMove(window.widgets.settings_button, window.widgets.settings_button.rect().center())
+    tree = pane.tree
+    first = tree.topLevelItem(0)
+    assert first is not None
+    tree.setCurrentItem(first)
+    tree.setFocus()
+    qapp.processEvents()
+
+    QTest.keyClick(tree, Qt.Key.Key_Up)
+    qapp.processEvents()
+    assert qapp.focusWidget() is tree and tree.currentItem() is first
+    assert not pane.info.isVisible()
+
+
 def test_compact_navigation_and_theme_selection(dashboard):
     window, _data = dashboard
     window.resize(720, 650)

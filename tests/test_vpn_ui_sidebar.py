@@ -141,6 +141,56 @@ def test_server_action_focus_after_refresh(qapp, close_qt, scenario, expected):
         close_qt(parent, bridge)
 
 
+@pytest.mark.parametrize("group", ["subscriptions", "countries"])
+@pytest.mark.parametrize("focused", ["tree", "outside"])
+def test_empty_search_result_focus_after_refresh(qapp, close_qt, group, focused):
+    bridge = Bridge()
+    parent = QtWidgets.QWidget()
+    parent.resize(800, 640)
+    sidebar = Sidebar(bridge, parent)
+    sidebar.setGeometry(8, 8, 300, 610)
+    outside = QtWidgets.QLineEdit(parent)
+    outside.setGeometry(350, 8, 230, 34)
+    parent.show()
+    parent.activateWindow()
+    qapp.processEvents()
+    try:
+        sidebar.set_group(group)
+        search = sidebar.search.edit
+        search.setText("Имя 00")
+        tree = sidebar.tree
+        assert tree.topLevelItemCount() == 1
+        QTest.mouseMove(outside, outside.rect().center())
+        search.setFocus()
+        QTest.keyClick(search, Qt.Key.Key_Down)
+        qapp.processEvents()
+        assert qapp.focusWidget() is tree
+        if focused == "outside":
+            outside.setFocus()
+            qapp.processEvents()
+            assert qapp.focusWidget() is outside
+
+        removed = bridge.entries.pop(0)
+        bridge.gateway_changed.emit()
+        qapp.processEvents()
+        expected = search if focused == "tree" else outside
+        assert tree.topLevelItemCount() == 0 and sidebar.empty.isVisible()
+        assert qapp.focusWidget() is expected and search.text() == "Имя 00"
+        assert not sidebar.info.isVisible() and not bridge.sent
+
+        bridge.entries.insert(0, removed)
+        bridge.gateway_changed.emit()
+        qapp.processEvents()
+        assert tree.topLevelItemCount() == 1 and qapp.focusWidget() is expected
+        if focused == "tree":
+            QTest.keyClick(search, Qt.Key.Key_Down)
+            qapp.processEvents()
+            assert qapp.focusWidget() is tree and sidebar.current_entry().id == removed.id
+        assert not sidebar.info.isVisible() and not bridge.sent
+    finally:
+        close_qt(parent, bridge)
+
+
 @pytest.mark.parametrize("width", [280, 340])
 def test_header_clicks_sort_without_selecting_server(qapp, close_qt, width):
     bridge = Bridge()

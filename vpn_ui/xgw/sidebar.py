@@ -278,6 +278,7 @@ class Sidebar(QtWidgets.QFrame):
         self.servers.setAccessibleName("Серверы выбранной подписки")
         self.servers.setTextElideMode(Qt.TextElideMode.ElideRight)
         for tree in (self.servers, self.locations):
+            tree.installEventFilter(self)
             tree.itemClicked.connect(self.details)
             if tree is self.servers:
                 tree.itemActivated.connect(self.details)
@@ -512,7 +513,10 @@ class Sidebar(QtWidgets.QFrame):
         item = self.current_entry()
         self.choose.setEnabled(bool(item and item.choosable and self.bridge.can_select))
         self.auto.setEnabled(self.bridge.can_select)
-        if focused in (self.choose, self.auto) and not focused.isEnabled():
+        if (focused is self.tree and not self.tree.topLevelItemCount()
+                and self.search.edit.text().strip()):
+            self.focus_search(select_query=False)
+        elif focused in (self.choose, self.auto) and not focused.isEnabled():
             if self.tree.topLevelItemCount():
                 self.tree.setFocus(Qt.FocusReason.OtherFocusReason)
             else:
@@ -623,19 +627,24 @@ class Sidebar(QtWidgets.QFrame):
 
     def eventFilter(self, watched, event):
         kind = event.type()
-        if (kind == QtCore.QEvent.Type.KeyPress and watched is self.search.edit
-                and event.key() == Qt.Key.Key_Down
+        if (kind == QtCore.QEvent.Type.KeyPress
                 and event.modifiers() == Qt.KeyboardModifier.NoModifier
                 and self.search.edit.text().strip()):
             tree = self.tree
-            row = tree.topLevelItem(0)
-            if row is not None:
-                if row.isExpanded() and row.childCount():
-                    row = row.child(0)
-                tree.setCurrentItem(row)
-                tree.scrollToItem(row)
-                tree.setFocus(Qt.FocusReason.ShortcutFocusReason)
-                return True
+            if watched is self.search.edit and event.key() == Qt.Key.Key_Down:
+                row = tree.topLevelItem(0)
+                if row is not None:
+                    if row.isExpanded() and row.childCount():
+                        row = row.child(0)
+                    tree.setCurrentItem(row)
+                    tree.scrollToItem(row)
+                    tree.setFocus(Qt.FocusReason.ShortcutFocusReason)
+                    return True
+            elif watched is tree and event.key() == Qt.Key.Key_Up:
+                row = tree.currentItem()
+                if row is not None and tree.itemAbove(row) is None:
+                    self.focus_search(select_query=False)
+                    return True
         if watched is getattr(self, "source_note", None) and self.stack.count() and kind in (
             QtCore.QEvent.Type.FontChange, QtCore.QEvent.Type.StyleChange,
         ):
