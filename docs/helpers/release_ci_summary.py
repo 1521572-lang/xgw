@@ -84,6 +84,9 @@ def release_summary(reports: Path, checkout: Path, baseline: Path | None = None)
             key: delta[key]
             for key in ("baseline_cases", "missing_tests", "added_tests", "new_skips")
         }
+        # A growing suite may add cases. Previously accepted cases must still
+        # be present and must not become newly skipped.
+        result["ok"] = result["ok"] and not (delta["missing_tests"] or delta["new_skips"])
     return result
 
 
