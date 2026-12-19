@@ -192,6 +192,39 @@ def _entrypoint_bytes(path: Path) -> tuple[str, bytes]:
     return "READ", body
 
 
+def _desktop_file_status(status: str, contents: bytes, command: str) -> tuple[str, str | None]:
+    if status != "READ":
+        return status, None
+    parser = ConfigParser(interpolation=None)
+    parser.optionxform = str
+    try:
+        parser.read_string(contents.decode("utf-8"))
+        entry = parser["Desktop Entry"]
+        commands = (entry["Exec"], parser["Desktop Action browser"]["Exec"],
+                    parser["Desktop Action login"]["Exec"])
+        if parser.defaults() or any("\n" in command for command in commands):
+            raise ValueError("invalid desktop entry")
+        window, browser, login = map(shlex.split, commands)
+        url = (re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})/", window[3])
+               if len(window) == 4 else None)
+        matches = (
+            entry.get("Type") == "Application"
+            and {"browser", "login"} <= set(entry.get("Actions", "").split(";"))
+            and not entry.getboolean("Hidden", fallback=False)
+            and not entry.getboolean("NoDisplay", fallback=False)
+            and not entry.getboolean("DBusActivatable", fallback=False)
+            and entry.get("TryExec", command) == command
+            and len(window) == len(browser) == 4
+            and window[:3] == [command, "tray", "--window"]
+            and browser[:3] == [command, "tray", "--open"]
+            and url is not None and 0 < int(url[1]) <= 65_535 and window[3] == browser[3]
+            and login == [command, "panel", "--login"]
+        )
+    except (ConfigError, KeyError, ValueError):
+        return "UNCONFIRMED", None
+    return ("MATCH", window[3]) if matches else ("DIFFERENT", None)
+
+
 def desktop_entrypoints(root: Path) -> dict[str, str]:
     paths = Paths(root.resolve())
     launcher, contents = _entrypoint_bytes(paths.launcher)
@@ -201,45 +234,50 @@ def desktop_entrypoints(root: Path) -> dict[str, str]:
             launcher = "DIFFERENT"
         else:
             launcher = "MATCH" if os.access(paths.launcher, os.X_OK) else "NOT_EXECUTABLE"
-
     shortcut, contents = _entrypoint_bytes(paths.desktop_file)
-    if shortcut == "READ":
-        parser = ConfigParser(interpolation=None)
-        parser.optionxform = str
-        try:
-            parser.read_string(contents.decode("utf-8"))
-            entry = parser["Desktop Entry"]
-            commands = (entry["Exec"], parser["Desktop Action browser"]["Exec"],
-                        parser["Desktop Action login"]["Exec"])
-            if parser.defaults() or any("\n" in command for command in commands):
-                raise ValueError("invalid desktop entry")
-            window, browser, login = map(shlex.split, commands)
-            command = paths.launcher.as_posix()
-            url = (re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})/", window[3])
-                   if len(window) == 4 else None)
-            matches = (
-                entry.get("Type") == "Application"
-                and {"browser", "login"} <= set(entry.get("Actions", "").split(";"))
-                and not entry.getboolean("Hidden", fallback=False)
-                and not entry.getboolean("NoDisplay", fallback=False)
-                and not entry.getboolean("DBusActivatable", fallback=False)
-                and entry.get("TryExec", command) == command
-                and len(window) == len(browser) == 4
-                and window[:3] == [command, "tray", "--window"]
-                and browser[:3] == [command, "tray", "--open"]
-                and url is not None and 0 < int(url[1]) <= 65_535 and window[3] == browser[3]
-                and login == [command, "panel", "--login"]
-            )
-        except (ConfigError, KeyError, ValueError):
-            shortcut = "UNCONFIRMED"
-        else:
-            shortcut = "MATCH" if matches else "DIFFERENT"
+    shortcut, _ = _desktop_file_status(shortcut, contents, paths.launcher.as_posix())
     return {"launcher": launcher, "desktop_file": shortcut}
+
+
+def session_data_dirs() -> tuple[Path, ...]:
+    home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    if not home.is_absolute():
+        home = Path.home() / ".local/share"
+    dirs = (Path(value) for value in
+            (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"))
+    return tuple(path for path in (home, *dirs) if path.is_absolute())
+
+
+def session_desktop_entrypoint(root: Path, data_dirs: tuple[Path, ...]) -> dict[str, str]:
+    """Resolve the XGW desktop ID in session precedence order without launching it."""
+    paths = Paths(root.resolve())
+    command = paths.launcher.as_posix()
+    system_status, contents = _entrypoint_bytes(paths.desktop_file)
+    _, system_url = _desktop_file_status(system_status, contents, command)
+    for directory in data_dirs:
+        applications = paths.root / directory.relative_to("/") / "applications"
+        # Both names have the desktop file ID xgw-panel.desktop.
+        found = []
+        for path in (applications / "xgw-panel.desktop", applications / "xgw/panel.desktop"):
+            status, contents = _entrypoint_bytes(path)
+            if status != "MISSING":
+                found.append((path, status, contents))
+        if not found:
+            continue
+        if len(found) != 1:
+            return {"state": "AMBIGUOUS", "source": "unresolved"}
+        path, status, contents = found[0]
+        state, url = _desktop_file_status(status, contents, command)
+        if state == "MATCH" and (system_url is None or url != system_url):
+            state = "DIFFERENT"
+        return {"state": state, "source": "system" if path == paths.desktop_file else "override"}
+    return {"state": "MISSING", "source": "unresolved"}
 
 
 def assess(
     baseline: Path, source: Path, root: Path, *, inspect_systemd: bool = False,
     inspect_unit_directives: bool = False, inspect_desktop_entrypoints: bool = False,
+    desktop_data_dirs: tuple[Path, ...] | None = None,
 ) -> dict:
     installed = files.readiness(baseline, source, root)
     units = files.registered_units(source, root, list(UNIT_FILES), baseline=baseline)
@@ -280,6 +318,11 @@ def assess(
         result["desktop_entrypoints"] = entrypoints
         reasons.extend(ENTRYPOINT_BLOCKERS[key] for key, state in entrypoints.items()
                        if state != "MATCH")
+    if desktop_data_dirs is not None:
+        effective = session_desktop_entrypoint(root, desktop_data_dirs)
+        result["session_desktop_entrypoint"] = effective
+        if effective["state"] != "MATCH":
+            reasons.append("XGW_SESSION_DESKTOP_ENTRY_NOT_CONFIRMED")
     if inspect_systemd:
         result["systemd"] = registration
         reasons.extend(reason for key, reason in SYSTEMD_BLOCKERS.items() if registration[key])
@@ -311,6 +354,8 @@ def main() -> int:
                         help="Summarize textual assignment differences without showing values")
     parser.add_argument("--desktop-entrypoints", action="store_true",
                         help="Read the installed command and system desktop entry")
+    parser.add_argument("--session-desktop-entrypoint", action="store_true",
+                        help="Resolve the effective XGW desktop entry using session XDG data directories")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for this read-only check")
@@ -318,6 +363,8 @@ def main() -> int:
         parser.error("Use the full SHA-256 from the accepted report")
     if args.systemd and args.root.resolve() != Path("/"):
         parser.error("--systemd requires the current system root")
+    if args.session_desktop_entrypoint and args.root.resolve() != Path("/"):
+        parser.error("--session-desktop-entrypoint requires the current system root")
     try:
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
             dest = Path(work)
@@ -325,7 +372,8 @@ def main() -> int:
                 prepare_archive(args.archive, args.sha256, dest)
             result = assess(args.baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
                             inspect_unit_directives=args.unit_directives,
-                            inspect_desktop_entrypoints=args.desktop_entrypoints)
+                            inspect_desktop_entrypoints=args.desktop_entrypoints,
+                            desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None)
     except (OSError, ValueError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2

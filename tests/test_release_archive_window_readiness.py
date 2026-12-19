@@ -156,6 +156,95 @@ def test_desktop_entrypoints_check_system_files_without_using_them(
             for path in tmp_path.rglob("*") if path.is_file()} == before
 
 
+@pytest.mark.parametrize(("problem", "state", "source"), [
+    ("system", "MATCH", "system"),
+    ("identical-override", "MATCH", "override"),
+    ("hidden", "DIFFERENT", "override"),
+    ("different-url", "DIFFERENT", "override"),
+    ("different-command", "DIFFERENT", "override"),
+    ("malformed", "UNCONFIRMED", "override"),
+    ("symlink", "UNCONFIRMED", "override"),
+    ("nested", "MATCH", "override"),
+    ("ambiguous", "AMBIGUOUS", "unresolved"),
+    ("system-first", "MATCH", "system"),
+    ("missing", "MISSING", "unresolved"),
+])
+def test_session_desktop_entrypoint_resolves_id_in_precedence_order(
+    tmp_path, monkeypatch, problem, state, source,
+):
+    root = tmp_path / "root"
+    paths = Paths(root)
+    paths.launcher.parent.mkdir(parents=True)
+    paths.launcher.write_text(LAUNCHER.format(lib=paths.lib_dir.as_posix()), encoding="utf-8")
+    paths.launcher.chmod(0o755)
+    entry = DESKTOP_ENTRY.format(launcher=paths.launcher.as_posix(), icon="xgw",
+                                 url="http://127.0.0.1:48921/")
+    paths.desktop_file.parent.mkdir(parents=True)
+    paths.desktop_file.write_text(entry, encoding="utf-8")
+    user_dir = Path("/home/private-user/.local/share")
+    system_dir = Path("/usr/local/share")
+    user_file = root / user_dir.relative_to("/") / "applications/xgw-panel.desktop"
+    nested = user_file.parent / "xgw/panel.desktop"
+    dirs = (user_dir, system_dir)
+    if problem not in ("system", "missing"):
+        user_file.parent.mkdir(parents=True)
+        alterations = {
+            "hidden": ("Type=Application", "Type=Application\nHidden=true"),
+            "different-url": (":48921/", ":48922/"),
+            "different-command": (" tray --window", " tray --open"),
+            "malformed": ("[Desktop Entry]", "[Desktop Entry"),
+            "system-first": ("Type=Application", "Type=Application\nHidden=true"),
+        }
+        content = entry.replace(*alterations[problem]) if problem in alterations else entry
+        if problem == "symlink":
+            user_file.symlink_to(paths.desktop_file)
+        else:
+            user_file.write_text(content, encoding="utf-8")
+        if problem in ("nested", "ambiguous"):
+            nested.parent.mkdir()
+            nested.write_text(entry, encoding="utf-8")
+            if problem == "nested":
+                user_file.unlink()
+    if problem == "system-first":
+        dirs = (system_dir, user_dir)
+    elif problem == "missing":
+        dirs = (user_dir, Path("/usr/share"))
+    assert check.desktop_entrypoints(root) == {"launcher": "MATCH", "desktop_file": "MATCH"}
+    before = {path: (path.lstat().st_mode, path.read_bytes())
+              for path in root.rglob("*") if path.is_file()}
+
+    monkeypatch.setattr(files, "readiness", lambda *_args: {"state": "BASELINE"})
+    monkeypatch.setattr(files, "registered_units", lambda *_args, **_kwargs: {
+        "modified": [], "missing": [], "differences": {"installed_unreadable": []},
+    })
+    monkeypatch.setattr(files, "release_bundle_status", lambda *_args: {
+        "source": "VALID", "target": "ABSENT",
+    })
+    monkeypatch.setattr(check.runtime, "read_snapshot", lambda _root: {})
+    monkeypatch.setattr(check.runtime, "snapshot_summary", lambda *_args, **_kwargs: {"reasons": []})
+    observation = check.assess(tmp_path, tmp_path, root, inspect_desktop_entrypoints=True,
+                               desktop_data_dirs=dirs)
+    assert observation["session_desktop_entrypoint"] == {"state": state, "source": source}
+    expected = [] if state == "MATCH" else ["XGW_SESSION_DESKTOP_ENTRY_NOT_CONFIRMED"]
+    assert observation["blocked_by"] == expected
+    assert "private-user" not in json.dumps(observation) and "48921" not in json.dumps(observation)
+    assert {path: (path.lstat().st_mode, path.read_bytes())
+            for path in root.rglob("*") if path.is_file()} == before
+
+
+@pytest.mark.parametrize(("data_home", "data_dirs", "expected"), [
+    ("", "", ("/home/test/.local/share", "/usr/local/share", "/usr/share")),
+    ("/custom/user", "/custom/first:/custom/second", ("/custom/user", "/custom/first", "/custom/second")),
+    ("relative", "relative:/usr/share::/usr/local/share",
+     ("/home/test/.local/share", "/usr/share", "/usr/local/share")),
+])
+def test_session_data_dirs_uses_xdg_precedence(monkeypatch, data_home, data_dirs, expected):
+    monkeypatch.setenv("HOME", "/home/test")
+    monkeypatch.setenv("XDG_DATA_HOME", data_home)
+    monkeypatch.setenv("XDG_DATA_DIRS", data_dirs)
+    assert check.session_data_dirs() == tuple(map(Path, expected))
+
+
 @pytest.mark.parametrize("drift", (False, True))
 def test_systemd_registration_checks_fragments_and_effective_overrides(monkeypatch, drift):
     seen = []
