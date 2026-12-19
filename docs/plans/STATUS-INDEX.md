@@ -1,6 +1,6 @@
 # Реестр критериев и результатов XGW
 
-## Состояние на 18 декабря 2026 года
+## Состояние на 19 декабря 2026 года
 
 **P2 · Tailscale SSH.** На `12e05819` по ТЗ `80f56668` принята диагностика Tailscale SSH. На родителе воспроизведены шесть отказов подмены CLI. Прошли TARGET 13/13, REGRESSION 155/155 и CONSUMERS 277 проверок с одним штатным пропуском. Лимит CONSUMERS увеличен с 12 до 45 минут, полный прогон занял 15:32. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт повторного прогона](https://github.com/1521572-lang/xgw/blob/b81d3778c1968195f6f5ec5baa61459111e0c757/docs/reports/2026-12-16T1620Z_p2-tailscale-ssh-advisory-r2.md).
 
@@ -12,7 +12,9 @@
 
 **P1 · Совместимость конфигураций при смене Xray.** На `17636650` по ТЗ `8de1480c` принята предварительная проверка перехода и возврата Xray. Прошли TARGET 6/6, REGRESSION 274 проверки с шестью штатными пропусками и NATIVE 2/2. Оба ядра приняли общую форму трёх конфигов в обоих направлениях. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/66c3f5daac3b0c582a7666fa1f9d7d1245758901/docs/reports/2026-12-16T1835Z_p1-xray-transition-preflight.md).
 
-Flash проверяет [`a8046707`](https://github.com/1521572-lang/xgw/commit/a8046707e2c342f6b88f372a8ddee0c4e2516e44). В Noble VM проверьте установку, обновление и откат принятого архива. Сверьте байты и штатный путь `sidebar.py`, HTTP, остальные Qt-файлы, новый отпечаток запуска и возврат локальных юнитов после перезагрузки. Используйте принятый системный тест `28afcdc3` и бандл из `c71b13a4`. `APPLY=SKIPPED`. [ТЗ ThinkCentre `1dc0fd3e`](https://github.com/1521572-lang/xgw/blob/1dc0fd3ee190d35dc6edf393b5d5a4fdf6e9a038/docs/handoff/P1-GUI-SEARCH-RESULTS-FOCUS-SYSTEM-THINKCENTRE-2026-12-19.md).
+Flash проверяет [`b3f7f908`](https://github.com/1521572-lang/xgw/commit/b3f7f908a9753828bc440336496f5bba5505994b). Проверьте в Noble VM разрешение desktop ID `xgw-panel.desktop` в порядке каталогов XDG и регрессии сверки выпуска. Выполните актуальные чтения готовности ThinkCentre для принятого архива `a8046707` в графическом сеансе. Сверьте системный и выбранный по ID ярлыки, дерево, юниты и свежий снимок. `APPLY=SKIPPED`. [ТЗ ThinkCentre `2df6a5b3`](https://github.com/1521572-lang/xgw/blob/2df6a5b338e5cb340109fefb37aaaba298ae232f/docs/handoff/P1-GUI-SESSION-DESKTOP-READINESS-THINKCENTRE-2026-12-19.md).
+
+**P1 · Установка и откат архива с переходом из поиска Qt к результатам приняты в VM.** На `a8046707` по ТЗ `1dc0fd3e` прошли TARGET 10/10, SYSTEM 1/1, HTTP 20/20, Qt-файлы 60/60 и отпечаток запуска 10/10. Установка и обновление дали отпечаток `94228b7dc7f33b31`. Отклонены пять неполных архивов. Подтверждены пути импорта, файловый откат, восстановление локальных юнитов после перезагрузки и очистка стенда. `APPLY=SKIPPED`. [Отчёт ThinkCentre `70a94b6a`](https://github.com/1521572-lang/xgw/blob/70a94b6a1de3d9c8e8bd5a66788cc27e55c6b5dd/docs/reports/2026-12-19T1201Z_p1-gui-search-results-focus-system.md).
 
 **P1 · Linux-архив с переходом из поиска Qt к результатам принят.** На `a8046707` по ТЗ `c71b13a4` две независимые сборки дали один архив размером 2 210 722 байта с SHA-256 `c85d1aa91cf8ba1a8a70ed0bb6972e4ebd368caa293a3bf49a8a8f8e0e6b93f3`. В поставке изменился только `vpn_ui/xgw/sidebar.py`. Прошли TARGET 53/53, REGRESSION 16/16, BUILD_CONTRACT 33/33 и 103 проверки Qt из временной установки. Все шесть сценариев перехода к результатам поиска прошли в offscreen и X11 без запросов на изменение шлюза. `APPLY=SKIPPED`. [Отчёт ThinkCentre `c0b1ad61`](https://github.com/1521572-lang/xgw/blob/c0b1ad61df43f6b340f8689e5b8c54bb18812911/docs/reports/2026-12-19T0243Z_p1-gui-search-results-focus-release.md).
 
