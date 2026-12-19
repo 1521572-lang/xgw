@@ -165,6 +165,13 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
           ("wide-shortcut", "compact-shortcut", "compact-button")),),
         id="search-shortcut",
     ),
+    pytest.param(
+        "search_escape", (("vpn_ui/xgw/window.py", r"installed vpn_ui/xgw/window\.py differs"),),
+        release.TEST_FILE,
+        (("PACKED_SEARCH_ESCAPE", "test_search_escape_clears_only_focused_query",
+          ("wide", "compact", "outside")),),
+        id="search-escape",
+    ),
 ])
 def test_gui_rehearsals_check_installed_modules(
     monkeypatch, tmp_path, enabled, xcb_rc, expected, option, modules, input_file, groups,
