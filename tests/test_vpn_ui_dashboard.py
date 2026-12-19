@@ -1081,6 +1081,51 @@ def test_search_shortcut_reselects_current_query(dashboard, qapp, entry_point):
     assert set(pane.locations.groups) == {"NL"}
 
 
+@pytest.mark.parametrize("scenario", ["wide", "compact", "outside"])
+def test_search_escape_clears_only_focused_query(dashboard, qapp, scenario):
+    window, _data = dashboard
+    pane = window.sidebar
+    search = pane.search.edit
+    compact = scenario != "wide"
+    window.resize(720 if compact else 980, 650)
+    window.activateWindow()
+    qapp.processEvents()
+    assert pane.compact == compact
+
+    opener = window.widgets.settings_button
+    QTest.mouseMove(opener, opener.rect().center())
+    opener.setFocus()
+    QTest.keyClick(opener, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    qapp.processEvents()
+    assert not pane.compact and qapp.focusWidget() is search
+
+    unfiltered = set(pane.locations.groups)
+    assert {"DE", "NL"} <= unfiltered
+    QTest.keyClicks(search, "DE")
+    assert search.text() == "DE"
+    assert set(pane.locations.groups) == {"DE"}
+
+    if scenario == "outside":
+        opener.setFocus()
+        assert qapp.focusWidget() is opener
+        QTest.keyClick(opener, Qt.Key.Key_Escape)
+        qapp.processEvents()
+        assert pane.compact and qapp.focusWidget() is opener
+        assert search.text() == "DE"
+        return
+
+    QTest.keyClick(search, Qt.Key.Key_Escape)
+    qapp.processEvents()
+    assert search.text() == ""
+    assert not pane.compact and qapp.focusWidget() is search
+    assert set(pane.locations.groups) == unfiltered
+
+    if compact:
+        QTest.keyClick(search, Qt.Key.Key_Escape)
+        qapp.processEvents()
+        assert pane.compact and qapp.focusWidget() is opener
+
+
 def test_compact_navigation_and_theme_selection(dashboard):
     window, _data = dashboard
     window.resize(720, 650)

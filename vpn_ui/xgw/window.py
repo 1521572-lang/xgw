@@ -168,7 +168,11 @@ class XgwWindow(MainWindow):
         elif hasattr(self, "tools") and self.tools.isVisible():
             self._close_tools()
         else:
-            super()._escape()
+            search = self.sidebar.search.edit
+            if self.focusWidget() is search and search.text():
+                search.clear()
+            else:
+                super()._escape()
 
     @staticmethod
     def _system_theme():
