@@ -109,7 +109,7 @@ def rehearse(
     compact_server_focus: bool = False, recent_map_markers: bool = False,
     source_refresh: bool = False, country_refresh: bool = False, country_search: bool = False,
     location_scroll: bool = False, search_shortcut: bool = False, search_escape: bool = False,
-    search_results_focus: bool = False,
+    search_results_focus: bool = False, search_return_focus: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -129,10 +129,10 @@ def rehearse(
         print("PREFIX=PASS", flush=True)
         inputs = list(INPUT_FILES)
         check_locations = country_refresh or country_search or location_scroll
-        if server_action_focus or source_refresh or check_locations:
+        if server_action_focus or source_refresh or check_locations or search_return_focus:
             inputs.append(SIDEBAR_TEST_FILE)
         if (server_action_focus or recent_map_markers or source_refresh
-                or search_shortcut or search_results_focus):
+                or search_shortcut or search_results_focus or search_return_focus):
             sidebar = Path("vpn_ui/xgw/sidebar.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
             expected = (source / sidebar).read_bytes()
@@ -281,6 +281,26 @@ def rehearse(
                     ("countries", "compact", "subscriptions", "recent", "no-match", "empty"),
                     prefix, checks, output, env,
                 ))
+        if search_return_focus:
+            for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
+                outcomes.append(check_gui(
+                    f"PACKED_SEARCH_RETURN_FOCUS{suffix}", platform,
+                    "test_search_up_returns_focus_at_top_of_results",
+                    ("countries", "compact", "collapsed", "subscriptions", "recent"),
+                    prefix, checks, output, env,
+                ))
+                outcomes.append(check_gui(
+                    f"PACKED_SEARCH_UNFILTERED{suffix}", platform,
+                    "test_search_up_leaves_unfiltered_tree_navigation_unchanged",
+                    ("countries", "subscriptions"), prefix, checks, output, env,
+                ))
+                outcomes.append(check_gui(
+                    f"PACKED_SEARCH_EMPTY_REFRESH{suffix}", platform,
+                    "test_empty_search_result_focus_after_refresh",
+                    ("tree-subscriptions", "tree-countries", "outside-subscriptions",
+                     "outside-countries"), prefix, checks, output, env,
+                    test_file=SIDEBAR_TEST_FILE,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -312,6 +332,8 @@ def main() -> int:
                         help="Also verify Escape and focus in the installed Qt server search")
     parser.add_argument("--search-results-focus", action="store_true",
                         help="Also verify moving focus to installed Qt search results with Down Arrow")
+    parser.add_argument("--search-return-focus", action="store_true",
+                        help="Also verify returning focus to search and empty-result refresh")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
@@ -325,7 +347,8 @@ def main() -> int:
                           location_scroll=args.location_scroll,
                           search_shortcut=args.search_shortcut,
                           search_escape=args.search_escape,
-                          search_results_focus=args.search_results_focus)
+                          search_results_focus=args.search_results_focus,
+                          search_return_focus=args.search_return_focus)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1

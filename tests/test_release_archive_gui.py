@@ -97,61 +97,57 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
 @pytest.mark.parametrize(("enabled", "xcb_rc", "expected"), [
     (False, 0, 0), (True, 0, 0), (True, 77, 77), (True, 1, 1), (True, 0, None),
 ])
-@pytest.mark.parametrize(("option", "modules", "input_file", "groups"), [
+@pytest.mark.parametrize(("option", "modules", "groups"), [
     pytest.param(
         "compact_server_focus", (("vpn_ui/xgw/window.py", r"installed vpn_ui/xgw/window\.py differs"),),
-        release.TEST_FILE,
         (("PACKED_COMPACT_FOCUS", "test_compact_server_pane_restores_focus",
-          ("expand", "search", "countries", "shortcut", "disabled-opener", "outside")),),
+          ("expand", "search", "countries", "shortcut", "disabled-opener", "outside"),
+          release.TEST_FILE),),
         id="compact",
     ),
     pytest.param(
-        "recent_map_markers", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),), release.TEST_FILE,
+        "recent_map_markers", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
         (("PACKED_RECENT_MAP", "test_map_markers_follow_visible_recent_servers",
-          ("history", "search", "source", "new-session")),),
+          ("history", "search", "source", "new-session"), release.TEST_FILE),),
         id="recent",
     ),
     pytest.param(
         "source_refresh", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
-        release.SIDEBAR_TEST_FILE,
         (
             ("PACKED_SOURCE_REFRESH", "test_source_metadata_refresh_keeps_rows_and_pending_source",
-             ("subscriptions", "countries")),
+             ("subscriptions", "countries"), release.SIDEBAR_TEST_FILE),
             ("PACKED_SOURCE_STRUCTURE", "test_source_list_handles_structural_refresh",
-             ("reorder", "remove")),
+             ("reorder", "remove"), release.SIDEBAR_TEST_FILE),
         ),
         id="source-refresh",
     ),
     pytest.param(
         "country_refresh", (("vpn_ui/xgw/locations.py", "installed locations module differs"),),
-        release.SIDEBAR_TEST_FILE,
         (
             ("PACKED_COUNTRY_HEADING", "test_country_refresh_preserves_selected_heading",
-             ("country", "unknown")),
+             ("country", "unknown"), release.SIDEBAR_TEST_FILE),
             ("PACKED_COUNTRY_EXPANSION", "test_country_refresh_respects_expansion",
-             ("same-active", "new-active")),
+             ("same-active", "new-active"), release.SIDEBAR_TEST_FILE),
         ),
         id="country-refresh",
     ),
     pytest.param(
         "country_search", (("vpn_ui/xgw/locations.py", "installed locations module differs"),),
-        release.SIDEBAR_TEST_FILE,
         (
             ("PACKED_COUNTRY_SEARCH", "test_country_search_restores_expansion",
-             ("same-active", "new-active")),
+             ("same-active", "new-active"), release.SIDEBAR_TEST_FILE),
             ("PACKED_COUNTRY_SEARCH_DEFAULTS", "test_country_search_starts_with_default_expansion",
-             ("initial", "other-source")),
+             ("initial", "other-source"), release.SIDEBAR_TEST_FILE),
         ),
         id="country-search",
     ),
     pytest.param(
         "location_scroll", (("vpn_ui/xgw/locations.py", "installed locations module differs"),),
-        release.SIDEBAR_TEST_FILE,
         (
             ("PACKED_LOCATION_SCROLL", "test_location_refresh_retains_first_visible_row",
-             ("country-server", "country-heading", "recent-server")),
+             ("country-server", "country-heading", "recent-server"), release.SIDEBAR_TEST_FILE),
             ("PACKED_LOCATION_SCROLL_FALLBACK", "test_recent_refresh_keeps_newest_visible_or_falls_back",
-             ("top", "removed")),
+             ("top", "removed"), release.SIDEBAR_TEST_FILE),
         ),
         id="location-scroll",
     ),
@@ -160,28 +156,39 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
             ("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),
             ("vpn_ui/xgw/window.py", r"installed vpn_ui/xgw/window\.py differs"),
         ),
-        release.TEST_FILE,
         (("PACKED_SEARCH_SHORTCUT", "test_search_shortcut_reselects_current_query",
-          ("wide-shortcut", "compact-shortcut", "compact-button")),),
+          ("wide-shortcut", "compact-shortcut", "compact-button"), release.TEST_FILE),),
         id="search-shortcut",
     ),
     pytest.param(
         "search_escape", (("vpn_ui/xgw/window.py", r"installed vpn_ui/xgw/window\.py differs"),),
-        release.TEST_FILE,
         (("PACKED_SEARCH_ESCAPE", "test_search_escape_clears_only_focused_query",
-          ("wide", "compact", "outside")),),
+          ("wide", "compact", "outside"), release.TEST_FILE),),
         id="search-escape",
     ),
     pytest.param(
         "search_results_focus", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
-        release.TEST_FILE,
         (("PACKED_SEARCH_RESULTS_FOCUS", "test_search_down_focuses_first_result",
-          ("countries", "compact", "subscriptions", "recent", "no-match", "empty")),),
+          ("countries", "compact", "subscriptions", "recent", "no-match", "empty"),
+          release.TEST_FILE),),
         id="search-results-focus",
+    ),
+    pytest.param(
+        "search_return_focus", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
+        (
+            ("PACKED_SEARCH_RETURN_FOCUS", "test_search_up_returns_focus_at_top_of_results",
+             ("countries", "compact", "collapsed", "subscriptions", "recent"), release.TEST_FILE),
+            ("PACKED_SEARCH_UNFILTERED", "test_search_up_leaves_unfiltered_tree_navigation_unchanged",
+             ("countries", "subscriptions"), release.TEST_FILE),
+            ("PACKED_SEARCH_EMPTY_REFRESH", "test_empty_search_result_focus_after_refresh",
+             ("tree-subscriptions", "tree-countries", "outside-subscriptions", "outside-countries"),
+             release.SIDEBAR_TEST_FILE),
+        ),
+        id="search-return-focus",
     ),
 ])
 def test_gui_rehearsals_check_installed_modules(
-    monkeypatch, tmp_path, enabled, xcb_rc, expected, option, modules, input_file, groups,
+    monkeypatch, tmp_path, enabled, xcb_rc, expected, option, modules, groups,
 ):
     body = b"# exact release module\n"
     phases = []
@@ -204,17 +211,17 @@ def test_gui_rehearsals_check_installed_modules(
         phases.append((phase, platform))
         assert (checks / test_file).is_file()
         assert (checks / release.SIDEBAR_TEST_FILE).is_file() == (
-            enabled and input_file == release.SIDEBAR_TEST_FILE
+            enabled and any(path == release.SIDEBAR_TEST_FILE for _, _, _, path in groups)
         )
         if phase in ("PACKED_DEGRADED", "PACKED_MOUSE_HANDOFF"):
             assert test_file == release.TEST_FILE
             return 0
-        assert test_file == input_file
         for module, _ in modules:
             assert (prefix / "opt/xgw/lib/xgw/_desktop" / module).read_bytes() == body
         stem = phase.removesuffix("_X11")
-        expected_cases = {phase_stem: (node, cases) for phase_stem, node, cases in groups}
-        assert (test, selected) == expected_cases[stem]
+        expected_cases = {phase_stem: (node, cases, path)
+                          for phase_stem, node, cases, path in groups}
+        assert (test, selected, test_file) == expected_cases[stem]
         return xcb_rc if platform == "xcb" else 0
 
     monkeypatch.setattr(release, "prepare_archive", prepare)
@@ -232,5 +239,5 @@ def test_gui_rehearsals_check_installed_modules(
     expected_phases = [("PACKED_DEGRADED", "offscreen"), ("PACKED_MOUSE_HANDOFF", "xcb")]
     if enabled:
         for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
-            expected_phases.extend((f"{phase}{suffix}", platform) for phase, _, _ in groups)
+            expected_phases.extend((f"{phase}{suffix}", platform) for phase, _, _, _ in groups)
     assert phases == expected_phases
