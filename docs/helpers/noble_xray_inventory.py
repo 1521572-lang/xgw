@@ -40,11 +40,12 @@ def selected_cases(baseline: dict, selector: str) -> set[str]:
     return selected
 
 
-def verify_inventory(baseline: Path, reports: Path, checkout: Path) -> dict:
+def verify_inventory(baseline: Path, reports: Path, checkout: Path, *,
+                     expected_groups: dict = GROUPS) -> dict:
     previous = read(baseline, checkout)
     groups = {}
     seen = set()
-    for group, selectors in GROUPS.items():
+    for group, selectors in expected_groups.items():
         expected = set()
         selection_counts_match = True
         for selector, count in selectors:
@@ -76,20 +77,20 @@ def verify_inventory(baseline: Path, reports: Path, checkout: Path) -> dict:
             "passed": sum(row["passed"] for row in groups.values())}
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(groups: dict = GROUPS, description: str = __doc__) -> int:
+    parser = argparse.ArgumentParser(description=description)
     commands = parser.add_subparsers(dest="action", required=True)
     selectors = commands.add_parser("selectors")
-    selectors.add_argument("group", choices=GROUPS)
+    selectors.add_argument("group", choices=groups)
     verify = commands.add_parser("verify")
     verify.add_argument("--baseline", type=Path, required=True)
     verify.add_argument("--reports", type=Path, required=True)
     args = parser.parse_args()
     if args.action == "selectors":
-        print(*(selector for selector, _ in GROUPS[args.group]), sep="\n")
+        print(*(selector for selector, _ in groups[args.group]), sep="\n")
         return 0
     try:
-        result = verify_inventory(args.baseline, args.reports, Path.cwd())
+        result = verify_inventory(args.baseline, args.reports, Path.cwd(), expected_groups=groups)
     except (OSError, ValueError, ET.ParseError):
         result = {"ok": False, "error": "invalid_or_incomplete_native_reports"}
     print(json.dumps(result, sort_keys=True))

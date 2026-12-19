@@ -4,11 +4,12 @@ from pathlib import Path
 import pytest
 
 from docs.helpers import noble_xray_inventory as inventory
+from docs.helpers.noble_platform_inventory import GROUPS as PLATFORM_GROUPS
 
 
-def _cases():
+def _cases(selectors_by_group):
     groups = {}
-    for group, selectors in inventory.GROUPS.items():
+    for group, selectors in selectors_by_group.items():
         cases = []
         for selector, count in selectors:
             path, _, name = selector.partition("::")
@@ -38,10 +39,19 @@ def _junit(path, cases):
     "none", "baseline-missing", "baseline-passed", "current-missing",
     "current-skipped", "current-failed", "unexpected",
 ))
-def test_native_inventory_requires_each_previous_skip_to_pass(tmp_path, problem):
-    groups = _cases()
+@pytest.mark.parametrize(("selectors_by_group", "expected_count", "first_group"), (
+    (inventory.GROUPS, 43, "API"),
+    (PLATFORM_GROUPS, 24, "NFT_WORKER"),
+), ids=("xray", "platform"))
+def test_native_inventory_requires_each_previous_skip_to_pass(
+    tmp_path, problem, selectors_by_group, expected_count, first_group,
+):
+    groups = _cases(selectors_by_group)
     prior = [(module, name, "skipped") for cases in groups.values() for module, name in cases]
-    assert len(prior) == 43
+    assert len(prior) == expected_count
+    other_groups = PLATFORM_GROUPS if first_group == "API" else inventory.GROUPS
+    prior.extend((module, name, "skipped")
+                 for cases in _cases(other_groups).values() for module, name in cases)
     prior.append(("tests.test_freepool_cancel",
                   "test_cancelled_download_stops_real_loopback_socket[http-proxy]", "passed"))
     if problem == "baseline-missing":
@@ -53,7 +63,7 @@ def test_native_inventory_requires_each_previous_skip_to_pass(tmp_path, problem)
 
     for group, cases in groups.items():
         current = [(module, name, "passed") for module, name in cases]
-        if group == "API":
+        if group == first_group:
             if problem == "current-missing":
                 current.pop()
             elif problem in ("current-skipped", "current-failed"):
@@ -62,17 +72,22 @@ def test_native_inventory_requires_each_previous_skip_to_pass(tmp_path, problem)
                 current.append(("tests.test_api_integration", "test_extra", "passed"))
         _junit(tmp_path / f"{group}.xml", current)
 
-    result = inventory.verify_inventory(baseline, tmp_path, tmp_path)
-    assert result["expected"] == 43
+    result = inventory.verify_inventory(
+        baseline, tmp_path, tmp_path, expected_groups=selectors_by_group,
+    )
+    assert result["expected"] == expected_count
     assert result["ok"] == (problem == "none")
-    assert all(result["groups"][name]["ok"] for name in inventory.GROUPS if name != "API")
-    assert result["groups"]["FREEPOOL"]["expected"] == 1
-    api = result["groups"]["API"]
+    assert all(result["groups"][name]["ok"] for name in groups if name != first_group)
+    if first_group == "API":
+        assert result["groups"]["FREEPOOL"]["expected"] == 1
+    else:
+        assert result["groups"]["QCOW"]["expected"] == 5
+    observed = result["groups"][first_group]
     if problem == "baseline-passed":
-        assert len(api["not_previously_skipped"]) == 1
+        assert len(observed["not_previously_skipped"]) == 1
     elif problem == "current-missing":
-        assert len(api["missing"]) == 1
+        assert len(observed["missing"]) == 1
     elif problem in ("current-skipped", "current-failed"):
-        assert len(api["not_passed"]) == 1
+        assert len(observed["not_passed"]) == 1
     elif problem in ("baseline-missing", "unexpected"):
-        assert len(api["unexpected"]) == 1
+        assert len(observed["unexpected"]) == 1
