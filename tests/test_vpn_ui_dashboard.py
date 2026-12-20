@@ -343,6 +343,7 @@ def test_pool_sidebar_discards_previous_selection(dashboard, monkeypatch, mode, 
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar
     requests = open_pool(window, data, monkeypatch)
+    pane.filter.setCurrentIndex(0)
     requests.pop()(pool_catalog("observe", "EU", "before"), "")
     assert pane.servers.topLevelItemCount() == 1
     bridge.pool_at -= 31
@@ -364,6 +365,7 @@ def test_pool_sidebar_keeps_read_warning_until_success(dashboard, monkeypatch, f
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar
     requests = open_pool(window, data, monkeypatch)
+    pane.filter.setCurrentIndex(0)
     requests.pop()(pool_catalog("observe", "EU", "before"), "")
     bridge.on_state({**data, "free_pool": {"mode": "observe", "summary": {
         "region": "EU", "computed_at": 10,
@@ -391,6 +393,45 @@ def test_pool_sidebar_keeps_read_warning_until_success(dashboard, monkeypatch, f
     bridge.on_state(data)
     bridge.fetch_pool()
     assert not pane._rows and not requests
+
+
+def test_pool_sidebar_defaults_to_fresh_replies(dashboard, monkeypatch):
+    window, data = dashboard
+    bridge, pane = window.bridge, window.sidebar
+    requests = open_pool(window, data, monkeypatch)
+    pane.search.edit.clear()
+    now = data["now"]
+    fresh = {"source": "mahdibland", "country": "DE", "checked_at": now - 60,
+             "verdict": "OK", "why": "", "delay_ms": 125}
+    rows = [
+        dict(fresh, id="alpha", name="Альфа"),
+        dict(fresh, id="fast", name="Быстрый", delay_ms=42, verdict="SLOW",
+             why="выход вне выбранных регионов"),
+        dict(fresh, id="old", name="Старый", delay_ms=20, checked_at=now - 4 * 3600,
+             why="ждёт новой проверки"),
+        dict(fresh, id="failed", name="Отказ", verdict="TIMEOUT", why="не прошёл проверку"),
+        dict(fresh, id="pending", name="В очереди", verdict="", checked_at=None,
+             delay_ms=None, why="ещё не проверялся"),
+    ]
+    response = {"mode": "observe", "region": "EU", "servers": rows}
+    requests.pop()(response, "")
+    assert pane.filter.tabData(pane.filter.currentIndex()) == "responding"
+    assert pane.servers.headerItem().text(2) == "Задержка"
+    assert [pane.servers.topLevelItem(i).text(2) for i in range(2)] == ["42 мс", "125 мс"]
+    assert set(pane._rows) == {"pool:alpha", "pool:fast"}
+    pane.servers.setCurrentItem(pane._rows["pool:fast"])
+    assert not pane.choose.isEnabled()
+    pane.filter.setCurrentIndex(1)
+    assert set(pane._rows) == {"pool:alpha"}
+    pane.filter.setCurrentIndex(0)
+    assert pane.servers.topLevelItemCount() == len(rows)
+    assert pane._rows["pool:old"].text(2) == "—"
+    pane.filter.setCurrentIndex(pane._responding_tab)
+    bridge.on_state({**bridge.state, "now": now + 4 * 3600})
+    assert not pane._rows and "Свежих замеров" in pane.empty.text()
+    pane.sources.setCurrentRow(0)
+    assert pane.filter.tabData(pane.filter.currentIndex()) == "all"
+    assert pane.servers.headerItem().text(2) == "Рейтинг"
 
 
 def test_minimize_discards_wan_samples_until_two_fresh_readings(dashboard):

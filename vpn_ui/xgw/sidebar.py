@@ -98,8 +98,11 @@ class ServerDetails(QtWidgets.QFrame):
         width = min(340, max(180, room - 8))
         self.setFixedWidth(width)
         self.title.setText(item.name)
-        self.metrics.setText(f"{country_name(item.country)} · {model.mbps_text(item.speed)} · "
-                             f"Рейтинг {rating_text(item.rating)}")
+        metric = (f"Задержка пробы {model.ms_text(item.delay)}" if item.pool
+                  else f"Рейтинг {rating_text(item.rating)}")
+        self.metrics.setText(
+            f"{country_name(item.country)} · {model.mbps_text(item.speed)} · {metric}"
+        )
         self.body.setText(item.detail)
         # QLabel с переносом рассчитывает высоту по реальной ширине, а не sizeHint.
         padding = self.layout().contentsMargins()
@@ -151,6 +154,9 @@ class Sidebar(QtWidgets.QFrame):
         self._rows = {}
         self._sort_column = 0
         self._descending = False
+        self._pool_source = False
+        self._inactive_source_sort = (2, False)
+        self._subscription_filter = 0
         self.info = ServerDetails(parent)
         self.info.installEventFilter(self)
         self.hover_timer = QtCore.QTimer(self, singleShot=True, interval=160)
@@ -228,8 +234,13 @@ class Sidebar(QtWidgets.QFrame):
         self.filter.setObjectName("ServerFilter")
         self.filter.setDrawBase(False)
         self.filter.setExpanding(False)
+        self.filter.setUsesScrollButtons(True)
         for title, value in (("Все", "all"), ("Доступные", "usable"), ("Выбранные", "chosen")):
             self.filter.setTabData(self.filter.addTab(title), value)
+        self._responding_tab = self.filter.addTab("Отвечают")
+        self.filter.setTabData(self._responding_tab, "responding")
+        self.filter.setTabToolTip(self._responding_tab, "Серверы со свежим замером задержки шлюзом.")
+        self.filter.setTabVisible(self._responding_tab, False)
         self.filter.setAccessibleName("Состояние серверов")
         self.filter.currentChanged.connect(self.render)
         column.addWidget(self.filter)
@@ -372,7 +383,7 @@ class Sidebar(QtWidgets.QFrame):
 
     def reveal_country(self, code):
         self.search.edit.clear()
-        self.filter.setCurrentIndex(0)
+        self.filter.setCurrentIndex(self._responding_tab if self._pool_source else 0)
         self.set_group("countries")
         self.locations.reveal(code)
 
@@ -458,12 +469,13 @@ class Sidebar(QtWidgets.QFrame):
         labels = QtGui.QFontMetrics(font)
         value_width = self.servers.fontMetrics().horizontalAdvance("999999,99") + 8
         # Reserve the same space for the sort icon in both states.
-        for column, title in enumerate(("Мбит/с", "Рейтинг"), start=1):
+        extra_metric = "Задержка" if self._pool_source else "Рейтинг"
+        for column, title in enumerate(("Мбит/с", extra_metric), start=1):
             header.resizeSection(column, max(value_width, labels.horizontalAdvance(title) + 32))
 
     def update_headings(self, count):
         palette = theme.palette()
-        key = (count, self._sort_column, self._descending, palette.name)
+        key = (count, self._sort_column, self._descending, palette.name, self._pool_source)
         if key == getattr(self, "_heading_key", None):
             return
         self._heading_key = key
@@ -471,7 +483,8 @@ class Sidebar(QtWidgets.QFrame):
         icon_name = "ChevronDownFilled" if self._descending else "ChevronUpFilled"
         direction = "По убыванию" if self._descending else "По возрастанию"
         marker = QtGui.QIcon(svg_loader.icon_pixmap(icon_name, palette.text, 12))
-        for column, title in enumerate((f"Серверы ({count})", "Мбит/с", "Рейтинг")):
+        extra_metric = "Задержка" if self._pool_source else "Рейтинг"
+        for column, title in enumerate((f"Серверы ({count})", "Мбит/с", extra_metric)):
             active = column == self._sort_column
             header.setText(column, title)
             header.setIcon(column, marker if active else QtGui.QIcon())
@@ -480,7 +493,8 @@ class Sidebar(QtWidgets.QFrame):
     def sort_by_column(self, column):
         if column not in (0, 1, 2):
             return
-        self._descending = not self._descending if column == self._sort_column else column != 0
+        descending = column == 1 or (column == 2 and not self._pool_source)
+        self._descending = not self._descending if column == self._sort_column else descending
         self._sort_column = column
         self.render()
 
@@ -728,16 +742,20 @@ class Sidebar(QtWidgets.QFrame):
                 self.servers.takeTopLevelItem(self.servers.indexOfTopLevelItem(row))
                 self.servers.insertTopLevelItem(index, row)
             row.setText(0, f"{item.name}\n{country_name(item.country)}")
-            row.setToolTip(0, f"{item.name}\nСтрана по IP: {country_name(item.country)}")
+            country_label = "Страна" if item.pool else "Страна по IP"
+            row.setToolTip(0, f"{item.name}\n{country_label}: {country_name(item.country)}")
             speed = model.mbps_text(item.speed).removesuffix(" Мбит/с")
             row.setText(1, speed)
-            row.setText(2, rating_text(item.rating))
+            metric = model.ms_text(item.delay) if item.pool else rating_text(item.rating)
+            row.setText(2, metric)
+            row.setToolTip(2, "Задержка по пробе шлюза"
+                           if item.pool and item.delay is not None else "")
             row.setData(0, Qt.ItemDataRole.AccessibleTextRole,
                         f"{item.name}, {country_name(item.country)}")
             row.setData(1, Qt.ItemDataRole.AccessibleTextRole,
                         f"Скорость {model.mbps_text(item.speed)}")
-            row.setData(2, Qt.ItemDataRole.AccessibleTextRole,
-                        f"Рейтинг {rating_text(item.rating)}")
+            label = "Задержка пробы" if item.pool else "Рейтинг"
+            row.setData(2, Qt.ItemDataRole.AccessibleTextRole, f"{label} {metric}")
             active = item.chosen or item.active
             font = row.font(0)
             font.setWeight(QtGui.QFont.Weight.DemiBold if active else QtGui.QFont.Weight.Normal)
@@ -803,15 +821,28 @@ class Sidebar(QtWidgets.QFrame):
         if self.source_note.text() != detail:
             self.source_note.setText(detail)
             self._fit_source_note()
-        order = ("name", "speed", "rating")[self._sort_column]
         pool_source = self._source == POOL
-        self.filter.setTabText(1, "Допущенные" if pool_source else "Доступные")
-        self.filter.setTabData(1, "admitted" if pool_source else "usable")
-        self.filter.setTabToolTip(1, "Допуск по правилам пула. Ручной выбор зависит от режима."
-                                  if pool_source else "Можно выбрать или уже выбраны")
+        if pool_source != self._pool_source:
+            self._pool_source = pool_source
+            previous_sort = (self._sort_column, self._descending)
+            self._sort_column, self._descending = self._inactive_source_sort
+            self._inactive_source_sort = previous_sort
+            with QtCore.QSignalBlocker(self.filter):
+                if pool_source:
+                    self._subscription_filter = self.filter.currentIndex()
+                self.filter.setTabVisible(self._responding_tab, pool_source)
+                self.filter.setCurrentIndex(self._responding_tab if pool_source
+                                            else self._subscription_filter)
+            self.filter.setTabText(1, "Допущенные" if pool_source else "Доступные")
+            self.filter.setTabData(1, "admitted" if pool_source else "usable")
+            self.filter.setTabToolTip(1, "Допуск по правилам пула. Ручной выбор зависит от режима."
+                                      if pool_source else "Можно выбрать или уже выбраны")
+            self.sort.menu().actions()[2].setText("По задержке" if pool_source else "По рейтингу")
+            self.size_metric_columns()
+        order = ("name", "speed", "delay" if pool_source else "rating")[self._sort_column]
         query = self.search.edit.text()
-        entries = filtered(self.bridge.entries, self._source, query,
-                           self.filter.tabData(self.filter.currentIndex()), order,
+        status_filter = self.filter.tabData(self.filter.currentIndex())
+        entries = filtered(self.bridge.entries, self._source, query, status_filter, order,
                            country_name=country_name, descending=self._descending)
         if self.group == "recent":
             by_key = {(e.source, e.id): e for e in entries}
@@ -836,7 +867,8 @@ class Sidebar(QtWidgets.QFrame):
             self.markers_changed.emit(markers)
         if self.group == "countries":
             self.count.setText(f"Страны ({len(markers)})")
-            title = ("Название", "Скорость", "Рейтинг")[self._sort_column]
+            metric = "Задержка" if pool_source else "Рейтинг"
+            title = ("Название", "Скорость", metric)[self._sort_column]
             self.sort.setText(title + (" ↓" if self._descending else " ↑"))
         elif self.group == "recent":
             self.count.setText(f"За этот сеанс ({len(entries)})")
@@ -852,6 +884,8 @@ class Sidebar(QtWidgets.QFrame):
             message = "Загрузка бесплатного пула…"
         elif self.group == "recent":
             message = "В этом источнике нет недавних подключений по выбранному фильтру."
+        elif status_filter == "responding" and not query.strip():
+            message = "Свежих замеров задержки пока нет. Каталог доступен во вкладке «Все»."
         elif query.strip() and len(sources) > 1:
             message = "Совпадений в текущем источнике нет. Выберите другой источник слева."
         else:
