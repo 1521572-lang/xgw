@@ -80,10 +80,19 @@ def test_preview_renders_zapret2_on_open_and_refresh(dashboard, theme):
     page = window.tools.pages["zapret2"]
     assert page.isVisible()
     assert page.status_note.text() == "zapret2 · Выключен"
+    primary = page.status.items["mode"].buttons[0]
+    assert primary.text() == "YouTube через zapret2 + VPN"
+    assert page.advanced.isHidden()
+    page.more.click()
+    assert page.advanced.isVisible()
     assert page.results_note.text() == "Результатов проверок пока нет."
     window.bridge.on_state({**data, "updated": time.time()})
     window.tools.refresh()
     assert page.status_note.text() == "zapret2 · Выключен"
+    assert page.advanced.isVisible()
+    assert primary is page.status.items["mode"].buttons[0]
+    page.more.click()
+    assert page.advanced.isHidden()
     assert page.jobs_note.text()
 
 

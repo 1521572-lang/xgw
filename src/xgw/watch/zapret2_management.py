@@ -74,12 +74,20 @@ def reasons(cfg, mode, *, ready, capture):
     try:
         _policy, proposed = candidate(cfg, {"mode": mode})
         if mode == "selective" and not zapret2.configured(proposed):
-            result.append("Сохраните HTTPS-пробы страницы и видеосети выбранных доменов.")
+            if schema.valid_youtube_domains(proposed.zapret2.domains):
+                result.append("В настройках сохраните два адреса для проверки HTTPS — "
+                              "страницу YouTube и адрес видеосети googlevideo.com.")
+            else:
+                result.append("В настройках сохраните HTTPS-адреса для проверки выбранных доменов.")
         expires_at = zapret2.probe_expiry(proposed.zapret2) if mode == "selective" else None
         if expires_at is not None and expires_at - time.time() < 1:
             result.append("Истёк срок адреса CDN. Сохраните свежий адрес видео.")
     except schema.PolicyError as exc:
-        result.append(str(exc))
+        if mode == "selective" and cfg.zapret2.strategy == schema.LIVE_STRATEGY:
+            result.append("Flowseal ALT9 работает только без VPN. "
+                          "Для работы с VPN выберите другую стратегию в настройках.")
+        else:
+            result.append(str(exc))
     return result
 
 

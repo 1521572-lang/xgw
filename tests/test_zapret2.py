@@ -119,6 +119,12 @@ def test_selected_route_scope_and_priorities():
     at = next(i for i, r in enumerate(routed) if r.get("outboundTag") == z.OUT
               and r.get("inboundTag") != [z.PROBE])
     assert routed[at]["network"] == "tcp" and routed[at]["port"] == "443"
+    assert routed[at]["domain"] == cfg.zapret2.domains
+    assert {"domain:youtube.com", "domain:googlevideo.com"} <= set(routed[at]["domain"])
+    assert routed[-1] == rules[-1] == {
+        "type": "field", "network": "tcp,udp", "balancerTag": builder.BALANCER_TAG,
+    }
+    assert [r for r in routed if r.get("inboundTag") != [z.PROBE] and r is not routed[at]] == rules
     assert set(routed[at]["inboundTag"]) == {"tproxy-in", "tproxy-in6", "tun-in"}
     assert at > max(i for i, r in enumerate(routed) if r.get("source")
                     or r.get("outboundTag") == "direct")
@@ -128,6 +134,7 @@ def test_selected_route_scope_and_priorities():
     assert z.patch(target, cfg, enabled=True) == target
     assert not diff_configs(original, target).restart_reasons
     assert not diff_configs(target, z.patch(target, cfg)).restart_reasons
+    assert z.patch(target, cfg) == z.patch(original, cfg)
     cfg.zapret2.mode = "off"
     assert z.patch(target, cfg) == original
 

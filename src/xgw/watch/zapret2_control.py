@@ -478,6 +478,7 @@ Commands use the same validation as this card; observations remain revision-boun
         "capabilities": {"status": True, "change_mode": not invalid, "edit_policy": not invalid},
         "blockers": blockers,
         "youtube_transport_probe": settings.get("youtube_transport_probe", False),
+        "youtube_scope": not invalid and schema.valid_youtube_domains(settings["domains"]),
         "youtube_domains": list(schema.YOUTUBE_DOMAINS),
         "youtube_probe_page_kind": page_kind,
         "probe_count": len(settings["probe_urls"]), "probes": [],

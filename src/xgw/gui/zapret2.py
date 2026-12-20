@@ -13,14 +13,16 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QLineEdit,
     QPlainTextEdit,
+    QPushButton,
     QVBoxLayout,
+    QWidget,
 )
 
-from .operations import Control, Page, plain
+from .operations import Control, Page, Rows, plain
+from .pages import _scroll
 from .widgets import set_text, tone
 
-MODES = {"off": "Выключен", "compare": "Сравнение с VPN", "selective": "Домены с возвратом на VPN",
-         "standalone": "zapret2 без VPN"}
+MODES = {"off": "Выключен", "compare": "Сравнение с VPN", "standalone": "Весь шлюз без VPN"}
 JOB_STATES = {"idle": "Проверка не запускалась", "queued": "Ожидает запуска",
               "running": "Проверка идёт", "restoring": "Возвращаются настройки",
               "complete": "Проверка завершена", "cancelled": "Проверка отменена",
@@ -28,10 +30,24 @@ JOB_STATES = {"idle": "Проверка не запускалась", "queued": 
               "failed": "Ошибка проверки", "restore_failed": "Возврат не подтверждён",
               "unavailable": "Состояние недоступно"}
 
-REQUIREMENTS = ("В режиме «без VPN» адреса проверок не нужны. HTTPS-проверка YouTube "
+REQUIREMENTS = ("HTTPS-проверка YouTube "
                 "принимает страницу /t/terms и CDN /videoplayback или экспериментальный "
                 "/generate_204. Она подтверждает доступность соединения. Для обычной "
                 "проверки файла нужны HTTP 2xx и 16 КиБ тела. Перенаправления не выполняются.")
+
+
+def selective_action(view: dict) -> tuple[str, str]:
+    youtube = view.get("youtube_scope") is True
+    label = ("YouTube" if youtube else "Домены") + " через zapret2 + VPN"
+    scope = "сайт и видео YouTube" if youtube else "выбранные HTTPS-домены"
+    text = (f"После успешной проверки {scope} пойдут через zapret2 с домашнего IP. "
+            "Остальной трафик по умолчанию идёт через VPN-серверы подписок. "
+            "Исключения, правила устройств и пула сохраняются. "
+            "При сбое zapret2 новые соединения вернутся на VPN.")
+    if view.get("mode") == "standalone" or view.get("gateway_route") == "vpn_restoring":
+        text = ("Для возврата к VPN нужен настроенный сервер. Дождитесь подтверждения "
+                "маршрута в главном окне. " + text)
+    return label, text
 
 
 def expiry_text(view: dict) -> str:
@@ -63,14 +79,17 @@ class SettingsDialog(QDialog):
     def __init__(self, parent, view: dict) -> None:
         super().__init__(parent)
         self.setWindowTitle("Настройки zapret2")
-        self.resize(560, 460)
+        self.resize(580, 560)
         self.can_replace_cdn = view.get("can_replace_cdn_probe") is True
-        box = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        content = QWidget()
+        box = QVBoxLayout(content)
         box.addWidget(plain("Выбранные домены открываются через домашний IP. "
                             "Для YouTube нужны вместе страница и видеосеть."))
         box.addWidget(plain(REQUIREMENTS))
         box.addWidget(plain(expiry_text(view)))
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.domains = QPlainTextEdit("\n".join(view.get("domains", [])))
         self.domains.setMaximumHeight(110)
         self.domains.setAccessibleName("Домены zapret2, по одному на строку")
@@ -84,9 +103,8 @@ class SettingsDialog(QDialog):
             self.strategy.addItem(selected)  # Never silently replace a dormant preference.
         self.strategy.setCurrentText(selected)
         form.addRow("Стратегия", self.strategy)
-        self.strategy.setToolTip("Какая стратегия проходит, зависит от провайдера. Сравнение "
-                                 "с VPN умеет только multisplit и multidisorder. "
-                                 "Flowseal ALT9 выбирается отдельной кнопкой подготовки.")
+        self.strategy.setToolTip("Flowseal ALT9 работает только в режиме «Весь шлюз без VPN». "
+                                 "Для работы с VPN выберите другую стратегию.")
         self.flowseal_exclusions = None
         self.saved_flowseal_exclusions = view.get("flowseal_exclude_domains")
         if isinstance(self.saved_flowseal_exclusions, list) and (
@@ -103,6 +121,14 @@ class SettingsDialog(QDialog):
         self.transport = QCheckBox("HTTPS-проверка YouTube и CDN")
         self.transport.setChecked(view.get("youtube_transport_probe") is True)
         form.addRow(self.transport)
+        presets = view.get("youtube_domains") or []
+        self.use_youtube = QPushButton("Заменить список на домены YouTube", content)
+        self.use_youtube.setAutoDefault(False)
+        self.use_youtube.setToolTip("Изменить список в форме. Для применения нажмите «Сохранить».")
+        self.use_youtube.clicked.connect(lambda: self.domains.setPlainText("\n".join(presets)))
+        self.use_youtube.setVisible(bool(presets) and self.transport.isChecked())
+        self.transport.toggled.connect(lambda on: self.use_youtube.setVisible(on and bool(presets)))
+        form.addRow(self.use_youtube)
         self.urls = []
         for title in ("HTTPS-страница", "HTTPS-адрес CDN"):
             field = QLineEdit()
@@ -110,6 +136,12 @@ class SettingsDialog(QDialog):
             field.setAccessibleName(title)
             self.urls.append(field)
             form.addRow(title, field)
+        self.use_page = QPushButton("Подставить страницу условий YouTube", content)
+        self.use_page.setAutoDefault(False)
+        self.use_page.clicked.connect(self.fill_page)
+        self.use_page.setVisible(self.transport.isChecked())
+        self.transport.toggled.connect(self.use_page.setVisible)
+        form.addRow(self.use_page)
         box.addLayout(form)
         replacement = ("При включённой HTTPS-проверке можно заменить только адрес CDN."
                        if self.can_replace_cdn else "Для сохранения проб заполните оба адреса.")
@@ -119,18 +151,24 @@ class SettingsDialog(QDialog):
             box.addWidget(plain("Включена HTTPS-проверка YouTube и CDN. Она проверяет "
                                 "доступность транспорта, а не воспроизведение ролика."))
         self.clear_urls = QCheckBox("Удалить сохранённые адреса проверок")
+        self.clear_urls.toggled.connect(self.use_page.setDisabled)
         self.clear_urls.toggled.connect(
             lambda checked: [f.setEnabled(not checked) for f in self.urls])
         box.addWidget(self.clear_urls)
+        outer.addWidget(_scroll(content))
         self.error = plain(name="muted")
-        box.addWidget(self.error)
+        outer.addWidget(self.error)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save
                                    | QDialogButtonBox.StandardButton.Cancel)
         buttons.button(QDialogButtonBox.StandardButton.Save).setText("Сохранить")
         buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Отмена")
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        box.addWidget(buttons)
+        outer.addWidget(buttons)
+
+    def fill_page(self) -> None:
+        self.urls[0].setText("https://www.youtube.com/t/terms")
+        self.urls[1].setFocus()
 
     def values(self) -> dict:
         result = {"domains": [s.strip().lower() for s in self.domains.toPlainText().splitlines()
@@ -161,8 +199,19 @@ class SettingsDialog(QDialog):
 class Zapret2Page(Page):
     def __init__(self, main) -> None:
         super().__init__(main, "zapret2")
-        _, self.status_note, self.status = self.card("Обход блокировок для выбранных доменов")
-        _, self.settings_note, self.settings_rows = self.card("Настройки")
+        box, self.status_note, self.status = self.card("Маршрутизация")
+        self.mode_note = plain(name="muted")
+        box.addWidget(self.mode_note)
+        self.more = QPushButton("Дополнительные режимы")
+        self.more.setCheckable(True)
+        self.more.setToolTip("Работа всего шлюза без VPN, Flowseal ALT9 и сравнение с VPN.")
+        self.advanced = Rows()
+        self.advanced.hide()
+        self.more.toggled.connect(self.advanced.setVisible)
+        box.addWidget(self.more)
+        box.addWidget(self.advanced)
+        _, note, self.settings_rows = self.card("Настройки")
+        note.hide()
         _, self.results_note, self.results = self.card("Последние проверки")
         _, self.jobs_note, self.jobs_rows = self.card("Проверка стратегий")
         self.body.addStretch(1)
@@ -174,18 +223,18 @@ class Zapret2Page(Page):
         view = self.view()
 
         def mode_available(current: dict) -> bool:
+            if (current.get("job") or {}).get("state") in ("queued", "running", "restoring"):
+                return False
             if mode == "off":
                 return (current.get("can_off", False)
                         and current.get("gateway_route") != "vpn_restoring")
             return mode in current.get("blockers", {}) and not current["blockers"][mode]
 
-        allowed = mode_available(view)
-        allowed = allowed and (view.get("job") or {}).get("state") not in (
-            "queued", "running", "restoring")
         key = view.get("config_key")
         return self.control(
             text, "zapret2/mode", {"mode": mode, "expected": key}, key="zapret2",
-            question=question, enabled=allowed,
+            question=question, tooltip=question, enabled=mode_available(view),
+            primary=mode == "selective",
             still_valid=lambda: self.view().get("config_key") == key and mode_available(self.view()),
         )
 
@@ -202,6 +251,31 @@ class Zapret2Page(Page):
                 "expected": view["config_key"], "settings": dialog.values(),
             }, key="zapret2")
 
+    def show_advanced(self, view: dict, running: bool) -> None:
+        blockers = view.get("blockers", {})
+        self.advanced.update_rows([
+            ("standalone", MODES["standalone"], "\n".join(blockers.get("standalone", [])), (
+                self.mode_control("Весь шлюз без VPN", "standalone",
+                                  "Переключить весь шлюз на прямой интернет без VPN? "
+                                  "Выбранные HTTPS-домены пойдут через zapret2, остальные "
+                                  "напрямую. VPN-соединения прервутся. Правила VPN для "
+                                  "устройств и пула будут приостановлены. При сбое zapret2 "
+                                  "выбранные домены блокируются, VPN автоматически не включается."),
+                self.control("Подготовить Flowseal ALT9", "zapret2/import",
+                             {"import": "flowseal_alt9", "expected": view.get("config_key")},
+                             key="zapret2", enabled=view["mode"] == "off" and not running,
+                             tooltip="Профиль только для режима «Весь шлюз без VPN».",
+                             question="Проверить локальные файлы и сохранить профиль ALT9? "
+                             "Он работает только в режиме «Весь шлюз без VPN»."),
+            )),
+            ("compare", MODES["compare"], "\n".join(blockers.get("compare", [])), (
+                self.mode_control("Сравнить с VPN", "compare",
+                                  "Выполнить один круг запросов к сохранённым адресам через VPN "
+                                  "и напрямую через zapret2? Клиентский маршрут сохранится. "
+                                  "Прямые запросы используют домашний IP."),
+            )),
+        ])
+
     def show_state(self, state: dict | None) -> None:
         self.show_hint(state)
         view = (state or {}).get("zapret2") or {}
@@ -210,9 +284,13 @@ class Zapret2Page(Page):
         kind, title = summary(state, self.main.stale)
         set_text(self.status_note, title)
         tone(self.status_note, kind)
+        self.more.setVisible(bool(view))
         if not view:
             self.status.update_text([("Требуется обновление панели шлюза",
                                       "Установите код поддержки zapret2 в интерфейсе.")])
+            self.more.setChecked(False)
+            self.advanced.update_rows([])
+            self.mode_note.hide()
             self.settings_rows.update_rows([])
             self.jobs_rows.update_rows([])
             self.results.update_rows([])
@@ -223,21 +301,9 @@ class Zapret2Page(Page):
                         "маршрута в главном окне." if returning else
                         "Выключить обработку выбранных доменов? Если общий движок zapret2 "
                         "настроен на auto, он возобновит работу. Смена режима прервёт соединения.")
+        selective, explanation = selective_action(view)
         controls = (
-            self.mode_control("zapret2 без VPN", "standalone",
-                              "Переключить шлюз на прямой интернет без VPN? "
-                              "Выбранные HTTPS-домены пойдут через zapret2, остальные напрямую. "
-                              "VPN-соединения прервутся при смене режима. Правила VPN для "
-                              "устройств и пула будут приостановлены. При сбое zapret2 выбранные "
-                              "домены блокируются, VPN автоматически не включается."),
-            self.mode_control("Сравнить с VPN", "compare",
-                              "Выполнить один круг запросов к сохранённым адресам через VPN "
-                              "и напрямую через zapret2? Клиентский маршрут сохранится. "
-                              "Прямые запросы используют домашний IP."),
-            self.mode_control("Включить для доменов", "selective",
-                              "Направлять выбранные HTTPS-домены через домашний IP после "
-                              "успешной проверки? При отказе шлюз вернёт новые соединения на VPN. "
-                              "Воспроизведение видео последними проверками ещё не подтверждено."),
+            self.mode_control(selective, "selective", explanation),
             self.mode_control("Запросить возврат к VPN" if returning else "Выключить zapret2",
                               "off", off_question),
         )
@@ -255,15 +321,19 @@ class Zapret2Page(Page):
             detail += f"\nПакеты в очереди · {depth}"
             if all(type(value) is int and value >= 0 for value in (overflow, netlink)):
                 detail += f"\nПотери очереди · переполнение {overflow} · доставка netlink {netlink}"
-        mode_label = MODES.get(view["mode"], "—")
-        if view.get("source") == "engine":
+        mode_label = selective if view["mode"] == "selective" else MODES.get(view["mode"], "—")
+        if view.get("gateway_route") == "vpn_restoring":
+            mode_label = "Ожидается возврат к VPN"
+        elif view.get("source") == "engine":
             mode_label = ("Движок zapret2" if view.get("engine_mode") == "auto"
                           else "Обработка выключена")
         self.status.update_rows([("mode", "Выбран режим — " + mode_label,
                                   detail, controls)])
-        blockers = view.get("blockers", {})
-        notes = list(dict.fromkeys(p for values in blockers.values() for p in values))
-        set_text(self.settings_note, "\n".join(notes) or "Готов к запуску проверки.")
+        self.show_advanced(view, running)
+        reasons = view.get("blockers", {}).get("selective", [])
+        set_text(self.mode_note, f"Режим «{selective}» недоступен. " + " ".join(reasons)
+                 if reasons else "")
+        self.mode_note.setVisible(bool(reasons))
         strategy = view.get("strategy") or view.get("configured_strategy") or "не подтверждена"
         strategy_label = "Стратегия" if view.get("strategy") else "Настроенная стратегия"
         settings = (f"{strategy_label} {strategy} · адресов проверок {view['probe_count']}\n"
@@ -283,13 +353,7 @@ class Zapret2Page(Page):
                          key="zapret2", enabled=view["mode"] == "off" and not running,
                          question="Сохранить служебный HTTPS-адрес того же CDN без подписи? "
                          "Работу видео нужно проверить отдельно."),
-            self.control("Подготовить Flowseal ALT9", "zapret2/import",
-                         {"import": "flowseal_alt9", "expected": view.get("config_key")},
-                         key="zapret2", enabled=view["mode"] == "off" and not running,
-                         question="Проверить локальные ассеты и сохранить профиль ALT9?"),
         ))])
-        job = view.get("job") or {"state": "idle"}
-        running = job["state"] in ("queued", "running", "restoring")
         controls = [
             self.control("Проверить девять стратегий", "zapret2/job/start", {
                 "expected": view.get("config_key"),

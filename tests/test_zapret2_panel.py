@@ -39,7 +39,7 @@ def test_imported_alt9_is_retained_but_not_offered_as_an_ordinary_choice():
     assert result["selected_strategy"] == schema.LIVE_STRATEGY
     assert schema.LIVE_STRATEGY not in result["strategies"]
     assert not result["blockers"]["standalone"]
-    assert result["blockers"]["selective"]
+    assert any("другую стратегию" in part for part in result["blockers"]["selective"])
 
 
 @pytest.mark.parametrize("mode", ["off", "standalone"])
@@ -69,6 +69,28 @@ def fixture(*, mode="off", engine="auto", state="active", reason="", **extra):
 
 def view(cfg, snapshot, **kwargs):
     return card(cfg, snapshot, {"mode": "on"}, True, now=NOW, **kwargs)
+
+
+@pytest.mark.parametrize(("domains", "youtube"), [
+    (schema.GUI_DOMAINS, True),
+    (list(reversed(schema.YOUTUBE_DOMAINS)), True),
+    (["domain:googlevideo.com", "domain:youtube.com"], True),
+    (["domain:youtube.com"], False),
+    (["domain:example.org"], False),
+    ([*schema.GUI_DOMAINS, "domain:example.org"], False),
+])
+def test_youtube_scope_names_only_the_configured_domain_set(domains, youtube):
+    cfg, snap = fixture(engine="off", state="off")
+    cfg.zapret2.domains = list(domains)
+    cfg.desync = schema.migrate(vars(cfg.zapret2))
+    snap["zapret2_policy_key"] = schema.fingerprint(cfg.desync)
+    result = view(cfg, snap)
+    assert result["youtube_scope"] is youtube
+    assert result["domains"] == domains
+    assert result["mode"] == "off" and not result["without_vpn"]
+    assert result["blockers"]["selective"]  # The label alone cannot authorize a route.
+    if youtube:
+        assert any("googlevideo.com" in part for part in result["blockers"]["selective"])
 
 
 def test_youtube_transport_is_never_reported_as_playback():

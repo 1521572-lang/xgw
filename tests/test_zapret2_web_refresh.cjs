@@ -29,6 +29,7 @@ function page({stubRender = true, modeControls = false} = {}) {
     return elements.get(id);
   };
   const modeButtons = {
+    selective: {...makeElement(), dataset: {mode: "selective"}},
     standalone: {...makeElement(), dataset: {mode: "standalone"}},
     off: {...makeElement(), dataset: {mode: "off"}},
   };
@@ -95,6 +96,73 @@ function page({stubRender = true, modeControls = false} = {}) {
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test("YouTube and VPN is the primary action, whole-gateway direct mode is collapsed", () => {
+  const html = fs.readFileSync(path.join(__dirname, "../src/xgw/ui/zapret2.html"), "utf8");
+  const advanced = html.match(/<details class="zm-advanced">[\s\S]*?<\/details>/);
+  assert.ok(advanced);
+  assert.match(advanced[0], /data-mode="standalone"/);
+  assert.match(advanced[0], /id="import-flowseal"/);
+  assert.doesNotMatch(html.replace(advanced[0], ""), /data-mode="standalone"/);
+  assert.match(html.slice(0, advanced.index), /data-mode="selective"[\s\S]*data-mode="off"/);
+
+  const browser = page({stubRender: false, modeControls: true});
+  const {selective, standalone} = browser.modeButtons;
+  browser.evaluate(`
+    globalThis.sent = [];
+    command = (action, body) => sent.push([action, body]);
+    render({zapret2: {mode: "off", state: "off", config_key: "first", youtube_scope: true,
+      blockers: {selective: [], standalone: ["Другой режим недоступен"]}}});
+  `);
+  assert.equal(selective.textContent, "YouTube через zapret2 + VPN");
+  assert.match(selective.title, /сайт и видео YouTube.*домашнего IP.*VPN-серверы подписок/);
+  assert.equal(browser.element("mode-blockers").textContent, "");
+  assert.match(browser.element("standalone-blockers").textContent, /Другой режим/);
+  assert.equal(standalone.disabled, true);
+  assert.equal(selective.disabled, false);
+  selective.events.click();
+  assert.match(browser.confirmations[0], /новые соединения вернутся на VPN/);
+  assert.doesNotMatch(browser.confirmations[0], /без VPN|приостановлены/);
+  assert.equal(browser.evaluate("sent.length"), 0);
+  browser.acceptModeChange();
+  selective.events.click();
+  assert.equal(browser.evaluate("JSON.stringify(sent)"),
+    JSON.stringify([["mode", {mode: "selective", expected: "first"}]]));
+  browser.evaluate(`
+    window.confirm = () => { latest.config_key = "changed"; return true; };
+  `);
+  selective.events.click();
+  assert.equal(browser.evaluate("sent.length"), 1);
+});
+
+test("mixed and legacy domain sets keep a generic label and respect selective blockers", () => {
+  const browser = page({stubRender: false, modeControls: true});
+  const {selective, standalone} = browser.modeButtons;
+  browser.evaluate(`
+    render({zapret2: {mode: "selective", state: "fallback", config_key: "second",
+      youtube_scope: false, blockers: {selective: ["Нужна проверка CDN"], standalone: []}}});
+  `);
+  assert.equal(selective.textContent, "Домены через zapret2 + VPN");
+  assert.equal(browser.element("mode").textContent, selective.textContent);
+  assert.doesNotMatch(selective.title, /YouTube/);
+  assert.match(browser.element("mode-blockers").textContent, /проверка CDN/);
+  assert.equal(standalone.disabled, false);
+  assert.equal(selective.disabled, true);
+  selective.events.click();
+  assert.equal(browser.confirmations.length, 0);
+  browser.evaluate(`
+    delete latest.youtube_scope;
+    latest.blockers.selective = [];
+    latest.mode = "standalone";
+    controls();
+  `);
+  assert.equal(selective.textContent, "Домены через zapret2 + VPN");
+  assert.match(selective.title, /нужен настроенный сервер/);
+  browser.evaluate('latest.job = {state: "running"}; controls();');
+  assert.ok(selective.disabled && standalone.disabled);
+  browser.evaluate('delete latest.job; unavailable("offline");');
+  assert.ok(selective.disabled && standalone.disabled);
+});
 
 test("gateway-wide mode changes require confirmation and retain the policy revision", () => {
   const browser = page({modeControls: true});

@@ -478,6 +478,118 @@ def _window(client, tmp_path):
     return window.MainWindow(client, flow, tmp_path / "gui.json")
 
 
+def test_zapret2_primary_keeps_vpn_and_separates_gateway_actions(qapp):
+    from test_zapret2_panel import fixture, view
+
+    from xgw.gui.zapret2 import Zapret2Page
+
+    sent = []
+    client = SimpleNamespace(
+        session=object(), session_generation=1, actions=SimpleNamespace(busy=lambda _: False),
+        act=lambda name, body, *, key: sent.append((name, body, key)),
+    )
+    card = view(*fixture(engine="off", state="off"))
+    card.update(config_key="first", blockers={"selective": [], "standalone": ["Только без VPN"]})
+    main = SimpleNamespace(state={"zapret2": card}, stale=False, client=client)
+    page = Zapret2Page(main)
+    page.resize(760, 600)
+    page.show()
+    try:
+        page.show_state(main.state)
+        qapp.processEvents()
+        primary, off = page.status.items["mode"].buttons
+        assert primary.text() == primary.accessibleName() == "YouTube через zapret2 + VPN"
+        assert primary.objectName() == "primary" and primary.isEnabled()
+        assert "домашнего IP" in primary.toolTip()
+        assert "VPN-серверы подписок" in primary.accessibleDescription()
+        assert page.advanced.isHidden() and page.mode_note.isHidden()
+        assert not sent
+        page.confirm = lambda *_: False
+        primary.click()
+        assert not sent
+
+        def reconfigured(*_):
+            card["config_key"] = "second"
+            return True
+
+        page.confirm = reconfigured
+        primary.click()
+        assert not sent
+        page.show_state(main.state)
+        page.confirm = lambda *_: True
+        primary.click()
+        assert sent == [("zapret2/mode", {"mode": "selective", "expected": "second"}, "zapret2")]
+        sent.clear()
+
+        card["blockers"] = {"selective": ["Нужна проверка CDN"], "standalone": []}
+        card["youtube_scope"] = False
+        page.show_state(main.state)
+        assert primary.text() == "Домены через zapret2 + VPN"
+        assert "YouTube" not in primary.toolTip()
+        assert not primary.isEnabled() and "проверка CDN" in page.mode_note.text()
+        primary.click()
+        page.more.click()
+        direct = page.advanced.items["standalone"].buttons[0]
+        assert direct.isVisible() and "весь шлюз" in direct.toolTip()
+        assert not sent
+        direct.click()
+        assert sent == [("zapret2/mode", {"mode": "standalone", "expected": "second"}, "zapret2")]
+        sent.clear()
+        card.update(mode="standalone", gateway_route="standalone")
+        page.show_state(main.state)
+        page.more.click()
+        assert page.advanced.isHidden() and off.text() == "Запросить возврат к VPN"
+        off.click()
+        assert sent == [("zapret2/mode", {"mode": "off", "expected": "second"}, "zapret2")]
+        sent.clear()
+        card.update(mode="off", gateway_route="vpn_restoring")
+        card.pop("youtube_scope")
+        card["blockers"]["selective"] = []
+        page.show_state(main.state)
+        assert not off.isEnabled() and primary.text() == "Домены через zapret2 + VPN"
+        assert "нужен настроенный сервер" in primary.toolTip()
+        card["job"] = {"state": "running"}
+        page.show_state(main.state)
+        assert not primary.isEnabled() and not direct.isEnabled()
+        card.pop("job")
+        main.stale = True
+        page.show_state(main.state)
+        assert not primary.isEnabled() and not direct.isEnabled() and not sent
+    finally:
+        page.close()
+        page.deleteLater()
+        qapp.processEvents()
+
+
+def test_zapret2_youtube_presets_only_edit_the_draft(qapp):
+    from xgw.desync import schema
+    from xgw.gui.zapret2 import SettingsDialog
+
+    original = ["domain:example.org"]
+    preset = list(schema.YOUTUBE_DOMAINS)
+    dialog = SettingsDialog(None, {"domains": original, "youtube_domains": preset})
+    try:
+        dialog.show()
+        assert dialog.use_youtube.isHidden() and dialog.use_page.isHidden()
+        dialog.transport.setChecked(True)
+        assert dialog.use_youtube.isVisible() and dialog.use_page.isVisible()
+        assert dialog.values()["domains"] == original and "probe_urls" not in dialog.values()
+        dialog.use_youtube.click()
+        dialog.use_page.click()
+        assert dialog.values()["domains"] == preset
+        assert dialog.values()["probe_urls"] == ["https://www.youtube.com/t/terms", ""]
+        dialog.accept()
+        assert dialog.isVisible() and dialog.error.text()
+        dialog.clear_urls.setChecked(True)
+        assert not dialog.use_page.isEnabled() and dialog.values()["probe_urls"] == []
+        dialog.reject()
+        assert original == ["domain:example.org"]
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+        qapp.processEvents()
+
+
 def test_zapret2_queue_losses_are_visible_and_clear_on_stale_data(qapp):
     from xgw.config import Config
     from xgw.gui.zapret2 import Zapret2Page

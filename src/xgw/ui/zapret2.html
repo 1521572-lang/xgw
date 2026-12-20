@@ -45,7 +45,7 @@
         <section class="zm-card" aria-labelledby="mode-title">
           <h2 id="mode-title">Режим</h2>
           <dl>
-            <dt>Маршрутизация</dt><dd id="mode">—</dd>
+            <dt>Выбранный режим</dt><dd id="mode">—</dd>
             <dt>Настроенная стратегия</dt><dd id="profile">—</dd>
             <dt>Активная стратегия</dt><dd id="running">—</dd>
             <dt>Очередь</dt><dd id="queue">—</dd>
@@ -86,16 +86,25 @@
         <h2 id="controls-title">Управление</h2>
         <p id="command-result" role="status" aria-live="polite" tabindex="-1"></p>
         <div class="zm-actions">
-          <button type="button" data-mode="standalone" disabled>Без VPN</button>
-          <button type="button" data-mode="selective" disabled>Домены через zapret2</button>
+          <button type="button" class="btn primary" data-mode="selective" disabled
+            aria-describedby="mode-blockers">Домены через zapret2 + VPN</button>
           <button type="button" data-mode="off" disabled>Выключить выбранный режим</button>
           <button type="button" id="edit-settings" disabled>Настройки</button>
         </div>
         <p id="mode-blockers" class="muted"></p>
         <div class="zm-actions">
           <button type="button" id="persistent-probe">Сохранить CDN-пробу без подписи</button>
-          <button type="button" id="import-flowseal">Подготовить проверенный Flowseal ALT9</button>
         </div>
+        <details class="zm-advanced">
+          <summary>Дополнительные режимы</summary>
+          <div class="zm-actions">
+            <button type="button" data-mode="standalone" disabled aria-describedby="standalone-blockers"
+              title="Отключить VPN для всего шлюза. Остальной трафик пойдёт напрямую.">Весь шлюз без VPN</button>
+            <button type="button" id="import-flowseal" disabled
+              title="Профиль только для режима «Весь шлюз без VPN».">Подготовить проверенный Flowseal ALT9</button>
+          </div>
+          <p id="standalone-blockers" class="muted"></p>
+        </details>
         <form id="settings-form" hidden autocomplete="off" novalidate>
           <fieldset id="settings-fields">
             <legend>Домены и проверки</legend>
@@ -115,10 +124,10 @@
               <label>Повтор после отказа, с<input id="setting-retry" type="number" min="60" max="3600" required></label>
               <label>Бюджет, МиБ/сутки<input id="setting-budget" type="number" min="1" max="1024" required></label>
             </div>
-            <label class="zm-check"><input id="setting-youtube" type="checkbox">HTTPS-проверка YouTube и CDN (только Selective)</label>
+            <label class="zm-check"><input id="setting-youtube" type="checkbox">HTTPS-проверка YouTube и CDN для работы вместе с VPN</label>
             <button type="button" id="use-youtube-domains" hidden>Заменить список на домены YouTube</button>
             <p class="muted">Проверяет HTTPS-доступность. Воспроизведение оценивается отдельно.
-              Обычные пробы требуют ответа 2xx и не менее 16 КиБ. Для Standalone пробы не нужны.</p>
+              Обычные пробы требуют ответа 2xx и не менее 16 КиБ.</p>
             <p id="saved-probes" class="muted"></p>
             <label>Новая HTTPS-страница<input id="setting-page" type="password" autocomplete="new-password"></label>
             <button type="button" id="use-probe-terms" hidden>Подставить страницу условий YouTube</button>
