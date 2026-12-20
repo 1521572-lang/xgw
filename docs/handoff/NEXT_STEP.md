@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Linux-архив с отвечающими серверами FreePool
+# Следующие шаги · P1 · Репетиция установки и отката FreePool
 
-**Flash · Приёмка Linux-архива.** На кандидате [`0a0d892f`](https://github.com/1521572-lang/xgw/commit/0a0d892f9feab1a628d5982aa1677cfb23a038fb) нужны две побайтно одинаковые сборки и проверки Qt из временной установки. Дельта поставки относительно v0.2.0 включает только `catalog.py` и `sidebar.py`. Для рабочего шлюза `APPLY=SKIPPED`. [ТЗ Flash](P1-FREEPOOL-REPLY-LATENCY-RELEASE-THINKCENTRE-2026-12-20.md) · [Бандл](artifacts/xgw-p1-freepool-reply-latency-release.bundle)
+**Flash · Репетиция установки и отката.** Кандидат [`40531735`](https://github.com/1521572-lang/xgw/commit/40531735ac6269e694b0eb2d57f9882828d269a2) проверяет принятый архив `eca15d15…` и возврат к v0.2.0 `ae5c6b30…` в одноразовой VM. После VM сверить готовность шлюза только для чтения. Используется база из отчёта выполненной установки `733b9078`. Для рабочего шлюза `APPLY=SKIPPED`. [ТЗ Flash](P1-FREEPOOL-REPLY-LATENCY-SYSTEM-THINKCENTRE-2026-12-20.md) · [Бандл](artifacts/xgw-p1-freepool-reply-latency-system.bundle)
+
+**P1 · Linux-архив FreePool принят.** На `0a0d892f` совпали две сборки, SHA-256 `eca15d155edeb2b6d3f072a1240dab827398b3cd4887f12e2ddd05209d1680cd`, 2 211 584 байта. От v0.2.0 отличаются два файла Qt с совпадающими метаданными. Прошли TARGET 63/63, REGRESSION 16/16, BUILD_CONTRACT 33/33 и 127 проверок Qt из временного префикса, включая 64 offscreen и 63 X11. `APPLY=SKIPPED`. [Отчёт ThinkCentre](../reports/2026-12-20T1935Z_p1-freepool-reply-latency-release.md)
 
 **P2 · Отвечающие серверы FreePool в Qt приняты.** На `870080b6` воспроизведён отказ родителя. Прошли TARGET 1/1, REGRESSION 188/188, X11 2/2 и шесть дополнительных проверок на фикстурах, включая каталог из 3 200 строк. Проверка ширин и тем отдельно прошла в X11. Подтверждены сортировка, задержка и граница трёх часов, отдельный допуск, поиск и ноль POST-запросов. На ширине 200–240 px таблица прокручивается по горизонтали. VM выключена штатно, `APPLY=SKIPPED`. [Отчёт ThinkCentre](../reports/2026-12-20T1850Z_p2-freepool-reply-latency.md)
 

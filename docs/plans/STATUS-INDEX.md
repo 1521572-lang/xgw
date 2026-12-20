@@ -2,7 +2,9 @@
 
 ## Состояние на 20 декабря 2026 года
 
-**P1 · Linux-архив FreePool.** Ожидает приёмки на `0a0d892f`. Сверяются две сборки, два изменённых члена архива и запуск Qt из временного префикса. [ТЗ Flash](../handoff/P1-FREEPOOL-REPLY-LATENCY-RELEASE-THINKCENTRE-2026-12-20.md)
+**P1 · Системная приёмка архива FreePool.** Ожидает репетиции установки и отката на `40531735` от базы `ae5c6b30…`. Критерий включает совпадение 636 файлов, проверку Qt и LAN, восстановление юнитов и выключение VM. [ТЗ Flash](../handoff/P1-FREEPOOL-REPLY-LATENCY-SYSTEM-THINKCENTRE-2026-12-20.md)
+
+**P1 · Linux-архив FreePool.** Принято на `0a0d892f` по ТЗ `cf09508c`. Обе сборки `eca15d15…` совпали, изменились два файла Qt, метаданные сохранены. TARGET 63/63, REGRESSION 16/16, BUILD_CONTRACT 33/33 и PACKED_GUI 127/127. `APPLY=SKIPPED`. [Отчёт ThinkCentre](../reports/2026-12-20T1935Z_p1-freepool-reply-latency-release.md)
 
 **P2 · Отвечающие серверы FreePool в Qt.** Принято на `870080b6` по ТЗ `802ff060`. Регрессия 188/188, X11 2/2, дополнительные фикстуры 6/6 с отдельной проверкой ширин и тем в X11. Подтверждены фильтр свежих ответов, время пробы, допуск, ноль POST-запросов и штатное выключение VM. `APPLY=SKIPPED`. [Отчёт ThinkCentre](../reports/2026-12-20T1850Z_p2-freepool-reply-latency.md)
 
