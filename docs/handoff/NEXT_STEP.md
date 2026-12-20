@@ -1,4 +1,6 @@
-# Следующие шаги · P1 · Интеграция завершена
+# Следующие шаги · P1 · Репетиция выпуска Linux и аттестация
+
+**P1 · Репетиция выпуска Linux и аттестация.** На кандидате `01eedbbf` GitHub Actions сверяет две нативные сборки перед аттестацией и сохраняет версии тулчейна. Flash проверит сборку и происхождение в отдельной тестовой ветке, затем сравнит SHA-256 с принятой поставкой. Публикация тега и выпуска требует отдельного решения. [ТЗ Flash `5851aafa`](https://github.com/1521572-lang/xgw/blob/5851aafa451aaf27d08e15afd2fec2516dc158fe/docs/handoff/P1-LINUX-RELEASE-REHEARSAL-THINKCENTRE-2026-12-20.md) · [Бандл кандидата](https://github.com/1521572-lang/xgw/blob/5851aafa451aaf27d08e15afd2fec2516dc158fe/docs/handoff/artifacts/xgw-p1-linux-release-rehearsal.bundle).
 
 **P1 · Интеграция завершена.** По подтверждению владельца `main` и `integration/proton-ui-20261211` обновлены fast-forward до одного проверенного коммита `2ecf02f5`. Перед слиянием ветки указывали на `71ba93b1` и `032eecd6` соответственно. Выпуск и тег требуют отдельного решения. На ThinkCentre действует ранее принятая установка `b5cbbdeb`. [Коммит `2ecf02f5`](https://github.com/1521572-lang/xgw/commit/2ecf02f594cc5dfc3e2a24b377324ab8badc6869).
 
