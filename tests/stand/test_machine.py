@@ -24,11 +24,12 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import stat
 import sys
 import tarfile
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlencode
@@ -1267,6 +1268,7 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     local_rollback = os.environ.get("XGW_TEST_RELEASE_LOCAL_UNIT_ROLLBACK") == "1"
     unit_transition = os.environ.get("XGW_TEST_RELEASE_UNIT_TRANSITION") == "1" or local_rollback
     sidebar_check = os.environ.get("XGW_TEST_RELEASE_GUI_SIDEBAR") == "1"
+    gui_catalog = os.environ.get("XGW_TEST_RELEASE_GUI_CATALOG") == "1"
     gui_assets = os.environ.get("XGW_TEST_RELEASE_GUI_ASSETS") == "1"
     gui_window = os.environ.get("XGW_TEST_RELEASE_GUI_WINDOW") == "1"
     gui_locations = os.environ.get("XGW_TEST_RELEASE_GUI_LOCATIONS") == "1"
@@ -1282,6 +1284,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     if (previous_source / "src/xgw/gui/proton-files.txt").is_file():
         shutil.copytree(previous_source / "vpn_ui", previous / "vpn_ui")
     shutil.copyfile(previous_source / "config.example.toml", previous / "config.example.toml")
+    previous_bundle = previous_source / zapret2_bundle.RELATIVE
+    if previous_bundle.is_dir():
+        shutil.copytree(previous_bundle, previous / zapret2_bundle.RELATIVE)
 
     def put_cores():
         accepted = {}
@@ -1433,11 +1438,25 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
 
     def check_installed_interfaces(source, phase):
         check_panel_http(source, phase)
-        if not (sidebar_check or gui_assets or gui_window or gui_locations):
+        if gui_catalog:
+            from docs.helpers import install_code_readiness as readiness
+
+            expected_files = readiness.manifest(source)
+            assert readiness.installed_matches(expected_files, box.root), phase
+            bundle = zapret2_bundle.RELATIVE
+            assert zapret2_bundle.validate(paths.opt / bundle) == (
+                zapret2_bundle.validate(source / bundle)
+            ), phase
+            with closing(sqlite3.connect(paths.db_file.as_uri() + "?mode=ro", uri=True)) as db:
+                assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)], phase
+            print(f"RELEASE_FILES {phase} MATCH={len(expected_files)} BUNDLE=MATCH DB=OK", flush=True)
+        if not (sidebar_check or gui_assets or gui_window or gui_locations or gui_catalog):
             return
         files = {}
         if sidebar_check:
             files["SIDEBAR"] = ("vpn_ui/xgw/sidebar.py", "_desktop/vpn_ui/xgw/sidebar.py")
+        if gui_catalog:
+            files["GUI_CATALOG"] = ("vpn_ui/xgw/catalog.py", "_desktop/vpn_ui/xgw/catalog.py")
         if gui_window:
             files["GUI_WINDOW"] = ("vpn_ui/xgw/window.py", "_desktop/vpn_ui/xgw/window.py")
         if gui_locations:
@@ -1481,6 +1500,7 @@ observed = {
 }
 for label, module in (
     ("SIDEBAR", "vpn_ui.xgw.sidebar"),
+    ("GUI_CATALOG", "vpn_ui.xgw.catalog"),
     ("GUI_WINDOW", "vpn_ui.xgw.window"),
     ("GUI_LOCATIONS", "vpn_ui.xgw.locations"),
 ):
@@ -1505,9 +1525,11 @@ print(json.dumps(observed))
         observed = json.loads(box.run("python3", "-I", "-B", "-c", probe, arguments, timeout=30).stdout)
         if gui_assets:
             stamp = observed.pop("STAMP")
-            if source == release:
+            if source == release or gui_catalog:
                 assert isinstance(stamp, str) and re.fullmatch(r"[a-f0-9]{16}", stamp), phase
                 assert gui_stamps.setdefault(source, stamp) == stamp, phase
+                if gui_catalog and source == previous:
+                    assert stamp != gui_stamps[release], phase
             else:
                 assert stamp is None, phase
             print(f"RELEASE_GUI_STAMP {phase} {stamp or 'LEGACY'}", flush=True)
@@ -1589,6 +1611,9 @@ print(json.dumps(observed))
     if sidebar_check:
         check_rejected_asset(release / "vpn_ui/xgw/sidebar.py", "REJECTED_SIDEBAR",
                              "RELEASE_INCOMPLETE_GUI_REJECTED")
+    if gui_catalog:
+        check_rejected_asset(release / "vpn_ui/xgw/catalog.py", "REJECTED_GUI_CATALOG",
+                             "RELEASE_INCOMPLETE_GUI_CATALOG_REJECTED")
     if gui_assets:
         check_rejected_asset(release / "vpn_ui/assets/map_points.json", "REJECTED_GUI_MAP",
                              "RELEASE_INCOMPLETE_GUI_MAP_REJECTED")
