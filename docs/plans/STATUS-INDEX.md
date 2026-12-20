@@ -2,6 +2,8 @@
 
 ## Состояние на 20 декабря 2026 года
 
+**P2 · Отвечающие серверы FreePool в Qt.** Ожидает приёмки на `870080b6`, родитель `30bff0ad`. В таблице показана задержка по пробе шлюза. Свежие отвечающие серверы видны отдельно от полной выдачи и допуска к трафику. Целевой сценарий `test_pool_sidebar_defaults_to_fresh_replies`. [Модель](https://github.com/1521572-lang/xgw/blob/870080b652dd508b7a074f07496a5fb94d5dea8b/vpn_ui/xgw/catalog.py) · [Qt](https://github.com/1521572-lang/xgw/blob/870080b652dd508b7a074f07496a5fb94d5dea8b/vpn_ui/xgw/sidebar.py) · [ТЗ Flash](../handoff/P2-FREEPOOL-REPLY-LATENCY-THINKCENTRE-2026-12-20.md)
+
 **P2 · Tailscale SSH.** На `12e05819` по ТЗ `80f56668` принята диагностика Tailscale SSH. На родителе воспроизведены шесть отказов подмены CLI. Прошли TARGET 13/13, REGRESSION 155/155 и CONSUMERS 277 проверок с одним штатным пропуском. Лимит CONSUMERS увеличен с 12 до 45 минут, полный прогон занял 15:32. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт повторного прогона](https://github.com/1521572-lang/xgw/blob/b81d3778c1968195f6f5ec5baa61459111e0c757/docs/reports/2026-12-16T1620Z_p2-tailscale-ssh-advisory-r2.md).
 
 **P1 · Подготовка плоского формата Xray.** На `b3866232` по ТЗ `6f8742b7` принято чтение плоских SOCKS-мостов к sing-box. Воспроизведены пять ожидаемых отказов родителя, прошли TARGET 7/7, CORE 186/186 и POOL_UI 87/87. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт ThinkCentre](https://github.com/1521572-lang/xgw/blob/c46859121904360e672f90da5f72bdbfc7fb0bb7/docs/reports/2026-12-16T1655Z_p1-xray-flat-singbox-bridges.md).
