@@ -1,6 +1,8 @@
-# Следующие шаги · P1 · Репетиция установки и отката FreePool
+# Следующие шаги · Репетиция FreePool и проверка режима YouTube с VPN
 
 **Flash · Репетиция установки и отката.** Кандидат [`40531735`](https://github.com/1521572-lang/xgw/commit/40531735ac6269e694b0eb2d57f9882828d269a2) проверяет принятый архив `eca15d15…` и возврат к v0.2.0 `ae5c6b30…` в одноразовой VM. После VM сверить готовность шлюза только для чтения. Используется база из отчёта выполненной установки `733b9078`. Для рабочего шлюза `APPLY=SKIPPED`. [ТЗ Flash](P1-FREEPOOL-REPLY-LATENCY-SYSTEM-THINKCENTRE-2026-12-20.md) · [Бандл](artifacts/xgw-p1-freepool-reply-latency-system.bundle)
+
+**Flash · Следом за репетицией FreePool — YouTube и VPN.** [Кандидат `c4e8f76e`](https://github.com/1521572-lang/xgw/commit/c4e8f76e3e536b2b32fd5c73147cced8ee62f3c3) выделяет выборочный режим в Qt и веб-панели. Проверить две темы, сохранение VPN подписок, подтверждения и возврат при отказе на фикстурах. Используйте отдельный отчёт и SHA коммита, добавившего карточку. ТЗ `ee1bc6e6` и принятый архив FreePool остаются без изменений. `APPLY=SKIPPED`. [ТЗ Flash](P2-YOUTUBE-SELECTIVE-UI-THINKCENTRE-2026-12-20.md) · [Бандл](artifacts/xgw-p2-youtube-selective-ui.bundle)
 
 **P1 · Linux-архив FreePool принят.** На `0a0d892f` совпали две сборки, SHA-256 `eca15d155edeb2b6d3f072a1240dab827398b3cd4887f12e2ddd05209d1680cd`, 2 211 584 байта. От v0.2.0 отличаются два файла Qt с совпадающими метаданными. Прошли TARGET 63/63, REGRESSION 16/16, BUILD_CONTRACT 33/33 и 127 проверок Qt из временного префикса, включая 64 offscreen и 63 X11. `APPLY=SKIPPED`. [Отчёт ThinkCentre](../reports/2026-12-20T1935Z_p1-freepool-reply-latency-release.md)
 
