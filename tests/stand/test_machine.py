@@ -1272,6 +1272,10 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     gui_assets = os.environ.get("XGW_TEST_RELEASE_GUI_ASSETS") == "1"
     gui_window = os.environ.get("XGW_TEST_RELEASE_GUI_WINDOW") == "1"
     gui_locations = os.environ.get("XGW_TEST_RELEASE_GUI_LOCATIONS") == "1"
+    youtube_ui = os.environ.get("XGW_TEST_RELEASE_YOUTUBE_SELECTIVE") == "1"
+    if youtube_ui:
+        assert os.environ.get("XGW_TEST_RELEASE_PANEL_HTTP") == "1"
+        assert gui_catalog and gui_assets and sidebar_check
     assert not installed_code.exists()
     release = box.share / "archive"
     previous = box.share / "previous"
@@ -1411,33 +1415,62 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             return
         panel_url = f"http://127.0.0.1:{PANEL_PORT}"
 
-        def check_asset(name, url, kind, *options):
-            expected = (source / "src/xgw/ui" / name).read_bytes()
-            assert expected and (installed_code / "ui" / name).read_bytes() == expected, (phase, name)
-            response_body = box.share / f"served-{name}"
+        def check_assets(assets, *options):
+            outputs = []
+            requests = []
+            for name, url, kind in assets:
+                expected = (source / "src/xgw/ui" / name).read_bytes()
+                assert expected and (installed_code / "ui" / name).read_bytes() == expected, (
+                    phase, name,
+                )
+                response_body = box.share / f"served-{phase}-{name}"
+                requests.extend(("--output", str(response_body), url))
+                outputs.append((name, kind, response_body, expected))
             response = box.run(
                 "curl", "--noproxy", "*", "--fail", "--silent", "--show-error",
                 "--retry", "5", "--retry-connrefused", "--retry-max-time", "15",
-                "--max-time", "10", "--output", str(response_body), "--write-out", "%{http_code}",
-                *options, url, check=False, timeout=30,
+                "--max-time", "10", "--write-out", "%{http_code}\n",
+                *options, *requests, check=False, timeout=30 * len(outputs),
             )
-            status = response.stdout.strip()
-            assert response.returncode == 0 and status == "200", (phase, name, response.returncode, status)
-            assert response_body.read_bytes() == expected, (phase, name)
-            print(f"RELEASE_PANEL_{kind} {phase} SHA256={hashlib.sha256(expected).hexdigest()}", flush=True)
+            statuses = response.stdout.strip().splitlines()
+            assert response.returncode == 0 and statuses == ["200"] * len(outputs), (
+                phase, response.returncode, statuses,
+            )
+            for name, kind, response_body, expected in outputs:
+                assert response_body.read_bytes() == expected, (phase, name)
+                digest = hashlib.sha256(expected).hexdigest()
+                print(f"RELEASE_PANEL_{kind} {phase} SHA256={digest}", flush=True)
 
-        check_asset("app.js", f"{panel_url}/app.js", "JS")
+        static = [("app.js", f"{panel_url}/app.js", "JS")]
+        if youtube_ui:
+            static.extend([
+                ("zapret2.js", f"{panel_url}/zapret2.js", "ZAPRET2_JS"),
+                ("zapret2.css", f"{panel_url}/zapret2.css", "ZAPRET2_CSS"),
+            ])
+        check_assets(static)
         login = _xgw(gw, "panel", timeout=30)
         assert login.returncode == 0, (phase, "one-time panel URL")
         urls = [word for word in login.stdout.split() if word.startswith(f"{panel_url}/?login=")]
         assert len(urls) == 1, (phase, "one-time panel URL")
-        check_asset("index.html", urls[0], "HTML", "--location", "--max-redirs", "1",
-                    "--cookie-jar", "/dev/null")
+        # Fetch both pages in the same visit, without persisting the fixture's login.
+        pages = [("index.html", urls[0], "HTML")]
+        if youtube_ui:
+            pages.append(("zapret2.html", f"{panel_url}/zapret2", "ZAPRET2_HTML"))
+        check_assets(pages, "--location", "--max-redirs", "1", "--cookie-jar", "/dev/null")
 
     gui_stamps = {}
 
     def check_installed_interfaces(source, phase):
         check_panel_http(source, phase)
+        if youtube_ui:
+            card = _panel_state(gw)["zapret2"]
+            assert card["mode"] == "off" and card["without_vpn"] is False, phase
+            if source == release:
+                assert card["youtube_scope"] is True, phase
+            else:
+                assert "youtube_scope" not in card, phase
+            scope = "TRUE" if source == release else "ABSENT"
+            print(f"RELEASE_YOUTUBE_SCOPE {phase} SCOPE={scope} MODE=off", flush=True)
         if gui_catalog:
             from docs.helpers import install_code_readiness as readiness
 
@@ -1457,6 +1490,14 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             files["SIDEBAR"] = ("vpn_ui/xgw/sidebar.py", "_desktop/vpn_ui/xgw/sidebar.py")
         if gui_catalog:
             files["GUI_CATALOG"] = ("vpn_ui/xgw/catalog.py", "_desktop/vpn_ui/xgw/catalog.py")
+        if youtube_ui:
+            for label, name in (
+                ("GUI_OPERATIONS", "gui/operations.py"),
+                ("GUI_ZAPRET2", "gui/zapret2.py"),
+                ("ZAPRET2_CONTROL", "watch/zapret2_control.py"),
+                ("ZAPRET2_MANAGEMENT", "watch/zapret2_management.py"),
+            ):
+                files[label] = (f"src/xgw/{name}", name)
         if gui_window:
             files["GUI_WINDOW"] = ("vpn_ui/xgw/window.py", "_desktop/vpn_ui/xgw/window.py")
         if gui_locations:
@@ -1503,6 +1544,10 @@ for label, module in (
     ("GUI_CATALOG", "vpn_ui.xgw.catalog"),
     ("GUI_WINDOW", "vpn_ui.xgw.window"),
     ("GUI_LOCATIONS", "vpn_ui.xgw.locations"),
+    ("GUI_OPERATIONS", "xgw.gui.operations"),
+    ("GUI_ZAPRET2", "xgw.gui.zapret2"),
+    ("ZAPRET2_CONTROL", "xgw.watch.zapret2_control"),
+    ("ZAPRET2_MANAGEMENT", "xgw.watch.zapret2_management"),
 ):
     if label not in paths:
         continue
@@ -1554,7 +1599,7 @@ print(json.dumps(observed))
                                check=False, timeout=60)
             details = rejected.stdout + rejected.stderr
             assert rejected.returncode == 1 and asset.name in details, details
-            if phase == "REJECTED":
+            if asset.parent == release / "src/xgw/ui":
                 assert "веб-панели" in details, details
         finally:
             asset.write_bytes(contents)
@@ -1608,6 +1653,11 @@ print(json.dumps(observed))
     if os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1":
         check_rejected_asset(release / "src/xgw/ui/index.html", "REJECTED",
                              "RELEASE_INCOMPLETE_PANEL_REJECTED")
+    if youtube_ui:
+        for suffix in ("html", "css", "js"):
+            label = f"ZAPRET2_{suffix.upper()}"
+            check_rejected_asset(release / "src/xgw/ui" / f"zapret2.{suffix}",
+                                 f"REJECTED_{label}", f"RELEASE_INCOMPLETE_{label}_REJECTED")
     if sidebar_check:
         check_rejected_asset(release / "vpn_ui/xgw/sidebar.py", "REJECTED_SIDEBAR",
                              "RELEASE_INCOMPLETE_GUI_REJECTED")
