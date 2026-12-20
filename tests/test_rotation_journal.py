@@ -54,6 +54,59 @@ def test_ignores_nested_status_words_and_reports_no_observed_span():
     assert not any(result["rotation_apply"].values())
 
 
+def test_related_changes_separate_proposals_outcomes_and_failure_driven_rotation():
+    rating = "apply: перестановка по рейтингу: "
+    profile = "apply: профиль обхода: "
+    api = "применено через API без перезапуска"
+    proposal = "rotation: в работу — «private winner» вместо «private previous»"
+    rows = [
+        _row(proposal),
+        _row(proposal),  # A proposal need not result in a separate apply.
+        _row(rating + api + ": private route detail"),
+        _row(rating + "изменений нет"),
+        _row(profile + "конфиг отклонён, Xray работает на прежнем (private error)"),
+        _row(profile + api + " private unknown outcome"),
+        *[_row(profile + api) for _ in range(12)],
+        _row("rotation: замена участников: private"),
+        _row("apply: замена участника: " + api),
+        _row("provider included: " + profile + api),
+        _row(rating + api, _SYSTEMD_UNIT="xgw-xray.service"),
+        _row(rating + api, _SYSTEMD_INVOCATION_ID="b" * 32),
+        _row(profile + api, __REALTIME_TIMESTAMP="7000000"),
+        _row(profile + api, __REALTIME_TIMESTAMP=None),
+    ]
+    opts = {"window": (4_000_000, 7_000_000), "include_event_ages": True}
+    old = check.summarize(rows, INVOCATION, **opts)
+    result = check.summarize(rows, INVOCATION, include_related_changes=True, **opts)
+    assert "private" not in json.dumps(result) and INVOCATION not in json.dumps(result)
+    related = result.pop("related_changes")
+    assert result == old
+    assert result["events"]["rotation_committed"] == result["rotation_apply"]["api"] == 1
+    assert result["last_recognized_event"] == "rotation_apply_api"
+    assert related["rating_rebalance_proposals"] == 2
+    assert {key: count for key, count in related["rating_rebalance_apply"].items() if count} == {
+        "api": 1, "unchanged": 1,
+    }
+    assert {key: count for key, count in related["profile_apply"].items() if count} == {
+        "api": 12, "rejected": 1, "unknown": 1,
+    }
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_journal_cli_related_changes_opt_in(monkeypatch, capsys, enabled):
+    argv = ["rotation_journal", "--invocation", INVOCATION]
+    if enabled:
+        argv.append("--include-related-changes")
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(sys, "stdin", StringIO(_row("apply: профиль обхода: изменений нет")))
+    assert check.main() == 0
+    result = json.loads(capsys.readouterr().out)
+    if enabled:
+        assert result["related_changes"]["profile_apply"]["unchanged"] == 1
+    else:
+        assert "related_changes" not in result
+
+
 def test_prepare_failures_report_fixed_categories_without_details():
     rows = [
         _row(check.PREPARE_WARNING + "новое поколение не прошло настоящий запрос через мост: "

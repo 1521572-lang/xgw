@@ -278,6 +278,37 @@ def test_rotation_evidence_separates_decision_and_preceding_journal(
         assert journal["last_event_age_us"]["xray_restart_required"] == 1
 
 
+@pytest.mark.parametrize("updated", [2_000, 1_800])
+def test_rotation_evidence_cli_related_changes_follow_snapshot_gate(
+        tmp_path, monkeypatch, capsys, updated):
+    _gui_status(tmp_path, updated=updated, state="DEGRADED")
+    invocation = "a" * 32
+    monkeypatch.setattr(sys, "argv", ["check", "rotation-evidence", "--root", str(tmp_path),
+                                     "--invocation", invocation, "--include-related-changes"])
+    monkeypatch.setattr(sys, "stdin", [json.dumps({
+        "_SYSTEMD_UNIT": "xgw.service", "_SYSTEMD_INVOCATION_ID": invocation,
+        "__REALTIME_TIMESTAMP": "1999999999",
+        "MESSAGE": "apply: перестановка по рейтингу: применено через API без перезапуска",
+    })])
+    monkeypatch.setattr(check, "time", SimpleNamespace(time=lambda: 2_001))
+    assert check.main() == 1
+    result = json.loads(capsys.readouterr().out)
+    if updated == 2_000:
+        journal = result["journal"]
+        assert journal["related_changes"]["rating_rebalance_apply"]["api"] == 1
+        assert journal["rotation_apply"]["api"] == journal["events"]["rotation_committed"] == 0
+    else:
+        assert result["journal"] is None
+
+
+def test_rotation_related_changes_flag_requires_evidence_mode(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["check", "gui-snapshot", "--include-related-changes"])
+    with pytest.raises(SystemExit) as error:
+        check.main()
+    assert error.value.code == 2
+    assert "apply only to rotation-evidence" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(("started", "start", "clipped"), [
     (1000, 3600, False),
     (8000, 8000, True),

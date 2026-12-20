@@ -251,7 +251,7 @@ def gui_snapshot(root: Path, now: float | None = None, *, include_rotation: bool
 def rotation_evidence(
     root: Path, journal: Iterable[str], invocation: str, now: float | None = None,
     *, window_seconds: int = ROTATION_WINDOW_SECONDS, invocation_start_unix: int | None = None,
-    projection_root: Path | None = None,
+    projection_root: Path | None = None, include_related_changes: bool = False,
 ) -> dict:
     """Pair a rotation snapshot with a bounded journal window of the same invocation."""
     from .rotation_journal import summarize
@@ -289,6 +289,7 @@ def rotation_evidence(
     result["journal"] = summarize(
         journal, invocation, window=(start, end),
         include_event_ages=True, include_restart_sections=True,
+        include_related_changes=include_related_changes,
     )
     if invocation_start_unix is not None:
         result["journal"]["window"].update(
@@ -330,6 +331,8 @@ def main() -> int:
                         help="Unix start time of the same xgw.service invocation")
     parser.add_argument("--projection-root", type=Path,
                         help="Compare the current rotation plan under this root")
+    parser.add_argument("--include-related-changes", action="store_true",
+                        help="Count rating proposals and separate rating/profile apply outcomes")
     args = parser.parse_args()
     if args.mode == "rotation-evidence":
         if not re.fullmatch(r"[a-f0-9]{32}", args.invocation or "") or args.invocation == "0" * 32:
@@ -339,8 +342,10 @@ def main() -> int:
             parser.error("--window-seconds must be between 1 and 86400")
         if args.invocation_start_unix is not None and args.invocation_start_unix <= 0:
             parser.error("--invocation-start-unix must be positive")
-    elif any(value is not None for value in (args.invocation, args.window_seconds,
-                                             args.invocation_start_unix, args.projection_root)):
+    elif args.include_related_changes or any(
+        value is not None for value in (args.invocation, args.window_seconds,
+                                        args.invocation_start_unix, args.projection_root)
+    ):
         parser.error("journal and projection options apply only to rotation-evidence")
     try:
         if args.mode == "settings":
@@ -355,6 +360,7 @@ def main() -> int:
                                     else args.window_seconds),
                     invocation_start_unix=args.invocation_start_unix,
                     projection_root=args.projection_root,
+                    include_related_changes=args.include_related_changes,
                 )
             else:
                 result = gui_snapshot(args.root, include_rotation=args.mode == "rotation-snapshot")

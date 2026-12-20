@@ -29,6 +29,12 @@ EVENTS = {
 ROTATION_APPLY = "apply: замена участника: "
 APPLY_MODES = ("api", "restart", "restart_deferred", "rejected", "rollback", "failed")
 OUTCOMES = {mode: describe(ApplyOutcome(mode)) for mode in APPLY_MODES}
+RATING_PROPOSAL = "rotation: в работу — "
+RELATED_APPLY = {
+    "apply: перестановка по рейтингу: ": "rating_rebalance_apply",
+    "apply: профиль обхода: ": "profile_apply",
+}
+RELATED_OUTCOMES = {**OUTCOMES, "unchanged": describe(ApplyOutcome("unchanged"))}
 PREPARE_WARNING = EVENTS["generation_prepare_failed"] + " "
 XRAY_RESTART_REQUIRED = "смена поколения потребовала бы перезапуска Xray"
 XRAY_RESTART_SECTION_LABELS = {
@@ -111,10 +117,15 @@ def _xray_restart_labels(reason: str) -> set[str | None]:
             for label in reason.removeprefix(prefix).split(",")}
 
 
+def _apply_mode(value: str, descriptions: dict[str, str]) -> str | None:
+    return next((mode for mode, text in descriptions.items()
+                 if value == text or value.startswith((text + ":", text + " ("))), None)
+
+
 def summarize(
     lines: Iterable[str], invocation: str, *, window: tuple[int, int] | None = None,
     include_spacing: bool = False, include_event_ages: bool = False,
-    include_restart_sections: bool = False,
+    include_restart_sections: bool = False, include_related_changes: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     if include_event_ages and window is None:
@@ -131,6 +142,11 @@ def summarize(
     first = last = None
     last_event = None
     spacing = _RotationErrorSpacing() if include_spacing else None
+    related_applies = (
+        {name: dict.fromkeys((*RELATED_OUTCOMES, "unknown"), 0)
+         for name in RELATED_APPLY.values()} if include_related_changes else None
+    )
+    rating_proposals = 0
     for line in lines:
         try:
             row = json.loads(line)
@@ -155,10 +171,17 @@ def summarize(
             first = timestamp if first is None else min(first, timestamp)
             last = timestamp if last is None else max(last, timestamp)
         body = log_body(row["MESSAGE"])
+        if related_applies is not None:
+            if body.startswith(RATING_PROPOSAL):
+                rating_proposals += 1
+            for prefix, name in RELATED_APPLY.items():
+                if body.startswith(prefix):
+                    mode = _apply_mode(body.removeprefix(prefix), RELATED_OUTCOMES)
+                    related_applies[name][mode or "unknown"] += 1
+                    break
         if body.startswith(ROTATION_APPLY):
             value = body.removeprefix(ROTATION_APPLY)
-            mode = next((mode for mode, text in OUTCOMES.items()
-                         if value == text or value.startswith((text + ":", text + " ("))), None)
+            mode = _apply_mode(value, OUTCOMES)
             if mode is not None:
                 outcomes[mode] += 1
                 last_event = "rotation_apply_" + mode
@@ -211,6 +234,9 @@ def summarize(
             "counts": restart_sections,
             "unclassified_records": unclassified_restart_records,
         }
+    if related_applies is not None:
+        result["related_changes"] = {"rating_rebalance_proposals": rating_proposals,
+                                     **related_applies}
     return result
 
 
@@ -225,6 +251,8 @@ def main() -> int:
                         help="Measure the age of the latest events relative to the window end")
     parser.add_argument("--include-restart-sections", action="store_true",
                         help="Count known config sections in Xray restart requirements")
+    parser.add_argument("--include-related-changes", action="store_true",
+                        help="Count rating proposals and separate rating/profile apply outcomes")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-f0-9]{32}", args.invocation) or args.invocation == "0" * 32:
         parser.error("invalid systemd invocation ID")
@@ -240,6 +268,7 @@ def main() -> int:
         sys.stdin, args.invocation, window=window, include_spacing=args.include_spacing,
         include_event_ages=args.include_event_ages,
         include_restart_sections=args.include_restart_sections,
+        include_related_changes=args.include_related_changes,
     )
     print(json.dumps(result, sort_keys=True))
     return 0 if result["records"] else 2
