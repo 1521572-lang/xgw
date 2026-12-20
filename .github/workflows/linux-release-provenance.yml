@@ -16,6 +16,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      XGW_GCC_13_VERSION: '13.3.0-6ubuntu2~24.04.2'
+      XGW_GLIBC_VERSION: '2.39-0ubuntu8.13'
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
@@ -24,10 +27,32 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install native build dependencies
+        shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y make gcc pkg-config liblua5.4-dev \
-            libnetfilter-queue-dev libnfnetlink-dev libmnl-dev libcap-dev zlib1g-dev
+          apt-cache policy gcc-13 libc6 libc6-dev libc-bin
+          sudo apt-get install --no-install-recommends --no-remove -y make gcc \
+            "gcc-13=$XGW_GCC_13_VERSION" "libc6=$XGW_GLIBC_VERSION" \
+            "libc6-dev=$XGW_GLIBC_VERSION" "libc-bin=$XGW_GLIBC_VERSION" \
+            pkg-config liblua5.4-dev libnetfilter-queue-dev libnfnetlink-dev \
+            libmnl-dev libcap-dev zlib1g-dev
+      - name: Verify the accepted native toolchain
+        shell: bash
+        run: |
+          compiler=$(/usr/bin/cc --version)
+          if [[ "$compiler" != *"Ubuntu $XGW_GCC_13_VERSION)"* ]]; then
+            printf '::error::The compiler used by the build differs from the accepted GCC package\n'
+            printf '%s\n' "$compiler"
+            exit 1
+          fi
+          test "$(dpkg-query -W -f='${Version}' gcc-13)" = "$XGW_GCC_13_VERSION"
+          for package in libc6 libc6-dev libc-bin; do
+            installed=$(dpkg-query -W -f='${Version}' "$package")
+            if [[ "$installed" != "$XGW_GLIBC_VERSION" ]]; then
+              printf '::error::%s has version %s, expected %s\n' "$package" "$installed" "$XGW_GLIBC_VERSION"
+              exit 1
+            fi
+          done
       - name: Record the build environment
         shell: bash
         run: |
@@ -38,7 +63,7 @@ jobs:
             /usr/bin/cc --version
             /usr/bin/ld --version
             dpkg-query -W -f='${binary:Package} ${Version}\n' \
-              gcc libc6 libc6-dev make pkg-config liblua5.4-dev libnetfilter-queue-dev \
+              gcc gcc-13 libc6 libc6-dev libc-bin make pkg-config liblua5.4-dev libnetfilter-queue-dev \
               libnfnetlink-dev libmnl-dev libcap-dev zlib1g-dev
             printf '```\n'
           } | tee -a "$GITHUB_STEP_SUMMARY"
