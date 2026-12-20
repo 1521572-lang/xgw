@@ -3212,7 +3212,10 @@ def test_home_exit_member_is_replaced_after_leak_clears(tmp_path, monkeypatch):
 
         monkeypatch.setattr(daemon, "_manual_active", lambda: False)
         daemon.t += 20
-        assert daemon.tick() is State.HEALTHY and leaking not in daemon.tags("proxy")
+        # Состав проверяем после применения фоновой сборки.
+        daemon.refresh_wait = None
+        assert daemon.tick() is State.HEALTHY
+        assert leaking not in daemon.tags("proxy")
         rotation = [event for event in daemon.events() if event.startswith("rotation:")]
         assert len(rotation) == 1 and f"сами выходят в RU: {leaking}" in rotation[0]
     finally:
