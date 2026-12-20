@@ -19,6 +19,15 @@ from .gui_dashboard_prefix import stage
 ROOT = Path(__file__).resolve().parents[2]
 TEST_FILE = "tests/test_vpn_ui_dashboard.py"
 INPUT_FILES = (TEST_FILE, "tests/conftest.py", "tests/fixtures/gui/state-work.json")
+QT_TEST_FILE = "tests/test_gui_qt.py"
+YOUTUBE_INPUTS = (
+    QT_TEST_FILE, "tests/panel_demo.py", "tests/fake_tailscale.py",
+    "tests/test_zapret2_panel.py", "docs/helpers/gui_dashboard_demo.py",
+)
+YOUTUBE_FILES = (
+    "gui/operations.py", "gui/zapret2.py", "ui/zapret2.css", "ui/zapret2.html",
+    "ui/zapret2.js", "watch/zapret2_control.py", "watch/zapret2_management.py",
+)
 SIDEBAR_TEST_FILE = "tests/test_vpn_ui_sidebar.py"
 SIDEBAR_CASES = ("removed-tree", "empty-search", "session_unavailable-tree",
                  "updated-choose", "outside-outside")
@@ -44,6 +53,16 @@ for module, root in ((client, lib / "xgw"), (catalog, desktop), (locations, desk
                      (panels, desktop), (sidebar, desktop), (window, desktop)):
     if not Path(module.__file__).resolve().is_relative_to(root):
         raise RuntimeError(f"Imported {module.__name__} outside the installed prefix")
+
+if sys.argv[6].startswith("PACKED_YOUTUBE_"):
+    from xgw.gui import operations, zapret2
+    from xgw.watch import zapret2_control, zapret2_management
+
+    for module in (operations, zapret2, zapret2_control, zapret2_management):
+        if not Path(module.__file__).resolve().is_relative_to(lib / "xgw"):
+            raise RuntimeError(f"Imported {module.__name__} outside the installed prefix")
+    # Only the staged fixtures and test modules are visible alongside the installed code.
+    sys.path[2:2] = [str(checks), str(checks / "tests")]
 
 print("IMPORTS=INSTALLED_PREFIX", flush=True)
 raise SystemExit(pytest.main([
@@ -79,7 +98,7 @@ def check_gui(
     junit = output / f"{phase}.xml"
     command += [
         sys.executable, "-I", "-B", "-c", TEST_DRIVER, str(prefix / "opt/xgw/lib"),
-        str(checks), str(junit), str(checks / test_file), test,
+        str(checks), str(junit), str(checks / test_file), test, phase,
     ]
     try:
         with (output / f"{phase}.log").open("w", encoding="utf-8") as log:
@@ -110,7 +129,7 @@ def rehearse(
     source_refresh: bool = False, country_refresh: bool = False, country_search: bool = False,
     location_scroll: bool = False, search_shortcut: bool = False, search_escape: bool = False,
     search_results_focus: bool = False, search_return_focus: bool = False,
-    freepool_reply_latency: bool = False,
+    freepool_reply_latency: bool = False, youtube_selective: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -129,6 +148,14 @@ def rehearse(
         stage(source, prefix, {**env, "XGW_ROOT": str(prefix)})
         print("PREFIX=PASS", flush=True)
         inputs = list(INPUT_FILES)
+        if youtube_selective:
+            inputs.extend(YOUTUBE_INPUTS)
+            for name in YOUTUBE_FILES:
+                packed = (source / "src/xgw" / name).read_bytes()
+                installed = prefix / "opt/xgw/lib/xgw" / name
+                if not packed or installed.read_bytes() != packed:
+                    raise ValueError(f"the installed {name} differs from the release archive")
+            print(f"PACKED_YOUTUBE_BYTES=MATCH FILES={len(YOUTUBE_FILES)}", flush=True)
         check_locations = country_refresh or country_search or location_scroll
         if server_action_focus or source_refresh or check_locations or search_return_focus:
             inputs.append(SIDEBAR_TEST_FILE)
@@ -316,6 +343,23 @@ def rehearse(
                     f"PACKED_FREEPOOL_REPLY{suffix}", platform,
                     "test_pool_sidebar_defaults_to_fresh_replies", (), prefix, checks, output, env,
                 ))
+        if youtube_selective:
+            for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
+                outcomes.append(check_gui(
+                    f"PACKED_YOUTUBE_PRIMARY{suffix}", platform,
+                    "test_zapret2_primary_keeps_vpn_and_separates_gateway_actions", (),
+                    prefix, checks, output, env, test_file=QT_TEST_FILE,
+                ))
+                outcomes.append(check_gui(
+                    f"PACKED_YOUTUBE_PRESETS{suffix}", platform,
+                    "test_zapret2_youtube_presets_only_edit_the_draft", (),
+                    prefix, checks, output, env, test_file=QT_TEST_FILE,
+                ))
+                outcomes.append(check_gui(
+                    f"PACKED_YOUTUBE_PREVIEW{suffix}", platform,
+                    "test_preview_renders_zapret2_on_open_and_refresh", ("dark", "light"),
+                    prefix, checks, output, env,
+                ))
     return 1 if 1 in outcomes else max(outcomes)
 
 
@@ -351,6 +395,8 @@ def main() -> int:
                         help="Also verify returning focus to search and empty-result refresh")
     parser.add_argument("--freepool-reply-latency", action="store_true",
                         help="Also verify recent FreePool replies and latency in the installed Qt UI")
+    parser.add_argument("--youtube-selective", action="store_true",
+                        help="Also verify packed YouTube and VPN controls, themes and web assets")
     args = parser.parse_args()
     try:
         result = rehearse(args.archive.resolve(), args.sha256, args.output.absolute(),
@@ -366,7 +412,8 @@ def main() -> int:
                           search_escape=args.search_escape,
                           search_results_focus=args.search_results_focus,
                           search_return_focus=args.search_return_focus,
-                          freepool_reply_latency=args.freepool_reply_latency)
+                          freepool_reply_latency=args.freepool_reply_latency,
+                          youtube_selective=args.youtube_selective)
     except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"PACKED_GUI=FAIL {exc}", flush=True)
         return 1

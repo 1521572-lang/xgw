@@ -195,6 +195,23 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
           (), release.TEST_FILE),),
         id="freepool-reply-latency",
     ),
+    pytest.param(
+        "youtube_selective",
+        tuple((f"src/xgw/{name}", f"installed {name} differs") for name in (
+            "gui/operations.py", "gui/zapret2.py", "ui/zapret2.css", "ui/zapret2.html",
+            "ui/zapret2.js", "watch/zapret2_control.py", "watch/zapret2_management.py",
+        )),
+        (
+            ("PACKED_YOUTUBE_PRIMARY",
+             "test_zapret2_primary_keeps_vpn_and_separates_gateway_actions", (),
+             "tests/test_gui_qt.py"),
+            ("PACKED_YOUTUBE_PRESETS", "test_zapret2_youtube_presets_only_edit_the_draft",
+             (), "tests/test_gui_qt.py"),
+            ("PACKED_YOUTUBE_PREVIEW", "test_preview_renders_zapret2_on_open_and_refresh",
+             ("dark", "light"), release.TEST_FILE),
+        ),
+        id="youtube-selective",
+    ),
 ])
 def test_gui_rehearsals_check_installed_modules(
     monkeypatch, tmp_path, enabled, xcb_rc, expected, option, modules, groups,
@@ -209,9 +226,15 @@ def test_gui_rehearsals_check_installed_modules(
             source.parent.mkdir(parents=True, exist_ok=True)
             source.write_bytes(body)
 
+    def installed_path(prefix, module):
+        lib = prefix / "opt/xgw/lib"
+        if module.startswith("src/"):
+            return lib / module.removeprefix("src/")
+        return lib / "xgw/_desktop" / module
+
     def stage(source, prefix, _env):
         for module, _ in modules:
-            installed = prefix / "opt/xgw/lib/xgw/_desktop" / module
+            installed = installed_path(prefix, module)
             installed.parent.mkdir(parents=True, exist_ok=True)
             installed.write_bytes(b"# drift\n" if module == drift else (source / module).read_bytes())
 
@@ -219,6 +242,10 @@ def test_gui_rehearsals_check_installed_modules(
               *, test_file=release.TEST_FILE):
         phases.append((phase, platform))
         assert (checks / test_file).is_file()
+        for name in ("tests/test_gui_qt.py", "tests/panel_demo.py", "tests/fake_tailscale.py",
+                     "tests/test_zapret2_panel.py", "docs/helpers/gui_dashboard_demo.py"):
+            assert (checks / name).is_file() == (enabled and option == "youtube_selective")
+        assert not (checks / "src").exists() and not (checks / "vpn_ui").exists()
         assert (checks / release.SIDEBAR_TEST_FILE).is_file() == (
             enabled and any(path == release.SIDEBAR_TEST_FILE for _, _, _, path in groups)
         )
@@ -226,7 +253,7 @@ def test_gui_rehearsals_check_installed_modules(
             assert test_file == release.TEST_FILE
             return 0
         for module, _ in modules:
-            assert (prefix / "opt/xgw/lib/xgw/_desktop" / module).read_bytes() == body
+            assert installed_path(prefix, module).read_bytes() == body
         stem = phase.removesuffix("_X11")
         expected_cases = {phase_stem: (node, cases, path)
                           for phase_stem, node, cases, path in groups}
@@ -241,7 +268,7 @@ def test_gui_rehearsals_check_installed_modules(
         for module, diagnostic in modules:
             drift = module
             with pytest.raises(ValueError, match=diagnostic):
-                release.rehearse(archive, "sum", tmp_path / Path(module).stem, **{option: enabled})
+                release.rehearse(archive, "sum", tmp_path / Path(module).name, **{option: enabled})
         assert not phases
         return
     assert release.rehearse(archive, "sum", tmp_path / "logs", **{option: enabled}) == expected
