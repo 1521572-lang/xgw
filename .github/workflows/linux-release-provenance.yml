@@ -28,15 +28,45 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y make gcc pkg-config liblua5.4-dev \
             libnetfilter-queue-dev libnfnetlink-dev libmnl-dev libcap-dev zlib1g-dev
-      - name: Build and verify the archive
+      - name: Record the build environment
         shell: bash
         run: |
-          python3 -I -B packaging/build_release.py --output "$RUNNER_TEMP/xgw-release"
-          cd "$RUNNER_TEMP/xgw-release"
+          {
+            printf '### Linux release build environment\n\n```text\n'
+            uname -m
+            python3 --version
+            /usr/bin/cc --version
+            /usr/bin/ld --version
+            dpkg-query -W -f='${binary:Package} ${Version}\n' \
+              gcc libc6 libc6-dev make pkg-config liblua5.4-dev libnetfilter-queue-dev \
+              libnfnetlink-dev libmnl-dev libcap-dev zlib1g-dev
+            printf '```\n'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build twice and compare the archives
+        shell: bash
+        run: |
+          first="$RUNNER_TEMP/xgw-release"
+          second=$(mktemp -d "$RUNNER_TEMP/xgw-release-rebuild.XXXXXXXX")
+          (umask 022; python3 -I -B packaging/build_release.py --output "$first")
+          (umask 077; python3 -I -B packaging/build_release.py --output "$second")
+          cd "$first"
           shopt -s nullglob
           archives=(xgw-*-linux-x86_64-zapret2.tar.gz)
           test "${#archives[@]}" -eq 1
-          sha256sum --strict -c "${archives[0]}.sha256"
+          archive=${archives[0]}
+          sha256sum --strict -c "$archive.sha256"
+          (cd "$second" && sha256sum --strict -c "$archive.sha256")
+          if ! cmp -s -- "$archive" "$second/$archive"; then
+            printf '::error::The two Linux release archives differ\n'
+            sha256sum -- "$archive" "$second/$archive"
+            exit 1
+          fi
+          {
+            printf '\n### Reproducible Linux release archive\n\n```text\n'
+            sha256sum -- "$archive"
+            stat -c '%s bytes' -- "$archive"
+            printf '```\n'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload the unsigned archive
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
