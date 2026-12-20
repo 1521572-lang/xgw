@@ -186,6 +186,15 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         ),
         id="search-return-focus",
     ),
+    pytest.param(
+        "freepool_reply_latency", (
+            ("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),
+            ("vpn_ui/xgw/catalog.py", "installed catalog differs"),
+        ),
+        (("PACKED_FREEPOOL_REPLY", "test_pool_sidebar_defaults_to_fresh_replies",
+          (), release.TEST_FILE),),
+        id="freepool-reply-latency",
+    ),
 ])
 def test_gui_rehearsals_check_installed_modules(
     monkeypatch, tmp_path, enabled, xcb_rc, expected, option, modules, groups,
