@@ -1274,6 +1274,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     gui_locations = os.environ.get("XGW_TEST_RELEASE_GUI_LOCATIONS") == "1"
     youtube_ui = os.environ.get("XGW_TEST_RELEASE_YOUTUBE_SELECTIVE") == "1"
     panel_snapshot = os.environ.get("XGW_TEST_RELEASE_PANEL_SNAPSHOT") == "1"
+    freepool_web = os.environ.get("XGW_TEST_RELEASE_FREEPOOL_WEB") == "1"
+    if freepool_web:
+        assert panel_snapshot and os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1"
     if panel_snapshot:
         from docs.helpers import release_panel_snapshot as snapshot_check
 
@@ -1447,6 +1450,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
                 print(f"RELEASE_PANEL_{kind} {phase} SHA256={digest}", flush=True)
 
         static = [("app.js", f"{panel_url}/app.js", "JS")]
+        if freepool_web:
+            static.append(("app.css", f"{panel_url}/app.css", "CSS"))
         if youtube_ui:
             static.extend([
                 ("zapret2.js", f"{panel_url}/zapret2.js", "ZAPRET2_JS"),
@@ -1687,6 +1692,11 @@ print(json.dumps(observed))
     if os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1":
         check_rejected_asset(release / "src/xgw/ui/index.html", "REJECTED",
                              "RELEASE_INCOMPLETE_PANEL_REJECTED")
+    if freepool_web:
+        for suffix in ("css", "js"):
+            label = f"PANEL_{suffix.upper()}"
+            check_rejected_asset(release / "src/xgw/ui" / f"app.{suffix}",
+                                 f"REJECTED_{label}", f"RELEASE_INCOMPLETE_{label}_REJECTED")
     if youtube_ui:
         for suffix in ("html", "css", "js"):
             label = f"ZAPRET2_{suffix.upper()}"
