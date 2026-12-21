@@ -2643,6 +2643,10 @@
 
   const actionHelp = document.querySelectorAll(".action-help");
   for (const wrapper of actionHelp) {
+    wrapper.addEventListener("focusin", (event) => {
+      // Escape мог закрыть подсказку под мышью, пока фокус был на другой кнопке.
+      if (!wrapper.contains(event.relatedTarget)) delete wrapper.dataset.dismissed;
+    });
     wrapper.addEventListener("pointerleave", () => {
       if (!wrapper.matches(":focus-within")) delete wrapper.dataset.dismissed;
     });

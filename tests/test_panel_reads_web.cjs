@@ -42,7 +42,7 @@ function createTextNode(value) {
   return node;
 }
 
-function page(storage = new Map(), clipboard) {
+function page(storage = new Map(), clipboard, actionHelp = []) {
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, new Element());
@@ -56,7 +56,10 @@ function page(storage = new Map(), clipboard) {
   const document = {
     body: element("body"),
     getElementById: element,
-    querySelectorAll: selector => selector === ".usage-period" ? periods.map(element) : [],
+    querySelectorAll: selector => {
+      if (selector === ".action-help") return actionHelp;
+      return selector === ".usage-period" ? periods.map(element) : [];
+    },
     hasFocus: () => true,
     addEventListener: (event, callback) => documentEvents.set(event, callback),
     createElement: () => new Element(),
@@ -140,6 +143,7 @@ function page(storage = new Map(), clipboard) {
   `), context);
   return {
     requests, element, poll: context.poll, reloads: () => reloads,
+    keyDown: event => documentEvents.get("keydown")(event),
     setActive: node => { document.activeElement = node; },
     initServerTabs: context.initServerTabs,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
@@ -747,6 +751,40 @@ test("FreePool replies leave unmeasured catalog entries out of the default DOM",
   assert.match(replyList(browser)[0].text(), /measured/);
   assert.equal(browser.element("pool-all").textContent, "Все (3200)");
   assert.equal(browser.element("pool-replies").textContent, "Отвечают (1)");
+  assert.equal(browser.requests.length, 0);
+});
+
+test("FreePool tips reopen on keyboard entry after Escape dismissed a hovered neighbour", () => {
+  const first = new Element(), second = new Element();
+  const browser = page(undefined, undefined, [first, second]);
+  const replies = browser.element("pool-replies"), all = browser.element("pool-all");
+  first.append(replies);
+  second.append(all);
+  let focused = first;
+  for (const wrapper of [first, second]) {
+    wrapper.matches = selector => (selector.includes(":focus-within") && wrapper === focused)
+      || (selector.includes(":hover") && wrapper === second);
+  }
+  browser.keyDown({key: "Escape", defaultPrevented: true});
+  assert.equal(second.dataset.dismissed, undefined);
+  browser.keyDown({key: "Escape"});
+  assert.equal(first.dataset.dismissed, "");
+  assert.equal(second.dataset.dismissed, "");
+
+  focused = second;
+  first.events.focusout();
+  second.events.focusin({relatedTarget: replies});
+  assert.equal(second.dataset.dismissed, undefined);
+  assert.equal(first.dataset.dismissed, undefined);
+  browser.keyDown({key: "Escape"});
+  assert.equal(first.dataset.dismissed, undefined);
+  second.events.focusin({relatedTarget: all});
+  assert.equal(second.dataset.dismissed, "");
+  focused = null;
+  second.events.focusout();
+  assert.equal(second.dataset.dismissed, "");
+  second.events.focusin({relatedTarget: null});
+  assert.equal(second.dataset.dismissed, undefined);
   assert.equal(browser.requests.length, 0);
 });
 

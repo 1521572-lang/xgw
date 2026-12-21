@@ -323,6 +323,55 @@ def check_pool_replies(page, panel, baseline: Path | None = None) -> None:
           "MOBILE_TIPS=PASS POOL_READS=1 NO_WRITES=PASS", flush=True)
 
 
+def check_pool_tooltip_focus(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    page.set_viewport_size({"width": 390, "height": 800})
+    reads, writes, errors = open_demo(page, panel, baseline)
+    page.locator("#tab-pool").click()
+    replies, catalog = page.locator("#pool-replies"), page.locator("#pool-all")
+    first, second = page.locator("#pool-replies-tip"), page.locator("#pool-all-tip")
+    expect(replies).to_be_visible()
+    replies.focus()
+    expect(first).to_be_visible()
+    # Keep the pointer over the next button while dismissing the current tip.
+    catalog.hover()
+    expect(replies).to_be_focused()
+    expect(second).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(first).to_be_hidden()
+    expect(second).to_be_hidden()
+    expect(replies).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(catalog).to_be_focused()
+    expect(page.locator("#pool-all:hover")).to_have_count(1)
+    expect(replies).to_have_attribute("aria-pressed", "true")
+    if baseline is not None:
+        expect(second).to_be_hidden()
+        assert reads == ["/api/pool"] and not writes and not errors
+        print("POOL_TOOLTIP_BASELINE=REPRODUCED HOVERED_FOCUS=HIDDEN", flush=True)
+        return
+
+    expect(second).to_be_visible()
+    expect(first).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(second).to_be_hidden()
+    expect(catalog).to_be_focused()
+    page.keyboard.press("Shift+Tab")
+    expect(replies).to_be_focused()
+    expect(first).to_be_visible()
+    expect(second).to_be_hidden()
+    page.keyboard.press("Tab")
+    expect(catalog).to_be_focused()
+    expect(page.locator("#pool-all:hover")).to_have_count(1)
+    expect(second).to_be_visible()
+    expect(first).to_be_hidden()
+    expect(catalog).to_have_attribute("aria-pressed", "false")
+    assert reads == ["/api/pool"] and not writes and not errors
+    print("POOL_TOOLTIP_FOCUS=PASS ESCAPE=PASS TAB_RETURN=PASS POOL_READS=1 NO_WRITES=PASS",
+          flush=True)
+
+
 def check_pool_focus_refresh(page, panel, baseline: Path | None = None) -> None:
     from playwright.sync_api import expect
 
@@ -573,6 +622,8 @@ def main() -> None:
                         help="Directory with the panel resources before the focus fix")
     parser.add_argument("--pool-replies-baseline", type=Path,
                         help="Directory with the panel resources before the response filter")
+    parser.add_argument("--pool-tooltip-baseline", type=Path,
+                        help="Directory with the filter before the tooltip focus fix")
     parser.add_argument("--subscription-focus-baseline", type=Path,
                         help="Directory with the panel assets before subscription focus retention")
     parser.add_argument("--source-focus-baseline", type=Path,
@@ -581,7 +632,7 @@ def main() -> None:
                         help="Also test device and recording list focus against these older assets")
     args = parser.parse_args()
     baselines = (args.baseline, args.pool_focus_baseline, args.pool_replies_baseline,
-                 args.subscription_focus_baseline,
+                 args.pool_tooltip_baseline, args.subscription_focus_baseline,
                  args.source_focus_baseline, args.device_focus_baseline)
     for baseline in baselines:
         if baseline is not None:
@@ -619,6 +670,7 @@ def main() -> None:
                     run(check_pool_status)
                     for check, baseline in (
                         (check_pool_replies, args.pool_replies_baseline),
+                        (check_pool_tooltip_focus, args.pool_tooltip_baseline),
                         (check_pool_focus_refresh, args.pool_focus_baseline),
                         (check_subscription_focus_refresh, args.subscription_focus_baseline),
                     ):
