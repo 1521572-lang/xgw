@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
@@ -22,6 +23,30 @@ def open_demo(
 ) -> tuple[list[str], list[str], list[str]]:
     base = f"http://127.0.0.1:{panel.port}"
     reads, writes, errors = [], [], []
+    assets = {}
+    responses = {}
+    target = base + "/?login=" + new_login(panel.paths)
+    if baseline is not None:
+        # page.route only sees the first URL in a redirect chain. Keep the
+        # real session cookie, then navigate to the control as a fresh request.
+        login = page.request.get(target, max_redirects=0)
+        try:
+            if login.status != 303 or login.headers.get("location") != "/":
+                raise ValueError(f"unexpected demo login response: {login.status}")
+        finally:
+            login.dispose()
+        target = base + "/"
+        assets[target] = (baseline / "index.html", "text/html")
+        assets[base + "/app.js"] = (baseline / "app.js", "text/javascript")
+        # Older release checks supply only the HTML and script.
+        if (baseline / "app.css").is_file():
+            assets[base + "/app.css"] = (baseline / "app.css", "text/css")
+
+        def capture(response):
+            if response.url in assets:
+                responses[response.url] = response
+
+        page.on("response", capture)
 
     def route_demo(route):
         request = route.request
@@ -31,11 +56,9 @@ def open_demo(
         elif request.method not in ("GET", "HEAD"):
             writes.append(request.method)
             route.abort()
-        elif baseline and url.path == "/" and not url.query:
-            route.fulfill(path=baseline / "index.html", content_type="text/html; charset=utf-8")
-        elif baseline and url.path == "/app.js":
-            route.fulfill(path=baseline / "app.js",
-                          content_type="text/javascript; charset=utf-8")
+        elif request.url in assets:
+            path, mime = assets[request.url]
+            route.fulfill(path=path, content_type=f"{mime}; charset=utf-8")
         elif url.path == "/api/state":
             response = route.fetch()
             state = response.json()
@@ -56,7 +79,18 @@ def open_demo(
     page.on("pageerror", lambda error: errors.append(type(error).__name__))
     page.route("**/*", route_demo)
     with page.expect_response(lambda response: response.url == base + "/api/state" and response.ok):
-        page.goto(base + "/?login=" + new_login(panel.paths), wait_until="domcontentloaded")
+        page.goto(target, wait_until="domcontentloaded")
+    if baseline is not None:
+        digests = []
+        for address, (path, _) in assets.items():
+            response = responses.get(address)
+            if response is None or response.status != 200:
+                raise ValueError(f"missing baseline response: {path.name}")
+            actual = response.body()
+            if actual != path.read_bytes():
+                raise ValueError(f"wrong baseline response: {path.name}")
+            digests.append(f"{path.name}={hashlib.sha256(actual).hexdigest()}")
+        print(f"BASELINE_ASSETS=PASS FILES={len(assets)}", *digests, flush=True)
     return reads, writes, errors
 
 
@@ -563,44 +597,44 @@ def main() -> None:
                 engine = getattr(playwright, args.browser)
                 with closing(engine.launch()) as browser:
                     print(f"BROWSER={engine.name} VERSION={browser.version}", flush=True)
-                    with closing(browser.new_context()) as context:
-                        check_baseline(context.new_page(), panel, args.baseline)
-                    with closing(browser.new_context()) as context:
-                        check_candidate(context.new_page(), panel, args.reference_ui)
-                    with closing(browser.new_context()) as context:
-                        check_action_tooltips(context.new_page(), panel)
-                    with closing(browser.new_context()) as context:
-                        check_pool_status(context.new_page(), panel)
-                    if args.pool_replies_baseline is not None:
-                        with closing(browser.new_context()) as context:
-                            check_pool_replies(context.new_page(), panel,
-                                               args.pool_replies_baseline)
-                    with closing(browser.new_context()) as context:
-                        check_pool_replies(context.new_page(), panel)
-                    if args.pool_focus_baseline is not None:
-                        with closing(browser.new_context()) as context:
-                            check_pool_focus_refresh(context.new_page(), panel,
-                                                     args.pool_focus_baseline)
-                    with closing(browser.new_context()) as context:
-                        check_pool_focus_refresh(context.new_page(), panel)
-                    if args.subscription_focus_baseline is not None:
-                        with closing(browser.new_context()) as context:
-                            check_subscription_focus_refresh(context.new_page(), panel,
-                                                             args.subscription_focus_baseline)
-                    with closing(browser.new_context()) as context:
-                        check_subscription_focus_refresh(context.new_page(), panel)
-                    if args.source_focus_baseline is not None:
-                        for check in (check_subscription_dialog_focus, check_link_dialog_focus):
+                    failures = []
+
+                    def run(check, *params, control=False):
+                        # A broken control must not mask the candidate in another context.
+                        role = "BASELINE" if control else "CANDIDATE"
+                        case = f"CASE={check.__name__} ROLE={role}"
+                        try:
                             with closing(browser.new_context()) as context:
-                                check(context.new_page(), panel, args.source_focus_baseline)
-                            with closing(browser.new_context()) as context:
-                                check(context.new_page(), panel)
-                    if args.device_focus_baseline is not None:
-                        with closing(browser.new_context()) as context:
-                            check_device_focus_refresh(context.new_page(), panel,
-                                                       args.device_focus_baseline)
-                        with closing(browser.new_context()) as context:
-                            check_device_focus_refresh(context.new_page(), panel)
+                                check(context.new_page(), panel, *params)
+                        except Exception as exc:
+                            exc.add_note(case)
+                            failures.append(exc)
+                            print(f"{case} RESULT=FAIL ERROR={type(exc).__name__}", flush=True)
+                        else:
+                            print(f"{case} RESULT=PASS", flush=True)
+
+                    run(check_baseline, args.baseline, control=True)
+                    run(check_candidate, args.reference_ui)
+                    run(check_action_tooltips)
+                    run(check_pool_status)
+                    for check, baseline in (
+                        (check_pool_replies, args.pool_replies_baseline),
+                        (check_pool_focus_refresh, args.pool_focus_baseline),
+                        (check_subscription_focus_refresh, args.subscription_focus_baseline),
+                    ):
+                        if baseline is not None:
+                            run(check, baseline, control=True)
+                        run(check)
+                    for check, baseline in (
+                        (check_subscription_dialog_focus, args.source_focus_baseline),
+                        (check_link_dialog_focus, args.source_focus_baseline),
+                        (check_device_focus_refresh, args.device_focus_baseline),
+                    ):
+                        if baseline is not None:
+                            run(check, baseline, control=True)
+                            run(check)
+                    if failures:
+                        raise ExceptionGroup("Browser checks failed", failures)
         finally:
             panel.stop()
 
