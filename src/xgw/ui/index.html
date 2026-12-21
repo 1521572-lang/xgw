@@ -261,6 +261,18 @@
       </div>
       <p id="pool-text" class="muted small"></p>
       <p id="pool-flow" class="note" role="status" hidden></p>
+      <div id="pool-filter" class="mode-tabs" role="group" aria-label="Список бесплатных серверов" hidden>
+        <span class="action-help">
+          <button id="pool-replies" class="mode-tab" type="button" aria-pressed="true" aria-controls="pool-groups"
+                  aria-describedby="pool-replies-tip">Отвечают</button>
+          <span id="pool-replies-tip" class="action-tooltip" role="tooltip">Сначала наименьшая задержка. Учитываются ответы Xray и успешные пробы шлюза за последние 3 часа. Допуск к трафику проверяется отдельно.</span>
+        </span>
+        <span class="action-help">
+          <button id="pool-all" class="mode-tab" type="button" aria-pressed="false" aria-controls="pool-groups"
+                  aria-describedby="pool-all-tip">Все</button>
+          <span id="pool-all-tip" class="action-tooltip" role="tooltip">Полный каталог по источникам, включая отказы и серверы в очереди на проверку.</span>
+        </span>
+      </div>
       <p id="pool-empty" class="muted empty-text" role="status" hidden></p>
       <div id="pool-groups"></div>
     </section>

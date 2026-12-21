@@ -206,17 +206,101 @@ def check_pool_status(page, panel) -> None:
     print("POOL_STATUS=PASS UNAVAILABLE=PASS EMPTY=PASS FOCUS=PASS", flush=True)
 
 
+def check_pool_replies(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    page.set_viewport_size({"width": 390, "height": 800})
+    times = {"now": 20000, "updated": 19910}
+    flow = {"all": True, "tag": "main", "server": "Участник", "manual": "down", "servers": [
+        {"id": "live", "alive": True, "delay_ms": 23, "tag": "main", "mbps": 17},
+        {"id": "down", "alive": False, "delay_ms": 1, "tag": "other"},
+    ]}
+    summary = {"region": "EU", "computed_at": 1, "traffic": flow}
+    row = {"source": "vpnbook", "protocol": "vless", "checked_at": 19996, "verdict": "OK",
+           "delay_ms": 40, "why": ""}
+    data = {"mode": "on", "region": "EU", "servers": [
+        {**row, "id": "old", "name": "Устаревший", "checked_at": 9199, "why": "давно"},
+        {**row, "id": "edge", "name": "На границе", "checked_at": 9200},
+        {**row, "id": "live-id", "name": "Участник", "delay_ms": 99, "checked_at": 100},
+        {**row, "id": "down-id", "name": "Молчит"},
+        {**row, "id": "waiting", "name": "Ожидает", "verdict": "", "checked_at": None,
+         "delay_ms": None, "why": "ещё не проверен"},
+        {**row, "id": "slow", "name": "Другой источник", "source": "vpngate",
+         "verdict": "SLOW", "delay_ms": 12, "why": "нет допуска"},
+    ]}
+    reads, writes, errors = open_demo(
+        page, panel, baseline, pool_read=lambda _: (200, data),
+        pool_state={"mode": "on", "summary": summary, "pin": "down-id"},
+        state_overrides=times,
+    )
+    tab = page.locator("#tab-pool")
+    tab.click()
+    groups = page.locator("#pool-groups")
+    rows = groups.locator("li.server")
+    replies, catalog = page.locator("#pool-replies"), page.locator("#pool-all")
+    if baseline is not None:
+        expect(rows).to_have_count(6)
+        expect(groups.get_by_text("Устаревший", exact=True)).to_be_visible()
+        expect(replies).to_have_count(0)
+        assert reads == ["/api/pool"] and not writes and not errors
+        print("POOL_REPLIES_BASELINE=REPRODUCED OLD_VISIBLE=YES", flush=True)
+        return
+
+    expect(replies).to_have_attribute("aria-pressed", "true")
+    expect(replies).to_have_text("Отвечают (3)")
+    expect(catalog).to_have_text("Все (6)")
+    expect(rows).to_have_count(3)
+    expect(rows.locator(".delay")).to_have_text(["12 мс", "23 мс", "40 мс"])
+    expect(rows.first).to_contain_text("VPN Gate")
+    expect(rows.first.locator("button")).to_have_count(0)
+    expect(rows.locator(".speed")).to_have_text(["17 Мбит/с"])
+    expect(groups.get_by_role("button", name="Автовыбор")).to_be_visible()
+    for button in (replies, catalog):
+        button.focus()
+        tip = page.locator(f"#{button.get_attribute('aria-describedby')}")
+        expect(tip).to_be_visible()
+        bounds = tip.bounding_box()
+        assert bounds and 0 <= bounds["x"] < bounds["x"] + bounds["width"] <= 390
+        page.keyboard.press("Escape")
+        expect(tip).to_be_hidden()
+        expect(button).to_be_focused()
+    page.keyboard.press("Space")
+    expect(catalog).to_have_attribute("aria-pressed", "true")
+    expect(rows).to_have_count(6)
+    expect(groups.locator(".group")).to_have_count(2)
+    expect(groups.get_by_text("Ожидает", exact=True)).to_be_hidden()
+    groups.locator(".pool-more:visible > summary").first.click()
+    expect(groups.get_by_text("Ожидает", exact=True)).to_be_visible()
+    replies.click()
+    expect(rows).to_have_count(3)
+    choice = groups.get_by_role("button", name="Выбрать На границе")
+    choice.focus()
+    expect(choice).to_be_focused()
+    times["now"] += 1
+    expect(replies).to_have_text("Отвечают (1)", timeout=15_000)
+    expect(tab).to_be_focused()
+    expect(rows.locator(".delay")).to_have_text(["12 мс"])
+    times["now"] += 10800
+    expect(replies).to_have_text("Отвечают (0)", timeout=15_000)
+    expect(groups).to_contain_text("Свежих замеров задержки пока нет")
+    expect(groups.get_by_role("button", name="Автовыбор")).to_be_visible()
+    assert reads == ["/api/pool"] and not writes and not errors
+    print("POOL_REPLIES=PASS ORDER=PASS AGE=PASS PIN=PASS CATALOG=PASS "
+          "MOBILE_TIPS=PASS POOL_READS=1 NO_WRITES=PASS", flush=True)
+
+
 def check_pool_focus_refresh(page, panel, baseline: Path | None = None) -> None:
     from playwright.sync_api import expect
 
     summary = {"region": "EU", "computed_at": 1, "traffic": {"all": True}}
     data = {"mode": "observe", "region": "EU", "servers": [{
         "id": "test-eu-1", "name": "Первый", "source": "vpngate", "protocol": "sstp",
-        "verdict": "OK", "checked_at": 1, "delay_ms": 10,
+        "verdict": "OK", "checked_at": 19999, "delay_ms": 10,
     }]}
     reads, writes, errors = open_demo(
         page, panel, baseline,
         pool_read=lambda _: (200, data), pool_state={"mode": "observe", "summary": summary},
+        state_overrides={"now": 20000, "updated": 20000},
     )
     tab = page.locator("#tab-pool")
     choice = page.get_by_role("button", name="Выбрать Первый")
@@ -453,6 +537,8 @@ def main() -> None:
                         help="Directory of extracted release assets for byte comparison over HTTP")
     parser.add_argument("--pool-focus-baseline", type=Path,
                         help="Directory with the panel resources before the focus fix")
+    parser.add_argument("--pool-replies-baseline", type=Path,
+                        help="Directory with the panel resources before the response filter")
     parser.add_argument("--subscription-focus-baseline", type=Path,
                         help="Directory with the panel assets before subscription focus retention")
     parser.add_argument("--source-focus-baseline", type=Path,
@@ -460,7 +546,8 @@ def main() -> None:
     parser.add_argument("--device-focus-baseline", type=Path,
                         help="Also test device and recording list focus against these older assets")
     args = parser.parse_args()
-    baselines = (args.baseline, args.pool_focus_baseline, args.subscription_focus_baseline,
+    baselines = (args.baseline, args.pool_focus_baseline, args.pool_replies_baseline,
+                 args.subscription_focus_baseline,
                  args.source_focus_baseline, args.device_focus_baseline)
     for baseline in baselines:
         if baseline is not None:
@@ -484,6 +571,12 @@ def main() -> None:
                         check_action_tooltips(context.new_page(), panel)
                     with closing(browser.new_context()) as context:
                         check_pool_status(context.new_page(), panel)
+                    if args.pool_replies_baseline is not None:
+                        with closing(browser.new_context()) as context:
+                            check_pool_replies(context.new_page(), panel,
+                                               args.pool_replies_baseline)
+                    with closing(browser.new_context()) as context:
+                        check_pool_replies(context.new_page(), panel)
                     if args.pool_focus_baseline is not None:
                         with closing(browser.new_context()) as context:
                             check_pool_focus_refresh(context.new_page(), panel,

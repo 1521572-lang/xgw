@@ -81,6 +81,7 @@
   let poolAt = null;
   let poolLoading = false;
   let poolErrorKey = null;
+  let poolRepliesOnly = true;
   // Расход трафика (/api/traffic, usage.py) — тоже отдельно: раз в минуту и при смене периода.
   const USAGE_KEY = "xgw-usage-days";
   const USAGE_REFRESH_MS = 60000;
@@ -367,7 +368,7 @@
     renderCores(s);
     draw("netcheck", [s.netcheck, Math.floor(s.now / 60)], () => renderNetcheck(s));
     wantPool(s);
-    draw("pool", [s.free_pool, poolAt, tab, Math.floor(s.now / 60)], () => renderPool(s));
+    drawPool(s);
     wantUsage();
     setBusy($("netcheck-run"), Boolean((s.netcheck || {}).running));
     draw("notes", [s.nodes, s.budget, s.probe_target, s.subscriptions.map((sub) => sub.name), s.probe_hosts, s.resolvers, s.tailscale_via_vpn, Math.floor(s.now / 60)], () => renderNotes(s));
@@ -675,8 +676,8 @@
       if (server) {
         $("current-label").textContent = "Бесплатный сервер";
         $("current-name").textContent = plain(server) + (flow.country ? ` (${flow.country})` : "")
-          + (flow.mbps !== null && flow.mbps !== undefined ? ` · ${mbps(flow.mbps)}` : "")
-          + (flow.delay_ms ? ` · ${flow.delay_ms} мс` : "");
+          + (positive(flow.mbps) ? ` · ${mbps(flow.mbps)}` : "")
+          + (positive(flow.delay_ms) ? ` · ${flow.delay_ms} мс` : "");
         $("current-name").title = plain(server);
       }
       $("unpin").hidden = true;
@@ -1881,8 +1882,9 @@
         : flow.members ? "все серверы пула молчат" : "допущенных серверов нет";
       return `Через бесплатные серверы: ${names} — закрыто: ${reason}. ${back}`;
     }
-    const rate = flow.mbps !== null && flow.mbps !== undefined ? `, ${mbps(flow.mbps)}` : "";
-    return `Через бесплатные серверы: ${names} — сервер «${flow.server || "?"}»${flow.country ? ` (${flow.country})` : ""}${rate}, задержка ${flow.delay_ms || 0} мс; живых ${flow.alive || 0} из ${flow.members || 0}.`;
+    const rate = positive(flow.mbps) ? `, ${mbps(flow.mbps)}` : "";
+    const delay = positive(flow.delay_ms) ? `, задержка ${flow.delay_ms} мс` : "";
+    return `Через бесплатные серверы: ${names} — сервер «${flow.server || "?"}»${flow.country ? ` (${flow.country})` : ""}${rate}${delay}. Живых ${flow.alive || 0} из ${flow.members || 0}.`;
   }
 
   function poolSelection(s) {
@@ -2005,6 +2007,43 @@
     return POOL_VERDICTS[row.verdict] || ["bad", row.backend === "sstp" ? "отказ туннеля" : "отказ"];
   }
   const poolWorks = (row) => row.verdict === "OK" || row.verdict === "SLOW";
+  const POOL_FRESH_S = 3 * 3600; // freepool.traffic.FRESH, как в каталоге Qt
+  const positive = (value) => Number.isFinite(value) && value > 0;
+  const recent = (at, now, limit) => positive(at) && positive(now) && at <= now && now - at <= limit;
+
+  function poolItem(row, flow) {
+    const live = flow?.servers?.find((item) => item.id && row.id?.startsWith(item.id)) || null;
+    return { row, live, current: Boolean(live?.tag && !flow.closed && live.tag === flow.tag) };
+  }
+
+  // Ответ на пробу не меняет допуск, ручной выбор и маршруты. Не сортируем
+  // и не строим DOM для тысяч непроверенных строк, пока не запрошены «Все».
+  function poolReplies(s, rows) {
+    const flow = poolFlow(s);
+    const fresh = recent(s.updated, s.now, STALE_S);
+    const replies = [];
+    for (const row of rows) {
+      const measured = poolWorks(row) && positive(row.delay_ms) && recent(row.checked_at, s.now, POOL_FRESH_S);
+      if (!measured && !flow?.servers?.length) continue;
+      const item = poolItem(row, flow);
+      if (item.live && item.live.alive !== true) continue;
+      if (fresh && positive(item.live?.delay_ms)) {
+        replies.push({ ...item, reply: item.live.delay_ms });
+      } else if (measured) {
+        replies.push({ row, live: fresh ? item.live : null, current: fresh && item.current, reply: row.delay_ms });
+      }
+    }
+    return replies;
+  }
+
+  function drawPool(s) {
+    const rows = tab === "pool" && poolList ? poolList.servers : [];
+    const replies = poolReplies(s, rows);
+    // Срок пробы может закончиться между обновлениями одной и той же сводки.
+    const key = [s.free_pool, poolAt, tab, poolRepliesOnly, Math.floor(s.now / 60),
+      replies.map((item) => [item.row.id, item.reply, Boolean(item.live)])];
+    draw("pool", key, () => renderPool(s, replies));
+  }
 
   // Порядок строк: через какой идут устройства, остальные в работе, допущенные, рабочие,
   // прочие проверенные; внутри — по задержке, затем свежие проверки первыми.
@@ -2025,12 +2064,13 @@
       if (!live.alive) {
         return el("span", { class: "delay bad", text: "нет ответа", title: "Сервер в работе у устройств, но пробы ядра Xray не проходит" });
       }
-      return live.delay_ms
-        ? el("span", { class: `delay ${delayTone(live.delay_ms)}`, text: `${live.delay_ms} мс`, title: "Задержка по пробам ядра Xray: сервер в работе у устройств" })
-        : el("span", { class: "delay none", text: "жив" });
+      if (positive(live.delay_ms)) {
+        return el("span", { class: `delay ${delayTone(live.delay_ms)}`, text: `${live.delay_ms} мс`, title: "Задержка по пробам ядра Xray: сервер в работе у устройств" });
+      }
+      if (!item.reply) return el("span", { class: "delay none", text: "жив" });
     }
     const [tone, text] = poolVerdict(row);
-    if (row.delay_ms !== null && row.delay_ms !== undefined) {
+    if (positive(row.delay_ms)) {
       return el("span", {
         class: `delay ${delayTone(row.delay_ms)}`, text: `${row.delay_ms} мс`,
         title: `Время пробы целиком при проверке ${stamp(row.checked_at, s.now)}: ${text}`,
@@ -2043,7 +2083,7 @@
   // занятом канале бледнее.
   function poolSpeed(item, s) {
     const live = item.live;
-    if (!live || live.mbps === null || live.mbps === undefined) return null;
+    if (!positive(live?.mbps)) return null;
     const busy = Boolean(live.speed_busy);
     return el("span", {
       class: `speed${busy ? " old" : ""}`, text: mbps(live.mbps),
@@ -2056,6 +2096,7 @@
     const row = item.row;
     const failed = Boolean(row.checked_at) && !poolWorks(row);
     const parts = [];
+    if (item.reply) parts.push(POOL_SOURCES[row.source] || row.source);
     if (item.current) parts.push("через него сейчас идут устройства");
     else if (item.live) parts.push("в работе у устройств: подхватит трафик, если текущий перестанет отвечать");
     else if (!row.why) parts.push("допущен к трафику устройств");
@@ -2104,7 +2145,7 @@
     const tone = live ? (live.alive ? "ok" : "bad") : verdictTone === "none" ? "" : verdictTone;
     const classes = ["server"];
     if (item.current || pinned) classes.push("selected");
-    if (!row.checked_at) classes.push("off");
+    if (!row.checked_at && !item.reply) classes.push("off");
     return el("li", { class: classes.join(" ") },
       el("span", { class: `dot ${tone}` }),
       title,
@@ -2154,28 +2195,46 @@
     return node;
   }
 
-  // Серверы пула по источникам, как серверы подписок: в шапке источника — итог его опроса.
-  function renderPoolGroups(s, sum) {
+  function renderPoolGroups(s, sum, replies) {
     const list = $("pool-groups");
     const previous = focusedListItem(list);
+    $("pool-filter").hidden = !sum || !poolList;
     if (!sum || !poolList) {
+      poolGroups.clear();
       list.replaceChildren();
       restoreListFocus(list, previous, tab === "pool" && $("tab-pool"));
       return;
     }
-    const rows = poolList.servers || [];
+    const rows = poolList.servers;
+    $("pool-replies").textContent = `Отвечают (${replies.length})`;
+    $("pool-all").textContent = `Все (${rows.length})`;
+    $("pool-replies").setAttribute("aria-pressed", String(poolRepliesOnly));
+    $("pool-all").setAttribute("aria-pressed", String(!poolRepliesOnly));
+    if (poolRepliesOnly) {
+      poolGroups.clear();
+      const servers = el("ul", { class: "list servers" });
+      replies.sort((a, b) => a.reply - b.reply || (b.row.checked_at || 0) - (a.row.checked_at || 0));
+      fill(servers, replies.map((item) => poolRow(item, s)), rows.length
+        ? "Свежих замеров задержки пока нет. Полный каталог доступен по кнопке «Все»." : "");
+      list.replaceChildren(servers);
+      const pin = s.free_pool.pin;
+      if (pin && !replies.some((item) => item.row.id === pin)) {
+        list.append(el("div", { class: "note" }, "Для выбранного вручную сервера нет свежего замера. ",
+          poolChoose({ id: pin }, s, true)));
+      }
+      restoreListFocus(list, previous, $("tab-pool"));
+      return;
+    }
+    // В полном каталоге сохраняем группы источников и их раскрытие при опросе.
     const flow = sum.traffic || null;
-    const live = (flow && flow.servers) || [];
     const known = sum.sources || [];
     const sources = known.map((src) => src.id);
     for (const row of rows) if (!sources.includes(row.source)) sources.push(row.source);
     const nodes = [];
     for (const source of sources) {
       const src = known.find((item) => item.id === source) || {};
-      const items = rows.filter((row) => row.source === source).map((row) => {
-        const hit = live.find((item) => item.id && row.id.startsWith(item.id)) || null;
-        return { row, live: hit, current: Boolean(hit && flow && !flow.closed && hit.tag === flow.tag) };
-      }).sort(poolOrder);
+      const items = rows.filter((row) => row.source === source)
+        .map((row) => poolItem(row, flow)).sort(poolOrder);
       const checked = items.filter((item) => item.row.checked_at);
       const waiting = items.filter((item) => !item.row.checked_at);
       // Не прошедшие проверку — свёрнуты (отзыв заказчика к вкладке, 30.10: сотни «тайм-аутов»
@@ -2209,7 +2268,7 @@
     restoreListFocus(list, previous, tab === "pool" && $("tab-pool"));
   }
 
-  function renderPool(s) {
+  function renderPool(s, replies) {
     const pool = s.free_pool || { mode: "off" };
     const on = pool.mode !== "off";
     const sum = on ? pool.summary || null : null;
@@ -2244,7 +2303,7 @@
       ? `SSTP (VPN Gate) — ${sum.sstp || 0} (туннелем не проверить: ${sum.tunnel_backend}; адрес открыт — ${sum.reachable_tunnel || 0}, закрыт — ${sum.closed})`
       : `SSTP (VPN Gate) — ${sum.sstp || 0}, туннелем за сутки: попыток ${sum.tunnel_attempts || 0}, поднялось ${sum.tunnels_up || 0}${failures ? ` (отказы: ${failures})` : ""}, подключений за час ${sum.handshakes_hour || 0}${sum.handshakes_free_at ? `; суточный предел ${sum.handshakes_day_limit} подключений занят — новые проверки туннелем после ${day(sum.handshakes_free_at)} ${clock(sum.handshakes_free_at)}` : ""}`;
     $("pool-text").textContent = `${house ? "Весь дом через бесплатные серверы" : "Наблюдение"} (регион ${sum.region}): найдено ${sum.found}: из списков GitHub — ${sum.lists || 0}, ключей Outline — ${sum.outline ?? sum.supported_now}, ${tunnels}. Проверено ${sum.checked}, пригодно ${sum.ready}${regionsText ? ` (${regionsText})` : ""}. Трафик проверок за сутки — ${sum.spent_mb} из ${sum.budget_mb} МБ; серверы списков GitHub — ${sum.lists_spent_mb || 0} МБ, без предела.`;
-    if (tab === "pool") renderPoolGroups(s, sum); // сотни строк — только на открытой вкладке
+    if (tab === "pool") renderPoolGroups(s, sum, replies);
   }
 
   // --- расход трафика (usage.py) ----------------------------------------------
@@ -2502,6 +2561,12 @@
   $("phones-add").addEventListener("click", () => act("phones/pair", {}, $("phones-add")));
   $("cores-check").addEventListener("click", () => act("cores/check", {}, $("cores-check")));
   $("netcheck-run").addEventListener("click", () => act("netcheck", {}, $("netcheck-run")));
+  for (const id of ["pool-replies", "pool-all"]) {
+    $(id).addEventListener("click", () => {
+      poolRepliesOnly = id === "pool-replies";
+      if (state) drawPool(state);
+    });
+  }
   $("pool-toggle").addEventListener("click", () => act("freepool/mode", {
     mode: ((state || {}).free_pool || {}).mode === "off" ? "observe" : "off" }, $("pool-toggle")));
   // Весь дом через пул (М2б.2) — с подтверждением; возврат в режим подписок — сразу.

@@ -121,6 +121,12 @@ function page(storage = new Map(), clipboard) {
     globalThis.poll = wantUsage;
     globalThis.initServerTabs = () => showTab(tab);
     globalThis.showPool = pool => { tab = "pool"; state = {free_pool: pool}; render(); };
+    globalThis.drawPoolSnapshot = (snapshot, rows) => {
+      tab = "pool";
+      state = snapshot;
+      poolList = {servers: rows};
+      drawPool(state);
+    };
     globalThis.showNotes = renderNotes;
     globalThis.showNetcheck = renderNetcheck;
     globalThis.showEvents = renderEvents;
@@ -137,6 +143,7 @@ function page(storage = new Map(), clipboard) {
     setActive: node => { document.activeElement = node; },
     initServerTabs: context.initServerTabs,
     showPool: context.showPool, poolReport: context.poolReport, showNotes: context.showNotes,
+    drawPoolSnapshot: context.drawPoolSnapshot,
     currentState: context.currentState, showNetcheck: context.showNetcheck,
     showEvents: context.showEvents,
     showTailscale: context.showTailscale,
@@ -663,6 +670,85 @@ test("the speed wait note covers a single queued server and clears after recover
 
 const poolState = (mode, region, computed_at) => ({mode, summary: {region, computed_at}});
 const poolRows = (mode, region) => ({mode, region, servers: [{name: region}]});
+
+const replyRow = (id, fields = {}) => ({
+  id, name: id, source: "vpnbook", protocol: "vless", checked_at: 19999,
+  verdict: "OK", delay_ms: 41, why: "", ...fields,
+});
+const replySnapshot = (servers = [], now = 20000, updated = now) => ({
+  now, updated, free_pool: {mode: "observe", summary: {
+    region: "EU", computed_at: 12, traffic: {servers, tag: "first", all: true},
+  }},
+});
+const replyList = browser => browser.element("pool-groups").children[0].children;
+
+test("FreePool replies sort across sources and do not grant admission or invent speeds", () => {
+  const browser = page();
+  const rows = [
+    replyRow("current-id", {delay_ms: 4}),
+    replyRow("other", {source: "vpngate", verdict: "SLOW", delay_ms: 13, why: "нет допуска"}),
+    replyRow("fallback"),
+  ];
+  browser.drawPoolSnapshot(replySnapshot([
+    {id: "current", tag: "first", alive: true, delay_ms: 81, mbps: 15},
+    {id: "fall", tag: "second", alive: true, delay_ms: 0, mbps: 0},
+  ]), rows);
+  const [fast, fallback, current] = replyList(browser);
+  assert.match(fast.text(), /other.*13 мс.*VPN Gate.*нет допуска/);
+  assert.doesNotMatch(fast.text(), /Выбрать|бит\/с/);
+  assert.match(fallback.text(), /fallback.*41 мс.*Выбрать/);
+  assert.doesNotMatch(fallback.text(), /бит\/с/);
+  assert.match(current.text(), /current-id.*15 Мбит\/с.*81 мс/);
+  assert.equal(browser.element("pool-replies").attrs["aria-pressed"], "true");
+  assert.equal(browser.requests.length, 0);
+});
+
+test("FreePool replies reject failed, unmeasured, malformed, old and future checks", () => {
+  const browser = page();
+  const invalid = [
+    ...[0, -1, null, true, "7", Infinity, NaN].map(delay_ms => ({delay_ms})),
+    ...[0, 9199, 20001, "19999", NaN].map(checked_at => ({checked_at})),
+    ...["TIMEOUT", "REACHABLE", "UNTESTED", ""].map(verdict => ({verdict})),
+  ];
+  const rows = invalid.map((fields, i) => replyRow("bad-" + i, fields));
+  rows.push(replyRow("offline"));
+  const state = replySnapshot([{id: "offline", alive: false, delay_ms: 8}]);
+  state.free_pool.pin = "offline";
+  browser.drawPoolSnapshot(state, rows);
+  assert.equal(browser.element("pool-replies").textContent, "Отвечают (0)");
+  assert.match(browser.element("pool-groups").text(), /Свежих замеров.*Автовыбор/);
+  assert.doesNotMatch(browser.element("pool-groups").text(), /bad-|Выбрать| мс/);
+});
+
+test("FreePool replies expire between polls without a new summary or clock minute", () => {
+  const browser = page();
+  const live = [{id: "live", alive: true, delay_ms: 21, tag: "first"}];
+  const rows = [
+    replyRow("edge", {checked_at: 9200}), replyRow("live", {checked_at: null, delay_ms: null}),
+    replyRow("recent"),
+  ];
+  browser.drawPoolSnapshot(replySnapshot(live, 20000, 19910), rows);
+  assert.equal(replyList(browser).length, 3);
+  browser.drawPoolSnapshot(replySnapshot(live, 20001, 19910), rows);
+  assert.equal(replyList(browser).length, 1);
+  assert.match(replyList(browser)[0].text(), /recent/);
+  browser.drawPoolSnapshot(replySnapshot(live, 20002, 20002), rows);
+  assert.equal(replyList(browser).length, 2);
+  assert.equal(browser.requests.length, 0);
+});
+
+test("FreePool replies leave unmeasured catalog entries out of the default DOM", () => {
+  const browser = page();
+  const rows = Array.from({length: 3200}, (_, i) =>
+    replyRow("row-" + i, {checked_at: null, verdict: "", delay_ms: null}));
+  rows[3199] = replyRow("measured");
+  browser.drawPoolSnapshot(replySnapshot(), rows);
+  assert.equal(replyList(browser).length, 1);
+  assert.match(replyList(browser)[0].text(), /measured/);
+  assert.equal(browser.element("pool-all").textContent, "Все (3200)");
+  assert.equal(browser.element("pool-replies").textContent, "Отвечают (1)");
+  assert.equal(browser.requests.length, 0);
+});
 
 test("server tabs move focus separately from activation and restore the active tab stop", () => {
   const storage = new Map();
