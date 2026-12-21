@@ -62,6 +62,7 @@ def rehearse(
     archive: Path, checksum: str, baseline: Path, browser: str, work: Path,
     *, focus_baseline: Path | None = None, source_focus_baseline: Path | None = None,
     device_focus_baseline: Path | None = None,
+    pool_replies_baseline: Path | None = None, pool_tooltip_baseline: Path | None = None,
     browser_env: dict[str, str] | None = None,
 ) -> None:
     unpacked, prefix = work / "unpacked", work / "prefix"
@@ -97,6 +98,11 @@ def rehearse(
     if device_focus_baseline is not None:
         command.extend(["--device-focus-baseline", str(device_focus_baseline)])
         timeout = 360
+    for option, directory in (("--pool-replies-baseline", pool_replies_baseline),
+                              ("--pool-tooltip-baseline", pool_tooltip_baseline)):
+        if directory is not None:
+            command.extend([option, str(directory.resolve())])
+            timeout += 30
     subprocess.run(command, cwd=work, env=env, timeout=timeout, check=True)
 
 
@@ -110,7 +116,11 @@ def main() -> None:
     parser.add_argument("--source-focus-baseline", type=Path,
                         help="Directory with panel assets before source dialog focus fixes")
     parser.add_argument("--device-focus-baseline", type=Path,
-                        help="Directory with panel assets before device and recording list focus fixes")
+                        help="Panel assets before device and recording list focus fixes")
+    parser.add_argument("--pool-replies-baseline", type=Path,
+                        help="Directory with panel assets before the FreePool response filter")
+    parser.add_argument("--pool-tooltip-baseline", type=Path,
+                        help="Directory with the filter before the tooltip focus fix")
     parser.add_argument("--browser", choices=("firefox", "chromium"), default="firefox")
     parser.add_argument("--noble-browser-root", type=Path,
                         help="Use the prepared browser cache in an offline Noble VM")
@@ -136,6 +146,8 @@ def main() -> None:
         rehearse(args.archive.resolve(), args.sha256, args.baseline.resolve(), args.browser,
                  Path(temp), focus_baseline=focus_baseline, source_focus_baseline=dialog_baseline,
                  device_focus_baseline=device_baseline,
+                 pool_replies_baseline=args.pool_replies_baseline,
+                 pool_tooltip_baseline=args.pool_tooltip_baseline,
                  browser_env=browser_env)
 
 

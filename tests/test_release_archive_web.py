@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -54,18 +55,8 @@ def test_rejects_wrong_playwright_version(noble_guest, monkeypatch):
         release.noble_browser_env(noble_guest)
 
 
-@pytest.mark.parametrize(("check_dialogs", "check_devices", "timeout"), (
-    (False, False, 180),
-    (True, False, 240),
-    (False, True, 360),
-    (True, True, 360),
-))
-def test_archive_driver_uses_installed_prefix_and_baselines(
-        tmp_path, monkeypatch, check_dialogs, check_devices, timeout):
-    dialogs = tmp_path / "dialogs" if check_dialogs else None
-    devices = tmp_path / "devices" if check_devices else None
-    keyboard = tmp_path / "keyboard"
-    focus = tmp_path / "focus"
+@pytest.fixture
+def driver_calls(monkeypatch):
     monkeypatch.setattr(release, "prepare_archive", lambda *args: None)
     monkeypatch.setattr(release, "stage", lambda *args: None)
     monkeypatch.setattr(release, "require_ui_files", lambda path: None)
@@ -75,10 +66,28 @@ def test_archive_driver_uses_installed_prefix_and_baselines(
         calls.append((command, options))
 
     monkeypatch.setattr(release.subprocess, "run", run)
+    return calls
+
+
+@pytest.mark.parametrize(("check_dialogs", "check_devices", "timeout"), (
+    (False, False, 180),
+    (True, False, 240),
+    (False, True, 360),
+    (True, True, 360),
+))
+def test_archive_driver_uses_installed_prefix_and_baselines(
+        tmp_path, driver_calls, check_dialogs, check_devices, timeout):
+    dialogs = tmp_path / "dialogs" if check_dialogs else None
+    devices = tmp_path / "devices" if check_devices else None
+    keyboard = tmp_path / "keyboard"
+    focus = tmp_path / "focus"
     release.rehearse(tmp_path / "archive.tar.gz", "sum", keyboard, "firefox", tmp_path,
-                    focus_baseline=focus, source_focus_baseline=dialogs, device_focus_baseline=devices)
-    assert len(calls) == 1
-    command, options = calls[0]
+                    focus_baseline=focus, source_focus_baseline=dialogs,
+                    device_focus_baseline=devices)
+    assert len(driver_calls) == 1
+    command, options = driver_calls[0]
+    assert "--pool-replies-baseline" not in command
+    assert "--pool-tooltip-baseline" not in command
     assert command[command.index("--baseline") + 1] == str(keyboard)
     assert command[command.index("--pool-focus-baseline") + 1] == str(focus)
     assert command[command.index("--subscription-focus-baseline") + 1] == str(focus)
@@ -93,3 +102,36 @@ def test_archive_driver_uses_installed_prefix_and_baselines(
     else:
         assert "--device-focus-baseline" not in command
     assert options["timeout"] == timeout
+
+
+@pytest.mark.parametrize("controls", [("replies",), ("tooltip",), ("replies", "tooltip")])
+def test_freepool_controls_from_archive_cli(tmp_path, monkeypatch, driver_calls, controls):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(release.os, "geteuid", lambda: 1000)
+    argv = ["release_archive_web", "--archive", "release.tar.gz", "--sha256", "sum",
+            "--baseline", "keyboard", "--focus-baseline", "lists",
+            "--source-focus-baseline", "dialogs", "--device-focus-baseline", "devices",
+            "--browser", "chromium", "--output", "."]
+    for name in controls:
+        argv.extend([f"--pool-{name}-baseline", name])
+    monkeypatch.setattr(release.sys, "argv", argv)
+    release.main()
+
+    [(command, options)] = driver_calls
+    for name in ("replies", "tooltip"):
+        flag = f"--pool-{name}-baseline"
+        if name in controls:
+            assert command.count(flag) == 1
+            assert command[command.index(flag) + 1] == str(tmp_path / name)
+        else:
+            assert flag not in command
+    assert options["timeout"] == 360 + 30 * len(controls)
+    assert options["check"]
+    work = options["cwd"]
+    installed = work / "prefix/opt/xgw/lib"
+    assert command[command.index("--browser") + 1] == "chromium"
+    assert Path(command[command.index("--browser") - 1]) == installed
+    assert options["env"]["PYTHONPATH"].split(release.os.pathsep) == [
+        str(installed), str(work / "fixtures/tests"),
+    ]
+    assert not work.exists()
