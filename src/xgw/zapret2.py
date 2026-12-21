@@ -363,13 +363,25 @@ def patch(config: dict, cfg: Config, *, enabled: bool = False, probe: bool = Tru
         {"type": "field", "inboundTag": [PROBE], "outboundTag": "block"},
     ]
     if enabled and cfg.zapret2.mode == "selective" and not builder.applied_whole(config):
-        # Прямые исключения, устройства и пул главнее. Служебные входы не включены.
-        at = next((n for n, r in enumerate(rules) if
-                   r.get("balancerTag") == builder.YOUTUBE_BALANCER
-                   or (cfg.routing.proxy_domains and r.get("domain") == cfg.routing.proxy_domains)
-                   or r.get("network") == "tcp,udp"), None)
-        if at is None:
+        # У Xray выигрывает первое совпадение. Идём от общего выхода подписки назад
+        # только по общим правилам builder.build. Дополнительные TCP-порты могут
+        # включать 443 в диапазоне. Исключения и правила устройств остаются выше.
+        at = len(rules) - 1
+        default = {"type": "field", "network": "tcp,udp", "balancerTag": builder.BALANCER_TAG}
+        if rules[at] != default:
             raise ValueError("нет общего правила маршрутизации")
+        while at > 0:
+            rule = rules[at - 1]
+            media = (rule.keys() == {"type", "domain", "balancerTag"}
+                     and rule["balancerTag"] == builder.YOUTUBE_BALANCER)
+            proxy = (rule.keys() == {"type", "domain", "balancerTag"}
+                     and rule["balancerTag"] == builder.BALANCER_TAG
+                     and rule["domain"] == cfg.routing.proxy_domains)
+            ports = (rule.keys() == {"type", "network", "port", "balancerTag"}
+                     and rule["network"] == "tcp" and rule["balancerTag"] == builder.BALANCER_TAG)
+            if not (media or proxy or ports):
+                break
+            at -= 1
         rules.insert(at, {
             "type": "field", "inboundTag": ["tproxy-in", "tproxy-in6", "tun-in"],
             "domain": list(cfg.zapret2.domains), "network": "tcp", "port": "443",

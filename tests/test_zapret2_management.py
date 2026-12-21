@@ -214,6 +214,99 @@ def test_youtube_gate_validates_merged_mode_domains_and_urls(store):
     assert send(cfg, {"youtube_transport_probe": False, "domains": domains, "probe_urls": []})["ok"]
 
 
+@pytest.mark.parametrize(("ports", "pool_available", "media"), [
+    pytest.param(["443"], True, False, id="single"),
+    pytest.param(["2053", "440-450", "8443"], False, True, id="inside"),
+    pytest.param(["443-449"], True, True, id="lower"),
+    pytest.param(["80-443"], False, False, id="upper"),
+    pytest.param(["2053", "8443"], True, True, id="other-ports"),
+    pytest.param([], False, False, id="no-ports"),
+])
+def test_selective_youtube_client_priority(store, ports, pool_available, media):
+    """Follow a saved panel command through the generated client rules and worker loss."""
+    from test_generator import _build
+    from test_zapret2 import Harness
+
+    from xgw import zapret2
+    from xgw.generator import builder
+    from xgw.watch.checks import DownloadResult
+
+    path, _ = store
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(f"[routing]\ncloudflare_tcp_ports={json.dumps(ports)}\n")
+    urls = ["https://www.youtube.com/t/terms", "https://r1.googlevideo.com/generate_204"]
+    assert send(path, {"youtube_transport_probe": True, "probe_urls": urls})["ok"]
+    assert send(path, "selective", action="mode")["ok"]
+    cfg, _ = config.load(path)
+    assert cfg.zapret2.mode == "selective" and cfg.routing.cloudflare_tcp_ports == ports
+    plain, _, nodes = _build()
+    selection = builder.Selection(members=nodes.members)
+    personal, pooled = "192.168.50.120", "192.168.50.121"
+    cfg.managed.routes = {personal: nodes.members[0].fingerprint}
+    cfg.routing.direct_domains = ["full:assets.youtube.com"]
+    plan = builder.MediaPlan((plain.nodes[0].tag,), ("domain:googlevideo.com",))
+    result = builder.build(
+        cfg, selection, hosts={}, probe_password="P" * 32,
+        pool=nodes.spares[:1] if pool_available else [], pool_devices=[pooled],
+        media=plan if media else None,
+    )
+    initial = result.config
+    h = Harness()
+    h.cfg, h.current = cfg, initial
+    requests = []
+
+    def request(url, *_args, **_kwargs):
+        assert not zapret2.active(h.current)
+        requests.append(url)
+        if url == urls[0]:
+            return DownloadResult(True, status=200, downloaded=32768, phase="body")
+        return DownloadResult(True, status=204, phase="body")
+
+    h.controller.probe = zapret2.Controller.probe.__get__(h.controller)
+    h.controller._request = request
+    h.step(0)  # The full build already has the probe inbound.
+    assert not zapret2.active(h.current) and not requests
+    h.step(1)
+    assert requests == urls and h.controller.view["reason"] == "youtube_transport_ok"
+    assert not zapret2.standalone(h.current)
+    rules = h.current["routing"]["rules"]
+    assert {"domain:youtube.com", "domain:googlevideo.com"} <= set(cfg.zapret2.domains)
+    client = {
+        "type": "field", "network": "tcp", "port": "443",
+        "inboundTag": ["tproxy-in", "tproxy-in6", "tun-in"],
+        "domain": cfg.zapret2.domains, "outboundTag": zapret2.OUT,
+    }
+    at = rules.index(client)
+    assert rules[:at] + rules[at + 1:] == initial["routing"]["rules"]
+    assert rules[-1] == {"type": "field", "network": "tcp,udp", "balancerTag": "auto"}
+    assert all(i < at for i, rule in enumerate(rules) if rule.get("outboundTag") == "direct")
+    devices = {r["source"][0]: r for r in rules[:at] if r.get("source")}
+    assert devices[personal]["outboundTag"] == result.nodes[0].tag
+    if pool_available:
+        assert devices[pooled]["balancerTag"] == "pool"
+    else:
+        assert devices[pooled]["outboundTag"] == "block"
+    if media:
+        assert builder.applied_media(h.current) == plan.outbound_tags
+        assert at < next(i for i, r in enumerate(rules) if r.get("balancerTag") == "youtube")
+    if ports:
+        port_rule = {"type": "field", "network": "tcp", "port": ",".join(ports),
+                     "balancerTag": "auto"}
+        port_index = rules.index(port_rule)
+        for span in ports:
+            low, _, high = span.partition("-")
+            if int(low) <= 443 <= int(high or low):
+                assert at < port_index, "subscription ports shadow selected HTTPS"
+    assert zapret2.patch(h.current, cfg, enabled=True) == h.current
+    h.runtime.up = False
+    h.step(2)
+    assert h.controller.view["state"] == "fallback" and h.current == initial
+    assert send(path, "off", action="mode")["ok"]
+    h.cfg, _ = config.load(path)
+    h.step(3)
+    assert h.current == zapret2.patch(initial, cfg, probe=False)
+
+
 def test_legacy_off_settings_can_be_corrected_without_activating(store):
     cfg, panel = store
     raw = json.loads(panel.read_text(encoding="utf-8"))

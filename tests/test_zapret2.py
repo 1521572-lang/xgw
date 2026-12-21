@@ -139,6 +139,45 @@ def test_selected_route_scope_and_priorities():
     assert z.patch(target, cfg) == original
 
 
+@pytest.mark.parametrize("scope", [{"source": ["192.168.50.5"]}, {"inboundTag": ["http-in"]}])
+def test_selective_priority_preserves_scoped_tcp_rules(scope):
+    cfg, original, _ = setup()
+    rules = original["routing"]["rules"]
+    ports = {"type": "field", "network": "tcp", "port": "443", "balancerTag": "auto"}
+    scoped = {**ports, **scope}
+    rules[-1:-1] = [scoped, ports]
+    routed = z.patch(original, cfg, enabled=True)["routing"]["rules"]
+    at = next(i for i, rule in enumerate(routed)
+              if rule.get("outboundTag") == z.OUT and rule.get("inboundTag") != [z.PROBE])
+    assert routed[at - 1] == scoped and routed[at + 1] == ports
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_selective_priority_keeps_whole_house_on_the_pool_or_blocked(available):
+    cfg, _, nodes = setup()
+    cfg.routing.cloudflare_tcp_ports = ["443"]
+    whole = builder.build(
+        cfg, builder.Selection(members=nodes.members), hosts={}, pool_all=True,
+        pool=nodes.spares[:1] if available else [], probe_password="P" * 32,
+    ).config
+    expected = {"balancerTag": "pool"} if available else {"outboundTag": "block"}
+    assert whole["routing"]["rules"][-1] == {"type": "field", "network": "tcp,udp", **expected}
+    assert z.patch(whole, cfg, enabled=True) == whole and not z.active(whole)
+
+
+@pytest.mark.parametrize("tail", [None, "direct", "block"])
+def test_selective_priority_requires_a_subscription_default(tail):
+    cfg, original, _ = setup()
+    rules = original["routing"]["rules"]
+    rules.pop()
+    rules.append({"type": "field", "network": "tcp", "port": "443", "balancerTag": "auto"})
+    if tail:
+        rules.append({"type": "field", "network": "tcp,udp", "outboundTag": tail})
+    with pytest.raises(ValueError, match="нет общего правила маршрутизации"):
+        z.patch(original, cfg, enabled=True)
+    assert not z.active(original)
+
+
 def test_build_reserves_probe_port_and_starts_without_direct_rule():
     cfg, _, selection = setup()
     cfg.xray.probe_port_base = cfg.zapret2.probe_port
