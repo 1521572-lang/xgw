@@ -37,7 +37,34 @@ def outcome_counts(cases: dict) -> dict[str, int]:
     return {outcome: counts[outcome] for outcome in ("passed", "failure", "error", "skipped")}
 
 
-def release_summary(reports: Path, checkout: Path, baseline: Path | None = None) -> dict:
+def check_focus(combined: dict, checkout: Path, reports: list[Path]) -> dict:
+    """Require each focused case, including its parameters, to pass in both runs."""
+    focus = {}
+    for path in reports:
+        cases = read(path, checkout)
+        if focus.keys() & cases.keys():
+            raise ValueError("junit_cases_in_multiple_focus_reports")
+        focus.update(cases)
+
+    missing = sorted(focus.keys() - combined.keys())
+    focus_failed = sorted(key for key, case in focus.items() if case["outcome"] != "passed")
+    combined_failed = sorted(
+        key for key in focus.keys() & combined.keys() if combined[key]["outcome"] != "passed"
+    )
+    return {
+        "ok": not (missing or focus_failed or combined_failed),
+        "reports": len(reports),
+        "cases": len(focus),
+        "missing_tests": missing,
+        "focus_not_passed": focus_failed,
+        "combined_not_passed": combined_failed,
+    }
+
+
+def release_summary(
+    reports: Path, checkout: Path, baseline: Path | None = None,
+    *, focus_reports: list[Path] | None = None,
+) -> dict:
     suites = {}
     individual = {}
     for suite in SUITES:
@@ -87,16 +114,26 @@ def release_summary(reports: Path, checkout: Path, baseline: Path | None = None)
         # A growing suite may add cases. Previously accepted cases must still
         # be present and must not become newly skipped.
         result["ok"] = result["ok"] and not (delta["missing_tests"] or delta["new_skips"])
+    if focus_reports:
+        focus = check_focus(combined, checkout, focus_reports)
+        result["focus"] = focus
+        result["ok"] = result["ok"] and focus["ok"]
     return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reports", type=Path)
-    parser.add_argument("--baseline", type=Path, help="retained JUnit from the previous acceptance run")
+    parser.add_argument("--baseline", type=Path, help="retained JUnit from the previous run")
+    parser.add_argument(
+        "--require-passed", type=Path, action="append", metavar="JUNIT",
+        help="require each case to pass in this JUnit and the full run (repeatable)",
+    )
     args = parser.parse_args()
     try:
-        result = release_summary(args.reports, Path.cwd(), args.baseline)
+        result = release_summary(
+            args.reports, Path.cwd(), args.baseline, focus_reports=args.require_passed,
+        )
     except (OSError, ValueError, ET.ParseError):
         result = {"ok": False, "error": "invalid_or_inconsistent_release_reports"}
     print(json.dumps(result, indent=2, sort_keys=True))
