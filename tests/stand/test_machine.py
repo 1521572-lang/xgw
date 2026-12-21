@@ -1273,6 +1273,11 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     gui_window = os.environ.get("XGW_TEST_RELEASE_GUI_WINDOW") == "1"
     gui_locations = os.environ.get("XGW_TEST_RELEASE_GUI_LOCATIONS") == "1"
     youtube_ui = os.environ.get("XGW_TEST_RELEASE_YOUTUBE_SELECTIVE") == "1"
+    panel_snapshot = os.environ.get("XGW_TEST_RELEASE_PANEL_SNAPSHOT") == "1"
+    if panel_snapshot:
+        from docs.helpers import release_panel_snapshot as snapshot_check
+
+        assert youtube_ui
     if youtube_ui:
         assert os.environ.get("XGW_TEST_RELEASE_PANEL_HTTP") == "1"
         assert gui_catalog and gui_assets and sidebar_check
@@ -1459,11 +1464,13 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         check_assets(pages, "--location", "--max-redirs", "1", "--cookie-jar", "/dev/null")
 
     gui_stamps = {}
+    marker_day = None
 
     def check_installed_interfaces(source, phase):
         check_panel_http(source, phase)
         if youtube_ui:
-            card = _panel_state(gw)["zapret2"]
+            panel_state = _panel_state(gw)
+            card = panel_state["zapret2"]
             assert card["mode"] == "off" and card["without_vpn"] is False, phase
             if source == release:
                 assert card["youtube_scope"] is True, phase
@@ -1482,6 +1489,15 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             ), phase
             with closing(sqlite3.connect(paths.db_file.as_uri() + "?mode=ro", uri=True)) as db:
                 assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)], phase
+                if panel_snapshot:
+                    assert (marker_day is None) == (phase == "FRESH"), phase
+                    rows = dict(db.execute(
+                        "SELECT key, value FROM meta WHERE key IN (?, ?)",
+                        (snapshot_check.BUDGET_KEY, snapshot_check.CHECK_KEY),
+                    ))
+                    marker = snapshot_check.verify(panel_state, rows, marker_day)
+                    print(f"RELEASE_PANEL_SNAPSHOT {phase} META={marker} PIN=EMPTY EVENTS=OK",
+                          flush=True)
             print(f"RELEASE_FILES {phase} MATCH={len(expected_files)} BUNDLE=MATCH DB=OK", flush=True)
         if not (sidebar_check or gui_assets or gui_window or gui_locations or gui_catalog):
             return
@@ -1498,6 +1514,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
                 ("ZAPRET2_MANAGEMENT", "watch/zapret2_management.py"),
             ):
                 files[label] = (f"src/xgw/{name}", name)
+        if panel_snapshot:
+            files["PANEL_CODE"] = ("src/xgw/watch/panel.py", "watch/panel.py")
+            files["PANEL_NETCHECK"] = ("src/xgw/watch/panel_netcheck.py", "watch/panel_netcheck.py")
         if gui_window:
             files["GUI_WINDOW"] = ("vpn_ui/xgw/window.py", "_desktop/vpn_ui/xgw/window.py")
         if gui_locations:
@@ -1548,6 +1567,8 @@ for label, module in (
     ("GUI_ZAPRET2", "xgw.gui.zapret2"),
     ("ZAPRET2_CONTROL", "xgw.watch.zapret2_control"),
     ("ZAPRET2_MANAGEMENT", "xgw.watch.zapret2_management"),
+    ("PANEL_CODE", "xgw.watch.panel"),
+    ("PANEL_NETCHECK", "xgw.watch.panel_netcheck"),
 ):
     if label not in paths:
         continue
@@ -1639,6 +1660,19 @@ print(json.dumps(observed))
     put_cores()
     install(previous)
     check_gui(previous)
+    if panel_snapshot:
+        # Only seed the existing DB in the nested stand. Never replace pre-existing rows.
+        root = box.root
+        if (root != machine_mod.BASE / "root" or not root.is_mount()
+                or root.parent.parent != Path("/var/lib") or not root.parent.name.startswith("xgw-")
+                or paths.db_file.resolve(strict=True) != root / "var/lib/xgw/state.db"):
+            pytest.fail("panel fixture requires the mounted disposable stand")
+        marker_day = int(time.time() // snapshot_check.DAY_SECONDS)
+        uri = paths.db_file.as_uri() + "?mode=rw"
+        with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db, db:
+            db.executemany("INSERT INTO meta (key, value) VALUES (?, ?)",
+                           snapshot_check.markers(marker_day).items())
+        print("RELEASE_PANEL_FIXTURE_SEEDED", flush=True)
     check_installed_interfaces(previous, "PREVIOUS")
     if unit_transition:
         model_local_fragments()
