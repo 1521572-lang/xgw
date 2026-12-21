@@ -33,6 +33,7 @@ QUERIES = (
 WRITE_KEY = "_xgw_panel_profile"
 STATUS = {"ok": 200, "busy": 503, "sqlite_error": 500, "mismatch": 500}
 IDLE_READERS = 4
+WARMUP = 4
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,9 @@ class ProfilePanel(Panel):
         with closing(self._open_db()) as conn:
             self.expected = select(lambda sql, args: conn.execute(sql, args).fetchall())
         self.reused = ReusedReaders(paths.db_file) if reader == "reused" else None
+
+    def sample(self) -> Sample:
+        return request(self.port)
 
     def read_pair(self) -> tuple:
         if self.reused is not None:
@@ -273,18 +277,18 @@ def reuse_probe(root: Path) -> bool:
     return all(checks.values())
 
 
-def measure(paths: Paths, *, reader: str, requests: int, workers: int, write: bool) -> dict:
-    panel = ProfilePanel(paths, reader=reader)
+def measure_http(panel, *, reader: str, requests: int, workers: int,
+                 write: bool) -> tuple[dict, list[Sample]]:
     before_fds = len(os.listdir("/proc/self/fd"))
     stop, ready = threading.Event(), threading.Event()
     writer_timings, writer_busy = [], 0
-    panel.start()
     try:
+        panel.start()
         # Validate the routes and warm filesystem caches before starting the timed workload.
-        warmup = Counter(request(panel.port).outcome for _ in range(4))
+        warmup = Counter(panel.sample().outcome for _ in range(WARMUP))
         writer_pool = ThreadPoolExecutor(max_workers=1) if write else nullcontext()
         with writer_pool as pool:
-            writer = pool.submit(writes, paths.db_file, stop, ready) if write else None
+            writer = pool.submit(writes, panel.paths.db_file, stop, ready) if write else None
             try:
                 if writer is not None and not ready.wait(timeout=12):
                     if writer.done():
@@ -292,7 +296,7 @@ def measure(paths: Paths, *, reader: str, requests: int, workers: int, write: bo
                     raise RuntimeError("SQLite fixture writer did not start writing")
                 started = time.perf_counter_ns()
                 with ThreadPoolExecutor(max_workers=workers) as clients:
-                    submitted = [clients.submit(request, panel.port) for _ in range(requests)]
+                    submitted = [clients.submit(panel.sample) for _ in range(requests)]
                     samples = [future.result() for future in submitted]
                 elapsed = time.perf_counter_ns() - started
             finally:
@@ -306,23 +310,30 @@ def measure(paths: Paths, *, reader: str, requests: int, workers: int, write: bo
     successful = [sample for sample in samples if sample.outcome == "ok"]
     result = {
         "requests": requests, "workers": workers, "reader": reader, "writer": write,
-        "read_connections_per_request": len(QUERIES) if reader == "per_query" else 1,
-        "sql_statements_per_request": 1 if reader in ("combined", "reused") else len(QUERIES),
         "outcomes": {name: counts[name] for name in (*STATUS, "http_error")},
-        "warmup_failures": 4 - warmup["ok"],
+        "warmup_failures": WARMUP - warmup["ok"],
         "http_version": "1.0", "http_all": latency([sample.http_ns for sample in samples]),
         "http_ok": latency([sample.http_ns for sample in successful]),
-        "sqlite_pair_ok": latency([sample.sqlite_ns for sample in successful
-                                    if sample.sqlite_ns is not None]),
-        "sqlite_pair_busy": latency([sample.sqlite_ns for sample in samples
-                                      if sample.outcome == "busy" and sample.sqlite_ns is not None]),
         "batch_ms": round(elapsed / 1e6, 3), "writer_commits": len(writer_timings),
         "writer_busy": writer_busy, "writer_latency": latency(writer_timings),
         "fd_delta_after_stop": after_fds - before_fds,
     }
     if panel.reused is not None:
-        result["read_connections_per_request"] = None
         result["reuse_stats"] = panel.reused.stats()
+    return result, samples
+
+
+def measure(paths: Paths, *, reader: str, requests: int, workers: int, write: bool) -> dict:
+    panel = ProfilePanel(paths, reader=reader)
+    result, samples = measure_http(panel, reader=reader, requests=requests, workers=workers,
+                                   write=write)
+    connections = len(QUERIES) if reader == "per_query" else 1
+    result["read_connections_per_request"] = connections if panel.reused is None else None
+    result["sql_statements_per_request"] = 1 if reader in ("combined", "reused") else len(QUERIES)
+    for outcome in ("ok", "busy"):
+        result[f"sqlite_pair_{outcome}"] = latency([
+            s.sqlite_ns for s in samples if s.outcome == outcome and s.sqlite_ns is not None
+        ])
     return result
 
 
@@ -372,6 +383,18 @@ def profile(source: Path, root: Path, requests: int, workers: int,
     return passed
 
 
+def check_environment(parser, args, *, reuse: bool) -> None:
+    if not 16 <= args.requests <= 512 or not 1 <= args.workers <= PANEL_CONNECTIONS // 2:
+        parser.error("keep request counts and client concurrency within fixture limits")
+    if os.geteuid() == 0:
+        parser.error("run as an ordinary account in a disposable VM")
+    if reuse and sqlite3.threadsafety == 0:
+        parser.error("connection reuse requires a thread-safe SQLite build")
+    subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], check=True, timeout=8)
+    if {path.name for path in Path("/sys/class/net").iterdir()} != {"lo"}:
+        parser.error("start the VM without a network adapter")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
@@ -385,15 +408,7 @@ def main() -> int:
     parser.add_argument("--requests", type=int, default=128)
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
-    if not 16 <= args.requests <= 512 or not 1 <= args.workers <= PANEL_CONNECTIONS // 2:
-        parser.error("keep request counts and client concurrency within fixture limits")
-    if os.geteuid() == 0:
-        parser.error("run as an ordinary account in a disposable VM")
-    if args.reuse and sqlite3.threadsafety == 0:
-        parser.error("connection reuse requires a thread-safe SQLite build")
-    subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], check=True, timeout=8)
-    if {path.name for path in Path("/sys/class/net").iterdir()} != {"lo"}:
-        parser.error("start the VM without a network adapter")
+    check_environment(parser, args, reuse=args.reuse)
     with tempfile.TemporaryDirectory(prefix="xgw-panel-sqlite-") as work:
         root = Path(work)
         isolated_input = root / "input.db"

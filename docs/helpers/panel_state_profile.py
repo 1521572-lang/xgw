@@ -1,0 +1,323 @@
+"""Compare cached and fresh metadata readers on the authenticated panel GET in an offline VM."""
+
+from __future__ import annotations
+
+import argparse
+import http.client
+import json
+import os
+import secrets
+import shutil
+import sqlite3
+import tempfile
+import threading
+import time
+from contextlib import closing
+from pathlib import Path
+from types import SimpleNamespace
+
+from docs.helpers.panel_sqlite_profile import (
+    IDLE_READERS,
+    WARMUP,
+    ReusedReaders,
+    Sample,
+    check_environment,
+    latency,
+    measure_http,
+)
+from docs.helpers.state_db_live_audit import MAX_SNAPSHOT_BYTES, export_snapshot, inspect_snapshot
+from xgw import engine, pin, zapret2
+from xgw.paths import Paths, atomic_write_json
+from xgw.store import Store, _sqlite_busy
+from xgw.watch.panel import COOKIE, EVENTS, Panel, _STATE_META_READ
+from xgw.watch.status_snapshot import write_status
+
+SERVERS = 128
+HISTORY = 3200
+READERS = ("combined", "reused")
+
+
+def mark_database(db: Path, version: int) -> int:
+    day = int(time.time() // zapret2.PROBE_DAY_SECONDS)
+    with closing(Store(db)) as store:
+        store.set_meta(pin.META, json.dumps({"tag": f"proxy-test-{version}"}))
+        budget = json.dumps({"day": day, "bytes": 128 * version})
+        store.set_meta_with_event(zapret2.BUDGET, budget, "fixture", f"version-{version}")
+    return day
+
+
+def prepare_seed(db: Path, snapshot: Path | None) -> int:
+    from xgw import netcheck
+
+    if db.exists() or db.is_symlink():
+        raise ValueError("fixture path already exists")
+    if snapshot is not None:
+        if (not snapshot.is_file() or snapshot.is_symlink()
+                or not (os.statvfs(snapshot).f_flag & os.ST_RDONLY)
+                or any(Path(str(snapshot) + ext).exists() for ext in ("-wal", "-shm", "-journal"))
+                or snapshot.stat().st_size > MAX_SNAPSHOT_BYTES):
+            raise ValueError("expected a portable snapshot on a read-only disk")
+        shutil.copyfile(snapshot, db)
+        inspect_snapshot(db)
+        with closing(sqlite3.connect(db)) as conn:
+            if conn.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+                raise ValueError("use a portable DELETE backup")
+    # Only the size and layout of an optional copy matter. Keep user events,
+    # diagnostics and metadata out of the measured response.
+    with closing(Store(db)) as store:
+        store.set_meta(netcheck.META, json.dumps({"took": 0.125}))
+        count = HISTORY if snapshot is None else EVENTS
+        with store.conn:
+            store.conn.executemany(
+                "INSERT INTO events (ts, kind, detail) VALUES (?, ?, ?)",
+                ((time.time(), "fixture", f"sample-{i}") for i in range(count)),
+            )
+    day = mark_database(db, 1)
+    inspect_snapshot(db)
+    return day
+
+
+def fixture(root: Path, seed: Path, journal: str) -> Paths:
+    if journal not in ("delete", "wal"):
+        raise ValueError("unknown journal mode")
+    paths = Paths(root)
+    paths.ensure()
+    if paths.db_file.exists() or paths.db_file.is_symlink():
+        raise ValueError("fixture path already exists")
+    shutil.copyfile(seed, paths.db_file)
+    with closing(sqlite3.connect(paths.db_file)) as conn:
+        actual = conn.execute(f"PRAGMA journal_mode={journal}").fetchone()[0]
+        if actual != journal:
+            raise RuntimeError("fixture journal mode mismatch")
+    rows = [{"fingerprint": f"{i:016x}", "name": f"Test {i:03d}", "source": "fixture",
+             "protocol": "vless"} for i in range(SERVERS)]
+    atomic_write_json(engine.inventory_file(paths), {"servers": rows})
+    write_status(paths, {"updated": time.time(), "state": "HEALTHY", "daemon": True,
+                         "members": [{**rows[i], "tag": f"proxy-test-{i + 1}", "alive": True}
+                                     for i in range(5)]})
+    return paths
+
+
+def matches(payload: dict, version: int, day: int) -> bool:
+    # A busy SQLite read can still yield HTTP 200 with incomplete state.
+    try:
+        spent = 128 * version if int(payload["now"] // zapret2.PROBE_DAY_SECONDS) == day else 0
+        events = payload["events"]
+        return (payload["pin"]["tag"] == f"proxy-test-{version}"
+                and payload["zapret2"]["probe_budget"]["spent_bytes"] == spent
+                and not payload.get("events_read_failed")
+                and not payload["netcheck"].get("read_failed")
+                and payload["netcheck"]["took"] == 0.125
+                and len(events) == EVENTS and events[0]["detail"] == f"version-{version}"
+                and all(event["kind"] == "fixture" for event in events)
+                and len(payload["servers"]) == SERVERS and len(payload["members"]) == 5
+                and payload["state"] == "HEALTHY")
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+class StatePanel(Panel):
+    """Use the ordinary HTTP handler and state builder. Only the metadata reader varies."""
+
+    def __init__(self, paths: Paths, reader: str, day: int) -> None:
+        if reader not in READERS:
+            raise ValueError("unknown metadata reader")
+        capture = SimpleNamespace(describe=lambda **kw: {"mode": "none", "lan_if": ""})
+        token = secrets.token_hex(32)
+        super().__init__(paths, paths.config_file, token, port=0, status_reader=dict,
+                         which=lambda name: None, capture_factory=lambda *a, **kw: capture,
+                         sys_net=paths.root / "sys", desync_jobs=SimpleNamespace(public=dict))
+        self.cookie = f"{COOKIE}={self._cookie(token)}"
+        self.version = 1
+        self.day = day
+        self.reused = ReusedReaders(paths.db_file) if reader == "reused" else None
+        self.reads: list[int] = []
+        self.read_lock = threading.Lock()
+        self.busy = self.errors = 0
+
+    def _db_once(self, query, args):
+        if (query, args) != _STATE_META_READ:
+            raise RuntimeError("unexpected panel metadata query")
+        started = time.perf_counter_ns()
+        try:
+            if self.reused is None:
+                rows = super()._db_once(query, args)
+            else:
+                with self.reused.connection() as conn, closing(conn.execute(query, args)) as cur:
+                    rows = cur.fetchall()
+        except sqlite3.Error as exc:
+            with self.read_lock:
+                if _sqlite_busy(exc):
+                    self.busy += 1
+                else:
+                    self.errors += 1
+            raise
+        elapsed = time.perf_counter_ns() - started
+        with self.read_lock:
+            self.reads.append(elapsed)
+        return rows
+
+    def stop(self) -> None:
+        try:
+            super().stop()
+        finally:
+            if self.reused is not None:
+                self.reused.close()
+
+    def get_state(self, cookie: str) -> tuple[int, bytes]:
+        with closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)) as client:
+            client.request("GET", "/api/state", headers={"Cookie": cookie} if cookie else {})
+            with client.getresponse() as response:
+                data = response.read()
+                if (response.version != 10 or not response.will_close
+                        or len(data) != int(response.headers["Content-Length"])
+                        or response.getheader("Cache-Control") != "no-store"
+                        or (response.status == 200
+                            and response.headers.get_content_type() != "application/json")):
+                    raise ValueError("invalid state response")
+                return response.status, data
+
+    def sample(self) -> Sample:
+        started = time.perf_counter_ns()
+        try:
+            status, data = self.get_state(self.cookie)
+            elapsed = time.perf_counter_ns() - started
+            if status == 200:
+                ok = matches(json.loads(data), self.version, self.day)
+                return Sample("ok" if ok else "mismatch", elapsed, None)
+        except (OSError, http.client.HTTPException, TypeError, ValueError):
+            pass
+        return Sample("http_error", time.perf_counter_ns() - started, None)
+
+
+def restore_probe(paths: Paths, journal: str, day: int) -> bool:
+    """Back up a warm fixture, commit a change, close every handle and restore."""
+    db = paths.db_file
+    backup = db.with_name("restore.db")
+    before = len(os.listdir("/proc/self/fd"))
+    panel = StatePanel(paths, "reused", day)
+    try:
+        panel.start()
+        denied = panel.get_state("")[0] == 401 and not panel.reads
+        initial = panel.sample().outcome == "ok"
+        with backup.open("xb") as stream:
+            export_snapshot(db, stream)
+        panel.day = mark_database(db, 2)
+        panel.version = 2
+        fresh = panel.sample().outcome == "ok" and panel.reused.stats()["hits"] == 1
+    finally:
+        panel.stop()
+    stats = panel.reused.stats()
+    closed = (stats["idle"] == stats["leased"] == 0
+              and len(os.listdir("/proc/self/fd")) == before)
+    if not closed:
+        raise RuntimeError("fixture handles still open")
+    # The last read-only WAL connection need not remove sidecars. Let SQLite
+    # checkpoint the disposable copy and release the journal before replacement.
+    with closing(sqlite3.connect(db)) as conn:
+        if conn.execute("PRAGMA journal_mode=delete").fetchone()[0] != "delete":
+            raise RuntimeError("cannot close fixture journal")
+    if any(Path(str(db) + ext).exists() for ext in ("-wal", "-shm", "-journal")):
+        raise RuntimeError("refusing to replace a fixture with open handles or sidecars")
+    inspect_snapshot(backup)
+    backup.replace(db)
+    inspect_snapshot(db)
+    with closing(sqlite3.connect(db)) as conn:
+        portable = conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+    restored = StatePanel(paths, "reused", day)
+    try:
+        restored.start()
+        recovered = restored.sample().outcome == "ok"
+    finally:
+        restored.stop()
+    checks = {"denied": denied, "initial": initial, "fresh": fresh, "closed": closed,
+              "portable": portable, "restored": recovered,
+              "cleanup": len(os.listdir("/proc/self/fd")) == before}
+    print("STATE_RESTORE " + json.dumps({"journal": journal, **checks}), flush=True)
+    return all(checks.values())
+
+
+def measure_state(paths: Paths, day: int, *, reader: str, requests: int, workers: int,
+                  write: bool) -> dict:
+    panel = StatePanel(paths, reader, day)
+    row, _ = measure_http(panel, reader=reader, requests=requests, workers=workers, write=write)
+    # The events and diagnostics transaction is unchanged and included in HTTP.
+    reads = panel.reads[WARMUP:]
+    row.update(meta_reads=len(reads), meta_latency=latency(reads),
+               meta_busy=panel.busy, meta_errors=panel.errors)
+    stats = row.get("reuse_stats")
+    row["ok"] = (row["outcomes"]["ok"] == requests and not row["warmup_failures"]
+                 and not panel.busy and not panel.errors and len(reads) == requests
+                 and not row["fd_delta_after_stop"] and not row["writer_busy"]
+                 and (not write or row["writer_commits"] > 1)
+                 and (reader == "combined" or (
+                     stats["idle"] == stats["leased"] == 0 and stats["idle_peak"] <= IDLE_READERS
+                     and stats["opened"] + stats["hits"] == WARMUP + requests
+                     and stats["hits"] > WARMUP - 1)))
+    return row
+
+
+def compare_orders(rows: list[dict]) -> dict:
+    """Keep the two orders separate. Negative deltas favour cached reads."""
+    expected = [(1, "combined"), (1, "reused"), (2, "reused"), (2, "combined")]
+    settings = ("journal", "writer", "source", "workers", "requests")
+    if ([(r["batch"], r["reader"]) for r in rows] != expected
+            or any(r[k] != rows[0][k] for r in rows for k in settings)
+            or any(not r["ok"] for r in rows)):
+        return {"result": "invalid"}
+    deltas = []
+    for fresh, cached in ((rows[0], rows[1]), (rows[3], rows[2])):
+        deltas.append({
+            key: round(cached["http_ok"][key] - fresh["http_ok"][key], 3)
+            for key in ("median_us", "p95_us")
+        })
+    lower = all(value < 0 for pair in deltas for value in pair.values())
+    return {"result": "both_lower" if lower else "inconclusive", "http_delta_us": deltas}
+
+
+def profile(root: Path, snapshot: Path | None, requests: int, workers: int) -> bool:
+    seed = root / "input.db"
+    day = prepare_seed(seed, snapshot)
+    passed = True
+    for journal in ("delete", "wal"):
+        paths = fixture(root / f"restore-{journal}", seed, journal)
+        if not restore_probe(paths, journal, day):
+            passed = False
+        for write in (False, True):
+            rows = []
+            for batch, readers in enumerate((READERS, READERS[::-1]), 1):
+                for reader in readers:
+                    with tempfile.TemporaryDirectory(dir=root) as work:
+                        paths = fixture(Path(work), seed, journal)
+                        row = measure_state(paths, day, reader=reader, requests=requests,
+                                            workers=workers, write=write)
+                        inspect_snapshot(paths.db_file)
+                    row.update(journal=journal, batch=batch,
+                               source="snapshot" if snapshot else "synthetic")
+                    print("STATE_PROFILE " + json.dumps(row), flush=True)
+                    rows.append(row)
+            comparison = compare_orders(rows)
+            comparison.update(journal=journal, writer=write)
+            print("STATE_COMPARE " + json.dumps(comparison), flush=True)
+            if comparison["result"] == "invalid":
+                passed = False
+    return passed
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--synthetic", action="store_true")
+    source.add_argument("--snapshot", type=Path)
+    parser.add_argument("--requests", type=int, default=128)
+    parser.add_argument("--workers", type=int, default=6)
+    args = parser.parse_args()
+    check_environment(parser, args, reuse=True)
+    with tempfile.TemporaryDirectory(prefix="xgw-panel-state-") as work:
+        passed = profile(Path(work), args.snapshot, args.requests, args.workers)
+    print("CLEANUP=PASS", flush=True)
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
