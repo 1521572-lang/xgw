@@ -32,6 +32,7 @@ BALANCER_TAG = "auto"
 # «pool» из допущенных серверов пула (freepool/traffic.py). Все они мертвы или их нет —
 # выход «block»: у такого устройства закрыто, а не подписка и не прямой WAN (R05).
 POOL_BALANCER = "pool"
+_POOL_CARRIER_INBOUNDS = ("http-in", "socks-in")
 YOUTUBE_BALANCER = "youtube"  # выход для видео (п. 348); есть, только пока есть план
 POOL_PREFIX = "pool-"
 # API Xray — Unix-сокет в каталоге службы xgw-xray (RuntimeDirectory), а не порт на 127.0.0.1:
@@ -655,8 +656,17 @@ def applied_whole(config: Mapping | None) -> bool:
     http-in и socks-in в балансировщик подписки. Оно собирается только при pool_all."""
     routing = config.get("routing") if isinstance(config, Mapping) else None
     rules = routing.get("rules") if isinstance(routing, Mapping) else None
-    return any(isinstance(rule, Mapping) and "http-in" in (rule.get("inboundTag") or [])
-               and rule.get("balancerTag") == BALANCER_TAG for rule in rules or [])
+    for rule in rules or []:
+        # Несущий канал охватывает оба входа целиком. Ограничения по порту, источнику
+        # или домену встречаются и в обычном режиме подписок.
+        if not isinstance(rule, Mapping) or rule.keys() != {"type", "inboundTag", "balancerTag"}:
+            continue
+        tags = rule["inboundTag"]
+        if (rule["type"] == "field" and rule["balancerTag"] == BALANCER_TAG
+                and isinstance(tags, (list, tuple)) and len(tags) == len(_POOL_CARRIER_INBOUNDS)
+                and all(tag in tags for tag in _POOL_CARRIER_INBOUNDS)):
+            return True
+    return False
 
 
 def applied_nodes(config: Mapping | None, nodes: Sequence[ServerNode] = ()) -> list[NodeInfo]:
@@ -1255,7 +1265,7 @@ def build(
         # бесплатные серверы tailscaled (tailscale.route = "vpn" или DERP напрямую не отвечает —
         # тогда он идёт через Xray) терял управление и DERP, а с ними удалённый доступ к шлюзу —
         # до перезагрузки (отчёт m2b2fix, дефект 1). Имена — по сниффингу (TLS, HTTP).
-        rules.append({"type": "field", "inboundTag": ["http-in", "socks-in"],
+        rules.append({"type": "field", "inboundTag": list(_POOL_CARRIER_INBOUNDS),
                       "balancerTag": BALANCER_TAG})
         rules.append({"type": "field", "domain": list(TS_CONTROL), "balancerTag": BALANCER_TAG})
     rest = to_pool if pool_all else {"balancerTag": BALANCER_TAG}

@@ -152,6 +152,25 @@ def test_selective_priority_preserves_scoped_tcp_rules(scope):
     assert routed[at - 1] == scoped and routed[at + 1] == ports
 
 
+@pytest.mark.parametrize("tags", [["http-in"], ["http-in", "socks-in"]], ids=["http", "both"])
+def test_selective_controller_preserves_scoped_inbounds_on_fallback(tags):
+    h = Harness()
+    scoped = {"type": "field", "inboundTag": tags, "network": "tcp", "port": "443",
+              "balancerTag": "auto"}
+    h.current["routing"]["rules"].insert(-1, scoped)
+    original = copy.deepcopy(h.current)
+    assert not builder.applied_whole(original)
+    h.activate()
+    assert scoped in h.current["routing"]["rules"]
+    h.runtime.up = False
+    h.step(3)
+    assert h.controller.view["reason"] == "worker_down"
+    assert not z.active(h.current) and h.current == z.patch(original, h.cfg)
+    h.cfg.zapret2.mode = "off"
+    h.step(4)
+    assert h.current == original
+
+
 @pytest.mark.parametrize("available", [True, False])
 def test_selective_priority_keeps_whole_house_on_the_pool_or_blocked(available):
     cfg, _, nodes = setup()
@@ -161,6 +180,7 @@ def test_selective_priority_keeps_whole_house_on_the_pool_or_blocked(available):
         pool=nodes.spares[:1] if available else [], probe_password="P" * 32,
     ).config
     expected = {"balancerTag": "pool"} if available else {"outboundTag": "block"}
+    assert builder.applied_whole(whole)
     assert whole["routing"]["rules"][-1] == {"type": "field", "network": "tcp,udp", **expected}
     assert z.patch(whole, cfg, enabled=True) == whole and not z.active(whole)
 

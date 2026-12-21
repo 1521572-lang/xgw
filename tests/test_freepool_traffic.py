@@ -512,6 +512,23 @@ def test_whole_house_does_not_survive_a_reboot(paths, tmp_path):
         assert db.recent_events(1)[0]["detail"] == actions.HOUSE_BOOT_EVENT
 
 
+@pytest.mark.parametrize(("changes", "whole"), [
+    ({"inboundTag": ["socks-in", "http-in"]}, True),
+    ({"inboundTag": ["http-in"]}, False),
+    ({"inboundTag": ["http-in", "http-in"]}, False),
+    ({"inboundTag": ["http-in", "socks-in", "tun-in"]}, False),
+    ({"inboundTag": "http-in"}, False),
+    ({"balancerTag": "pool"}, False),
+    ({"network": "tcp", "port": "443"}, False),
+    ({"source": [DEVICE]}, False),
+    ({"domain": ["domain:example.org"]}, False),
+])
+def test_whole_house_requires_the_unrestricted_carrier(changes, whole):
+    rule = {"type": "field", "inboundTag": ["http-in", "socks-in"],
+            "balancerTag": "auto", **changes}
+    assert builder.applied_whole({"routing": {"rules": [rule]}}) is whole
+
+
 def test_the_working_config_follows_the_mode(paths):
     """Отчёт m2b2fix2, дефект 1: после перезагрузки режим снят, а рабочий конфиг Xray — «весь
     дом», и сборка без пула ждала окна перезапуска (смены режима этого не меняли). Расхождение
