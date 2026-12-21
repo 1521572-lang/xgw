@@ -83,6 +83,24 @@ def systemd_registration() -> dict:
             **issues}
 
 
+def _registration_delta(first: dict, second: dict) -> dict:
+    """Compare issue membership, not just totals, without exposing local paths."""
+    changed = set()
+    for key in SYSTEMD_BLOCKERS:
+        changed.update(set(first[key]) ^ set(second[key]))
+    if first["unconfirmed"] or second["unconfirmed"]:
+        state = "UNCONFIRMED"
+    else:
+        state = "CHANGED" if changed else "STABLE"
+    return {
+        "state": state,
+        "changed_units": sorted(changed),
+        "pending_before": len(first["reload_pending"]),
+        "pending_after": len(second["reload_pending"]),
+        "second": second,
+    }
+
+
 def daemon_identity() -> DaemonIdentity | None:
     try:
         values = _unit_properties("xgw.service", DAEMON_PROPERTIES)
@@ -277,17 +295,22 @@ def session_desktop_entrypoint(root: Path, data_dirs: tuple[Path, ...]) -> dict[
 def assess(
     baseline: Path, source: Path, root: Path, *, inspect_systemd: bool = False,
     inspect_unit_directives: bool = False, inspect_desktop_entrypoints: bool = False,
-    desktop_data_dirs: tuple[Path, ...] | None = None,
+    desktop_data_dirs: tuple[Path, ...] | None = None, recheck_systemd: bool = False,
 ) -> dict:
+    if recheck_systemd and not inspect_systemd:
+        raise ValueError("systemd recheck requires systemd inspection")
     installed = files.readiness(baseline, source, root)
     units = files.registered_units(source, root, list(UNIT_FILES), baseline=baseline)
     bundle = files.release_bundle_status(source, root)
+    before = daemon_identity() if recheck_systemd else None
     registration = systemd_registration() if inspect_systemd else None
-    before = daemon_identity() if inspect_systemd else None
+    if inspect_systemd and not recheck_systemd:
+        before = daemon_identity()
     try:
         raw = runtime.read_snapshot(root)
     except runtime.StateError:
         raw = None
+    second = systemd_registration() if recheck_systemd else None
     after = daemon_identity() if inspect_systemd else None
     now = time.time()
     snapshot = (runtime.snapshot_summary(raw, now, include_rotation=True) if raw is not None
@@ -325,7 +348,13 @@ def assess(
             reasons.append("XGW_SESSION_DESKTOP_ENTRY_NOT_CONFIRMED")
     if inspect_systemd:
         result["systemd"] = registration
-        reasons.extend(reason for key, reason in SYSTEMD_BLOCKERS.items() if registration[key])
+        reasons.extend(reason for key, reason in SYSTEMD_BLOCKERS.items()
+                       if registration[key] or (second is not None and second[key]))
+        if second is not None:
+            delta = _registration_delta(registration, second)
+            result["systemd_recheck"] = delta
+            if delta["changed_units"]:
+                reasons.append("SYSTEMD_REGISTRATION_CHANGED_DURING_READ")
         if before is None or after is None or before.started > now or after.started > now:
             result["daemon_snapshot"] = "unconfirmed"
             reasons.append("SYSTEMD_DAEMON_STATE_UNCONFIRMED")
@@ -339,6 +368,16 @@ def assess(
             reasons.append("XGW_SNAPSHOT_PREDATES_DAEMON")
         else:
             result["daemon_snapshot"] = "current"
+    if recheck_systemd:
+        # A healthy snapshot alone says nothing about the installation or systemd.
+        checks = ("unit_directives", "desktop_entrypoints", "session_desktop_entrypoint")
+        missing = [key for key in checks if key not in result]
+        state = "INCOMPLETE" if missing else "CHECKS_PASSED"
+        result["window_check"] = {
+            "state": "BLOCKED" if reasons else state,
+            "missing_checks": missing,
+            "reload_pending_only": not missing and reasons == ["SYSTEMD_RELOAD_PENDING"],
+        }
     return result
 
 
@@ -350,6 +389,8 @@ def main() -> int:
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--systemd", action="store_true",
                         help="Also read effective systemd units on the current system")
+    parser.add_argument("--systemd-recheck", action="store_true",
+                        help="With --systemd, bracket the snapshot with two unit observations")
     parser.add_argument("--unit-directives", action="store_true",
                         help="Summarize textual assignment differences without showing values")
     parser.add_argument("--desktop-entrypoints", action="store_true",
@@ -363,6 +404,8 @@ def main() -> int:
         parser.error("Use the full SHA-256 from the accepted report")
     if args.systemd and args.root.resolve() != Path("/"):
         parser.error("--systemd requires the current system root")
+    if args.systemd_recheck and not args.systemd:
+        parser.error("--systemd-recheck requires --systemd")
     if args.session_desktop_entrypoint and args.root.resolve() != Path("/"):
         parser.error("--session-desktop-entrypoint requires the current system root")
     try:
@@ -371,6 +414,7 @@ def main() -> int:
             with redirect_stdout(sys.stderr):
                 prepare_archive(args.archive, args.sha256, dest)
             result = assess(args.baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
+                            recheck_systemd=args.systemd_recheck,
                             inspect_unit_directives=args.unit_directives,
                             inspect_desktop_entrypoints=args.desktop_entrypoints,
                             desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None)
