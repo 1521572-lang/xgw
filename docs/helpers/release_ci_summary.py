@@ -37,7 +37,10 @@ def outcome_counts(cases: dict) -> dict[str, int]:
     return {outcome: counts[outcome] for outcome in ("passed", "failure", "error", "skipped")}
 
 
-def check_focus(combined: dict, checkout: Path, reports: list[Path]) -> dict:
+def check_focus(
+    combined: dict, checkout: Path, reports: list[Path], *,
+    added_tests: list[str] | None = None, expected_added: int | None = None,
+) -> dict:
     """Require each focused case, including its parameters, to pass in both runs."""
     focus = {}
     for path in reports:
@@ -51,7 +54,7 @@ def check_focus(combined: dict, checkout: Path, reports: list[Path]) -> dict:
     combined_failed = sorted(
         key for key in focus.keys() & combined.keys() if combined[key]["outcome"] != "passed"
     )
-    return {
+    result = {
         "ok": not (missing or focus_failed or combined_failed),
         "reports": len(reports),
         "cases": len(focus),
@@ -59,12 +62,27 @@ def check_focus(combined: dict, checkout: Path, reports: list[Path]) -> dict:
         "focus_not_passed": focus_failed,
         "combined_not_passed": combined_failed,
     }
+    if expected_added is not None:
+        if added_tests is None or expected_added < 0:
+            raise ValueError("invalid_added_test_baseline")
+        # A newly collected skip is not a transition from a previous pass.
+        # Require the reverse inclusion too, using full parameterized identities.
+        uncovered = sorted(set(added_tests) - focus.keys())
+        result["added"] = {
+            "expected": expected_added,
+            "actual": len(added_tests),
+            "not_in_focus": uncovered,
+        }
+        result["ok"] = result["ok"] and not uncovered and len(added_tests) == expected_added
+    return result
 
 
 def release_summary(
     reports: Path, checkout: Path, baseline: Path | None = None,
-    *, focus_reports: list[Path] | None = None,
+    *, focus_reports: list[Path] | None = None, expected_added: int | None = None,
 ) -> dict:
+    if expected_added is not None and (baseline is None or not focus_reports):
+        raise ValueError("added_tests_require_baseline_and_focus")
     suites = {}
     individual = {}
     for suite in SUITES:
@@ -105,8 +123,10 @@ def release_summary(
         "coverage": coverage,
         "required": regressions,
     }
+    added_tests = None
     if baseline is not None:
         delta = compare(combined, read(baseline, checkout))
+        added_tests = delta["added_tests"]
         result["baseline"] = {
             key: delta[key]
             for key in ("baseline_cases", "missing_tests", "added_tests", "new_skips")
@@ -115,7 +135,8 @@ def release_summary(
         # be present and must not become newly skipped.
         result["ok"] = result["ok"] and not (delta["missing_tests"] or delta["new_skips"])
     if focus_reports:
-        focus = check_focus(combined, checkout, focus_reports)
+        focus = check_focus(combined, checkout, focus_reports, added_tests=added_tests,
+                            expected_added=expected_added)
         result["focus"] = focus
         result["ok"] = result["ok"] and focus["ok"]
     return result
@@ -129,10 +150,15 @@ def main() -> int:
         "--require-passed", type=Path, action="append", metavar="JUNIT",
         help="require each case to pass in this JUnit and the full run (repeatable)",
     )
+    parser.add_argument(
+        "--require-added-in-focus", type=int, metavar="COUNT",
+        help="expect exactly COUNT additions to --baseline, all covered by --require-passed",
+    )
     args = parser.parse_args()
     try:
         result = release_summary(
             args.reports, Path.cwd(), args.baseline, focus_reports=args.require_passed,
+            expected_added=args.require_added_in_focus,
         )
     except (OSError, ValueError, ET.ParseError):
         result = {"ok": False, "error": "invalid_or_inconsistent_release_reports"}
