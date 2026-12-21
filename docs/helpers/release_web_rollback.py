@@ -1,4 +1,4 @@
-"""Audit the FreePool system rehearsal against both read-only Linux archives."""
+"""Audit the FreePool and optional selective routing rehearsal against both archives."""
 
 import argparse
 import hashlib
@@ -33,6 +33,10 @@ FILES = {
     "ZAPRET2_CONTROL": "src/xgw/watch/zapret2_control.py",
     "ZAPRET2_MANAGEMENT": "src/xgw/watch/zapret2_management.py",
 }
+ROUTES = {
+    "ROUTE_BUILDER": "src/xgw/generator/builder.py",
+    "ROUTE_SELECTIVE": "src/xgw/zapret2.py",
+}
 REJECTIONS = {
     "REJECTED": "PANEL",
     "REJECTED_PANEL_CSS": "PANEL_CSS",
@@ -59,9 +63,11 @@ TARGET = {
     "test_release_web_rollback": 20,
 }
 SYSTEM_CASE = "test_machine::test_release_archive_install_upgrade_and_restore"
+ROUTE_TARGET = {"test_release_selective_probe": 10}
 
 
-def verify_junit(directory: Path) -> None:
+def verify_junit(directory: Path, *, routes: bool = False) -> None:
+    target = TARGET | ROUTE_TARGET if routes else TARGET
     for suite in ("TARGET", "SYSTEM"):
         cases = read(directory / f"{suite}.xml", Path.cwd())
         if any(case["outcome"] != "passed" for case in cases.values()):
@@ -71,16 +77,16 @@ def verify_junit(directory: Path) -> None:
             if names != [SYSTEM_CASE]:
                 raise ValueError("system_case")
         elif (len(set(names)) != len(names)
-              or Counter(name.partition("::")[0] for name in names) != TARGET):
+              or Counter(name.partition("::")[0] for name in names) != target):
             raise ValueError("target_cases")
 
 
-def hashes(path: Path, expected: str) -> dict[str, str]:
+def hashes(path: Path, expected: str, *, routes: bool = False) -> dict[str, str]:
     if digest(path) != expected:
         raise ValueError("archive_digest")
     result = {}
     with tarfile.open(path, "r:gz") as archive:
-        for key, name in (WEB | FILES).items():
+        for key, name in (WEB | FILES | (ROUTES if routes else {})).items():
             member = archive.getmember("xgw/" + name)
             if not member.isfile() or not member.size:
                 raise ValueError(key)
@@ -90,10 +96,14 @@ def hashes(path: Path, expected: str) -> dict[str, str]:
 
 
 def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
-           base_stamp: str, new_stamp: str) -> Counter:
+           base_stamp: str, new_stamp: str, *, routes: bool = False) -> Counter:
     if base_stamp == new_stamp:
         raise ValueError("same_stamp")
-    for key in ("PANEL_HTML", "PANEL_JS", "PANEL_CSS", "PANEL_CODE", "PANEL_NETCHECK"):
+    route_files = ROUTES if routes else {}
+    if not routes and any(line.startswith("RELEASE_ROUTE_") for line in lines):
+        raise ValueError("selective_routes_required")
+    for key in ("PANEL_HTML", "PANEL_JS", "PANEL_CSS", "PANEL_CODE", "PANEL_NETCHECK",
+                *route_files):
         if base[key] == new[key]:
             raise ValueError(f"unchanged_{key}")
 
@@ -109,6 +119,8 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
     if rejected != [f"RELEASE_INCOMPLETE_{name}_REJECTED" for name in REJECTIONS.values()]:
         raise ValueError("rejections")
     keys = (*WEB, *FILES, "FILES", "GUI_STAMP", "YOUTUBE_SCOPE", "PANEL_SNAPSHOT")
+    if routes:
+        keys += (*ROUTES, "ROUTE_POLICY")
     records = {key: series(key) for key in keys}
     for key, rows in records.items():
         if len(rows) != len(PHASES):
@@ -118,7 +130,9 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         upgraded = phase in ("FRESH", "UPGRADE")
         expected = new if upgraded else base
         scope = "TRUE" if upgraded else "ABSENT"
-        checks = {key: f"SHA256={expected[key]}" for key in (*WEB, *FILES)}
+        checks = {key: f"SHA256={expected[key]}" for key in (*WEB, *FILES, *route_files)}
+        if routes:
+            checks["ROUTE_POLICY"] = "R2" if upgraded else "V020"
         checks["FILES"] = "MATCH=636 BUNDLE=MATCH DB=OK"
         checks["GUI_STAMP"] = new_stamp if upgraded else base_stamp
         checks["YOUTUBE_SCOPE"] = f"SCOPE={scope} MODE=off"
@@ -139,16 +153,18 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--log", required=True, type=Path)
     parser.add_argument("--inputs", required=True, type=Path)
+    parser.add_argument("--selective-routes", action="store_true")
     for label in ("baseline", "upgrade"):
         parser.add_argument(f"--{label}-sha256", required=True)
         parser.add_argument(f"--{label}-stamp", required=True)
     args = parser.parse_args(argv)
+    routes = args.selective_routes
     try:
-        verify_junit(args.log.parent)
-        base = hashes(args.inputs / "baseline.tar.gz", args.baseline_sha256)
-        new = hashes(args.inputs / "upgrade.tar.gz", args.upgrade_sha256)
+        verify_junit(args.log.parent, routes=routes)
+        base = hashes(args.inputs / "baseline.tar.gz", args.baseline_sha256, routes=routes)
+        new = hashes(args.inputs / "upgrade.tar.gz", args.upgrade_sha256, routes=routes)
         result = verify(args.log.read_text(encoding="utf-8").splitlines(), base, new,
-                        args.baseline_stamp, args.upgrade_stamp)
+                        args.baseline_stamp, args.upgrade_stamp, routes=routes)
     except (OSError, KeyError, ValueError, EOFError, tarfile.TarError, ParseError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) and str(exc).isidentifier() else (
             type(exc).__name__
@@ -156,9 +172,12 @@ def main(argv=None) -> int:
         print(f"AUDIT=FAIL REASON={reason}")
         return 2
     size = len(PHASES)
+    files = len(FILES) + (len(ROUTES) if routes else 0)
+    extra = f" ROUTE_POLICY={size}" if routes else ""
     print(f"AUDIT=PASS PHASES={size} REJECTED={len(REJECTIONS)} HTTP={size * len(WEB)} "
-          f"FILE_HASHES={size * len(FILES)} PANEL_STATE={sum(result.values())} "
-          f"EMPTY={result['EMPTY']} PRESERVED={result['PRESERVED']} NEXT_DAY={result['NEXT_DAY']}")
+          f"FILE_HASHES={size * files} PANEL_STATE={sum(result.values())} "
+          f"EMPTY={result['EMPTY']} PRESERVED={result['PRESERVED']} NEXT_DAY={result['NEXT_DAY']}"
+          f"{extra}")
     return 0
 
 

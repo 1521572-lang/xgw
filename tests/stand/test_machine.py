@@ -1275,6 +1275,10 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     youtube_ui = os.environ.get("XGW_TEST_RELEASE_YOUTUBE_SELECTIVE") == "1"
     panel_snapshot = os.environ.get("XGW_TEST_RELEASE_PANEL_SNAPSHOT") == "1"
     freepool_web = os.environ.get("XGW_TEST_RELEASE_FREEPOOL_WEB") == "1"
+    selective_routes = os.environ.get("XGW_TEST_RELEASE_SELECTIVE_ROUTES") == "1"
+    if selective_routes:
+        assert freepool_web
+        route_probe = (REPO / "docs/helpers/release_selective_probe.py").read_text(encoding="utf-8")
     if freepool_web:
         assert panel_snapshot and os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1"
     if panel_snapshot:
@@ -1522,6 +1526,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         if panel_snapshot:
             files["PANEL_CODE"] = ("src/xgw/watch/panel.py", "watch/panel.py")
             files["PANEL_NETCHECK"] = ("src/xgw/watch/panel_netcheck.py", "watch/panel_netcheck.py")
+        if selective_routes:
+            files["ROUTE_BUILDER"] = ("src/xgw/generator/builder.py", "generator/builder.py")
+            files["ROUTE_SELECTIVE"] = ("src/xgw/zapret2.py", "zapret2.py")
         if gui_window:
             files["GUI_WINDOW"] = ("vpn_ui/xgw/window.py", "_desktop/vpn_ui/xgw/window.py")
         if gui_locations:
@@ -1605,6 +1612,10 @@ print(json.dumps(observed))
                 assert stamp is None, phase
             print(f"RELEASE_GUI_STAMP {phase} {stamp or 'LEGACY'}", flush=True)
         assert observed == expected, phase
+        if selective_routes:
+            policy = box.run("python3", "-I", "-B", "-c", route_probe, timeout=30).stdout.strip()
+            assert policy == ("R2" if source == release else "V020"), phase
+            print(f"RELEASE_ROUTE_POLICY {phase} {policy}", flush=True)
         for label, checksum in observed.items():
             state = "ABSENT" if checksum is None else f"SHA256={checksum}"
             print(f"RELEASE_{label} {phase} {state}", flush=True)

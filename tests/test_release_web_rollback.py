@@ -13,10 +13,11 @@ OLD = "1" * 16
 NEW = "2" * 16
 
 
-def _archive(path, version):
+def _archive(path, version, routes=False):
     hashes = {}
     with tarfile.open(path, "w:gz") as archive:
-        for label, name in (audit.WEB | audit.FILES).items():
+        files = audit.WEB | audit.FILES | (audit.ROUTES if routes else {})
+        for label, name in files.items():
             contents = (name + version).encode()
             member = tarfile.TarInfo("xgw/" + name)
             member.size = len(contents)
@@ -40,6 +41,8 @@ def _log(old, new):
         ]
         for key, sha in (new if upgrade else old).items():
             lines.append(f"RELEASE_{key} {phase} SHA256={sha}")
+        if "ROUTE_SELECTIVE" in old:
+            lines.append(f"RELEASE_ROUTE_POLICY {phase} {'R2' if upgrade else 'V020'}")
         if phase in audit.REJECTIONS:
             lines.append(f"RELEASE_INCOMPLETE_{audit.REJECTIONS[phase]}_REJECTED")
     return lines
@@ -47,8 +50,13 @@ def _log(old, new):
 
 @pytest.fixture
 def rehearsal(tmp_path):
+    return make_rehearsal(tmp_path)
+
+
+def make_rehearsal(tmp_path, *, routes=False):
     suite = ET.Element("testsuite")
-    for module, count in audit.TARGET.items():
+    target = audit.TARGET | audit.ROUTE_TARGET if routes else audit.TARGET
+    for module, count in target.items():
         for i in range(count):
             ET.SubElement(suite, "testcase", classname=f"tests.{module}", name=f"test_{i}")
     ET.ElementTree(suite).write(tmp_path / "TARGET.xml")
@@ -56,8 +64,8 @@ def rehearsal(tmp_path):
     ET.SubElement(system, "testcase", classname="tests.stand.test_machine",
                   name="test_release_archive_install_upgrade_and_restore")
     ET.ElementTree(system).write(tmp_path / "SYSTEM.xml")
-    old = _archive(tmp_path / "baseline.tar.gz", OLD)
-    new = _archive(tmp_path / "upgrade.tar.gz", NEW)
+    old = _archive(tmp_path / "baseline.tar.gz", OLD, routes)
+    new = _archive(tmp_path / "upgrade.tar.gz", NEW, routes)
     return old, new, _log(old, new)
 
 
