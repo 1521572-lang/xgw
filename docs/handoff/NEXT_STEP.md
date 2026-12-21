@@ -1,4 +1,8 @@
-# Следующие шаги · Регрессия в VM и допуск рабочего шлюза
+# Следующий шаг · P1 · допуск рабочего шлюза
+
+Следующий шаг — решение владельца по SYSTEMD_RELOAD_PENDING и согласование окна рабочего шлюза. После решения нужна свежая сверка готовности перед установкой архива 7925cdf1. [ТЗ сверки](P1-SYSTEMD-READINESS-RECHECK-THINKCENTRE-2026-12-21.md).
+
+P2 · `p2-freepool-web-replies-r3-2026-12-21-09a60efb` · `09a60efbe699b73be3785b60a2a52d975f04055b` — PASS. Firefox и Chromium прошли 8/8 контролей и 10/10 сценариев, Node 66/66. Подсказка открывается после Escape и Tab при неподвижной мыши. CLEANUP и SHUTDOWN прошли. APPLY пропущен, допуск шлюза открыт. [Отчёт](https://github.com/1521572-lang/xgw/blob/ab5d12ce9ee4a11f9d5e2bd9e33b2eeda8f49b97/docs/reports/2026-12-21T1645Z_p2-freepool-web-replies-r3.md)
 
 **Flash · Сейчас — подсказки FreePool после Escape и Tab, R3.** [Кандидат `09a60efb`](https://github.com/1521572-lang/xgw/commit/09a60efbe699b73be3785b60a2a52d975f04055b), родитель `634390bc`. Используйте `TASK_SHA=0cd5f8ba3d94e19771016f96f03df783c262b952`. На хосте запустите локальные фикстуры Node.js, для каждого браузера используйте отдельную одноразовую VM. В Firefox и Chromium сохраните исходный сценарий фильтра на шести строках. Отдельно наведите мышь на «Все» при фокусе на «Отвечают». После Escape и Tab на родителе подсказка остаётся скрытой, на кандидате должна открываться, в том числе при повторном переходе. Нужен один отчёт `p2-freepool-web-replies-r3`. PANEL повторять не нужно. На хосте без sudo, смены приоритета и доступа к рабочему XGW. Сборку и установку не выполнять. [ТЗ Flash `0cd5f8ba`](https://github.com/1521572-lang/xgw/blob/0cd5f8ba3d94e19771016f96f03df783c262b952/docs/handoff/P2-FREEPOOL-WEB-REPLIES-R3-THINKCENTRE-2026-12-21.md) · [Бандл](artifacts/xgw-p2-freepool-web-replies-r3.bundle)
 
