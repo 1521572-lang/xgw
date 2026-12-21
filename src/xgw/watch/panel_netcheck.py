@@ -41,6 +41,12 @@ class PanelNetcheck:
             self._save_failed = False
 
     def snapshot(self, event_limit: int) -> tuple[list[dict], dict, bool]:
+        return self.snapshot_with_meta(event_limit)[:3]
+
+    def snapshot_with_meta(
+        self, event_limit: int,
+        read_meta: Callable[[sqlite3.Connection], list[sqlite3.Row]] | None = None,
+    ) -> tuple[list[dict], dict, bool, list[sqlite3.Row]]:
         from .. import netcheck  # diag imports the panel through install
 
         # A check may finish while reading SQLite. Keep that poll marked as running.
@@ -48,6 +54,7 @@ class PanelNetcheck:
             running = not self._closed and self._thread is not None and self._thread.is_alive()
             save_failed = not running and self._save_failed
         events, saved = [], {}
+        meta: list[sqlite3.Row] = []
         read_failed = events_read_failed = False
         try:
             self.paths.db_file.stat()
@@ -65,6 +72,12 @@ class PanelNetcheck:
                     saved = netcheck.read_saved_from_store(store, legacy)
                 except (OSError, sqlite3.Error):
                     read_failed = True
+                # A second connection can be blocked by a pending writer or see
+                # a newer version than the events. Read just the raw values here.
+                if (read_meta is not None and store.conn.in_transaction
+                        and (legacy is None or "meta" in legacy)):
+                    with contextlib.suppress(sqlite3.Error):
+                        meta = read_meta(store.conn)
         except FileNotFoundError:
             pass
         except (OSError, sqlite3.Error):
@@ -74,7 +87,7 @@ class PanelNetcheck:
             card["read_failed"] = True
         if save_failed:
             card["save_failed"] = True
-        return events, card, events_read_failed
+        return events, card, events_read_failed, meta
 
     def start(self, cfg: Config, capture_factory: Callable[..., Capture]) -> actions.Outcome:
         with self._state_lock:

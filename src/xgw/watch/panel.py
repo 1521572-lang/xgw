@@ -482,8 +482,16 @@ class Panel:
             "down": pin.get("down") or None,
         }
 
-    def _state_meta(self, cfg: Config, now: float) -> tuple[dict | None, zapret2.ProbeBudget | None]:
-        rows = self._db(*_STATE_META_READ)
+    def _read_state_meta(self, conn: sqlite3.Connection) -> list[sqlite3.Row]:
+        with contextlib.closing(conn.execute(*_STATE_META_READ)) as cursor:
+            return cursor.fetchall()
+
+    def _state_snapshot(self) -> tuple[list[dict], dict, bool, list[sqlite3.Row]]:
+        return self._netcheck.snapshot_with_meta(EVENTS, self._read_state_meta)
+
+    def _state_meta(
+        self, cfg: Config, now: float, rows: list[sqlite3.Row],
+    ) -> tuple[dict | None, zapret2.ProbeBudget | None]:
         if not rows:
             return None, None
         row = rows[0]
@@ -758,14 +766,14 @@ class Panel:
 
         devices = self._devices(cfg, info)
         gateway = lan.gateway(cfg)
-        events, netcheck_card, events_read_failed = self._netcheck.snapshot(EVENTS)
+        events, netcheck_card, events_read_failed, meta_rows = self._state_snapshot()
         mark("devices_events")
         scan_wait = getattr(daemon, "scan_wait", "")
         refresh_wait = getattr(daemon, "refresh_wait_reason", "")
         sources = [sub.name for sub in cfg.subscriptions if sub.url]
         if cfg.manual.links or any(row["source"] == MANUAL for row in servers):
             sources.append(MANUAL)
-        pin, probe_budget = self._state_meta(cfg, now)
+        pin, probe_budget = self._state_meta(cfg, now, meta_rows)
         result = {
             "version": __version__,
             "now": now,

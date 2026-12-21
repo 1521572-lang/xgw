@@ -27,7 +27,7 @@ from xgw.net.cmd import CommandError
 from xgw.paths import Paths, atomic_write_json, atomic_write_text
 from xgw.store import Store, SubscriptionCache
 from xgw.watch import panel as panel_module
-from xgw.watch import status
+from xgw.watch import panel_netcheck, status
 from xgw.watch.panel import Panel
 
 TOKEN = "panel-token-for-tests"
@@ -958,54 +958,136 @@ def test_state_reads_pin_and_probe_budget_once_per_request(rig, user, monkeypatc
     now = time.time()
     day = int(now // zapret2.PROBE_DAY_SECONDS)
     monkeypatch.setattr(time, "time", lambda: now)
-    open_db = rig.panel._open_db
     opened, queries, closed = [], [], []
 
-    class Reader:
-        def __init__(self):
-            self.conn = open_db()
+    class Reader(Store):
+        def __init__(self, path, *, read_only):
+            assert read_only
+            super().__init__(path, read_only=read_only)
             opened.append(self)
-
-        def execute(self, query, args):
-            queries.append((query, args))
-            return self.conn.execute(query, args)
+            self.conn.set_trace_callback(queries.append)
 
         def close(self):
-            self.conn.close()
+            super().close()
             closed.append(self)
 
-    monkeypatch.setattr(rig.panel, "_open_db", Reader)
+    def extra_reader():
+        raise AssertionError("unexpected second connection for metadata")
+
+    def meta_queries():
+        return [sql for sql in queries if " AS probe_budget" in sql]
+
+    monkeypatch.setattr(panel_netcheck, "Store", Reader)
+    monkeypatch.setattr(rig.panel, "_open_db", extra_reader)
     with actions.open_store(rig.paths) as store:
         store.set_meta("pin", json.dumps({"tag": "proxy-nl-aaaa"}))
         store.set_meta(zapret2.BUDGET, json.dumps({"day": day, "bytes": 128}))
         first = user.state()
         assert first["pin"]["tag"] == "proxy-nl-aaaa"
         assert first["zapret2"]["probe_budget"]["spent_bytes"] == 128
-        assert opened == closed and len(opened) == len(queries) == 1
-        assert queries[0][1] == ("pin", zapret2.BUDGET)
+        assert opened == closed and len(opened) == len(meta_queries()) == 1
+        query, = meta_queries()
+        assert "'pin'" in query and f"'{zapret2.BUDGET}'" in query
+        assert queries.index("BEGIN") < queries.index(query) < queries.index("COMMIT")
 
         store.set_meta("pin", json.dumps({"tag": "proxy-de-bbbb"}))
         store.set_meta(zapret2.BUDGET, json.dumps({"day": day, "bytes": 256}))
         second = user.state()
         assert second["pin"]["tag"] == "proxy-de-bbbb"
         assert second["zapret2"]["probe_budget"]["spent_bytes"] == 256
-    assert opened == closed and len(opened) == len(queries) == 2
+    assert opened == closed and len(opened) == len(meta_queries()) == 2
 
 
 def test_state_keeps_missing_meta_distinct_from_a_sqlite_failure(rig, user, monkeypatch):
-    original = rig.panel._open_db
-
-    def busy():
+    def busy(conn):
+        assert conn.in_transaction
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(rig.panel, "_open_db", busy)
-    unavailable = user.state()
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.panel, "_read_state_meta", busy)
+        unavailable = user.state()
     assert unavailable["pin"] is None
     assert unavailable["zapret2"]["probe_budget"] is None
-    monkeypatch.setattr(rig.panel, "_open_db", original)
+    assert "events_read_failed" not in unavailable
+    assert "read_failed" not in unavailable["netcheck"]
     empty = user.state()
     assert empty["pin"] is None
     assert empty["zapret2"]["probe_budget"]["spent_bytes"] == 0
+
+
+def test_state_does_not_reopen_or_replay_metadata_when_snapshot_fails(rig, user, monkeypatch):
+    with actions.open_store(rig.paths) as store:
+        store.set_meta("pin", json.dumps({"tag": "proxy-nl-aaaa"}))
+    assert user.state()["pin"]["tag"] == "proxy-nl-aaaa"
+
+    def blocked(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    def extra_reader():
+        raise AssertionError("unexpected fallback connection")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(panel_netcheck, "Store", blocked)
+        patch.setattr(rig.panel, "_open_db", extra_reader)
+        failed = user.state()
+    assert failed["pin"] is None and failed["zapret2"]["probe_budget"] is None
+    assert failed["events_read_failed"] and failed["netcheck"]["read_failed"]
+    assert user.state()["pin"]["tag"] == "proxy-nl-aaaa"
+
+
+@pytest.mark.parametrize("journal", ["delete", "wal"])
+def test_state_keeps_one_snapshot_while_writer_commits(rig, user, monkeypatch, journal):
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
+    day = int(now // zapret2.PROBE_DAY_SECONDS)
+    events_read, resume = threading.Event(), threading.Event()
+    recent_events = Store.recent_events
+
+    def pause_after_events(reader, limit):
+        rows = recent_events(reader, limit)
+        assert reader.conn.in_transaction
+        events_read.set()
+        assert resume.wait(10)
+        return rows
+
+    def update(conn, tag, spent):
+        conn.execute("BEGIN IMMEDIATE")
+        conn.executemany("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+            ("pin", json.dumps({"tag": tag})),
+            (zapret2.BUDGET, json.dumps({"day": day, "bytes": spent})),
+        ])
+        conn.execute("INSERT INTO events (ts, kind, detail) VALUES (?, 'fixture', ?)", (now, tag))
+
+    with actions.open_store(rig.paths) as store:
+        writer = store.conn
+        assert writer.execute(f"PRAGMA journal_mode={journal}").fetchone()[0] == journal
+        writer.execute("PRAGMA busy_timeout=0")
+        update(writer, "proxy-nl-aaaa", 128)
+        writer.commit()
+        with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=1) as clients:
+            patch.setattr(Store, "recent_events", pause_after_events)
+            request = clients.submit(user.state)
+            try:
+                assert events_read.wait(10)
+                update(writer, "proxy-de-bbbb", 256)
+                if journal == "delete":
+                    # Keep the writer pending until the HTTP reader releases its snapshot.
+                    with pytest.raises(sqlite3.OperationalError) as failed:
+                        writer.commit()
+                    assert failed.value.sqlite_errorcode == sqlite3.SQLITE_BUSY
+                    assert writer.in_transaction
+                else:
+                    writer.commit()
+            finally:
+                resume.set()
+            first = request.result(timeout=10)
+        if journal == "delete":
+            writer.commit()
+    second = user.state()
+    for data, tag, spent in ((first, "proxy-nl-aaaa", 128), (second, "proxy-de-bbbb", 256)):
+        assert data["events"][0]["detail"] == data["pin"]["tag"] == tag
+        assert data["zapret2"]["probe_budget"]["spent_bytes"] == spent
+        assert "events_read_failed" not in data and "read_failed" not in data["netcheck"]
 
 
 @pytest.mark.parametrize("broken", ["pin", zapret2.BUDGET])

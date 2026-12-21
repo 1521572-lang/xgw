@@ -1,4 +1,4 @@
-"""Compare cached and fresh metadata readers on the authenticated panel GET in an offline VM."""
+"""Exercise the authenticated panel GET and its SQLite readers in an offline VM."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -184,7 +184,7 @@ class StatePanel(Panel):
     """Use the ordinary HTTP handler and state builder. Only the metadata reader varies."""
 
     def __init__(self, paths: Paths, reader: str, day: int) -> None:
-        if reader not in READERS:
+        if reader not in (*READERS, "snapshot"):
             raise ValueError("unknown metadata reader")
         capture = SimpleNamespace(describe=lambda **kw: {"mode": "none", "lan_if": ""})
         token = secrets.token_hex(32)
@@ -194,6 +194,7 @@ class StatePanel(Panel):
         self.cookie = f"{COOKIE}={self._cookie(token)}"
         self.version = 1
         self.day = day
+        self.reader = reader
         self.reused = ReusedReaders(paths.db_file) if reader == "reused" else None
         self.traces: dict[str, ReadTrace] = {}
         self.worker = threading.local()
@@ -210,9 +211,29 @@ class StatePanel(Panel):
         finally:
             self.worker.trace = None
 
+    def _state_snapshot(self):
+        if self.reader == "snapshot":
+            return super()._state_snapshot()
+        # R2 controls intentionally keep the old gap between the two readers.
+        return (*self._netcheck.snapshot(EVENTS), self._db(*_STATE_META_READ))
+
+    def _read_state_meta(self, conn):
+        if self.reader != "snapshot" or not conn.in_transaction:
+            raise RuntimeError("metadata outside the dashboard transaction")
+        with self._trace_read():
+            return super()._read_state_meta(conn)
+
     def _db_once(self, query, args):
-        if (query, args) != _STATE_META_READ:
+        if self.reader == "snapshot" or (query, args) != _STATE_META_READ:
             raise RuntimeError("unexpected panel metadata query")
+        with self._trace_read():
+            if self.reused is None:
+                return super()._db_once(query, args)
+            with self.reused.connection() as conn, closing(conn.execute(query, args)) as cur:
+                return cur.fetchall()
+
+    @contextmanager
+    def _trace_read(self):
         trace = getattr(self.worker, "trace", None)
         with self.read_lock:
             self.read_count += 1
@@ -220,11 +241,7 @@ class StatePanel(Panel):
             trace.attempts += 1
         started = time.perf_counter_ns()
         try:
-            if self.reused is None:
-                rows = super()._db_once(query, args)
-            else:
-                with self.reused.connection() as conn, closing(conn.execute(query, args)) as cur:
-                    rows = cur.fetchall()
+            yield
         except sqlite3.Error as exc:
             if trace is not None:
                 trace.meta = "busy" if _sqlite_busy(exc) else "sqlite_error"
@@ -239,7 +256,6 @@ class StatePanel(Panel):
                 trace.elapsed_ns = time.perf_counter_ns() - started
                 if trace.attempts > 1:
                     trace.meta = "multiple"
-        return rows
 
     def stop(self) -> None:
         try:
@@ -281,12 +297,12 @@ class StatePanel(Panel):
         return Sample("http_error", time.perf_counter_ns() - started, None)
 
 
-def restore_probe(paths: Paths, journal: str, day: int) -> bool:
+def restore_probe(paths: Paths, journal: str, day: int, *, reader: str = "reused") -> bool:
     """Back up a warm fixture, commit a change, close every handle and restore."""
     db = paths.db_file
     backup = db.with_name("restore.db")
     before = len(os.listdir("/proc/self/fd"))
-    panel = StatePanel(paths, "reused", day)
+    panel = StatePanel(paths, reader, day)
     try:
         panel.start()
         denied = panel.get_state("")[0] == 401 and not panel.read_count
@@ -295,12 +311,15 @@ def restore_probe(paths: Paths, journal: str, day: int) -> bool:
             export_snapshot(db, stream)
         panel.day = mark_database(db, 2)
         panel.version = 2
-        fresh = panel.sample().outcome == "ok" and panel.reused.stats()["hits"] == 1
+        fresh = panel.sample().outcome == "ok" and panel.read_count == 2
+        if panel.reused is not None:
+            fresh = fresh and panel.reused.stats()["hits"] == 1
     finally:
         panel.stop()
-    stats = panel.reused.stats()
-    closed = (stats["idle"] == stats["leased"] == 0
-              and len(os.listdir("/proc/self/fd")) == before)
+    closed = len(os.listdir("/proc/self/fd")) == before
+    if panel.reused is not None:
+        stats = panel.reused.stats()
+        closed = closed and stats["idle"] == stats["leased"] == 0
     if not closed:
         raise RuntimeError("fixture handles still open")
     # The last read-only WAL connection need not remove sidecars. Let SQLite
@@ -315,7 +334,7 @@ def restore_probe(paths: Paths, journal: str, day: int) -> bool:
     inspect_snapshot(db)
     with closing(sqlite3.connect(db)) as conn:
         portable = conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
-    restored = StatePanel(paths, "reused", day)
+    restored = StatePanel(paths, reader, day)
     try:
         restored.start()
         recovered = restored.sample().outcome == "ok"
@@ -332,7 +351,7 @@ def measure_state(paths: Paths, day: int, *, reader: str, requests: int, workers
                   write: bool) -> dict:
     panel = StatePanel(paths, reader, day)
     row, _ = measure_http(panel, reader=reader, requests=requests, workers=workers, write=write)
-    # The events and diagnostics transaction is unchanged and included in HTTP.
+    # For snapshot, meta_latency covers just the query. HTTP also includes opening the store.
     traces = list(panel.traces.values())
     measured = traces[WARMUP:]
     reads = [t.elapsed_ns for t in measured if t.meta == "ok" and t.elapsed_ns is not None]
@@ -349,7 +368,7 @@ def measure_state(paths: Paths, day: int, *, reader: str, requests: int, workers
                  and panel.read_count == WARMUP + requests and len(reads) == requests
                  and not row["fd_delta_after_stop"] and not row["writer_busy"]
                  and (not write or row["writer_commits"] > 1)
-                 and (reader == "combined" or (
+                 and (reader != "reused" or (
                      stats["idle"] == stats["leased"] == 0 and stats["idle_peak"] <= IDLE_READERS
                      and stats["opened"] + stats["hits"] == WARMUP + requests
                      and stats["hits"] > WARMUP - 1)))
@@ -423,7 +442,8 @@ def compare_orders(rows: list[dict]) -> dict:
     return {"result": "both_lower" if lower else "inconclusive", "http_delta_us": deltas}
 
 
-def profile(root: Path, snapshot: Path | None, requests: int, workers: int) -> bool:
+def profile(root: Path, snapshot: Path | None, requests: int, workers: int,
+            *, single_snapshot: bool = False) -> bool:
     seed = root / "input.db"
     day = prepare_seed(seed, snapshot)
     passed = True
@@ -431,13 +451,15 @@ def profile(root: Path, snapshot: Path | None, requests: int, workers: int) -> b
         paths = fixture(root / f"lock-{reader}", seed, "delete")
         if not state_lock_probe(paths, reader, day):
             passed = False
+    orders = (("snapshot",),) * 4 if single_snapshot else (READERS, READERS[::-1])
+    restore_reader = "snapshot" if single_snapshot else "reused"
     for journal in ("delete", "wal"):
         paths = fixture(root / f"restore-{journal}", seed, journal)
-        if not restore_probe(paths, journal, day):
+        if not restore_probe(paths, journal, day, reader=restore_reader):
             passed = False
         for write in (False, True):
             rows = []
-            for batch, readers in enumerate((READERS, READERS[::-1]), 1):
+            for batch, readers in enumerate(orders, 1):
                 for reader in readers:
                     with tempfile.TemporaryDirectory(dir=root) as work:
                         paths = fixture(Path(work), seed, journal)
@@ -448,6 +470,10 @@ def profile(root: Path, snapshot: Path | None, requests: int, workers: int) -> b
                                source="snapshot" if snapshot else "synthetic")
                     print("STATE_PROFILE " + json.dumps(row), flush=True)
                     rows.append(row)
+            if single_snapshot:
+                if not all(row["ok"] for row in rows):
+                    passed = False
+                continue
             comparison = compare_orders(rows)
             comparison.update(journal=journal, writer=write)
             print("STATE_COMPARE " + json.dumps(comparison), flush=True)
@@ -463,10 +489,13 @@ def main() -> int:
     source.add_argument("--snapshot", type=Path)
     parser.add_argument("--requests", type=int, default=128)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--single-snapshot", action="store_true",
+                        help="exercise the production reader in four batches per setting")
     args = parser.parse_args()
     check_environment(parser, args, reuse=True)
     with tempfile.TemporaryDirectory(prefix="xgw-panel-state-") as work:
-        passed = profile(Path(work), args.snapshot, args.requests, args.workers)
+        passed = profile(Path(work), args.snapshot, args.requests, args.workers,
+                         single_snapshot=args.single_snapshot)
     print("CLEANUP=PASS", flush=True)
     return 0 if passed else 1
 

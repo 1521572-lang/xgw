@@ -21,9 +21,10 @@ def _fixture(root, journal="delete"):
 
 
 @pytest.mark.parametrize("journal", ["delete", "wal"])
-def test_warm_backup_fresh_read_and_stopped_restore(tmp_path, capsys, journal):
+@pytest.mark.parametrize("reader", ["reused", "snapshot"])
+def test_warm_backup_fresh_read_and_stopped_restore(tmp_path, capsys, journal, reader):
     paths, day = _fixture(tmp_path, journal)
-    assert state.restore_probe(paths, journal, day)
+    assert state.restore_probe(paths, journal, day, reader=reader)
     output = capsys.readouterr().out.strip()
     checks = json.loads(output.removeprefix("STATE_RESTORE "))
     assert checks.pop("journal") == journal
@@ -33,7 +34,7 @@ def test_warm_backup_fresh_read_and_stopped_restore(tmp_path, capsys, journal):
     assert "proxy-test" not in output and "xgw_panel" not in output
 
 
-@pytest.mark.parametrize("reader", ["combined", "reused"])
+@pytest.mark.parametrize("reader", ["combined", "reused", "snapshot"])
 def test_full_http_excludes_warmup_and_keeps_reader_accounting(tmp_path, reader):
     paths, day = _fixture(tmp_path)
     row = state.measure_state(paths, day, reader=reader, requests=8, workers=2, write=False)
@@ -53,16 +54,18 @@ def test_full_http_excludes_warmup_and_keeps_reader_accounting(tmp_path, reader)
 
 
 @pytest.mark.parametrize("busy", [True, False])
-def test_http_200_does_not_hide_unavailable_metadata(tmp_path, monkeypatch, busy):
+@pytest.mark.parametrize("reader", ["combined", "snapshot"])
+def test_http_200_does_not_hide_unavailable_metadata(tmp_path, monkeypatch, busy, reader):
     paths, day = _fixture(tmp_path)
 
-    def fail(_self):
+    def fail(_self, *_args):
         exc = sqlite3.OperationalError("fixture failure")
         exc.sqlite_errorcode = sqlite3.SQLITE_BUSY if busy else sqlite3.SQLITE_IOERR
         raise exc
 
-    monkeypatch.setattr(Panel, "_open_db", fail)
-    row = state.measure_state(paths, day, reader="combined", requests=2, workers=1, write=False)
+    method = "_open_db" if reader == "combined" else "_read_state_meta"
+    monkeypatch.setattr(Panel, method, fail)
+    row = state.measure_state(paths, day, reader=reader, requests=2, workers=1, write=False)
     reason = "busy" if busy else "sqlite_error"
     code = sqlite3.SQLITE_BUSY if busy else sqlite3.SQLITE_IOERR
     assert not row["ok"] and row["outcomes"][reason] == 2
@@ -148,15 +151,15 @@ def test_content_and_statement_failures_are_distinct_from_sqlite_errors(
     tmp_path, monkeypatch, fault,
 ):
     paths, day = _fixture(tmp_path)
-    original = Panel._state_meta
+    original = state.StatePanel._db_once
     build = Panel.state
 
-    def altered(panel, cfg, now):
+    def altered(panel, query, args):
         if fault == "missing":
-            return None, None
+            return []
         if fault == "multiple":
-            original(panel, cfg, now)
-        return original(panel, cfg, now)
+            original(panel, query, args)
+        return original(panel, query, args)
 
     def payload(panel):
         result = build(panel)
@@ -168,7 +171,7 @@ def test_content_and_statement_failures_are_distinct_from_sqlite_errors(
             result["pin"] = {"tag": "private-tag"}
         return result
 
-    monkeypatch.setattr(Panel, "_state_meta", altered)
+    monkeypatch.setattr(state.StatePanel, "_db_once", altered)
     monkeypatch.setattr(Panel, "state", payload)
     row = state.measure_state(paths, day, reader="combined", requests=1, workers=1, write=False)
     assert not row["ok"] and row["outcomes"]["mismatch"] == 1
@@ -256,6 +259,36 @@ def test_pair_profile_retains_sql_counts_and_timings(tmp_path):
     assert row["outcomes"]["ok"] == 4 and "reuse_stats" not in row
     assert row["read_connections_per_request"] == row["sql_statements_per_request"] == 1
     assert row["sqlite_pair_ok"] and row["sqlite_pair_busy"] is None
+
+
+@pytest.mark.parametrize("failure", [None, 6])
+def test_snapshot_profile_keeps_all_batches_and_rejects_one_failure(
+    tmp_path, monkeypatch, capsys, failure,
+):
+    seen, restores = [], []
+
+    def measure(paths, day, *, reader, requests, workers, write):
+        seen.append((reader, requests, workers))
+        return {"ok": len(seen) != failure, "writer": write, "reader": reader}
+
+    def restore(paths, journal, day, *, reader):
+        restores.append((journal, reader))
+        return True
+
+    monkeypatch.setattr(state, "measure_state", measure)
+    monkeypatch.setattr(state, "restore_probe", restore)
+    monkeypatch.setattr(state, "state_lock_probe", lambda *args: True)
+    passed = state.profile(tmp_path, None, 128, 6, single_snapshot=True)
+    assert passed is (failure is None)
+    assert seen == [("snapshot", 128, 6)] * 16
+    assert restores == [("delete", "snapshot"), ("wal", "snapshot")]
+    output = capsys.readouterr().out
+    assert "STATE_COMPARE" not in output
+    rows = [json.loads(line.removeprefix("STATE_PROFILE ")) for line in output.splitlines()]
+    assert [(r["journal"], r["writer"], r["batch"]) for r in rows] == [
+        (journal, write, batch) for journal in ("delete", "wal")
+        for write in (False, True) for batch in range(1, 5)
+    ]
 
 
 @pytest.mark.parametrize(("scenario", "expected"), [
