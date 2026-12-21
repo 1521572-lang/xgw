@@ -1,5 +1,7 @@
 # План доработки XGW
 
+P1 · `p1-freepool-web-archive-2026-12-21-bcb802ca` · `bcb802ca4678ee87d10c05cf91ba3ee2e4a75764` — FAIL. [Отчёт](https://github.com/1521572-lang/xgw/blob/3438f4649edaf3035e18496dcf444c1d7766ef58/docs/reports/2026-12-21T1805Z_p1-freepool-web-archive.md). Историческое ТЗ `9ff3e9f7` разрешало один Markdown. Сборки совпали, дельты 3/14, PACKED_NODE 66/66, TARGET 29/29, BUILD_CONTRACT 33/33, PACKED_PANEL 18/18 и оба браузера 8/8 и 10/10 прошли. REGRESSION 4 passed, 5 skipped из-за отсутствия qemu-img в госте, AUDIT=FAIL. CLEANUP и SHUTDOWN прошли; HOST_SUDO, PRIORITY_CHANGE, HOST_RELOAD, APPLY пропущены. Подпись карточки не проверена, у исторического задания карточки нет. [Повтор REGRESSION](../handoff/P1-FREEPOOL-WEB-REGRESSION-RECHECK-THINKCENTRE-2026-12-21.md).
+
 P2 · `p2-freepool-web-replies-r3-2026-12-21-09a60efb` · `09a60efbe699b73be3785b60a2a52d975f04055b` — PASS. Firefox и Chromium прошли 8/8 контролей и 10/10 сценариев, Node 66/66. Подсказка открывается после Escape и Tab при неподвижной мыши. CLEANUP и SHUTDOWN прошли. APPLY пропущен, допуск шлюза открыт. [Отчёт](https://github.com/1521572-lang/xgw/blob/ab5d12ce9ee4a11f9d5e2bd9e33b2eeda8f49b97/docs/reports/2026-12-21T1645Z_p2-freepool-web-replies-r3.md)
 
 ## Очередь на 21 декабря 2026 года

@@ -1,3 +1,11 @@
+# Следующий шаг · P1 · повтор REGRESSION
+
+**Следующее действие — повтор REGRESSION на том же кандидате.** [ТЗ Flash](P1-FREEPOOL-WEB-REGRESSION-RECHECK-THINKCENTRE-2026-12-21.md). Проверьте qemu-img внутри одноразового гостя, получите 9/9 без пропусков, завершите CLEANUP и SHUTDOWN. До регистрации рецептуры и подписанной карточки на ThinkCentre запуск ручной. SYSTEMD_RELOAD_PENDING и рабочее окно остаются за владельцем.
+
+P1 · `p1-freepool-web-archive-2026-12-21-bcb802ca` · `bcb802ca4678ee87d10c05cf91ba3ee2e4a75764` — FAIL. [Отчёт](https://github.com/1521572-lang/xgw/blob/3438f4649edaf3035e18496dcf444c1d7766ef58/docs/reports/2026-12-21T1805Z_p1-freepool-web-archive.md). Историческое ТЗ `9ff3e9f7` разрешало один Markdown. Сборки совпали, дельты 3/14, PACKED_NODE 66/66, TARGET 29/29, BUILD_CONTRACT 33/33, PACKED_PANEL 18/18 и оба браузера 8/8 и 10/10 прошли. REGRESSION 4 passed, 5 skipped из-за отсутствия qemu-img в госте, AUDIT=FAIL. CLEANUP и SHUTDOWN прошли; HOST_SUDO, PRIORITY_CHANGE, HOST_RELOAD, APPLY пропущены. Подпись карточки не проверена, у исторического задания карточки нет. [Повтор REGRESSION](P1-FREEPOOL-WEB-REGRESSION-RECHECK-THINKCENTRE-2026-12-21.md).
+
+## История
+
 # Следующий шаг · P1 · допуск рабочего шлюза
 
 Следующий шаг — решение владельца по SYSTEMD_RELOAD_PENDING и согласование окна рабочего шлюза. После решения нужна свежая сверка готовности перед установкой архива 7925cdf1. [ТЗ сверки](P1-SYSTEMD-READINESS-RECHECK-THINKCENTRE-2026-12-21.md).
