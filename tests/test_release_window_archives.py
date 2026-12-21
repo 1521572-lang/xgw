@@ -1,0 +1,119 @@
+"""Both archives must match their own pins before the readiness observer runs."""
+
+import hashlib
+import io
+import json
+import sys
+import tarfile
+
+import pytest
+
+from docs.helpers import release_archive_window_readiness as check
+
+
+def _archive(directory, content):
+    directory.mkdir()
+    path = directory / "xgw.tar.gz"
+    with tarfile.open(path, "w:gz") as payload:
+        asset = tarfile.TarInfo("xgw/src/xgw/ui/app.js")
+        asset.size = len(content)
+        payload.addfile(asset, io.BytesIO(content))
+    return path, hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@pytest.fixture
+def options(tmp_path, monkeypatch):
+    old, before = _archive(tmp_path / "old", b"before")
+    new, after = _archive(tmp_path / "new", b"after")
+    monkeypatch.setattr(check.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(check, "assess", lambda *_a, **_kw: pytest.fail("unexpected observation"))
+    return {
+        "--archive": str(new), "--sha256": after,
+        "--baseline-archive": str(old), "--baseline-sha256": before,
+        "--root": str(tmp_path / "root"),
+    }
+
+
+def _run(monkeypatch, options):
+    args = [item for pair in options.items() for item in pair]
+    monkeypatch.setattr(sys, "argv", ["readiness", *args])
+    return check.main()
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_distinct_inputs_cleanup_and_blockers(tmp_path, monkeypatch, capsys, options, legacy):
+    previous = tmp_path / "previous"
+    if legacy:
+        options.pop("--baseline-archive")
+        options.pop("--baseline-sha256")
+        options["--baseline"] = str(previous)
+        previous.mkdir()
+    observed = []
+
+    def observe(baseline, source, root, **kwargs):
+        assert root == tmp_path / "root"
+        assert not kwargs["inspect_systemd"] and not kwargs["recheck_systemd"]
+        if legacy:
+            assert baseline == previous
+        else:
+            assert (baseline / "src/xgw/ui/app.js").read_bytes() == b"before"
+        assert (source / "src/xgw/ui/app.js").read_bytes() == b"after"
+        observed.extend((baseline, source))
+        return {"blocked_by": ["XGW_SNAPSHOT_UNREADABLE"]}
+
+    monkeypatch.setattr(check, "assess", observe)
+    assert _run(monkeypatch, options) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result.pop("blocked_by") == ["XGW_SNAPSHOT_UNREADABLE"]
+    if legacy:
+        assert not result
+    else:
+        assert result == {"archives": {"baseline_sha256": options["--baseline-sha256"],
+                                       "upgrade_sha256": options["--sha256"]}}
+    old, new = observed
+    assert old.exists() is legacy and not new.exists()
+    assert not (tmp_path / "root").exists()
+
+
+@pytest.mark.parametrize("fault", [
+    "no_pin", "short_pin", "stray_pin", "both_sources", "no_source", "same_digest",
+])
+def test_rejects_ambiguous_pair(tmp_path, monkeypatch, options, fault):
+    if fault == "no_pin":
+        options.pop("--baseline-sha256")
+    elif fault == "short_pin":
+        options["--baseline-sha256"] = "abc"
+    elif fault == "stray_pin":
+        options.pop("--baseline-archive")
+        options["--baseline"] = str(tmp_path)
+    elif fault == "both_sources":
+        options["--baseline"] = str(tmp_path)
+    elif fault == "no_source":
+        options.pop("--baseline-archive")
+        options.pop("--baseline-sha256")
+    else:
+        options["--baseline-sha256"] = options["--sha256"]
+    with pytest.raises(SystemExit) as exc:
+        _run(monkeypatch, options)
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("fault", ["wrong_baseline", "wrong_upgrade", "swapped", "invalid_tar"])
+def test_bad_archive_rejected_before_observation(tmp_path, monkeypatch, capsys, options, fault):
+    if fault == "wrong_baseline":
+        options["--baseline-sha256"] = "0" * 64
+    elif fault == "wrong_upgrade":
+        options["--sha256"] = "0" * 64
+    elif fault == "swapped":
+        options["--archive"], options["--baseline-archive"] = (
+            options["--baseline-archive"], options["--archive"],
+        )
+    else:
+        invalid = tmp_path / "invalid.tar.gz"
+        invalid.write_bytes(b"invalid archive")
+        options["--archive"] = str(invalid)
+        options["--sha256"] = hashlib.sha256(invalid.read_bytes()).hexdigest()
+    assert _run(monkeypatch, options) == 2
+    out, err = capsys.readouterr()
+    assert not out and "READINESS=ERROR" in err
+    assert not (tmp_path / "root").exists()

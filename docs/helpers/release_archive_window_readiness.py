@@ -8,6 +8,7 @@ import shlex
 import stat
 import subprocess
 import sys
+import tarfile
 import time
 from collections import defaultdict
 from configparser import ConfigParser, Error as ConfigError
@@ -385,7 +386,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--sha256", required=True, help="digest from the accepted report")
-    parser.add_argument("--baseline", type=Path, required=True)
+    previous = parser.add_mutually_exclusive_group(required=True)
+    previous.add_argument("--baseline", type=Path, help="Previously unpacked baseline tree")
+    previous.add_argument("--baseline-archive", type=Path, help="Accepted rollback archive")
+    parser.add_argument("--baseline-sha256", help="Digest of the accepted rollback archive")
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--systemd", action="store_true",
                         help="Also read effective systemd units on the current system")
@@ -402,6 +406,13 @@ def main() -> int:
         parser.error("Use an ordinary user for this read-only check")
     if not re.fullmatch(r"[a-f0-9]{64}", args.sha256):
         parser.error("Use the full SHA-256 from the accepted report")
+    if args.baseline_archive is not None:
+        if not re.fullmatch(r"[a-f0-9]{64}", args.baseline_sha256 or ""):
+            parser.error("--baseline-archive requires a full --baseline-sha256")
+        if args.baseline_sha256 == args.sha256:
+            parser.error("The baseline and upgrade archives must be distinct")
+    elif args.baseline_sha256 is not None:
+        parser.error("--baseline-sha256 requires --baseline-archive")
     if args.systemd and args.root.resolve() != Path("/"):
         parser.error("--systemd requires the current system root")
     if args.systemd_recheck and not args.systemd:
@@ -410,15 +421,28 @@ def main() -> int:
         parser.error("--session-desktop-entrypoint requires the current system root")
     try:
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
-            dest = Path(work)
+            dest = Path(work) / "upgrade"
+            dest.mkdir()
+            baseline = args.baseline
             with redirect_stdout(sys.stderr):
+                if args.baseline_archive is not None:
+                    old = Path(work) / "baseline"
+                    old.mkdir()
+                    prepare_archive(args.baseline_archive, args.baseline_sha256, old)
+                    baseline = old / "xgw"
                 prepare_archive(args.archive, args.sha256, dest)
-            result = assess(args.baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
-                            recheck_systemd=args.systemd_recheck,
-                            inspect_unit_directives=args.unit_directives,
-                            inspect_desktop_entrypoints=args.desktop_entrypoints,
-                            desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None)
-    except (OSError, ValueError) as error:
+            result = assess(
+                baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
+                recheck_systemd=args.systemd_recheck,
+                inspect_unit_directives=args.unit_directives,
+                inspect_desktop_entrypoints=args.desktop_entrypoints,
+                desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None,
+            )
+            if args.baseline_archive is not None:
+                result["archives"] = {
+                    "baseline_sha256": args.baseline_sha256, "upgrade_sha256": args.sha256,
+                }
+    except (OSError, ValueError, EOFError, tarfile.TarError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2
     print(json.dumps(result, sort_keys=True))
