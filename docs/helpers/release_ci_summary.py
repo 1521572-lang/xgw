@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from .acceptance_test_gate import compare, read, read_coverage
+from .acceptance_test_gate import MAX_BYTES, compare, read, read_coverage
 
 QT_SUITES = (
     "test_gui_poll",
@@ -35,6 +35,21 @@ REQUIRED = (
 def outcome_counts(cases: dict) -> dict[str, int]:
     counts = Counter(case["outcome"] for case in cases.values())
     return {outcome: counts[outcome] for outcome in ("passed", "failure", "error", "skipped")}
+
+
+def read_added_list(path: Path) -> set[str]:
+    """Read the case identities pinned before collection, preserving parameter strings."""
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_BYTES + 1)
+    if not raw or len(raw) > MAX_BYTES:
+        raise ValueError("invalid_added_list_size")
+    names = set()
+    for line in raw.decode("utf-8").splitlines():
+        module, _, name = line.partition("::")
+        if not module.strip() or not name.strip() or line != line.strip() or line in names:
+            raise ValueError("invalid_added_identity")
+        names.add(line)
+    return names
 
 
 def check_focus(
@@ -80,7 +95,11 @@ def check_focus(
 def release_summary(
     reports: Path, checkout: Path, baseline: Path | None = None,
     *, focus_reports: list[Path] | None = None, expected_added: int | None = None,
+    added_list: Path | None = None,
 ) -> dict:
+    expected_names = read_added_list(added_list) if added_list is not None else None
+    if expected_names is not None and expected_added is None:
+        expected_added = len(expected_names)
     if expected_added is not None and (baseline is None or not focus_reports):
         raise ValueError("added_tests_require_baseline_and_focus")
     suites = {}
@@ -137,6 +156,12 @@ def release_summary(
     if focus_reports:
         focus = check_focus(combined, checkout, focus_reports, added_tests=added_tests,
                             expected_added=expected_added)
+        if expected_names is not None:
+            # Equal counts can conceal a renamed or replaced parameter in both runs.
+            actual = set(added_tests)
+            focus["added"]["missing"] = sorted(expected_names - actual)
+            focus["added"]["unexpected"] = sorted(actual - expected_names)
+            focus["ok"] = focus["ok"] and actual == expected_names
         result["focus"] = focus
         result["ok"] = result["ok"] and focus["ok"]
     return result
@@ -154,11 +179,15 @@ def main() -> int:
         "--require-added-in-focus", type=int, metavar="COUNT",
         help="expect exactly COUNT additions to --baseline, all covered by --require-passed",
     )
+    parser.add_argument(
+        "--require-added-list", type=Path, metavar="FILE",
+        help="require exactly these new cases in both runs, one JUnit classname::name per line",
+    )
     args = parser.parse_args()
     try:
         result = release_summary(
             args.reports, Path.cwd(), args.baseline, focus_reports=args.require_passed,
-            expected_added=args.require_added_in_focus,
+            expected_added=args.require_added_in_focus, added_list=args.require_added_list,
         )
     except (OSError, ValueError, ET.ParseError):
         result = {"ok": False, "error": "invalid_or_inconsistent_release_reports"}

@@ -210,3 +210,58 @@ def test_added_cases_require_focus(tmp_path, monkeypatch, capsys, scenario, expe
     }
     assert details["focus_not_passed"] == ([identity] if scenario == "skip-focus" else [])
     assert details["combined_not_passed"] == ([identity] if scenario == "skip-full" else [])
+
+
+@pytest.mark.parametrize("scenario", [
+    "match", "different-param", "different-module", "duplicate", "empty", "malformed",
+    "no-baseline", "no-focus", "skip", "omitted", "wrong-count", "extra",
+])
+def test_pinned_additions(tmp_path, monkeypatch, capsys, scenario):
+    suites = {name: [(name, "test_retained", False)] for name in summary.QT_SUITES}
+    suites["unit"] = [(module, test, False) for module, test in summary.REQUIRED]
+    baseline, current = tmp_path / "baseline", tmp_path / "current"
+    _write_reports(baseline, suites)
+    first = ("test_routes", "test_rule[http-in]", False)
+    second = ("test_routes", "test_rule[both]", False)
+    suites["unit"].extend([first, (*second[:2], scenario == "skip")])
+    _write_reports(current, suites)
+    focus = [first] if scenario == "omitted" else [first, second]
+    report = tmp_path / "focus.xml"
+    ET.ElementTree(_suite("focus", focus)).write(report)
+
+    one = "tests.test_routes::test_rule[http-in]"
+    two = "tests.test_routes::test_rule[both]"
+    expected = {
+        "different-param": "tests.test_routes::test_rule[socks-in]",
+        "different-module": "tests.test_other::test_rule[both]",
+        "duplicate": one,
+        "malformed": "test_rule[both]",
+    }.get(scenario, two)
+    names = [expected, one]
+    if scenario == "extra":
+        names = [one]
+    path = tmp_path / "added.txt"
+    path.write_text("" if scenario == "empty" else "\n".join(names) + "\n", encoding="utf-8")
+    args = ["release_ci_summary", str(current), "--require-added-list", str(path)]
+    if scenario != "no-baseline":
+        args.extend(("--baseline", str(baseline / "junit.xml")))
+    if scenario != "no-focus":
+        args.extend(("--require-passed", str(report)))
+    if scenario == "wrong-count":
+        args.extend(("--require-added-in-focus", "1"))
+    monkeypatch.setattr(sys, "argv", args)
+    assert summary.main() == (0 if scenario == "match" else 2)
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is (scenario == "match")
+    if scenario in ("no-baseline", "no-focus", "empty", "malformed", "duplicate"):
+        assert result["error"] == "invalid_or_inconsistent_release_reports"
+        return
+    details = result["focus"]
+    replaced = scenario in ("different-param", "different-module")
+    assert details["added"] == {
+        "actual": 2, "expected": 1 if scenario in ("extra", "wrong-count") else 2,
+        "missing": [expected] if replaced else [],
+        "unexpected": [two] if replaced or scenario == "extra" else [],
+        "not_in_focus": [two] if scenario == "omitted" else [],
+    }
+    assert details["combined_not_passed"] == ([two] if scenario == "skip" else [])
