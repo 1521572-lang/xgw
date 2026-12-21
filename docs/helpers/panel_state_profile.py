@@ -12,7 +12,9 @@ import sqlite3
 import tempfile
 import threading
 import time
+from collections import Counter
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -98,22 +100,84 @@ def fixture(root: Path, seed: Path, journal: str) -> Paths:
     return paths
 
 
-def matches(payload: dict, version: int, day: int) -> bool:
-    # A busy SQLite read can still yield HTTP 200 with incomplete state.
+def failed_fields(payload: dict, version: int, day: int) -> tuple[str, ...]:
+    """Return only fixed labels. Never retain response values or exception text."""
+    if not isinstance(payload, dict):
+        return ("payload",)
+    failures = []
     try:
         spent = 128 * version if int(payload["now"] // zapret2.PROBE_DAY_SECONDS) == day else 0
-        events = payload["events"]
-        return (payload["pin"]["tag"] == f"proxy-test-{version}"
-                and payload["zapret2"]["probe_budget"]["spent_bytes"] == spent
-                and not payload.get("events_read_failed")
-                and not payload["netcheck"].get("read_failed")
-                and payload["netcheck"]["took"] == 0.125
-                and len(events) == EVENTS and events[0]["detail"] == f"version-{version}"
-                and all(event["kind"] == "fixture" for event in events)
-                and len(payload["servers"]) == SERVERS and len(payload["members"]) == 5
-                and payload["state"] == "HEALTHY")
-    except (AttributeError, IndexError, KeyError, TypeError, ValueError, OverflowError):
-        return False
+    except (KeyError, TypeError, ValueError, OverflowError):
+        failures.append("now")
+        spent = -1
+    selected = payload.get("pin")
+    if not isinstance(selected, dict) or selected.get("tag") != f"proxy-test-{version}":
+        failures.append("pin")
+    card = payload.get("zapret2")
+    budget = card.get("probe_budget") if isinstance(card, dict) else None
+    if not isinstance(budget, dict) or budget.get("spent_bytes") != spent:
+        failures.append("budget")
+    events = payload.get("events")
+    if payload.get("events_read_failed"):
+        failures.append("events_read_failed")
+    if (not isinstance(events, list) or len(events) != EVENTS
+            or not all(isinstance(e, dict) and e.get("kind") == "fixture" for e in events)
+            or events[0].get("detail") != f"version-{version}"):
+        failures.append("events")
+    check = payload.get("netcheck")
+    if isinstance(check, dict) and check.get("read_failed"):
+        failures.append("netcheck_read_failed")
+    if not isinstance(check, dict) or check.get("took") != 0.125:
+        failures.append("netcheck")
+    for key, size in (("servers", SERVERS), ("members", 5)):
+        if not isinstance(payload.get(key), list) or len(payload[key]) != size:
+            failures.append(key)
+    if payload.get("state") != "HEALTHY":
+        failures.append("state")
+    return tuple(failures)
+
+
+def matches(payload: dict, version: int, day: int) -> bool:
+    return not failed_fields(payload, version, day)
+
+
+@dataclass
+class ReadTrace:
+    """One HTTP request, including unsuccessful SQL attempts."""
+
+    attempts: int = 0
+    meta: str = "missing"
+    code: int | None = None
+    elapsed_ns: int | None = None
+    fields: tuple[str, ...] = ()
+    outcome: str = "http_error"
+
+    def finish(self, payload: dict, version: int, day: int) -> None:
+        self.fields = failed_fields(payload, version, day)
+        if self.attempts != 1:
+            self.outcome = "mismatch"
+        elif self.meta in ("busy", "sqlite_error"):
+            self.outcome = self.meta
+        else:
+            self.outcome = "ok" if self.meta == "ok" and not self.fields else "mismatch"
+
+
+def evidence(traces: list[ReadTrace]) -> dict:
+    """Aggregate only allowlisted labels, SQLite codes and durations for this phase."""
+    counts = Counter(t.meta for t in traces)
+    return {
+        "requests": len(traces),
+        "meta": {k: counts[k] for k in ("ok", "busy", "sqlite_error", "missing", "multiple")},
+        "sqlite_codes": dict(Counter(str(t.code) for t in traces if t.code is not None)),
+        "incomplete_200": sum(bool(t.fields) for t in traces),
+        "fields": dict(Counter(field for t in traces for field in t.fields)),
+        "failures": [
+            {"request": i, "outcome": t.outcome, "meta": t.meta, "attempts": t.attempts,
+             "sqlite_code": t.code, "fields": t.fields,
+             "meta_us": None if t.elapsed_ns is None else round(t.elapsed_ns / 1000, 3)}
+            for i, t in enumerate(traces, 1) if t.outcome != "ok"
+        ],
+    }
 
 
 class StatePanel(Panel):
@@ -131,13 +195,29 @@ class StatePanel(Panel):
         self.version = 1
         self.day = day
         self.reused = ReusedReaders(paths.db_file) if reader == "reused" else None
-        self.reads: list[int] = []
+        self.traces: dict[str, ReadTrace] = {}
+        self.worker = threading.local()
         self.read_lock = threading.Lock()
-        self.busy = self.errors = 0
+        self.read_count = 0
+
+    def handle(self, handler, method: str) -> None:
+        # A local client and its HTTP worker run in different threads. Match each
+        # request before entering Panel.handle, without modifying the response.
+        with self.read_lock:
+            self.worker.trace = self.traces.get(handler.headers.get("X-Fixture-Request"))
+        try:
+            super().handle(handler, method)
+        finally:
+            self.worker.trace = None
 
     def _db_once(self, query, args):
         if (query, args) != _STATE_META_READ:
             raise RuntimeError("unexpected panel metadata query")
+        trace = getattr(self.worker, "trace", None)
+        with self.read_lock:
+            self.read_count += 1
+        if trace is not None:
+            trace.attempts += 1
         started = time.perf_counter_ns()
         try:
             if self.reused is None:
@@ -146,15 +226,19 @@ class StatePanel(Panel):
                 with self.reused.connection() as conn, closing(conn.execute(query, args)) as cur:
                     rows = cur.fetchall()
         except sqlite3.Error as exc:
-            with self.read_lock:
-                if _sqlite_busy(exc):
-                    self.busy += 1
-                else:
-                    self.errors += 1
+            if trace is not None:
+                trace.meta = "busy" if _sqlite_busy(exc) else "sqlite_error"
+                code = getattr(exc, "sqlite_errorcode", None)
+                trace.code = code if type(code) is int else None
             raise
-        elapsed = time.perf_counter_ns() - started
-        with self.read_lock:
-            self.reads.append(elapsed)
+        else:
+            if trace is not None:
+                trace.meta = "ok"
+        finally:
+            if trace is not None:
+                trace.elapsed_ns = time.perf_counter_ns() - started
+                if trace.attempts > 1:
+                    trace.meta = "multiple"
         return rows
 
     def stop(self) -> None:
@@ -164,9 +248,12 @@ class StatePanel(Panel):
             if self.reused is not None:
                 self.reused.close()
 
-    def get_state(self, cookie: str) -> tuple[int, bytes]:
+    def get_state(self, cookie: str, request_id: str = "") -> tuple[int, bytes]:
+        headers = {"Cookie": cookie} if cookie else {}
+        if request_id:
+            headers["X-Fixture-Request"] = request_id
         with closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)) as client:
-            client.request("GET", "/api/state", headers={"Cookie": cookie} if cookie else {})
+            client.request("GET", "/api/state", headers=headers)
             with client.getresponse() as response:
                 data = response.read()
                 if (response.version != 10 or not response.will_close
@@ -178,13 +265,17 @@ class StatePanel(Panel):
                 return response.status, data
 
     def sample(self) -> Sample:
+        trace = ReadTrace()
+        with self.read_lock:
+            request_id = str(len(self.traces) + 1)
+            self.traces[request_id] = trace
         started = time.perf_counter_ns()
         try:
-            status, data = self.get_state(self.cookie)
+            status, data = self.get_state(self.cookie, request_id)
             elapsed = time.perf_counter_ns() - started
             if status == 200:
-                ok = matches(json.loads(data), self.version, self.day)
-                return Sample("ok" if ok else "mismatch", elapsed, None)
+                trace.finish(json.loads(data), self.version, self.day)
+                return Sample(trace.outcome, elapsed, trace.elapsed_ns)
         except (OSError, http.client.HTTPException, TypeError, ValueError):
             pass
         return Sample("http_error", time.perf_counter_ns() - started, None)
@@ -198,7 +289,7 @@ def restore_probe(paths: Paths, journal: str, day: int) -> bool:
     panel = StatePanel(paths, "reused", day)
     try:
         panel.start()
-        denied = panel.get_state("")[0] == 401 and not panel.reads
+        denied = panel.get_state("")[0] == 401 and not panel.read_count
         initial = panel.sample().outcome == "ok"
         with backup.open("xb") as stream:
             export_snapshot(db, stream)
@@ -242,12 +333,20 @@ def measure_state(paths: Paths, day: int, *, reader: str, requests: int, workers
     panel = StatePanel(paths, reader, day)
     row, _ = measure_http(panel, reader=reader, requests=requests, workers=workers, write=write)
     # The events and diagnostics transaction is unchanged and included in HTTP.
-    reads = panel.reads[WARMUP:]
+    traces = list(panel.traces.values())
+    measured = traces[WARMUP:]
+    reads = [t.elapsed_ns for t in measured if t.meta == "ok" and t.elapsed_ns is not None]
+    warmup = evidence(traces[:WARMUP])
+    timed = evidence(measured)
+    # Keep the original aggregate error counts, including the four warmups.
     row.update(meta_reads=len(reads), meta_latency=latency(reads),
-               meta_busy=panel.busy, meta_errors=panel.errors)
+               meta_busy=sum(t.meta == "busy" for t in traces),
+               meta_errors=sum(t.meta == "sqlite_error" for t in traces),
+               warmup_evidence=warmup, evidence=timed)
     stats = row.get("reuse_stats")
     row["ok"] = (row["outcomes"]["ok"] == requests and not row["warmup_failures"]
-                 and not panel.busy and not panel.errors and len(reads) == requests
+                 and not warmup["failures"] and not timed["failures"]
+                 and panel.read_count == WARMUP + requests and len(reads) == requests
                  and not row["fd_delta_after_stop"] and not row["writer_busy"]
                  and (not write or row["writer_commits"] > 1)
                  and (reader == "combined" or (
@@ -255,6 +354,55 @@ def measure_state(paths: Paths, day: int, *, reader: str, requests: int, workers
                      and stats["opened"] + stats["hits"] == WARMUP + requests
                      and stats["hits"] > WARMUP - 1)))
     return row
+
+
+class LockedStatePanel(StatePanel):
+    """Lock only the metadata stage of a serial control request on a DELETE fixture."""
+
+    block_meta = False
+
+    def _db_once(self, query, args):
+        if not self.block_meta:
+            return super()._db_once(query, args)
+        # The independent events transaction has already ended. Keep the lock
+        # until the real reader returns or times out, without timing a sleep.
+        with closing(sqlite3.connect(self.paths.db_file, timeout=2)) as writer:
+            writer.execute("BEGIN EXCLUSIVE")
+            try:
+                return super()._db_once(query, args)
+            finally:
+                writer.rollback()
+
+
+def state_lock_probe(paths: Paths, reader: str, day: int) -> bool:
+    before = len(os.listdir("/proc/self/fd"))
+    panel = LockedStatePanel(paths, reader, day)
+    try:
+        panel.start()
+        initial = panel.sample()
+        panel.block_meta = True
+        locked = panel.sample()
+        panel.block_meta = False
+        recovered = panel.sample()
+    finally:
+        panel.stop()
+    traces = list(panel.traces.values())
+    detail = evidence(traces)
+    blocked = traces[1]
+    reopened = True
+    stats = None
+    if panel.reused is not None:
+        stats = panel.reused.stats()
+        reopened = (stats["opened"] == 2 and stats["hits"] == 1
+                    and stats["idle"] == stats["leased"] == 0)
+    ok = (initial.outcome == recovered.outcome == "ok" and locked.outcome == "busy"
+          and blocked.fields == ("pin", "budget") and blocked.code is not None
+          and (blocked.code & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+          and detail["incomplete_200"] == 1 and panel.read_count == 3 and reopened
+          and len(os.listdir("/proc/self/fd")) == before)
+    print("STATE_LOCK " + json.dumps({"reader": reader, "ok": ok, "reuse_stats": stats,
+                                     **detail}), flush=True)
+    return ok
 
 
 def compare_orders(rows: list[dict]) -> dict:
@@ -279,6 +427,10 @@ def profile(root: Path, snapshot: Path | None, requests: int, workers: int) -> b
     seed = root / "input.db"
     day = prepare_seed(seed, snapshot)
     passed = True
+    for reader in READERS:
+        paths = fixture(root / f"lock-{reader}", seed, "delete")
+        if not state_lock_probe(paths, reader, day):
+            passed = False
     for journal in ("delete", "wal"):
         paths = fixture(root / f"restore-{journal}", seed, journal)
         if not restore_probe(paths, journal, day):

@@ -39,6 +39,9 @@ def test_full_http_excludes_warmup_and_keeps_reader_accounting(tmp_path, reader)
     row = state.measure_state(paths, day, reader=reader, requests=8, workers=2, write=False)
     assert row["ok"] and row["outcomes"]["ok"] == row["meta_reads"] == 8
     assert row["meta_latency"] and row["http_all"] == row["http_ok"]
+    assert row["evidence"]["meta"]["ok"] == 8
+    assert row["warmup_evidence"]["meta"]["ok"] == pairs.WARMUP
+    assert row["evidence"]["failures"] == row["warmup_evidence"]["failures"] == []
     assert row["fd_delta_after_stop"] == row["writer_commits"] == 0
     assert "sql_statements_per_request" not in row and "sqlite_pair_ok" not in row
     if reader == "reused":
@@ -60,11 +63,123 @@ def test_http_200_does_not_hide_unavailable_metadata(tmp_path, monkeypatch, busy
 
     monkeypatch.setattr(Panel, "_open_db", fail)
     row = state.measure_state(paths, day, reader="combined", requests=2, workers=1, write=False)
-    assert not row["ok"] and row["outcomes"]["mismatch"] == 2
+    reason = "busy" if busy else "sqlite_error"
+    code = sqlite3.SQLITE_BUSY if busy else sqlite3.SQLITE_IOERR
+    assert not row["ok"] and row["outcomes"][reason] == 2
+    assert row["outcomes"]["mismatch"] == row["outcomes"]["http_error"] == 0
+    assert row["evidence"]["incomplete_200"] == 2
+    assert row["evidence"]["fields"] == {"pin": 2, "budget": 2}
+    assert row["evidence"]["sqlite_codes"] == {str(code): 2}
+    assert row["warmup_evidence"]["meta"][reason] == pairs.WARMUP
+    assert "fixture failure" not in json.dumps(row)
     assert row["warmup_failures"] == pairs.WARMUP
     assert row["meta_errors" if busy else "meta_busy"] == 0
     assert row["meta_busy" if busy else "meta_errors"] == pairs.WARMUP + 2
     assert row["meta_reads"] == 0 and row["meta_latency"] is None
+
+
+@pytest.mark.parametrize("reader", ["combined", "reused"])
+def test_exclusive_lock_affects_only_metadata_then_recovers(tmp_path, capsys, reader):
+    paths, day = _fixture(tmp_path)
+    assert state.state_lock_probe(paths, reader, day)
+    result = json.loads(capsys.readouterr().out.strip().removeprefix("STATE_LOCK "))
+    assert result["meta"]["ok"] == 2 and result["meta"]["busy"] == 1
+    assert result["fields"] == {"pin": 1, "budget": 1}
+    failure, = result["failures"]
+    assert failure["request"] == 2 and failure["outcome"] == "busy"
+    assert failure["attempts"] == 1 and failure["meta_us"] > 0
+    assert (failure["sqlite_code"] & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
+
+@pytest.mark.parametrize("failed_call", [1, pairs.WARMUP + 1])
+def test_failed_read_does_not_shift_warmup_boundary(tmp_path, monkeypatch, failed_call):
+    paths, day = _fixture(tmp_path)
+    original = Panel._open_db
+    count = 0
+
+    def once(panel):
+        nonlocal count
+        count += 1
+        if count == failed_call:
+            exc = sqlite3.OperationalError("private message")
+            exc.sqlite_errorcode = sqlite3.SQLITE_BUSY | (1 << 8)
+            raise exc
+        return original(panel)
+
+    monkeypatch.setattr(Panel, "_open_db", once)
+    row = state.measure_state(paths, day, reader="combined", requests=3, workers=1, write=False)
+    warmup = failed_call == 1
+    assert not row["ok"]
+    assert row["warmup_failures"] == int(warmup)
+    assert row["meta_reads"] == row["outcomes"]["ok"] == (3 if warmup else 2)
+    assert row["outcomes"]["busy"] == int(not warmup)
+    assert row["warmup_evidence"]["meta"]["busy"] == int(warmup)
+    assert row["evidence"]["meta"]["busy"] == int(not warmup)
+    failed = row["warmup_evidence" if warmup else "evidence"]
+    assert failed["failures"][0]["request"] == 1
+    assert failed["sqlite_codes"] == {str(sqlite3.SQLITE_BUSY | (1 << 8)): 1}
+
+
+def test_concurrent_reads_attribute_failure_to_its_own_request(tmp_path, monkeypatch):
+    paths, day = _fixture(tmp_path)
+    original = Panel._open_db
+    failed = str(pairs.WARMUP + 3)
+
+    def injected(panel):
+        if panel.worker.trace is panel.traces.get(failed):
+            exc = sqlite3.OperationalError("private marker")
+            exc.sqlite_errorcode = sqlite3.SQLITE_IOERR
+            raise exc
+        return original(panel)
+
+    monkeypatch.setattr(Panel, "_open_db", injected)
+    row = state.measure_state(paths, day, reader="combined", requests=12, workers=4, write=False)
+    assert not row["ok"] and row["meta_reads"] == 11
+    assert row["outcomes"]["ok"] == 11 and row["outcomes"]["sqlite_error"] == 1
+    failure, = row["evidence"]["failures"]
+    assert failure["request"] == 3 and failure["meta"] == "sqlite_error"
+    assert failure["fields"] == ("pin", "budget")
+    assert not row["warmup_evidence"]["failures"]
+    assert "private marker" not in json.dumps(row)
+
+
+@pytest.mark.parametrize("fault", ["missing", "multiple", "netcheck", "events", "pin"])
+def test_content_and_statement_failures_are_distinct_from_sqlite_errors(
+    tmp_path, monkeypatch, fault,
+):
+    paths, day = _fixture(tmp_path)
+    original = Panel._state_meta
+    build = Panel.state
+
+    def altered(panel, cfg, now):
+        if fault == "missing":
+            return None, None
+        if fault == "multiple":
+            original(panel, cfg, now)
+        return original(panel, cfg, now)
+
+    def payload(panel):
+        result = build(panel)
+        if fault == "netcheck":
+            result["netcheck"]["read_failed"] = True
+        elif fault == "events":
+            result["events_read_failed"] = True
+        elif fault == "pin":
+            result["pin"] = {"tag": "private-tag"}
+        return result
+
+    monkeypatch.setattr(Panel, "_state_meta", altered)
+    monkeypatch.setattr(Panel, "state", payload)
+    row = state.measure_state(paths, day, reader="combined", requests=1, workers=1, write=False)
+    assert not row["ok"] and row["outcomes"]["mismatch"] == 1
+    assert row["meta_busy"] == row["meta_errors"] == 0
+    detail = row["evidence"]
+    expected = {"missing": {"pin": 1, "budget": 1}, "multiple": {}, "pin": {"pin": 1},
+                "events": {"events_read_failed": 1}, "netcheck": {"netcheck_read_failed": 1}}
+    assert detail["fields"] == expected[fault]
+    assert detail["meta"][fault if fault in ("missing", "multiple") else "ok"] == 1
+    assert detail["incomplete_200"] == int(fault != "multiple")
+    assert "private-tag" not in json.dumps(row)
 
 
 @pytest.mark.parametrize("field", ["pin", "budget", "events", "netcheck", "servers"])
