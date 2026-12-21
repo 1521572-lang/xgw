@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "job_id": "p1-freepool-web-regression-recheck-2026-12-21-bcb802ca",
+  "candidate": "bcb802ca4678ee87d10c05cf91ba3ee2e4a75764",
+  "parent": "09a60efbe699b73be3785b60a2a52d975f04055b",
+  "task_sha": "c39bd689f81a98f32b2fd6b2cfc9649752d19473",
+  "bundle_sha256": "f08d8a8b62fa61d0f6df9a794361ebdcfd12d39354fffef4c8fc57c7ee419cf2",
+  "release_sha256": "8d80e276da5feee05e113bf67421fa7fbede82b42c98268d7ecc66d0abc59389",
+  "status": "PASS",
+  "overall": "PASS",
+  "started_at_utc": "2026-12-21T18:14:00Z",
+  "finished_at_utc": "2026-12-21T18:26:00Z",
+  "harness_version": "deepseek-harness",
+  "model": "deepseek-v4.1-flash",
+  "outcomes": {
+    "PIN": "PASS",
+    "GUEST_TOOLCHAIN": "PASS",
+    "REGRESSION": "PASS",
+    "CLEANUP": "PASS",
+    "SHUTDOWN": "PASS"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 30.0,
+      "bundle_verified": true,
+      "qt_cache_unchanged": true
+    },
+    "GUEST_TOOLCHAIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 59.0,
+      "qemu_img_version": "8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)",
+      "qemu_utils": "1:8.2.2+ds-0ubuntu1.20",
+      "liburing2": "2.5-1build1",
+      "guest_image_sha256": "685051da70da6ff59364f038f74c515f2315e93367298a83747bbb822576be13",
+      "guest_image_bytes": 58982400,
+      "inventory_sha256": "8970b403e4ed8654435da6ddd60aface5829f885d0a223fcbd6d1e3cddc733b5"
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 10.64,
+      "passed": 9,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 5.0,
+      "workdir_removed": true,
+      "leftover_tmp_dirs": 0,
+      "leftover_processes": 0
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 8.0,
+      "qemu_exit": 0,
+      "image_check_exit": 0
+    }
+  }
+}
