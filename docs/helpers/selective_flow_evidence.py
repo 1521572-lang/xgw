@@ -205,12 +205,19 @@ def _route_verdict(flow, expected):
 
 
 def seek_flow(summary, samples, journal, before, after, expected):
+    result, _ = seek_flow_window(summary, samples, journal, before, after, expected)
+    return result
+
+
+def seek_flow_window(summary, samples, journal, before, after, expected):
+    """Keep the original socket rows in memory for a concurrent HTTPS control."""
     # Older standalone diagnostic archives do not include the playback helper.
     from docs.helpers.headless_playback import replay_with_samples
 
     if expected not in ("vpn", "selective"):
         raise ValueError("invalid_route")
     playback, player = replay_with_samples(summary, samples, require_seek_window=300)
+    window = []
     if playback["seek_evidence"] != "verified":
         flow = {"state": "inconclusive", "reason": "seek_unconfirmed"}
     elif any(type(snap.get("client_zapret2_rule")) is not bool for snap in (before, after)):
@@ -224,7 +231,7 @@ def seek_flow(summary, samples, journal, before, after, expected):
         **flow, "seek_evidence": playback["seek_evidence"],
         "playback_verified": playback["playback_verified"], "flow_seek": verdict,
         "ok": playback["ok"] and verdict in ("VPN_CONFIRMED", "SELECTIVE_CONFIRMED"),
-    }
+    }, window
 
 
 def main():
