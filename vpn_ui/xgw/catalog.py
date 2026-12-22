@@ -2,11 +2,9 @@
 from __future__ import annotations
 
 import math
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from xgw.freepool.traffic import FRESH
 from xgw.gui import listing
 
 POOL = "pool:"
@@ -51,21 +49,6 @@ def _number(value: object) -> float | None:
     return None
 
 
-def _pool_delay(row: dict, observed: dict, now: float) -> float | None:
-    """Возвращает только задержку актуальной успешной пробы шлюза."""
-    if observed and not observed.get("alive"):
-        return None
-    live_delay = _number(observed.get("delay_ms"))
-    if live_delay is not None and live_delay > 0:
-        return live_delay
-    checked = _number(row.get("checked_at"))
-    if (row.get("verdict") not in ("OK", "SLOW") or not checked
-            or not 0 <= now - checked <= FRESH):
-        return None
-    delay = _number(row.get("delay_ms"))
-    return delay if delay is not None and delay > 0 else None
-
-
 def catalog(state: dict, pool: dict | None = None) -> tuple[list[Source], list[Entry]]:
     """Идентификаторы источников отделены от имён; совпадения с manual/pool не теряют строки."""
     subs = {sub.name: sub for sub in listing.subscriptions(state)}
@@ -100,19 +83,15 @@ def catalog(state: dict, pool: dict | None = None) -> tuple[list[Source], list[E
     sources.append(Source(POOL, "Бесплатный пул", listing.pool_summary(state)[1]))
     pool_rows = {row["id"]: row for row in (pool or {}).get("servers", [])
                  if isinstance(row, dict) and row.get("id")}
-    flow = (((state.get("free_pool") or {}).get("summary") or {}).get("traffic") or {})
-    live = [row for row in flow.get("servers", []) if isinstance(row, dict) and row.get("id")]
-    now = _number(state.get("now")) or time.time()
     for group in listing.pool_groups(state, pool):
         for item in group.items:
             row = pool_rows.get(item.id, {})
-            observed = next((value for value in live if item.id.startswith(str(value["id"]))), {})
             entries.append(Entry("pool:" + item.id, POOL, item.name,
                                  "\n".join(filter(None, (group.title,
                                      " · ".join(text for _tone, text in item.tags),
                                      item.value, item.sub))),
                                  item.country, "pool", item.pinned, item.choosable,
-                                 _number(observed.get("mbps")), _pool_delay(row, observed, now),
+                                 item.speed_mbps, item.reply_ms,
                                  pool=True, rating=_number(row.get("score")),
                                  active=item.rank == 0,
                                  admitted=bool(row) and not row.get("why")))

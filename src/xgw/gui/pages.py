@@ -307,12 +307,11 @@ class PoolCard(Row):
 
 
 class PoolGroup(QWidget):
-    """Источник пула: рабочие на виду, не прошедшие и непроверенные — по кнопке."""
+    """Источник пула с ограничением числа виджетов после фильтра и поиска."""
 
     def __init__(self, page: ServersPage) -> None:
         super().__init__()
         self.page = page
-        self.expanded = False
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 6, 0, 0)
         box.setSpacing(8)
@@ -324,8 +323,6 @@ class PoolGroup(QWidget):
         head.addWidget(self.status)
         head.addWidget(self.count, 0, Qt.AlignmentFlag.AlignBottom)
         head.addStretch(1)
-        self.toggle = _button("", self._flip)
-        head.addWidget(self.toggle)
         box.addLayout(head)
         self.note = label("", name="small")
         box.addWidget(self.note)
@@ -335,31 +332,17 @@ class PoolGroup(QWidget):
         self.more = label("", name="small")
         box.addWidget(self.more)
         self.cards: list[PoolCard] = []
-        self.group: listing.PoolGroup | None = None
-
-    def _flip(self) -> None:
-        self.expanded = not self.expanded
-        if self.group is not None:
-            self.show_group(self.group)
 
     def show_group(self, group: listing.PoolGroup) -> None:
-        self.group = group
         set_text(self.title, group.title)
         tone(self.status, group.status[0])
         set_text(self.status, group.status[1])
         self.status.setVisible(bool(group.status[1]))
         set_text(self.count, group.count)
         set_text(self.note, group.note)
-        works = [item for item in group.items if item.rank <= 3]
-        rest = [item for item in group.items if item.rank > 3]
-        items = works + rest if self.expanded or self.page.query else works
-        self.toggle.setVisible(bool(rest) and not self.page.query)
-        self.toggle.setText(f"Скрыть остальные ({len(rest)})" if self.expanded
-                            else f"Показать остальные ({len(rest)})")
-        shown = items[:POOL_SHOWN]
-        set_text(self.more, f"Ещё {len(items) - len(shown)} — уточните поиском"
-                 if len(items) > len(shown) else
-                 "" if works or not group.items else "Рабочих серверов у источника сейчас нет.")
+        shown = group.items[:POOL_SHOWN]
+        extra = len(group.items) - len(shown)
+        set_text(self.more, f"Ещё {extra} — уточните поиском" if extra else "")
         self.more.setVisible(bool(self.more.text()))
         while len(self.cards) < len(shown):
             card = PoolCard(self.page)
@@ -495,6 +478,29 @@ class ServersPage(QWidget):
         tools.addStretch(1)
         card.addLayout(tools)
         box.addWidget(frame)
+        filters = QHBoxLayout()
+        self.pool_filter = QButtonGroup(self)
+        for index, (title, hint) in enumerate((
+            ("Отвечают", "По задержке внутри источника. Проба шлюза за 3 часа или ответ "
+             "ядра за 90 секунд. Для выбора нужен допуск к трафику."),
+            ("Все", "Полный каталог, включая отказы и серверы в очереди на проверку."),
+        )):
+            button = QPushButton(title)
+            button.setObjectName("seg")
+            button.setCheckable(True)
+            tip(button, hint)
+            button.setAccessibleDescription(hint)
+            self.pool_filter.addButton(button, index)
+            filters.addWidget(button)
+        self.pool_filter.button(0).setChecked(True)
+        self.pool_filter.idClicked.connect(lambda _index: self._show_pool(request=False))
+        filters.addStretch(1)
+        self.pool_unpin = _button("Автовыбор", lambda: self.run("freepool/pin", {"id": ""}))
+        tip(self.pool_unpin, "Снять ручной выбор сервера, который сейчас скрыт фильтром.")
+        filters.addWidget(self.pool_unpin)
+        box.addLayout(filters)
+        self.pool_filter_note = label("", name="muted")
+        box.addWidget(self.pool_filter_note)
         self.pool_box = QVBoxLayout()
         self.pool_box.setSpacing(14)
         box.addLayout(self.pool_box)
@@ -510,6 +516,7 @@ class ServersPage(QWidget):
         self.state = state
         if self.pool_session is not self.main.client.session:
             self.pool_session = self.main.client.session
+            self.pool_filter.button(0).setChecked(True)
             self.pool, self.pool_key = None, None
             self.pool_error = None
         if self.pool_error is not None and self.pool_error[0] != listing.pool_selection(state):
@@ -613,9 +620,31 @@ class ServersPage(QWidget):
         if request and selection is not None and selection != self.pool_key and self.isVisible():
             self.main.client.fetch("pool", "/api/pool", lambda data, error:
                                    self._pool_loaded(data, error, selection))
-        groups = listing.pool_groups(state, self.pool, self.query) if self.pool else []
+        responding = self.pool_filter.checkedId() == 0
+        groups = listing.pool_groups(
+            state, self.pool, self.query, responding_only=responding,
+        ) if self.pool else []
+        total = sum(group.total for group in groups)
+        replies = sum(group.replies for group in groups)
+        for index, title in enumerate((f"Отвечают ({replies})", f"Все ({total})")):
+            button = self.pool_filter.button(index)
+            button.setText(title)
+            button.setVisible(self.pool is not None)
+        pin = ((state or {}).get("free_pool") or {}).get("pin") if selection else None
+        pinned_visible = any(item.pinned for group in groups for item in group.items[:POOL_SHOWN])
+        self.pool_unpin.setVisible(self.pool is not None and bool(pin) and not pinned_visible)
+        note = ""
+        if total and responding and not replies:
+            note = "Свежих замеров задержки пока нет. Полный каталог доступен по кнопке «Все»."
+        elif total and not any(group.items for group in groups):
+            note = "По вашему запросу серверов не найдено."
+        set_text(self.pool_filter_note, note)
+        self.pool_filter_note.setVisible(bool(note))
         keep = set()
-        for position, group in enumerate(groups):
+        for group in groups:
+            if not group.items and (responding or self.query.strip()):
+                continue
+            position = len(keep)
             widget = self.pool_groups.get(group.source)
             if widget is None:
                 widget = PoolGroup(self)
@@ -635,7 +664,7 @@ class ServersPage(QWidget):
         else:
             message = ("" if selection is None else
                        "Загружаю список серверов…" if self.pool is None else
-                       "Источники ещё не дали серверов." if not groups else "")
+                       "Источники ещё не дали серверов." if not total else "")
         set_text(self.pool_empty, message)
         self.pool_empty.setVisible(bool(message))
 

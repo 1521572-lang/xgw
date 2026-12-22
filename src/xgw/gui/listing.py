@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from ..freepool.traffic import FRESH
 from ..usage import size
 from . import model
 
@@ -75,7 +76,10 @@ def stamp(ts: object, now: float) -> str:
     value = _num(ts)
     if not value:
         return "—"
-    when, today = time.localtime(value), time.localtime(now)
+    try:
+        when, today = time.localtime(value), time.localtime(now)
+    except (ValueError, OverflowError, OSError):
+        return "—"
     clock = time.strftime("%H:%M", when)
     return clock if when[:3] == today[:3] else f"{time.strftime('%d.%m', when)} {clock}"
 
@@ -389,6 +393,8 @@ class PoolItem:
     choosable: bool
     pinned: bool
     country: str = ""
+    reply_ms: float | None = None
+    speed_mbps: float | None = None
 
 
 @dataclass(frozen=True)
@@ -399,6 +405,8 @@ class PoolGroup:
     count: str
     note: str
     items: tuple[PoolItem, ...] = field(default_factory=tuple)
+    replies: int = 0
+    total: int = 0
 
 
 def pool_selection(state: dict | None) -> tuple[str, str, float] | None:
@@ -465,7 +473,30 @@ def _pool_verdict(row: dict) -> tuple[str, str]:
                              ("bad", "отказ туннеля" if row.get("backend") == "sstp" else "отказ"))
 
 
-def _pool_item(row: dict, live: dict | None, current: bool, state: dict) -> PoolItem:
+def _positive(value: object) -> float | None:
+    number = _num(value)
+    return number if number and number > 0 and math.isfinite(number) else None
+
+
+def _recent(at: object, now: float | None, limit: float) -> bool:
+    stamp_s = _positive(at)
+    return now is not None and stamp_s is not None and 0 <= now - stamp_s <= limit
+
+
+def _pool_reply(row: dict, live: dict | None, fresh: bool, now: float | None) -> float | None:
+    """Общее правило Qt и poolReplies веб-панели. Ответ не даёт допуска к трафику."""
+    if live is not None:
+        if live.get("alive") is not True:
+            return None
+        if fresh and (delay := _positive(live.get("delay_ms"))) is not None:
+            return delay
+    if _works(row) and _recent(row.get("checked_at"), now, FRESH):
+        return _positive(row.get("delay_ms"))
+    return None
+
+
+def _pool_item(row: dict, live: dict | None, current: bool, state: dict,
+               reply: float | None) -> PoolItem:
     now = _num(state.get("now")) or time.time()
     pool = _dict(state.get("free_pool"))
     flow = model.pool_flow(state) or {}
@@ -486,16 +517,15 @@ def _pool_item(row: dict, live: dict | None, current: bool, state: dict) -> Pool
         tags.append(("off", row["country"] if row.get("egress") else
                      f"{row['country']} по каталогу"))
     verdict_tone, verdict = _pool_verdict(row)
-    if live:
-        tone = "ok" if live.get("alive") else "bad"
-        delay = _num(live.get("delay_ms"))
-        value = ("нет ответа" if not live.get("alive") else
-                 model.ms_text(delay) if delay else "жив")
+    if reply is not None:
+        tone = "ok" if live and _positive(live.get("delay_ms")) else verdict_tone
+        value = model.ms_text(reply)
+    elif live:
+        alive = live.get("alive") is True
+        tone, value = ("ok", "жив") if alive else ("bad", "нет ответа")
     else:
-        tone = verdict_tone
-        delay = _num(row.get("delay_ms"))
-        value = model.ms_text(delay) if delay is not None else verdict
-    speed = _num((live or {}).get("mbps"))
+        tone, value = ("off", "нет свежего замера") if _works(row) else (verdict_tone, verdict)
+    speed = _positive((live or {}).get("mbps"))
     failed = bool(row.get("checked_at")) and not _works(row)
     parts = []
     if current:
@@ -524,51 +554,64 @@ def _pool_item(row: dict, live: dict | None, current: bool, state: dict) -> Pool
         speed=model.mbps_text(speed) if speed is not None else "", sub=" · ".join(parts),
         rank=rank, choosable=not row.get("why") and bool(flow) and not pinned, pinned=pinned,
         country=str(row.get("country") or "").upper()[:2],
+        reply_ms=reply, speed_mbps=speed,
     )
 
 
-def pool_groups(state: dict | None, pool: dict | None, query: str = "") -> list[PoolGroup]:
-    """Серверы пула по источникам (renderPoolGroups): порядок внутри — сейчас через, в работе,
-    допущенные, рабочие, остальные; при равенстве — по задержке, затем свежие проверки."""
+def pool_groups(state: dict | None, pool: dict | None, query: str = "", *,
+                responding_only: bool = False) -> list[PoolGroup]:
+    """Счётчики относятся ко всему каталогу. Поиск и фильтр работают до создания карточек."""
     summary = _dict(_dict((state or {}).get("free_pool")).get("summary"))
-    rows = [row for row in _list((pool or {}).get("servers")) if isinstance(row, dict)]
     flow = _dict(summary.get("traffic"))
     live = [item for item in _list(flow.get("servers")) if isinstance(item, dict)]
-    known = [item for item in _list(summary.get("sources")) if isinstance(item, dict)]
-    sources = [str(item.get("id") or "") for item in known]
-    for row in rows:
-        if str(row.get("source") or "") not in sources:
-            sources.append(str(row.get("source") or ""))
+    known = {str(item.get("id") or ""): item for item in _list(summary.get("sources"))
+             if isinstance(item, dict)}
+    sources: dict[str, list[dict]] = {key: [] for key in known}
+    for row in _list((pool or {}).get("servers")):
+        if isinstance(row, dict):
+            sources.setdefault(str(row.get("source") or ""), []).append(row)
     needle = query.strip().casefold()
-    now = _num((state or {}).get("now")) or time.time()
+    now = _positive((state or {}).get("now"))
+    fresh = _recent((state or {}).get("updated"), now, model.STALE_S)
     result = []
-    for source in sources:
-        src = next((item for item in known if item.get("id") == source), {})
+    for source, rows in sources.items():
+        src = known.get(source, {})
         items = []
+        replies = 0
         for row in rows:
-            if str(row.get("source") or "") != source:
-                continue
             hit = next((item for item in live if item.get("id")
                         and str(row.get("id") or "").startswith(str(item["id"]))), None)
-            current = bool(hit and flow and not flow.get("closed")
+            reply = _pool_reply(row, hit, fresh, now)
+            replies += int(reply is not None)
+            if responding_only and reply is None:
+                continue
+            if (needle and needle not in str(row.get("name") or "").casefold()
+                    and needle not in str(row.get("country") or "").casefold()):
+                continue
+            if not fresh:
+                hit = None
+            current = bool(hit and hit.get("tag") and not flow.get("closed")
                            and hit.get("tag") == flow.get("tag"))
-            items.append((_pool_item(row, hit, current, state or {}), row))
-        items.sort(key=lambda pair: (pair[0].rank, _num(pair[1].get("delay_ms")) or 1e9,
-                                     -(_num(pair[1].get("checked_at")) or 0)))
-        checked = sum(1 for _item, row in items if row.get("checked_at"))
-        admitted = sum(1 for _item, row in items if not row.get("why"))
-        shown = [item for item, _row in items if not needle or needle in item.name.casefold()]
+            item = _pool_item(row, hit, current, state or {}, reply)
+            rank = 0 if responding_only else item.rank
+            delay = reply if responding_only else _positive(row.get("delay_ms"))
+            key = rank, delay or math.inf, -(_positive(row.get("checked_at")) or 0)
+            items.append((key, item))
+        items.sort(key=lambda pair: pair[0])
+        checked = sum(1 for row in rows if row.get("checked_at"))
+        admitted = sum(1 for row in rows if not row.get("why"))
         status = str(src.get("status") or "")
-        note = (f"Список от {stamp(src['retrieved_at'], now)}" if src.get("retrieved_at")
+        note = (f"Список от {stamp(src['retrieved_at'], now or time.time())}"
+                if src.get("retrieved_at")
                 else "Списка ещё нет")
         note += (" · список устарел" if src.get("stale") else "") + (
             f" · {src['detail']}" if src.get("detail") else "")
         result.append(PoolGroup(
             source=source, title=POOL_SOURCES.get(source, source),
             status=POOL_STATUS.get(status, ("off", status if status != "—" else "")),
-            count=(f"допущено {admitted} · проверено {checked} из {len(items)}" if items
+            count=(f"допущено {admitted} · проверено {checked} из {len(rows)}" if rows
                    else "серверов нет"),
-            note=note, items=tuple(shown),
+            note=note, items=tuple(item for _, item in items), replies=replies, total=len(rows),
         ))
     return result
 
