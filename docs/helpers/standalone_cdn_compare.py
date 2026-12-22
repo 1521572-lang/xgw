@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from docs.helpers.headless_playback import probe, read_format
+from docs.helpers.headless_playback import complete_range, probe, read_format
 from xgw.desync.schema import youtube_cdn_expiry
 
 RANGE_BYTES = 65536
@@ -38,8 +38,7 @@ def ipv4_peer(host):
 
 
 def outcome(result):
-    if (result.get("ok") and (result["status"], result["bytes"]) == (206, RANGE_BYTES)
-            and result.get("content_range_ok") is not False):
+    if result.get("ok") is True and complete_range(result, RANGE_BYTES):
         return "range_complete"
     if result.get("curl_rc") == 28:
         if not result.get("tcp"):
@@ -125,9 +124,7 @@ def public_sample(record):
 
 
 def range_verified(record):
-    return (record.get("outcome") == "range_complete"
-            and (record.get("status"), record.get("bytes"), record.get("curl_rc"))
-            == (206, RANGE_BYTES, 0) and record.get("content_range_ok") is True
+    return (record.get("outcome") == "range_complete" and complete_range(record, RANGE_BYTES)
             and bool(record.get("peer")) and record.get("actual_peer") == record["peer"])
 
 

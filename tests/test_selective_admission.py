@@ -177,6 +177,7 @@ def test_probe_pair_requires_full_ranges_at_the_same_public_peer(
         assert target == url and size == 65536
         calls.append(peer)
         return {"ok": True, "status": 206, "bytes": 65536, "remote_ip": "1.1.1.1",
+                "curl_rc": 0, "content_range_ok": True,
                 **(first_override if peer is None else pinned_override)}
 
     monkeypatch.setattr(headless_playback, "probe", probe)

@@ -69,6 +69,23 @@ def tls_events(stderr):
     return events if any(events.values()) else None
 
 
+def exact_content_range(header, first, last):
+    """A known complete length must cover the last byte, including nonzero seeks."""
+    if first < 0 or last < first:
+        return False
+    span = re.fullmatch(
+        rf"bytes {first}-{last}/([0-9]{{1,20}}|\*)", header.strip(" \t"), re.ASCII | re.I,
+    )
+    return span is not None and (span[1] == "*" or int(span[1]) > last)
+
+
+def complete_range(result, size):
+    """Use the same evidence for curl output, a repeated probe and saved samples."""
+    fields = result.get("curl_rc"), result.get("status"), result.get("bytes")
+    return (all(type(value) is int for value in fields) and fields == (0, 206, size)
+            and result.get("content_range_ok") is True)
+
+
 def probe(url, size, *, peer=None, range_request=True, observe_tls=False, capture_redirect=False):
     # Pass the signed URL through stdin. stdout includes only explicit metrics.
     output = ('{"status":"%{http_code}","bytes":%{size_download},"tcp":%{time_connect},'
@@ -103,15 +120,14 @@ def probe(url, size, *, peer=None, range_request=True, observe_tls=False, captur
     result["status"] = int(result.get("status") or 0)
     if result.get("remote_ip"):
         result["remote_ip"] = str(ipaddress.ip_address(result["remote_ip"]))
-    result["ok"] = (proc.returncode == 0 and result.get("status") in (200, 206)
-                    and result.get("bytes", 0) > 0)
     result["curl_rc"] = proc.returncode
     if range_request:
         header, _, headers = headers.partition("\n")
-        span = re.fullmatch(rf"bytes 0-{size - 1}/([0-9]{{1,20}}|\*)", header.strip())
-        result["content_range_ok"] = span is not None and (
-            span[1] == "*" or int(span[1]) >= size
-        )
+        result["content_range_ok"] = exact_content_range(header, 0, size - 1)
+        result["ok"] = complete_range(result, size)
+    else:
+        result["ok"] = (proc.returncode == 0 and result["status"] in (200, 206)
+                        and result.get("bytes", 0) > 0)
     if capture_redirect and 0 < len(headers) <= 32768:
         result["redirect_url"] = headers
     if observe_tls:
@@ -122,7 +138,7 @@ def probe(url, size, *, peer=None, range_request=True, observe_tls=False, captur
 def probe_pair(url):
     """Require one complete Range response and repeat on the same IPv4 peer."""
     def full_range(result):
-        return result["ok"] and (result["status"], result["bytes"]) == (206, 65536)
+        return result.get("ok") is True and complete_range(result, 65536)
 
     first = probe(url, 65536)
     if not full_range(first):

@@ -17,7 +17,7 @@ def test_sample_reuses_the_url_and_requested_ipv4_after_a_tls_timeout(monkeypatc
     results = iter([
         {"status": 0, "bytes": 0, "tcp": 0.04, "tls": 0, "curl_rc": 28},
         {"status": 206, "bytes": 65536, "tcp": 0.03, "tls": 0.12, "curl_rc": 0,
-         "remote_ip": peer, "ok": True},
+         "remote_ip": peer, "ok": True, "content_range_ok": True},
     ])
     monkeypatch.setattr(cdn, "read_format", lambda source: (source, 300, None))
     monkeypatch.setattr(cdn, "ipv4_peer", lambda host: peer)

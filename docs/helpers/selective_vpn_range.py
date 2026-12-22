@@ -5,7 +5,6 @@ import argparse
 import json
 import math
 import os
-import re
 import selectors
 import statistics
 import subprocess
@@ -14,7 +13,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from docs.helpers.headless_playback import read_format
+from docs.helpers.headless_playback import exact_content_range, read_format
 
 MIB = 1024**2
 PHASE_SECONDS = 25
@@ -22,7 +21,6 @@ SEQUENCE = ("A", "B", "B", "A")
 PROFILE_BYTES = 24 * MIB
 PROFILE_SECONDS = 135
 BUCKET_SECONDS = 5
-CONTENT_RANGE = re.compile(r"bytes ([0-9]+)-([0-9]+)/(?:[0-9]+|\*)")
 METRICS = ("%{http_code}\t%{size_download}\t%{time_starttransfer}\t"
            "%{time_total}\t%{http_version}\t%header{content-range}\n")
 
@@ -41,8 +39,7 @@ def parse_metrics(output, rc, first, last):
     first_byte, total = float(first_byte), float(total)
     if not (math.isfinite(first_byte) and math.isfinite(total) and 0 <= first_byte <= total):
         return {"ok": False, "reason": "metrics_unavailable", "curl_rc": rc}
-    span = CONTENT_RANGE.fullmatch(raw_range.strip())
-    exact = span is not None and tuple(map(int, span.groups())) == (first, last)
+    exact = exact_content_range(raw_range, first, last)
     ok = (rc == 0 and status == 206 and downloaded == last - first + 1
           and exact and version == "1.1")
     return {"ok": ok, "http": status, "bytes": downloaded, "content_range_ok": exact,
