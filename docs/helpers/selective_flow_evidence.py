@@ -209,12 +209,25 @@ def seek_flow(summary, samples, journal, before, after, expected):
     return result
 
 
+def _subscription_confirmed(window, journal, before, after):
+    from xgw.desync import vpn_control
+
+    # Only called after deltas() validated both snapshots. Preserve all access
+    # records (including duplicates), but credit only the actual active tags.
+    # A busy subscription elsewhere on the same core cannot qualify a pool flow.
+    active = {tag: item for tag, item in before["tags"].items()
+              if tag.startswith(("proxy-", "spare-"))
+              and vpn_control._counter_activity(before, after, tag)}
+    checked = _match_flows(window, journal, {**before, "tags": active}, after)
+    return _route_verdict(checked, "vpn") == "VPN_CONFIRMED"
+
+
 def seek_flow_window(summary, samples, journal, before, after, expected):
     """Keep the original socket rows in memory for a concurrent HTTPS control."""
     # Older standalone diagnostic archives do not include the playback helper.
     from docs.helpers.headless_playback import replay_with_samples
 
-    if expected not in ("vpn", "selective"):
+    if expected not in ("vpn", "selective", "subscription"):
         raise ValueError("invalid_route")
     playback, player = replay_with_samples(summary, samples, require_seek_window=300)
     window = []
@@ -227,6 +240,12 @@ def seek_flow_window(summary, samples, journal, before, after, expected):
     else:
         flow = {"state": "inconclusive", "reason": "capture_window"}
     verdict = _route_verdict(flow, expected)
+    if expected == "subscription":
+        flow["subscription_verified"] = verdict == "VPN_CONFIRMED" and _subscription_confirmed(
+            window, journal, before, after
+        )
+        if verdict == "VPN_CONFIRMED" and not flow["subscription_verified"]:
+            verdict = "SUBSCRIPTION_UNCONFIRMED"
     return {
         **flow, "seek_evidence": playback["seek_evidence"],
         "playback_verified": playback["playback_verified"], "flow_seek": verdict,
@@ -241,8 +260,9 @@ def main():
     parser.add_argument("--after", type=Path, required=True)
     parser.add_argument("--seek-summary", type=Path,
                         help="Also verify a private 300 s playback summary after a 480 s seek")
-    parser.add_argument("--expect-route", choices=("vpn", "selective"),
-                        help="Required with --seek-summary. Only matched early sockets are covered")
+    parser.add_argument("--expect-route", choices=("vpn", "selective", "subscription"),
+                        help="Check matched early sockets. Subscription requires bidirectional "
+                             "activity on every matched subscription outbound")
     parser.add_argument("--observe-applied-change", action="store_true",
                         help="Report exact zapret2 journal matches in an otherwise inconclusive window")
     args = parser.parse_args()

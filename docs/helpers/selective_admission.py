@@ -35,8 +35,15 @@ def matched(card):
     return card["fresh"] is True and card["policy_matched"] is True and card["engine_mode"] == "off"
 
 
+def _vpn_path_clear(card):
+    # Policy acknowledgement can precede the end of standalone routing.
+    # Older cards omit the route fields. An explicit conflict always wins.
+    return (card.get("gateway_route") is None and card.get("without_vpn", False) is False
+            and card.get("reason") != "vpn_requested")
+
+
 def off(card):
-    return matched(card) and card["mode"] == card["state"] == "off"
+    return matched(card) and card["mode"] == card["state"] == "off" and _vpn_path_clear(card)
 
 
 def update(client, action, expected, **settings):
@@ -127,6 +134,9 @@ def observe_admission(client, key, checks, since, timeout, *, recover_cdn_once=F
                 log("not_ready", reason="active_interrupted", checks=count)
                 return 2
             continue
+        if not _vpn_path_clear(card):
+            log("not_ready", reason="vpn_path_unconfirmed", checks=count)
+            return 2
         at = evidence.get("last_transport_ok_at")
         if type(at) not in (int, float) or not last_sample < at <= time.time():
             continue
@@ -170,7 +180,8 @@ def activate(client, args):
 
 def standalone_ready(card):
     return (matched(card) and card["mode"] == "standalone" and card["state"] == "active"
-            and card.get("without_vpn") is True)
+            and card.get("without_vpn") is True
+            and card.get("gateway_route", "standalone") == "standalone")
 
 
 def start_standalone(client, receipt, *, strategy="multisplit"):
