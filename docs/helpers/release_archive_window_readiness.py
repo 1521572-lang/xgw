@@ -293,10 +293,46 @@ def session_desktop_entrypoint(root: Path, data_dirs: tuple[Path, ...]) -> dict[
     return {"state": "MISSING", "source": "unresolved"}
 
 
+def _measured_health_reasons(raw: dict) -> list[str]:
+    """Apply the working update criteria to one local snapshot, without probing servers."""
+    reasons = []
+    # HEALTHY is also valid at startup before the observatory has measured every member.
+    # Inspect the original list because the display summary omits malformed rows.
+    members = raw.get("members")
+    if (not isinstance(members, list) or not members
+            or any(not isinstance(member, dict) for member in members)):
+        reasons.append("XGW_MEMBERS_UNCONFIRMED")
+    else:
+        if any(type(member.get("alive")) is not bool for member in members):
+            reasons.append("XGW_MEMBERS_UNMEASURED")
+        if any(member.get("alive") is False for member in members):
+            reasons.append("XGW_MEMBERS_UNAVAILABLE")
+
+    watchdog = raw.get("watchdog")
+    if not isinstance(watchdog, dict) or "tick_failed_at" not in watchdog:
+        reasons.append("XGW_WATCHDOG_UNCONFIRMED")
+    else:
+        if watchdog["tick_failed_at"] is not None:
+            reasons.append("XGW_WATCHDOG_TICK_FAILED")
+        if watchdog.get("phase") != "complete":
+            reasons.append("XGW_WATCHDOG_INCOMPLETE")
+        # A status rewrite can refresh updated without a new health observation.
+        # The daemon records health_observed on the local monotonic clock.
+        observed = watchdog.get("health_observed")
+        if (runtime.snapshot_time_state(observed, time.monotonic()) != "fresh"
+                or observed <= 0):
+            reasons.append("XGW_HEALTH_OBSERVATION_NOT_FRESH")
+    assembly = raw.get("assembly")
+    if not isinstance(assembly, dict) or assembly.get("state") != "idle":
+        reasons.append("XGW_ASSEMBLY_IDLE_UNCONFIRMED")
+    return reasons
+
+
 def assess(
     baseline: Path, source: Path, root: Path, *, inspect_systemd: bool = False,
     inspect_unit_directives: bool = False, inspect_desktop_entrypoints: bool = False,
     desktop_data_dirs: tuple[Path, ...] | None = None, recheck_systemd: bool = False,
+    require_measured_health: bool = False,
 ) -> dict:
     if recheck_systemd and not inspect_systemd:
         raise ValueError("systemd recheck requires systemd inspection")
@@ -316,6 +352,11 @@ def assess(
     now = time.time()
     snapshot = (runtime.snapshot_summary(raw, now, include_rotation=True) if raw is not None
                 else {"ready": False, "reasons": ["XGW_SNAPSHOT_UNREADABLE"]})
+    if require_measured_health:
+        snapshot["measured_health_required"] = True
+        if raw is not None:
+            snapshot["reasons"].extend(_measured_health_reasons(raw))
+            snapshot["ready"] = not snapshot["reasons"]
     reasons = []
     if installed["state"] != "BASELINE":
         reasons.append("BASELINE_FILES_NOT_MATCHED")
@@ -395,6 +436,9 @@ def main() -> int:
                         help="Also read effective systemd units on the current system")
     parser.add_argument("--systemd-recheck", action="store_true",
                         help="With --systemd, bracket the snapshot with two unit observations")
+    parser.add_argument("--require-measured-health", action="store_true",
+                        help="Require a fresh completed local watchdog check, all members "
+                             "measured and alive, and idle assembly in this snapshot")
     parser.add_argument("--unit-directives", action="store_true",
                         help="Summarize textual assignment differences without showing values")
     parser.add_argument("--desktop-entrypoints", action="store_true",
@@ -434,6 +478,7 @@ def main() -> int:
             result = assess(
                 baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
                 recheck_systemd=args.systemd_recheck,
+                require_measured_health=args.require_measured_health,
                 inspect_unit_directives=args.unit_directives,
                 inspect_desktop_entrypoints=args.desktop_entrypoints,
                 desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None,
