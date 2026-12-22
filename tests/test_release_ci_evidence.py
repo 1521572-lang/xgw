@@ -1,0 +1,146 @@
+"""Check retained CI evidence without repeating the original suites."""
+
+import hashlib
+import json
+
+import pytest
+
+from docs.helpers import release_ci_evidence as evidence
+
+JUNIT = (
+    b'<testsuite tests="2" skipped="1"><testcase classname="a" name="one"/>'
+    b'<testcase classname="b" name="two"><skipped/></testcase></testsuite>'
+)
+COVERAGE = (
+    b'<coverage lines-covered="44787" lines-valid="50455" branches-covered="14373"'
+    b' branches-valid="17278" line-rate="0.8876" branch-rate="0.8317"/>'
+)
+START = "2024-12-22T00:02:00Z"
+EXIT = "2024-12-22T01:18:19Z"
+COMMIT = "2024-12-22T01:21:14Z"
+LATE = "2024-12-22T01:23:00Z"
+
+
+def _sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _run(tmp_path, capsys, *args, rc=0):
+    assert evidence.main([str(tmp_path), *args]) == rc
+    output = capsys.readouterr().out
+    assert str(tmp_path) not in output and "private" not in output
+    result = json.loads(output)
+    assert result["ok"] is (rc == 0)
+    return result
+
+
+@pytest.fixture
+def xml_pair(tmp_path):
+    (tmp_path / "junit.xml").write_bytes(JUNIT)
+    (tmp_path / "coverage.xml").write_bytes(COVERAGE)
+    return tmp_path
+
+
+def test_retained_counters_and_hashes(xml_pair, capsys):
+    assert _run(xml_pair, capsys) == {
+        "ok": True, "issues": [],
+        "junit_sha256": _sha(JUNIT), "coverage_sha256": _sha(COVERAGE),
+        "total": {"passed": 1, "skipped": 1, "error": 0, "failure": 0},
+        "coverage": {"lines": [44787, 50455], "branches": [14373, 17278]},
+    }
+
+
+@pytest.mark.parametrize(("scenario", "issues"), [
+    ("valid", []),
+    ("wrong-pin", ["manifest_sha256"]),
+    ("no-pin", ["invalid_ci_evidence"]),
+    ("no-list", ["invalid_ci_evidence"]),
+    ("wrong-directory", ["manifest_coverage"]),
+    ("duplicate", ["invalid_ci_evidence"]),
+    ("short", ["invalid_ci_evidence"]),
+    ("changed-xml", ["manifest_junit"]),
+])
+def test_manifest_binding(xml_pair, capsys, scenario, issues):
+    path = xml_pair / "JUNIT.sha256"
+    coverage = f"{_sha(COVERAGE)}  unit-qt/coverage.xml\n"
+    text = f"{_sha(JUNIT)} *./unit-qt/junit.xml\n{coverage}{'0' * 64}  private.xml\n"
+    if scenario == "wrong-directory":
+        text = text.replace("unit-qt/coverage", "other/coverage")
+    elif scenario == "duplicate":
+        text += coverage.replace("unit-qt", "./unit-qt")
+    elif scenario == "short":
+        text = text[1:]
+    elif scenario == "changed-xml":
+        (xml_pair / "junit.xml").write_bytes(JUNIT + b"\n")
+    path.write_bytes(text.encode())
+    pin = "f" * 64 if scenario == "wrong-pin" else _sha(path.read_bytes())
+    args = [] if scenario == "no-list" else ["--manifest", str(path)]
+    if scenario != "no-pin":
+        args.extend(["--manifest-sha256", pin])
+    result = _run(xml_pair, capsys, *args, rc=2 if issues else 0)
+    assert result["issues"] == issues
+    if not issues:
+        assert result["manifest_entries"] == 3
+
+
+@pytest.mark.parametrize(("scenario", "issues"), [
+    ("boundary", []),
+    ("original", ["coverage_sha256", "finish_after_cutoff"]),
+    ("late", ["finish_after_cutoff"]),
+    ("future", ["finish_after_cutoff"]),
+    ("early", ["qemu_outside_run"]),
+    ("reversed", ["qemu_outside_run"]),
+    ("no-zone", ["invalid_ci_evidence"]),
+    ("no-exit", ["invalid_ci_evidence"]),
+    ("stale", ["junit_sha256"]),
+    ("duplicate", ["invalid_ci_evidence"]),
+])
+def test_report_binding(xml_pair, capsys, scenario, issues):
+    report = {
+        "junit_sha256": _sha(JUNIT), "coverage_sha256": _sha(COVERAGE),
+        "started_at_utc": START, "finished_at_utc": COMMIT,
+    }
+    if scenario == "original":
+        report["coverage_sha256"] = _sha(COVERAGE)[:-1]
+    if scenario in ("original", "late"):
+        report["finished_at_utc"] = LATE
+    elif scenario == "future":
+        report["finished_at_utc"] = "9999-01-01T00:00:00Z"
+    elif scenario == "early":
+        report["finished_at_utc"] = START
+    elif scenario == "reversed":
+        report["started_at_utc"] = LATE
+    elif scenario == "no-zone":
+        report["started_at_utc"] = START[:-1]
+    elif scenario == "stale":
+        report["junit_sha256"] = "0" * 64
+    path = xml_pair / "report.json"
+    raw = json.dumps(report)
+    if scenario == "duplicate":
+        raw = '{"finished_at_utc":"private",' + raw[1:]
+    path.write_text(raw, encoding="utf-8")
+    args = ["--check-report", str(path)]
+    if scenario != "no-exit":
+        args.extend(["--qemu-exit-utc", EXIT])
+    if scenario != "future":
+        args.extend(["--cutoff-utc", COMMIT])
+    assert _run(xml_pair, capsys, *args, rc=2 if issues else 0)["issues"] == issues
+
+
+@pytest.mark.parametrize("scenario", ["missing", "malformed", "bad-count", "failure"])
+def test_invalid_or_failed_run_is_not_accepted(xml_pair, capsys, scenario):
+    if scenario == "missing":
+        (xml_pair / "coverage.xml").unlink()
+    elif scenario == "malformed":
+        (xml_pair / "junit.xml").write_bytes(b"<private>")
+    elif scenario == "bad-count":
+        (xml_pair / "coverage.xml").write_bytes(COVERAGE.replace(b"50455", b"0"))
+    else:
+        (xml_pair / "junit.xml").write_bytes(
+            b'<testsuite failures="1"><testcase classname="a" name="private">'
+            b'<failure message="private"/></testcase></testsuite>'
+        )
+    result = _run(xml_pair, capsys, rc=2)
+    assert result["issues"] == [
+        "junit_failures" if scenario == "failure" else "invalid_ci_evidence"
+    ]
