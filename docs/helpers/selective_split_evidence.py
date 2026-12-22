@@ -1,4 +1,4 @@
-"""Verify concurrent Selective playback and one ordinary HTTPS request via a subscription."""
+"""Verify concurrent media and ordinary HTTPS in Selective or after worker failure."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ import time
 from itertools import pairwise
 from pathlib import Path
 
-from docs.helpers.selective_flow_evidence import seek_flow_window
+from docs.helpers.selective_flow_evidence import _subscription_confirmed, seek_flow_window
 from docs.helpers.selective_media_evidence import MIN_MEDIA_BYTES, number, read_intervals, read_rows
 from xgw.desync import route_evidence, vpn_access, vpn_control
 from xgw.desync.experiment import private_path
@@ -65,10 +65,10 @@ def _connection(record):
     return vpn_access.Connection(start, end, tuple(source), (CONTROL_HOST, 443), "http-in", "")
 
 
-def _comparable(snapshots):
+def _comparable(snapshots, *, selective):
     # The short counter sample must be nested in the player's capture, on both clocks.
     for row in snapshots:
-        if not number(row["unix"]) or row["client_zapret2_rule"] is not True:
+        if not number(row["unix"]) or row["client_zapret2_rule"] is not selective:
             return False
     for first, last in pairwise(snapshots):
         route_evidence.deltas(first, last)
@@ -79,13 +79,20 @@ def _comparable(snapshots):
     return True
 
 
-def _overlap(window, first, last, connection):
+def _overlap_observed_at(window, first, last, connection):
     # Count only a qualified player socket. A burst on a different small connection
     # or background growth on the same outbound is insufficient.
     intervals = read_intervals(window, first["unix"], last["unix"])
-    return any(sum(count for start, end, count in spans
-                   if start * US < connection.end and end * US > connection.start)
-               >= MIN_MEDIA_BYTES for spans in intervals.values())
+    observed = []
+    for spans in intervals.values():
+        received = 0
+        for start, end, count in spans:
+            if start * US < connection.end and end * US > connection.start:
+                received += count
+                if received >= MIN_MEDIA_BYTES:
+                    observed.append(end)
+                    break
+    return min(observed, default=None)
 
 
 def _match_control(connection, journal, first, last):
@@ -112,12 +119,19 @@ def _match_control(connection, journal, first, last):
     return result
 
 
-def verify(summary, player, journal, before, first, last, after, control):
-    playback, window = seek_flow_window(summary, player, journal, before, after, "selective")
+def verify(summary, player, journal, before, first, last, after, control, *, transition=None):
+    selective = transition is None
+    if not selective:
+        from docs.helpers.selective_fallback_evidence import worker_return
+
+        if not worker_return(*transition, before):
+            return {"ok": False, "reason": "worker_return_unconfirmed"}
+    expected = "selective" if selective else "subscription"
+    playback, window = seek_flow_window(summary, player, journal, before, after, expected)
     result = {"ok": False, "playback": playback, "https_complete": _complete(control)}
     if not playback["ok"]:
         return {**result, "reason": "playback_or_route_unconfirmed"}
-    if not _comparable((before, first, last, after)):
+    if not _comparable((before, first, last, after), selective=selective):
         return {**result, "reason": "incomparable_windows"}
     connection = _connection(control)
     route = _match_control(connection, journal, first, last)
@@ -128,11 +142,21 @@ def verify(summary, player, journal, before, first, last, after, control):
         return {**result, "reason": "subscription_unconfirmed"}
     if not route["counters_increased"]:
         return {**result, "reason": "subscription_counters_unconfirmed"}
-    if not (first["tags"].get(OUT, {}).get("group") == "zapret2"
-            and vpn_control._counter_activity(first, last, OUT)):
-        return {**result, "reason": "selective_counters_unconfirmed"}
-    if not _overlap(window, first, last, connection):
+    if selective:
+        if not (first["tags"].get(OUT, {}).get("group") == "zapret2"
+                and vpn_control._counter_activity(first, last, OUT)):
+            return {**result, "reason": "selective_counters_unconfirmed"}
+    elif not _subscription_confirmed(window, journal, before, after, counter_pair=(first, last)):
+        return {**result, "reason": "media_counters_unconfirmed"}
+    observed = _overlap_observed_at(window, first, last, connection)
+    if observed is None:
         return {**result, "reason": "media_overlap_unconfirmed"}
+    if not selective:
+        # This interval includes launching the player and seeking. It is not
+        # the worker failure time or the time of the first delivered packet.
+        control_at = transition[2]["evidence"]["vpn_control_at"]
+        result["vpn_control_to_media_overlap_s"] = round(observed - control_at, 3)
+        result["worker_fallback_verified"] = True
     return {**result, "ok": True, "media_overlap": True}
 
 
@@ -143,19 +167,28 @@ def main():
     request.add_argument("--live", action="store_true", required=True)
     request.add_argument("--port", type=int, required=True)
     request.add_argument("--output", type=Path, required=True)
-    replay = commands.add_parser("verify", help="Offline only. Read the Xray journal from stdin")
-    for option in ("summary", "player", "before", "control-before", "control-after", "after",
-                   "control"):
-        replay.add_argument("--" + option, type=Path, required=True)
+    replay = commands.add_parser("verify", help="Offline Selective replay with journal on stdin")
+    fallback = commands.add_parser("fallback", help="Offline worker failure replay with new "
+                                   "subscription playback and control, journal on stdin")
+    for action in (replay, fallback):
+        for option in ("summary", "player", "before", "control-before", "control-after", "after",
+                       "control"):
+            action.add_argument("--" + option, type=Path, required=True)
+    for option in ("active-status", "active-route", "fallback-status"):
+        fallback.add_argument("--" + option, type=Path, required=True)
     args = parser.parse_args()
     try:
         if args.action == "sample":
             result = sample(args.port, args.output)
         else:
+            transition = None
+            if args.action == "fallback":
+                transition = tuple(route_evidence._read_snapshot(path) for path in
+                                   (args.active_status, args.active_route, args.fallback_status))
             snapshots = [route_evidence._read_snapshot(path) for path in
                          (args.before, args.control_before, args.control_after, args.after)]
             result = verify(args.summary, args.player, read_rows(sys.stdin.buffer),
-                            *snapshots, _read_control(args.control))
+                            *snapshots, _read_control(args.control), transition=transition)
     except route_evidence.EvidenceError:
         result = {"ok": False, "reason": "snapshots_incomparable"}
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError,

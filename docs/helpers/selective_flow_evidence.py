@@ -209,15 +209,16 @@ def seek_flow(summary, samples, journal, before, after, expected):
     return result
 
 
-def _subscription_confirmed(window, journal, before, after):
+def _subscription_confirmed(window, journal, before, after, *, counter_pair=None):
     from xgw.desync import vpn_control
 
     # Only called after deltas() validated both snapshots. Preserve all access
     # records (including duplicates), but credit only the actual active tags.
     # A busy subscription elsewhere on the same core cannot qualify a pool flow.
+    first, last = counter_pair if counter_pair is not None else (before, after)
     active = {tag: item for tag, item in before["tags"].items()
               if tag.startswith(("proxy-", "spare-"))
-              and vpn_control._counter_activity(before, after, tag)}
+              and vpn_control._counter_activity(first, last, tag)}
     checked = _match_flows(window, journal, {**before, "tags": active}, after)
     return _route_verdict(checked, "vpn") == "VPN_CONFIRMED"
 
