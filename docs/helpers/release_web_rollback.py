@@ -37,6 +37,10 @@ ROUTES = {
     "ROUTE_BUILDER": "src/xgw/generator/builder.py",
     "ROUTE_SELECTIVE": "src/xgw/zapret2.py",
 }
+POOL = {
+    "GUI_LISTING": "src/xgw/gui/listing.py",
+    "GUI_PAGES": "src/xgw/gui/pages.py",
+}
 REJECTIONS = {
     "REJECTED": "PANEL",
     "REJECTED_PANEL_CSS": "PANEL_CSS",
@@ -64,11 +68,26 @@ TARGET = {
 }
 SYSTEM_CASE = "test_machine::test_release_archive_install_upgrade_and_restore"
 ROUTE_TARGET = {"test_release_selective_probe": 10}
+POOL_TARGET = {"test_release_pool_replies_probe": 18}
+ARCHIVE_QT = {
+    "test_full_catalog_retains_ranked_rows": 8,
+    "test_rejects_missing_or_unsuccessful_measurement": 16,
+    "test_two_qt_lists_share_reply_and_expiry": 19,
+    "test_requires_gateway_clock": 5,
+    "test_filter_before_formatting_thousands_of_unchecked_rows": 1,
+    "test_default_filter_order_counts_search_and_manual_choice": 1,
+    "test_pinned_server_expires_without_summary_change": 1,
+    "test_cached_warning_session_and_disabled_pool": 1,
+    "test_limit_after_search_preserves_hidden_pin": 1,
+}
 
 
-def verify_junit(directory: Path, *, routes: bool = False) -> None:
+def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False) -> None:
     target = TARGET | ROUTE_TARGET if routes else TARGET
-    for suite in ("TARGET", "SYSTEM"):
+    if replies:
+        target = target | POOL_TARGET
+    suites = ("TARGET", "SYSTEM", "ARCHIVE_QT") if replies else ("TARGET", "SYSTEM")
+    for suite in suites:
         cases = read(directory / f"{suite}.xml", Path.cwd())
         if any(case["outcome"] != "passed" for case in cases.values()):
             raise ValueError(f"{suite}_outcome")
@@ -76,17 +95,24 @@ def verify_junit(directory: Path, *, routes: bool = False) -> None:
         if suite == "SYSTEM":
             if names != [SYSTEM_CASE]:
                 raise ValueError("system_case")
+        elif suite == "ARCHIVE_QT":
+            expected = {"test_gui_pool_replies::" + key: n for key, n in ARCHIVE_QT.items()}
+            if (len(set(names)) != len(names)
+                    or Counter(name.partition("[")[0] for name in names) != expected):
+                raise ValueError("archive_qt_cases")
         elif (len(set(names)) != len(names)
               or Counter(name.partition("::")[0] for name in names) != target):
             raise ValueError("target_cases")
 
 
-def hashes(path: Path, expected: str, *, routes: bool = False) -> dict[str, str]:
+def hashes(path: Path, expected: str, *, routes: bool = False,
+           replies: bool = False) -> dict[str, str]:
     if digest(path) != expected:
         raise ValueError("archive_digest")
     result = {}
     with tarfile.open(path, "r:gz") as archive:
-        for key, name in (WEB | FILES | (ROUTES if routes else {})).items():
+        files = WEB | FILES | (ROUTES if routes else {}) | (POOL if replies else {})
+        for key, name in files.items():
             member = archive.getmember("xgw/" + name)
             if not member.isfile() or not member.size:
                 raise ValueError(key)
@@ -96,14 +122,21 @@ def hashes(path: Path, expected: str, *, routes: bool = False) -> dict[str, str]
 
 
 def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
-           base_stamp: str, new_stamp: str, *, routes: bool = False) -> Counter:
+           base_stamp: str, new_stamp: str, *, routes: bool = False,
+           replies: bool = False) -> Counter:
     if base_stamp == new_stamp:
         raise ValueError("same_stamp")
     route_files = ROUTES if routes else {}
-    if not routes and any(line.startswith("RELEASE_ROUTE_") for line in lines):
+    pool_files = POOL if replies else {}
+    if not replies and any(line.startswith(("RELEASE_POOL_REPLIES", "RELEASE_GUI_LISTING",
+                                            "RELEASE_GUI_PAGES")) for line in lines):
+        raise ValueError("pool_replies_required")
+    if not routes and (replies or any(line.startswith("RELEASE_ROUTE_") for line in lines)):
         raise ValueError("selective_routes_required")
-    for key in ("PANEL_HTML", "PANEL_JS", "PANEL_CSS", "PANEL_CODE", "PANEL_NETCHECK",
-                *route_files):
+    changed = ("PANEL_HTML", "PANEL_JS", "PANEL_CSS", "PANEL_CODE", "PANEL_NETCHECK", *route_files)
+    if replies:
+        changed += (*POOL, "GUI_CATALOG")
+    for key in changed:
         if base[key] == new[key]:
             raise ValueError(f"unchanged_{key}")
 
@@ -121,6 +154,8 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
     keys = (*WEB, *FILES, "FILES", "GUI_STAMP", "YOUTUBE_SCOPE", "PANEL_SNAPSHOT")
     if routes:
         keys += (*ROUTES, "ROUTE_POLICY")
+    if replies:
+        keys += (*POOL, "POOL_REPLIES")
     records = {key: series(key) for key in keys}
     for key, rows in records.items():
         if len(rows) != len(PHASES):
@@ -130,9 +165,12 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         upgraded = phase in ("FRESH", "UPGRADE")
         expected = new if upgraded else base
         scope = "TRUE" if upgraded else "ABSENT"
-        checks = {key: f"SHA256={expected[key]}" for key in (*WEB, *FILES, *route_files)}
+        checks = {key: f"SHA256={expected[key]}" for key in
+                  (*WEB, *FILES, *route_files, *pool_files)}
         if routes:
             checks["ROUTE_POLICY"] = "R2" if upgraded else "V020"
+        if replies:
+            checks["POOL_REPLIES"] = "FRESH_ONLY" if upgraded else "V020"
         checks["FILES"] = "MATCH=636 BUNDLE=MATCH DB=OK"
         checks["GUI_STAMP"] = new_stamp if upgraded else base_stamp
         checks["YOUTUBE_SCOPE"] = f"SCOPE={scope} MODE=off"
@@ -154,17 +192,20 @@ def main(argv=None) -> int:
     parser.add_argument("--log", required=True, type=Path)
     parser.add_argument("--inputs", required=True, type=Path)
     parser.add_argument("--selective-routes", action="store_true")
+    parser.add_argument("--pool-replies", action="store_true")
     for label in ("baseline", "upgrade"):
         parser.add_argument(f"--{label}-sha256", required=True)
         parser.add_argument(f"--{label}-stamp", required=True)
     args = parser.parse_args(argv)
-    routes = args.selective_routes
+    replies = args.pool_replies
+    routes = args.selective_routes or replies
+    options = {"routes": routes, "replies": replies}
     try:
-        verify_junit(args.log.parent, routes=routes)
-        base = hashes(args.inputs / "baseline.tar.gz", args.baseline_sha256, routes=routes)
-        new = hashes(args.inputs / "upgrade.tar.gz", args.upgrade_sha256, routes=routes)
+        verify_junit(args.log.parent, **options)
+        base = hashes(args.inputs / "baseline.tar.gz", args.baseline_sha256, **options)
+        new = hashes(args.inputs / "upgrade.tar.gz", args.upgrade_sha256, **options)
         result = verify(args.log.read_text(encoding="utf-8").splitlines(), base, new,
-                        args.baseline_stamp, args.upgrade_stamp, routes=routes)
+                        args.baseline_stamp, args.upgrade_stamp, **options)
     except (OSError, KeyError, ValueError, EOFError, tarfile.TarError, ParseError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) and str(exc).isidentifier() else (
             type(exc).__name__
@@ -172,8 +213,10 @@ def main(argv=None) -> int:
         print(f"AUDIT=FAIL REASON={reason}")
         return 2
     size = len(PHASES)
-    files = len(FILES) + (len(ROUTES) if routes else 0)
+    files = len(FILES) + (len(ROUTES) if routes else 0) + (len(POOL) if replies else 0)
     extra = f" ROUTE_POLICY={size}" if routes else ""
+    if replies:
+        extra += f" POOL_REPLIES={size} ARCHIVE_QT={sum(ARCHIVE_QT.values())}"
     print(f"AUDIT=PASS PHASES={size} REJECTED={len(REJECTIONS)} HTTP={size * len(WEB)} "
           f"FILE_HASHES={size * files} PANEL_STATE={sum(result.values())} "
           f"EMPTY={result['EMPTY']} PRESERVED={result['PRESERVED']} NEXT_DAY={result['NEXT_DAY']}"

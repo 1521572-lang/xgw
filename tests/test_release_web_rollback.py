@@ -13,10 +13,12 @@ OLD = "1" * 16
 NEW = "2" * 16
 
 
-def _archive(path, version, routes=False):
+def _archive(path, version, routes=False, replies=False):
     hashes = {}
     with tarfile.open(path, "w:gz") as archive:
         files = audit.WEB | audit.FILES | (audit.ROUTES if routes else {})
+        if replies:
+            files.update(audit.POOL)
         for label, name in files.items():
             contents = (name + version).encode()
             member = tarfile.TarInfo("xgw/" + name)
@@ -43,6 +45,8 @@ def _log(old, new):
             lines.append(f"RELEASE_{key} {phase} SHA256={sha}")
         if "ROUTE_SELECTIVE" in old:
             lines.append(f"RELEASE_ROUTE_POLICY {phase} {'R2' if upgrade else 'V020'}")
+        if "GUI_LISTING" in old:
+            lines.append(f"RELEASE_POOL_REPLIES {phase} {'FRESH_ONLY' if upgrade else 'V020'}")
         if phase in audit.REJECTIONS:
             lines.append(f"RELEASE_INCOMPLETE_{audit.REJECTIONS[phase]}_REJECTED")
     return lines
@@ -53,9 +57,11 @@ def rehearsal(tmp_path):
     return make_rehearsal(tmp_path)
 
 
-def make_rehearsal(tmp_path, *, routes=False):
+def make_rehearsal(tmp_path, *, routes=False, replies=False):
     suite = ET.Element("testsuite")
     target = audit.TARGET | audit.ROUTE_TARGET if routes else audit.TARGET
+    if replies:
+        target = target | audit.POOL_TARGET
     for module, count in target.items():
         for i in range(count):
             ET.SubElement(suite, "testcase", classname=f"tests.{module}", name=f"test_{i}")
@@ -64,8 +70,8 @@ def make_rehearsal(tmp_path, *, routes=False):
     ET.SubElement(system, "testcase", classname="tests.stand.test_machine",
                   name="test_release_archive_install_upgrade_and_restore")
     ET.ElementTree(system).write(tmp_path / "SYSTEM.xml")
-    old = _archive(tmp_path / "baseline.tar.gz", OLD, routes)
-    new = _archive(tmp_path / "upgrade.tar.gz", NEW, routes)
+    old = _archive(tmp_path / "baseline.tar.gz", OLD, routes, replies)
+    new = _archive(tmp_path / "upgrade.tar.gz", NEW, routes, replies)
     return old, new, _log(old, new)
 
 

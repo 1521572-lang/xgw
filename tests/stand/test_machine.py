@@ -1279,6 +1279,11 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     if selective_routes:
         assert freepool_web
         route_probe = (REPO / "docs/helpers/release_selective_probe.py").read_text(encoding="utf-8")
+    pool_replies = os.environ.get("XGW_TEST_RELEASE_POOL_REPLIES") == "1"
+    if pool_replies:
+        assert selective_routes and gui_catalog
+        pool_probe = (REPO / "docs/helpers/release_pool_replies_probe.py").read_text(
+            encoding="utf-8")
     if freepool_web:
         assert panel_snapshot and os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1"
     if panel_snapshot:
@@ -1529,6 +1534,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         if selective_routes:
             files["ROUTE_BUILDER"] = ("src/xgw/generator/builder.py", "generator/builder.py")
             files["ROUTE_SELECTIVE"] = ("src/xgw/zapret2.py", "zapret2.py")
+        if pool_replies:
+            files["GUI_LISTING"] = ("src/xgw/gui/listing.py", "gui/listing.py")
+            files["GUI_PAGES"] = ("src/xgw/gui/pages.py", "gui/pages.py")
         if gui_window:
             files["GUI_WINDOW"] = ("vpn_ui/xgw/window.py", "_desktop/vpn_ui/xgw/window.py")
         if gui_locations:
@@ -1573,6 +1581,8 @@ observed = {
 for label, module in (
     ("SIDEBAR", "vpn_ui.xgw.sidebar"),
     ("GUI_CATALOG", "vpn_ui.xgw.catalog"),
+    ("GUI_LISTING", "xgw.gui.listing"),
+    ("GUI_PAGES", "xgw.gui.pages"),
     ("GUI_WINDOW", "vpn_ui.xgw.window"),
     ("GUI_LOCATIONS", "vpn_ui.xgw.locations"),
     ("GUI_OPERATIONS", "xgw.gui.operations"),
@@ -1616,6 +1626,10 @@ print(json.dumps(observed))
             policy = box.run("python3", "-I", "-B", "-c", route_probe, timeout=30).stdout.strip()
             assert policy == ("R2" if source == release else "V020"), phase
             print(f"RELEASE_ROUTE_POLICY {phase} {policy}", flush=True)
+        if pool_replies:
+            replies = box.run("python3", "-I", "-B", "-c", pool_probe, timeout=30).stdout.strip()
+            assert replies == ("FRESH_ONLY" if source == release else "V020"), phase
+            print(f"RELEASE_POOL_REPLIES {phase} {replies}", flush=True)
         for label, checksum in observed.items():
             state = "ABSENT" if checksum is None else f"SHA256={checksum}"
             print(f"RELEASE_{label} {phase} {state}", flush=True)
