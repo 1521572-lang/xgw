@@ -44,6 +44,9 @@ ENTRYPOINT_BLOCKERS = {
     "launcher": "XGW_LAUNCHER_NOT_CONFIRMED",
     "desktop_file": "XGW_DESKTOP_ENTRY_NOT_CONFIRMED",
 }
+HEALTH_POLL_S = 10
+HEALTH_WINDOW_S = 300
+HEALTH_TIMEOUT_S = 1800
 
 
 class DaemonIdentity(NamedTuple):
@@ -293,7 +296,7 @@ def session_desktop_entrypoint(root: Path, data_dirs: tuple[Path, ...]) -> dict[
     return {"state": "MISSING", "source": "unresolved"}
 
 
-def _measured_health_reasons(raw: dict) -> list[str]:
+def _measured_health_reasons(raw: dict, *, allow_checkpoint: bool = False) -> list[str]:
     """Apply the working update criteria to one local snapshot, without probing servers."""
     reasons = []
     # HEALTHY is also valid at startup before the observatory has measured every member.
@@ -314,7 +317,8 @@ def _measured_health_reasons(raw: dict) -> list[str]:
     else:
         if watchdog["tick_failed_at"] is not None:
             reasons.append("XGW_WATCHDOG_TICK_FAILED")
-        if watchdog.get("phase") != "complete":
+        phase = watchdog.get("phase")
+        if phase != "complete" and not (allow_checkpoint and phase == "checks"):
             reasons.append("XGW_WATCHDOG_INCOMPLETE")
         # A status rewrite can refresh updated without a new health observation.
         # The daemon records health_observed on the local monotonic clock.
@@ -328,25 +332,135 @@ def _measured_health_reasons(raw: dict) -> list[str]:
     return reasons
 
 
+def _read_snapshot(root: Path) -> dict | None:
+    try:
+        return runtime.read_snapshot(root)
+    except runtime.StateError:
+        return None
+
+
+def _member_keys(members: list[dict]) -> set[tuple[str, str]] | None:
+    # Keep identifiers local. A fallback tag must never match another node's fingerprint.
+    keys = set()
+    for member in members:
+        field = "fingerprint" if member.get("fingerprint") not in (None, "") else "tag"
+        value = member.get(field)
+        if not isinstance(value, str) or not value.strip() or (field, value) in keys:
+            return None
+        keys.add((field, value))
+    return keys
+
+
+def _observe_health(root: Path, daemon: DaemonIdentity | None) -> tuple[dict | None, dict]:
+    """Wait for distinct completed observations. Stop at the first sign of instability."""
+    start = time.monotonic()
+    first_read = first_observed = last_complete = last_read = None
+    last_seen = last_updated = since = keys = None
+    completed = repeated = checkpoints = 0
+    duration = span = 0.0
+    reason = None
+    while True:
+        raw = _read_snapshot(root)
+        clock, wall = time.monotonic(), time.time()
+        if daemon is None or daemon.started > wall:
+            reason = "SYSTEMD_DAEMON_STATE_UNCONFIRMED"
+            break
+        if raw is None:
+            reason = "XGW_SNAPSHOT_UNREADABLE"
+            break
+        fresh = runtime.snapshot_time_state(raw.get("updated"), wall) == "fresh"
+        issues = runtime.snapshot_reasons(raw, fresh=fresh)
+        issues.extend(_measured_health_reasons(raw, allow_checkpoint=True))
+        if issues:
+            reason = issues[0]
+            break
+        remaining = HEALTH_TIMEOUT_S - (clock - start)
+        if remaining < 0:
+            reason = "XGW_HEALTH_WINDOW_TIMEOUT"
+            break
+        updated, observed = raw["updated"], raw["watchdog"]["health_observed"]
+        if updated < daemon.started:
+            reason = "XGW_SNAPSHOT_PREDATES_DAEMON"
+            break
+        state = runtime.snapshot_time_state(raw.get("since"), updated, not_before=daemon.started)
+        if state != "fresh":
+            reason = "XGW_HEALTH_SINCE_UNCONFIRMED"
+            break
+        if since is not None and since != raw["since"]:
+            reason = "XGW_HEALTH_STATE_CHANGED"
+            break
+        current = _member_keys(raw["members"])
+        if current is None:
+            reason = "XGW_MEMBER_IDENTITIES_UNCONFIRMED"
+            break
+        if keys is not None and current != keys:
+            reason = "XGW_MEMBERS_CHANGED"
+            break
+        if last_seen is not None:
+            if observed < last_seen or updated < last_updated:
+                reason = "XGW_HEALTH_TIME_REGRESSED"
+                break
+            # CLOCK_MONOTONIC does not include time spent suspended on Linux.
+            if runtime.snapshot_time_state(last_updated, updated) != "fresh":
+                reason = "XGW_HEALTH_OBSERVATION_GAP"
+                break
+        if last_complete is not None and (
+            runtime.snapshot_time_state(last_complete, observed) != "fresh"
+            or runtime.snapshot_time_state(last_read, clock) != "fresh"
+        ):
+            reason = "XGW_HEALTH_OBSERVATION_GAP"
+            break
+        keys, since = current, raw["since"]
+        last_seen, last_updated = observed, updated
+        # A healthy checkpoint is normal during a tick. It never advances the window.
+        if raw["watchdog"]["phase"] == "checks":
+            checkpoints += 1
+        elif observed == last_complete:
+            repeated += 1
+        else:
+            if first_observed is None:
+                first_observed, first_read = observed, clock
+            completed += 1
+            last_complete, last_read = observed, clock
+            # Do not credit time before this process started or after the last new cycle.
+            duration, span = clock - first_read, observed - first_observed
+            if min(duration, span) >= HEALTH_WINDOW_S:
+                break
+        if remaining == 0:
+            reason = "XGW_HEALTH_WINDOW_TIMEOUT"
+            break
+        time.sleep(min(HEALTH_POLL_S, remaining))
+    return raw, {
+        "reason": reason, "completed": completed, "repeated": repeated,
+        "checkpoints": checkpoints, "required_s": HEALTH_WINDOW_S,
+        "observed_s": round(duration, 3), "measurement_span_s": round(span, 3),
+    }
+
+
 def assess(
     baseline: Path, source: Path, root: Path, *, inspect_systemd: bool = False,
     inspect_unit_directives: bool = False, inspect_desktop_entrypoints: bool = False,
     desktop_data_dirs: tuple[Path, ...] | None = None, recheck_systemd: bool = False,
-    require_measured_health: bool = False,
+    require_measured_health: bool = False, require_stable_health: bool = False,
 ) -> dict:
     if recheck_systemd and not inspect_systemd:
         raise ValueError("systemd recheck requires systemd inspection")
+    if require_stable_health and not (recheck_systemd and require_measured_health):
+        raise ValueError("stable health requires measured health and systemd recheck")
+    window = None
+    if require_stable_health:
+        before = daemon_identity()
+        registration = systemd_registration()
+        raw, window = _observe_health(root, before)
     installed = files.readiness(baseline, source, root)
     units = files.registered_units(source, root, list(UNIT_FILES), baseline=baseline)
     bundle = files.release_bundle_status(source, root)
-    before = daemon_identity() if recheck_systemd else None
-    registration = systemd_registration() if inspect_systemd else None
-    if inspect_systemd and not recheck_systemd:
-        before = daemon_identity()
-    try:
-        raw = runtime.read_snapshot(root)
-    except runtime.StateError:
-        raw = None
+    if not require_stable_health:
+        before = daemon_identity() if recheck_systemd else None
+        registration = systemd_registration() if inspect_systemd else None
+        if inspect_systemd and not recheck_systemd:
+            before = daemon_identity()
+        raw = _read_snapshot(root)
     second = systemd_registration() if recheck_systemd else None
     after = daemon_identity() if inspect_systemd else None
     now = time.time()
@@ -397,20 +511,32 @@ def assess(
             result["systemd_recheck"] = delta
             if delta["changed_units"]:
                 reasons.append("SYSTEMD_REGISTRATION_CHANGED_DURING_READ")
+        daemon_issue = None
         if before is None or after is None or before.started > now or after.started > now:
             result["daemon_snapshot"] = "unconfirmed"
-            reasons.append("SYSTEMD_DAEMON_STATE_UNCONFIRMED")
+            daemon_issue = "SYSTEMD_DAEMON_STATE_UNCONFIRMED"
         elif before != after:
             result["daemon_snapshot"] = "changed"
-            reasons.append("SYSTEMD_DAEMON_CHANGED_DURING_READ")
+            daemon_issue = "SYSTEMD_DAEMON_CHANGED_DURING_READ"
         elif snapshot.get("snapshot_time_state") != "fresh":
             result["daemon_snapshot"] = "not_fresh"
         elif raw["updated"] < before.started:
             result["daemon_snapshot"] = "previous"
-            reasons.append("XGW_SNAPSHOT_PREDATES_DAEMON")
+            daemon_issue = "XGW_SNAPSHOT_PREDATES_DAEMON"
         else:
             result["daemon_snapshot"] = "current"
+        if daemon_issue is not None:
+            reasons.append(daemon_issue)
     if recheck_systemd:
+        if window is not None:
+            # Bind the whole series to the same daemon and revalidate the final snapshot
+            # after file and unit inspection. Keep separate installation blockers intact.
+            if window["reason"] is None:
+                window["reason"] = daemon_issue or next(iter(snapshot["reasons"]), None)
+            window["stable"] = window["reason"] is None
+            if not window["stable"] and window["reason"] not in reasons:
+                reasons.append(window["reason"])
+            result["health_window"] = window
         # A healthy snapshot alone says nothing about the installation or systemd.
         checks = ("unit_directives", "desktop_entrypoints", "session_desktop_entrypoint")
         missing = [key for key in checks if key not in result]
@@ -439,6 +565,10 @@ def main() -> int:
     parser.add_argument("--require-measured-health", action="store_true",
                         help="Require a fresh completed local watchdog check, all members "
                              "measured and alive, and idle assembly in this snapshot")
+    parser.add_argument("--require-stable-health", action="store_true",
+                        help="Require five minutes of distinct completed watchdog observations "
+                             "within 30 minutes, stopping on failure (requires "
+                             "--require-measured-health and --systemd-recheck)")
     parser.add_argument("--unit-directives", action="store_true",
                         help="Summarize textual assignment differences without showing values")
     parser.add_argument("--desktop-entrypoints", action="store_true",
@@ -461,6 +591,9 @@ def main() -> int:
         parser.error("--systemd requires the current system root")
     if args.systemd_recheck and not args.systemd:
         parser.error("--systemd-recheck requires --systemd")
+    if args.require_stable_health and not (args.require_measured_health and args.systemd_recheck):
+        parser.error("--require-stable-health requires --require-measured-health "
+                     "and --systemd-recheck")
     if args.session_desktop_entrypoint and args.root.resolve() != Path("/"):
         parser.error("--session-desktop-entrypoint requires the current system root")
     try:
@@ -479,6 +612,7 @@ def main() -> int:
                 baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
                 recheck_systemd=args.systemd_recheck,
                 require_measured_health=args.require_measured_health,
+                require_stable_health=args.require_stable_health,
                 inspect_unit_directives=args.unit_directives,
                 inspect_desktop_entrypoints=args.desktop_entrypoints,
                 desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None,
