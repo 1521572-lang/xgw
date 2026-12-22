@@ -83,6 +83,75 @@ def test_manifest_binding(xml_pair, capsys, scenario, issues):
         assert result["manifest_entries"] == 3
 
 
+@pytest.mark.parametrize(("scenario", "missing", "extra", "changed"), [
+    ("valid", 0, 0, 0),
+    ("missing-unit", 1, 0, 0),
+    ("extra", 0, 1, 0),
+    ("replaced-qt", 1, 1, 0),
+    ("missing-focus", 1, 0, 0),
+    ("swapped", 0, 0, 2),
+    ("different-hash", 0, 0, 1),
+])
+def test_exact_xml_inventory(xml_pair, capsys, scenario, missing, extra, changed):
+    entries = {
+        "unit-qt/junit.xml": _sha(JUNIT),
+        "unit-qt/coverage.xml": _sha(COVERAGE),
+        "ALPHA.xml": "a" * 64,
+        "BETA.xml": "b" * 64,
+    }
+    for group in evidence.SUITES:
+        entries[f"unit-qt/junit-{group}.xml"] = _sha(group.encode())
+    if scenario == "missing-unit":
+        del entries["unit-qt/junit-unit.xml"]
+    elif scenario == "extra":
+        entries["private.xml"] = "0" * 64
+    elif scenario == "replaced-qt":
+        entries["private.xml"] = entries.pop("unit-qt/junit-test_gui_qt.xml")
+    elif scenario == "missing-focus":
+        del entries["BETA.xml"]
+    elif scenario == "swapped":
+        entries["ALPHA.xml"], entries["BETA.xml"] = entries["BETA.xml"], entries["ALPHA.xml"]
+    elif scenario == "different-hash":
+        entries["ALPHA.xml"] = "c" * 64
+
+    path = xml_pair / "JUNIT.sha256"
+    path.write_bytes("".join(f"{sha}  ./{name}\n" for name, sha in entries.items()).encode())
+    args = [
+        "--manifest", str(path), "--manifest-sha256", _sha(path.read_bytes()),
+        "--focus-sha256", "BETA=" + "b" * 64, "--focus-sha256", "ALPHA=" + "a" * 64,
+    ]
+    valid = scenario == "valid"
+    result = _run(xml_pair, capsys, *args, rc=0 if valid else 2)
+    assert result["issues"] == ([] if valid else ["manifest_inventory"])
+    assert result["manifest_entries"] == len(entries)
+    assert result["inventory"] == {
+        "groups": len(evidence.SUITES), "focus": 2, "expected": len(evidence.SUITES) + 4,
+        "missing": missing, "unexpected": extra, "changed": changed,
+    }
+
+
+@pytest.mark.parametrize("scenario", ["no-list", "duplicate", "path", "short", "empty"])
+def test_invalid_focus_pin(xml_pair, capsys, scenario):
+    args = []
+    if scenario != "no-list":
+        path = xml_pair / "JUNIT.sha256"
+        path.write_bytes((
+            f"{_sha(JUNIT)}  unit-qt/junit.xml\n{_sha(COVERAGE)}  unit-qt/coverage.xml\n"
+        ).encode())
+        args.extend(["--manifest", str(path), "--manifest-sha256", _sha(path.read_bytes())])
+    pin = "ALPHA=" + "a" * 64
+    if scenario == "duplicate":
+        args.extend(["--focus-sha256", pin])
+    elif scenario == "path":
+        pin = "../private/" + pin
+    elif scenario == "short":
+        pin = pin[:-1]
+    elif scenario == "empty":
+        pin = ""
+    result = _run(xml_pair, capsys, *args, "--focus-sha256", pin, rc=2)
+    assert result["issues"] == ["invalid_ci_evidence"]
+
+
 @pytest.mark.parametrize(("scenario", "issues"), [
     ("boundary", []),
     ("original", ["coverage_sha256", "finish_after_cutoff"]),

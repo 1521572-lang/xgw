@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .acceptance_test_gate import MAX_BYTES, coverage_counts, parse_junit
-from .release_ci_summary import outcome_counts
+from .release_ci_summary import SUITES, outcome_counts
 
 
 def _read(path: Path) -> bytes:
@@ -35,6 +35,32 @@ def _manifest(raw: bytes) -> dict[str, str]:
             raise ValueError("ambiguous_manifest")
         entries[name] = digest
     return entries
+
+
+def _inventory(entries: dict[str, str], focus_pins: list[str]) -> dict[str, int]:
+    """Compare labels and published focus hashes without disclosing other filenames."""
+    focus = {}
+    for pin in focus_pins:
+        match = re.fullmatch(r"([A-Za-z0-9_-]+)=([0-9a-f]{64})", pin)
+        if not match:
+            raise ValueError("invalid_focus_pin")
+        label, digest = match.groups()
+        name = f"{label}.xml"
+        if name in focus:
+            raise ValueError("duplicate_focus_pin")
+        focus[name] = digest
+
+    # run_unit_ci.sh emits one JUnit per suite (including unit), then the two totals.
+    groups = {f"unit-qt/junit-{suite}.xml" for suite in SUITES}
+    expected = groups | {"unit-qt/junit.xml", "unit-qt/coverage.xml"} | focus.keys()
+    return {
+        "groups": len(groups),
+        "focus": len(focus),
+        "expected": len(expected),
+        "missing": len(expected - entries.keys()),
+        "unexpected": len(entries.keys() - expected),
+        "changed": sum(entries[name] != focus[name] for name in focus.keys() & entries.keys()),
+    }
 
 
 def _unique_fields(pairs: list[tuple[str, object]]) -> dict:
@@ -75,6 +101,8 @@ def check_report(fields: dict, report: dict, qemu_exit: str, cutoff: str | None)
 def evidence(args: argparse.Namespace) -> dict:
     if (args.manifest is None) != (args.manifest_sha256 is None):
         raise ValueError("incomplete_manifest_pin")
+    if args.focus_sha256 and args.manifest is None:
+        raise ValueError("missing_manifest")
     if (args.check_report is None) != (args.qemu_exit_utc is None):
         raise ValueError("incomplete_run_interval")
     if args.cutoff_utc is not None and args.check_report is None:
@@ -82,7 +110,7 @@ def evidence(args: argparse.Namespace) -> dict:
 
     junit = _read(args.reports / "junit.xml")
     coverage = _read(args.reports / "coverage.xml")
-    fields = {
+    fields: dict = {
         "junit_sha256": hashlib.sha256(junit).hexdigest(),
         "coverage_sha256": hashlib.sha256(coverage).hexdigest(),
     }
@@ -98,6 +126,11 @@ def evidence(args: argparse.Namespace) -> dict:
         if mismatches:
             return {"ok": False, "issues": mismatches}
         fields["manifest_entries"] = len(entries)
+        if args.focus_sha256:
+            inventory = _inventory(entries, args.focus_sha256)
+            fields["inventory"] = inventory
+            if any(inventory[key] for key in ("missing", "unexpected", "changed")):
+                return {**fields, "ok": False, "issues": ["manifest_inventory"]}
 
     total = outcome_counts(parse_junit(junit, Path.cwd()))
     issues = ["junit_failures"] if total["failure"] or total["error"] else []
@@ -118,6 +151,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("reports", type=Path, help="directory with junit.xml and coverage.xml")
     parser.add_argument("--manifest", type=Path, help="checksum list with unit-qt/ paths")
     parser.add_argument("--manifest-sha256", help="previously published checksum of that list")
+    parser.add_argument(
+        "--focus-sha256", action="append", metavar="LABEL=SHA256",
+        help="require exactly the Unit and Qt files plus these focus XML pins (repeatable)",
+    )
     parser.add_argument("--check-report", type=Path, help="JSON with both hashes and run times")
     parser.add_argument("--qemu-exit-utc", help="observed QEMU exit, e.g. 2026-12-22T01:18:19Z")
     parser.add_argument("--cutoff-utc", help="optional earlier limit, e.g. report commit time")
