@@ -321,6 +321,13 @@ def _seek_evidence(logged, start, summary):
 
 def replay(summary_path, samples_path, *, require_seek_window=None):
     """Recompute strict playback and cache metrics from a private recorded phase."""
+    result, _ = replay_with_samples(summary_path, samples_path,
+                                    require_seek_window=require_seek_window)
+    return result
+
+
+def replay_with_samples(summary_path, samples_path, *, require_seek_window=None):
+    """Return the exact rows used for replay so a route check need not reopen the file."""
     private_path(summary_path)
     private_path(samples_path)
     with summary_path.open("rb") as stream:
@@ -354,7 +361,7 @@ def replay(summary_path, samples_path, *, require_seek_window=None):
                      and previous["acceptance"].get("ok") is True and result["acceptance"]["ok"])
         result.update(seek_evidence=evidence, playback_verified=completed,
                       ok=evidence == "verified" and completed)
-    return result
+    return result, logged
 
 
 def player_sockets(pid):
