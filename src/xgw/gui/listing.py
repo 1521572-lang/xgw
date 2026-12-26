@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from ..freepool.traffic import FRESH
+from ..model import blocked_server_name
 from ..usage import size
 from . import model
 
@@ -279,11 +280,23 @@ def server_item(row: dict, state: dict) -> ServerItem:
     )
 
 
-def groups(state: dict | None, query: str = "") -> list[Group]:
+def subscription_reply(row: dict) -> bool:
+    """Older panels provide the last result but no computed freshness flag."""
+    if row.get("status") == "member":
+        good = row.get("alive") is True
+    elif row.get("status") == "spare":
+        good = row.get("verdict") in ("OK", "SLOW")
+    else:
+        return False
+    return good and row.get("responding", True) is True
+
+
+def groups(state: dict | None, query: str = "", *, responding_only: bool = False) -> list[Group]:
     """Серверы по подпискам, как renderServers: порядок подписок — sources, затем прочие."""
     if not state:
         return []
-    rows = [row for row in _list(state.get("servers")) if isinstance(row, dict)]
+    rows = [row for row in _list(state.get("servers")) if isinstance(row, dict)
+            and not blocked_server_name(row.get("name"))]
     sources = [str(item) for item in _list(state.get("sources"))]
     for row in rows:
         if str(row.get("source") or "") not in sources:
@@ -294,7 +307,10 @@ def groups(state: dict | None, query: str = "") -> list[Group]:
         mine = [row for row in rows if str(row.get("source") or "") == source]
         on = sum(1 for row in mine if row.get("status") in ACTIVE)
         off = sum(1 for row in mine if row.get("status") == "disabled")
-        items = [server_item(row, state) for row in mine]
+        items = [server_item(row, state) for row in mine
+                 if not responding_only or subscription_reply(row)]
+        if responding_only and not items:
+            continue
         if needle:
             items = [item for item in items if needle in item.name.casefold()
                      or needle in item.code.casefold()]
@@ -303,7 +319,8 @@ def groups(state: dict | None, query: str = "") -> list[Group]:
         result.append(Group(
             source=source, title=source_name(source),
             count=f"включено {on} из {len(mine)}" if mine else "серверов нет",
-            items=tuple(items), can_enable_all=off > 0, can_disable_all=on >= 2,
+            items=tuple(items), can_enable_all=not responding_only and off > 0,
+            can_disable_all=not responding_only and on >= 2,
         ))
     return result
 

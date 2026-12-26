@@ -3927,3 +3927,23 @@ def test_server_country_uses_applied_xray_and_singbox_addresses(rig, user, monke
     geodat.countries(preferred)
     rows = {row["name"]: row for row in user.state()["servers"]}
     assert rows["DE-1"]["endpoint_country"] == "BE"
+
+
+def test_subscription_replies_require_fresh_health_and_exclude_old_labels(rig, user):
+    snapshot = _snapshot()
+    snapshot["members"][1]["name"] = "Обход белых списков"
+    snapshot["whitelist"] = {"offer": snapshot["members"][1]}
+    status.write_status(rig.paths, snapshot)
+    state = user.state()
+    assert state["whitelist"]["offer"] is None
+    by_name = {s["name"]: s for s in state["servers"]}
+    assert "DE-1" not in by_name
+    assert by_name["NL-1"]["responding"] and by_name["FI-1"]["responding"]
+    snapshot["spares"][0]["scanned"] = time.time() - 86400
+    snapshot["members"][0]["alive"] = False
+    status.write_status(rig.paths, snapshot)
+    assert not any(row.get("responding") for row in user.state()["servers"])
+    snapshot = _snapshot()
+    snapshot["xray"]["ok"] = False
+    status.write_status(rig.paths, snapshot)
+    assert not any(row.get("responding") for row in user.state()["servers"])

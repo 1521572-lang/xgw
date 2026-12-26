@@ -247,6 +247,10 @@ def test_header_click_sorts_speed_and_keeps_selection(dashboard):
     QtWidgets.QApplication.processEvents()
     tree = pane.servers
     header = tree.header()
+    assert pane.filter.tabData(pane.filter.currentIndex()) == "responding"
+    assert "proxy-de-b2b2" in pane._rows
+    assert len(pane._rows) < sum(row["source"] == "main" for row in data["servers"])
+    pane.filter.setCurrentIndex(0)
     # The main subscription includes a measured spare between the two live servers.
     active, spare, selected = "proxy-nl-a1a1", "spare-pl-f6f6", "proxy-de-b2b2"
     source = [row for row in data["servers"] if row["source"] == "main"]
@@ -439,7 +443,7 @@ def test_pool_sidebar_defaults_to_fresh_replies(dashboard, monkeypatch):
     bridge.on_state({**bridge.state, "now": now + 4 * 3600})
     assert not pane._rows and "Свежих замеров" in pane.empty.text()
     pane.sources.setCurrentRow(0)
-    assert pane.filter.tabData(pane.filter.currentIndex()) == "all"
+    assert pane.filter.tabData(pane.filter.currentIndex()) == "responding"
     assert pane.servers.headerItem().text(2) == "Рейтинг"
 
 

@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 from .. import nfqws2, priority, rating, zapret2
 from ..config import Config, ConfigError, check_dns_protection, secure_resolver, service_ports
-from ..model import ServerNode
+from ..model import ServerNode, blocked_server_name
 from ..net import sysctl
 from ..net.tun import MTU as tun_mtu
 from ..parsers import convert
@@ -118,6 +118,29 @@ def _is_ipv6(address: str) -> bool:
         return False
 
 
+def label_exclusions(nodes: Sequence[ServerNode]) -> set[str]:
+    """Reject aliases of a forbidden endpoint and all paths through a forbidden dialer."""
+    blocked = {node.fingerprint for node in nodes
+               if blocked_server_name(node.name) or blocked_server_name(node.keep_tag)}
+    if not blocked:
+        return blocked
+    dependents: dict[str, set[str]] = defaultdict(set)
+    tags: dict[str, set[str]] = defaultdict(set)
+    for node in nodes:
+        if node.keep_tag:
+            tags[node.fingerprint].add(node.keep_tag)
+        if dialer := _dialer(node.outbound):
+            dependents[dialer].add(node.fingerprint)
+    pending = list(blocked)
+    while pending:
+        for tag in tags.get(pending.pop(), ()):
+            for child in dependents.get(tag, ()):
+                if child not in blocked:
+                    blocked.add(child)
+                    pending.append(child)
+    return blocked
+
+
 def skip_reason(
     node: ServerNode, cfg: Config, include_re=None, exclude_re=None,
     dead: Collection[str] = (), served: Collection[str] | None = None,
@@ -132,6 +155,8 @@ def skip_reason(
     сервер закреплён за Xray, нет sing-box, а при served — сервера нет среди тех, что
     sing-box сейчас ведёт).
     """
+    if blocked_server_name(node.name):
+        return "filter"
     if excluded is not None:
         if node.fingerprint in excluded:
             return "excluded"
@@ -211,8 +236,14 @@ def select_nodes(
 
     chains: list[ServerNode] = []
     chain_tags: set[str] = set()
+    forbidden = label_exclusions(nodes)
     unique: dict[str, ServerNode] = {}
     for node in nodes:
+        if node.fingerprint in forbidden:
+            if not node.keep_tag:
+                stats["total"] += 1
+                stats["filter"] += 1
+            continue
         if node.keep_tag:
             if node.keep_tag not in chain_tags:
                 chain_tags.add(node.keep_tag)
@@ -529,7 +560,7 @@ def member_fingerprints(config: Mapping | None, nodes: Sequence[ServerNode]) -> 
         return []
     result: list[str] = []
     for outbound in config.get("outbounds") or []:
-        if not isinstance(outbound, Mapping):
+        if not isinstance(outbound, Mapping) or outbound.get("protocol") == "blackhole":
             continue
         match = _TAG_RE.match(str(outbound.get("tag") or ""))
         if not match or match.group(1) != "proxy":
@@ -684,7 +715,7 @@ def applied_nodes(config: Mapping | None, nodes: Sequence[ServerNode] = ()) -> l
     if not isinstance(config, Mapping):
         return result
     for outbound in config.get("outbounds") or []:
-        if not isinstance(outbound, Mapping):
+        if not isinstance(outbound, Mapping) or outbound.get("protocol") == "blackhole":
             continue
         match = _TAG_RE.match(str(outbound.get("tag") or ""))
         if not match or match.group(1) not in ("proxy", "spare"):
@@ -1096,7 +1127,9 @@ def build(
     password = probe_password or secrets.token_urlsafe(24)
 
     ordered = list(selection.members) + list(selection.spares)
-    taken = {node.fingerprint for node in ordered}
+    if label_exclusions([*ordered, *selection.chains]):
+        raise BuildError("в составе VPN есть сервер с запрещённой меткой")
+    taken = {node.fingerprint for node in ordered} | label_exclusions(pool)
     pooled = [node for node in pool if node.fingerprint not in taken]
     all_nodes = [*ordered, *pooled]
     every = _describe_probe_nodes(

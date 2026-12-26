@@ -156,7 +156,7 @@ class Sidebar(QtWidgets.QFrame):
         self._descending = False
         self._pool_source = False
         self._inactive_source_sort = (2, False)
-        self._subscription_filter = 0
+        self._subscription_filter = 1
         self.info = ServerDetails(parent)
         self.info.installEventFilter(self)
         self.hover_timer = QtCore.QTimer(self, singleShot=True, interval=160)
@@ -235,12 +235,14 @@ class Sidebar(QtWidgets.QFrame):
         self.filter.setDrawBase(False)
         self.filter.setExpanding(False)
         self.filter.setUsesScrollButtons(True)
-        for title, value in (("Все", "all"), ("Доступные", "usable"), ("Выбранные", "chosen")):
+        for title, value in (("Все", "all"), ("Отвечают", "responding"), ("Выбранные", "chosen")):
             self.filter.setTabData(self.filter.addTab(title), value)
         self._responding_tab = self.filter.addTab("Отвечают")
         self.filter.setTabData(self._responding_tab, "responding")
         self.filter.setTabToolTip(self._responding_tab, "Серверы со свежим замером задержки шлюзом.")
         self.filter.setTabVisible(self._responding_tab, False)
+        self.filter.setTabToolTip(1, "Живые участники и запасные со свежей успешной проверкой.")
+        self.filter.setCurrentIndex(self._subscription_filter)
         self.filter.setAccessibleName("Состояние серверов")
         self.filter.currentChanged.connect(self.render)
         column.addWidget(self.filter)
@@ -383,7 +385,8 @@ class Sidebar(QtWidgets.QFrame):
 
     def reveal_country(self, code):
         self.search.edit.clear()
-        self.filter.setCurrentIndex(self._responding_tab if self._pool_source else 0)
+        if self._pool_source:
+            self.filter.setCurrentIndex(self._responding_tab)
         self.set_group("countries")
         self.locations.reveal(code)
 
@@ -833,10 +836,10 @@ class Sidebar(QtWidgets.QFrame):
                 self.filter.setTabVisible(self._responding_tab, pool_source)
                 self.filter.setCurrentIndex(self._responding_tab if pool_source
                                             else self._subscription_filter)
-            self.filter.setTabText(1, "Допущенные" if pool_source else "Доступные")
-            self.filter.setTabData(1, "admitted" if pool_source else "usable")
+            self.filter.setTabText(1, "Допущенные" if pool_source else "Отвечают")
+            self.filter.setTabData(1, "admitted" if pool_source else "responding")
             self.filter.setTabToolTip(1, "Допуск по правилам пула. Ручной выбор зависит от режима."
-                                      if pool_source else "Можно выбрать или уже выбраны")
+                                      if pool_source else "Живые участники и проверенные запасные.")
             self.sort.menu().actions()[2].setText("По задержке" if pool_source else "По рейтингу")
             self.size_metric_columns()
         order = ("name", "speed", "delay" if pool_source else "rating")[self._sort_column]
@@ -885,7 +888,8 @@ class Sidebar(QtWidgets.QFrame):
         elif self.group == "recent":
             message = "В этом источнике нет недавних подключений по выбранному фильтру."
         elif status_filter == "responding" and not query.strip():
-            message = "Свежих замеров задержки пока нет. Каталог доступен во вкладке «Все»."
+            message = ("Свежих замеров задержки пока нет. Каталог доступен во вкладке «Все»."
+                       if pool_source else "Нет свежих ответов. Откройте «Все» для проверки.")
         elif query.strip() and len(sources) > 1:
             message = "Совпадений в текущем источнике нет. Выберите другой источник слева."
         else:

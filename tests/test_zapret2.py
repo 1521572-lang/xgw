@@ -124,7 +124,8 @@ def test_selected_route_scope_and_priorities():
     assert routed[-1] == rules[-1] == {
         "type": "field", "network": "tcp,udp", "balancerTag": builder.BALANCER_TAG,
     }
-    assert [r for r in routed if r.get("inboundTag") != [z.PROBE] and r is not routed[at]] == rules
+    assert [r for r in routed if r.get("inboundTag") != [z.PROBE] and r is not routed[at]
+            and not r.get("ruleTag", "").startswith("xgw-rustdesk-")] == rules
     assert set(routed[at]["inboundTag"]) == {"tproxy-in", "tproxy-in6", "tun-in"}
     assert at > max(i for i, r in enumerate(routed) if r.get("source")
                     or r.get("outboundTag") == "direct")
@@ -1169,3 +1170,39 @@ def test_busy_queue_is_not_taken(monkeypatch):
         runtime.start(cfg)
     assert all(call[0] != "systemd-run" for call in calls)
     assert all("stop" not in call for call in calls)
+
+
+@pytest.mark.parametrize("direct", [False, True])
+def test_rustdesk_policy_is_scoped_and_keeps_source_routes(direct):
+    cfg, base, _ = setup()
+    assert cfg.routing.rustdesk_direct is False
+    cfg.routing.rustdesk_direct = direct
+    rules = base["routing"]["rules"]
+    device = {"type": "field", "source": ["192.168.50.10"], "outboundTag": "proxy-nl-1234"}
+    pool = {"type": "field", "source": ["192.168.50.11"], "balancerTag": "pool"}
+    geo = {"type": "field", "ip": ["geoip:ru"], "outboundTag": "direct"}
+    rules[-1:-1] = [geo, device, pool]
+    target = z.patch(base, cfg, enabled=True)
+    assert z.patch(target, cfg, enabled=True) == target
+    for current in (target, z.patch(target, cfg), z.patch(target, cfg, probe=False)):
+        routed = current["routing"]["rules"]
+        service = [r for r in routed if r.get("ruleTag", "").startswith("xgw-rustdesk-")]
+        assert len(service) == len({r["ruleTag"] for r in service}) == 6
+        private = next(i for i, r in enumerate(routed) if r.get("ip") == ["geoip:private"]
+                       and r.get("outboundTag") == "direct")
+        assert private < routed.index(service[0]) < routed.index(service[-1]) < routed.index(geo)
+        for row in service:
+            assert set(row["inboundTag"]) == {"tproxy-in", "tproxy-in6", "tun-in"}
+            assert row["port"] == {"tcp": "21115-21119", "udp": "21116"}[row["network"]]
+        for offset in (0, 1):
+            assert service[offset]["outboundTag"] == device["outboundTag"]
+            assert service[offset + 2]["balancerTag"] == "pool"
+            general = service[offset + 4]
+            assert "source" not in general
+            if direct:
+                assert general["outboundTag"] == "direct" and "balancerTag" not in general
+            else:
+                assert general["balancerTag"] == builder.BALANCER_TAG
+                assert "outboundTag" not in general
+    cfg.zapret2.mode = "off"
+    assert z.patch(target, cfg) == base

@@ -66,6 +66,7 @@ from ..config import Config
 from ..freepool.store import PoolStore
 from ..generator import validate
 from ..generator.builder import BALANCER_TAG
+from ..model import blocked_server_name
 from ..net import cmd, dnsmasq, lan, nft
 from ..net.capture import Capture
 from ..parsers.common import parse_links_text
@@ -562,6 +563,7 @@ class Panel:
         disabled, removed = set(cfg.managed.disabled), set(cfg.managed.removed)
         limited = cost.limited_sources(quotas or {})
         listing = engine.load_inventory(self.paths)
+        forbidden = engine.excluded_inventory_ids(listing)
         listed = {item.get("fingerprint") for item in listing}
         live: dict[str, tuple[str, dict]] = {}
         for role, entries in (("member", members), ("spare", spares)):
@@ -574,6 +576,8 @@ class Panel:
                     if fingerprint and len(found) == 1:
                         fingerprint = found[0]
                 if fingerprint:
+                    if blocked_server_name(entry.get("name")):
+                        forbidden.add(fingerprint)
                     live[fingerprint] = (role, entry)
         # Сервер работает в ядре, а в списке его нет (список устарел) — показать всё равно.
         for fingerprint, (_role, entry) in live.items():
@@ -587,7 +591,10 @@ class Panel:
         seen: set[tuple[str, str]] = set()
         for item in listing:
             fingerprint, source = item.get("fingerprint"), item.get("source") or ""
-            if not isinstance(fingerprint, str) or (source, fingerprint) in seen:
+            if (not isinstance(fingerprint, str) or (source, fingerprint) in seen
+                    or fingerprint in forbidden or blocked_server_name(item.get("name"))):
+                continue
+            if len(fingerprint) < 8 and any(fp.startswith(fingerprint) for fp in forbidden):
                 continue
             seen.add((source, fingerprint))
             role, entry = live.get(fingerprint, ("", {}))
@@ -722,6 +729,17 @@ class Panel:
         countries = server_geo.applied_countries(self.paths, tags) if xray_ok else {}
         mark("geoip")
         servers, gone = self._servers(members, spares, quotas, cfg=cfg, countries=countries)
+        # Same freshness window as status.class_warning. Keep inactive rows
+        # available for editing and rechecking, outside the default list.
+        age_limit = max(1, cfg.probe.scan_spares_minutes) * 120.0 + 120.0
+        for row in servers:
+            if row["status"] == "member":
+                row["responding"] = xray_ok and row.get("alive") is True
+            elif row["status"] == "spare":
+                scanned = row.get("scanned")
+                row["responding"] = (xray_ok and row.get("verdict") in ("OK", "SLOW")
+                                     and type(scanned) in (float, int)
+                                     and 0 < scanned <= now and now - scanned <= age_limit)
         if countries.get(flow.get("tag")):
             pool_summary = {**pool_summary, "traffic": {
                 **flow, "endpoint_country": countries[flow["tag"]],
@@ -774,6 +792,13 @@ class Panel:
         if cfg.manual.links or any(row["source"] == MANUAL for row in servers):
             sources.append(MANUAL)
         pin, probe_budget = self._state_meta(cfg, now, meta_rows)
+        whitelist = snapshot.get("whitelist")
+        if isinstance(whitelist, dict) and isinstance(whitelist.get("offer"), dict):
+            offer = whitelist["offer"]
+            if blocked_server_name(offer.get("name")) or not any(
+                row.get("tag") == offer.get("tag") for row in servers
+            ):
+                whitelist = {**whitelist, "offer": None}
         result = {
             "version": __version__,
             "now": now,
@@ -795,7 +820,7 @@ class Panel:
             "stranded": snapshot.get("stranded") or "",
             "class_warning": snapshot.get("class_warning") or "",
             # Белые списки (анти-ТСПУ 2.0): предупреждение и сервер, который можно включить.
-            "whitelist": snapshot.get("whitelist"),
+            "whitelist": whitelist,
             # Бесплатный пул: режим и сводка наблюдения.
             "free_pool": {"mode": cfg.free_pool.mode, "pin": cfg.managed.free_pool_pin,
                           "summary": pool_summary},

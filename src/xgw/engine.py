@@ -32,6 +32,7 @@ from .generator import profiles as profiling
 from .generator import singbox as singboxing
 from .model import (
     ServerNode,
+    blocked_server_name,
     country_from_name,
     needs_hysteria_migration,
     raw_to_node,
@@ -162,12 +163,15 @@ def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory) -> No
     include_re = re.compile(cfg.filters.include_regex) if cfg.filters.include_regex else None
     exclude_re = re.compile(cfg.filters.exclude_regex) if cfg.filters.exclude_regex else None
     excluded = frozenset(cfg.managed.disabled) | frozenset(cfg.managed.removed)
+    forbidden = builder.label_exclusions(inventory.nodes)
     for node in inventory.nodes:
         if node.keep_tag:
             continue  # звенья цепочек — не самостоятельные серверы
         reason = builder.skip_reason(
             node, cfg, include_re, exclude_re, dead=dead, served=served, excluded=excluded,
         )
+        if node.fingerprint in forbidden:
+            reason = "label"
         row = {
             "fingerprint": node.fingerprint,
             "name": node.name,
@@ -214,6 +218,13 @@ def _inventory_rows(paths: Paths) -> tuple[dict, ...] | None:
 def load_inventory(paths: Paths) -> list[dict]:
     rows = _inventory_rows(paths)
     return [dict(item) for item in rows] if rows is not None else []
+
+
+def excluded_inventory_ids(rows: list[dict]) -> set[str]:
+    """Also recognise inventory saved by older versions before the label policy."""
+    return {row["fingerprint"] for row in rows
+            if isinstance(row.get("fingerprint"), str) and row["fingerprint"]
+            and (row.get("skip") == "label" or blocked_server_name(row.get("name")))}
 
 
 def _inventory_core(cfg: config.Config, node: dict) -> str | None:

@@ -383,6 +383,8 @@ class Routing:
     # (managed.kernel_devices). При непустом proxy_domains не действует: домен с российским
     # адресом ушёл бы мимо VPN.
     kernel_direct: bool = False
+    # Только в Selective. Прямой выход у стандартных портов RustDesk требует согласия.
+    rustdesk_direct: bool = False
     conn_idle_s: int = 120
     home_country: str = "RU"
     cloudflare_tcp_ports: list[str] = field(

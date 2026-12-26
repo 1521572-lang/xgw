@@ -60,6 +60,7 @@
   const RECORD_SECONDS = 300; // запись трафика устройства — 5 минут, остановить можно раньше
 
   let state = null;
+  let subsRepliesOnly = true;
   let acting = false;
   let timer = 0;
   let stateRequest = null;
@@ -1110,6 +1111,16 @@
     const previous = focusedListItem(list);
     renderReserve(s);
     const used = s.servers.filter((server) => server.status !== "skipped");
+    const replies = s.servers.filter((row) => {
+      if (row.responding !== undefined) return row.responding === true;
+      return (row.status === "member" && row.alive === true)
+        || (row.status === "spare" && ["OK", "SLOW"].includes(row.verdict));
+    });
+    const visible = subsRepliesOnly ? replies : s.servers;
+    $("subs-replies").textContent = `Отвечают (${replies.length})`;
+    $("subs-all").textContent = `Все (${s.servers.length})`;
+    $("subs-replies").setAttribute("aria-pressed", String(subsRepliesOnly));
+    $("subs-all").setAttribute("aria-pressed", String(!subsRepliesOnly));
     $("members-count").textContent = used.length ? String(used.length) : "";
     const ranked = s.servers.some((server) => (server.priority || "medium") !== "medium");
     // С 0.2.0 приоритет — вес в рейтинге, а не фильтр (issue #2).
@@ -1141,7 +1152,8 @@
     for (const server of s.servers) if (!sources.includes(server.source)) sources.push(server.source);
     const nodes = [];
     for (const source of sources) {
-      const servers = s.servers.filter((server) => server.source === source);
+      const servers = visible.filter((server) => server.source === source);
+      if (subsRepliesOnly && !servers.length) continue;
       const node = groupNode(source);
       node.servers = servers;
       const on = servers.filter((server) => ["member", "spare", "waiting"].includes(server.status)).length;
@@ -1152,7 +1164,7 @@
       const [enableAll, disableAll] = node.querySelectorAll(".group-tools .btn");
       enableAll.hidden = !off;
       disableAll.hidden = on < 2;
-      node.querySelector(".group-tools").hidden = !off && on < 2;
+      node.querySelector(".group-tools").hidden = subsRepliesOnly || (!off && on < 2);
       fill(node.querySelector("ul"), servers.map((server) => serverRow(server, s)),
         "Серверы этой подписки ещё не получены.");
       nodes.push(node);
@@ -1162,7 +1174,9 @@
     restoreListFocus(list, previous, tab === "subs" && $("tab-subs"));
     const hasSources = s.subscriptions.length || s.links.length;
     $("servers-empty").hidden = nodes.length > 0;
-    $("servers-empty").textContent = hasSources
+    $("servers-empty").textContent = subsRepliesOnly && s.servers.length
+      ? "Нет свежих ответов. Проверьте запасные или откройте «Все»."
+      : hasSources
       ? "Серверы ещё не получены. Обычно это занимает до минуты; если не появятся — смотрите события ниже."
       : "Серверов пока нет. Добавьте подписку — вставьте её адрес в поле «Подписки».";
     $("pin-note").hidden = !s.pin;
@@ -2565,6 +2579,12 @@
   $("phones-add").addEventListener("click", () => act("phones/pair", {}, $("phones-add")));
   $("cores-check").addEventListener("click", () => act("cores/check", {}, $("cores-check")));
   $("netcheck-run").addEventListener("click", () => act("netcheck", {}, $("netcheck-run")));
+  for (const id of ["subs-replies", "subs-all"]) {
+    $(id).addEventListener("click", () => {
+      subsRepliesOnly = id === "subs-replies";
+      if (state) renderServers(state);
+    });
+  }
   for (const id of ["pool-replies", "pool-all"]) {
     $(id).addEventListener("click", () => {
       poolRepliesOnly = id === "pool-replies";

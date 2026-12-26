@@ -1213,3 +1213,56 @@ def test_the_button_works_without_background_speed_measurements(daemon):
     assert daemon.speed_one_pending() == []
     _step(daemon)
     assert daemon.measured[measured:] == [second]
+
+
+@pytest.mark.parametrize("transition", ["reset", "new_choice", "unpin"])
+def test_rustdesk_zapret_change_preserves_only_current_vpn(daemon, monkeypatch, transition):
+    first, second = _start(daemon)
+    daemon._save_pin({"tag": first, "until": None})
+    daemon.api.pin("auto", first)
+    base = engine.read_json(daemon.paths.xray_config_file)
+    daemon.cfg.zapret2.mode = "selective"
+    target = zapret2.patch(base, daemon.cfg, enabled=True)
+    original = daemon.applier.apply_api_only
+
+    def change(*args, **kwargs):
+        outcome = original(*args, **kwargs)
+        daemon.api.unpin("auto")
+        if transition == "new_choice":
+            daemon.api.pin("auto", second)
+        elif transition == "unpin":
+            daemon._save_pin(None)
+        return outcome
+
+    monkeypatch.setattr(daemon.applier, "apply_api_only", change)
+    assert daemon._zapret2_apply(target, base)
+    expected = {"reset": first, "new_choice": second, "unpin": None}
+    assert daemon.api.state.override == expected[transition]
+
+
+def test_label_during_partial_refresh_retires_old_pin_and_pending_config(daemon):
+    from types import SimpleNamespace
+
+    from xgw.generator import builder
+
+    first, second = _start(daemon)
+    daemon._save_pin({"tag": first, "until": None})
+    daemon.api.pin("auto", first)
+    base = engine.read_json(daemon.paths.xray_config_file)
+    atomic_write_json(daemon.paths.pending_config_file, base)
+    inventory = daemon.inventory
+    view = builder.applied_nodes(base, inventory.nodes)
+    key = next(info.fingerprint for info in view if info.tag == first)
+    node = next(n for n in inventory.nodes if n.fingerprint == key)
+    partial = engine.Inventory([replace(node, name="Белые списки")], complete=False)
+    daemon._fetch = SimpleNamespace(error=None, inventory=partial, urgent=False, asked=False)
+    assert daemon._refresh_done(daemon.clock(), urgent=False)
+    assert daemon.api.state.override is None and daemon._pin() is None
+    assert not daemon.paths.pending_config_file.exists()
+    assert all(n.fingerprint != key for n in daemon.inventory.nodes)
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    by_tag = {row["tag"]: row for row in applied["outbounds"]}
+    assert by_tag[first]["protocol"] == "blackhole"
+    assert by_tag[second]["protocol"] != "blackhole"
+    assert first not in {n.tag for n in builder.applied_nodes(applied)}
+    assert not daemon._retire_excluded({key}, applied)

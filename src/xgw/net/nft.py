@@ -185,6 +185,7 @@ class Rules:
     direct4: tuple[str, ...] = ()
     direct_lan: tuple[str, ...] = ()
     direct_local: bool = False
+    rustdesk_capture: bool = False
     # Бесплатный пул (free_pool.mode не off, docs/FREEPOOL-PLAN.md): из пространств имён
     # агентов туннелей (veth fpv*) в интернет — только к серверам из fp_peers («адрес . протокол
     # . порт»), с маскарадингом; остальное из fpv* и в fpv* закрыто.
@@ -446,6 +447,8 @@ def build_rules(
             direct4=direct,
             direct_lan=direct_lan,
             direct_local=direct_local,
+            rustdesk_capture=bool(direct) and cfg.zapret2.mode == "selective"
+            and cfg.free_pool.mode != "on",
             free_pool=cfg.free_pool.mode != "off",
             fp_peers=fp_peers if cfg.free_pool.mode != "off" else (),
             singbox_uid=singbox_user_uid(),
@@ -535,11 +538,14 @@ def _direct_networks(
     return tuple(str(network) for network in collapsed), tuple(warnings)
 
 
-def direct_digest(networks: tuple[str, ...], local: bool = False) -> str:
+def direct_digest(networks: tuple[str, ...], local: bool = False,
+                  rustdesk: bool = False) -> str:
     """Отпечаток набора direct4 и разгрузки самой машины (local): по нему сверка
     (Capture.loaded) видит, что загружено не то (сменились geoip.dat или direct_ips,
     переключили машину), не разбирая тысячи сетей вывода nft."""
     text = "\n".join(networks) + ("\nlocal" if local else "")
+    if rustdesk:
+        text += f"\nrustdesk:{zapret2.RUSTDESK_TCP}:{zapret2.RUSTDESK_UDP}"
     return hashlib.sha256(text.encode("ascii")).hexdigest()[:16]
 
 
@@ -713,8 +719,13 @@ def render(rules: Rules) -> str:
     if rules.free_pool:
         blocks.append(_fp_set(rules))
     # Российские адреса (Ф6) — мимо Xray; DNS к ним перехватывается, как всякий.
-    to_direct = _approve(f"ip daddr @{DIRECT_SET} th dport != 53 return")
-    direct = [to_direct] if rules.direct_local else []
+    # Offloading GeoIP networks must not split RustDesk TCP and UDP across
+    # the ISP and the VPN. Let Xray enforce the same policy for host and LAN.
+    ports = (f"tcp dport != {{ 53, {zapret2.RUSTDESK_TCP} }}",
+             f"udp dport != {{ 53, {zapret2.RUSTDESK_UDP} }}") if rules.rustdesk_capture else (
+        "th dport != 53",)
+    to_direct = [_approve(f"ip daddr @{DIRECT_SET} {match} return") for match in ports]
+    direct = to_direct if rules.direct_local else []
     from_direct = f"ip saddr @{DIRECT_LAN_SET} ip daddr @{DIRECT_SET}"
 
     tproxy = (
@@ -773,7 +784,8 @@ def render(rules: Rules) -> str:
             if rules.capture_lan and rules.direct_lan:
                 # Устройства с разгрузкой — к российским адресам напрямую: их пропустит forward.
                 # Машина сюда с ними не доходит (output их не метит), tailnet — через Xray.
-                prerouting.append(f'iifname "{lan_if}" ip saddr @{DIRECT_LAN_SET} {to_direct}')
+                prerouting.extend(f'iifname "{lan_if}" ip saddr @{DIRECT_LAN_SET} {rule}'
+                                  for rule in to_direct)
             if rules.block_quic and (rules.capture_lan or rules.ts_exit):
                 # QUIC устройств — не в Xray: его отобьёт forward (reject в prerouting нельзя).
                 # QUIC самой машины сюда не доходит: его отбивает loopback_guard ещё на выходе.
@@ -912,7 +924,11 @@ def render(rules: Rules) -> str:
         if rules.capture_lan:
             forward.append(_approve(f'iifname "{lan_if}" {out} ip saddr @bypass4 counter accept'))
             if rules.direct_lan:
-                forward.append(_approve(f'iifname "{lan_if}" {out} {from_direct} counter accept'))
+                prefix = f'iifname "{lan_if}" {out} {from_direct}'
+                if rules.rustdesk_capture:
+                    forward.extend(_approve(f"{prefix} {match} counter accept") for match in ports)
+                else:
+                    forward.append(_approve(f"{prefix} counter accept"))
             if rules.forward_icmp:
                 forward.append(f'iifname "{lan_if}" {out} meta l4proto icmp counter accept')
         else:

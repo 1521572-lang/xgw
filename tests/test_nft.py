@@ -1260,3 +1260,27 @@ def test_guard_lets_only_root_reach_the_os_connectivity_check():
     assert "skuid 0" not in nft.render_guard(plain)
     off, _ = nft.build_rules(cfg, capture=False, time_uids=(), conncheck=(("198.51.100.7",), 80))
     assert off.conncheck4 == ()
+
+
+def test_rustdesk_kernel_offload_keeps_both_transports_in_capture(tmp_path):
+    cfg = _cfg(wan_if="wan0")
+    cfg.routing.kernel_direct = True
+    cfg.managed.kernel_devices = ["192.168.50.20"]
+    cfg.routing.direct_ips = ["5.5.5.0/24"]
+    cfg.zapret2.mode = "selective"
+    rules, _ = nft.build_rules(cfg, capture=True, time_uids=(), geoip=tmp_path / "geoip.dat")
+    text = nft.render(rules)
+    assert rules.rustdesk_capture
+    assert nft.direct_digest(rules.direct4, True, True) != nft.direct_digest(rules.direct4, True)
+    for name in ("output", "prerouting", "forward"):
+        entries = [line for line in _chain(text, name) if "ip daddr @direct4 " in line]
+        assert len(entries) == 2
+        assert "tcp dport != { 53, 21115-21119 }" in entries[0]
+        assert "udp dport != { 53, 21116 }" in entries[1]
+    if _ROOT and _NFT:
+        result = subprocess.run(
+            ["nft", "-c", "-f", "-"], input=text, capture_output=True, text=True, timeout=30
+        )
+        assert not result.returncode, result.stderr
+    cfg.zapret2.mode = "off"
+    assert "21115" not in _render(cfg)

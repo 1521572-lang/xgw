@@ -435,6 +435,22 @@ class ServersPage(QWidget):
         self.notes = label("")
         tone(self.notes, "warn")
         box.addWidget(self.notes)
+        tabs = QHBoxLayout()
+        self.subscription_filter = QButtonGroup(self)
+        for i, (title, tip) in enumerate((
+            ("Отвечают", "Работающие участники и запасные со свежей успешной проверкой."),
+            ("Все", "Включая отключённые, недоступные и ожидающие проверки серверы."),
+        )):
+            button = QPushButton(title)
+            button.setObjectName("seg")
+            button.setToolTip(tip)
+            button.setCheckable(True)
+            self.subscription_filter.addButton(button, i)
+            tabs.addWidget(button)
+        self.subscription_filter.button(0).setChecked(True)
+        self.subscription_filter.idClicked.connect(lambda _index: self._show_subs())
+        tabs.addStretch(1)
+        box.addLayout(tabs)
         self.groups_box = QVBoxLayout()
         self.groups_box.setSpacing(14)
         box.addLayout(self.groups_box)
@@ -549,7 +565,8 @@ class ServersPage(QWidget):
         found = listing.notes(state)
         set_text(self.notes, " ".join(found))
         self.notes.setVisible(bool(found))
-        groups = listing.groups(state, self.query)
+        responding = self.subscription_filter.checkedId() == 0
+        groups = listing.groups(state, self.query, responding_only=responding)
         keep = set()
         for position, group in enumerate(groups):
             widget = self.groups.get(group.source)
@@ -568,6 +585,8 @@ class ServersPage(QWidget):
         empty = ("Ничего не найдено — измените поиск." if self.query else
                  "Серверы ещё не получены. Обычно это занимает до минуты." if has_sources else
                  "Серверов пока нет. Добавьте подписку в разделе «Подписки».")
+        if responding and not self.query and (state or {}).get("servers"):
+            empty = "Нет свежих ответов. Проверьте запасные или откройте «Все»."
         set_text(self.empty, empty if not groups else "")
         self.empty.setVisible(not groups)
         self._show_removed()

@@ -20,6 +20,7 @@ from . import config, engine
 from . import pin as pinning
 from .generator import builder, validate
 from .generator.builder import BALANCER_TAG
+from .model import blocked_server_name
 from .net import cmd, dnsmasq
 from .net.capture import Capture, CaptureError
 from .paths import LockTimeout, Paths
@@ -221,13 +222,18 @@ def pin(
             2, f"{tag} — такого сервера нет ни в работе, ни среди запасных; в работе: "
             f"{', '.join(members) or 'нет'} (все — xgw servers)",
         )
-    try:
-        engine.make_api(paths, xray_bin).pin(BALANCER_TAG, tag)
-    except ApiError as exc:
-        return Outcome(1, str(exc))
-    now = time.time()
+    excluded = engine.excluded_inventory_ids(engine.load_inventory(paths))
     with open_store(paths) as store:
-        name = next((row["name"] for row in store.all_nodes() if row["tag"] == tag), "") or tag
+        row = next((row for row in store.all_nodes() if row["tag"] == tag), {})
+        name = row.get("name") or tag
+        key = row.get("fingerprint") or next(info.fingerprint for info in view if info.tag == tag)
+        if blocked_server_name(name) or any(fp.startswith(key) for fp in excluded):
+            return Outcome(2, "Сервер с меткой «белые списки» исключён из выбора.")
+        try:
+            engine.make_api(paths, xray_bin).pin(BALANCER_TAG, tag)
+        except ApiError as exc:
+            return Outcome(1, str(exc))
+        now = time.time()
         record = {
             "tag": tag, "name": name, "until": None if forever else now + (ttl or 0),
             "since": now, "down": None,

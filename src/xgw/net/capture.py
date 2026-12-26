@@ -520,7 +520,8 @@ class Capture:
                 self._forwarding_on()  # the barrier must exist before enabling forwarding
             self._routes_down(rules)
             # Какой набор direct4 загружен (Ф6): loaded() сверяет отпечаток, а не тысячи сетей.
-            digest = nft.direct_digest(rules.direct4, rules.direct_local) if rules.direct4 else None
+            digest = (nft.direct_digest(rules.direct4, rules.direct_local, rules.rustdesk_capture)
+                      if rules.direct4 else None)
             if self._state().get("direct4") != digest:
                 self._save(direct4=digest)
         except (cmd.CommandError, OSError) as exc:
@@ -1016,7 +1017,7 @@ class Capture:
             return False  # network.block_quic переключили
         if nft.has_set(text, nft.DIRECT_SET) != bool(rules.direct4) or (
                 rules.direct4 and state.get("direct4")
-                != nft.direct_digest(rules.direct4, rules.direct_local)):
+                != nft.direct_digest(rules.direct4, rules.direct_local, rules.rustdesk_capture)):
             return False  # разгрузку переключили, сменились geoip.dat или direct_ips
         if nft.has_set(text, nft.DIRECT_LAN_SET) != bool(rules.direct_lan) or (
                 rules.direct_lan

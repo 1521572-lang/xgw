@@ -322,6 +322,10 @@ port_base = 22001
 api_port = 10087
 
 [routing]
+# В режиме YouTube + VPN служебные подключения RustDesk сохраняют выход через подписку.
+# true открывает прямой выход с домашнего IP всем программам на TCP 21115–21119 и
+# UDP 21116. Правила устройств и пула имеют приоритет. Входящие порты не открываются.
+rustdesk_direct = false
 direct_domains = ["domain:ru", "domain:su", "domain:xn--p1ai"]
 direct_ips = ["geoip:ru"]
 proxy_domains = []

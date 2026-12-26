@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Collection
 from dataclasses import dataclass, field
 
@@ -30,6 +31,21 @@ _COUNTRIES = set(
 
 _FLAG_BASE = 0x1F1E6
 _TOKEN_RE = re.compile(r"\b[A-Z]{2}\b")
+
+
+_WHITE_LIST = re.compile(
+    r"\b(?:бел(?:ые|ых|ым|ыми|ый|ого|ому|ом) ?[сc]пис(?:ки|ков|кам|ками|ках|ок|ка|ку|ком|ке)"
+    r"|white ?lists?)\b"
+)
+
+
+def blocked_server_name(name: object) -> bool:
+    """Provider labels, including inflections and decorative separators. No price heuristic."""
+    if not isinstance(name, str) or not name:
+        return False
+    folded = unicodedata.normalize("NFKC", name).casefold()
+    folded = "".join(c for c in folded if unicodedata.category(c) != "Cf")
+    return _WHITE_LIST.search(re.sub(r"[\W_]+", " ", folded)) is not None
 
 
 def country_from_name(name: str) -> str:

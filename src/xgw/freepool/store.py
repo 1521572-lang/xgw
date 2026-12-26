@@ -25,6 +25,7 @@ import shutil
 from dataclasses import asdict, replace
 from pathlib import Path
 
+from ..model import blocked_server_name
 from ..paths import Paths, atomic_write_bytes, atomic_write_json, atomic_write_text, file_lock
 from .models import Backend, ProviderResult, Status, Variant
 from .providers import MAX_LIST_VARIANTS, MAX_ROWS, PROVIDERS
@@ -416,7 +417,8 @@ class PoolStore:
         if not isinstance(items, list):
             return []
         return [(variant, _timestamp(row.get("last_seen")))
-                for row in items if (variant := variant_from_dict(row)) is not None]
+                for row in items if (variant := variant_from_dict(row)) is not None
+                and not blocked_server_name(variant.name)]
 
     def prune(self, keep: tuple[str, ...]) -> list[str]:
         """Удалить снимки источников не из keep (убранных из XGW); их имена."""

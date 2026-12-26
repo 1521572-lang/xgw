@@ -34,6 +34,7 @@ class Entry:
     rating: float | None = None
     active: bool = False
     admitted: bool = False
+    responding: bool = False
 
 
 def _country(row: dict) -> str:
@@ -74,6 +75,7 @@ def catalog(state: dict, pool: dict | None = None) -> tuple[list[Source], list[E
                                  item.pinned, item.choosable, _number(row.get("speed_mbps")),
                                  delay if delay is not None else _number(row.get("delay_ms")),
                                  rating=_number(row.get("score")),
+                                 responding=listing.subscription_reply(row),
                                  active=any(text == "основной" for _tone, text in item.tags)))
     # Подписка с нулём серверов всё равно доступна для просмотра ошибки/квоты.
     for name, sub in subs.items():
@@ -108,7 +110,8 @@ def filtered(entries: list[Entry], source: str, query: str, status: str, order: 
               (status == "all" or (status == "chosen" and item.chosen) or
                (status == "usable" and (item.choosable or item.chosen)) or
                (status == "admitted" and item.admitted) or
-               (status == "responding" and item.pool and item.delay is not None))]
+               (status == "responding" and (item.delay is not None if item.pool
+                                            else item.responding)))]
     if descending is None:
         descending = order in ("speed", "rating")
     if order in ("speed", "delay", "rating"):
