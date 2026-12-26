@@ -1,0 +1,488 @@
+{
+  "schema": 1,
+  "job_id": "p1-dns-protection-r2-2026-12-26-a4336222",
+  "task_sha": "70cbb8907deefe6d8568ee1550a4750198721bf9",
+  "card_sha256": "6ca1cde1ad71f9e8fc3217a1163e443cbc63a0f06d6ea1c75f008d827d66d50d",
+  "candidate": "a433622221c81fa6270696ac14428bf54b99c929",
+  "parent": "37e83ae728b910a4d164e56678cecd4558127e5e",
+  "chain": {
+    "70cbb8907deefe6d8568ee1550a4750198721bf9": "a6e2c02ac34e6dc8e9277ab89d8a44b1288f2b5c",
+    "a433622221c81fa6270696ac14428bf54b99c929": "37e83ae728b910a4d164e56678cecd4558127e5e",
+    "37e83ae728b910a4d164e56678cecd4558127e5e": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+    "8510bc16": "f6e5b0455847aafe9669dac2778f59561fb8ae54",
+    "f6e5b045": "1d414302dc31b44a379a5fec536748c02f7b9a9a"
+  },
+  "bundle_ref": "refs/heads/codex/dns-protection-r2-20261226",
+  "bundle_sha256": "4ef45cf80b2968495155aa6ac61abd3214b688e44499986668f0af0ade9820f6",
+  "candidate_tar_sha256": "744b948c84257b163892eaa6184f00ea988f21888f1141cda2a4d631c75af2ea",
+  "parent_tar_sha256": "6ad6a7daec4fa8739838a3f43963632e5e6ef72cb1ac8c9624766eea3322247b",
+  "reference_base_sha": "28b7e78f0f19597d709069451b0e5ec9fd47562b",
+  "reference_tar_sha256": "356ea53b1dd0b399a9b1968e59c7d0a0614c180c06fa15f847d68372caf1563f",
+  "changed_files": [
+    "tests/stand/test_stand_dns_protection.py"
+  ],
+  "changed_test_sha256": "d3eb649a691113d44898494be1e1451ddbb4f8276e0f66a626b7594acd64cc3a",
+  "accepted_image_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747",
+  "prior_report_sha": "a6e2c02ac34e6dc8e9277ab89d8a44b1288f2b5c",
+  "prior_task_sha": "9564eb63070594790046795a7ba333fa4e5a272d",
+  "prior_report_md_sha256": "89e7046076287f51d27946fcc7cd427fad2759b0a00bcec2f04754211445d3f3",
+  "prior_report_json_sha256": "3d8f3993773a198214297e7fd96096602909d3bd94fa03e51639ff975347d896",
+  "sources_sha256": "efb948e2306334cac4cc7255ce4d2d387262c63e8158477e8a1ef469c8267164",
+  "inputs": {
+    "candidate.tar": "744b948c84257b163892eaa6184f00ea988f21888f1141cda2a4d631c75af2ea",
+    "reference.tar": "356ea53b1dd0b399a9b1968e59c7d0a0614c180c06fa15f847d68372caf1563f",
+    "unit-qt-environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "xray": "e87bce586acdb9136aa5b1f1d9c8db9f1ea1d145b6d86368c7f6f662f9f6a66d",
+    "geoip.dat": "283119b5c7679d3cc9a750e1b6da693ecfd42e5d5036b57f0c2d0505f76e36f4",
+    "geosite.dat": "daaae9760ab5e687845817967257a6e9883d42ac9c09f4b774a32bd5cb39b4d7"
+  },
+  "cache": {
+    "status": "PASS",
+    "source_report": "a6e2c02ac34e6dc8e9277ab89d8a44b1288f2b5c",
+    "expected_qcow2_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "qcow2_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+    "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "cache_manifest_sha256": "039a6044eca0bb1b843e7c7dc4c92a5d98eb9935965e0a48d1627afa30324e0b",
+    "accepted_image_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747",
+    "profile": "noble-unit-qt",
+    "schema": 1,
+    "unchanged": true
+  },
+  "status": "PASS",
+  "overall": "PASS",
+  "results": {
+    "dns": "PASS",
+    "reference": "PASS"
+  },
+  "failure_reason": [],
+  "started_at_utc": "2026-12-26T14:43:46Z",
+  "qemu_exit_at_utc": "2026-12-26T14:53:23Z",
+  "ref_qemu_exit_at_utc": "2026-12-26T17:03:41Z",
+  "finished_at_utc": "2026-12-26T17:09:30Z",
+  "harness_version": "deepseek-harness",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "qemu": "8.2.2",
+    "host_python": "3.12.3",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt": "6.6.1",
+    "qt": "6.4.2",
+    "node": "18.19.1",
+    "xray": "26.11.9 (676eaf6)"
+  },
+  "vm_hardware": {
+    "accelerator": "kvm",
+    "machine": "q35",
+    "cpu": "host",
+    "vcpus": 4,
+    "memory_mb": 4096,
+    "network": "none"
+  },
+  "vms": {
+    "dns": {
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T14:53:23Z",
+      "started_at_utc": "2026-12-26T14:47:55Z",
+      "elapsed_seconds": 328,
+      "shutdown": "PASS",
+      "accelerator": "kvm",
+      "vcpus": 4,
+      "memory_mb": 4096
+    },
+    "reference": {
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T17:03:41Z",
+      "started_at_utc": "2026-12-26T14:55:56Z",
+      "elapsed_seconds": 7665,
+      "shutdown": "PASS",
+      "accelerator": "kvm",
+      "vcpus": 4,
+      "memory_mb": 4096
+    }
+  },
+  "dns": {
+    "status": "PASS",
+    "vm_started_at_utc": "2026-12-26T14:47:55Z",
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-26T14:53:23Z",
+    "qemu_elapsed_seconds": 328,
+    "shutdown": "PASS",
+    "xray": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 166,
+      "pytest_seconds": 161.34,
+      "junit": {
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "markers": [
+        "online PLAIN_53=0",
+        "offline PLAIN_53=0",
+        "stopped PLAIN_53=0",
+        "disabled PLAIN_53=0"
+      ],
+      "test": "tests/stand/test_stand_dns_protection.py::test_strict_lan_dns_uses_doh_and_never_falls_back_to_port_53"
+    },
+    "cleanup": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 7,
+      "netns_before": 0,
+      "netns_after": 0,
+      "before_after_inventory": "MATCH",
+      "leftover_processes": 0,
+      "manifest_rc": 0
+    },
+    "offline": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 11,
+      "packages": "PASS",
+      "offline_guest": "PASS"
+    },
+    "env_before_seconds": 9
+  },
+  "reference": {
+    "status": "PASS",
+    "rc": 0,
+    "summary_rc": 0,
+    "audit_rc": 0,
+    "seconds": 7504,
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-26T17:03:41Z",
+    "qemu_elapsed_seconds": 7665,
+    "shutdown": "PASS",
+    "systemd_run": {
+      "uid": 1000,
+      "gid": 1000,
+      "unit": "xgw-ref-r2",
+      "kill_mode": "control-group",
+      "timeout_stop_sec": "30s",
+      "runtime_max_sec": "490min",
+      "qt_timeout": "30m",
+      "outer_timeout": "480m",
+      "waited": true
+    },
+    "expected_total": 5844,
+    "expected_passed": 5748,
+    "expected_skipped": 96,
+    "total": {
+      "passed": 5748,
+      "skipped": 96,
+      "failure": 0,
+      "error": 0
+    },
+    "suites": {
+      "test_gui_poll": {
+        "passed": 12,
+        "skipped": 0,
+        "failure": 0,
+        "error": 0
+      },
+      "test_gui_qt": {
+        "passed": 60,
+        "skipped": 0,
+        "failure": 0,
+        "error": 0
+      },
+      "test_vpn_ui_dashboard": {
+        "passed": 94,
+        "skipped": 0,
+        "failure": 0,
+        "error": 0
+      },
+      "test_vpn_ui_map_visibility": {
+        "passed": 1,
+        "skipped": 0,
+        "failure": 0,
+        "error": 0
+      },
+      "test_vpn_ui_sidebar": {
+        "passed": 44,
+        "skipped": 0,
+        "failure": 0,
+        "error": 0
+      },
+      "test_vpn_ui_window": {
+        "passed": 9,
+        "skipped": 0,
+        "failure": 0,
+        "error": 0
+      },
+      "unit": {
+        "passed": 5528,
+        "skipped": 96,
+        "failure": 0,
+        "error": 0
+      }
+    },
+    "coverage": {
+      "lines": [
+        44789,
+        50455
+      ],
+      "line_percent": 88.77,
+      "branches": [
+        14373,
+        17278
+      ],
+      "branch_percent": 83.19
+    },
+    "junit_sha256": "e88c68c970fbd9515885e0c2fe57f875c6417d6b8d6be702da69a5f4786def0f",
+    "coverage_sha256": "9e16d2e6f1da077997e801f1590d51bde7160b21126f112e6533ed2936ffa156",
+    "summary_sha256": "2b8a8536cf4eee186961fd304e5725182147ace42d2c9199c3c8b8c0ef98695d",
+    "manifest_sha256": "998793a845d26ed283d590ad9030081506129b6e29dc6851b4b0f2b4dffbe8fd",
+    "manifest_entries": 19,
+    "audit_output": "REFERENCE_AUDIT=PASS TOTAL=5844 PASSED=5748 SKIPPED=96",
+    "audit_log_sha256": "ae634065b2efcabb49202e190b4f86805cdf3b34fa58c29db7696cbc130b7125",
+    "rc_log_sha256": "d7880e25ea060eea8e8cae8af6a46c709866fd65b3c7c957b6965910ad39db85",
+    "unit_log_sha256": "11f3affa3cdd87e27dff5aa794d23d56034ca50a2f0a73b5acf827a269e6cee6",
+    "before_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "after_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "inventory_match": true,
+    "cleanup": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 6,
+      "netns_before": 0,
+      "netns_after": 0,
+      "leftover_processes": 0,
+      "service_state": "inactive",
+      "manifest_rc": 0
+    },
+    "old_junit_not_replaced": "1d7ad3199273b2da684983c10612a99cf3bfb4e588f9bdadee67a85a2792e47b",
+    "new_junit_ready_for_name_comparison": true,
+    "note": "old missing JUnit was not renamed, replaced or equated to this run; new JUnit is a complete separate run for future name comparison"
+  },
+  "transferred": {
+    "source_report_sha": "a6e2c02ac34e6dc8e9277ab89d8a44b1288f2b5c",
+    "source_report_md_sha256": "89e7046076287f51d27946fcc7cd427fad2759b0a00bcec2f04754211445d3f3",
+    "source_report_json_sha256": "3d8f3993773a198214297e7fd96096602909d3bd94fa03e51639ff975347d896",
+    "pin_match": true,
+    "rerun": false,
+    "groups": {
+      "PREPARE": "PASS",
+      "TARGET": "53/53 passed, 0 failed/errors/skipped",
+      "FETCH": "316/316 passed, 0 failed/errors/skipped",
+      "ROUTING": "501 tests: 498 passed, 0 failed/errors, 3 skipped (old dependency skips)",
+      "WEB": "52/52 passed",
+      "NFT": "17/17 passed (3 DNS strict scenarios)",
+      "COMPAT": "3/3 passed (2 WAN-change, 1 TLS warm/cold start)"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "CACHE": "PASS",
+    "OFFLINE": "PASS",
+    "XRAY": "PASS",
+    "CLEANUP": "PASS",
+    "SHUTDOWN": "PASS",
+    "REF_OFFLINE": "PASS",
+    "REFERENCE": "PASS",
+    "SUMMARY": "PASS",
+    "AUDIT": "PASS",
+    "REF_CLEANUP": "PASS",
+    "REF_SHUTDOWN": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_READY": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 81,
+      "output": "PIN=PASS",
+      "task_sha": "70cbb8907deefe6d8568ee1550a4750198721bf9",
+      "card_sha256": "6ca1cde1ad71f9e8fc3217a1163e443cbc63a0f06d6ea1c75f008d827d66d50d",
+      "bundle_verified": true,
+      "tar_hashes_verified": true,
+      "prior_sums_verified": true,
+      "cache_verified": true,
+      "active_image_verified": true
+    },
+    "CACHE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 100,
+      "source_report": "a6e2c02ac34e6dc8e9277ab89d8a44b1288f2b5c",
+      "qcow2_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "cache_manifest_sha256": "039a6044eca0bb1b843e7c7dc4c92a5d98eb9935965e0a48d1627afa30324e0b",
+      "dns_overlay_sha256": "3360b396d2530feef437fce5f6752d39a3a3dc1be23ae8a5a3e5c1fd70eb6012",
+      "ref_overlay_sha256": "ed06312655b79f9eb40a96d0da281736f50c62ccd8b418d63f34f7f87f27264d",
+      "unchanged": true
+    },
+    "OFFLINE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 11,
+      "packages": "PASS",
+      "offline_guest": "PASS",
+      "env_before_seconds": 9
+    },
+    "XRAY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 166,
+      "pytest_seconds": 161.34,
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "markers": [
+        "online PLAIN_53=0",
+        "offline PLAIN_53=0",
+        "stopped PLAIN_53=0",
+        "disabled PLAIN_53=0"
+      ],
+      "test": "tests.stand.test_stand_dns_protection::test_strict_lan_dns_uses_doh_and_never_falls_back_to_port_53"
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 7,
+      "netns_before": 0,
+      "netns_after": 0,
+      "before_after_inventory": "MATCH",
+      "leftover_processes": 0,
+      "manifest_rc": 0,
+      "manifest_sha256": "6e22063d3846760cce288b66359aa447c1b8c8cc9eba3068afdf8be7eedb375f",
+      "manifest_entries": 10
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 10,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T14:53:23Z",
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0
+    },
+    "REF_OFFLINE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 11,
+      "packages": "PASS",
+      "offline_guest": "PASS",
+      "env_before_seconds": 6,
+      "inventory_match": true
+    },
+    "REFERENCE": {
+      "status": "PASS",
+      "rc": 0,
+      "summary_rc": 0,
+      "audit_rc": 0,
+      "seconds": 7504,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T17:03:41Z",
+      "qemu_elapsed_seconds": 7665,
+      "total": 5844,
+      "passed": 5748,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 96,
+      "suites": 7,
+      "coverage_lines": [
+        44789,
+        50455
+      ],
+      "coverage_branches": [
+        14373,
+        17278
+      ],
+      "junit_sha256": "e88c68c970fbd9515885e0c2fe57f875c6417d6b8d6be702da69a5f4786def0f",
+      "coverage_sha256": "9e16d2e6f1da077997e801f1590d51bde7160b21126f112e6533ed2936ffa156"
+    },
+    "SUMMARY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 3,
+      "ok": true,
+      "summary_sha256": "2b8a8536cf4eee186961fd304e5725182147ace42d2c9199c3c8b8c0ef98695d"
+    },
+    "AUDIT": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 1,
+      "output": "REFERENCE_AUDIT=PASS TOTAL=5844 PASSED=5748 SKIPPED=96",
+      "audit_log_sha256": "ae634065b2efcabb49202e190b4f86805cdf3b34fa58c29db7696cbc130b7125"
+    },
+    "REF_CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 6,
+      "netns_before": 0,
+      "netns_after": 0,
+      "before_after_inventory": "MATCH",
+      "leftover_processes": 0,
+      "service_state": "inactive",
+      "manifest_rc": 0,
+      "manifest_sha256": "998793a845d26ed283d590ad9030081506129b6e29dc6851b4b0f2b4dffbe8fd",
+      "manifest_entries": 19
+    },
+    "REF_SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 12,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T17:03:41Z",
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0
+    }
+  },
+  "artifacts": {
+    "pin_log_sha256": "c0ae16f46052cf27dfdd864de298fa749970a3f6eefb7678a6c408092cbfa7ee",
+    "dns_xray_xml_sha256": "4116ce721ea1bf361cabbd7f3724bd31b3a2853ce1b2cb49df2a2aa544fae97f",
+    "dns_xray_log_sha256": "864d5c02e0f6a3a113d94311ca558d9a3066bc1f64599248808a57a93d6a1b00",
+    "dns_stages_sha256": "8ebf5c0899fc225e72f0feed67d9bccd1eae158db5215ad06fdb9e5799bdc774",
+    "dns_rc_log_sha256": "e1756eda35179102a7f8179f31538171466dd53d5e8c3644ebd2f5e8f9329215",
+    "dns_manifest_sha256": "6e22063d3846760cce288b66359aa447c1b8c8cc9eba3068afdf8be7eedb375f",
+    "dns_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "dns_image_check_sha256": "691a393ed49a5d566791f0192d26772cdc5a848d18603d94202c52c0d34b9ae1",
+    "ref_junit_sha256": "e88c68c970fbd9515885e0c2fe57f875c6417d6b8d6be702da69a5f4786def0f",
+    "ref_coverage_sha256": "9e16d2e6f1da077997e801f1590d51bde7160b21126f112e6533ed2936ffa156",
+    "ref_summary_sha256": "2b8a8536cf4eee186961fd304e5725182147ace42d2c9199c3c8b8c0ef98695d",
+    "ref_manifest_sha256": "998793a845d26ed283d590ad9030081506129b6e29dc6851b4b0f2b4dffbe8fd",
+    "ref_audit_log_sha256": "ae634065b2efcabb49202e190b4f86805cdf3b34fa58c29db7696cbc130b7125",
+    "ref_rc_log_sha256": "d7880e25ea060eea8e8cae8af6a46c709866fd65b3c7c957b6965910ad39db85",
+    "ref_unit_log_sha256": "11f3affa3cdd87e27dff5aa794d23d56034ca50a2f0a73b5acf827a269e6cee6",
+    "ref_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "ref_image_check_sha256": "c15366697812e06a002057d58436acbc7ab5cd3f45b9a257c6656c8be4300acf",
+    "cache_manifest_sha256": "039a6044eca0bb1b843e7c7dc4c92a5d98eb9935965e0a48d1627afa30324e0b"
+  },
+  "preservation": {
+    "xml_dns": true,
+    "xml_ref": true,
+    "cache_qcow2": true,
+    "cache_record": true,
+    "inventory": true,
+    "dns_manifest": true,
+    "ref_manifest": true,
+    "cache_manifest": true,
+    "inputs": true,
+    "local_artifacts": true
+  }
+}
