@@ -1,0 +1,404 @@
+{
+  "schema": 1,
+  "job_id": "p1-dns-protection-2026-12-26-37e83ae7",
+  "task_sha": "9564eb63070594790046795a7ba333fa4e5a272d",
+  "card_sha256": "646378f2b48d71e22e421684973ba60d290b5b591c6fea254d533c15ffd0eeb0",
+  "candidate": "37e83ae728b910a4d164e56678cecd4558127e5e",
+  "parent": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+  "chain": {
+    "37e83ae728b910a4d164e56678cecd4558127e5e": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+    "8510bc167cd52cbfecad5e4c7f388e01c0551397": "f6e5b0455847aafe9669dac2778f59561fb8ae54",
+    "f6e5b0455847aafe9669dac2778f59561fb8ae54": "1d414302dc31b44a379a5fec536748c02f7b9a9a",
+    "1d414302dc31b44a379a5fec536748c02f7b9a9a": "9bbed8171543eea93450debc19a7aa0571e200e2"
+  },
+  "chain_correction": "В отчёте 9adc40bc в строке PIN указано parent^=9bbed817; фактический родитель f6e5b045 — 1d414302 (9bbed817 — родитель 1d414302).",
+  "bundle_sha256": "6b60181ea2173f0e52f839849c0ee08f62d8d921966ac17a04a79dbd744ebbf4",
+  "bundle_ref": "refs/heads/codex/dns-protection-20261226",
+  "candidate_tar_sha256": "6ad6a7daec4fa8739838a3f43963632e5e6ef72cb1ac8c9624766eea3322247b",
+  "parent_tar_sha256": "8cb0fc9de744022b4fc563eff23222fe122ded75b464cb2aa249f9f304aba597",
+  "reference_tar_sha256": "356ea53b1dd0b399a9b1968e59c7d0a0614c180c06fa15f847d68372caf1563f",
+  "reference_base_sha": "28b7e78f0f19597d709069451b0e5ec9fd47562b",
+  "changed_files": 22,
+  "xray_inputs": {
+    "xray": "e87bce586acdb9136aa5b1f1d9c8db9f1ea1d145b6d86368c7f6f662f9f6a66d",
+    "geoip.dat": "283119b5c7679d3cc9a750e1b6da693ecfd42e5d5036b57f0c2d0505f76e36f4",
+    "geosite.dat": "daaae9760ab5e687845817967257a6e9883d42ac9c09f4b774a32bd5cb39b4d7"
+  },
+  "accepted_image_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747",
+  "prior_report_sha": "9adc40bc005b8c4b856d2e5c1a018edf3875076e",
+  "prior_task_sha": "9078664a45009956dfaf59c3cc412e6d5285eed2",
+  "prior_report_md_sha256": "f60de3c2cbaf49c490ad54dd5664726ac41f815755036cef15cafaa49cf46614",
+  "prior_report_json_sha256": "0c9459d989580da33f071079729e8f0d718d81aaee9d9186d44fa6e16c123cf9",
+  "old_ci_junit_sha256_not_replaced": "1d7ad3199273b2da684983c10612a99cf3bfb4e588f9bdadee67a85a2792e47b",
+  "parent_release_archive_sha256": "5e1b0a5889b7702b51078d724619774cc97334f4516ff6ba391446f83795daaa",
+  "release_built": false,
+  "status": "FAIL",
+  "overall": "FAIL",
+  "results": {
+    "dns": "FAIL",
+    "qt_recovery": "FAIL"
+  },
+  "failure_reason": [
+    "XRAY: tests/stand/test_stand_dns_protection.py::test_strict_lan_dns_uses_doh_and_never_falls_back_to_port_53 failed at its first assertion (line 82): the CLI JSON answer contains the expected answers and from fields but adds an extra seconds field, while the new test compares the dict strictly with two fields; later XRAY scenarios were not executed and are unconfirmed.",
+    "REFERENCE: card timeout 65m returned RC=124; SUMMARY RC=2 (invalid_or_inconsistent_release_reports); unit suite interrupted around 17-18%; combined junit.xml and coverage.xml were not produced; expected 5844/5748/96 totals were not obtained or confirmed."
+  ],
+  "started_at_utc": "2026-12-26T11:35:12Z",
+  "prep_qemu_exit_at_utc": "2026-12-26T11:48:04Z",
+  "qemu_exit_at_utc": "2026-12-26T12:12:55Z",
+  "reference_qemu_exit_at_utc": "2026-12-26T13:25:36Z",
+  "finished_at_utc": "2026-12-26T13:30:34Z",
+  "harness_version": "deepseek-harness",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "qemu": "8.2.2",
+    "host_python": "3.12.3",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt": "6.6.1",
+    "qt": "6.4.2",
+    "node": "18.19.1",
+    "xray": "26.11.9 (676eaf6)"
+  },
+  "vms": {
+    "prep": {
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T11:48:04Z",
+      "elapsed_seconds": 617,
+      "shutdown": "PASS"
+    },
+    "dns": {
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T12:12:55Z",
+      "elapsed_seconds": 1129,
+      "shutdown": "PASS"
+    },
+    "reference": {
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T13:25:36Z",
+      "elapsed_seconds": 4144,
+      "shutdown": "PASS"
+    }
+  },
+  "dns": {
+    "status": "FAIL",
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-26T12:12:55Z",
+    "shutdown": "PASS",
+    "junit": {
+      "tests": 891,
+      "passed": 887,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 3
+    },
+    "node_web": {
+      "tests": 52,
+      "passed": 52,
+      "failed": 0
+    },
+    "passed_phases": [
+      "PIN",
+      "PREPARE",
+      "CACHE",
+      "OFFLINE",
+      "TARGET",
+      "FETCH",
+      "ROUTING",
+      "WEB",
+      "NFT",
+      "COMPAT",
+      "CLEANUP",
+      "SHUTDOWN"
+    ],
+    "failed_phases": [
+      "XRAY"
+    ],
+    "first_failure": "tests/stand/test_stand_dns_protection.py::test_strict_lan_dns_uses_doh_and_never_falls_back_to_port_53: AssertionError on exact CLI answer dict; unexpected extra field seconds"
+  },
+  "cache": {
+    "status": "PASS",
+    "profile": "noble-unit-qt",
+    "schema": 1,
+    "accepted_image_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747",
+    "qcow2_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+    "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "sealed_at_utc": "2026-12-26T11:52:04Z",
+    "note": "new cache, independent of the unavailable old cache; old files, sums and results were not replaced",
+    "cache_manifest_sha256": "039a6044eca0bb1b843e7c7dc4c92a5d98eb9935965e0a48d1627afa30324e0b"
+  },
+  "reference": {
+    "status": "FAIL",
+    "reason": "timeout_65m",
+    "rc": 124,
+    "summary_rc": 2,
+    "summary": {
+      "error": "invalid_or_inconsistent_release_reports",
+      "ok": false
+    },
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-26T13:25:36Z",
+    "shutdown": "PASS",
+    "reference_tar_sha256": "356ea53b1dd0b399a9b1968e59c7d0a0614c180c06fa15f847d68372caf1563f",
+    "expected_total": 5844,
+    "expected_passed": 5748,
+    "expected_skipped": 96,
+    "qt_suites": {
+      "test_gui_poll": 12,
+      "test_gui_qt": 60,
+      "test_vpn_ui_map_visibility": 1,
+      "test_vpn_ui_sidebar": 44,
+      "test_vpn_ui_window": 9,
+      "test_vpn_ui_dashboard": 94
+    },
+    "qt_total": 220,
+    "qt_passed": 220,
+    "qt_failed": 0,
+    "qt_errors": 0,
+    "qt_skipped": 0,
+    "unit_suite": {
+      "status": "INCOMPLETE",
+      "reached_percent": "17-18",
+      "interrupted_in": "tests/test_daemon_main.py",
+      "combined_junit": false,
+      "coverage": false
+    },
+    "junit_sha256": null,
+    "coverage_sha256": null,
+    "summary_sha256": "c30aa5d23e4972faf759d886383603299c54e94e707cbc4b723ef762b1d092e2",
+    "manifest_sha256": "9124152daa4daa8682e3b38d4a15e6cf45afa6b0839d17c8aa09855a3bda7d52",
+    "manifest_entries": 9,
+    "before_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "after_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "inventory_match": true,
+    "inputs_preserved": true,
+    "artifacts_preserved": true,
+    "boot_id_distinct": true,
+    "note": "old missing JUnit 1d7ad319... was not replaced or equated; acceptance 8510bc16 remains open for name comparison"
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "PREPARE": "PASS",
+    "OFFLINE": "PASS",
+    "TARGET": "PASS",
+    "FETCH": "PASS",
+    "ROUTING": "PASS",
+    "WEB": "PASS",
+    "NFT": "PASS",
+    "XRAY": "FAIL",
+    "COMPAT": "PASS",
+    "CLEANUP": "PASS",
+    "SHUTDOWN": "PASS",
+    "CACHE": "PASS",
+    "REFERENCE": "FAIL",
+    "REF_SHUTDOWN": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_READY": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 40,
+      "output": "PIN=PASS",
+      "task_sha": "9564eb63070594790046795a7ba333fa4e5a272d",
+      "card_sha256": "646378f2b48d71e22e421684973ba60d290b5b591c6fea254d533c15ffd0eeb0",
+      "bundle_verified": true,
+      "tar_hashes_verified": true,
+      "xray_inputs_verified": true
+    },
+    "PREPARE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 617,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T11:48:04Z",
+      "shutdown": "PASS",
+      "packages": "PASS",
+      "qt_prepare": "PASS",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "OFFLINE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 32,
+      "offline_guest": "PASS",
+      "packages": "PASS"
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 13,
+      "total": 53,
+      "passed": 53,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "FETCH": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 344,
+      "total": 316,
+      "passed": 316,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "ROUTING": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 266,
+      "total": 501,
+      "passed": 498,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 3,
+      "skipped_tests": [
+        {
+          "test": "tests.test_net::test_real_dnsmasq_accepts_config",
+          "reason": "dnsmasq не установлен"
+        },
+        {
+          "test": "tests.test_nft::test_quic_rules_pass_nft_check",
+          "reason": "nft -c нужен root и nftables"
+        },
+        {
+          "test": "tests.test_appapi::test_phone_config_passes_live_xray_test",
+          "reason": "нет XGW_XRAY_BIN — проверка живым Xray пропущена"
+        }
+      ]
+    },
+    "WEB": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 15,
+      "total": 52,
+      "passed": 52,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "runner": "node --test"
+    },
+    "NFT": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 23,
+      "total": 17,
+      "passed": 17,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "deselected": 96,
+      "strict_scenarios": 3
+    },
+    "XRAY": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 48,
+      "total": 1,
+      "passed": 0,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "failed_test": "tests.stand.test_stand_dns_protection::test_strict_lan_dns_uses_doh_and_never_falls_back_to_port_53",
+      "reason": "AssertionError at the first exact-dict comparison: actual CLI JSON answer includes an unexpected extra field seconds; expected/actual answers and from values matched; later XRAY scenarios were not executed"
+    },
+    "COMPAT": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 274,
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 0,
+      "netns_before": 0,
+      "netns_after": 0
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T12:12:55Z",
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0
+    },
+    "CACHE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 240,
+      "qcow2_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "REFERENCE": {
+      "status": "FAIL",
+      "rc": 124,
+      "summary_rc": 2,
+      "seconds": 3941,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T13:25:36Z",
+      "timeout": "65m",
+      "total": null,
+      "passed": null,
+      "failed": null,
+      "errors": null,
+      "skipped": null,
+      "qt_suites_passed": 220,
+      "combined_junit": false,
+      "coverage": false
+    },
+    "REF_SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T13:25:36Z",
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "residual_process_wait_seconds": 82
+    }
+  },
+  "artifacts": {
+    "pin_log_sha256": "c2e009f14808823ff3d4c5238744084ce9eb5d8a067eb741b9d88c3b00d64589",
+    "card_sha256_file_sha256": "9ee54e1be594e30a3cec1ca12a06043194726399c61719e5e2b7502a0c49929f",
+    "changed_sha256": "c67ab9b8138243fcb0b124d4eb776ec04f2846678e711f98f7e5d244b107bef3",
+    "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "target_xml_sha256": "fa0f5c881fc4331d6d4ab8bda309f86fc3a0f1c9d7b2f0856fdf23e54d13506b",
+    "fetch_xml_sha256": "760fd73f15d0a8f7eada316235e7df67023eb859509decf7444bc7a123cf15da",
+    "routing_xml_sha256": "fc4bb8aa622ee644340b9f29d2781c4003c777626c2183e7923d070bf98a949d",
+    "web_log_sha256": "b48400be22a230f6453cb048b27aea60fba170c88a297072250b746d217e6050",
+    "nft_xml_sha256": "4172be24cc5791ef9c93faf4eaa75449b9991723ec98a121c6944254622e711b",
+    "xray_xml_sha256": "55ffc07aac893c362fdb54976f1101c1b48d7637409be887648f4ee495ebf024",
+    "compat_xml_sha256": "59422fb74079a0f0aacb86383c81a5550c22c37976d3bb560ba7ccf967023a3e",
+    "dns_sha256_sha256": "dd0088ce43dceb88c6e290a67e80a714c9e960174182ee333412c93c5971a40c",
+    "rc_log_sha256": "f241b086f29a8f1989c708a3a9e21b45141ccc1b7b3658d940732ac4b699db77",
+    "dns_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "prep_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "ref_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "ref_manifest_sha256": "9124152daa4daa8682e3b38d4a15e6cf45afa6b0839d17c8aa09855a3bda7d52",
+    "ref_summary_sha256": "c30aa5d23e4972faf759d886383603299c54e94e707cbc4b723ef762b1d092e2",
+    "ref_unit_log_sha256": "04aba74390698eb2ffcac465c2b2f8884a206e4591c4e0d88e01abcc96e107d7"
+  },
+  "sources_sha256": "3e26690a08fcb6c0f1c628e453b1a7aade6a1d2269fbd83cd6521b655bb1ff35"
+}
