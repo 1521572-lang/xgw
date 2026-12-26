@@ -1,8 +1,11 @@
 """Replay the VPN seek runner with synthetic inputs and no host operations."""
 
 import json
+import os
+import signal
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -137,18 +140,30 @@ def _run(root, case):
         + source[source.index("\ncleanup() {"):body]
         + STUBS + source[body:]
     )
-    child = subprocess.run(
+    # A full replay starts several interpreters and logs up to 20 steps. Bound
+    # the whole process group, including the background player and pipelines.
+    with subprocess.Popen(
         ["/bin/bash", "--noprofile", "--norc", "-c", program],
-        cwd=root, timeout=15, capture_output=True, text=True, check=False,
+        cwd=root, start_new_session=True, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         env={"PATH": str(tools), "SRC": str(ROOT), "PY": sys.executable, "D": str(root),
              "SCENARIO": case, "HOME": str(root), "LANG": "C.UTF-8"},
-    )
+    ) as child:
+        try:
+            stdout, stderr = child.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            with suppress(ProcessLookupError):
+                os.killpg(child.pid, signal.SIGKILL)
+            stdout, _ = child.communicate()
+            completed = stdout.splitlines()
+            last = completed[-1].split("\t")[0] if completed else "none"
+            pytest.fail(f"VPN replay exceeded 60s after {len(completed)} steps, last={last}")
     if case == "log-error":
         return child.returncode, {}
-    assert child.stderr == ""
+    assert stderr == ""
     steps = (root / "steps.tsv").read_text().splitlines()
     # The player and second snapshot can log concurrently.
-    assert sorted(steps) == sorted(child.stdout.splitlines())
+    assert sorted(steps) == sorted(stdout.splitlines())
     records = {name: int(rc) for name, rc in (line.split("\t") for line in steps)}
     assert len(records) == len(steps) and 98 not in records.values()
     return child.returncode, records

@@ -381,3 +381,45 @@ def test_publication_serializes_distinct_archives(tmp_path, monkeypatch):
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     assert checksum.read_text(encoding="ascii") == f"{digest}  {archive.name}\n"
     assert sorted(dest.iterdir()) == [archive, checksum]
+
+
+@pytest.mark.parametrize("fault", [None, "size", "sha", "upstream", "existing", "binary"])
+def test_rehearsal_bundle_uses_only_pinned_inputs(tmp_path, checkout, release_builder,
+                                                 monkeypatch, fault):
+    from docs.helpers import release_repack as repack
+
+    archive = release_builder(tmp_path / "dist")
+    original = archive.read_bytes()
+    monkeypatch.setattr(repack, "BASE_BYTES", len(original))
+    monkeypatch.setattr(repack, "BASE_SHA256", hashlib.sha256(original).hexdigest())
+    tree = tmp_path / "tree"
+    release.stage_sources(checkout, tree)
+    dest = tree / release.bundle.RELATIVE
+    if fault == "size":
+        archive.write_bytes(original + b"extra")
+    elif fault == "sha":
+        archive.write_bytes(b"X" + original[1:])
+    elif fault == "upstream":
+        (tree / release.UPSTREAM_MANIFEST).write_bytes(b"changed")
+    elif fault == "existing":
+        dest.mkdir(parents=True)
+    elif fault == "binary":
+        # A pinned test archive with an inconsistent inner manifest still fails validation.
+        bad = tmp_path / "bad"
+        with tarfile.open(archive) as payload:
+            payload.extractall(bad, filter="data")
+        (bad / "xgw" / release.bundle.RELATIVE / "nfqws2").write_bytes(b"different")
+        release.write_archive(bad / "xgw", archive)
+        monkeypatch.setattr(repack, "BASE_BYTES", archive.stat().st_size)
+        monkeypatch.setattr(repack, "BASE_SHA256", hashlib.sha256(archive.read_bytes()).hexdigest())
+    if fault:
+        with pytest.raises(ValueError):
+            repack.stage_bundle(archive, tree, release)
+        if fault in ("size", "sha", "upstream"):
+            assert not dest.exists()
+        return
+    repack.stage_bundle(archive, tree, release)
+    assert os.access(dest / "nfqws2", os.X_OK)
+    rebuilt = tmp_path / "repacked.tar.gz"
+    release.write_archive(tree, rebuilt)
+    assert rebuilt.read_bytes() == original
