@@ -130,6 +130,26 @@ def test_exact_xml_inventory(xml_pair, capsys, scenario, missing, extra, changed
     }
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+def test_pre_freepool_manifest_requires_explicit_legacy_layout(xml_pair, capsys, legacy):
+    entries = {
+        "unit-qt/junit.xml": _sha(JUNIT),
+        "unit-qt/coverage.xml": _sha(COVERAGE),
+        "ALPHA.xml": "a" * 64,
+    }
+    for group in evidence.SUITES:
+        if group != "test_gui_pool_replies":
+            entries[f"unit-qt/junit-{group}.xml"] = _sha(group.encode())
+    path = xml_pair / "JUNIT.sha256"
+    path.write_text("".join(f"{sha}  {name}\n" for name, sha in entries.items()))
+    mode = ["--legacy-qt-groups"] if legacy else []
+    result = _run(xml_pair, capsys, "--manifest", str(path),
+                  "--manifest-sha256", _sha(path.read_bytes()),
+                  "--focus-sha256", "ALPHA=" + "a" * 64, *mode, rc=0 if legacy else 2)
+    assert result["inventory"]["missing"] == int(not legacy)
+    assert result["inventory"]["groups"] == len(evidence.SUITES) - int(legacy)
+
+
 @pytest.mark.parametrize("scenario", ["no-list", "duplicate", "path", "short", "empty"])
 def test_invalid_focus_pin(xml_pair, capsys, scenario):
     args = []

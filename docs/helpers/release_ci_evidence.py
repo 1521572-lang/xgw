@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .acceptance_test_gate import MAX_BYTES, coverage_counts, parse_junit
-from .release_ci_summary import SUITES, outcome_counts
+from .release_ci_summary import POOL_QT_SUITE, SUITES, outcome_counts
 
 
 def _read(path: Path) -> bytes:
@@ -37,7 +37,8 @@ def _manifest(raw: bytes) -> dict[str, str]:
     return entries
 
 
-def _inventory(entries: dict[str, str], focus_pins: list[str]) -> dict[str, int]:
+def _inventory(entries: dict[str, str], focus_pins: list[str], *,
+               legacy_qt_groups: bool = False) -> dict[str, int]:
     """Compare labels and published focus hashes without disclosing other filenames."""
     focus = {}
     for pin in focus_pins:
@@ -51,7 +52,8 @@ def _inventory(entries: dict[str, str], focus_pins: list[str]) -> dict[str, int]
         focus[name] = digest
 
     # run_unit_ci.sh emits one JUnit per suite (including unit), then the two totals.
-    groups = {f"unit-qt/junit-{suite}.xml" for suite in SUITES}
+    groups = {f"unit-qt/junit-{suite}.xml" for suite in SUITES
+              if not (legacy_qt_groups and suite == POOL_QT_SUITE)}
     expected = groups | {"unit-qt/junit.xml", "unit-qt/coverage.xml"} | focus.keys()
     return {
         "groups": len(groups),
@@ -127,7 +129,9 @@ def evidence(args: argparse.Namespace) -> dict:
             return {"ok": False, "issues": mismatches}
         fields["manifest_entries"] = len(entries)
         if args.focus_sha256:
-            inventory = _inventory(entries, args.focus_sha256)
+            inventory = _inventory(
+                entries, args.focus_sha256, legacy_qt_groups=args.legacy_qt_groups,
+            )
             fields["inventory"] = inventory
             if any(inventory[key] for key in ("missing", "unexpected", "changed")):
                 return {**fields, "ok": False, "issues": ["manifest_inventory"]}
@@ -151,6 +155,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("reports", type=Path, help="directory with junit.xml and coverage.xml")
     parser.add_argument("--manifest", type=Path, help="checksum list with unit-qt/ paths")
     parser.add_argument("--manifest-sha256", help="previously published checksum of that list")
+    parser.add_argument(
+        "--legacy-qt-groups", action="store_true",
+        help="audit a retained manifest from before the separate FreePool Qt group",
+    )
     parser.add_argument(
         "--focus-sha256", action="append", metavar="LABEL=SHA256",
         help="require exactly the Unit and Qt files plus these focus XML pins (repeatable)",

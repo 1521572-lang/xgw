@@ -10,9 +10,11 @@ from pathlib import Path
 
 from .acceptance_test_gate import MAX_BYTES, compare, read, read_coverage
 
+POOL_QT_SUITE = "test_gui_pool_replies"
 QT_SUITES = (
     "test_gui_poll",
     "test_gui_qt",
+    POOL_QT_SUITE,
     "test_vpn_ui_map_visibility",
     "test_vpn_ui_sidebar",
     "test_vpn_ui_window",
