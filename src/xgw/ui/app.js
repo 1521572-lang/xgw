@@ -443,6 +443,10 @@
       ? s.resolvers.results.filter((item) => typeof item?.entry === "string" && typeof item.ok === "boolean")
       : [];
     const dead = resolvers.filter((item) => !item.ok);
+    if (resolvers.some((item) => item.ok && item.answer === "negative")
+        && resolvers.some((item) => item.ok && item.answer === "address" && /^(https|tls):\/\//.test(item.entry))) {
+      netLines.push("Ответы DNS расходятся. По DoH/DoT получен адрес, другой резолвер вернул NXDOMAIN или пустой ответ.");
+    }
     if (dead.length) {
       netLines.push(`bootstrap-DNS: не отвечают ${dead.length} из ${resolvers.length} (${dead.map((item) => item.entry).join(", ")}) — резолвер пробует их последними.`);
     }

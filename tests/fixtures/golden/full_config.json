@@ -46,10 +46,17 @@
           "domain:su",
           "domain:xn--p1ai"
         ],
-        "skipFallback": true
+        "skipFallback": true,
+        "tag": "xgw-dns-direct"
       },
-      "1.1.1.1",
-      "8.8.8.8"
+      {
+        "address": "https://1.1.1.1/dns-query",
+        "tag": "xgw-dns-proxy"
+      },
+      {
+        "address": "https://8.8.8.8/dns-query",
+        "tag": "xgw-dns-proxy"
+      }
     ],
     "queryStrategy": "UseIPv4"
   },
@@ -371,8 +378,15 @@
       },
       {
         "type": "field",
-        "ip": [
-          "77.88.8.8"
+        "inboundTag": [
+          "xgw-dns-proxy"
+        ],
+        "balancerTag": "auto"
+      },
+      {
+        "type": "field",
+        "inboundTag": [
+          "xgw-dns-direct"
         ],
         "outboundTag": "direct"
       },

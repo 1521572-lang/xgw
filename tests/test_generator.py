@@ -118,8 +118,9 @@ def test_invariants():
     dns_rule = rules[probe_rule_count]
     assert dns_rule["port"] == "53" and dns_rule["outboundTag"] == "dns-out"
     assert rules[-1] == {"type": "field", "network": "tcp,udp", "balancerTag": "auto"}
-    direct_rule = [r for r in rules if r.get("ip") == ["77.88.8.8"]]
+    direct_rule = [r for r in rules if r.get("inboundTag") == ["xgw-dns-direct"]]
     assert direct_rule and direct_rule[0]["outboundTag"] == "direct"
+    assert not any(rule.get("ip") == ["77.88.8.8"] for rule in rules)
 
     # балансировщик и fallbackTag
     balancer = config["routing"]["balancers"][0]

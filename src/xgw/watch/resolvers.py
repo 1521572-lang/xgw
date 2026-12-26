@@ -21,7 +21,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-from .. import fetch, masking
+from .. import fetch
 from ..config import Config
 
 META = "bootstrap_health"  # ключ в базе состояния: итог последней проверки
@@ -41,12 +41,15 @@ def name_to_check(cfg: Config) -> str:
 def label(entry: str) -> str:
     """Резолвер для журнала и diag: схема, адрес и порт, без пути (в пути DoH у некоторых
     служб — личный идентификатор)."""
-    parts = urlsplit(entry)
-    if parts.scheme == "https" and parts.netloc:
-        return f"https://{parts.netloc}"
-    if parts.scheme in ("udp", "tls"):
-        return entry  # адрес и порт обычного DNS и DoT — ничего личного
-    return masking.mask_url(entry)
+    try:
+        parts = urlsplit(entry)
+        if parts.scheme in ("https", "udp", "tls") and parts.hostname:
+            host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+            port = f":{parts.port}" if parts.port is not None else ""
+            return f"{parts.scheme}://{host}{port}"
+    except ValueError:
+        pass
+    return "DNS"
 
 
 def check_all(
@@ -59,30 +62,46 @@ def check_all(
     if not name:
         return []
     results: list[dict] = []
-    for entry in cfg.dns.resolvers:
+    entries = cfg.dns.resolvers
+    if name != urlsplit(cfg.probe.url).hostname:
+        # Имя подписки нельзя передавать через открытый DNS даже для мониторинга.
+        entries = fetch.encrypted(entries)
+    for entry in entries:
         if cancel is not None and cancel.is_set():
             break
         started = clock()
         try:
-            fetch.resolve_domain(name, [entry], mark=mark, cancel=cancel)
-            ok, error = True, ""
+            kwargs = {"cancel": cancel} if cancel is not None else {}
+            fetch.resolve_domain(name, [entry], mark=mark, **kwargs)
+            ok, error, answer = True, "", "address"
         except fetch.Cancelled:
             break
         except fetch.NoSuchDomain:
-            ok, error = True, ""  # ответил, и ответил определённо
-        except fetch.ResolveError as exc:
-            ok, error = False, str(exc).split(": ", 1)[-1]
+            ok, error, answer = True, "", "negative"
+        except fetch.ResolveError:
+            # Исключение может содержать URL с личным идентификатором или имя подписки.
+            ok, error, answer = False, "нет пригодного ответа", "error"
         results.append({
             "entry": label(entry), "ok": ok,
-            "ms": round((clock() - started) * 1000), "error": error,
+            "ms": round((clock() - started) * 1000), "error": error, "answer": answer,
         })
     return results
 
 
+def conflict(results: list[dict]) -> bool:
+    """Сравниваем только наличие ответа для одного имени. У CDN разные IP нормальны."""
+    return any(item.get("ok") and item.get("answer") == "negative" for item in results) and any(
+        item.get("ok") and item.get("answer") == "address"
+        and str(item.get("entry")).startswith(fetch.ENCRYPTED_SCHEMES) for item in results
+    )
+
+
 def verdict(results: list[dict]) -> str:
-    """ok — отвечают все, partial — часть, down — ни один, "" — проверять было нечего."""
+    """Доступность и противоречия ответов одного цикла проверки."""
     if not results:
         return ""
+    if conflict(results):
+        return "conflict"
     good = sum(1 for item in results if item["ok"])
     if good == len(results):
         return "ok"
@@ -93,6 +112,11 @@ def event_text(results: list[dict]) -> str:
     """Текст события о смене итога проверки."""
     state = verdict(results)
     bad = [f"{item['entry']} ({item['error']})" for item in results if not item["ok"]]
+    if state == "conflict":
+        negative = [item["entry"] for item in results if item.get("answer") == "negative"]
+        return ("bootstrap-DNS: ответы расходятся. DoH/DoT вернул адрес, "
+                "NXDOMAIN или пустой ответ от " + ", ".join(negative)
+                + (". Не отвечают " + ", ".join(bad) if bad else ""))
     if state == "ok":
         return f"bootstrap-DNS: снова отвечают все резолверы ({len(results)})"
     if state == "down":

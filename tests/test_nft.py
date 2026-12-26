@@ -659,7 +659,11 @@ def _variants():
     tun = _tun(wan_if="wan0")
     tun_only = Config(network=Network(ipv6="proxy"))
     tun_only.capture.method = "tun"
+    strict = _cfg(bypass_hosts=["192.168.50.20"])
+    strict.dns.protection = "strict"
     return {
+        "DNS strict": (strict, True),
+        "DNS strict без перехвата": (strict, False),
         "TUN": (tun, True),
         "TUN без LAN, с IPv6": (tun_only, True),
         "IPv6 машины": (ipv6, True),
@@ -688,10 +692,13 @@ def test_real_nft_accepts_rules(name):
 
 def _blocked_variants():
     full = _cfg(wan_if="wan0", bypass_hosts=["192.168.50.64/28"])
+    strict = _cfg()
+    strict.dns.protection = "strict"
     lan_only = _cfg()
     lan_only.capture.local = False
     return {
         "blocked: шлюз": _cfg(),
+        "blocked: DNS strict": strict,
         "blocked: всё сразу": full,
         "blocked: только эта машина": Config(),
         "blocked: LAN без своей машины": lan_only,

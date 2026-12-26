@@ -388,6 +388,12 @@ class Capture:
         config = self._applied()
         if config is None:
             return f"рабочего конфига Xray ещё нет ({self.paths.xray_config_file})"
+        if self.cfg.dns.protection == "strict":
+            tags = ([TPROXY_TAG] if rules.tproxy else []) + ([TUN_TAG] if rules.tun else [])
+            if rules.capture6 and not rules.tun:
+                tags.append(TPROXY6_TAG)
+            if not builder.protected_dns_capture(config, self.cfg, tags):
+                return "DNS strict: в применённом конфиге Xray не подтверждены перехват и DoH"
         listed = config.get("inbounds")
         inbounds = [item for item in listed if isinstance(item, dict)] if isinstance(
             listed, list) else []

@@ -802,6 +802,9 @@ def render_tspu(status: dict) -> list[str]:
     if status.get("tailscale_via_vpn"):
         lines.append("Tailscale: временно через VPN — серверы DERP напрямую не отвечают")
     results = (status.get("resolvers") or {}).get("results") or []
+    if resolving.conflict(results):
+        lines.append("bootstrap-DNS: ответы расходятся. DoH/DoT вернул адрес, "
+                     "другой резолвер сообщил об отсутствии имени или IPv4.")
     dead = [item for item in results if not item.get("ok")]
     if dead:
         lines.append(

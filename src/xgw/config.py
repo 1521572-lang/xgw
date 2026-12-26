@@ -461,11 +461,11 @@ class Media:
 # HTTP/2, а клиент XGW (стандартная библиотека) говорит HTTP/1.1 — проверено 26.10.2026, как и
 # сертификаты по IP у всех четырёх. Яндекс здесь и в bootstrap: у конфига со своим списком
 # bootstrap (из прежнего примера, с udp://77.88.8.8) шифрованный российский резолвер тоже есть.
-DEFAULT_BOOTSTRAP = (
+DEFAULT_PROXY_DNS = (
     "https://1.1.1.1/dns-query",
     "https://8.8.8.8/dns-query",
-    "tls://77.88.8.8",
 )
+DEFAULT_BOOTSTRAP = (*DEFAULT_PROXY_DNS, "tls://77.88.8.8")
 DEFAULT_BOOTSTRAP_EXTRA = (
     "tls://77.88.8.8",
     "https://94.140.14.140/dns-query",
@@ -490,7 +490,7 @@ OLD_DEFAULT_DIRECT_SERVERS = ["77.88.8.8"]
 
 @dataclass
 class Dns:
-    proxy_servers: list[str] = field(default_factory=lambda: ["1.1.1.1", "8.8.8.8"])
+    proxy_servers: list[str] = field(default_factory=lambda: list(DEFAULT_PROXY_DNS))
     direct_servers: list[str] = field(default_factory=lambda: [DEFAULT_DIRECT_DNS])
     bootstrap: list[str] = field(default_factory=lambda: list(DEFAULT_BOOTSTRAP))
     # Дополнительные резолверы — после bootstrap; монитор проверяет все раз в
@@ -500,6 +500,7 @@ class Dns:
     bootstrap_check_minutes: int = 30
     query_strategy: str = "auto"
     suppress_doh_discovery: bool = True
+    protection: str = "auto"
 
     @property
     def xray_query_strategy(self) -> str:
@@ -962,6 +963,8 @@ def _build_section(cls, data: object, section: str, warnings: list[str]):
     known = {f.name for f in fields(cls)}
     values: dict[str, object] = {}
     for name, value in data.items():
+        if section == "dns" and name == "protection" and value not in ("auto", "strict", "manual"):
+            raise ConfigError("dns.protection: ожидается auto, strict или manual")
         if name in _DROPPED.get(section, ()):
             reason = _DROPPED[section][name]
             warnings.append(f"{section}.{name}: {reason} — строку можно удалить")
@@ -971,6 +974,8 @@ def _build_section(cls, data: object, section: str, warnings: list[str]):
             continue
         if _type_ok(value, getattr(defaults, name)):
             values[name] = value
+        elif section == "dns" and data.get("protection") == "strict":
+            raise ConfigError(f"dns.{name}: неверный тип в режиме strict")
         else:
             warnings.append(f"{section}.{name}: неверный тип — оставлено значение по умолчанию")
     return cls(**values)
@@ -1535,15 +1540,59 @@ def _host_port(entry: str) -> bool:
 
 
 def _modernize_dns(dns: Dns) -> None:
-    """Списки DNS, совпадающие с прежними умолчаниями (до 0.2.0), — на нынешние: их не
-    выбирали, а скопировали из примера конфига. Свои списки человека не трогаются; udp:// в
-    них для доменов подписок всё равно не спрашивается (fetch.fetch_subscription)."""
+    """Миграция в памяти. Не угадываем URL у произвольного DNS оператора или локальной сети."""
+    if dns.protection == "manual":
+        return
     if [entry.strip() for entry in dns.bootstrap] == OLD_DEFAULT_BOOTSTRAP:
         dns.bootstrap = list(DEFAULT_BOOTSTRAP)
     if [entry.strip() for entry in dns.bootstrap_extra] == OLD_DEFAULT_BOOTSTRAP_EXTRA:
         dns.bootstrap_extra = list(DEFAULT_BOOTSTRAP_EXTRA)
     if [entry.strip() for entry in dns.direct_servers] == OLD_DEFAULT_DIRECT_SERVERS:
         dns.direct_servers = [DEFAULT_DIRECT_DNS]
+    for name in ("proxy_servers", "direct_servers", "bootstrap", "bootstrap_extra"):
+        entries = getattr(dns, name)
+        prefixes = ("udp://",) if name.startswith("bootstrap") else ("", "udp://", "tcp://")
+        upgrades = {
+            f"{prefix}{urlsplit(url).hostname}{port}": url
+            for url in DEFAULT_PROXY_DNS for prefix in prefixes for port in ("", ":53")
+        }
+        entries[:] = list(dict.fromkeys(upgrades.get(v.strip(), v) for v in entries))
+
+
+def secure_resolver(entry: str, *, bootstrap: bool = False) -> bool:
+    """DoH или bootstrap DoT по IPv4. Имя резолвера не должно требовать системного DNS."""
+    if not entry.startswith(("https://", "tls://") if bootstrap else "https://"):
+        return False
+    if any(ord(c) <= 32 or ord(c) == 127 for c in entry) or any(c in entry for c in "?#@\\"):
+        return False
+    try:
+        parts = urlsplit(entry)
+        ipaddress.IPv4Address(parts.hostname or "")
+        if parts.port == 0 or parts.netloc.endswith(":"):
+            return False
+    except ValueError:
+        return False
+    if parts.scheme == "tls":
+        return parts.path in ("", "/")
+    return bool(parts.path) and parts.path != "/"
+
+
+def check_dns_protection(cfg: Config) -> None:
+    if cfg.dns.protection != "strict":
+        return
+    if cfg.network.lan_if.strip() and not cfg.capture.lan:
+        raise ConfigError("dns.protection=strict требует capture.lan для настроенной LAN")
+    if cfg.capture.fail_mode != "closed" or not cfg.capture.hold_blocks:
+        raise ConfigError("dns.protection=strict требует capture.fail_mode=closed и hold=block")
+    for name in ("proxy_servers", "direct_servers", "resolvers"):
+        entries = getattr(cfg.dns, name)
+        bootstrap = name == "resolvers"
+        if not entries or not all(secure_resolver(v, bootstrap=bootstrap) for v in entries):
+            field_name = "bootstrap и dns.bootstrap_extra" if bootstrap else name
+            transports = "DoH или DoT" if bootstrap else "DoH"
+            raise ConfigError(
+                f"dns.{field_name}: strict требует непустой список {transports} по IPv4"
+            )
 
 
 def _validate_hosts(cfg: Config) -> list[str]:
@@ -1573,6 +1622,7 @@ def _validate_hosts(cfg: Config) -> list[str]:
             checks.append(entry.strip())
     cfg.watchdog.wan_checks = checks
     _modernize_dns(cfg.dns)
+    check_dns_protection(cfg)
     extra: list[str] = []
     for entry in cfg.dns.bootstrap_extra:
         entry = entry.strip()

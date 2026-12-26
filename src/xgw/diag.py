@@ -32,7 +32,7 @@ from . import cores, engine, fetch, log, masking, tray, zapret2
 from . import nfqws2
 from . import tailscale as ts
 from .apply import singbox_process as generations
-from .config import SINGBOX_VERSION, XRAY_VERSION, Config, probe_bytes
+from .config import SINGBOX_VERSION, XRAY_VERSION, Config, probe_bytes, secure_resolver
 from .generator import builder, validate
 from .generator import singbox as singboxing
 from .generator.builder import BALANCER_TAG
@@ -168,6 +168,7 @@ class Diag:
             ("UDP GRO", self._udp_gro),
             ("SQM WAN", self._wan_sqm),
             ("Мимо Xray", self._kernel_direct),
+            ("Защита DNS", self._dns_protection),
             ("Проверочные хосты", self._probe_hosts),
             ("Значок в трее", self._tray),
         ]
@@ -1751,22 +1752,44 @@ class Diag:
             return "WAN_DOWN: прямые TCP-проверки WAN не ответили"
         return "DNS_WAN_UNKNOWN: в watchdog нет IP-адреса для прямой проверки"
 
+    def _dns_protection(self) -> list[Check]:
+        """Без сети. Различаем параметры файла, применённое поколение и исключения LAN."""
+        if self.config_error:
+            return []
+        dns = self.cfg.dns
+        applied = engine.read_json(self.paths.xray_config_file)
+        encrypted = builder.encrypted_dns_servers(applied)
+        bootstrap = bool(dns.resolvers) and all(
+            secure_resolver(v, bootstrap=True) for v in dns.resolvers
+        )
+        strict = dns.protection == "strict"
+        notes = [f"режим {dns.protection}",
+                 "bootstrap DoH/DoT по IP" if bootstrap else "проверьте bootstrap"]
+        if not applied:
+            notes.append("нет данных о конфиге Xray")
+        else:
+            notes.append("в конфиге Xray только DoH по IP" if encrypted else
+                         "в конфиге Xray возможен открытый DNS")
+        level = OK if encrypted and bootstrap else WARN
+        if strict and applied and not encrypted:
+            level = FAIL
+        if lan.lan_interface(self.cfg):
+            if strict:
+                notes.append("для всей LAN задан перехват порта 53, без Xray DNS закрыт")
+            else:
+                notes.append("в обход VPN и после xgw disable возможен открытый DNS")
+                if self.cfg.network.bypass_hosts or not self.cfg.capture.lan:
+                    level = WARN
+        return [Check("Защита DNS", level, ". ".join(notes))]
+
     def _bootstrap(self) -> list[Check]:
-        name = _domain_to_resolve(self.cfg)
-        if not name:
+        if not resolving.name_to_check(self.cfg):
             return []
         mark = self._mark()
-        good: list[str] = []
-        bad: list[str] = []
-        for resolver in self.cfg.dns.resolvers:
-            try:
-                fetch.resolve_domain(name, [resolver], mark=mark)
-                good.append(resolver)
-            except fetch.NoSuchDomain:
-                good.append(resolver)
-            except Exception as exc:
-                bad.append(f"{resolving.label(resolver)} ({exc})")
-        total = len(self.cfg.dns.resolvers)
+        results = resolving.check_all(self.cfg, mark=mark)
+        good = [item for item in results if item["ok"]]
+        bad = [f"{item['entry']} ({item['error']})" for item in results if not item["ok"]]
+        total = len(results)
         watched = resolving.loads(self._meta(resolving.META))
         if watched.get("results"):
             dead = [item["entry"] for item in watched["results"] if not item.get("ok")]
@@ -1785,6 +1808,8 @@ class Diag:
                 "обычный DNS провайдера (udp://<адрес>) домены подписок не разрешает",
             )]
         tail = f" ({note})" if note else ""
+        if resolving.conflict(results):
+            return [Check("bootstrap DNS", WARN, resolving.event_text(results) + tail)]
         if bad:
             text = f"отвечают {len(good)} из {total}; не отвечают: " + "; ".join(bad) + tail
             return [Check("bootstrap DNS", WARN, text)]
@@ -1843,13 +1868,3 @@ def _chrony_uses_nts(directory: Path = CHRONY_DIR) -> bool:
             if words[:1] and words[0] in ("server", "pool", "peer") and "nts" in words[2:]:
                 return True
     return False
-
-
-def _domain_to_resolve(cfg: Config) -> str:
-    """Имя для проверки резолверов — из URL конфигурации: лишних запросов XGW не делает."""
-    candidates = [cfg.probe.url, *(sub.url for sub in cfg.subscriptions)]
-    for url in candidates:
-        host = urlsplit(url).hostname or ""
-        if host and not host.replace(".", "").isdigit() and ":" not in host:
-            return host
-    return ""

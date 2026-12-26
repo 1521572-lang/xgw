@@ -446,14 +446,19 @@ def test_whole_house_goes_through_the_pool_and_the_subscription_carries_the_daem
     assert carrier < tailscale < len(rules) - 1
     assert not [rule for rule in usual["routing"]["rules"]
                 if rule.get("domain") == list(builder.TS_CONTROL)]
-    direct_dns = [entry for entry in config["dns"]["servers"] if isinstance(entry, dict)]
+    direct_dns = [entry for entry in config["dns"]["servers"] if "domains" in entry]
     assert direct_dns and all(set(builder.TS_CONTROL) <= set(entry["domains"])
                               for entry in direct_dns)
-    assert not [entry for entry in usual["dns"]["servers"] if isinstance(entry, dict)
+    assert not [entry for entry in usual["dns"]["servers"] if "domains" in entry
                 and set(builder.TS_CONTROL) & set(entry["domains"])]
-    # DNS через пул — по TCP: бесплатный сервер может не пропускать UDP.
-    assert usual["dns"]["servers"][-2:] == ["1.1.1.1", "8.8.8.8"]
-    assert config["dns"]["servers"][-2:] == ["tcp://1.1.1.1", "tcp://8.8.8.8"]
+    # DoH работает по TCP и сохраняет выбранный канал.
+    for generated, channel in ((usual, "auto"), (config, "pool")):
+        assert generated["dns"]["servers"][-2:] == [
+            {"address": f"https://{ip}/dns-query", "tag": builder.DNS_PROXY}
+            for ip in ("1.1.1.1", "8.8.8.8")
+        ]
+        assert {"type": "field", "inboundTag": [builder.DNS_PROXY],
+                "balancerTag": channel} in generated["routing"]["rules"]
     # xgw diag: весь дом — в «pool», входы демона и Tailscale — через подписку; правила
     # Tailscale нет — FAIL (удалённый доступ к шлюзу может пропасть).
     from xgw.diag import FAIL, OK, Diag
@@ -466,6 +471,8 @@ def test_whole_house_goes_through_the_pool_and_the_subscription_carries_the_daem
                               "rules": [rule for i, rule in enumerate(rules) if i != tailscale]}})
     assert Diag(cfg, paths, net=False)._pool_house()[0].level == FAIL
     empty = builder.build(cfg, selection, hosts={}, pool=[], pool_all=True).config
+    assert {"type": "field", "inboundTag": [builder.DNS_PROXY],
+            "outboundTag": "block"} in empty["routing"]["rules"]
     assert empty["routing"]["rules"][-1] == {"type": "field", "network": "tcp,udp",
                                              "outboundTag": "block"}
     assert empty["burstObservatory"] == config["burstObservatory"]

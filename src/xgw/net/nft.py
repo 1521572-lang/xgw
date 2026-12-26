@@ -148,6 +148,7 @@ class Rules:
     forward_icmp: bool
     dns_direct: str  # куда уходит DNS мимо Xray: «адрес» или «адрес:порт»; "" — никуда
     time_uids: tuple[int, ...]
+    strict_lan_dns: bool = False
     # IPv6 самой машины идёт через Xray (network.ipv6 = "proxy"); LAN IPv6 не получает.
     capture6: bool = False
     reserved6: tuple[str, ...] = ()
@@ -383,8 +384,9 @@ def build_rules(
         bypass, bypass_warnings = lan.bypass_addresses(cfg)
         warnings.extend(bypass_warnings)
 
-    dns_direct = _dns_direct(cfg) if lan_if else ""
-    if lan_if and not dns_direct:
+    strict_lan_dns = bool(lan_if) and cfg.dns.protection == "strict"
+    dns_direct = _dns_direct(cfg) if lan_if and not strict_lan_dns else ""
+    if lan_if and not strict_lan_dns and not dns_direct:
         warnings.append(
             "dns.direct_servers пуст: устройствам в обход VPN и всей сети после "
             "xgw disable некому отвечать на DNS-запросы к шлюзу"
@@ -420,6 +422,7 @@ def build_rules(
             bypass=tuple(bypass),
             forward_icmp=cfg.capture.forward_icmp,
             dns_direct=dns_direct,
+            strict_lan_dns=strict_lan_dns,
             time_uids=time_service_uids() if time_uids is None else time_uids,
             capture6=capture and cfg.capture.local and proxy6,
             reserved6=reserved6,
@@ -676,6 +679,18 @@ def _chain(name: str, header: str, rules: list[str]) -> list[str]:
     return [f"chain {name} {{", f"    {header}", *(f"    {rule}" for rule in rules), "}"]
 
 
+def _lan_dns_match(rules: Rules) -> str:
+    return f'iifname "{rules.lan_if}" meta l4proto {{ tcp, udp }} th dport 53'
+
+
+def _dns_closed(rules: Rules) -> list[list[str]]:
+    """Строгий режим сохраняет запрет открытого DNS для LAN и при выключении Xray."""
+    if not rules.strict_lan_dns or rules.capture_lan:
+        return []
+    return [_chain("dns_closed", "type filter hook prerouting priority mangle; policy accept;",
+                   [f"{_lan_dns_match(rules)} counter drop"])]
+
+
 def render(rules: Rules) -> str:
     """Текст для `nft -f`: полная замена таблицы `ip xgw`. Пусто — таблица не нужна."""
     if rules.empty:
@@ -684,7 +699,7 @@ def render(rules: Rules) -> str:
         return _table("ip", TABLE, _blocked_blocks(rules))
     lan_if, proxy, bypass = rules.lan_if, f"{rules.mark_proxy:#x}", f"{rules.mark_bypass:#x}"
     out = f'oifname "{rules.wan_if}"' if rules.wan_if else f'oifname != "{lan_if}"'
-    blocks: list[list[str]] = [_set("reserved4", rules.reserved)]
+    blocks: list[list[str]] = [_set("reserved4", rules.reserved), *_dns_closed(rules)]
     if lan_if:
         blocks.append(_set("bypass4", rules.bypass))
     if rules.ts4:
@@ -734,6 +749,15 @@ def render(rules: Rules) -> str:
                 # На lo перехватывается только то, что пометила цепочка output.
                 prerouting.append(f'iifname "lo" meta mark != {proxy} return')
             if rules.capture_lan:
+                if rules.strict_lan_dns:
+                    # До bypass4. Если у TPROXY нет сокета, nft продолжит со следующего
+                    # правила. Закрываем этот случай до DNAT и разрешений для обхода.
+                    dns = _lan_dns_match(rules)
+                    prerouting += [
+                        f"{dns} counter tproxy to 127.0.0.1:{rules.tproxy_port} "
+                        f"meta mark set {proxy} accept",
+                        f"{dns} counter drop",
+                    ]
                 prerouting.append("ip saddr @bypass4 return")
             if rules.ts_exit:
                 # Из tailnet — только интернет-трафик устройств, выбравших шлюз выходным узлом.
@@ -928,7 +952,7 @@ def _blocked_blocks(rules: Rules) -> list[list[str]]:
     lan_if, bypass = rules.lan_if, f"{rules.mark_bypass:#x}"
     out = f'oifname "{rules.wan_if}"' if rules.wan_if else f'oifname != "{lan_if}"'
     reject = "counter reject with icmp type admin-prohibited"
-    blocks: list[list[str]] = [_set("reserved4", rules.reserved)]
+    blocks: list[list[str]] = [_set("reserved4", rules.reserved), *_dns_closed(rules)]
     if lan_if:
         blocks.append(_set("bypass4", rules.bypass))
     if rules.block_containers:
@@ -1245,6 +1269,9 @@ def render_guard(rules: Rules) -> str:
     if rules.free_pool:
         ingress.append(FP_IFS)
     forward = [f'iifname "{name}" goto transit' for name in dict.fromkeys(ingress)]
+    if rules.strict_lan_dns:
+        # Ранее разрешённая запись conntrack не даёт обойти потерю локальной доставки.
+        forward.insert(0, f"{_lan_dns_match(rules)} counter drop")
     forward.append("return")
     return _table("inet", GUARD, [
         *zapret2.guard_blocks(rules.zapret2_queue,

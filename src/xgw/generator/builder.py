@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .. import nfqws2, priority, rating, zapret2
-from ..config import Config, service_ports
+from ..config import Config, ConfigError, check_dns_protection, secure_resolver, service_ports
 from ..model import ServerNode
 from ..net import sysctl
 from ..net.tun import MTU as tun_mtu
@@ -28,6 +28,8 @@ from . import singbox as singboxing
 
 PROBE_USER = "xgw"
 BALANCER_TAG = "auto"
+DNS_PROXY = "xgw-dns-proxy"
+DNS_DIRECT = "xgw-dns-direct"
 # Бесплатный пул (веха М2б.1): устройства с «Бесплатные серверы» в панели — балансировщиком
 # «pool» из допущенных серверов пула (freepool/traffic.py). Все они мертвы или их нет —
 # выход «block»: у такого устройства закрыто, а не подписка и не прямой WAN (R05).
@@ -779,6 +781,57 @@ def device_routes(
     ]
 
 
+def encrypted_dns_servers(config: Mapping | None) -> bool:
+    """Проверяем фактические серверы Xray, включая резервные. Пустой список даст localhost."""
+    dns = config.get("dns") if isinstance(config, Mapping) else None
+    servers = dns.get("servers") if isinstance(dns, Mapping) else None
+    if not isinstance(servers, list) or not servers:
+        return False
+    for server in servers:
+        address = server.get("address") if isinstance(server, Mapping) else server
+        if not isinstance(address, str) or not secure_resolver(address):
+            return False
+    return True
+
+
+def _dns_rules(suppress_discovery: bool) -> list[dict]:
+    rules = [{"action": "hijack", "qType": "1,28"}, {"action": "return", "rCode": 5}]
+    if suppress_discovery:
+        # Отвечаем до выбора семейства в app/dns, включая AAAA при UseIPv4.
+        rules.insert(0, {
+            "action": "return", "qType": "1,28",
+            "domain": [f"full:{name}" for name in DOH_DISCOVERY_NAMES], "rCode": 3,
+        })
+    return rules
+
+
+def protected_dns_capture(config: Mapping, cfg: Config, tags: list[str]) -> bool:
+    """Старое поколение с открытым DNS нельзя использовать для строгого перехвата."""
+    if not encrypted_dns_servers(config):
+        return False
+    outbounds = config.get("outbounds")
+    expected = {"rules": _dns_rules(cfg.dns.suppress_doh_discovery)}
+    if not isinstance(outbounds, list) or not any(
+        isinstance(out, dict) and out.get("tag") == "dns-out"
+        and out.get("protocol") == "dns" and out.get("settings") == expected
+        for out in outbounds
+    ):
+        return False
+    routing = config.get("routing")
+    rules = routing.get("rules") if isinstance(routing, Mapping) else None
+    if not isinstance(rules, list):
+        return False
+    for rule in rules:
+        if not isinstance(rule, dict) or not isinstance(rule.get("inboundTag"), list):
+            return False
+        if any(tag in rule["inboundTag"] for tag in tags):
+            return all(tag in rule["inboundTag"] for tag in tags) and rule == {
+                "type": "field", "inboundTag": rule["inboundTag"], "port": "53",
+                "outboundTag": "dns-out",
+            }
+    return False
+
+
 def _dns_server(entry: str) -> tuple[str, int | None]:
     """«1.1.1.1» или «1.1.1.1:5353» → (адрес, порт). Порт не 53 Xray принимает
     только объектом {"address", "port"}. Адрес DoH («https://77.88.8.8/dns-query») — как
@@ -1030,6 +1083,10 @@ def build(
     if ipv6 is None:
         ipv6 = cfg.network.ipv6_proxy and sysctl.ipv6_usable()
     ipv6 = ipv6 and cfg.capture.local
+    try:
+        check_dns_protection(cfg)
+    except ConfigError as exc:
+        raise BuildError(str(exc)) from exc
     standalone = cfg.zapret2.mode == "standalone"
     if standalone:
         selection = Selection()
@@ -1111,13 +1168,7 @@ def build(
         outbounds.append(fragmenting.noise_outbound(cfg))
     # Встроенный резолвер обрабатывает A/AAAA. Прочие типы получают REFUSED,
     # чтобы исходный пакет не пересылался напрямую.
-    dns_rules = [{"action": "hijack", "qType": "1,28"}, {"action": "return", "rCode": 5}]
-    if cfg.dns.suppress_doh_discovery:
-        # Отвечаем до выбора семейства в app/dns, включая AAAA при UseIPv4.
-        dns_rules.insert(0, {
-            "action": "return", "qType": "1,28",
-            "domain": [f"full:{name}" for name in DOH_DISCOVERY_NAMES], "rCode": 3,
-        })
+    dns_rules = _dns_rules(cfg.dns.suppress_doh_discovery)
     outbounds.extend(
         [
             {
@@ -1219,6 +1270,9 @@ def build(
     )
 
     direct_dns = [_dns_server(server) for server in cfg.dns.direct_servers]
+    direct_names = [*cfg.routing.direct_domains, *(TS_CONTROL if pool_all else ())]
+    to_pool = {"balancerTag": POOL_BALANCER} if pool_infos else {"outboundTag": "block"}
+    rest = to_pool if pool_all else {"balancerTag": BALANCER_TAG}
     rules: list[dict] = [
         {"type": "field", "inboundTag": [info.probe_tag], "outboundTag": info.tag}
         for info in every
@@ -1227,8 +1281,14 @@ def build(
         rules.append(
             {"type": "field", "inboundTag": capture_tags, "port": "53", "outboundTag": "dns-out"}
         )
-    # Запросы к прямым серверам DNS (и DoH к ним) — выходом direct, мимо VPN.
-    direct_ips = [ip for ip in map(dns_server_ip, cfg.dns.direct_servers) if ip]
+    # У DoH два независимых маршрута даже при одинаковом IP. Тег ставит DNS-клиент
+    # Xray. Обычный HTTPS к тому же адресу этим исключением не пользуется.
+    if any(secure_resolver(v) for v in cfg.dns.proxy_servers):
+        rules.append({"type": "field", "inboundTag": [DNS_PROXY], **rest})
+    if direct_names and any(secure_resolver(v) for v in cfg.dns.direct_servers):
+        rules.append({"type": "field", "inboundTag": [DNS_DIRECT], "outboundTag": "direct"})
+    direct_ips = [ip for v in cfg.dns.direct_servers
+                  if not secure_resolver(v) and (ip := dns_server_ip(v))]
     if direct_ips:
         rules.append({"type": "field", "ip": direct_ips, "outboundTag": "direct"})
     rules.append({"type": "field", "ip": ["geoip:private"], "outboundTag": "direct"})
@@ -1256,7 +1316,6 @@ def build(
         )
     # Серверов пула нет — закрыто: через подписку трафик пула не идёт (R05, решение заказчика
     # 29.10.2026).
-    to_pool = {"balancerTag": POOL_BALANCER} if pool_infos else {"outboundTag": "block"}
     # Устройства через бесплатный пул (М2б.1) — тоже после прямых доменов.
     if pool_devices and not pool_all:
         rules.append({"type": "field", "source": list(pool_devices), **to_pool})
@@ -1268,7 +1327,6 @@ def build(
         rules.append({"type": "field", "inboundTag": list(_POOL_CARRIER_INBOUNDS),
                       "balancerTag": BALANCER_TAG})
         rules.append({"type": "field", "domain": list(TS_CONTROL), "balancerTag": BALANCER_TAG})
-    rest = to_pool if pool_all else {"balancerTag": BALANCER_TAG}
     if cfg.routing.cloudflare_tcp_ports:
         rules.append({
             "type": "field", "network": "tcp",
@@ -1299,7 +1357,6 @@ def build(
     dns_servers: list[object] = []
     # Весь дом через пул: имена Tailscale — прямыми серверами DNS, как прямые домены, а не через
     # бесплатные серверы: без них tailscaled не находит управление и DERP (отчёт m2b2fix).
-    direct_names = [*cfg.routing.direct_domains, *(TS_CONTROL if pool_all else ())]
     if direct_names:
         for address, port in direct_dns:
             entry: dict = {
@@ -1309,8 +1366,13 @@ def build(
             }
             if port is not None:
                 entry["port"] = port
+            if secure_resolver(address):
+                entry["tag"] = DNS_DIRECT
             dns_servers.append(entry)
     for address, port in map(_dns_server, cfg.dns.proxy_servers):
+        if secure_resolver(address):
+            dns_servers.append({"address": address, "tag": DNS_PROXY})
+            continue
         if pool_all and "://" not in address:
             # Весь дом через пул (М2б.2): DNS — по TCP («tcp://», DNS-over-TCP через маршрутизацию
             # Xray, app/dns/nameserver.go). Проверки пула меряют только TCP, а бесплатный сервер

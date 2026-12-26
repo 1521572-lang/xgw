@@ -27,7 +27,7 @@ import copy
 from collections.abc import Mapping
 
 from . import fragment as fragmenting
-from .builder import BALANCER_TAG
+from .builder import BALANCER_TAG, DNS_DIRECT, DNS_PROXY
 
 TUN_TAG = "tun-in"
 TUN_NAME = "xgw0"
@@ -119,7 +119,10 @@ def build(applied: Mapping | None) -> dict:
             continue
         rule = copy.deepcopy(dict(rule))
         inbound = rule.get("inboundTag")
-        if inbound is not None:
+        if inbound == [DNS_PROXY]:
+            # У телефона собственный балансировщик, без домашнего FreePool.
+            rule = {"type": "field", "inboundTag": [DNS_PROXY], "balancerTag": BALANCER_TAG}
+        elif inbound is not None and inbound != [DNS_DIRECT]:
             tags = [tag for tag in inbound if tag in _GATEWAY_INBOUNDS]
             if not tags:
                 continue  # пробы шлюза и прочие его входы

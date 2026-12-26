@@ -295,7 +295,7 @@ def test_fetch_through_proxy_uses_connect(no_sleep):
 def _answer(query: bytes, ip: tuple[int, int, int, int]) -> bytes:
     """Ответ: заголовок запроса с ancount=1 + имя-указатель + A-запись."""
     return (
-        query[:6]
+        query[:2] + b"\x81\x80" + query[4:6]
         + struct.pack(">H", 1)
         + query[8:]
         + b"\xc0\x0c"
@@ -726,7 +726,7 @@ def test_authenticated_doh_checks_the_reply_id(monkeypatch):
 
     def request(url, headers, timeout, mark, *, proxy, cancel, max_body):
         assert proxy is via and url.startswith("https://192.0.2.2/dns-query?dns=")
-        return FetchResult(200, {}, answer)
+        return FetchResult(200, {"content-type": "application/dns-message"}, answer)
 
     monkeypatch.setattr(fetch, "_request_once", request)
     url = "https://192.0.2.2/dns-query"

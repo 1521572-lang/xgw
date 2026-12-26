@@ -871,6 +871,21 @@ test("network notes ignore damaged rows and keep known resolver and host outcome
   assert.equal(note.textContent, "");
 });
 
+test("DNS conflict requires a negative answer and a positive TLS result in one snapshot", () => {
+  const ui = page();
+  const note = ui.element("network-note");
+  const negative = {entry: "udp://192.0.2.1", ok: true, answer: "negative"};
+  const positive = {entry: "https://192.0.2.2", ok: true, answer: "address"};
+  ui.showNotes({resolvers: {results: [negative, positive]}});
+  assert.equal(note.hidden, false);
+  assert.match(note.textContent, /Ответы DNS расходятся/);
+  assert.doesNotMatch(note.textContent, /не отвечают/);
+  for (const other of [positive, {...negative, answer: "address"}, {...negative, answer: null}]) {
+    ui.showNotes({resolvers: {results: [other, positive]}});
+    assert.equal(note.hidden, true);
+  }
+});
+
 test("a diagnostic read error is visible until the next successful snapshot", () => {
   const ui = page();
   const now = 1800000000;
