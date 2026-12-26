@@ -29,15 +29,43 @@ def test_strict_lan_dns_uses_doh_and_never_falls_back_to_port_53(tmp_path, monke
     gateway = Stand(tmp_path / "g", XRAY.resolve(), mode="netns", names=("nl",))
     bypass = ("--bind", netns.LAN_BYPASS_IP)
 
-    def query(label, *options, server=netns.GW_LAN_IP):
+    def query(label, server, *options):
         return gateway.lan("dns", server, label + ".stand.test", "--timeout", "4", *options)
 
-    def no_plain_dns():
+    def expect_answer(label, server, address, *options):
+        reply = query(label, server, *options)
+        # lan_client.main adds timing metadata to both replies and errors.
+        assert "error" not in reply, (label, reply)
+        assert reply.get("answers") == [address], (label, reply)
+        assert reply.get("from") == server, (label, reply)
+
+    def no_plain_dns(stage):
         result = gateway.run_in("inet", "nft", "-j", "list", "counter", "inet", "proof", "plain")
         assert result.returncode == 0, result.stderr
         counters = [row["counter"]["packets"] for row in json.loads(result.stdout)["nftables"]
                     if "counter" in row]
-        assert counters == [0]
+        assert counters == [0], (stage, counters)
+        print(f"DNS_STAGE={stage} PLAIN_53=0", flush=True)
+
+    def expect_unavailable(name, server, *options, allow_empty):
+        reply = query(name, server, *options)
+        # Only a running Xray can send an empty reply after the DoH outage.
+        if allow_empty and "error" not in reply:
+            assert reply.get("answers") == [], (name, reply)
+            assert reply.get("from") == server, (name, reply)
+        else:
+            assert "answers" not in reply and reply.get("error", "").startswith(
+                ("TimeoutError:", "ConnectionRefusedError:", "ConnectionResetError:")
+            ), (name, reply)
+
+    def expect_blocked(stage):
+        for label, src in (("normal", ()), ("bypass", bypass)):
+            for protocol, transport in (("udp", ()), ("tcp", ("--tcp",))):
+                name = f"{stage}-{label}-{protocol}"
+                for suffix, server in (("", netns.INET_IP), (".direct", netns.GW_LAN_IP)):
+                    expect_unavailable(name + suffix, server, *src, *transport,
+                                       allow_empty=stage == "offline")
+        no_plain_dns(stage)
 
     try:
         gateway.start()
@@ -47,8 +75,8 @@ def test_strict_lan_dns_uses_doh_and_never_falls_back_to_port_53(tmp_path, monke
         observer = tmp_path / "observer.nft"
         observer.write_text("""table inet proof {
     counter plain { }
-    chain input {
-        type filter hook input priority 0; policy accept;
+    chain prerouting {
+        type filter hook prerouting priority 0; policy accept;
         meta l4proto { tcp, udp } th dport 53 counter name plain drop
     }
 }
@@ -78,21 +106,20 @@ bootstrap_extra = []
         for i, transport in enumerate(((), ("--tcp",))):
             server = ("1.1.1.1", "8.8.8.8")[i]
             for label, src in (("normal", ()), ("bypass", bypass)):
-                answer = query(f"{label}-{i}", *src, *transport, server=server)
-                assert answer == {"answers": ["192.0.2.41"], "from": server}, answer
-                direct = query(f"{label}-{i}.direct", *src, *transport)
-                assert direct.get("answers") == ["192.0.2.42"], direct
+                expect_answer(f"{label}-{i}", server, "192.0.2.41", *src, *transport)
+                expect_answer(f"{label}-{i}.direct", netns.GW_LAN_IP, "192.0.2.42",
+                              *src, *transport)
         log = gateway.tail("doh", 100)
         assert "DOH /vpn 2" in log and "DOH /direct 2" in log and "WRONG_PATH" not in log
-        no_plain_dns()
+        no_plain_dns("online")
         doh.terminate()
         doh.wait(timeout=10)
-        assert not query("offline", *bypass).get("answers")
+        expect_blocked("offline")
+        assert gateway.xray_service().is_active()
         gateway.xray_service().stop()
-        assert "error" in query("stopped", *bypass, server=netns.INET_IP)
-        assert "error" in query("stopped-tcp", *bypass, "--tcp")
+        assert not gateway.xray_service().is_active()
+        expect_blocked("stopped")
         assert gateway.xgw("disable").returncode == 0
-        assert "error" in query("disabled", server=netns.INET_IP)
-        no_plain_dns()
+        expect_blocked("disabled")
     finally:
         gateway.stop()
