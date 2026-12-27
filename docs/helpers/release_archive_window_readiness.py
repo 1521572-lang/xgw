@@ -353,14 +353,15 @@ def _member_keys(members: list[dict]) -> set[tuple[str, str]] | None:
 
 def _observe_health(
     root: Path, daemon: DaemonIdentity | None, *, wait_for_idle: bool = False,
+    wait_for_members: bool = False,
 ) -> tuple[dict | None, dict]:
-    """Measure one continuous idle interval, retaining health continuity across assemblies."""
+    """Measure one continuous idle interval with a fully observed, unchanged roster."""
     start = time.monotonic()
     first_read = first_observed = last_complete = last_read = None
     last_seen = last_updated = since = keys = None
     completed = repeated = checkpoints = 0
-    busy_reads = resets = 0
-    last_busy = None
+    busy_reads = idle_resets = unmeasured_reads = measurement_resets = 0
+    last_interruption = None
     longest_idle = 0.0
     duration = span = 0.0
     reason = None
@@ -380,9 +381,14 @@ def _observe_health(
         busy = (wait_for_idle and isinstance(assembly, dict)
                 and assembly.get("state") in ("queued", "building", "ready"))
         if busy:
-            # Only known assembly work can interrupt the interval without stopping
-            # the check. All other failures, including concurrent ones, still stop it.
             issues.remove("XGW_ASSEMBLY_IDLE_UNCONFIRMED")
+        # Only an explicit null means that the observatory has yet to measure
+        # a member. Missing fields, malformed values and concurrent faults fail.
+        unmeasured = (wait_for_members and "XGW_MEMBERS_UNMEASURED" in issues
+                      and all("alive" in member and (member["alive"] is None
+                              or type(member["alive"]) is bool) for member in raw["members"]))
+        if unmeasured:
+            issues.remove("XGW_MEMBERS_UNMEASURED")
         if issues:
             reason = issues[0]
             break
@@ -424,11 +430,15 @@ def _observe_health(
             break
         keys, since = current, raw["since"]
         last_seen, last_updated = observed, updated
-        if busy:
-            busy_reads += 1
-            last_busy = observed
+        if busy or unmeasured:
+            busy_reads += int(busy)
+            unmeasured_reads += int(unmeasured)
+            last_interruption = observed
             if first_read is not None:
-                resets += 1
+                if busy:
+                    idle_resets += 1
+                else:
+                    measurement_resets += 1
             first_read = first_observed = None
             completed = 0
             duration = span = 0.0
@@ -439,7 +449,7 @@ def _observe_health(
             repeated += 1
         else:
             last_complete, last_read = observed, clock
-            if last_busy is None or observed > last_busy:
+            if last_interruption is None or observed > last_interruption:
                 if first_observed is None:
                     first_observed, first_read = observed, clock
                 completed += 1
@@ -457,8 +467,10 @@ def _observe_health(
         "observed_s": round(duration, 3), "measurement_span_s": round(span, 3),
     }
     if wait_for_idle:
-        window.update(busy_reads=busy_reads, idle_resets=resets,
+        window.update(busy_reads=busy_reads, idle_resets=idle_resets,
                       longest_idle_s=round(longest_idle, 3))
+    if wait_for_members:
+        window.update(unmeasured_reads=unmeasured_reads, measurement_resets=measurement_resets)
     return raw, window
 
 
@@ -467,8 +479,10 @@ def assess(
     inspect_unit_directives: bool = False, inspect_desktop_entrypoints: bool = False,
     desktop_data_dirs: tuple[Path, ...] | None = None, recheck_systemd: bool = False,
     require_measured_health: bool = False, require_stable_health: bool = False,
-    strict_window: bool = False, wait_for_idle: bool = False,
+    strict_window: bool = False, wait_for_idle: bool = False, wait_for_members: bool = False,
 ) -> dict:
+    if wait_for_members and not wait_for_idle:
+        raise ValueError("waiting for measurements requires waiting for idle")
     if wait_for_idle and not strict_window:
         raise ValueError("waiting for idle requires a strict window")
     if strict_window and not (require_stable_health and inspect_unit_directives
@@ -482,7 +496,9 @@ def assess(
     if require_stable_health:
         before = daemon_identity()
         registration = systemd_registration()
-        raw, window = _observe_health(root, before, wait_for_idle=wait_for_idle)
+        raw, window = _observe_health(
+            root, before, wait_for_idle=wait_for_idle, wait_for_members=wait_for_members,
+        )
     installed = files.readiness(baseline, source, root)
     units = files.registered_units(source, root, list(UNIT_FILES), baseline=baseline)
     bundle = files.release_bundle_status(source, root)
@@ -634,7 +650,10 @@ def main() -> int:
                         help="Require the rehearsed mobile archive pair and installation layout")
     parser.add_argument("--wait-for-idle-window", action="store_true",
                         help="Restart the strict idle interval after assembly work within the "
-                             "original 30 minute limit. Stop on all other health failures.")
+                             "original 30 minute limit.")
+    parser.add_argument("--wait-for-fresh-members", action="store_true",
+                        help="With --wait-for-idle-window, restart the interval after a member "
+                             "with alive=null. Require a newer full measurement within the same limit.")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for this read-only check")
@@ -663,6 +682,8 @@ def main() -> int:
                      "--unit-directives, --desktop-entrypoints and --session-desktop-entrypoint")
     if args.wait_for_idle_window and not args.strict_window:
         parser.error("--wait-for-idle-window requires --strict-window")
+    if args.wait_for_fresh_members and not args.wait_for_idle_window:
+        parser.error("--wait-for-fresh-members requires --wait-for-idle-window")
     if args.mobile_group:
         from .release_native_audit import BASE_SHA256, MOBILE_REHEARSAL
 
@@ -689,6 +710,7 @@ def main() -> int:
                 require_stable_health=args.require_stable_health,
                 strict_window=args.strict_window,
                 wait_for_idle=args.wait_for_idle_window,
+                wait_for_members=args.wait_for_fresh_members,
                 inspect_unit_directives=args.unit_directives,
                 inspect_desktop_entrypoints=args.desktop_entrypoints,
                 desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None,
