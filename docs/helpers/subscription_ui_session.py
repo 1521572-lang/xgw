@@ -370,7 +370,13 @@ def browser(panel, view: str, control: bool, reference: Path, review: bool,
             print(f"BROWSER={view} VERSION={engine.version}", flush=True)
             for width in (1280, 390):
                 with closing(engine.new_context(viewport={"width": width, "height": 850})) as ctx:
-                    check_browser(ctx.new_page(), panel, control, reference, review, mobile)
+                    page = ctx.new_page()
+                    try:
+                        check_browser(page, panel, control, reference, review, mobile)
+                    finally:
+                        # The panel may still be polling /api/state. Let the route
+                        # finish reading its response before disposing the context.
+                        page.unroute_all(behavior="wait")
                 print(f"VIEWPORT={width} RESULT=PASS", flush=True)
 
 

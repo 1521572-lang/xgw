@@ -1276,19 +1276,47 @@ def test_mobile_groups_persist_after_refresh_and_revoke_stale_routes(daemon):
         successor.store.close()
 
 
-def test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route(daemon):
-    _start(daemon)
+@pytest.mark.parametrize("renamed", [True, False], ids=["relabeled", "replaced"])
+def test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route(daemon, renamed):
+    first, _second = _start(daemon)
+    old_tags = {node.tag for node in daemon.view()}
+    assert first in old_tags
+    daemon._save_pin({"tag": first, "name": "старое имя", "until": None})
+    daemon.api.pin("auto", first)
     old = engine.read_json(daemon.paths.xray_config_file)
+    atomic_write_json(daemon.paths.pending_config_file, old)
     daemon.source = replace(daemon.source, nodes=[
-        replace(node, name="Список для LTE") for node in daemon.source.nodes
+        replace(node, name="Список для LTE",
+                fingerprint=node.fingerprint if renamed else f"{index:08x}")
+        for index, node in enumerate(daemon.source.nodes)
     ])
     daemon.request_refresh()
     _step(daemon)
     _step(daemon)
-    assert not daemon.tags("proxy") and not daemon.tags("spare")
+    # tags() enumerates raw outbounds. Only applied_nodes() excludes the
+    # blackhole placeholders required by the existing routing rules.
+    assert not daemon.view()
+    assert daemon._pin() is None and daemon.api.state.override is None
+    assert not daemon.paths.pending_config_file.exists()
     applied = engine.read_json(daemon.paths.xray_config_file)
+    by_tag = {row["tag"]: row for row in applied["outbounds"]}
+    assert all(by_tag[tag] == {"tag": tag, "protocol": "blackhole", "settings": {}}
+               for tag in old_tags)
     assert applied["routing"] == old["routing"]
-    assert all(row.get("mobile") for row in engine.load_inventory(daemon.paths))
+    assert not daemon.status()["members"] and not daemon.status()["spares"]
+    assert daemon.status()["state"] == "ALL_DEAD"
+    assert daemon._sub_failing_since is None
+    rows = engine.load_inventory(daemon.paths)
+    assert rows and all(row.get("mobile") for row in rows)
+    # A fresh process must reach the same decision before the next feed arrives.
+    restarted = _make(daemon.paths, source=daemon.source)
+    try:
+        restarted.t = daemon.t
+        restarted.tick()
+        assert not restarted.view() and restarted._pin() is None
+        assert restarted.status()["state"] == "ALL_DEAD"
+    finally:
+        restarted.store.close()
 
 
 def test_label_during_partial_refresh_retires_old_pin_and_pending_config(daemon):

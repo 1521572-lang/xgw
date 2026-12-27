@@ -118,7 +118,10 @@ def _is_ipv6(address: str) -> bool:
         return False
 
 
-def excluded_tags(config: Mapping | None, blocked: set[str], known: Mapping[str, str]) -> set[str]:
+def excluded_tags(
+    config: Mapping | None, blocked: set[str], known: Mapping[str, str], *,
+    all_subscription_routes: bool = False,
+) -> set[str]:
     """Match applied and saved routes, including old short tags and chained outbounds."""
     if not isinstance(config, Mapping):
         return set()
@@ -129,7 +132,9 @@ def excluded_tags(config: Mapping | None, blocked: set[str], known: Mapping[str,
     for tag in rows:
         match = _TAG_RE.fullmatch(tag)
         key = known.get(tag) or (match.group(3) if match else "")
-        if (blocked_server_name(tag) or key in blocked
+        if (all_subscription_routes and match and match.group(1) in ("proxy", "spare")):
+            denied.add(tag)
+        elif (blocked_server_name(tag) or key in blocked
                 or (key and len(key) < 8 and any(fp.startswith(key) for fp in blocked))):
             denied.add(tag)
     if not denied:

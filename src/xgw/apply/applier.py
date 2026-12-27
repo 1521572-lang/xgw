@@ -375,8 +375,10 @@ class Applier:
         if self.cfg.managed.mobile_lists is not True:
             from .. import engine
 
-            blocked = engine.excluded_inventory_ids(engine.load_inventory(self.paths))
-            if excluded_tags(good, blocked, {}):
+            rows, complete = engine.load_inventory_snapshot(self.paths)
+            blocked = engine.excluded_inventory_ids(rows)
+            if excluded_tags(good, blocked, {},
+                             all_subscription_routes=engine.mobile_only_inventory(rows, complete)):
                 return ApplyOutcome("failed", detail="last-good содержит отключённую группу "
                                                      "«Мобильный интернет»")
         self._mark_dirty()

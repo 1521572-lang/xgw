@@ -246,6 +246,15 @@ def excluded_inventory_ids(rows: list[dict]) -> set[str]:
                  or blocked_server_name(row.get("name")) or blocked_server_name(row.get("tag")))}
 
 
+def mobile_only_inventory(rows: list[dict], complete: bool) -> bool:
+    """A complete mobile-only refresh supersedes the whole old subscription roster."""
+    if not complete:
+        return False
+    active = [row for row in rows if row.get("skip") != "retained"]
+    blocked = excluded_inventory_ids(active)
+    return bool(active) and all(row.get("fingerprint") in blocked for row in active)
+
+
 def _inventory_core(cfg: config.Config, node: dict) -> str | None:
     kind, fingerprint = node.get("core"), node.get("fingerprint")
     if not isinstance(fingerprint, str):

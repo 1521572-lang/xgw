@@ -61,13 +61,17 @@ def open_demo(
             route.fulfill(path=path, content_type=f"{mime}; charset=utf-8")
         elif url.path == "/api/state":
             response = route.fetch()
-            state = response.json()
+            try:
+                status = response.status
+                state = response.json()
+            finally:
+                response.dispose()
             state["free_pool"] = pool_state if pool_state is not None else {
                 "mode": "observe", "summary": {"region": "EU", "computed_at": 42},
             }
             if state_overrides is not None:
                 state.update(state_overrides)
-            route.fulfill(status=response.status, json=state)
+            route.fulfill(status=status, json=state)
         elif url.path == "/api/pool":
             reads.append(url.path)
             status, data = (pool_read(len(reads)) if pool_read is not None
@@ -656,7 +660,11 @@ def main() -> None:
                         case = f"CASE={check.__name__} ROLE={role}"
                         try:
                             with closing(browser.new_context()) as context:
-                                check(context.new_page(), panel, *params)
+                                page = context.new_page()
+                                try:
+                                    check(page, panel, *params)
+                                finally:
+                                    page.unroute_all(behavior="wait")
                         except Exception as exc:
                             exc.add_note(case)
                             failures.append(exc)

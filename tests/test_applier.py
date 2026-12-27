@@ -503,15 +503,16 @@ def test_window_wrap_around_midnight():
     assert not in_restart_window("04:00-05:00", datetime.time(6, 0))
 
 
-def test_mobile_routes_cannot_return_from_last_good_after_revocation(env):
+@pytest.mark.parametrize("replaced", [False, True], ids=["same-id", "new-ids"])
+def test_mobile_routes_cannot_return_from_last_good_after_revocation(env, replaced):
     from xgw import engine
     from xgw.generator import builder
     from xgw.paths import atomic_write_json
 
     paths, current = env
     node = builder.applied_nodes(current)[0]
-    atomic_write_json(engine.inventory_file(paths), {"servers": [
-        {"fingerprint": node.fingerprint, "name": "бел. списки"},
+    atomic_write_json(engine.inventory_file(paths), {"complete": replaced, "servers": [
+        {"fingerprint": "00000000" if replaced else node.fingerprint, "name": "бел. списки"},
     ]})
     atomic_write_json(paths.last_good_file, current)
     safe = copy.deepcopy(current)

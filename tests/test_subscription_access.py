@@ -68,6 +68,15 @@ def test_mobile_policy_filters_all_sources_and_preserves_user_exclusions():
     assert builder.select_nodes(nodes, cfg).members == [spare]
 
 
+def test_mobile_only_inventory_needs_authoritative_and_nonempty_feed():
+    mobile = {"fingerprint": "1234abcd", "name": "бел. списки"}
+    normal = {"fingerprint": "abcddcba", "name": "NL"}
+    assert engine.mobile_only_inventory([mobile, dict(normal, skip="retained")], True)
+    assert not engine.mobile_only_inventory([mobile], False)
+    assert not engine.mobile_only_inventory([], True)
+    assert not engine.mobile_only_inventory([mobile, normal], True)
+
+
 def test_old_mobile_chains_are_excluded_even_when_their_child_names_are_ordinary():
     config = {"outbounds": [
         {"tag": "бел. списки", "protocol": "vless"},

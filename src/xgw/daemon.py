@@ -1114,6 +1114,7 @@ class Daemon:
         self._new_waiting: set[str] = set()
         self._new_admitted_at: float | None = None
         self._excluded_labels: set[str] | None = None
+        self._mobile_only = False
         # Preserve the unfiltered feed for panel rewrites, never for a rebuild.
         self._panel_inventory: engine.Inventory | None = None
         self._inventory_full: engine.Inventory | None = None  # с ждущими — для панели
@@ -1561,6 +1562,7 @@ class Daemon:
         self._new_admitted_at = previous._new_admitted_at
         self._inventory_full = previous._inventory_full
         self._excluded_labels = previous._excluded_labels
+        self._mobile_only = previous._mobile_only
         self._panel_inventory = previous._panel_inventory
         self._rebuild_asked = True
         if previous.cfg.managed.routes != self.cfg.managed.routes:
@@ -1895,8 +1897,11 @@ class Daemon:
         self._standalone_exiting = False
         if self.cfg.managed.mobile_lists is True:
             self._excluded_labels = set()
+            self._mobile_only = False
         elif self._excluded_labels is None:
-            self._excluded_labels = engine.excluded_inventory_ids(engine.load_inventory(self.paths))
+            rows, complete = engine.load_inventory_snapshot(self.paths)
+            self._mobile_only = engine.mobile_only_inventory(rows, complete)
+            self._excluded_labels = engine.excluded_inventory_ids(rows)
             self._excluded_labels.update(engine.excluded_inventory_ids(self.store.all_nodes()))
         if self._excluded_labels and self._retire_excluded(self._excluded_labels, applied):
             applied = engine.read_json(self.paths.xray_config_file)
@@ -1929,6 +1934,10 @@ class Daemon:
         decision = self.machine.update(signals)
         state = decision.state
         self.action = decision.action
+        if self._mobile_only and not members and state is State.HEALTHY:
+            # A running Xray with only blackholes cannot carry subscription traffic.
+            self.machine.state = state = State.ALL_DEAD
+            self.action = "Все серверы в группе «Мобильный интернет». Для VPN она отключена."
         if state is State.DEGRADED:
             self.action = self._degraded_action(self._stranded(view))
         self._observe(view, observatory or {})
@@ -3298,6 +3307,12 @@ class Daemon:
                        else builder.label_exclusions(inventory.nodes))
             if not inventory.complete:
                 blocked.update(self._excluded_labels or ())
+            else:
+                # The provider may replace every endpoint at once. In that case
+                # none of the previously applied fingerprints match the new list.
+                visible = [node for node in inventory.nodes
+                           if not node.keep_tag and not node.retained]
+                self._mobile_only = bool(visible) and all(n.fingerprint in blocked for n in visible)
             self._excluded_labels = blocked
             self._panel_inventory = inventory if blocked else None
             self._save_inventory(inventory)
@@ -3319,6 +3334,15 @@ class Daemon:
                 base = engine.read_json(self.paths.xray_config_file)
                 retired = self._retire_excluded(blocked, base)
                 urgent = urgent or retired
+            if self._mobile_only and inventory.complete:
+                # This is a successful refresh. Keep the complete inventory for the
+                # panel and wait for a new feed or an explicit change of consent.
+                self.inventory = inventory
+                self._inventory_full = None
+                self._new_waiting.clear()
+                self._sub_failing_since, self._sub_alerted = None, False
+                self._rebuild_asked = False
+                return retired
         first_start = not self.paths.xray_config_file.exists()
         if not inventory.nodes and not engine.has_sources(self.cfg):
             # Подписок и ссылок нет вовсе — это не сбой: их добавят в панели. Ядро,
@@ -3350,14 +3374,18 @@ class Daemon:
         # Avoid a database read on every tick if no applied or pending route matches.
         pending = self.paths.pending_config_file
         deferred = engine.read_json(pending) if pending.exists() else None
-        if not (builder.excluded_tags(base, blocked, {})
-                or builder.excluded_tags(deferred, blocked, {})):
+
+        def excluded(config, known):
+            return builder.excluded_tags(config, blocked, known,
+                                         all_subscription_routes=self._mobile_only)
+
+        if not (excluded(base, {}) or excluded(deferred, {})):
             return False
         stored = {row["tag"]: row["fingerprint"] for row in self.store.all_nodes()}
-        if builder.excluded_tags(deferred, blocked, stored):
+        if excluded(deferred, stored):
             # An old deferred restart must never restore a forbidden endpoint.
             pending.unlink(missing_ok=True)
-        banned = builder.excluded_tags(base, blocked, stored)
+        banned = excluded(base, stored)
         if not base or not banned:
             return False
         pin = self._pin()
@@ -8378,6 +8406,8 @@ class Daemon:
             # Пакеты устройств сети гибнут до Xray: мимо VPN они не уходят, но и не идут.
             return Lifecycle.BLOCKED, str(info["lan_problem"])
         tags = [info.tag for info in view if info.role == "proxy"]
+        if self._mobile_only and not tags:
+            return Lifecycle.BLOCKED, "Группа «Мобильный интернет» отключена для VPN"
         _alive, _dead, unknown = metrics.count_members(observatory or {}, tags)
         if tags and unknown >= len(tags):
             return Lifecycle.CONNECTING, "Xray ещё не проверил ни одного сервера"
