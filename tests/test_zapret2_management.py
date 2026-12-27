@@ -301,10 +301,29 @@ def test_selective_youtube_client_priority(store, ports, pool_available, media):
     h.runtime.up = False
     h.step(2)
     assert h.controller.view["state"] == "fallback" and h.current == initial
+    # Worker loss keeps the selective policy. Explicit off must remove it,
+    # including both transports for the two devices and the default route.
+    fallback = zapret2.patch(initial, cfg, probe=False)
+    routes = fallback["routing"]["rules"]
+    service = [r for r in routes if r.get("ruleTag", "").startswith("xgw-rustdesk-")]
+    assert len(service) == 6
+    for source, target in (
+        ([personal], {"outboundTag": result.nodes[0].tag}),
+        ([pooled], {"balancerTag": "pool"} if pool_available else {"outboundTag": "block"}),
+        (None, {"balancerTag": "auto"}),
+    ):
+        pair = [r for r in service if r.get("source") == source]
+        assert [(r["network"], r["port"]) for r in pair] == [
+            ("tcp", "21115-21119"), ("udp", "21116"),
+        ]
+        assert all({k: r[k] for k in ("outboundTag", "balancerTag") if k in r} == target
+                   for r in pair)
     assert send(path, "off", action="mode")["ok"]
     h.cfg, _ = config.load(path)
+    assert h.cfg.zapret2.mode == "off"
     h.step(3)
-    assert h.current == zapret2.patch(initial, cfg, probe=False)
+    fallback["routing"]["rules"] = [r for r in routes if r not in service]
+    assert h.current == fallback
 
 
 def test_legacy_off_settings_can_be_corrected_without_activating(store):

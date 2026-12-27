@@ -268,7 +268,11 @@ def test_preview_and_direct_bridge_use_member_tag_country(
         gateway, monkeypatch, capsys, other_name, resolved):
     w = gateway
     cfg = w.core.cfg
-    xray = w.xray | {"outbounds": [{"tag": "proxy-nl-aabb", "protocol": "blackhole"}]}
+    # A retired tag with the same prefix must not make the live member ambiguous.
+    xray = w.xray | {"outbounds": [
+        {"tag": "proxy-nl-aabb", "protocol": "vless"},
+        {"tag": "proxy-de-aabb", "protocol": "blackhole", "settings": {}},
+    ]}
     atomic_write_json(w.paths.xray_config_file, xray)
     atomic_write_json(cli.engine.inventory_file(w.paths), {"servers": [
         {"fingerprint": "aabb1122", "core": "dual", "name": "NL private member"},

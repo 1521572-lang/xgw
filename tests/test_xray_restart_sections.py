@@ -314,7 +314,7 @@ def test_rotation_preflight_rejects_late_projection_input_changes(
 def test_automatic_preflight_with_only_spare_bridges(rotation_configs, monkeypatch, capsys):
     paths, applied, active = rotation_configs
     spare = applied["outbounds"][-1] | {"tag": "spare-nl-aabb1122"}
-    member = {"tag": "proxy-nl-ddee4455", "protocol": "blackhole"}
+    member = {"tag": "proxy-nl-ddee4455", "protocol": "vless"}
     applied["outbounds"] = [row for row in applied["outbounds"]
                             if not row["tag"].startswith("proxy-")]
     applied["outbounds"].extend([spare, member])
@@ -354,7 +354,7 @@ def test_automatic_rotation_preflight_reports_unresolved_member_counts(
         rotation_configs, monkeypatch, capsys):
     paths, applied, active = rotation_configs
     applied["outbounds"].extend(
-        {"tag": tag, "protocol": "blackhole"} for tag in (
+        {"tag": tag, "protocol": "vless"} for tag in (
             "proxy-nl-aaaa", "proxy-de-aaaa", "proxy-fr-bbbb", "proxy-us-cccc", "spare-nl-eeee",
         )
     )

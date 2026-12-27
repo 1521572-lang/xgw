@@ -1268,19 +1268,31 @@ def test_rustdesk_kernel_offload_keeps_both_transports_in_capture(tmp_path):
     cfg.managed.kernel_devices = ["192.168.50.20"]
     cfg.routing.direct_ips = ["5.5.5.0/24"]
     cfg.zapret2.mode = "selective"
-    rules, _ = nft.build_rules(cfg, capture=True, time_uids=(), geoip=tmp_path / "geoip.dat")
-    text = nft.render(rules)
-    assert rules.rustdesk_capture
-    assert nft.direct_digest(rules.direct4, True, True) != nft.direct_digest(rules.direct4, True)
-    for name in ("output", "prerouting", "forward"):
-        entries = [line for line in _chain(text, name) if "ip daddr @direct4 " in line]
-        assert len(entries) == 2
-        assert "tcp dport != { 53, 21115-21119 }" in entries[0]
-        assert "udp dport != { 53, 21116 }" in entries[1]
-    if _ROOT and _NFT:
-        result = subprocess.run(
-            ["nft", "-c", "-f", "-"], input=text, capture_output=True, text=True, timeout=30
-        )
-        assert not result.returncode, result.stderr
+    ports = ("tcp dport != { 53, 21115-21119 }", "udp dport != { 53, 21116 }")
+    mark = "ct mark set ct mark or 0x20000000"
+    local = [f"ip daddr @direct4 {port} {mark} return" for port in ports]
+    device = 'iifname "lan0" oifname "wan0" ip saddr @direct_lan4 ip daddr @direct4'
+    for mode in ("reject", "proxy"):
+        cfg.network.quic_mode = mode
+        rules, _ = nft.build_rules(cfg, capture=True, time_uids=(), geoip=tmp_path / "geoip.dat")
+        text = nft.render(rules)
+        assert rules.rustdesk_capture
+        digest = nft.direct_digest(rules.direct4, True, True)
+        assert digest != nft.direct_digest(rules.direct4, True)
+        # Only forward has a separate QUIC allowance, restricted to UDP/443.
+        quic = [f"{device} udp dport 443 counter {mark} accept"] if mode == "reject" else []
+        expected = {
+            "output": local,
+            "containers": local,
+            "prerouting": [f'iifname "lan0" ip saddr @direct_lan4 {rule}' for rule in local],
+            "forward": quic + [f"{device} {port} counter {mark} accept" for port in ports],
+        }
+        for name, entries in expected.items():
+            assert [line for line in _chain(text, name) if "@direct4" in line] == entries, name
+        if _ROOT and _NFT:
+            result = subprocess.run(
+                ["nft", "-c", "-f", "-"], input=text, capture_output=True, text=True, timeout=30
+            )
+            assert not result.returncode, result.stderr
     cfg.zapret2.mode = "off"
     assert "21115" not in _render(cfg)
