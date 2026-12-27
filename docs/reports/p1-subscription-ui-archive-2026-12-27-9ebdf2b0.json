@@ -1,0 +1,570 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-ui-archive-2026-12-27-9ebdf2b0",
+  "candidate": "9ebdf2b003c98b227acdc76823670cdae81b13c3",
+  "parent": "69b538766a8e59204973e2c0aa347c6ef12bc98e",
+  "task_sha": "43f82ccf897630ea99bd2559c4e25bcaaa3b48dc",
+  "task_sha256": "26073f890722f62309a29d87acd8144097c8d53b1bbf1f0b15ed9767da7c3045",
+  "card_sha256": "26073f890722f62309a29d87acd8144097c8d53b1bbf1f0b15ed9767da7c3045",
+  "bundle_ref": "refs/heads/codex/subscription-ui-archive-20261227",
+  "bundle_sha256": "1fc8773c9b32cd90f1751b6a732cf0934100347d2700862701c2ee2ad2b6915c",
+  "candidate_tar_sha256": "b2f9399f147a66358e50f4bdcf4bf246306e0931636c62d33000da9c0ddc84fc",
+  "parent_tar_sha256": "fb23e8b1f32b3bc12540910025ada33c9485cc7b4c67df4fe479d0eae063da71",
+  "prior_report_sha": "7fafb84c15f315d6b34a941437e2b37750c998c0",
+  "prior_task_sha": "b63c9fe73824e8eae2b6bf30c619a08a9c0ac1d5",
+  "prior_report_md_sha256": "cb5fff9a4ddc4608dc97f642ba356a526315a6db67afb0a36aa23207303b8417",
+  "prior_report_json_sha256": "9ed7c3ed322dd13158c30e7ba8ccedac5994080c38e174ece3378ed4c3620e64",
+  "supply_changes": {
+    "from_old_changed_list_count": 18,
+    "from_old_changed_list_sha256": "a9d96e10d5f83bab479150f4a7a7f256b176cb4716848c4940b5db144a8f8e6e",
+    "pool_names_count": 24,
+    "pool_names_sha256": "2e7028d6d9c4953e8fa54561b15b52b3e70df3b824f4e409b84fc4386ef39764",
+    "names_count": 33,
+    "names_sha256": "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd"
+  },
+  "control_archive_expected_sha256": "5e1b0a5889b7702b51078d724619774cc97334f4516ff6ba391446f83795daaa",
+  "candidate_archive_expected_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+  "helper_files_sha256": "7c94bb3636d431ef6dae3ac50aded122006e5474607ccda6f2dcad0c32ee94e8",
+  "tree_sha256": "deb13e03cc0291fd9a564e471478e08bc24ade37084c08506333483f0da62ad0",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "automatic_acceptance": "BLOCKED",
+  "qt_status": "PASS",
+  "browser_status": "BLOCKED",
+  "firefox_status": "BLOCKED",
+  "chromium_status": "BLOCKED",
+  "ui_manual": {
+    "status": "BLOCKED",
+    "reason": "no local graphical session in isolated VM; Qt sessions run offscreen, no manual screen inspection",
+    "screens_inspected": [],
+    "interfaces_requested": [
+      "Proton",
+      "Qt"
+    ],
+    "automatic_qt_results_separate": true
+  },
+  "archive": "SKIPPED",
+  "native_build": "SKIPPED",
+  "results": {
+    "qt": "PASS",
+    "firefox": "BLOCKED",
+    "chromium": "BLOCKED",
+    "automatic_acceptance": "BLOCKED",
+    "ui_manual": "BLOCKED",
+    "archive": "SKIPPED",
+    "native_build": "SKIPPED"
+  },
+  "started_at_utc": "2026-12-27T05:13:58Z",
+  "finished_at_utc": "2026-12-27T05:28:26Z",
+  "qemu_exit_at_utc": "2026-12-27T05:23:13Z",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "qemu": "8.2.2",
+    "host_python": "3.12.3",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "guest_python": "3.12.3",
+    "pytest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt": "6.6.1",
+    "qt": "6.4.2",
+    "node": "18.19.1",
+    "browser_engines": "NOT_RUN"
+  },
+  "vm_hardware": {
+    "accelerator": "kvm",
+    "machine": "q35",
+    "cpu": "host",
+    "vcpus": 4,
+    "memory_mb": 4096
+  },
+  "inputs": {
+    "sources_sha256": "4330c0eb7f11a09041ab9b1389e716202b7b3f4916d7484452975774aaa69f8c",
+    "files": {
+      "candidate.tar": "b2f9399f147a66358e50f4bdcf4bf246306e0931636c62d33000da9c0ddc84fc",
+      "control.tar.gz": "5e1b0a5889b7702b51078d724619774cc97334f4516ff6ba391446f83795daaa",
+      "candidate.tar.gz": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+      "pool-names": "2e7028d6d9c4953e8fa54561b15b52b3e70df3b824f4e409b84fc4386ef39764",
+      "previous.json": "9ed7c3ed322dd13158c30e7ba8ccedac5994080c38e174ece3378ed4c3620e64",
+      "unit-qt-environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "required_archives_present": {
+      "control": true,
+      "candidate": true
+    }
+  },
+  "tree": {
+    "status": "PASS",
+    "ok": true,
+    "accepted": "69b538766a8e59204973e2c0aa347c6ef12bc98e",
+    "candidate": "9ebdf2b003c98b227acdc76823670cdae81b13c3",
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "accepted_history": {
+      "target": "69b538766a8e59204973e2c0aa347c6ef12bc98e",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+        "target_only": 0,
+        "candidate_only": 6
+      },
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 50
+      }
+    ],
+    "full_diffs": {
+      "pool_to_parent_parent": {
+        "count": 44,
+        "sha256": "82eb23803a2a81350b56c459c52e85c5e9b61d51939fd7ec0b537abfc3e62540"
+      },
+      "pool_to_parent": {
+        "count": 47,
+        "sha256": "0449b60736662d80a03f2f369747ffc7e349f0f2fd56b2fd8974afc37fdd1f9c"
+      },
+      "pool_to_candidate": {
+        "count": 49,
+        "sha256": "eb948cef4c4ebd20d3d20d9df6417a414ef413c88457a9712753b23158a6911d"
+      }
+    }
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e"
+  },
+  "helper_changes": {
+    "files": [
+      "docs/helpers/release_subscription_ui.py",
+      "docs/helpers/subscription_ui_session.py"
+    ],
+    "sha256": {
+      "docs/helpers/release_subscription_ui.py": "257d9020a8a9c2de10dc1194b38845fdaf81e7be84b8664ca787f0e3c2ea5fdc",
+      "docs/helpers/subscription_ui_session.py": "ce917cb6a8271bf2de11f1a443e81624bee6dc659b7a07268de932a8a8a82797"
+    },
+    "list_sha256": "7c94bb3636d431ef6dae3ac50aded122006e5474607ccda6f2dcad0c32ee94e8",
+    "delivery_unchanged": true
+  },
+  "cache": {
+    "status": "PARTIAL",
+    "qt": {
+      "status": "PASS",
+      "qcow2_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "accepted_image_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747",
+      "overlay_json_sha256": "f47695c03a37f17713f98322c7cf408ac7dbd34e2c866ddac34aa36abe5c3235",
+      "qt_sha256_file_sha256": "7a0299a8c7c658c1b50774364f3a093f7bb50949f1997f2410d06c96b0f4eada"
+    },
+    "browser": {
+      "status": "BLOCKED",
+      "reason": "BROWSER_CACHE_DIR is unset and browser-base.qcow2/json are absent; network installation/substitution forbidden",
+      "browser_cache_dir": null,
+      "expected_qcow2_sha256": "41128ebe163c90dcd0ae02a8cc19c70a04c889e9a4a7b54970188375c87874b8",
+      "expected_json_sha256": "f3e284fff4854a8da9755b31e50c26fcb13ca0d534fb47f22ef3a9a93cffc3ad",
+      "qcow2_present": false,
+      "json_present": false
+    }
+  },
+  "archive_delta": {
+    "status": "PASS",
+    "rc": 0,
+    "output": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=24",
+    "control_archive_sha256": "5e1b0a5889b7702b51078d724619774cc97334f4516ff6ba391446f83795daaa",
+    "candidate_archive_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+    "log_sha256": "03be2845f11148b2ab9f872a413a447d80a912994b01bd58236b43eca28d11b9"
+  },
+  "qt": {
+    "status": "PASS",
+    "vm_started_at_utc": "2026-12-27T05:16:51Z",
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-27T05:23:13Z",
+    "elapsed_seconds": 382,
+    "guest_start_utc": "2026-12-27T05:18:17Z",
+    "guest_end_utc": "2026-12-27T05:23:04Z",
+    "network": "none",
+    "offline_guest": "PASS",
+    "offline_seconds": 20,
+    "sessions": [
+      {
+        "role": "control",
+        "view": "builtin",
+        "status": "PASS",
+        "rc": 0,
+        "seconds": 66,
+        "archive_sha256": "5e1b0a5889b7702b51078d724619774cc97334f4516ff6ba391446f83795daaa",
+        "manifest_files": 636,
+        "log_sha256": "10598588b8cb6e5c052b0d5bb88335419f5202d6361fe4a155d147ccc2d8dc66",
+        "markers": "ARCHIVE=PASS x1; MANIFEST=MATCH FILES=636; IMPORTS=INSTALLED_PREFIX NO_WRITES=PASS; SUBSCRIPTION_UI=PASS ROLE=control VIEW=builtin"
+      },
+      {
+        "role": "control",
+        "view": "proton",
+        "status": "PASS",
+        "rc": 0,
+        "seconds": 62,
+        "archive_sha256": "5e1b0a5889b7702b51078d724619774cc97334f4516ff6ba391446f83795daaa",
+        "manifest_files": 636,
+        "log_sha256": "43b8696052dc06047ca61d560f79f5cf03bb82599c2a72d024b16ac3e3adf7e0",
+        "markers": "ARCHIVE=PASS x1; MANIFEST=MATCH FILES=636; IMPORTS=INSTALLED_PREFIX NO_WRITES=PASS; SUBSCRIPTION_UI=PASS ROLE=control VIEW=proton"
+      },
+      {
+        "role": "candidate",
+        "view": "builtin",
+        "status": "PASS",
+        "rc": 0,
+        "seconds": 61,
+        "archive_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+        "manifest_files": 636,
+        "log_sha256": "d73af082b0e6cc0498d48604015209ef67a4b5a67483a3b4a9ddd84eeaa1cb3e",
+        "markers": "ARCHIVE=PASS x1; MANIFEST=MATCH FILES=636; IMPORTS=INSTALLED_PREFIX NO_WRITES=PASS; SUBSCRIPTION_UI=PASS ROLE=candidate VIEW=builtin"
+      },
+      {
+        "role": "candidate",
+        "view": "proton",
+        "status": "PASS",
+        "rc": 0,
+        "seconds": 63,
+        "archive_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+        "manifest_files": 636,
+        "log_sha256": "25904597c66db17b1a7e57b34850d0dc99d6ee56d489cba55fea6a4c298f5cf1",
+        "markers": "ARCHIVE=PASS x1; MANIFEST=MATCH FILES=636; IMPORTS=INSTALLED_PREFIX NO_WRITES=PASS; SUBSCRIPTION_UI=PASS ROLE=candidate VIEW=proton"
+      }
+    ],
+    "session_count": 4,
+    "marker_validation": "PASS for all 4 session logs (exactly one ARCHIVE=PASS with role SHA-256; one MANIFEST=MATCH FILES=636; IMPORTS=INSTALLED_PREFIX NO_WRITES=PASS; exactly one final SUBSCRIPTION_UI=PASS ROLE/VIEW)",
+    "cleanup": {
+      "status": "PASS",
+      "rc": 0,
+      "netns_before": 0,
+      "netns_after": 0,
+      "environment_before_after": "MATCH",
+      "tmp_xgw_sub_ui_leftovers": 0,
+      "leftover_processes": 0,
+      "inputs_ok": 6
+    },
+    "manifest": {
+      "status": "PASS",
+      "entries": 15,
+      "sha256": "86a190b36ef924718bd71488f149a3809d4f89675c3f8c77de55cf46c7e6a9d4",
+      "guest_rc": 0,
+      "host_verified": true
+    },
+    "shutdown": {
+      "status": "PASS",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T05:23:13Z",
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "note": "inner guest poweroff completed; wrapper fallback POWEROFF_RC=1 during ongoing shutdown"
+    },
+    "session_markers": {
+      "control": {
+        "all_seven_names": true,
+        "includes_white_lists": true
+      },
+      "candidate": {
+        "all_rows": 6,
+        "responding": [
+          "Active",
+          "Slow"
+        ],
+        "full_only": [
+          "Offline",
+          "Expired",
+          "Disabled",
+          "Waiting"
+        ],
+        "white_lists_excluded": true
+      }
+    },
+    "automated_checks": [
+      "no duplicate cards",
+      "empty list and unavailable-core hint",
+      "two replies restored after refresh",
+      "filter retained after tab switch and refresh",
+      "keyboard Space/Left/Tab",
+      "search Expired",
+      "FreePool independence",
+      "no selection/change actions called",
+      "Qt group actions visibility"
+    ],
+    "qt_views_offscreen": true
+  },
+  "browser": {
+    "status": "BLOCKED",
+    "reason": "no browser cache; BROWSER_CACHE_DIR unset; BROWSER_CACHE=PASS marker unavailable",
+    "browser_cache": "BLOCKED",
+    "vms_launched": 0,
+    "sessions_attempted": 0,
+    "sessions_passed": 0,
+    "views": {
+      "firefox": {
+        "status": "BLOCKED",
+        "roles": {
+          "control": "BLOCKED",
+          "candidate": "BLOCKED"
+        },
+        "viewports": {
+          "1280": "BLOCKED",
+          "390": "BLOCKED"
+        }
+      },
+      "chromium": {
+        "status": "BLOCKED",
+        "roles": {
+          "control": "BLOCKED",
+          "candidate": "BLOCKED"
+        },
+        "viewports": {
+          "1280": "BLOCKED",
+          "390": "BLOCKED"
+        }
+      }
+    },
+    "required_markers_missing": [
+      "BROWSER_CACHE=PASS",
+      "BROWSER=<engine> VERSION=<version>",
+      "SERVED_ASSETS=PASS FILES=8",
+      "VIEWPORT=1280 RESULT=PASS",
+      "VIEWPORT=390 RESULT=PASS"
+    ]
+  },
+  "matrix": {
+    "columns": [
+      "builtin",
+      "proton",
+      "firefox",
+      "chromium"
+    ],
+    "rows": {
+      "control": {
+        "builtin": {
+          "status": "PASS",
+          "seconds": 66,
+          "log_sha256": "10598588b8cb6e5c052b0d5bb88335419f5202d6361fe4a155d147ccc2d8dc66"
+        },
+        "proton": {
+          "status": "PASS",
+          "seconds": 62,
+          "log_sha256": "43b8696052dc06047ca61d560f79f5cf03bb82599c2a72d024b16ac3e3adf7e0"
+        },
+        "firefox": {
+          "status": "BLOCKED"
+        },
+        "chromium": {
+          "status": "BLOCKED"
+        }
+      },
+      "candidate": {
+        "builtin": {
+          "status": "PASS",
+          "seconds": 61,
+          "log_sha256": "d73af082b0e6cc0498d48604015209ef67a4b5a67483a3b4a9ddd84eeaa1cb3e"
+        },
+        "proton": {
+          "status": "PASS",
+          "seconds": 63,
+          "log_sha256": "25904597c66db17b1a7e57b34850d0dc99d6ee56d489cba55fea6a4c298f5cf1"
+        },
+        "firefox": {
+          "status": "BLOCKED"
+        },
+        "chromium": {
+          "status": "BLOCKED"
+        }
+      }
+    },
+    "browser_viewports": {
+      "1280": {
+        "firefox": "BLOCKED",
+        "chromium": "BLOCKED"
+      },
+      "390": {
+        "firefox": "BLOCKED",
+        "chromium": "BLOCKED"
+      }
+    },
+    "sessions_passed": 4,
+    "sessions_expected": 8,
+    "vms_launched": 1,
+    "vms_expected": 3,
+    "automatic_pass_criteria_met": false
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "CACHE": "PARTIAL",
+    "OFFLINE_GUEST": "PASS",
+    "ARCHIVE_DELTA": "PASS",
+    "QT_CONTROL_BUILTIN": "PASS",
+    "QT_CONTROL_PROTON": "PASS",
+    "QT_CANDIDATE_BUILTIN": "PASS",
+    "QT_CANDIDATE_PROTON": "PASS",
+    "FIREFOX": "BLOCKED",
+    "CHROMIUM": "BLOCKED",
+    "UI_MANUAL": "BLOCKED",
+    "CLEANUP": "PASS",
+    "MANIFEST": "PASS",
+    "SHUTDOWN": "PASS",
+    "AUTOMATIC_ACCEPTANCE": "BLOCKED",
+    "ARCHIVE": "SKIPPED",
+    "NATIVE_BUILD": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_READY": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 40,
+      "output": "PIN=PASS",
+      "pin_log_sha256": "b3b652a9055fb4d6b2d65a9d477df40702d2c96ce935a683c4847b284ef5f319"
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 4,
+      "output": "TREE=PASS FILES=710 CHANGED=0",
+      "ok": true,
+      "sha256": "deb13e03cc0291fd9a564e471478e08bc24ade37084c08506333483f0da62ad0"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+      "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e"
+    },
+    "CACHE": {
+      "status": "PARTIAL",
+      "rc": 0,
+      "seconds": null,
+      "qt": "PASS",
+      "browser": "BLOCKED"
+    },
+    "OFFLINE_GUEST": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 20,
+      "output": "OFFLINE_GUEST RC=0",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "ARCHIVE_DELTA": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "members": 766,
+      "changed": 24,
+      "output": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=24"
+    },
+    "UI_MANUAL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "reason": "no graphical session; headless offscreen Qt only"
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qt": "PASS",
+      "firefox": "BLOCKED",
+      "chromium": "BLOCKED"
+    },
+    "MANIFEST": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qt_entries": 15,
+      "qt_sha256": "86a190b36ef924718bd71488f149a3809d4f89675c3f8c77de55cf46c7e6a9d4",
+      "browser": "BLOCKED"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 9,
+      "qt": "PASS",
+      "firefox": "BLOCKED",
+      "chromium": "BLOCKED",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T05:23:13Z"
+    },
+    "ARCHIVE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    },
+    "NATIVE_BUILD": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    }
+  },
+  "artifacts": {
+    "pin_log_sha256": "b3b652a9055fb4d6b2d65a9d477df40702d2c96ce935a683c4847b284ef5f319",
+    "identity_sha256": "268fdb4f348fd1de9a3717e8316a2572bd2d91b669273a472fa6e98dcf3a432f",
+    "tree_json_sha256": "deb13e03cc0291fd9a564e471478e08bc24ade37084c08506333483f0da62ad0",
+    "target_heads_sha256": "80eafaf37464082510bb38ae6cad075b342975c4293fe5884582bc3e208498d4",
+    "overlay_qt_json_sha256": "f47695c03a37f17713f98322c7cf408ac7dbd34e2c866ddac34aa36abe5c3235",
+    "qt_cache_sha256_file_sha256": "7a0299a8c7c658c1b50774364f3a093f7bb50949f1997f2410d06c96b0f4eada",
+    "sources_sha256_file_sha256": "4330c0eb7f11a09041ab9b1389e716202b7b3f4916d7484452975774aaa69f8c",
+    "candidate_tar_sha256": "b2f9399f147a66358e50f4bdcf4bf246306e0931636c62d33000da9c0ddc84fc",
+    "control_archive_sha256": "5e1b0a5889b7702b51078d724619774cc97334f4516ff6ba391446f83795daaa",
+    "candidate_archive_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+    "parent_tar_sha256": "fb23e8b1f32b3bc12540910025ada33c9485cc7b4c67df4fe479d0eae063da71",
+    "qt_serial_sha256": "cb8a69a4010298ad1ef65f642966e551f405b81a971dc7a4a861688353087b85",
+    "qt_run_host_sha256": "4b4d369cb9cf410910a696e98618eede8fbbd906d3b66cec62ed84979e90a848",
+    "qt_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "qt_image_check_sha256": "4cd1412ec4dcf748df5d21a47c0e8d42c368c1ff33f208d0ff5a56382e262646",
+    "delta_log_sha256": "03be2845f11148b2ab9f872a413a447d80a912994b01bd58236b43eca28d11b9",
+    "control_builtin_log_sha256": "10598588b8cb6e5c052b0d5bb88335419f5202d6361fe4a155d147ccc2d8dc66",
+    "control_proton_log_sha256": "43b8696052dc06047ca61d560f79f5cf03bb82599c2a72d024b16ac3e3adf7e0",
+    "candidate_builtin_log_sha256": "d73af082b0e6cc0498d48604015209ef67a4b5a67483a3b4a9ddd84eeaa1cb3e",
+    "candidate_proton_log_sha256": "25904597c66db17b1a7e57b34850d0dc99d6ee56d489cba55fea6a4c298f5cf1",
+    "rc_log_sha256": "873e5245662fdebcf1b2e7234180de0e95edbb48fc8c5ee95e5ba2e6e7925ce0",
+    "cleanup_log_sha256": "f6a446d68df12217611a8417f2494f09b0b869cd2a65d70e3a721de713210754",
+    "offline_log_sha256": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4",
+    "results_manifest_sha256": "86a190b36ef924718bd71488f149a3809d4f89675c3f8c77de55cf46c7e6a9d4",
+    "browser_cache_check_sha256": "b448d7ed17f447e2dc05e471b721dc0df02b9a283a4c49c6a99a5e9426902d7e",
+    "helper_release_subscription_ui_sha256": "257d9020a8a9c2de10dc1194b38845fdaf81e7be84b8664ca787f0e3c2ea5fdc",
+    "helper_subscription_ui_session_sha256": "ce917cb6a8271bf2de11f1a443e81624bee6dc659b7a07268de932a8a8a82797"
+  },
+  "preservation": {
+    "inputs": true,
+    "control_archive": true,
+    "candidate_archive": true,
+    "candidate_tar": true,
+    "qt_cache_hardlink": true,
+    "qt_result": true,
+    "qt_logs": true,
+    "qt_manifest": true,
+    "identity_and_tree": true,
+    "browser_cache_absent": true,
+    "previous_reports": true
+  },
+  "first_error": null,
+  "blocked_reason": "Firefox and Chromium groups: no browser cache (BROWSER_CACHE_DIR unset, browser-base.qcow2/json absent); 4 of 8 sessions and 1 of 3 VMs unavailable. UI_MANUAL: no graphical session in headless VM.",
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
