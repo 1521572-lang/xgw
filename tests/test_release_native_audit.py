@@ -55,6 +55,16 @@ def test_independent_native_archives_match_both_references(prepared):
         assert result[label]["ok"] and result[label]["changed_members"] == 0
 
 
+def test_mobile_archive_requires_its_own_reference_and_change_list(prepared, monkeypatch):
+    with pytest.raises(ValueError, match="Unexpected release input list"):
+        native.audit(**vars(prepared), mobile_group=True)
+    monkeypatch.setattr(native, "MOBILE_CHANGES", native.CHANGES)
+    with pytest.raises(ValueError, match="archive SHA-256 mismatch"):
+        native.audit(**vars(prepared), mobile_group=True)
+    monkeypatch.setattr(native, "MOBILE_REHEARSAL", native.REHEARSAL)
+    assert native.audit(**vars(prepared), mobile_group=True)["ok"]
+
+
 def test_repeated_builds_can_be_identical_but_wrong(prepared):
     for archive in prepared.first, prepared.second:
         build(archive, binary=b"different", libc="newer")

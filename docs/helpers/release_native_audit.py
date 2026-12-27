@@ -16,6 +16,8 @@ from .release_repack import BASE_SHA256
 
 REHEARSAL = "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e"
 CHANGES = "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd"
+MOBILE_REHEARSAL = "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e"
+MOBILE_CHANGES = "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8"
 GCC = "13.3.0-6ubuntu2~24.04.2"
 GLIBC = "2.39-0ubuntu8.13"
 NATIVE = "xgw/zapret2/1.0.9/"
@@ -88,19 +90,21 @@ def inspect_build(archive: Path, reference: Path, expected: str) -> dict:
 
 
 def audit(baseline: Path, rehearsal: Path, control: Path, first: Path, second: Path,
-          changes: Path, source: Path) -> dict:
+          changes: Path, source: Path, *, mobile_group: bool = False) -> dict:
+    reference = MOBILE_REHEARSAL if mobile_group else REHEARSAL
+    expected_changes = MOBILE_CHANGES if mobile_group else CHANGES
     paths = (baseline, rehearsal, control, first, second)
     if len({(p.stat().st_dev, p.stat().st_ino) for p in paths}) != len(paths):
         raise ValueError("Expected distinct input and output files")
     if len({p.parent.resolve() for p in paths[2:]}) != 3:
         raise ValueError("Expected three independent output directories")
-    if digest(changes) != CHANGES:
+    if digest(changes) != expected_changes:
         raise ValueError("Unexpected release input list")
     names = changes.read_text(encoding="utf-8").splitlines()
-    count = compare(baseline, BASE_SHA256, rehearsal, REHEARSAL, source, names)
+    count = compare(baseline, BASE_SHA256, rehearsal, reference, source, names)
     check = inspect_build(control, baseline, BASE_SHA256)
-    a = inspect_build(first, rehearsal, REHEARSAL)
-    b = inspect_build(second, rehearsal, REHEARSAL)
+    a = inspect_build(first, rehearsal, reference)
+    b = inspect_build(second, rehearsal, reference)
     return {
         "ok": check["ok"] and a["ok"] and b["ok"],
         "reproducible": a["sha256"] == b["sha256"],
@@ -114,6 +118,8 @@ def main() -> int:
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("environment").add_argument("--baseline", type=Path, required=True)
     check = commands.add_parser("compare")
+    check.add_argument("--mobile-group", action="store_true",
+                       help="verify the pinned mobile subscription archive and its change list")
     for name in ("baseline", "rehearsal", "control", "first", "second", "changes", "source"):
         check.add_argument("--" + name, type=Path, required=True)
     args = vars(parser.parse_args())
