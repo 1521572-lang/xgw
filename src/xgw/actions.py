@@ -228,8 +228,10 @@ def pin(
         row = next((row for row in store.all_nodes() if row["tag"] == tag), {})
         name = row.get("name") or tag
         key = row.get("fingerprint") or next(info.fingerprint for info in view if info.tag == tag)
-        if blocked_server_name(name) or any(fp.startswith(key) for fp in excluded):
-            return Outcome(2, "Сервер с меткой «белые списки» исключён из выбора.")
+        if cfg.managed.mobile_lists is not True and (
+                blocked_server_name(name) or blocked_server_name(tag)
+                or any(fp.startswith(key) for fp in excluded)):
+            return Outcome(2, "Группа «Мобильный интернет» (белые списки) отключена для VPN.")
         candidates = [item for item in inventory
                       if isinstance(item.get("fingerprint"), str)
                       and item["fingerprint"].startswith(key)]

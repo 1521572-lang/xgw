@@ -78,7 +78,7 @@ class XgwBridge(VpnUiBridge):
     @property
     def busy(self):
         return bool(self.waiting) or any(self.client.actions.busy(key) for key in
-                                       ("power", "pin", "unpin", "freepool/pin"))
+                                       ("power", "pin", "unpin", "freepool/pin", "mobile-lists"))
 
     @property
     def can_select(self):
@@ -108,6 +108,7 @@ class XgwBridge(VpnUiBridge):
                 ("on" if target.get("on") else "off")) or
                 (key == "pin" and (pin or {}).get("tag") == target.get("tag")) or
                 (key == "unpin" and "pin" in state and pin is None) or
+                (key == "mobile-lists" and state.get("mobile_lists") is target.get("on")) or
                 (key == "freepool/pin" and "pin" in pool and pool["pin"] == target.get("id")))
             if not self.client.actions.busy(key) and matched:
                 self.waiting.pop(key)
@@ -141,7 +142,7 @@ class XgwBridge(VpnUiBridge):
         self.wan_changed.emit(None)
 
     def on_action(self, key, ok, text):
-        if key not in ("power", "pin", "unpin", "freepool/pin"):
+        if key not in ("power", "pin", "unpin", "freepool/pin", "mobile-lists"):
             return  # Ответы страниц выводятся в их собственном окне.
         self.show_message("Команда принята; ожидаю состояние шлюза." if ok and key in self.waiting
                           else text)
@@ -291,7 +292,9 @@ class XgwBridge(VpnUiBridge):
             flow = model.pool_flow(state) or {}
             return str(flow.get("endpoint_country") or "").upper()
         main = model.main_server(state)
-        servers = state.get("servers") or []
+        servers = list(state.get("servers") or [])
+        if state.get("mobile_lists") is True:
+            servers.extend(state.get("mobile_servers") or [])
         if main is not None:
             row = next((row for row in servers if row.get("tag") == main.tag), {})
         else:

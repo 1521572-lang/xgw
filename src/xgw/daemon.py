@@ -1114,6 +1114,8 @@ class Daemon:
         self._new_waiting: set[str] = set()
         self._new_admitted_at: float | None = None
         self._excluded_labels: set[str] | None = None
+        # Preserve the unfiltered feed for panel rewrites, never for a rebuild.
+        self._panel_inventory: engine.Inventory | None = None
         self._inventory_full: engine.Inventory | None = None  # с ждущими — для панели
         # Отпечатки, которые sing-box вёл за последние сутки (wall): вернувшаяся запись
         # подписки отличается в строке состава от нового сервера.
@@ -1531,7 +1533,11 @@ class Daemon:
             self._build.discard = True
             self._build.wake = self.poke
             previous._build = None
-        same = engine.sources_key(previous.cfg) == engine.sources_key(self.cfg)
+        consent_changed = previous.cfg.managed.mobile_lists != self.cfg.managed.mobile_lists
+        same = not consent_changed and engine.sources_key(previous.cfg) == engine.sources_key(self.cfg)
+        if consent_changed:
+            # Discard both the old admission decision and its in-flight request.
+            self._request("refresh")
         if previous._fetch is not None and same:
             self._fetch = previous._fetch
             self.next_refresh = previous.next_refresh
@@ -1555,6 +1561,7 @@ class Daemon:
         self._new_admitted_at = previous._new_admitted_at
         self._inventory_full = previous._inventory_full
         self._excluded_labels = previous._excluded_labels
+        self._panel_inventory = previous._panel_inventory
         self._rebuild_asked = True
         if previous.cfg.managed.routes != self.cfg.managed.routes:
             # Свой сервер устройства (Ф4) выбран в панели — его ждут сразу. С 0.2.0 это только
@@ -1886,7 +1893,9 @@ class Daemon:
 
             return standalone.tick(self, applied, now)
         self._standalone_exiting = False
-        if self._excluded_labels is None:
+        if self.cfg.managed.mobile_lists is True:
+            self._excluded_labels = set()
+        elif self._excluded_labels is None:
             self._excluded_labels = engine.excluded_inventory_ids(engine.load_inventory(self.paths))
             self._excluded_labels.update(engine.excluded_inventory_ids(self.store.all_nodes()))
         if self._excluded_labels and self._retire_excluded(self._excluded_labels, applied):
@@ -3285,10 +3294,12 @@ class Daemon:
         self._save_errors(inventory)
         retired = False
         if inventory.nodes:
-            blocked = builder.label_exclusions(inventory.nodes)
+            blocked = (set() if self.cfg.managed.mobile_lists is True
+                       else builder.label_exclusions(inventory.nodes))
             if not inventory.complete:
                 blocked.update(self._excluded_labels or ())
             self._excluded_labels = blocked
+            self._panel_inventory = inventory if blocked else None
             self._save_inventory(inventory)
             if blocked:
                 # A partial refresh cannot re-admit a previously forbidden endpoint.
@@ -3336,30 +3347,22 @@ class Daemon:
 
     def _retire_excluded(self, blocked: set[str], base: dict | None) -> bool:
         """Stop new connections even if a partial refresh prevents a normal rebuild."""
-        prefixes = {fp[:4] for fp in blocked}
-
-        def affected(config):
-            return [info for info in builder.applied_nodes(config)
-                    if info.fingerprint[:4] in prefixes
-                    and any(fp.startswith(info.fingerprint) for fp in blocked)]
-
+        # Avoid a database read on every tick if no applied or pending route matches.
         pending = self.paths.pending_config_file
-        if pending.exists() and affected(engine.read_json(pending)):
-            # An old deferred restart must never restore a forbidden endpoint.
-            pending.unlink(missing_ok=True)
-        if not base or not (matches := affected(base)):
+        deferred = engine.read_json(pending) if pending.exists() else None
+        if not (builder.excluded_tags(base, blocked, {})
+                or builder.excluded_tags(deferred, blocked, {})):
             return False
         stored = {row["tag"]: row["fingerprint"] for row in self.store.all_nodes()}
-        banned = set()
-        for info in matches:
-            key = stored.get(info.tag) or info.fingerprint
-            if key in blocked or (len(key) < 8 and any(fp.startswith(key) for fp in blocked)):
-                banned.add(info.tag)
-        if not banned:
+        if builder.excluded_tags(deferred, blocked, stored):
+            # An old deferred restart must never restore a forbidden endpoint.
+            pending.unlink(missing_ok=True)
+        banned = builder.excluded_tags(base, blocked, stored)
+        if not base or not banned:
             return False
         pin = self._pin()
-        if (pin and any(pinning.same_server(tag, pin["tag"]) for tag in banned)
-                and self._release_pin(pin["tag"])):
+        if pin and any(pinning.same_server(tag, pin["tag"]) for tag in banned):
+            self._release_pin(pin["tag"])
             self._save_pin(None)
         if self.main and self.main.get("tag") in banned:
             self._release_main()
@@ -3368,8 +3371,8 @@ class Daemon:
             {"tag": row["tag"], **replacement} if row.get("tag") in banned else row
             for row in base["outbounds"]
         ]}
-        return self._report(self.applier.apply_api_only(patched, base=base),
-                            "исключение серверов с меткой «белые списки»")
+        outcome = self.applier.retire_routes(patched, base=base)
+        return self._report(outcome, "исключение серверов группы «Мобильный интернет»")
 
     def _hold_new(self, inventory: engine.Inventory, *, admit: bool) -> engine.Inventory:
         """Новые серверы подписки (отпечатков не было в прошлом списке) — в работу пачкой,
@@ -3699,8 +3702,8 @@ class Daemon:
         self.notifier.event("subscription", text, notify=alert)
 
     def _save_inventory(self, inventory: engine.Inventory) -> None:
-        if inventory is self.inventory and self._inventory_full is not None:
-            inventory = self._inventory_full  # серверы, ждущие пачки (_hold_new), панель видит
+        if inventory is self.inventory:
+            inventory = self._panel_inventory or self._inventory_full or inventory
         try:
             engine.save_inventory(self.paths, self.cfg, inventory,
                                   excluded_labels=self._excluded_labels)
@@ -5294,7 +5297,9 @@ class Daemon:
             return self.main if self._main_pinned and self.cfg.speed.sticky else None
 
         prior = copy.copy(choice())
-        tag = prior.get("tag") if prior and not blocked_server_name(prior.get("name")) else None
+        tag = prior.get("tag") if prior and (
+            self.cfg.managed.mobile_lists is True or not blocked_server_name(prior.get("name"))
+        ) else None
         if tag and any(info.tag == tag for info in builder.applied_nodes(patched)):
             try:
                 if self.api.balancer_state(BALANCER_TAG).override != tag:
@@ -7186,9 +7191,12 @@ class Daemon:
         if pin is None:
             return
         name = pin.get("name") or pin["tag"]
-        if blocked_server_name(name):
-            if self._release_pin(pin["tag"]):
-                self._save_pin(None)
+        if self.cfg.managed.mobile_lists is not True and (
+                blocked_server_name(name) or blocked_server_name(pin["tag"])
+                or any(fp.startswith(pin["tag"].rpartition("-")[2])
+                       for fp in self._excluded_labels or () if builder.TAG_RE.fullmatch(pin["tag"]))):
+            self._release_pin(pin["tag"])
+            self._save_pin(None)
             return
         if not pinning.active(pin, self.wall()):
             if self._release_pin(pin["tag"]):

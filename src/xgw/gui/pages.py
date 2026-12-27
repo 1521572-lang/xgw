@@ -440,6 +440,7 @@ class ServersPage(QWidget):
         for i, (title, tip) in enumerate((
             ("Отвечают", "Работающие участники и запасные со свежей успешной проверкой."),
             ("Все", "Включая отключённые, недоступные и ожидающие проверки серверы."),
+            (listing.MOBILE_TITLE, "Серверы мобильных списков всех подписок."),
         )):
             button = QPushButton(title)
             button.setObjectName("seg")
@@ -448,9 +449,13 @@ class ServersPage(QWidget):
             self.subscription_filter.addButton(button, i)
             tabs.addWidget(button)
         self.subscription_filter.button(0).setChecked(True)
+        self.subscription_filter.button(2).hide()
         self.subscription_filter.idClicked.connect(lambda _index: self._show_subs())
         tabs.addStretch(1)
         box.addLayout(tabs)
+        self.mobile_toggle = _button("", self._mobile_toggle)
+        self.mobile_toggle.hide()
+        box.addWidget(self.mobile_toggle, 0, Qt.AlignmentFlag.AlignLeft)
         self.groups_box = QVBoxLayout()
         self.groups_box.setSpacing(14)
         box.addLayout(self.groups_box)
@@ -565,8 +570,24 @@ class ServersPage(QWidget):
         found = listing.notes(state)
         set_text(self.notes, " ".join(found))
         self.notes.setVisible(bool(found))
+        allowed = (state or {}).get("mobile_lists") is True
+        available = bool((state or {}).get("mobile_servers")) or allowed
+        self.subscription_filter.button(2).setVisible(available)
+        if not available and self.subscription_filter.checkedId() == 2:
+            self.subscription_filter.button(0).setChecked(True)
         responding = self.subscription_filter.checkedId() == 0
-        groups = listing.groups(state, self.query, responding_only=responding)
+        mobile = self.subscription_filter.checkedId() == 2
+        self.mobile_toggle.setVisible(mobile)
+        self.mobile_toggle.setText("Запретить для VPN" if allowed else "Разрешить для VPN")
+        self.mobile_toggle.setEnabled(not self.main.client.actions.busy("mobile-lists"))
+        tip(self.mobile_toggle, "Общее разрешение для мобильных списков всех подписок.")
+        if mobile:
+            items = tuple(listing.server_item(row, state)
+                          for row in listing.mobile_rows(state, self.query))
+            groups = [listing.Group("mobile:", listing.MOBILE_TITLE, f"серверов {len(items)}",
+                                    items, False, False)] if items else []
+        else:
+            groups = listing.groups(state, self.query, responding_only=responding)
         keep = set()
         for position, group in enumerate(groups):
             widget = self.groups.get(group.source)
@@ -587,6 +608,9 @@ class ServersPage(QWidget):
                  "Серверов пока нет. Добавьте подписку в разделе «Подписки».")
         if responding and not self.query and (state or {}).get("servers"):
             empty = "Нет свежих ответов. Проверьте запасные или откройте «Все»."
+        if not self.query and not groups and available and (mobile or not state.get("servers")):
+            empty = ("В мобильной группе пока нет серверов." if mobile
+                     else "Обычных серверов по этому фильтру нет. Мобильные показаны отдельно.")
         set_text(self.empty, empty if not groups else "")
         self.empty.setVisible(not groups)
         self._show_removed()
@@ -727,6 +751,15 @@ class ServersPage(QWidget):
 
     def run(self, name: str, body: dict | None = None, key: str | None = None) -> None:
         self.main.client.act(name, body or {}, key=key or name)
+
+    def _mobile_toggle(self) -> None:
+        on = (self.state or {}).get("mobile_lists") is not True
+        session = self.main.client.session
+        if on and not self.confirm(listing.MOBILE_TITLE, listing.MOBILE_CONFIRM, "Разрешить"):
+            return
+        if (self.state and self.main.client.session is session
+                and self.state.get("mobile_lists") is not on):
+            self.run("mobile-lists", {"on": on, "confirmed": on})
 
     def _sticky(self) -> None:
         self.run("sticky", {"on": self.sticky.isChecked()})

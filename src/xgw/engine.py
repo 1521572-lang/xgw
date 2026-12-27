@@ -173,10 +173,11 @@ def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory, *,
         reason = builder.skip_reason(
             node, cfg, include_re, exclude_re, dead=dead, served=served, excluded=excluded,
         )
-        if node.fingerprint in forbidden:
-            reason = "label"
-        elif node.retained:
+        mobile = node.fingerprint in forbidden
+        if node.retained:
             reason = "retained"
+        elif mobile and cfg.managed.mobile_lists is not True:
+            reason = "label"
         row = {
             "fingerprint": node.fingerprint,
             "name": node.name,
@@ -185,6 +186,8 @@ def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory, *,
             "core": node.capability,
             "skip": "" if reason == "excluded" else reason,
         }
+        if mobile:
+            row["mobile"] = True
         if not reason or reason == "excluded":
             code = countries.lookup(node.address)
             if code:
@@ -239,7 +242,8 @@ def excluded_inventory_ids(rows: list[dict]) -> set[str]:
     """Also recognise inventory saved by older versions before the label policy."""
     return {row["fingerprint"] for row in rows
             if isinstance(row.get("fingerprint"), str) and row["fingerprint"]
-            and (row.get("skip") == "label" or blocked_server_name(row.get("name")))}
+            and (row.get("mobile") is True or row.get("skip") == "label"
+                 or blocked_server_name(row.get("name")) or blocked_server_name(row.get("tag")))}
 
 
 def _inventory_core(cfg: config.Config, node: dict) -> str | None:

@@ -552,6 +552,7 @@ class Panel:
     def _servers(
         self, members: list[dict], spares: list[dict], quotas: dict | None = None,
         *, cfg: Config, countries: dict[str, str] | None = None,
+        include_mobile: bool = False,
     ) -> tuple[list[dict], list[dict]]:
         """Все серверы подписок и отдельно — убранные из списка.
 
@@ -576,7 +577,7 @@ class Panel:
                     if fingerprint and len(found) == 1:
                         fingerprint = found[0]
                 if fingerprint:
-                    if blocked_server_name(entry.get("name")):
+                    if blocked_server_name(entry.get("name")) or blocked_server_name(entry.get("tag")):
                         forbidden.add(fingerprint)
                     live[fingerprint] = (role, entry)
         # A delayed core rebuild must not put a withdrawn entry back into a complete feed.
@@ -592,11 +593,14 @@ class Panel:
         seen: set[tuple[str, str]] = set()
         for item in listing:
             fingerprint, source = item.get("fingerprint"), item.get("source") or ""
-            if (not isinstance(fingerprint, str) or (source, fingerprint) in seen
-                    or item.get("skip") == "retained"
-                    or fingerprint in forbidden or blocked_server_name(item.get("name"))):
+            if (not isinstance(fingerprint, str) or not fingerprint
+                    or (source, fingerprint) in seen or item.get("skip") == "retained"):
                 continue
-            if len(fingerprint) < 8 and any(fp.startswith(fingerprint) for fp in forbidden):
+            mobile = (fingerprint in forbidden or blocked_server_name(item.get("name"))
+                      or (len(fingerprint) < 8 and any(fp.startswith(fingerprint)
+                                                     for fp in forbidden)))
+            locked = mobile and cfg.managed.mobile_lists is not True
+            if locked and not include_mobile:
                 continue
             seen.add((source, fingerprint))
             role, entry = live.get(fingerprint, ("", {}))
@@ -615,11 +619,17 @@ class Panel:
                 # У служебных записей («Осталось 5 ГБ») множителя нет — это не серверы.
                 row["multiplier"] = cost.multiplier(row["name"], cfg.filters.multiplier_regex)
             if fingerprint in removed:
-                gone.append(row)
+                if not locked:
+                    gone.append(row)
                 continue
+            if mobile:
+                row["mobile"] = True
             if fingerprint in disabled:
                 # pending — в ядре он ещё есть: демон уберёт его на ближайшем шаге.
                 row.update(status="disabled", pending=bool(role))
+            elif locked:
+                # Never expose a stale live tag or a pin action while consent is off.
+                row.update(status="skipped", skip="label")
             elif role == "member":
                 row.update(
                     status="member", tag=entry.get("tag"), alive=entry.get("alive"),
@@ -730,12 +740,23 @@ class Panel:
             tags.add(flow["tag"])
         countries = server_geo.applied_countries(self.paths, tags) if xray_ok else {}
         mark("geoip")
-        servers, gone = self._servers(members, spares, quotas, cfg=cfg, countries=countries)
+        servers, gone = self._servers(members, spares, quotas, cfg=cfg, countries=countries,
+                                      include_mobile=True)
         for row in servers:
             if row["status"] in ("member", "spare"):
                 row["responding"] = xray_ok and subscription_responding(
                     row, now, snapshot.get("updated"), scan_minutes=cfg.probe.scan_spares_minutes,
                 )
+        # A shared endpoint can be listed under several subscriptions. It has
+        # one route/tag, so expose one mobile row with all its source names.
+        mobile = {}
+        for row in servers:
+            if row.get("mobile"):
+                item = mobile.setdefault(row["fingerprint"], row)
+                item.setdefault("sources", []).append(row["source"])
+                if blocked_server_name(row["name"]):
+                    item["name"] = row["name"]
+        servers = [row for row in servers if not row.get("mobile")]
         if countries.get(flow.get("tag")):
             pool_summary = {**pool_summary, "traffic": {
                 **flow, "endpoint_country": countries[flow["tag"]],
@@ -835,6 +856,8 @@ class Panel:
                 "hold_minutes": cfg.speed.hold_minutes,
             },
             "servers": servers,
+            "mobile_servers": list(mobile.values()),
+            "mobile_lists": cfg.managed.mobile_lists is True,
             "removed": gone,
             "sources": sources,
             "pin": pin,
@@ -2225,6 +2248,16 @@ class Panel:
             if outcome.ok:
                 self._wake()
             return outcome
+        if name == "mobile-lists":
+            on = body.get("on")
+            if not isinstance(on, bool) or (on and body.get("confirmed") is not True):
+                return actions.Outcome(2, "Подтвердите разрешение для группы «Мобильный интернет».")
+            changed = managed.set_mobile_lists(store_path, on)
+            if changed:
+                self._event("Мобильный интернет — " + ("разрешён для VPN" if on else "отключён"))
+            self._wake(notify=changed)
+            return actions.Outcome(0, "Настройка группы «Мобильный интернет» сохранена.",
+                                   changed=changed)
         if name == "sticky":
             on = body.get("on")
             if not isinstance(on, bool):
@@ -2256,6 +2289,11 @@ class Panel:
         if entry is None:
             return actions.Outcome(2, "такого сервера сейчас нет ни в работе, ни среди запасных")
         name = entry.get("name") or entry.get("tag") or tag
+        if self.cfg.managed.mobile_lists is not True:
+            blocked = engine.excluded_inventory_ids(engine.load_inventory(self.paths))
+            key = str(entry.get("fingerprint") or tag.rpartition("-")[2])
+            if blocked_server_name(name) or (key and any(fp.startswith(key) for fp in blocked)):
+                return actions.Outcome(2, "Группа «Мобильный интернет» отключена для VPN.")
         if float(entry.get("cost") or 0.0) >= SKIP_PRICE:
             return actions.Outcome(
                 2, f"скорость «{name}» не замеряется: серверы x100 — для LTE"

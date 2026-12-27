@@ -626,6 +626,7 @@ class Managed:
     core: dict[str, str] = field(default_factory=dict)
     # Основной сервер включён или выключен в панели (speed.sticky); None — как в config.toml.
     sticky: bool | None = None
+    mobile_lists: bool = False
     # Российские адреса мимо Xray у самой машины и контейнеров включены или выключены в панели
     # (routing.kernel_direct); None — как в config.toml.
     kernel_direct: bool | None = None
@@ -780,6 +781,7 @@ def _merge_managed(cfg: Config, path: Path, *, legacy_zapret: dict | None = None
             cfg.managed.links.append(link)
     cfg.managed.disabled = list(data["disabled"])
     cfg.managed.removed = list(data["removed"])
+    cfg.managed.mobile_lists = data.get("mobile_lists") is True
     cfg.managed.priority = dict(data["priority"])
     cfg.managed.core = dict(data["core"])
     if data["sticky"] is not None:

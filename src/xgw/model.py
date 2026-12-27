@@ -35,10 +35,18 @@ _TOKEN_RE = re.compile(r"\b[A-Z]{2}\b")
 
 
 # Numbers attached to a label are common. Only adjacent letters extend the word.
+_LIST = r"спис(?:ки|ков|кам|ками|ках|ок|ка|ку|ком|ке)"
+_MOBILE = r"(?:моб(?:ильн(?:ый|ого|ые|ых|ом|ая|ой|ую|ым))?|сотов(?:ый|ого|ых|ые))"
+_MOBILE_NET = rf"{_MOBILE} ?(?:интернет[ае]?|сеть|сети|сетей|инет[а]?)"
+_NETWORK = rf"(?:{_MOBILE_NET}|mobile (?:internet|data|network)|lte|[345]g)"
 _WHITE_LIST = re.compile(
-    r"(?<![^\W\d_])(?:бел(?:ые|ых|ым|ыми|ый|ого|ому|ом) ?спис"
-    r"(?:ки|ков|кам|ками|ках|ок|ка|ку|ком|ке)"
-    r"|white ?lists?)(?![^\W\d_])"
+    rf"(?<![^\W\d_])(?:бел(?:ые|ых|ым|ыми|ый|ого|ому|ом)? ?{_LIST}"
+    rf"|(?:white|allow) ?lists?|{_MOBILE} ?{_LIST}"
+    rf"|(?:{_LIST}|бс|wl) (?:(?:для|под) )?{_NETWORK}|{_NETWORK} (?:{_LIST}|бс|wl|lists?)"
+    rf"|{_LIST} (?:для |под )?{_MOBILE} (?:оператор(?:а|ов)?|связи|трафика)"
+    rf"|{_LIST} (?:для |под )?мобил(?:ы|ьных|ку|ок|ки)|mobile lists?"
+    rf"|{_MOBILE_NET}|mobile (?:internet|data) lists?"
+    r"|обход бс)(?![^\W\d_])"
 )
 _CYRILLIC_LOOKALIKES = str.maketrans("acekox", "асекох")
 

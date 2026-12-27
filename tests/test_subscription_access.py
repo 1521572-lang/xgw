@@ -25,6 +25,63 @@ def test_exclude_provider_labels(name):
     assert blocked_server_name(name)
 
 
+@pytest.mark.parametrize("name", [
+    "БЕЛ. списки", "Бeл. cпиcки №2", "Бел.список", "бел. списков", "Бел_списки-1",
+    "Списки для мобильного интернета", "Список под мобильные сети", "моб. списки",
+    "Мобильный интернет", "Списки для LTE", "Список 4G", "Списки для мобилы",
+    "Mobile lists", "Mobile data lists", "Allowlist", "Обход БС",
+])
+def test_mobile_list_names(name):
+    assert blocked_server_name(name)
+
+
+@pytest.mark.parametrize("name", [
+    "Список серверов", "Белград", "LTE", "Важные списки", "Мобильный клиент",
+    "DE Mobile", "x100", "Mobile game", "белый шум", "Мобильный оператор",
+])
+def test_ordinary_names_do_not_grant_or_deny_by_price_or_country(name):
+    assert not blocked_server_name(name)
+
+
+def test_mobile_policy_filters_all_sources_and_preserves_user_exclusions():
+    _, cfg, selection = _build()
+    first, second = selection.members
+    spare = selection.spares[0]
+    mobile = replace(first, name="бел. списки", source="A")
+    alias = replace(first, name="NL", source="B")
+    disabled = replace(second, name="Mobile lists", source="B")
+    cfg.managed.disabled = [second.fingerprint]
+    cfg.managed.routes = {"192.168.50.101": first.fingerprint}
+    nodes = [alias, mobile, disabled, spare]
+    chosen = builder.select_nodes(nodes, cfg, prefer=[first.fingerprint], reserve=first.fingerprint)
+    assert chosen.members == [spare] and not chosen.spares and not chosen.reserve
+    assert not builder.device_routes(cfg, builder.build(cfg, chosen, hosts={}).nodes)
+    only = builder.select_nodes(nodes[:-1], cfg)
+    assert not only.members and not only.spares
+    with pytest.raises(builder.BuildError, match="балансировщика"):
+        builder.build(cfg, only, hosts={})
+    cfg.managed.mobile_lists = True
+    chosen = builder.select_nodes(nodes, cfg, prefer=[first.fingerprint])
+    assert {node.fingerprint for node in chosen.members} == {first.fingerprint, spare.fingerprint}
+    assert builder.device_routes(cfg, builder.build(cfg, chosen, hosts={}).nodes)
+    cfg.managed.removed = [first.fingerprint]
+    assert builder.select_nodes(nodes, cfg).members == [spare]
+
+
+def test_old_mobile_chains_are_excluded_even_when_their_child_names_are_ordinary():
+    config = {"outbounds": [
+        {"tag": "бел. списки", "protocol": "vless"},
+        {"tag": "hop", "protocol": "socks", "proxySettings": {"tag": "бел. списки"}},
+        {"tag": "proxy-nl-1111", "protocol": "vless",
+         "streamSettings": {"sockopt": {"dialerProxy": "hop"}}},
+        {"tag": "proxy-nl-1112", "protocol": "vless"},
+    ]}
+    assert builder.excluded_tags(config, set(), {}) == {"бел. списки", "hop", "proxy-nl-1111"}
+    assert builder.excluded_tags(config, {"1112abad"}, {"proxy-nl-1112": "1112abcd"}) == {
+        "бел. списки", "hop", "proxy-nl-1111",
+    }
+
+
 @pytest.mark.parametrize("name", ["DE x100", "Белый шум", "whiteboard", "NL", None])
 def test_keep_other_names(name):
     assert not blocked_server_name(name)

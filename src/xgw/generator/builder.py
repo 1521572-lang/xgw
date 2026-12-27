@@ -118,6 +118,31 @@ def _is_ipv6(address: str) -> bool:
         return False
 
 
+def excluded_tags(config: Mapping | None, blocked: set[str], known: Mapping[str, str]) -> set[str]:
+    """Match applied and saved routes, including old short tags and chained outbounds."""
+    if not isinstance(config, Mapping):
+        return set()
+    rows = {row["tag"]: row for row in config.get("outbounds") or ()
+            if isinstance(row, dict) and isinstance(row.get("tag"), str)
+            and row.get("protocol") != "blackhole"}
+    denied = set()
+    for tag in rows:
+        match = _TAG_RE.fullmatch(tag)
+        key = known.get(tag) or (match.group(3) if match else "")
+        if (blocked_server_name(tag) or key in blocked
+                or (key and len(key) < 8 and any(fp.startswith(key) for fp in blocked))):
+            denied.add(tag)
+    if not denied:
+        return denied
+    # An old generation may have a different chain than the current subscription.
+    while True:
+        children = {tag for tag, row in rows.items() if tag not in denied
+                    and any(parent in denied for parent in _upstream_tags(row))}
+        if not children:
+            return denied
+        denied.update(children)
+
+
 def label_exclusions(nodes: Sequence[ServerNode]) -> set[str]:
     """Reject aliases of a forbidden endpoint and all paths through a forbidden dialer."""
     blocked = {node.fingerprint for node in nodes
@@ -129,7 +154,7 @@ def label_exclusions(nodes: Sequence[ServerNode]) -> set[str]:
     for node in nodes:
         if node.keep_tag:
             tags[node.fingerprint].add(node.keep_tag)
-        if dialer := _dialer(node.outbound):
+        for dialer in _upstream_tags(node.outbound):
             dependents[dialer].add(node.fingerprint)
     pending = list(blocked)
     while pending:
@@ -155,7 +180,7 @@ def skip_reason(
     сервер закреплён за Xray, нет sing-box, а при served — сервера нет среди тех, что
     sing-box сейчас ведёт).
     """
-    if blocked_server_name(node.name):
+    if cfg.managed.mobile_lists is not True and blocked_server_name(node.name):
         return "filter"
     if excluded is not None:
         if node.fingerprint in excluded:
@@ -236,7 +261,7 @@ def select_nodes(
 
     chains: list[ServerNode] = []
     chain_tags: set[str] = set()
-    forbidden = label_exclusions(nodes)
+    forbidden = label_exclusions(nodes) if cfg.managed.mobile_lists is not True else set()
     unique: dict[str, ServerNode] = {}
     for node in nodes:
         if node.fingerprint in forbidden:
@@ -245,6 +270,8 @@ def select_nodes(
                 stats["filter"] += 1
             continue
         if node.keep_tag:
+            if node.fingerprint in excluded:
+                continue
             if node.keep_tag not in chain_tags:
                 chain_tags.add(node.keep_tag)
                 chains.append(node)
@@ -329,6 +356,12 @@ def select_nodes(
         members=members, spares=spares, chains=chains, warnings=warnings, stats=stats,
         reserve=backup, scores=rated,
     )
+
+
+def _upstream_tags(outbound: dict) -> tuple[str, ...]:
+    proxy = outbound.get("proxySettings")
+    tag = proxy.get("tag") if isinstance(proxy, dict) else None
+    return tuple(value for value in (_dialer(outbound), tag) if isinstance(value, str) and value)
 
 
 def _dialer(outbound: dict) -> str | None:
@@ -423,15 +456,13 @@ def pool_outbound_keys(
 def _referenced_chains(nodes: Sequence[ServerNode], chains: list[ServerNode]) -> list[ServerNode]:
     by_tag = {node.keep_tag: node for node in chains}
     needed: set[str] = set()
-    queue = [tag for tag in (_dialer(node.outbound) for node in nodes) if tag]
+    queue = [tag for node in nodes for tag in _upstream_tags(node.outbound)]
     while queue:
         tag = queue.pop()
         if tag in needed or tag not in by_tag:
             continue
         needed.add(tag)
-        nested = _dialer(by_tag[tag].outbound)
-        if nested:
-            queue.append(nested)
+        queue.extend(_upstream_tags(by_tag[tag].outbound))
     return [node for node in chains if node.keep_tag in needed]
 
 
@@ -1127,7 +1158,7 @@ def build(
     password = probe_password or secrets.token_urlsafe(24)
 
     ordered = list(selection.members) + list(selection.spares)
-    if label_exclusions([*ordered, *selection.chains]):
+    if cfg.managed.mobile_lists is not True and label_exclusions([*ordered, *selection.chains]):
         raise BuildError("в составе VPN есть сервер с запрещённой меткой")
     taken = {node.fingerprint for node in ordered} | label_exclusions(pool)
     pooled = [node for node in pool if node.fingerprint not in taken]

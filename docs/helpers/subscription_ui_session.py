@@ -67,7 +67,7 @@ def qt_help(app, widget, pos, expected: str) -> None:
         QToolTip.hideText()
 
 
-def builtin(panel, app, control: bool, review: bool) -> None:
+def builtin(panel, app, control: bool, review: bool, mobile: bool = False) -> None:
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
 
@@ -134,13 +134,22 @@ def builtin(panel, app, control: bool, review: bool) -> None:
         refresh(True)
         rows(REPLIES)
         assert replies.isChecked() and not page.empty.isVisible()
+        if mobile:
+            page.subscription_filter.button(2).click()
+            rows({"main · Белые списки"})
+            card, = page.groups["mobile:"].cards
+            assert card.choose.isHidden() and page.mobile_toggle.isVisible()
+            page.confirm = lambda *_: False
+            page.mobile_toggle.click()
+            replies.click()
+            rows(REPLIES)
     finally:
         page.close()
         client.act.assert_not_called()
         client.fetch.assert_not_called()
 
 
-def proton(panel, app, control: bool, review: bool) -> None:
+def proton(panel, app, control: bool, review: bool, mobile: bool = False) -> None:
     from PyQt6.QtTest import QTest
 
     from vpn_ui.qt import Qt, QtCore, QtWidgets, Signal
@@ -152,6 +161,7 @@ def proton(panel, app, control: bool, review: bool) -> None:
         section_requested = Signal(str)
         pool_error = ""
         can_select = True
+        stale = busy = False
 
         def __init__(self):
             super().__init__()
@@ -238,6 +248,17 @@ def proton(panel, app, control: bool, review: bool) -> None:
         refresh(True)
         rows(REPLIES)
         assert tabs.currentIndex() == 1 and not sidebar.empty.isVisible()
+        if mobile:
+            from vpn_ui.xgw.catalog import MOBILE
+
+            index = sidebar.source_picker.findData(MOBILE)
+            assert index >= 0
+            sidebar.sources.setCurrentRow(index)
+            rows({"main · Белые списки"})
+            assert sidebar.mobile_toggle.isVisible() and not sidebar.choose.isEnabled()
+            sidebar.sources.setCurrentRow(0)
+            assert tabs.currentIndex() == 1
+            rows(REPLIES)
     finally:
         parent.close()
         if review:
@@ -247,7 +268,8 @@ def proton(panel, app, control: bool, review: bool) -> None:
             action.assert_not_called()
 
 
-def check_browser(page, panel, control: bool, reference: Path, review: bool) -> None:
+def check_browser(page, panel, control: bool, reference: Path, review: bool,
+                  mobile: bool = False) -> None:
     from panel_server_tabs_browser import check_served_assets, open_demo
     from playwright.sync_api import expect
 
@@ -320,10 +342,26 @@ def check_browser(page, panel, control: bool, reference: Path, review: bool) -> 
     rows(REPLIES)
     expect(page.locator("#servers-empty")).to_be_hidden()
     expect(replies).to_have_attribute("aria-pressed", "true")
+    if mobile:
+        group = page.locator("#mobile-box")
+        expect(group).to_be_visible()
+        group.locator("summary").click()
+        expect(group.locator("li.server")).to_have_count(1)
+        expect(group.locator(".row-title")).to_contain_text("main · Белые списки")
+        expect(group.locator(".choose")).to_have_count(0)
+        group.locator("#mobile-toggle").click()
+        dialog = page.locator("#confirm-dialog")
+        expect(dialog).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        rows(REPLIES)
+        expect(replies).to_have_text("Отвечают (2)")
+        expect(all_rows).to_have_text("Все (6)")
     assert reads and not writes and not errors
 
 
-def browser(panel, view: str, control: bool, reference: Path, review: bool) -> None:
+def browser(panel, view: str, control: bool, reference: Path, review: bool,
+            mobile: bool = False) -> None:
     from playwright.sync_api import sync_playwright
 
     panel.start()
@@ -332,7 +370,7 @@ def browser(panel, view: str, control: bool, reference: Path, review: bool) -> N
             print(f"BROWSER={view} VERSION={engine.version}", flush=True)
             for width in (1280, 390):
                 with closing(engine.new_context(viewport={"width": width, "height": 850})) as ctx:
-                    check_browser(ctx.new_page(), panel, control, reference, review)
+                    check_browser(ctx.new_page(), panel, control, reference, review, mobile)
                 print(f"VIEWPORT={width} RESULT=PASS", flush=True)
 
 
@@ -349,7 +387,8 @@ def main() -> None:
     assert installed.UI_DIR.resolve() == lib / "xgw/ui"
     role, view, *options = sys.argv[1:]
     review = options == ["--review"]
-    assert not options or (review and role == "candidate")
+    mobile = options == ["--mobile"]
+    assert not options or ((review or mobile) and role == "candidate")
     control = role == "control"
     original = demo.snapshot
 
@@ -363,19 +402,26 @@ def main() -> None:
         panel = demo.build(work / "demo", 0, "work")
         try:
             check_state(panel.state(), control)
+            if mobile:
+                state = panel.state()
+                row, = state["mobile_servers"]
+                assert state["mobile_lists"] is False and row["sources"] == ["main"]
+                assert not row.get("tag") and not row.get("responding")
             if view in ("builtin", "proton"):
                 from PyQt6.QtWidgets import QApplication
 
                 app = QApplication([])
                 assert app.platformName() == "offscreen"
-                (builtin if view == "builtin" else proton)(panel, app, control, review)
+                (builtin if view == "builtin" else proton)(panel, app, control, review, mobile)
             else:
-                browser(panel, view, control, work / "unpacked/xgw/src/xgw/ui", review)
+                browser(panel, view, control, work / "unpacked/xgw/src/xgw/ui", review, mobile)
         finally:
             panel.stop()
     for name, module in tuple(sys.modules.items()):
         if name.split(".")[0] in ("xgw", "vpn_ui") and getattr(module, "__file__", None):
             assert Path(module.__file__).resolve().is_relative_to(lib), name
+    if mobile:
+        print("MOBILE_GROUP=PASS", flush=True)
     print("IMPORTS=INSTALLED_PREFIX NO_WRITES=PASS", flush=True)
 
 

@@ -3929,6 +3929,40 @@ def test_server_country_uses_applied_xray_and_singbox_addresses(rig, user, monke
     assert rows["DE-1"]["endpoint_country"] == "BE"
 
 
+def test_mobile_group_consent_and_aliases_across_subscriptions(rig, user):
+    path = engine.inventory_file(rig.paths)
+    rows = engine.load_inventory(rig.paths)
+    first = rows[0]
+    alias = dict(first, source="other", name="БЕЛ. списки")
+    rows[1]["name"] = "Списки для мобильного интернета"
+    rows[2]["name"] = "Whitelist"
+    assert managed.set_servers(rig.store_path, [rows[1]["fingerprint"]], "disabled")
+    assert managed.set_servers(rig.store_path, [rows[2]["fingerprint"]], "removed")
+    atomic_write_json(path, {"complete": True, "servers": [*rows, alias]})
+    rig.panel._wake()
+    state = user.state()
+    assert state["mobile_lists"] is False
+    mobile = {row["fingerprint"]: row for row in state["mobile_servers"]}
+    assert set(mobile) == {first["fingerprint"], rows[1]["fingerprint"]}
+    assert set(mobile[first["fingerprint"]]["sources"]) == {first["source"], "other"}
+    assert mobile[rows[1]["fingerprint"]]["status"] == "disabled"
+    assert all(not row.get("tag") and not row.get("responding") for row in mobile.values())
+    assert not any(row["fingerprint"] in mobile for row in state["servers"])
+    assert not user.act("mobile-lists", {"on": True})["ok"]
+    assert not user.act("mobile-lists", {"on": True, "confirmed": 1})["ok"]
+    assert not user.act("device", {"mac": PHONE, "server": first["fingerprint"]})["ok"]
+    assert user.act("mobile-lists", {"on": True, "confirmed": True})["ok"]
+    state = user.state()
+    assert state["mobile_lists"] is True
+    assert sum(row.get("responding") is True for row in state["mobile_servers"]) == 1
+    assert not any(row["fingerprint"] in mobile for row in state["servers"])
+    assert user.act("mobile-lists", {"on": False})["ok"]
+    state = user.state()
+    assert not state["mobile_lists"] and not any(r.get("tag") for r in state["mobile_servers"])
+    assert rig.saved()["disabled"] == [rows[1]["fingerprint"]]
+    assert rig.saved()["removed"] == [rows[2]["fingerprint"]]
+
+
 def test_subscription_replies_require_fresh_health_and_exclude_old_labels(rig, user):
     snapshot = _snapshot()
     snapshot["members"][1]["name"] = "Обход белых списков"

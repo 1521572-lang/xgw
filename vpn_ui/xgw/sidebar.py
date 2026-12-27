@@ -10,7 +10,7 @@ from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme import svg_loader
 from ..theme.tokens import Metrics
 from ..views.sidebar_view import NavButton, SearchBox
-from .catalog import POOL, Source, filtered
+from .catalog import MOBILE, POOL, Source, filtered
 from .locations import Locations
 from .overview import SECTION_INFO
 
@@ -155,6 +155,7 @@ class Sidebar(QtWidgets.QFrame):
         self._sort_column = 0
         self._descending = False
         self._pool_source = False
+        self._mobile_source = False
         self._inactive_source_sort = (2, False)
         self._subscription_filter = 1
         self.info = ServerDetails(parent)
@@ -230,6 +231,12 @@ class Sidebar(QtWidgets.QFrame):
         self.source_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.source_note.installEventFilter(self)
         column.addWidget(self.source_note)
+        self.mobile_toggle = QtWidgets.QPushButton()
+        self.mobile_toggle.setObjectName("SidebarLink")
+        self.mobile_toggle.setToolTip("Общее разрешение для мобильных списков всех подписок.")
+        self.mobile_toggle.clicked.connect(self._toggle_mobile)
+        self.mobile_toggle.hide()
+        column.addWidget(self.mobile_toggle)
         self.filter = QtWidgets.QTabBar()
         self.filter.setObjectName("ServerFilter")
         self.filter.setDrawBase(False)
@@ -505,6 +512,23 @@ class Sidebar(QtWidgets.QFrame):
         self.search.edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
         if select_query:
             self.search.edit.selectAll()
+
+    def _toggle_mobile(self):
+        if self._source != MOBILE or self.bridge.stale or self.bridge.busy:
+            return
+        on = self.bridge.state.get("mobile_lists") is not True
+        session = self.bridge.client.session
+        if on:
+            buttons = QtWidgets.QMessageBox.StandardButton
+            result = QtWidgets.QMessageBox.question(
+                self, listing.MOBILE_TITLE, listing.MOBILE_CONFIRM,
+                buttons.Yes | buttons.Cancel, buttons.Cancel,
+            )
+            if result != buttons.Yes:
+                return
+        if (self._source == MOBILE and self.bridge.client.session == session
+                and self.bridge.state.get("mobile_lists") is not on):
+            self.bridge.send("mobile-lists", {"on": on, "confirmed": on})
 
     def source_changed(self, current, _previous=None):
         self.hide_details()
@@ -825,6 +849,21 @@ class Sidebar(QtWidgets.QFrame):
             self.source_note.setText(detail)
             self._fit_source_note()
         pool_source = self._source == POOL
+        mobile = self._source == MOBILE
+        self.mobile_toggle.setVisible(mobile)
+        if mobile:
+            allowed = self.bridge.state.get("mobile_lists") is True
+            self.mobile_toggle.setText("Запретить для VPN" if allowed else "Разрешить для VPN")
+            self.mobile_toggle.setEnabled(not self.bridge.stale and not self.bridge.busy)
+        # Show the separate group even when none of its rows may be probed.
+        # Restore the normal subscription filter when returning to other sources.
+        if mobile != self._mobile_source:
+            with QtCore.QSignalBlocker(self.filter):
+                if mobile and not self._pool_source:
+                    self._subscription_filter = self.filter.currentIndex()
+                if not self._pool_source:
+                    self.filter.setCurrentIndex(0 if mobile else self._subscription_filter)
+            self._mobile_source = mobile
         if pool_source != self._pool_source:
             self._pool_source = pool_source
             previous_sort = (self._sort_column, self._descending)
@@ -834,8 +873,8 @@ class Sidebar(QtWidgets.QFrame):
                 if pool_source:
                     self._subscription_filter = self.filter.currentIndex()
                 self.filter.setTabVisible(self._responding_tab, pool_source)
-                self.filter.setCurrentIndex(self._responding_tab if pool_source
-                                            else self._subscription_filter)
+                self.filter.setCurrentIndex(self._responding_tab if pool_source else
+                                            0 if mobile else self._subscription_filter)
             self.filter.setTabText(1, "Допущенные" if pool_source else "Отвечают")
             self.filter.setTabData(1, "admitted" if pool_source else "responding")
             self.filter.setTabToolTip(1, "Допуск по правилам пула. Ручной выбор зависит от режима."

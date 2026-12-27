@@ -1240,6 +1240,57 @@ def test_rustdesk_zapret_change_preserves_only_current_vpn(daemon, monkeypatch, 
     assert daemon.api.state.override == expected[transition]
 
 
+def test_mobile_groups_persist_after_refresh_and_revoke_stale_routes(daemon):
+    from xgw.generator import builder
+
+    original = daemon.source
+    node, *others = original.nodes
+    mobile = replace(node, name="БЕЛ. списки", source="mobile")
+    daemon.source = replace(original, nodes=[mobile, *others])
+    daemon.cfg.managed.mobile_lists = True
+    _start(daemon)
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    info = next(row for row in builder.applied_nodes(applied, daemon.source.nodes)
+                if row.fingerprint == node.fingerprint)
+    daemon._save_pin({"tag": info.tag, "until": None, "name": "старое имя"})
+    daemon.api.pin("auto", info.tag)
+    atomic_write_json(daemon.paths.pending_config_file, applied)
+    assert any(row.get("mobile") for row in engine.load_inventory(daemon.paths))
+    successor = _make(daemon.paths, source=daemon.source)
+    try:
+        successor.t = daemon.t
+        successor.api = daemon.api
+        successor.adopt(daemon)
+        assert successor.refresh_pending and successor.inventory is None
+        successor.tick()
+        assert not successor.paths.pending_config_file.exists()
+        assert successor._pin() is None and successor.api.state.override != info.tag
+        for _ in range(3):
+            _step(successor)
+        assert all(n.fingerprint != node.fingerprint for n in successor.inventory.nodes)
+        successor._save_inventory(successor.inventory)
+        rows = engine.load_inventory(successor.paths)
+        assert any(row["fingerprint"] == node.fingerprint and row.get("mobile") for row in rows)
+        assert info.tag not in successor.tags("proxy") + successor.tags("spare")
+    finally:
+        successor.store.close()
+
+
+def test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route(daemon):
+    _start(daemon)
+    old = engine.read_json(daemon.paths.xray_config_file)
+    daemon.source = replace(daemon.source, nodes=[
+        replace(node, name="Список для LTE") for node in daemon.source.nodes
+    ])
+    daemon.request_refresh()
+    _step(daemon)
+    _step(daemon)
+    assert not daemon.tags("proxy") and not daemon.tags("spare")
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    assert applied["routing"] == old["routing"]
+    assert all(row.get("mobile") for row in engine.load_inventory(daemon.paths))
+
+
 def test_label_during_partial_refresh_retires_old_pin_and_pending_config(daemon):
     from types import SimpleNamespace
 

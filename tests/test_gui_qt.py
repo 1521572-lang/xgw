@@ -972,6 +972,38 @@ def test_status_word_hint_covers_the_row_and_closing_quits(qapp, demo, tmp_path)
     assert quits == [1]
 
 
+def test_builtin_mobile_group_is_separate_and_requires_confirmation(qapp, close_qt):
+    from xgw.gui.pages import ServersPage
+
+    calls = []
+    client = SimpleNamespace(session=object(), actions=SimpleNamespace(busy=lambda _: False),
+                             act=lambda name, body, **kw: calls.append((name, body)))
+    page = ServersPage(SimpleNamespace(client=client))
+    row = dict(name="бел. списки", sources=["A", "B"], source="A", fingerprint="1234abcd",
+               status="member", tag="proxy-nl-1234", alive=True)
+    state = dict(now=100, updated=100, mobile_lists=False, mobile_servers=[row])
+    try:
+        page.show_state(state)
+        assert not page.groups
+        page.subscription_filter.button(2).click()
+        card, = page.groups["mobile:"].cards
+        assert "A, B" in card.name.text() and card.choose.isHidden()
+        page.confirm = lambda *_: False
+        page.mobile_toggle.click()
+        assert calls == []
+        page.confirm = lambda *_: True
+        page.mobile_toggle.click()
+        assert calls == [("mobile-lists", {"on": True, "confirmed": True})]
+        page.show_state(dict(state, mobile_lists=True))
+        assert not card.choose.isHidden()
+        page.mobile_toggle.click()
+        assert calls[-1] == ("mobile-lists", {"on": False, "confirmed": False})
+        page.show_state(dict(state, mobile_servers=[]))
+        assert page.mobile_toggle.isHidden() and page.subscription_filter.checkedId() == 0
+    finally:
+        close_qt(page)
+
+
 def test_servers_page_reports_why_speed_measurement_is_waiting(qapp):
     from xgw.gui.pages import ServersPage
 

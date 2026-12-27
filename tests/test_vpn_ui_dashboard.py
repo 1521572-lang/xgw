@@ -312,6 +312,42 @@ def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
     assert not any(e.choosable for e in bridge.entries)
 
 
+def test_mobile_group_stays_separate_and_restores_subscription_filter(dashboard, monkeypatch):
+    from vpn_ui.xgw.catalog import MOBILE
+
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("subscriptions")
+    mobile = dict(source="A", sources=["A", "B"], name="БЕЛ. списки", fingerprint="1234abcd",
+                  status="member", tag="proxy-xx-1234", alive=True, endpoint_country="PL")
+    state = dict(data, mobile_servers=[mobile], mobile_lists=False)
+    bridge.on_state(state)
+    normal = pane.source_picker.currentText()
+    assert pane.source_picker.findData(MOBILE) >= 0
+    pane.sources.setCurrentRow(pane.source_picker.findData(MOBILE))
+    assert pane.filter.currentIndex() == 0 and len(pane._rows) == 1
+    assert not window.map.markers and not pane.mobile_toggle.isHidden()
+    assert not pane.choose.isEnabled()
+    calls = []
+    monkeypatch.setattr(bridge, "send", lambda name, body: calls.append((name, body)))
+    box = QtWidgets.QMessageBox
+    monkeypatch.setattr(box, "question", lambda *args: box.StandardButton.Cancel)
+    pane.mobile_toggle.click()
+    assert not calls
+    monkeypatch.setattr(box, "question", lambda *args: box.StandardButton.Yes)
+    pane.mobile_toggle.click()
+    assert calls == [("mobile-lists", {"on": True, "confirmed": True})]
+    bridge.on_state(dict(state, mobile_lists=True))
+    assert window.map.markers == ["PL"]
+    assert next(item for item in bridge.entries if item.source == MOBILE).choosable
+    pane.mobile_toggle.click()
+    assert calls[-1] == ("mobile-lists", {"on": False, "confirmed": False})
+    bridge.on_state(state)
+    pane.sources.setCurrentRow(pane.source_picker.findData("sub:main"))
+    assert pane.filter.currentIndex() == 1 and pane.source_picker.currentText() == normal
+    assert pane.mobile_toggle.isHidden() and mobile["tag"] not in pane._rows
+
+
 def test_header_click_sorts_speed_and_keeps_selection(dashboard):
     window, data = dashboard
     pane = window.sidebar

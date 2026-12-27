@@ -30,6 +30,7 @@
     TIMEOUT: ["bad", "тайм-аут"],
   };
   const SKIPS = {
+    label: "группа «Мобильный интернет» отключена для VPN",
     filter: "не используется: отсеян фильтром имён из config.toml",
     junk: "не используется: служебная запись подписки",
     ipv6: "не используется: адрес IPv6",
@@ -344,7 +345,7 @@
     const stale = !s.updated || s.now - s.updated > STALE_S;
     renderChip(s, stale);
     renderHero(s, stale);
-    draw("servers", [s.servers, s.sources, s.pin, s.subscriptions.length, s.links.length, s.state, s.reserve, s.stranded, s.class_warning, s.whitelist, s.sticky, (s.busy || {}).speed_one, Math.floor(s.now / 60)], () => renderServers(s));
+    draw("servers", [s.servers, s.mobile_servers, s.mobile_lists, s.sources, s.pin, s.subscriptions.length, s.links.length, s.state, s.reserve, s.stranded, s.class_warning, s.whitelist, s.sticky, (s.busy || {}).speed_one, Math.floor(s.now / 60)], () => renderServers(s));
     draw("main", [s.main, s.sticky, s.pin, s.members.length, (s.budget || {}).speed_mb], () => renderMain(s));
     draw("guard", [s.guard, Math.floor(s.now / 60)], () => renderGuard(s));
     draw("removed", s.removed, () => renderRemoved(s));
@@ -354,7 +355,7 @@
     // а время и размер меняются в метке — иначе кнопка «Остановить» уплывала бы из-под мыши.
     const recording = (s.records || {}).active;
     // Выбор сервера устройства — из включённых: строки перерисовываются, когда их набор меняется.
-    const routable = s.servers.filter((row) => ["member", "spare", "waiting"].includes(row.status))
+    const routable = deviceServers(s)
       .map((row) => [row.fingerprint, row.name, row.multiplier || 0]);
     // Метка «бесплатные серверы» в строках устройств — по режиму пула и тому, закрыт ли он.
     const flow = poolFlow(s);
@@ -874,7 +875,7 @@
 
   // Пока шлюз не сопоставил сервер с подпиской, у него нет полного отпечатка —
   // отключить или убрать такой сервер нельзя (это длится до первого опроса подписок).
-  const editable = (server) => server.fingerprint.length === 8;
+  const editable = (server) => !server.mobileLocked && server.fingerprint.length === 8;
   const serverAction = (server, action) =>
     JSON.stringify([server.source, server.fingerprint || server.tag, action]);
 
@@ -1112,6 +1113,20 @@
     renderReserve(s);
     const replies = s.servers.filter((row) => row.responding === true);
     const visible = subsRepliesOnly ? replies : s.servers;
+    const mobile = s.mobile_servers || [];
+    const allowed = s.mobile_lists === true;
+    $("mobile-box").hidden = !allowed && !mobile.length;
+    $("mobile-count").textContent = mobile.length + (allowed ? " · разрешены для VPN" : " · отключены для VPN");
+    $("mobile-toggle").textContent = allowed ? "Запретить для VPN" : "Разрешить для VPN";
+    fill($("mobile-servers"), mobile.map((server) => {
+      const origin = (server.sources || [server.source]).map(sourceName).join(", ");
+      const name = [origin, server.name].filter(Boolean).join(" · ");
+      return serverRow(allowed ? { ...server, name } : {
+        name, fingerprint: server.fingerprint, source: server.source,
+        status: server.status === "disabled" ? "disabled" : "skipped",
+        skip: "label", mobileLocked: true, responding: false,
+      }, s);
+    }), "В мобильной группе пока нет серверов.");
     $("subs-replies").textContent = `Отвечают (${replies.length})`;
     $("subs-all").textContent = `Все (${s.servers.length})`;
     $("subs-replies").setAttribute("aria-pressed", String(subsRepliesOnly));
@@ -1169,13 +1184,16 @@
     restoreListFocus(list, previous, tab === "subs" && $("tab-subs"));
     const hasSources = s.subscriptions.length || s.links.length;
     $("servers-empty").hidden = nodes.length > 0;
-    $("servers-empty").textContent = subsRepliesOnly && s.servers.length
+    $("servers-empty").textContent = !s.servers.length && mobile.length
+      ? "Обычных серверов нет. Мобильные показаны отдельно."
+      : subsRepliesOnly && s.servers.length
       ? "Нет свежих ответов. Проверьте запасные или откройте «Все»."
       : hasSources
       ? "Серверы ещё не получены. Обычно это занимает до минуты; если не появятся — смотрите события ниже."
       : "Серверов пока нет. Добавьте подписку — вставьте её адрес в поле «Подписки».";
     $("pin-note").hidden = !s.pin;
-    const pinRow = s.pin ? s.servers.find((server) => sameServer(server.tag, s.pin.tag)) : null;
+    const pinRow = s.pin ? [...s.servers, ...(allowed ? mobile : [])]
+      .find((server) => sameServer(server.tag, s.pin.tag)) : null;
     const pinName = s.pin ? plain((pinRow && pinRow.name) || s.pin.name || s.pin.tag) : "";
     $("pin-note").textContent = !s.pin ? ""
       : s.pin.down
@@ -1364,6 +1382,12 @@
     restoreListFocus(list, previous, $("add-text"));
   }
 
+  function deviceServers(s) {
+    const mobile = s.mobile_lists === true ? (s.mobile_servers || []) : [];
+    const ordinary = s.servers.filter((row) => ["member", "spare", "waiting"].includes(row.status));
+    return [...ordinary, ...mobile.filter((row) => row.responding === true)];
+  }
+
   function renderDevices(s) {
     const devices = $("devices");
     const files = $("records");
@@ -1374,10 +1398,11 @@
     $("devices-note").textContent = s.lan.gateway ? `сеть ${s.lan.interface}, шлюз ${s.lan.gateway}` : "";
     const records = s.records || { files: [] };
     // Свой сервер устройства (Ф4): из включённых серверов; лимитированные — с пометкой.
-    const choices = s.servers.filter((row) => ["member", "spare", "waiting"].includes(row.status))
+    const choices = deviceServers(s)
       .map((row) => ({
         fingerprint: row.fingerprint,
-        label: row.multiplier ? `${row.name} · лимит ×${row.multiplier}` : row.name,
+        label: (row.mobile ? "Мобильный интернет · " : "")
+          + (row.multiplier ? `${row.name} · лимит ×${row.multiplier}` : row.name),
       }));
     const direct = s.kernel_direct || {};
     // Бесплатный пул (М2б.1): выбор есть, пока наблюдение включено (пул проверяет серверы).
@@ -2686,6 +2711,19 @@
   $("kernel-direct").addEventListener("click", () => {
     const on = $("kernel-direct").getAttribute("aria-checked") !== "true";
     act("direct", { on }, $("kernel-direct"));
+  });
+  $("mobile-toggle").addEventListener("click", () => {
+    if (!state || acting) return;
+    const on = state.mobile_lists !== true;
+    const send = () => {
+      if (state && state.mobile_lists !== on) {
+        act("mobile-lists", { on, confirmed: on }, $("mobile-toggle"));
+      }
+    };
+    if (!on) send();
+    else confirmRemove("Разрешить группу «Мобильный интернет» для VPN?",
+      "Шлюз сможет автоматически выбирать эти серверы из всех подписок. Они могут быстрее расходовать квоту. Отключённые и убранные серверы останутся исключены.",
+      send, "Разрешить", "primary", $("mobile-toggle"));
   });
   $("sticky").addEventListener("click", () => {
     const on = $("sticky").getAttribute("aria-checked") !== "true";

@@ -61,6 +61,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--role", required=True, choices=ARCHIVES)
+    parser.add_argument("--mobile-sha256", help="Run the mobile group checks for a new candidate")
     parser.add_argument(
         "--view", required=True, choices=("builtin", "proton", "firefox", "chromium"),
     )
@@ -68,6 +69,12 @@ def main() -> None:
     parser.add_argument("--review-dir", type=Path,
                         help="New private directory for local candidate demo frames")
     args = parser.parse_args()
+    if args.mobile_sha256 is not None and (
+        args.role != "candidate" or args.review_dir is not None
+        or len(args.mobile_sha256) != 64
+        or any(c not in "0123456789abcdef" for c in args.mobile_sha256)
+    ):
+        parser.error("--mobile-sha256 requires a candidate hash without review frames")
     if os.geteuid() == 0 or not __debug__:
         parser.error("requires an unprivileged interpreter with assertions enabled")
     subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], check=True, timeout=5)
@@ -91,12 +98,14 @@ def main() -> None:
             folder.mkdir(mode=0o700)
         env.update(HOME=str(work / "home"), XDG_RUNTIME_DIR=str(work / "runtime"),
                    XGW_ROOT=str(prefix))
-        prepare_archive(args.archive, ARCHIVES[args.role], unpacked)
+        prepare_archive(args.archive, args.mobile_sha256 or ARCHIVES[args.role], unpacked)
         stage(unpacked / "xgw", prefix, env)
         for name in FIXTURES:
             shutil.copyfile(ROOT / "tests" / name, fixtures / name)
         # A fresh isolated process keeps checkout imports out of the measured session.
         command = [sys.executable, "-I", "-B", str(SESSION), args.role, args.view]
+        if args.mobile_sha256:
+            command.append("--mobile")
         if args.review_dir is not None:
             (work / "frames").mkdir(mode=0o700)
             command.append("--review")
@@ -108,6 +117,8 @@ def main() -> None:
         session.check_returncode()
         if "IMPORTS=INSTALLED_PREFIX NO_WRITES=PASS" not in session.stdout.splitlines():
             raise RuntimeError("session ended without completing its assertions")
+        if args.mobile_sha256 and "MOBILE_GROUP=PASS" not in session.stdout.splitlines():
+            raise RuntimeError("mobile group checks missing")
         if args.review_dir is not None:
             export_review(work / "frames", args.review_dir, args.view)
     print(f"SUBSCRIPTION_UI=PASS ROLE={args.role} VIEW={args.view}", flush=True)

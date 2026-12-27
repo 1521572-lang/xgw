@@ -30,7 +30,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from .. import log
-from ..generator.builder import BALANCER_TAG
+from ..generator.builder import BALANCER_TAG, excluded_tags
 from ..generator.diff import apply_plan, diff_configs
 from ..generator.validate import find_xray, validate_config
 from ..net import cmd, tun
@@ -149,6 +149,20 @@ class Applier:
             if self._read_current() != base:
                 return ApplyOutcome("rejected", detail="конфиг изменился во время проверки")
             return self._apply_locked(new_config, restart_now=False, api_only=True, source=source)
+
+    def retire_routes(self, new_config: dict, *, base: dict) -> ApplyOutcome:
+        """A revoked route must not wait for a scheduled restart or overwrite a newer config."""
+        ok, output = self.validator(new_config)
+        if not ok:
+            return ApplyOutcome("rejected", detail=output)
+        with self._lock():
+            if self._read_current() != base:
+                return ApplyOutcome("rejected", detail="конфиг уже изменился")
+            outcome = self._apply_locked(new_config, restart_now=False, api_only=True,
+                                         source=ApplySource.API_ONLY)
+            if outcome.mode != "rejected":
+                return outcome
+            return self._apply_locked(new_config, restart_now=True, source=ApplySource.DAEMON_REBUILD)
 
     def recover_current(self, new_config: dict, *, base: dict) -> ApplyOutcome:
         """Replace uncertain live API state with a validated on-disk configuration."""
@@ -354,10 +368,17 @@ class Applier:
         last_good = self.paths.last_good_file
         try:
             good_data = last_good.read_bytes()
-            json.loads(good_data.decode("utf-8"))
+            good = json.loads(good_data.decode("utf-8"))
         except (OSError, ValueError) as exc:
             self.log.error("%s; откат невозможен: last-good не читается (%s)", reason, exc)
             return ApplyOutcome("failed", detail=f"{reason}; last-good отсутствует или бит")
+        if self.cfg.managed.mobile_lists is not True:
+            from .. import engine
+
+            blocked = engine.excluded_inventory_ids(engine.load_inventory(self.paths))
+            if excluded_tags(good, blocked, {}):
+                return ApplyOutcome("failed", detail="last-good содержит отключённую группу "
+                                                     "«Мобильный интернет»")
         self._mark_dirty()
         self._write_current(good_data, source=source, method="rollback")
         error = self._restart_and_wait()

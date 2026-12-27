@@ -14,6 +14,11 @@ from ..usage import size
 from . import model
 
 MANUAL = "manual"  # ui/app.js MANUAL: отдельные ссылки серверов
+MOBILE_TITLE = "Мобильный интернет"
+MOBILE_CONFIRM = (
+    "Разрешить шлюзу автоматически выбирать серверы мобильных списков из всех подписок? "
+    "Они могут быстрее расходовать квоту. Отключённые и убранные серверы останутся исключены."
+)
 POOL_READ_FAILED = "Список серверов не получен"
 POOL_RESPONSE_MISMATCH = "Список серверов не соответствует текущей сводке."
 POOL_LAST_RECEIVED = "Показан последний полученный список."
@@ -28,6 +33,7 @@ POOL_VERDICTS = {
     "UNTESTED": ("off", "не проверить"),
 }
 SKIPS = {
+    "label": "группа «Мобильный интернет» отключена для VPN",
     "filter": "не используется: отсеян фильтром имён из config.toml",
     "junk": "не используется: служебная запись подписки",
     "ipv6": "не используется: адрес IPv6",
@@ -263,7 +269,7 @@ def server_item(row: dict, state: dict) -> ServerItem:
     live = status in ("member", "spare")
     asked = [str(item) for item in _list(_dict(state.get("busy")).get("speed_one"))]
     probe = "probe-" + tag.split("-", 1)[1] if "-" in tag else ""
-    editable = len(fingerprint) == 8 and status != "skipped"
+    editable = len(fingerprint) == 8 and status != "skipped" and not row.get("mobile_locked")
     return ServerItem(
         fingerprint=fingerprint, tag=tag, name=name, flag=flag, code=model.country_of(tag),
         source=str(row.get("source") or ""), status=status, tone=_tone(row), tags=tuple(tags),
@@ -289,11 +295,12 @@ def subscription_reply(row: dict, state: dict) -> bool:
 def subscription_rows(state: dict, key: str = "servers") -> list[dict]:
     """Apply the same exclusions to aliases, device choices and older panel snapshots."""
     banned_ids, banned_tags = set(), set()
-    for section in ("servers", "removed", "members", "spares"):
+    for section in ("servers", "removed", "members", "spares", "mobile_servers"):
         for row in _list(state.get(section)):
             if not isinstance(row, dict):
                 continue
-            if (row.get("skip") in ("label", "retained") or blocked_server_name(row.get("name"))
+            if (section == "mobile_servers" or row.get("mobile") is True
+                    or row.get("skip") in ("label", "retained") or blocked_server_name(row.get("name"))
                     or blocked_server_name(row.get("tag"))):
                 if row.get("fingerprint"):
                     banned_ids.add(str(row["fingerprint"]))
@@ -314,6 +321,28 @@ def subscription_rows(state: dict, key: str = "servers") -> list[dict]:
         seen.add((source, fp))
         rows.append(row)
     return rows
+
+
+def mobile_rows(state: dict | None, query: str = "") -> list[dict]:
+    """Keep the group separate even when its endpoints are allowed for VPN."""
+    state = state or {}
+    allowed = state.get("mobile_lists") is True
+    result = []
+    for row in _list(state.get("mobile_servers")):
+        if not isinstance(row, dict) or row.get("skip") == "retained":
+            continue
+        sources = _list(row.get("sources")) or [row.get("source")]
+        origin = ", ".join(source_name(str(src)) for src in sources if src)
+        name = " · ".join(filter(None, (origin, str(row.get("name") or "Сервер"))))
+        if query.strip().casefold() not in name.casefold():
+            continue
+        if not allowed:
+            disabled = row.get("status") == "disabled"
+            row = dict(source=row.get("source"),
+                       status="disabled" if disabled else "skipped", skip="label",
+                       responding=False, fingerprint=row.get("fingerprint"), mobile_locked=True)
+        result.append(dict(row, name=name))
+    return result
 
 
 def groups(state: dict | None, query: str = "", *, responding_only: bool = False) -> list[Group]:
@@ -764,7 +793,7 @@ def devices(state: dict | None) -> list[DeviceItem]:
     choices = {"": "Сервер: авто"}
     if mode != "off":
         choices["pool"] = "Бесплатные серверы"
-    for row in subscription_rows(state):
+    for row in subscription_rows(state) + mobile_rows(state):
         fingerprint = row.get("fingerprint")
         if (not isinstance(fingerprint, str) or not fingerprint
                 or not subscription_reply(row, state)):

@@ -102,6 +102,9 @@ class FakeApplier:
             self.paths.xray_config_file.write_text(json.dumps(config), encoding="utf-8")
         return ApplyOutcome(self.api_only_mode)
 
+    def retire_routes(self, config, *, base):
+        return self.apply_api_only(config, base=base)
+
     def rollback(self, reason):
         self.rollbacks.append(reason)
         return ApplyOutcome(self.rollback_mode, detail=reason)

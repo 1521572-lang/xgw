@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from xgw.gui import listing
 
 POOL = "pool:"
+MOBILE = "mobile:"
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,20 @@ def catalog(state: dict, pool: dict | None = None) -> tuple[list[Source], list[E
         if not any(source.id == "sub:" + name for source in sources):
             sources.append(Source("sub:" + name, name,
                                   " · ".join(filter(None, ("Серверов нет", sub.quota, sub.error)))))
+    mobile = listing.mobile_rows(state)
+    allowed = state.get("mobile_lists") is True
+    if mobile or allowed:
+        policy = "разрешены для VPN" if allowed else "отключены для VPN"
+        sources.append(Source(MOBILE, listing.MOBILE_TITLE, f"Серверов {len(mobile)} · {policy}"))
+        for row in mobile:
+            item = listing.server_item(row, state)
+            entries.append(Entry(
+                item.tag or MOBILE + item.fingerprint, MOBILE, item.name, item.sub,
+                _country(row), item.status, item.pinned, item.choosable,
+                _number(row.get("speed_mbps")), _number(row.get("delay_ms")),
+                rating=_number(row.get("score")), responding=listing.subscription_reply(row, state),
+                active=any(text == "основной" for _tone, text in item.tags),
+            ))
     sources.append(Source(POOL, "Бесплатный пул", listing.pool_summary(state)[1]))
     pool_rows = {row["id"]: row for row in (pool or {}).get("servers", [])
                  if isinstance(row, dict) and row.get("id")}
