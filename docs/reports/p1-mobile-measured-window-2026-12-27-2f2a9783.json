@@ -1,0 +1,278 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-measured-window-2026-12-27-2f2a9783",
+  "task_sha": "03603eca1c0f5c62a9a38bd7c6ba791550b79bde",
+  "task_sha256": "ab16c65c2c3c69427a767ad244d7982bf700f8b7c4dc21c6898630c7eb2f268f",
+  "card_sha256": "ab16c65c2c3c69427a767ad244d7982bf700f8b7c4dc21c6898630c7eb2f268f",
+  "candidate": "2f2a97839624a667d8425146b3239665b474e0a9",
+  "parent": "b87a8081d8f857e65bad7670f72db63302d22d58",
+  "bundle_base": "b87a8081d8f857e65bad7670f72db63302d22d58",
+  "bundle_ref": "refs/heads/codex/mobile-measured-window-20261227",
+  "bundle_sha256": "c34ef1d06f597cb90ff6ebac9e1c3cc31a00dea09cbcdaeda2c94d3287edda16",
+  "candidate_tar_sha256": "2f0bb23fc66aa3d23dd936328661aa04582f27d8ceef5e1838fa9415017a43b1",
+  "parent_tar_sha256": "70debb240f33c1462dfc7c351b0ffd23107a9cd5aa4c0a62c59241738aa6b3cd",
+  "prior_report_sha": "acdc0a179fb90698c467a248a3001e17b106399c",
+  "prior_task_sha": "e6145092a4c73d1cbb92601edd4ca4b54611a574",
+  "prior_report_md_sha256": "61daeadc9ff7c956974300093ee55f02e58c5e8ee3d063c98517bb6aa0487d86",
+  "prior_report_json_sha256": "bf8856cfc72a96c571e2474e3d964ef26c5084d5ac32fc09f53652cdc49fe37f",
+  "files_sha256": "348ad0a6172963b06d5d601665aeb47267700d186a3ea4f780df3f53e9499325",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "24e70698234aa53717b6ec3d709dffb5d1128741",
+  "health_report_json_sha256": "fa7258148b29aa3b95ab2064e0c3dcb6219eb8db426949ff1bf0e0effc48020d",
+  "tree_sha256": "4f9afece3fd3d998626ff0f282bb33575e9f1631da5c9497b6ec36f264d13b0d",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "install_possible": false,
+  "host_ready": {
+    "status": "BLOCKED",
+    "reason": "candidate contract defect; no readiness run; install forbidden",
+    "install_possible": false
+  },
+  "apply": "SKIPPED",
+  "readiness": {
+    "status": "SKIPPED",
+    "rc": null,
+    "seconds": null,
+    "reason": "contract gate failed: CONTRACTS=FAIL 281/282; section C not run",
+    "first_error": null
+  },
+  "readiness_rc": null,
+  "started_at_utc": "2026-12-27T23:53:30Z",
+  "finished_at_utc": "2026-12-27T23:54:35Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 7,
+    "files": {
+      "candidate.tar": "2f0bb23fc66aa3d23dd936328661aa04582f27d8ceef5e1838fa9415017a43b1",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "bf8856cfc72a96c571e2474e3d964ef26c5084d5ac32fc09f53652cdc49fe37f",
+      "health.json": "fa7258148b29aa3b95ab2064e0c3dcb6219eb8db426949ff1bf0e0effc48020d",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "prior.xml": "279d9c0dc28509e8c1a9ddfeda13a7c4180689d9400ece626c19fb2086b61fff"
+    },
+    "sources_sha256": "23a8f685250cb9f520d2e0a1b22bfe2faee7c2aa4c3e0149da050ffa44aae87f"
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-27T23:53:30Z",
+    "end_utc": "2026-12-27T23:53:39Z",
+    "seconds": 9,
+    "first_error": null
+  },
+  "tree": {
+    "status": "PASS",
+    "rc": 0,
+    "ok": true,
+    "accepted": "b87a8081d8f857e65bad7670f72db63302d22d58",
+    "candidate": "2f2a97839624a667d8425146b3239665b474e0a9",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "accepted_history": {
+      "target": "b87a8081d8f857e65bad7670f72db63302d22d58",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 65
+      }
+    ],
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "files_count": 2,
+    "names_count": 38,
+    "changes_vs_v020": 38,
+    "tree_sha256": "4f9afece3fd3d998626ff0f282bb33575e9f1631da5c9497b6ec36f264d13b0d",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261111": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-measured-window-20261227",
+    "candidate": "2f2a97839624a667d8425146b3239665b474e0a9",
+    "heads_sha256": "0b532d43e0fdbc74d70e1af33a1dbe91b5b52b7bdd5784601f71b6506e28285c",
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 7,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "contracts": {
+    "status": "FAIL",
+    "rc": 1,
+    "seconds": 10.73,
+    "tests": 282,
+    "passed": 281,
+    "failed": 1,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 48,
+      "test_release_stable_health": 83,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 20,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "failing_test": "tests/test_release_stable_health.py::test_cli_passes_wait_for_members",
+    "failure": {
+      "assert": "assert check.main() == 3",
+      "error_type": "TypeError",
+      "error_message": "Object of type PosixPath is not JSON serializable",
+      "location": "docs/helpers/release_archive_window_readiness.py:727 in main -> print(json.dumps(result, sort_keys=True))",
+      "cause": "candidate CLI result contains a pathlib.Path object and is not JSON-serializable"
+    },
+    "junit_sha256": "d37d037449b56b302bdaa9037c4ab562d253c941408274566f211f386608d391",
+    "first_error": "test_cli_passes_wait_for_members: TypeError: Object of type PosixPath is not JSON serializable"
+  },
+  "prior_xml": {
+    "status": "PASS",
+    "available": true,
+    "sha256": "279d9c0dc28509e8c1a9ddfeda13a7c4180689d9400ece626c19fb2086b61fff",
+    "previous_tests": 272,
+    "previous_passed": 272,
+    "all_preserved": true,
+    "added_tests": 10,
+    "added_passed": 9,
+    "added_failed": 1,
+    "added_group": "test_release_stable_health",
+    "first_error": null
+  },
+  "first_error": {
+    "phase": "CONTRACTS",
+    "type": "TypeError",
+    "test": "tests/test_release_stable_health.py::test_cli_passes_wait_for_members",
+    "message": "Object of type PosixPath is not JSON serializable",
+    "location": "docs/helpers/release_archive_window_readiness.py:727",
+    "assert": "assert check.main() == 3"
+  },
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": "test_cli_passes_wait_for_members: TypeError: Object of type PosixPath is not JSON serializable (release_archive_window_readiness.py:727)",
+    "PRIOR_XML": null,
+    "READINESS": null,
+    "HOST_READY": "BLOCKED due to CONTRACTS FAIL"
+  },
+  "blocked_reason": "CONTRACTS FAIL 281/282: new CLI wait-for-members test exposes TypeError: Object of type PosixPath is not JSON serializable at release_archive_window_readiness.py:727; readiness and apply not run",
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "FAIL",
+    "PRIOR_XML": "PASS",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "OVERALL": "FAIL",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 9,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 10.73,
+      "tests": 282,
+      "passed": 281,
+      "failed": 1,
+      "first_error": "test_cli_passes_wait_for_members: TypeError: Object of type PosixPath is not JSON serializable"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "previous_tests": 272,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "c43133ba670be785e3c14cffb402094bd7fb68fedd44b81315eaa88e4081d5bc",
+    "identity": "1232d57496d0fa10d75b9f966300f1137abfd7e0a7a2e5cef1e35d53207490d2",
+    "tree": "4f9afece3fd3d998626ff0f282bb33575e9f1631da5c9497b6ec36f264d13b0d",
+    "heads": "0b532d43e0fdbc74d70e1af33a1dbe91b5b52b7bdd5784601f71b6506e28285c",
+    "files": "348ad0a6172963b06d5d601665aeb47267700d186a3ea4f780df3f53e9499325",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "bf8856cfc72a96c571e2474e3d964ef26c5084d5ac32fc09f53652cdc49fe37f",
+    "health_json": "fa7258148b29aa3b95ab2064e0c3dcb6219eb8db426949ff1bf0e0effc48020d",
+    "inputs_sources": "23a8f685250cb9f520d2e0a1b22bfe2faee7c2aa4c3e0149da050ffa44aae87f",
+    "prior_xml": "279d9c0dc28509e8c1a9ddfeda13a7c4180689d9400ece626c19fb2086b61fff",
+    "contracts_xml": "d37d037449b56b302bdaa9037c4ab562d253c941408274566f211f386608d391",
+    "contracts_log": "f2e0795d53cddb2202cccca766aa9e11e09b9e72feef01f722215107d831c24f"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "contracts_xml_private": true,
+    "pin_kept_for_apply_block_report": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "published_raw_xml": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
