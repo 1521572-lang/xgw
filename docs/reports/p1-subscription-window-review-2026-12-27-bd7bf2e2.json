@@ -1,0 +1,842 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-window-review-2026-12-27-bd7bf2e2",
+  "candidate": "bd7bf2e2b0f3ee3201e52077ac29e6179753032f",
+  "parent": "81a2ef1a7190e353cc3f2bb217151b85a967645b",
+  "task_sha": "255abd5d097a3d0221384cc1db368666798ea27d",
+  "task_sha256": "eabcd5c79dc1667fe2ad77cbc385200c3876761d0155f597e698653618a952bd",
+  "card_sha256": "eabcd5c79dc1667fe2ad77cbc385200c3876761d0155f597e698653618a952bd",
+  "bundle_ref": "refs/heads/codex/subscription-window-review-20261227",
+  "bundle_sha256": "b8b7fdc46ed589cd2311b79ed114fa3f10a5b834a32fa5e2d0605b4aa4d8c44c",
+  "candidate_tar_sha256": "3cad1d2857401f0e36c1fc09b7ea667f7cc708773ee0047235221b437ecfda7b",
+  "parent_tar_sha256": "20c4c1d4c57c82f18949f4bf73aba2a6951f040a861fffaab079ed64714f3c4a",
+  "prior_report_sha": "179b380c2f2f1840126dfe81fc2de2caa7b8622f",
+  "prior_task_sha": "20927c67b2133a0d0202b8c129c40c1bcae69684",
+  "prior_report_md_sha256": "cda261a0c0a5c3175a611c39f832141869af4219f5b127fed30b39abb3fb0b2f",
+  "prior_report_json_sha256": "8d527d097fa1854b6bca065b8a2698b31bbd54dd8a35040b81a714dbf42b4eb6",
+  "supply_changes": {
+    "from_old_changed_list_count": 18,
+    "from_old_changed_list_sha256": "a9d96e10d5f83bab479150f4a7a7f256b176cb4716848c4940b5db144a8f8e6e",
+    "pool_names_count": 24,
+    "pool_names_sha256": "2e7028d6d9c4953e8fa54561b15b52b3e70df3b824f4e409b84fc4386ef39764",
+    "names_count": 33,
+    "names_sha256": "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd"
+  },
+  "previous_sources_sha256": "04eb6e441f86ddcdbae7ba190ef05c5076f399bc2ddee9481f548091e51dae27",
+  "control_source": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "control_archive_expected_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "candidate_archive_expected_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+  "helper_files_sha256": "c4fb6e1d74e72c9e3c7d5d5745ef01ac5f6b15aa49a081678cde265c50a8bc82",
+  "tree_sha256": "c7833bff31b0727b163d13dc7753bdb31e3f8739d78749d7f1b990805b272e08",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "ui_capture": {
+    "status": "PASS",
+    "frames_saved": 24,
+    "frames_viewed": 24,
+    "png_openable": true,
+    "sets": {
+      "builtin": {
+        "view": "builtin",
+        "engine": "qt",
+        "size": "qt",
+        "frames": 4,
+        "states": [
+          "responding",
+          "tip",
+          "all",
+          "empty"
+        ],
+        "viewed": 4,
+        "passed": true
+      },
+      "proton": {
+        "view": "proton",
+        "engine": "qt",
+        "size": "qt",
+        "frames": 4,
+        "states": [
+          "responding",
+          "tip",
+          "all",
+          "empty"
+        ],
+        "viewed": 4,
+        "passed": true
+      },
+      "firefox-1280": {
+        "view": "firefox",
+        "engine": "firefox",
+        "size": "1280",
+        "frames": 4,
+        "states": [
+          "responding",
+          "tip",
+          "all",
+          "empty"
+        ],
+        "viewed": 4,
+        "passed": true
+      },
+      "firefox-390": {
+        "view": "firefox",
+        "engine": "firefox",
+        "size": "390",
+        "frames": 4,
+        "states": [
+          "responding",
+          "tip",
+          "all",
+          "empty"
+        ],
+        "viewed": 4,
+        "passed": true
+      },
+      "chromium-1280": {
+        "view": "chromium",
+        "engine": "chromium",
+        "size": "1280",
+        "frames": 4,
+        "states": [
+          "responding",
+          "tip",
+          "all",
+          "empty"
+        ],
+        "viewed": 4,
+        "passed": true
+      },
+      "chromium-390": {
+        "view": "chromium",
+        "engine": "chromium",
+        "size": "390",
+        "frames": 4,
+        "states": [
+          "responding",
+          "tip",
+          "all",
+          "empty"
+        ],
+        "viewed": 4,
+        "passed": true
+      }
+    },
+    "manifest_entries": {
+      "qt": 20,
+      "firefox": 17,
+      "chromium": 17
+    },
+    "manifest_sha256": {
+      "qt": "34d2fd04ed3aeed222dad3e311e6049510916c086d3febc451bc692e3f91cfd7",
+      "firefox": "627edb3a6f5b38a1d5e507613703ed13f0d3acdb0efa7ddddd4bfc429118ab9f",
+      "chromium": "5fa67e25678d9e35686ace4e85eaa8f036cbd1070cd6aa7b7804dc1dc6a4fdf6"
+    },
+    "raw_frames_published": false
+  },
+  "ui_visual": {
+    "status": "PASS",
+    "frames_viewed": 24,
+    "defects": [],
+    "first_error": null,
+    "observed": {
+      "tabs": "«Отвечают» и «Все» читаемы во всех 24 кадрах",
+      "selection_focus": "выбранный фильтр и клавиатурный фокус различимы в Qt и браузерах",
+      "overlaps_cyrillic_clipping": "наложений, потери русских символов и обрезанных кнопок не обнаружено",
+      "qt_tooltip": "умещается; Qt-кадр tip содержит только саму подсказку и не подтверждает её положение относительно окна",
+      "browser_tooltip": "в Firefox и Chromium при 1280 и 390 текст умещается, границы внутри viewport, привязка к кнопке «Все (6)» подтверждена",
+      "rows_actions": "в «Отвечают» 2 строки (Active, Slow); в «Все» 6 строк; в Qt builtin и браузерах групповые действия видны в «Все»; в боковой панели Proton групповых действий нет по макету, строки и нижние действия видимы",
+      "empty_hint": "подсказка пустого списка читаема во всех наборах",
+      "list_scroll": "в «Все» часть строк может быть ниже области просмотра; полный состав проверен данными и элементами",
+      "minor_observation": "в Chromium 390 крестик активной строки переносится на вторую строку; элемент полностью видим, обрезания/наложения нет"
+    }
+  },
+  "ui_manual": {
+    "status": "BLOCKED",
+    "reason": "no interactive graphical session in isolated VMs; only captured frames were reviewed",
+    "interactive_review_performed": false
+  },
+  "readiness": {
+    "status": "BLOCKED",
+    "rc": 3,
+    "start_utc": "2026-12-27T08:09:03Z",
+    "end_utc": "2026-12-27T08:10:29Z",
+    "seconds": 86,
+    "run_count": 1,
+    "retries": 0,
+    "blocked_by": [
+      "XGW_GATEWAY_NOT_HEALTHY",
+      "XGW_MEMBERS_UNAVAILABLE",
+      "XGW_WATCHDOG_INCOMPLETE"
+    ],
+    "first_blocker": "XGW_GATEWAY_NOT_HEALTHY",
+    "validation": "PASS for RC=3 schema/archives/window_check",
+    "archives": {
+      "baseline": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "upgrade": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e"
+    },
+    "window_check": {
+      "state": "BLOCKED",
+      "missing_checks": [],
+      "reload_pending_only": false
+    },
+    "health_window": {
+      "completed": 4,
+      "checkpoints": 3,
+      "repeated": 1,
+      "required_s": 300,
+      "observed_s": 60.031,
+      "measurement_span_s": 62.409,
+      "stable": false,
+      "reason": "XGW_GATEWAY_NOT_HEALTHY"
+    },
+    "snapshot": {
+      "state": "DEGRADED",
+      "ready": false,
+      "measured_health_required": true,
+      "members": {
+        "alive": 4,
+        "dead": 1,
+        "unmeasured": 0
+      },
+      "spares_total": 124,
+      "spares_last_scan_ok_or_slow": 65,
+      "snapshot_age_s": 8.9,
+      "snapshot_time_state": "fresh",
+      "rotation": {
+        "watchdog_phase": "checks",
+        "assembly_state": "idle",
+        "assembly_outcome": "api",
+        "decision": null,
+        "eligible_spares": 64,
+        "eligible_paths": 51,
+        "other_eligible_paths": 51,
+        "last_rotation_age_s": 7987.5,
+        "newest_dead_s": 0.5,
+        "oldest_dead_s": 0.5,
+        "dead_member_ages_known": 1
+      },
+      "replacement_unavailable_reported": false
+    },
+    "daemon_snapshot": "current",
+    "installed": {
+      "state": "BASELINE",
+      "expected": 636,
+      "matched_baseline": 636,
+      "matched_candidate": 604,
+      "changed": 32,
+      "drift": 0,
+      "extra": 0,
+      "missing": 0,
+      "code_only": false
+    },
+    "registered_units": {
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "modified": []
+    },
+    "systemd": {
+      "checked": 5,
+      "confirmed": 5,
+      "unconfirmed": [],
+      "drop_ins": [],
+      "fragment_mismatch": [],
+      "reload_pending": []
+    },
+    "systemd_recheck": {
+      "state": "STABLE",
+      "pending_before": 0,
+      "pending_after": 0,
+      "changed_units": [],
+      "second_checked": 5,
+      "second_confirmed": 5
+    },
+    "release_bundle": {
+      "source": "VALID",
+      "target": "MATCH",
+      "version": "1.0.9"
+    },
+    "desktop_entrypoints": {
+      "desktop_file": "MATCH",
+      "launcher": "MATCH"
+    },
+    "session_desktop_entrypoint": {
+      "source": "system",
+      "state": "MATCH"
+    },
+    "unit_directives": {},
+    "host_actions_performed": false,
+    "raw_json_published": false,
+    "artifacts": {
+      "result_json": "7b956f0cefc936acf9129fb32d6ca7763ef02c900c8d8f7793c7c50191223dec",
+      "read_log": "66eba6a74b0b5c56080c6229febf304a578e6997569289818f4bd64b233fff57",
+      "rc_log": "2f123ddad0da91b87a959a3dffe310150999edc6a07766d48137ff171f6141bd",
+      "ready_sha256": "3d9d75d87016e287fd96beafed65e1c85b4c1c661d3aad427c27a1246f9068ef",
+      "start": "df6db078e0e74380134ce58df41fa38dc09a7aecda8f3b21af849cb330699fb2",
+      "end": "ee8e33931dac6240344267762eb38d9a4672d442b223c7576fa7695b08a97edf"
+    }
+  },
+  "host_ready": {
+    "status": "BLOCKED",
+    "reason": "readiness RC=3 blocked by gateway not healthy, member unavailable, watchdog incomplete; owner decision required before future install",
+    "actions": "none"
+  },
+  "archive": "SKIPPED",
+  "native_build": "SKIPPED",
+  "results": {
+    "pin": "PASS",
+    "tree": "PASS",
+    "contracts": "PASS",
+    "cache": "PASS",
+    "offline_guest": "PASS",
+    "archive_delta": "PASS",
+    "sessions": "PASS",
+    "ui_capture": "PASS",
+    "ui_visual": "PASS",
+    "ui_manual": "BLOCKED",
+    "cleanup": "PASS",
+    "manifest": "PASS",
+    "shutdown": "PASS",
+    "readiness": "BLOCKED",
+    "host_ready": "BLOCKED",
+    "overall": "BLOCKED"
+  },
+  "started_at_utc": "2026-12-27T07:52:54Z",
+  "finished_at_utc": "2026-12-27T08:14:06Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "qemu": "8.2.2",
+    "host_python": "3.12.3",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "guest_python": "3.12.3",
+    "pytest_host": "7.4.4",
+    "pytest_guest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt": "6.6.1",
+    "qt": "6.4.2",
+    "playwright": "1.66.0",
+    "firefox": "162.0",
+    "chromium": "160.0.8195.19"
+  },
+  "vm_hardware": {
+    "accelerator": "kvm",
+    "machine": "q35",
+    "cpu": "host",
+    "vcpus": 4,
+    "memory_mb": 4096
+  },
+  "inputs": {
+    "files": {
+      "candidate.tar": "3cad1d2857401f0e36c1fc09b7ea667f7cc708773ee0047235221b437ecfda7b",
+      "previous.json": "8d527d097fa1854b6bca065b8a2698b31bbd54dd8a35040b81a714dbf42b4eb6",
+      "names": "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar.gz": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+      "unit-qt-environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "sources_sha256": "266eb00b066897f6c57ac8a03c71953e4bbe06130853dfe7dab96bdd05326a85",
+    "count": 6,
+    "prior_sources_sha256": "04eb6e441f86ddcdbae7ba190ef05c5076f399bc2ddee9481f548091e51dae27"
+  },
+  "tree": {
+    "status": "PASS",
+    "ok": true,
+    "accepted": "81a2ef1a7190e353cc3f2bb217151b85a967645b",
+    "candidate": "bd7bf2e2b0f3ee3201e52077ac29e6179753032f",
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "accepted_history": {
+      "target": "81a2ef1a7190e353cc3f2bb217151b85a967645b",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+        "target_only": 0,
+        "candidate_only": 9
+      },
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 53
+      }
+    ],
+    "helper_files": [
+      "docs/helpers/release_archive_window_readiness.py",
+      "docs/helpers/release_subscription_ui.py",
+      "docs/helpers/subscription_ui_session.py",
+      "tests/test_release_stable_health.py",
+      "tests/test_subscription_review.py"
+    ],
+    "delivery_unchanged": true
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/subscription-window-review-20261227"
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 7.89,
+    "total": 178,
+    "passed": 178,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "new_tests": 25,
+    "new_frame_tests": 11,
+    "new_readiness_tests": 14,
+    "output": "CONTRACTS=PASS NEW=25 TOTAL=178",
+    "junit_sha256": "0e3c684f384eda7367b702e2e015d5dc908b8edae82496b1505e778feb54baaf",
+    "log_sha256": "5615d2748d6c372034ec1d962e8c0cca88ce2ac1e5afa3dcba0646fbe2f838eb"
+  },
+  "cache": {
+    "status": "PASS",
+    "qt": {
+      "base_qcow2": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "record": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+      "environment": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "browser": {
+      "image": "7ae7f78f1ab5926b2e26a8e84c2c8c51ccc49ee8156f747ef5b45b4e11849489",
+      "record": "009d95badd1603fa85a6fad24e89129861c3c762192d40118391a2b65719c5b2",
+      "playwright": "1.66.0",
+      "origin": "REBUILT"
+    },
+    "overlays": {
+      "qt": "0f35862643e60c71275399833631259658645d298b75218d0ed4b7f0315e49d7",
+      "firefox": "4b250364f0d9b9976061621ab711eb350b44873c132d58906d8d3171508cb675",
+      "chromium": "00bfa9008ee3435dbac73d01f20f745650b5b5223cc8f435a122c61567d6a01a"
+    }
+  },
+  "vms": {
+    "qt": {
+      "status": "PASS",
+      "vm_started_at_utc": "2026-12-27T07:58:31Z",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T08:04:36Z",
+      "elapsed_seconds": 365,
+      "guest_start_utc": "2026-12-27T08:01:18Z",
+      "guest_end_utc": "2026-12-27T08:04:25Z",
+      "network": "none",
+      "offline_guest": "PASS",
+      "sessions": {
+        "candidate/builtin": {
+          "status": "PASS",
+          "rc": 0,
+          "seconds": 55,
+          "frames": 4
+        },
+        "candidate/proton": {
+          "status": "PASS",
+          "rc": 0,
+          "seconds": 81,
+          "frames": 4
+        }
+      },
+      "environment_rc": 0,
+      "cleanup": {
+        "status": "PASS",
+        "rc": 0,
+        "netns_before": 0,
+        "netns_after": 0,
+        "temporary_install_absent": true,
+        "inputs_ok": 6,
+        "boot_unchanged": true
+      },
+      "manifest": {
+        "status": "PASS",
+        "entries": 20,
+        "sha256": "34d2fd04ed3aeed222dad3e311e6049510916c086d3febc451bc692e3f91cfd7",
+        "guest_rc": 0,
+        "host_verified": true
+      },
+      "shutdown": {
+        "status": "PASS",
+        "qemu_exit": 0,
+        "image_check_exit": 0,
+        "guest_power_down": true,
+        "disk_io_errors_before": 0,
+        "disk_io_errors_after": 0,
+        "note": "inner poweroff completed; fallback POWEROFF_RC=1 during ongoing shutdown"
+      }
+    },
+    "firefox": {
+      "status": "PASS",
+      "vm_started_at_utc": "2026-12-27T07:58:31Z",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T08:04:38Z",
+      "elapsed_seconds": 367,
+      "guest_start_utc": "2026-12-27T08:01:03Z",
+      "guest_end_utc": "2026-12-27T08:04:28Z",
+      "network": "none",
+      "offline_guest": "PASS",
+      "browser": {
+        "engine": "firefox",
+        "version": "162.0",
+        "playwright": "1.66.0"
+      },
+      "sessions": {
+        "candidate/firefox": {
+          "status": "PASS",
+          "rc": 0,
+          "seconds": 165,
+          "frames": 8,
+          "viewports": {
+            "1280": "PASS",
+            "390": "PASS"
+          }
+        }
+      },
+      "browser_cleanup": {
+        "status": "PASS",
+        "rc": 0,
+        "first": 0,
+        "final": 0,
+        "wait_s": 0.09
+      },
+      "cleanup": {
+        "status": "PASS",
+        "rc": 0,
+        "temporary_install_absent": true,
+        "inputs_ok": 6,
+        "boot_unchanged": true
+      },
+      "manifest": {
+        "status": "PASS",
+        "entries": 17,
+        "sha256": "627edb3a6f5b38a1d5e507613703ed13f0d3acdb0efa7ddddd4bfc429118ab9f",
+        "guest_rc": 0,
+        "host_verified": true
+      },
+      "shutdown": {
+        "status": "PASS",
+        "qemu_exit": 0,
+        "image_check_exit": 0,
+        "guest_power_down": true,
+        "disk_io_errors_before": 0,
+        "disk_io_errors_after": 0,
+        "note": "inner poweroff completed; fallback POWEROFF_RC=1 during ongoing shutdown"
+      }
+    },
+    "chromium": {
+      "status": "PASS",
+      "vm_started_at_utc": "2026-12-27T08:04:57Z",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T08:08:49Z",
+      "elapsed_seconds": 232,
+      "guest_start_utc": "2026-12-27T08:06:37Z",
+      "guest_end_utc": "2026-12-27T08:08:41Z",
+      "network": "none",
+      "offline_guest": "PASS",
+      "browser": {
+        "engine": "chromium",
+        "version": "160.0.8195.19",
+        "playwright": "1.66.0"
+      },
+      "sessions": {
+        "candidate/chromium": {
+          "status": "PASS",
+          "rc": 0,
+          "seconds": 102,
+          "frames": 8,
+          "viewports": {
+            "1280": "PASS",
+            "390": "PASS"
+          }
+        }
+      },
+      "browser_cleanup": {
+        "status": "PASS",
+        "rc": 0,
+        "first": 0,
+        "final": 0,
+        "wait_s": 0.27
+      },
+      "cleanup": {
+        "status": "PASS",
+        "rc": 0,
+        "temporary_install_absent": true,
+        "inputs_ok": 6,
+        "boot_unchanged": true
+      },
+      "manifest": {
+        "status": "PASS",
+        "entries": 17,
+        "sha256": "5fa67e25678d9e35686ace4e85eaa8f036cbd1070cd6aa7b7804dc1dc6a4fdf6",
+        "guest_rc": 0,
+        "host_verified": true
+      },
+      "shutdown": {
+        "status": "PASS",
+        "qemu_exit": 0,
+        "image_check_exit": 0,
+        "guest_power_down": true,
+        "disk_io_errors_before": 0,
+        "disk_io_errors_after": 0,
+        "note": "inner poweroff completed; fallback POWEROFF_RC=1 during ongoing shutdown"
+      }
+    },
+    "guest_run_identifiers_distinct": true,
+    "guest_run_identifiers_count": 3
+  },
+  "archive_delta": {
+    "status": "PASS",
+    "members": 766,
+    "changed": 33,
+    "output": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=33",
+    "vms": {
+      "qt": "PASS",
+      "firefox": "PASS",
+      "chromium": "PASS"
+    }
+  },
+  "first_error": null,
+  "blocked_reason": "HOST_READY BLOCKED: readiness RC=3 blocked_by XGW_GATEWAY_NOT_HEALTHY, XGW_MEMBERS_UNAVAILABLE, XGW_WATCHDOG_INCOMPLETE; UI_MANUAL BLOCKED: no interactive graphical session in isolated VMs.",
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "CONTRACTS": "PASS",
+    "CACHE": "PASS",
+    "OFFLINE_GUEST": "PASS",
+    "ARCHIVE_DELTA": "PASS",
+    "CANDIDATE_BUILTIN": "PASS",
+    "CANDIDATE_PROTON": "PASS",
+    "CANDIDATE_FIREFOX": "PASS",
+    "CANDIDATE_CHROMIUM": "PASS",
+    "SET_BUILTIN": "PASS",
+    "SET_PROTON": "PASS",
+    "SET_FIREFOX_1280": "PASS",
+    "SET_FIREFOX_390": "PASS",
+    "SET_CHROMIUM_1280": "PASS",
+    "SET_CHROMIUM_390": "PASS",
+    "UI_CAPTURE": "PASS",
+    "UI_VISUAL": "PASS",
+    "UI_MANUAL": "BLOCKED",
+    "CLEANUP": "PASS",
+    "MANIFEST": "PASS",
+    "SHUTDOWN": "PASS",
+    "READINESS": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "AUTOMATIC_ACCEPTANCE": "BLOCKED",
+    "ARCHIVE": "SKIPPED",
+    "NATIVE_BUILD": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 5,
+      "output": "PIN=PASS",
+      "pin_log_sha256": "472ee29f26bbed1012f556dfaf820bb28872d579eb433b483f72535c8f2479ec"
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "output": "TREE=PASS",
+      "ok": true,
+      "sha256": "c7833bff31b0727b163d13dc7753bdb31e3f8739d78749d7f1b990805b272e08"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 7.89,
+      "tests": 178,
+      "passed": 178,
+      "new": 25
+    },
+    "CACHE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qt": "PASS",
+      "browser": "PASS",
+      "overlays": "PASS"
+    },
+    "OFFLINE_GUEST": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qt": "PASS",
+      "firefox": "PASS",
+      "chromium": "PASS"
+    },
+    "ARCHIVE_DELTA": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "members": 766,
+      "changed": 33
+    },
+    "CANDIDATE_BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 55
+    },
+    "CANDIDATE_PROTON": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 81
+    },
+    "CANDIDATE_FIREFOX": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 165
+    },
+    "CANDIDATE_CHROMIUM": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 102
+    },
+    "UI_CAPTURE": {
+      "status": "PASS",
+      "rc": null,
+      "seconds": null,
+      "frames_saved": 24,
+      "png_openable": true
+    },
+    "UI_VISUAL": {
+      "status": "PASS",
+      "rc": null,
+      "seconds": null,
+      "frames_viewed": 24,
+      "defects": []
+    },
+    "UI_MANUAL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qt": "PASS",
+      "firefox": "PASS",
+      "chromium": "PASS"
+    },
+    "MANIFEST": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qt": "PASS",
+      "firefox": "PASS",
+      "chromium": "PASS"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qt": "PASS",
+      "firefox": "PASS",
+      "chromium": "PASS"
+    },
+    "READINESS": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "seconds": 86,
+      "state": "BLOCKED",
+      "blocked_by": [
+        "XGW_GATEWAY_NOT_HEALTHY",
+        "XGW_MEMBERS_UNAVAILABLE",
+        "XGW_WATCHDOG_INCOMPLETE"
+      ]
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null
+    },
+    "ARCHIVE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    },
+    "NATIVE_BUILD": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "472ee29f26bbed1012f556dfaf820bb28872d579eb433b483f72535c8f2479ec",
+    "identity": "3b61a25afaf08c1b96ece0eff996cc02f010ab6ae25a63522b713a07389c4386",
+    "tree": "c7833bff31b0727b163d13dc7753bdb31e3f8739d78749d7f1b990805b272e08",
+    "target_heads": "80eafaf37464082510bb38ae6cad075b342975c4293fe5884582bc3e208498d4",
+    "contracts_xml": "0e3c684f384eda7367b702e2e015d5dc908b8edae82496b1505e778feb54baaf",
+    "contracts_log": "5615d2748d6c372034ec1d962e8c0cca88ce2ac1e5afa3dcba0646fbe2f838eb",
+    "sources_sha256_file": "266eb00b066897f6c57ac8a03c71953e4bbe06130853dfe7dab96bdd05326a85",
+    "overlay_qt": "0f35862643e60c71275399833631259658645d298b75218d0ed4b7f0315e49d7",
+    "overlay_firefox": "4b250364f0d9b9976061621ab711eb350b44873c132d58906d8d3171508cb675",
+    "overlay_chromium": "00bfa9008ee3435dbac73d01f20f745650b5b5223cc8f435a122c61567d6a01a",
+    "qt_manifest": "34d2fd04ed3aeed222dad3e311e6049510916c086d3febc451bc692e3f91cfd7",
+    "firefox_manifest": "627edb3a6f5b38a1d5e507613703ed13f0d3acdb0efa7ddddd4bfc429118ab9f",
+    "chromium_manifest": "5fa67e25678d9e35686ace4e85eaa8f036cbd1070cd6aa7b7804dc1dc6a4fdf6",
+    "qt_builtin_log": "04610108e9f018c9bdd98d012fdb56bf06a8f5d9672497fcb6c0ad63d76558db",
+    "qt_proton_log": "e0a5653ffb80a7b9e100e263deddda68c2a39546b53188a1326d6b1497507462",
+    "firefox_log": "1b25dfed1ec033c10b0f30f69cf7d6bb828790982c2df51e3493925cac876082",
+    "chromium_log": "1122565ce7495ea5a804d26cdbf9d265c0ee2f291f4c152a885ec3afce20c916",
+    "qt_rc": "4b3f6aeb9a3cb170a3cb24a1ed8fb323998cbd28be3d50732dfa57ebc4d432ac",
+    "firefox_rc": "63d195ebb69630bd8b16132f1526bf5c3bc972f532e13749a238b1d9bb8c16c2",
+    "chromium_rc": "4634027310da1e10a3e9e49a3d4672180edec35885a194eeed4bcf3584edd595",
+    "cleanup_log": "e720e4d6649253f1344d4e920697b7955c20f570e480280505c3f87ea0067169",
+    "browser_cleanup_firefox": "441aa88f7aae73c227331025d8d6ef8a3ae684836b7d869080712b3cb0935be4",
+    "browser_cleanup_chromium": "1629201c6900ee6f065851a5ca003b98a2a1092580b21bc5b3668ae5c098b608",
+    "delta_log": "643bae9bfdab97bcdb58f245753ca5fa43dbfee9cfa46a52e00a2decfce0d968",
+    "qt_serial": "321bafe1f1a89d0b3b0564393d230aab1d0a0f31f8c9044c7db7e87e720c9068",
+    "firefox_serial": "054ffbf92fcba85fec9222dddebf39d8625cffc990e961dbb4285f693edaeba6",
+    "chromium_serial": "6d555582b9e437d7539fff8763f35311b283cf7b524ce3e36e3b9552087dc40c",
+    "qt_run_host": "93beb25edc35ee0bd672c1f025e4d93173b0ba8439c914a710cfcd0653244246",
+    "firefox_run_host": "4317266386bb0d5f4f46cbf86a58487894b049b5f2e4401c663a910ca09f12c3",
+    "chromium_run_host": "120a4bace821dea0fc29f71a47cda8bdbf050ea1a56e52ac29c9886d52d6e92c",
+    "qt_image_check": "2735571fe9a4b6103c5eb45f164829688d5e7ca52856ad9cba461bcf29071aef",
+    "firefox_image_check": "e758f9881b1d225d68ac5b80c9910b4852b2d9aee1262bdd09df1944b987b0cf",
+    "chromium_image_check": "45f318e3b26402a5c225f15d2a5ea0c9eee0babaa9d01ee3c7997a2d1ee4d7fe",
+    "shutdown": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "readiness_result": "7b956f0cefc936acf9129fb32d6ca7763ef02c900c8d8f7793c7c50191223dec",
+    "readiness_read_log": "66eba6a74b0b5c56080c6229febf304a578e6997569289818f4bd64b233fff57",
+    "readiness_ready_sha256": "3d9d75d87016e287fd96beafed65e1c85b4c1c661d3aad427c27a1246f9068ef",
+    "readiness_validation_log": "a02d35d106cffb09ac87c7c614d2e02044226735702320e165ec2e190a5bab72"
+  },
+  "preservation": {
+    "inputs": true,
+    "archives": true,
+    "caches_private": true,
+    "overlays": true,
+    "frames_24_private": true,
+    "per_vm_logs_and_manifests": true,
+    "identity_tree_contracts": true,
+    "readiness_raw_private": true,
+    "old_reports_untouched": true,
+    "published_frames": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
