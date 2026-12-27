@@ -1,0 +1,595 @@
+{
+  "schema": 1,
+  "job_id": "p0-mobile-subscription-group-r2-2026-12-27-cf36f302",
+  "task_sha": "3c00d54e973e301a7752b039b23c4f04e4d0c8f4",
+  "task_sha256": "0661db9d8fbb76c33b6aaeb7e71e98b1d8d45ad0e6e727caaaa2048d83f43e67",
+  "card_sha256": "0661db9d8fbb76c33b6aaeb7e71e98b1d8d45ad0e6e727caaaa2048d83f43e67",
+  "candidate": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+  "parent": "da3130c8ff04124af0f44fbb99f76db73240d406",
+  "bundle_base": "da3130c8ff04124af0f44fbb99f76db73240d406",
+  "bundle_ref": "refs/heads/codex/subscription-mobile-group-r2-20261227",
+  "bundle_sha256": "cb32d4c741e23d568f0be8add4abcdcf3e9c21d3f6eea050dd2e92a3b2f06e32",
+  "candidate_tar_sha256": "0ae473edb268d088aef7346bd80927460b3019e769c1c1fc7aa766e6b225fe13",
+  "parent_tar_sha256": "a28a35a176867eaa90bb53938f4fef912a62002206f443ae256fff9340ae6475",
+  "prior_report_sha": "3ecaf45df4d6dc792199b53c3b11a45e01353711",
+  "prior_task_sha": "b1bd7fe263db0b1e73e27303f2a0c1af36c83529",
+  "prior_report_md_sha256": "c7cca884b789ffba514b3a1c2f41b7a355eedfa661214136a1a4b5b798c663bf",
+  "prior_report_json_sha256": "e4a62b8163e1ea037f7605438fe2fe23483de9ffb2a6b217b3c8ddc549b5d444",
+  "files_sha256": "0ac4948fae799fc6c733d990ec4f29a861ceab8a9ab6c60488c2c3b683ae01ab",
+  "ship_sha256": "b82b96aa73c04d4ab104c82fd78860cf367186b6fa6306584e6a98d24e083494",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "tree_sha256": "79f871bcb849416ae516c560cf2e5cec830fca9de414be99f844c00fdebf421a",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": false,
+  "host_ready": "BLOCKED",
+  "apply": "SKIPPED",
+  "started_at_utc": "2026-12-27T16:41:05Z",
+  "finished_at_utc": "2026-12-27T17:40:34Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "host_python": "3.12.3",
+    "host_pytest": "7.4.4",
+    "qemu": "8.2.2",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "guest_python": "3.12.3",
+    "guest_pytest": "8.4.2",
+    "pyqt6": true,
+    "qtsvg": true,
+    "qttest": true,
+    "xvfb": true,
+    "dbus": true,
+    "playwright": "1.66.0",
+    "chromium": "160.0.8195.19",
+    "firefox": "162.0",
+    "node_present": true,
+    "ruff": "NOT_AVAILABLE"
+  },
+  "inputs": {
+    "files": {
+      "candidate.tar": "0ae473edb268d088aef7346bd80927460b3019e769c1c1fc7aa766e6b225fe13",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "upgrade.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e"
+    },
+    "count": 4,
+    "sources_sha256": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-27T16:41:05Z",
+    "end_utc": "2026-12-27T16:41:12Z",
+    "seconds": 7,
+    "first_error": null
+  },
+  "tree_delta": {
+    "status": "PASS",
+    "tree_rc": 2,
+    "tree_ok": false,
+    "accepted_history": {
+      "target": "da3130c8ff04124af0f44fbb99f76db73240d406",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 60
+      }
+    ],
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed_count": 4,
+      "changed_equals_ship": true,
+      "changed_files": [
+        "src/xgw/apply/applier.py",
+        "src/xgw/daemon.py",
+        "src/xgw/engine.py",
+        "src/xgw/generator/builder.py"
+      ]
+    },
+    "files_count": 9,
+    "ship_count": 4,
+    "names_count": 38,
+    "tree_sha256": "79f871bcb849416ae516c560cf2e5cec830fca9de414be99f844c00fdebf421a",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/subscription-mobile-group-r2-20261227",
+    "first_error": null
+  },
+  "b_summary": {
+    "status": "PASS",
+    "rc": 0,
+    "processes": 18,
+    "unique": 992,
+    "total_sum": 992,
+    "expected_baseline": 911,
+    "settings": 42,
+    "applier": 37,
+    "ok": true,
+    "errors": [],
+    "all_rc_zero": true,
+    "xmls_present": true,
+    "groups": {
+      "promotion": {
+        "total": 1,
+        "rc": 0
+      },
+      "dashboard": {
+        "total": 97,
+        "rc": 0
+      },
+      "daemon": {
+        "total": 73,
+        "rc": 0,
+        "passed": 73,
+        "deselected": 1
+      },
+      "access": {
+        "total": 55,
+        "rc": 0
+      },
+      "settings": {
+        "total": 42,
+        "rc": 0
+      },
+      "applier": {
+        "total": 37,
+        "rc": 0
+      },
+      "archive": {
+        "total": 73,
+        "rc": 0
+      },
+      "gui_qt": {
+        "total": 61,
+        "rc": 0
+      },
+      "gui_pool_replies": {
+        "total": 53,
+        "rc": 0
+      },
+      "vpn_ui_sidebar": {
+        "total": 44,
+        "rc": 0
+      },
+      "gui_listing": {
+        "total": 8,
+        "rc": 0
+      },
+      "gui_server_data": {
+        "total": 10,
+        "rc": 0
+      },
+      "reality": {
+        "total": 13,
+        "rc": 0
+      },
+      "engine": {
+        "total": 34,
+        "rc": 0
+      },
+      "generator": {
+        "total": 43,
+        "rc": 0
+      },
+      "panel": {
+        "total": 267,
+        "rc": 0
+      },
+      "cli_commands": {
+        "total": 73,
+        "rc": 0
+      },
+      "hotpath_optimizations": {
+        "total": 8,
+        "rc": 0
+      }
+    },
+    "durations_s": {
+      "promotion": 28.79,
+      "dashboard": 242.21,
+      "daemon": 660.72,
+      "access": 8.02,
+      "settings": 28.96,
+      "applier": 29.93,
+      "archive": 18.19
+    },
+    "required_mobile_cases_present": true,
+    "mobile_consent_cases": 6,
+    "first_error": null
+  },
+  "daemon": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 660.72,
+    "passed": 73,
+    "failed": 0,
+    "deselected": 1,
+    "r1_failing_test_now": "PASS",
+    "mobile_only_relabeled": "PASS",
+    "mobile_only_replaced": "PASS",
+    "inventory_needs_authoritative_nonempty": "PASS",
+    "first_error": null
+  },
+  "mobile_policy": {
+    "status": "PASS",
+    "confirmed_in": [
+      "daemon",
+      "builtin",
+      "proton",
+      "chromium",
+      "firefox"
+    ],
+    "r1_daemon_test_fixed": true,
+    "r1_firefox_exception_repeated": false
+  },
+  "d_qt": {
+    "status": "PASS",
+    "views": {
+      "builtin": {
+        "rc": 0,
+        "manifest": "MATCH FILES=636",
+        "mobile_group": "PASS",
+        "imports": "INSTALLED_PREFIX NO_WRITES=PASS",
+        "ui": "PASS"
+      },
+      "proton": {
+        "rc": 0,
+        "manifest": "MATCH FILES=636",
+        "mobile_group": "PASS",
+        "imports": "INSTALLED_PREFIX NO_WRITES=PASS",
+        "ui": "PASS"
+      }
+    },
+    "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "inputs_check": "OK"
+  },
+  "d_browser": {
+    "status": "PASS",
+    "views": {
+      "chromium": {
+        "rc": 0,
+        "browser": "chromium 160.0.8195.19",
+        "viewports": {
+          "1280": "PASS",
+          "390": "PASS"
+        },
+        "manifest": "MATCH FILES=636",
+        "served_assets": "PASS FILES=8",
+        "mobile_group": "PASS",
+        "imports": "INSTALLED_PREFIX NO_WRITES=PASS",
+        "ui": "PASS"
+      },
+      "firefox": {
+        "rc": 0,
+        "browser": "firefox 162.0",
+        "viewports": {
+          "1280": "PASS",
+          "390": "PASS"
+        },
+        "manifest": "MATCH FILES=636",
+        "served_assets": "PASS FILES=8",
+        "mobile_group": "PASS",
+        "imports": "INSTALLED_PREFIX NO_WRITES=PASS",
+        "ui": "PASS",
+        "r1_exception_repeated": false
+      }
+    },
+    "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "inputs_check": "OK",
+    "browser_root_passed": true,
+    "script_hash_checks": {
+      "inner_matches": 2,
+      "root_matches": 2
+    },
+    "first_error": null
+  },
+  "shutdown": {
+    "status": "PASS",
+    "qt_vm": {
+      "start_utc": "2026-12-27T16:42:33Z",
+      "exit_utc": "2026-12-27T17:19:29Z",
+      "elapsed_seconds": 2216,
+      "guest_start_utc": "2026-12-27T16:45:14Z",
+      "guest_end_utc": "2026-12-27T17:19:13Z",
+      "qemu_exit": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true
+    },
+    "web_vm": {
+      "start_utc": "2026-12-27T17:32:04Z",
+      "exit_utc": "2026-12-27T17:39:27Z",
+      "elapsed_seconds": 443,
+      "guest_start_utc": "2026-12-27T17:34:20Z",
+      "guest_end_utc": "2026-12-27T17:39:15Z",
+      "qemu_exit": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true
+    },
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "poweroff": "reboot: Power down",
+    "first_error": null
+  },
+  "repack": {
+    "status": "PASS",
+    "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "baseline_bytes": 2210773,
+    "builds": {
+      "build1_rc": 0,
+      "build2_rc": 0,
+      "sidecar_checks_rc": 0,
+      "cmp_rc": 0
+    },
+    "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "archive_bytes": 2231692,
+    "sidecar_sha256": "ce9d380fb654a9bf3200633b6f4a0c51125d5ea8b6cd952eead3ae5254d6ee37",
+    "differs_r1": true,
+    "r1_archive_sha256": "17a763d86c97d5ea5d105b3f7b945c196a68f45b0beade5f218f5e3ccbc68b9b",
+    "audit": {
+      "files": 725,
+      "changed": 38,
+      "changed_equals_names": true,
+      "executed_inside_vm": true,
+      "audit_py_sha256": "f40f6a69aff4d369ac5561b7fed71b7cd25c2ff42972c6ee3400d13ef5e55993",
+      "audit_log_sha256": "d4d14322ec0856a6bcfa1e6d5b5186cb76165afea36034b550746b4dc694e552",
+      "grep_fixed_line": true
+    },
+    "archive_preserved_private": true,
+    "published_binary": false
+  },
+  "r1_comparison": {
+    "r1_status": "FAIL",
+    "r1_failing_daemon_test": "test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route",
+    "r1_firefox_exception": "APIResponse.json: Response has been disposed",
+    "r2_daemon_fixed": true,
+    "r2_firefox_exception_repeated": false,
+    "r2_access_55": true,
+    "r2_applier_37": true,
+    "r2_unique_992": true
+  },
+  "harness_notes": [
+    "Two initial Web-VM attempts did not start D: root script used BROWSER_ROOT under set -u without assigning it (attempt 1); attempt 2 patch did not insert assignment; both VMs idled and were stopped without product results. Attempt 3 with BROWSER_ROOT set, seed rebuilt and script copies on the input medium verified by SHA-256 ran Chromium and Firefox once; results above are from that run. These were harness errors, not product results."
+  ],
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE_DELTA": null,
+    "TARGET_HEADS": null,
+    "DAEMON": null,
+    "REGRESSION": null,
+    "REPACK": null,
+    "BUILTIN": null,
+    "PROTON": null,
+    "CHROMIUM": null,
+    "FIREFOX": null,
+    "SHUTDOWN": null
+  },
+  "blocked_reason": "HOST_READY remains BLOCKED (no install window/approval); R2 checks PASS only",
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE_DELTA": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "MOBILE_POLICY": "PASS",
+    "DAEMON": "PASS",
+    "REGRESSION": "PASS",
+    "REPACK": "PASS",
+    "BUILTIN": "PASS",
+    "PROTON": "PASS",
+    "CHROMIUM": "PASS",
+    "FIREFOX": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 7,
+      "start_utc": "2026-12-27T16:41:05Z",
+      "end_utc": "2026-12-27T16:41:12Z",
+      "first_error": null
+    },
+    "TREE_DELTA": {
+      "status": "PASS",
+      "rc": 2,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "PROMOTION": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 28.79,
+      "passed": 1,
+      "total": 1,
+      "first_error": null
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 242.21,
+      "passed": 97,
+      "total": 97,
+      "first_error": null
+    },
+    "DAEMON": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 660.72,
+      "passed": 73,
+      "failed": 0,
+      "deselected": 1,
+      "first_error": null
+    },
+    "ACCESS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 8.02,
+      "passed": 55,
+      "total": 55,
+      "first_error": null
+    },
+    "SETTINGS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 28.96,
+      "passed": 42,
+      "total": 42,
+      "first_error": null
+    },
+    "APPLIER": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 29.93,
+      "passed": 37,
+      "total": 37,
+      "first_error": null
+    },
+    "ARCHIVE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 18.19,
+      "passed": 73,
+      "total": 73,
+      "first_error": null
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "groups": 11,
+      "passed": 582,
+      "first_error": null
+    },
+    "REPACK": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "files": 725,
+      "changed": 38,
+      "first_error": null
+    },
+    "BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "PROTON": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CHROMIUM": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "FIREFOX": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "r1_exception_repeated": false,
+      "first_error": null
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 2216,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "77b09c5903866b595547ee7c3f51281c9ce4c25305b1a47511baca20287288e6",
+    "identity": "6f2d081cf104917fd226fb8862ee66103f37dedd8131f0ae7f61d101b1015791",
+    "tree": "79f871bcb849416ae516c560cf2e5cec830fca9de414be99f844c00fdebf421a",
+    "heads": "1e7c2ab15096f13d015641297bfe29138ccdd2d9638b44bd554d6c78924285f0",
+    "files": "0ac4948fae799fc6c733d990ec4f29a861ceab8a9ab6c60488c2c3b683ae01ab",
+    "ship": "b82b96aa73c04d4ab104c82fd78860cf367186b6fa6306584e6a98d24e083494",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "e4a62b8163e1ea037f7605438fe2fe23483de9ffb2a6b217b3c8ddc549b5d444",
+    "overlay_qt": "f402b7dfdc404b037227a583f23a3cd8b033b3c378dae104a288582eaf4429e4",
+    "overlay_browser": "e084862ac439990d1a9f958a66291f608239451faebca8043bf37251e387bede",
+    "script_qt_inner": "f29c31ee2a4c0e2461149cefcadf0b114167bcff4a8ccc3c7d5f03f131d577a0",
+    "script_qt_root": "8af2ed58abb84d430eb9d0e9cef89fa5cacdaf70ba55c35a7617aa3ac9dbf6cf",
+    "script_browser_inner": "d52dbc2b9a2520d0f8a46cf78c541c300b1fd2b818d427dec140e683446de56e",
+    "script_browser_root": "931b7ada44921d55ceed632a3977c16997cddf2c5cea5fd6be59fc9fa7bdc8b5",
+    "new_archive": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "new_archive_sidecar": "ce9d380fb654a9bf3200633b6f4a0c51125d5ea8b6cd952eead3ae5254d6ee37",
+    "b_summary": "9c05ec83254ab694ec87da0551afb6f5a8da72853ca324e7772828692b6515d9",
+    "b_rc": "1f129f3abb38c415ce69396d1d40c68dbd0f34428289ba82af6195dd96c77eec",
+    "daemon_xml": "735b28c1c6be4d0a40d5908ffbd5b23ecca3dea9007d046b9f5ff3c8a64f77da",
+    "daemon_log": "ae1067431bac6b5fa11c340a9e5a77e48132ff040c9277d4601a2ebf12bb3060",
+    "dashboard_xml": "9fb193e73bb7e2ab24cd33a04779e0e5e78117c5305fe3d7b84bc19c297aa774",
+    "archive_xml": "0b7fad9f2f8c6e6c82cd6a3b746d4f3410cb649e57ad97a66bec87f255132d76",
+    "access_xml": "5a4b6f9b6e5b18c10e7d451a38830d6536f923e1066aea116c58a9c28cb87ac5",
+    "settings_xml": "dedc6b2c648d12a3991bfac119ddd93975b744be97700627894eb7d3b7e219d1",
+    "applier_xml": "e8ecc59cce3fefbf630553216e17887a7489653d1252a4fd58ebb26886d4365c",
+    "promotion_xml": "ac27ca5f1092b41387561fc5ee88cdc724cb6204d9edbb7400f921df7818a99f",
+    "c_rc": "23b6a98c3ce44bdf33319c94f08b6879864229a03eb9667b5607cc9655920f24",
+    "c_audit_py": "f40f6a69aff4d369ac5561b7fed71b7cd25c2ff42972c6ee3400d13ef5e55993",
+    "c_audit_log": "d4d14322ec0856a6bcfa1e6d5b5186cb76165afea36034b550746b4dc694e552",
+    "d_builtin_log": "cf7ae2b59e112061065097e3107a5afcd508a98b5c6dbdacca7323303e35fda2",
+    "d_proton_log": "e6f201227273f145b3468abaffe0f03bbbdb8f3bda44073435095e0782a39d33",
+    "d_qt_results": "61c2c698697117758ee0ae3dfb436649383d790f68ce65519fa83e3278497779",
+    "d_chromium_log": "99d789374702309fb249ffde465086abe637dc4972e4a638162a8f8f69c0bae7",
+    "d_firefox_log": "cee3be4989b820495f0791ced43e813d8a938c675c773002fea2c929106ff453",
+    "d_web_results": "141a7d06692dd253f7053bce0a8edbcfc6f9382d0c357ecbb6a69737c03b21b9",
+    "d_web_checks": "44ec0b9b9cc084c37d4701726bf08544c82ad014d887831d39ca9852de9848b7",
+    "qt_serial": "a0e9d00ffbd1bce798932948cc1bfdc5b31280cd42e1915e907cdc91bcbf4983",
+    "qt_run_host": "14c9d02c5f89cc2fc5ce5907a2d157c2027c28cbd9356a726eb782eaeca1ba96",
+    "qt_shutdown": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "qt_image_check": "17fa2db3826845412a482963a4ef23735c3328a31e1319eecf0fc4eec09ce490",
+    "web_serial": "5fff7e98a3e6f4796f716dcee09e404f86682ac47d79aeb12e5698d4c0b79467",
+    "web_run_host": "9e07446a5db232f36368e8e550d2efce1f1e9a549b95a291074af22d71b05259",
+    "web_shutdown": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "web_image_check": "fcb436cb1c41da9b67ba6068f0872070d8abde63899259b47c22129370e18d92"
+  },
+  "preservation": {
+    "inputs": true,
+    "archive_private": true,
+    "pin_identity_tree": true,
+    "b_xml_logs_private": true,
+    "c_audit_inside_vm": true,
+    "d_qt_logs": true,
+    "d_browser_logs": true,
+    "script_copies": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "raw_xml_published": false,
+    "archive_published": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
