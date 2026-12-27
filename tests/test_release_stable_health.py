@@ -509,12 +509,15 @@ def test_cli_passes_wait_for_members(monkeypatch, capsys):
         *_arguments(), "--wait-for-idle-window", "--wait-for-fresh-members",
     ])
     monkeypatch.setattr(check, "prepare_archive", lambda *_: None)
-    monkeypatch.setattr(check, "assess", lambda *_args, **kwargs: {
-        "window_check": {"state": "BLOCKED"}, **kwargs,
-    })
+    def assess(*_, **kwargs):
+        assert kwargs["wait_for_members"] is True
+        assert kwargs["wait_for_idle"] is True and kwargs["strict_window"] is True
+        assert kwargs["desktop_data_dirs"] is not None
+        return {"window_check": {"state": "BLOCKED"}}
+
+    monkeypatch.setattr(check, "assess", assess)
     assert check.main() == 3
-    result = json.loads(capsys.readouterr().out)
-    assert result["wait_for_members"] and result["wait_for_idle"] and result["strict_window"]
+    assert json.loads(capsys.readouterr().out)["window_check"]["state"] == "BLOCKED"
 
 
 def test_idle_wait_requires_strict_cli(monkeypatch, capsys):
