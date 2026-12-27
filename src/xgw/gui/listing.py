@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from ..freepool.traffic import FRESH
-from ..model import blocked_server_name
+from ..model import blocked_server_name, subscription_responding
 from ..usage import size
 from . import model
 
@@ -270,7 +270,7 @@ def server_item(row: dict, state: dict) -> ServerItem:
         sub=_note(row, main, now),
         speed=model.mbps_text(speed) if speed is not None and live else "",
         delay=_delay(row), editable=editable,
-        choosable=live and not pinned and bool(tag), pinned=pinned,
+        choosable=not pinned and bool(tag) and subscription_reply(row, state), pinned=pinned,
         dual=editable and str(row.get("capability") or "dual") == "dual",
         core_pin=str(row.get("core_pin") or "auto"),
         priority=str(row.get("priority") or "medium"),
@@ -280,23 +280,47 @@ def server_item(row: dict, state: dict) -> ServerItem:
     )
 
 
-def subscription_reply(row: dict) -> bool:
-    """Older panels provide the last result but no computed freshness flag."""
-    if row.get("status") == "member":
-        good = row.get("alive") is True
-    elif row.get("status") == "spare":
-        good = row.get("verdict") in ("OK", "SLOW")
-    else:
-        return False
-    return good and row.get("responding", True) is True
+def subscription_reply(row: dict, state: dict) -> bool:
+    """Recheck legacy panel data locally, including already expired positive results."""
+    return (_dict(state.get("xray")).get("ok", True) is True
+            and subscription_responding(row, state.get("now"), state.get("updated")))
+
+
+def subscription_rows(state: dict, key: str = "servers") -> list[dict]:
+    """Apply the same exclusions to aliases, device choices and older panel snapshots."""
+    banned_ids, banned_tags = set(), set()
+    for section in ("servers", "removed", "members", "spares"):
+        for row in _list(state.get(section)):
+            if not isinstance(row, dict):
+                continue
+            if (row.get("skip") in ("label", "retained") or blocked_server_name(row.get("name"))
+                    or blocked_server_name(row.get("tag"))):
+                if row.get("fingerprint"):
+                    banned_ids.add(str(row["fingerprint"]))
+                if row.get("tag"):
+                    banned_tags.add(str(row["tag"]))
+    rows = []
+    seen = set()
+    for row in _list(state.get(key)):
+        if not isinstance(row, dict):
+            continue
+        fp, tag = str(row.get("fingerprint") or ""), str(row.get("tag") or "")
+        if (fp in banned_ids or tag in banned_tags or row.get("skip") in ("label", "retained")
+                or blocked_server_name(row.get("name"))):
+            continue
+        source = str(row.get("source") or "")
+        if fp and (source, fp) in seen:
+            continue
+        seen.add((source, fp))
+        rows.append(row)
+    return rows
 
 
 def groups(state: dict | None, query: str = "", *, responding_only: bool = False) -> list[Group]:
     """Серверы по подпискам, как renderServers: порядок подписок — sources, затем прочие."""
     if not state:
         return []
-    rows = [row for row in _list(state.get("servers")) if isinstance(row, dict)
-            and not blocked_server_name(row.get("name"))]
+    rows = subscription_rows(state)
     sources = [str(item) for item in _list(state.get("sources"))]
     for row in rows:
         if str(row.get("source") or "") not in sources:
@@ -307,8 +331,8 @@ def groups(state: dict | None, query: str = "", *, responding_only: bool = False
         mine = [row for row in rows if str(row.get("source") or "") == source]
         on = sum(1 for row in mine if row.get("status") in ACTIVE)
         off = sum(1 for row in mine if row.get("status") == "disabled")
-        items = [server_item(row, state) for row in mine
-                 if not responding_only or subscription_reply(row)]
+        replies = [row for row in mine if subscription_reply(row, state)]
+        items = [server_item(row, state) for row in (replies if responding_only else mine)]
         if responding_only and not items:
             continue
         if needle:
@@ -318,7 +342,7 @@ def groups(state: dict | None, query: str = "", *, responding_only: bool = False
                 continue
         result.append(Group(
             source=source, title=source_name(source),
-            count=f"включено {on} из {len(mine)}" if mine else "серверов нет",
+            count=f"отвечают {len(replies)} · в каталоге {len(mine)}" if mine else "серверов нет",
             items=tuple(items), can_enable_all=not responding_only and off > 0,
             can_disable_all=not responding_only and on >= 2,
         ))
@@ -329,7 +353,7 @@ def removed(state: dict | None) -> list[tuple[str, str, str]]:
     """Убранные из списка: (отпечаток, имя, подписка)."""
     return [(str(row.get("fingerprint") or ""), str(row.get("name") or ""),
              source_name(str(row.get("source") or "")))
-            for row in _list((state or {}).get("removed")) if isinstance(row, dict)]
+            for row in subscription_rows(state or {}, "removed")]
 
 
 def selection(state: dict | None) -> tuple[bool, bool, str, str]:
@@ -585,7 +609,7 @@ def pool_groups(state: dict | None, pool: dict | None, query: str = "", *,
              if isinstance(item, dict)}
     sources: dict[str, list[dict]] = {key: [] for key in known}
     for row in _list((pool or {}).get("servers")):
-        if isinstance(row, dict):
+        if isinstance(row, dict) and not blocked_server_name(row.get("name")):
             sources.setdefault(str(row.get("source") or ""), []).append(row)
     needle = query.strip().casefold()
     now = _positive((state or {}).get("now"))
@@ -740,11 +764,10 @@ def devices(state: dict | None) -> list[DeviceItem]:
     choices = {"": "Сервер: авто"}
     if mode != "off":
         choices["pool"] = "Бесплатные серверы"
-    for row in _list(state.get("servers")):
-        row = _dict(row)
+    for row in subscription_rows(state):
         fingerprint = row.get("fingerprint")
-        if not isinstance(fingerprint, str) or not fingerprint or row.get("status") not in (
-                "member", "spare", "waiting"):
+        if (not isinstance(fingerprint, str) or not fingerprint
+                or not subscription_reply(row, state)):
             continue
         name = str(row.get("name") or "Сервер без имени")
         price = _num(row.get("multiplier"))

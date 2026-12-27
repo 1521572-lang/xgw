@@ -66,7 +66,7 @@ from ..config import Config
 from ..freepool.store import PoolStore
 from ..generator import validate
 from ..generator.builder import BALANCER_TAG
-from ..model import blocked_server_name
+from ..model import blocked_server_name, subscription_responding
 from ..net import cmd, dnsmasq, lan, nft
 from ..net.capture import Capture
 from ..parsers.common import parse_links_text
@@ -562,7 +562,7 @@ class Panel:
         """
         disabled, removed = set(cfg.managed.disabled), set(cfg.managed.removed)
         limited = cost.limited_sources(quotas or {})
-        listing = engine.load_inventory(self.paths)
+        listing, complete = engine.load_inventory_snapshot(self.paths)
         forbidden = engine.excluded_inventory_ids(listing)
         listed = {item.get("fingerprint") for item in listing}
         live: dict[str, tuple[str, dict]] = {}
@@ -579,9 +579,10 @@ class Panel:
                     if blocked_server_name(entry.get("name")):
                         forbidden.add(fingerprint)
                     live[fingerprint] = (role, entry)
-        # Сервер работает в ядре, а в списке его нет (список устарел) — показать всё равно.
+        # A delayed core rebuild must not put a withdrawn entry back into a complete feed.
+        # Active traffic is still reported separately by members and spares.
         for fingerprint, (_role, entry) in live.items():
-            if fingerprint not in listed:
+            if not complete and fingerprint not in listed:
                 listing.append({
                     "fingerprint": fingerprint, "name": entry.get("name") or "",
                     "source": entry.get("source") or "", "protocol": "", "skip": "",
@@ -592,6 +593,7 @@ class Panel:
         for item in listing:
             fingerprint, source = item.get("fingerprint"), item.get("source") or ""
             if (not isinstance(fingerprint, str) or (source, fingerprint) in seen
+                    or item.get("skip") == "retained"
                     or fingerprint in forbidden or blocked_server_name(item.get("name"))):
                 continue
             if len(fingerprint) < 8 and any(fp.startswith(fingerprint) for fp in forbidden):
@@ -729,17 +731,11 @@ class Panel:
         countries = server_geo.applied_countries(self.paths, tags) if xray_ok else {}
         mark("geoip")
         servers, gone = self._servers(members, spares, quotas, cfg=cfg, countries=countries)
-        # Same freshness window as status.class_warning. Keep inactive rows
-        # available for editing and rechecking, outside the default list.
-        age_limit = max(1, cfg.probe.scan_spares_minutes) * 120.0 + 120.0
         for row in servers:
-            if row["status"] == "member":
-                row["responding"] = xray_ok and row.get("alive") is True
-            elif row["status"] == "spare":
-                scanned = row.get("scanned")
-                row["responding"] = (xray_ok and row.get("verdict") in ("OK", "SLOW")
-                                     and type(scanned) in (float, int)
-                                     and 0 < scanned <= now and now - scanned <= age_limit)
+            if row["status"] in ("member", "spare"):
+                row["responding"] = xray_ok and subscription_responding(
+                    row, now, snapshot.get("updated"), scan_minutes=cfg.probe.scan_spares_minutes,
+                )
         if countries.get(flow.get("tag")):
             pool_summary = {**pool_summary, "traffic": {
                 **flow, "endpoint_country": countries[flow["tag"]],

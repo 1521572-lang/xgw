@@ -1,11 +1,13 @@
 """Subscription eligibility and the two desktop views. No real network or gateway."""
 
+import json
 from dataclasses import replace
 
 import pytest
 from test_generator import _build
 from test_gui_server_data import catalog
 
+from docs.helpers.subscription_choices import compare
 from xgw import actions, engine
 from xgw.freepool.store import PoolStore
 from xgw.generator import builder
@@ -17,6 +19,7 @@ from xgw.paths import Paths, atomic_write_json
 @pytest.mark.parametrize("name", [
     "🇳🇱 БЕЛЫЕ СПИСКИ", "DE | обход белых-списков", "белый_список",
     "Белые\u200bСписки", "white list", "WHITELIST", "Белые • списки 2",
+    "БЕЛЫЕ СПИСКИ123", "1Бeлыe cпиcки", "Белы́е Спи́ски", "WhiteList12",
 ])
 def test_exclude_provider_labels(name):
     assert blocked_server_name(name)
@@ -80,12 +83,12 @@ def test_both_cached_pool_generations_reject_labels(tmp_path, monkeypatch):
 def test_desktops_hide_dead_and_stale_by_default_and_never_show_labels():
     rows = [
         dict(status="member", alive=True), dict(status="member", alive=False),
-        dict(status="spare", verdict="SLOW", responding=True),
-        dict(status="spare", verdict="OK", responding=False),
+        dict(status="spare", verdict="SLOW", responding=True, scanned=999),
+        dict(status="spare", verdict="OK", responding=False, scanned=999),
         dict(status="spare", verdict="TIMEOUT"), dict(status="waiting"),
         dict(status="member", alive=True, name="Белые списки"),
     ]
-    state = {"servers": [
+    state = {"now": 1000, "updated": 999, "servers": [
         {"name": str(i), "source": "A", "tag": str(i), "fingerprint": f"{i:08x}", **row}
         for i, row in enumerate(rows)
     ]}
@@ -97,3 +100,86 @@ def test_desktops_hide_dead_and_stale_by_default_and_never_show_labels():
     assert len(items) == 6
     visible = catalog.filtered(items, "sub:A", "", "responding", "name")
     assert [item.id for item in visible] == ["0", "2"]
+
+
+def test_picker_counts_fresh_replies_instead_of_125_enabled_rows():
+    rows = [dict(source="A", fingerprint=f"{i:08x}", name=f"NL {i}", tag=f"spare-{i}",
+                 status="spare", verdict="OK", scanned=1) for i in range(126)]
+    rows[-1].update(status="disabled")
+    for row in rows[:15]:
+        row["scanned"] = 9999
+    state = {"now": 10000, "updated": 9998, "servers": rows}
+    summary, = compare(state, panel=True)
+    assert summary["enabled_before"] == 125 and summary["positive_but_not_current"] == 110
+    assert summary["rows"] == 126 and summary["responding"] == 15
+    group, = listing.groups(state, responding_only=True)
+    assert len(group.items) == 15 and group.count == "отвечают 15 · в каталоге 126"
+    sources, items = catalog.catalog(state)
+    assert sources[0].detail == group.count and sum(e.choosable for e in items) == 15
+    assert len(catalog.filtered(items, "sub:A", "", "responding", "name")) == 15
+    rows[0]["verdict"] = "TIMEOUT"
+    rows[1]["name"] = "Белые списки"
+    rows[2]["scanned"] = 10001
+    group, = listing.groups(state, responding_only=True)
+    assert len(group.items) == 12 and group.count == "отвечают 12 · в каталоге 125"
+    state["now"] += 100
+    assert not listing.groups(state, responding_only=True)
+    assert not any(e.choosable for e in catalog.catalog(state)[1])
+
+
+def test_applied_only_summary_hides_sources_and_does_not_infer_catalog_size():
+    row = dict(source="private source", name="private name", status="member",
+               alive=True, fingerprint="private id", tag="private tag")
+    state = {"now": 1000, "updated": 999, "servers": [row, dict(row, name="Белые списки")]}
+    summary, = compare(state, panel=False)
+    assert "private" not in json.dumps(summary)
+    assert summary["enabled_before"] is None and summary["waiting"] is None
+    assert summary["labelled"] == summary["duplicate_ids"] == 1
+    assert summary["responding"] == summary["catalog"] == 0
+
+
+def test_legacy_aliases_never_reappear_in_devices_removed_or_recent_choices():
+    safe = dict(source="A", name="NL", status="member", alive=True, fingerprint="11111111",
+                tag="proxy-nl-1111")
+    alias = dict(safe, source="B", name="UK", fingerprint="22222222", tag="proxy-uk-2222")
+    state = {
+        "now": 1000, "updated": 999, "lan": {"interface": "lan0"},
+        "devices": [{"mac": "test"}], "servers": [safe, safe, alias],
+        "removed": [dict(alias, name="Белые списки")],
+    }
+    assert not listing.removed(state)
+    assert set(dict(listing.devices(state)[0].choices)) == {"", safe["fingerprint"]}
+    assert [e.id for e in catalog.catalog(state)[1]] == [safe["tag"]]
+    state["members"] = [dict(safe, name="Белые списки")]
+    assert not catalog.catalog(state)[1]
+    assert not listing.groups(state, responding_only=True)
+
+
+def test_cached_reply_requires_a_current_measurement_and_valid_status():
+    row = dict(status="spare", verdict="OK", responding=True, scanned=9500)
+    state = {"now": 10000, "updated": 9999}
+    assert listing.subscription_reply(row, state)
+    for bad in (None, False, 0, 6399, 10001, float("nan"), "9500"):
+        assert not listing.subscription_reply(dict(row, scanned=bad), state)
+    assert not listing.subscription_reply(row, dict(state, xray={"ok": False}))
+    assert not listing.subscription_reply(row, dict(state, updated=None))
+    assert not listing.subscription_reply(dict(row, responding=False), state)
+
+
+def test_partial_alias_and_retained_reality_copy_are_excluded_from_inventory_choices(
+    tmp_path, monkeypatch,
+):
+    monkeypatch.setenv("XGW_ROOT", str(tmp_path))
+    paths = Paths.from_env()
+    paths.ensure()
+    _, cfg, selection = _build()
+    first, second = selection.members
+    twin = replace(second, retained=True)
+    engine.save_inventory(paths, cfg, engine.Inventory([first, twin], complete=False),
+                          excluded_labels={first.fingerprint})
+    rows, complete = engine.load_inventory_snapshot(paths)
+    assert not complete and [row["skip"] for row in rows] == ["label", "retained"]
+    engine.save_inventory(paths, cfg, engine.Inventory([first, second, twin]))
+    rows, complete = engine.load_inventory_snapshot(paths)
+    assert complete and len(rows) == 2
+    assert all(row["skip"] not in ("label", "retained") for row in rows)

@@ -82,7 +82,7 @@ def test_servers_are_grouped_by_subscription_and_speak_like_the_web_panel():
     groups = listing.groups(_state("work"))
     assert [group.title for group in groups] == ["main", "запасная", "Отдельные ссылки"]
     main = groups[0]
-    assert main.count.startswith("включено ") and main.can_enable_all
+    assert main.count.startswith("отвечают ") and main.can_enable_all
     first = main.items[0]
     assert (first.flag, first.name, first.code) == ("🇳🇱", "Нидерланды · Амстердам 1", "NL")
     assert ("busy", "основной") in first.tags and first.sub.startswith("основной")

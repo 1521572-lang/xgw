@@ -3947,3 +3947,14 @@ def test_subscription_replies_require_fresh_health_and_exclude_old_labels(rig, u
     snapshot["xray"]["ok"] = False
     status.write_status(rig.paths, snapshot)
     assert not any(row.get("responding") for row in user.state()["servers"])
+
+
+def test_current_feed_wins_over_old_core_but_incomplete_feed_can_fall_back(rig, user):
+    path = engine.inventory_file(rig.paths)
+    active, removed, retained, *_ = engine.load_inventory(rig.paths)
+    retained["skip"] = "retained"
+    saved = {"complete": True, "servers": [active, retained]}
+    atomic_write_json(path, saved)
+    assert [row["name"] for row in user.state()["servers"]] == [active["name"]]
+    atomic_write_json(path, dict(saved, complete=False))
+    assert {row["name"] for row in user.state()["servers"]} == {active["name"], removed["name"]}

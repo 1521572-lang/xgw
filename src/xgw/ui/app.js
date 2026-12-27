@@ -950,7 +950,7 @@
   // «Автовыбор». Выбрать можно и запасной; перестанет отвечать — шлюз временно уведёт
   // трафик на автовыбор и вернётся к нему, когда он ответит.
   function chooseNode(server, pinned) {
-    if (pinned || (server.status !== "member" && server.status !== "spare")) return null;
+    if (pinned || server.responding !== true) return null;
     return el("button", {
       class: "btn small-btn choose", type: "button", text: "Выбрать",
       "data-list-action": serverAction(server, "pin"),
@@ -1110,18 +1110,13 @@
     const list = $("groups");
     const previous = focusedListItem(list);
     renderReserve(s);
-    const used = s.servers.filter((server) => server.status !== "skipped");
-    const replies = s.servers.filter((row) => {
-      if (row.responding !== undefined) return row.responding === true;
-      return (row.status === "member" && row.alive === true)
-        || (row.status === "spare" && ["OK", "SLOW"].includes(row.verdict));
-    });
+    const replies = s.servers.filter((row) => row.responding === true);
     const visible = subsRepliesOnly ? replies : s.servers;
     $("subs-replies").textContent = `Отвечают (${replies.length})`;
     $("subs-all").textContent = `Все (${s.servers.length})`;
     $("subs-replies").setAttribute("aria-pressed", String(subsRepliesOnly));
     $("subs-all").setAttribute("aria-pressed", String(!subsRepliesOnly));
-    $("members-count").textContent = used.length ? String(used.length) : "";
+    $("members-count").textContent = String(replies.length);
     const ranked = s.servers.some((server) => (server.priority || "medium") !== "medium");
     // С 0.2.0 приоритет — вес в рейтинге, а не фильтр (issue #2).
     $("tier-note").hidden = !ranked;
@@ -1160,7 +1155,7 @@
       const off = servers.filter((server) => server.status === "disabled").length;
       node.querySelector(".group-name").textContent = sourceName(source);
       node.querySelector(".group-count").textContent = servers.length
-        ? `включено ${on} из ${servers.length}` : "серверов нет";
+        ? `отвечают ${servers.filter((row) => row.responding === true).length}` : "серверов нет";
       const [enableAll, disableAll] = node.querySelectorAll(".group-tools .btn");
       enableAll.hidden = !off;
       disableAll.hidden = on < 2;

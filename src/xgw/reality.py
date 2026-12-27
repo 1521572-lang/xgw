@@ -293,6 +293,7 @@ def _copies(
         if sibling is None or sibling.keep_tag or tuple(item[:2]) in used:
             continue
         twin = copy.deepcopy(sibling)
+        twin.retained = True
         _apply(twin, item[0], item[1])
         used.add(tuple(item[:2]))
         found.append((pid, twin))

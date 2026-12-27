@@ -240,6 +240,30 @@ def test_degraded_gateway_keeps_confirmed_vpn_details(dashboard):
     assert card.pill.isVisible() and card.pill.text() == "VLESS"
 
 
+def test_subscription_picker_never_counts_enabled_rows_as_live(dashboard):
+    window, data = dashboard
+    pane = window.sidebar
+    pane.set_group("subscriptions")
+    rows = [
+        dict(source="main", name=f"NL {i}", tag=f"spare-nl-{i:04x}", fingerprint=f"{i:08x}",
+             verdict="OK", status="spare", scanned=data["now"] - (1 if i < 15 else 7200))
+        for i in range(126)
+    ]
+    rows[-1].update(status="disabled")
+    state = dict(data, servers=rows, members=[], spares=[], pin=None, main=None, removed=[])
+    window.bridge.on_state(state)
+    assert pane.source_picker.currentText().endswith("отвечают 15")
+    assert pane.servers.topLevelItemCount() == 15
+    window.bridge.on_link(client.LINK_OFFLINE, "")
+    assert pane.servers.topLevelItemCount() == 0
+    assert not any(item.choosable for item in window.bridge.entries)
+    window.bridge.on_link(client.LINK_OK, "")
+    window.bridge.on_state(dict(state, servers=[dict(row, name="Белые списки") for row in rows]))
+    assert not window.bridge.entries
+    pane.filter.setCurrentIndex(0)
+    assert pane.servers.topLevelItemCount() == 0
+
+
 def test_header_click_sorts_speed_and_keeps_selection(dashboard):
     window, data = dashboard
     pane = window.sidebar

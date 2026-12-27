@@ -239,7 +239,9 @@ class XgwBridge(VpnUiBridge):
             self.pool_at = 0
 
     def render(self, *, remember=False):
-        self.sources, self.entries = catalog(self.state, self.pool)
+        # A lost panel connection freezes the last snapshot's own "now" clock.
+        state_for_lists = dict(self.state, updated=None) if self.stale else self.state
+        self.sources, self.entries = catalog(state_for_lists, self.pool)
         nodes = [ServerNode(item.id, item.name, country_code=item.country, protocol="",
                             available=item.choosable or item.chosen) for item in self.entries]
         if nodes != self.servers:

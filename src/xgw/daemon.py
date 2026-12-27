@@ -3285,11 +3285,11 @@ class Daemon:
         self._save_errors(inventory)
         retired = False
         if inventory.nodes:
-            self._save_inventory(inventory)
             blocked = builder.label_exclusions(inventory.nodes)
             if not inventory.complete:
                 blocked.update(self._excluded_labels or ())
             self._excluded_labels = blocked
+            self._save_inventory(inventory)
             if blocked:
                 # A partial refresh cannot re-admit a previously forbidden endpoint.
                 # A new Inventory also invalidates any running build of the old one.
@@ -3702,7 +3702,8 @@ class Daemon:
         if inventory is self.inventory and self._inventory_full is not None:
             inventory = self._inventory_full  # серверы, ждущие пачки (_hold_new), панель видит
         try:
-            engine.save_inventory(self.paths, self.cfg, inventory)
+            engine.save_inventory(self.paths, self.cfg, inventory,
+                                  excluded_labels=self._excluded_labels)
         except OSError as exc:  # список нужен только панели
             self.log.error("список серверов не записан: %s", exc)
 

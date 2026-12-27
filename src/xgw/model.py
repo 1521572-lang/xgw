@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import unicodedata
 from collections.abc import Collection
@@ -33,10 +34,13 @@ _FLAG_BASE = 0x1F1E6
 _TOKEN_RE = re.compile(r"\b[A-Z]{2}\b")
 
 
+# Numbers attached to a label are common. Only adjacent letters extend the word.
 _WHITE_LIST = re.compile(
-    r"\b(?:бел(?:ые|ых|ым|ыми|ый|ого|ому|ом) ?[сc]пис(?:ки|ков|кам|ками|ках|ок|ка|ку|ком|ке)"
-    r"|white ?lists?)\b"
+    r"(?<![^\W\d_])(?:бел(?:ые|ых|ым|ыми|ый|ого|ому|ом) ?спис"
+    r"(?:ки|ков|кам|ками|ках|ок|ка|ку|ком|ке)"
+    r"|white ?lists?)(?![^\W\d_])"
 )
+_CYRILLIC_LOOKALIKES = str.maketrans("acekox", "асекох")
 
 
 def blocked_server_name(name: object) -> bool:
@@ -44,8 +48,29 @@ def blocked_server_name(name: object) -> bool:
     if not isinstance(name, str) or not name:
         return False
     folded = unicodedata.normalize("NFKC", name).casefold()
-    folded = "".join(c for c in folded if unicodedata.category(c) != "Cf")
-    return _WHITE_LIST.search(re.sub(r"[\W_]+", " ", folded)) is not None
+    folded = "".join(c for c in folded if unicodedata.category(c) not in ("Cf", "Mn", "Me"))
+    words = re.sub(r"[\W_]+", " ", folded)
+    return bool(_WHITE_LIST.search(words)
+                or _WHITE_LIST.search(words.translate(_CYRILLIC_LOOKALIKES)))
+
+
+def subscription_responding(row: dict, now: object, updated: object, *,
+                            scan_minutes: int = 60) -> bool:
+    """A current positive observation, independent of inclusion in the configuration."""
+    if row.get("responding", True) is not True:
+        return False
+    if (type(now) not in (int, float) or type(updated) not in (int, float)
+            or not math.isfinite(now) or not math.isfinite(updated)
+            or updated <= 0 or not -1 <= now - updated <= 90):
+        return False
+    if row.get("status") == "member":
+        return row.get("alive") is True
+    if row.get("status") != "spare" or row.get("verdict") not in ("OK", "SLOW"):
+        return False
+    # Never advertise a previous scan indefinitely, including on an older panel.
+    scanned = row.get("scanned")
+    lifetime = min(max(1, scan_minutes), 60) * 60
+    return type(scanned) in (float, int) and 0 < scanned <= now and now - scanned <= lifetime
 
 
 def country_from_name(name: str) -> str:
@@ -101,6 +126,8 @@ class ServerNode:
     # Описание для sing-box (None — сервер умеет только Xray). outbound пуст у серверов,
     # которые умеет только sing-box.
     singbox: SingboxSpec | None = None
+    # Retained only for REALITY generation stability, absent from the latest feed.
+    retained: bool = False
 
     @property
     def capability(self) -> str:

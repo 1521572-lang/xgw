@@ -789,7 +789,7 @@ class Sidebar(QtWidgets.QFrame):
                 self.source_picker.clear()
             for index, source in enumerate(updated):
                 label = source.name
-                if source.detail.startswith("включено "):
+                if source.detail.startswith(("отвечают ", "включено ")):
                     label += "  ·  " + source.detail.split(" · ", 1)[0]
                 if rebuild:
                     self.source_picker.addItem(label, source.id)
