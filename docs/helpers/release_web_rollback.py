@@ -69,6 +69,7 @@ TARGET = {
 SYSTEM_CASE = "test_machine::test_release_archive_install_upgrade_and_restore"
 ROUTE_TARGET = {"test_release_selective_probe": 10}
 POOL_TARGET = {"test_release_pool_replies_probe": 18}
+MOBILE_TARGET = {"test_release_mobile_probe": 10}
 ARCHIVE_QT = {
     "test_full_catalog_retains_ranked_rows": 8,
     "test_rejects_missing_or_unsuccessful_measurement": 16,
@@ -82,10 +83,13 @@ ARCHIVE_QT = {
 }
 
 
-def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False) -> None:
+def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False,
+                 mobile: bool = False) -> None:
     target = TARGET | ROUTE_TARGET if routes else TARGET
     if replies:
         target = target | POOL_TARGET
+    if mobile:
+        target = target | MOBILE_TARGET
     suites = ("TARGET", "SYSTEM", "ARCHIVE_QT") if replies else ("TARGET", "SYSTEM")
     for suite in suites:
         cases = read(directory / f"{suite}.xml", Path.cwd())
@@ -123,11 +127,15 @@ def hashes(path: Path, expected: str, *, routes: bool = False,
 
 def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
            base_stamp: str, new_stamp: str, *, routes: bool = False,
-           replies: bool = False) -> Counter:
+           replies: bool = False, mobile: bool = False) -> Counter:
     if base_stamp == new_stamp:
         raise ValueError("same_stamp")
     route_files = ROUTES if routes else {}
     pool_files = POOL if replies else {}
+    if not mobile and any(line.startswith("RELEASE_MOBILE_GROUP") for line in lines):
+        raise ValueError("mobile_group_required")
+    if mobile and not replies:
+        raise ValueError("pool_replies_required")
     if not replies and any(line.startswith(("RELEASE_POOL_REPLIES", "RELEASE_GUI_LISTING",
                                             "RELEASE_GUI_PAGES")) for line in lines):
         raise ValueError("pool_replies_required")
@@ -156,6 +164,8 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         keys += (*ROUTES, "ROUTE_POLICY")
     if replies:
         keys += (*POOL, "POOL_REPLIES")
+    if mobile:
+        keys += ("MOBILE_GROUP",)
     records = {key: series(key) for key in keys}
     for key, rows in records.items():
         if len(rows) != len(PHASES):
@@ -171,6 +181,8 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
             checks["ROUTE_POLICY"] = "R2" if upgraded else "V020"
         if replies:
             checks["POOL_REPLIES"] = "FRESH_ONLY" if upgraded else "V020"
+        if mobile:
+            checks["MOBILE_GROUP"] = "LOCKED" if upgraded else "V020"
         checks["FILES"] = "MATCH=636 BUNDLE=MATCH DB=OK"
         checks["GUI_STAMP"] = new_stamp if upgraded else base_stamp
         checks["YOUTUBE_SCOPE"] = f"SCOPE={scope} MODE=off"
@@ -193,19 +205,20 @@ def main(argv=None) -> int:
     parser.add_argument("--inputs", required=True, type=Path)
     parser.add_argument("--selective-routes", action="store_true")
     parser.add_argument("--pool-replies", action="store_true")
+    parser.add_argument("--mobile-group", action="store_true")
     for label in ("baseline", "upgrade"):
         parser.add_argument(f"--{label}-sha256", required=True)
         parser.add_argument(f"--{label}-stamp", required=True)
     args = parser.parse_args(argv)
-    replies = args.pool_replies
+    replies = args.pool_replies or args.mobile_group
     routes = args.selective_routes or replies
     options = {"routes": routes, "replies": replies}
     try:
-        verify_junit(args.log.parent, **options)
+        verify_junit(args.log.parent, mobile=args.mobile_group, **options)
         base = hashes(args.inputs / "baseline.tar.gz", args.baseline_sha256, **options)
         new = hashes(args.inputs / "upgrade.tar.gz", args.upgrade_sha256, **options)
         result = verify(args.log.read_text(encoding="utf-8").splitlines(), base, new,
-                        args.baseline_stamp, args.upgrade_stamp, **options)
+                        args.baseline_stamp, args.upgrade_stamp, mobile=args.mobile_group, **options)
     except (OSError, KeyError, ValueError, EOFError, tarfile.TarError, ParseError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) and str(exc).isidentifier() else (
             type(exc).__name__
@@ -217,6 +230,8 @@ def main(argv=None) -> int:
     extra = f" ROUTE_POLICY={size}" if routes else ""
     if replies:
         extra += f" POOL_REPLIES={size} ARCHIVE_QT={sum(ARCHIVE_QT.values())}"
+    if args.mobile_group:
+        extra += f" MOBILE_GROUP={size}"
     print(f"AUDIT=PASS PHASES={size} REJECTED={len(REJECTIONS)} HTTP={size * len(WEB)} "
           f"FILE_HASHES={size * files} PANEL_STATE={sum(result.values())} "
           f"EMPTY={result['EMPTY']} PRESERVED={result['PRESERVED']} NEXT_DAY={result['NEXT_DAY']}"

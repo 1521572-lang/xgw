@@ -1280,6 +1280,10 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         assert freepool_web
         route_probe = (REPO / "docs/helpers/release_selective_probe.py").read_text(encoding="utf-8")
     pool_replies = os.environ.get("XGW_TEST_RELEASE_POOL_REPLIES") == "1"
+    mobile_group = os.environ.get("XGW_TEST_RELEASE_MOBILE_GROUP") == "1"
+    if mobile_group:
+        assert pool_replies and panel_snapshot
+        mobile_probe = (REPO / "docs/helpers/release_mobile_probe.py").read_text(encoding="utf-8")
     if pool_replies:
         assert selective_routes and gui_catalog
         pool_probe = (REPO / "docs/helpers/release_pool_replies_probe.py").read_text(
@@ -1630,6 +1634,15 @@ print(json.dumps(observed))
             replies = box.run("python3", "-I", "-B", "-c", pool_probe, timeout=30).stdout.strip()
             assert replies == ("FRESH_ONLY" if source == release else "V020"), phase
             print(f"RELEASE_POOL_REPLIES {phase} {replies}", flush=True)
+        if mobile_group:
+            policy = box.run("python3", "-I", "-B", "-c", mobile_probe, timeout=30).stdout.strip()
+            if source == release:
+                assert policy == "LOCKED" and panel_state["mobile_lists"] is False, phase
+                assert panel_state["mobile_servers"] == [], phase
+            else:
+                assert policy == "V020" and "mobile_lists" not in panel_state, phase
+                assert "mobile_servers" not in panel_state, phase
+            print(f"RELEASE_MOBILE_GROUP {phase} {policy}", flush=True)
         for label, checksum in observed.items():
             state = "ABSENT" if checksum is None else f"SHA256={checksum}"
             print(f"RELEASE_{label} {phase} {state}", flush=True)
