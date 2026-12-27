@@ -51,7 +51,7 @@ def observe(monkeypatch, tmp_path):
     monkeypatch.setattr(check, "session_desktop_entrypoint", lambda *_: {"state": "MATCH"})
 
     def run(make=snapshot, *, before=DAEMON, after=DAEMON, pending=False, stable=True,
-            end_delay=0):
+            end_delay=0, strict=False):
         times = []
         clock.t = 0
 
@@ -78,7 +78,7 @@ def observe(monkeypatch, tmp_path):
             tmp_path, tmp_path, tmp_path, inspect_systemd=True, recheck_systemd=True,
             inspect_unit_directives=True, inspect_desktop_entrypoints=True,
             desktop_data_dirs=(tmp_path,), require_measured_health=True,
-            require_stable_health=stable,
+            require_stable_health=stable, strict_window=strict,
         )
         assert not list(tmp_path.iterdir())
         assert "private" not in json.dumps(result)
@@ -89,6 +89,79 @@ def observe(monkeypatch, tmp_path):
         return result, times
 
     return run
+
+
+@pytest.mark.parametrize(("strict", "pending", "matches", "expected"), [
+    (False, False, False, []),
+    (True, False, True, []),
+    (True, True, True, [PENDING]),
+    (True, False, False, ["REGISTERED_UNITS_OUTSIDE_BASELINE"]),
+    (True, True, False, ["REGISTERED_UNITS_OUTSIDE_BASELINE", PENDING]),
+])
+def test_readable_local_unit_during_stable_health(
+    observe, monkeypatch, strict, pending, matches, expected,
+):
+    names = ["xgw.service"]
+    monkeypatch.setattr(check.files, "registered_units", lambda *_, **kw: {
+        "modified": names, "missing": [],
+        "differences": {"installed_unreadable": [], "matches_baseline": names if matches else []},
+    })
+    monkeypatch.setattr(check, "unit_directive_changes", lambda *_: {
+        names[0]: {"baseline": {}, "release": {}},
+    })
+    result, _ = observe(strict=strict, pending=pending)
+    assert result["blocked_by"] == expected
+    assert result["health_window"]["stable"]
+    assert result["window_check"]["reload_pending_only"] is (expected == [PENDING])
+
+
+def _arguments():
+    return [
+        "readiness", "--root", "/", "--archive", "new", "--sha256", "0" * 64,
+        "--baseline-archive", "old", "--baseline-sha256", "1" * 64,
+        "--systemd", "--systemd-recheck", "--require-measured-health", "--require-stable-health",
+        "--unit-directives", "--desktop-entrypoints", "--session-desktop-entrypoint",
+        "--strict-window",
+    ]
+
+
+@pytest.mark.parametrize(("strict", "state", "rc"), [
+    (True, "CHECKS_PASSED", 0), (True, "BLOCKED", 3), (True, "INCOMPLETE", 3),
+    (False, "BLOCKED", 0),
+])
+def test_strict_cli_exit_preserves_json(monkeypatch, capsys, strict, state, rc):
+    monkeypatch.setattr(check.os, "geteuid", lambda: 1000)
+    args = _arguments()
+    monkeypatch.setattr(sys, "argv", args if strict else args[:-1])
+    monkeypatch.setattr(check, "prepare_archive", lambda *_: None)
+
+    def assess(*_, **kwargs):
+        assert kwargs["strict_window"] is strict
+        return {"window_check": {"state": state}}
+
+    monkeypatch.setattr(check, "assess", assess)
+    assert check.main() == rc
+    result = json.loads(capsys.readouterr().out)
+    assert result["window_check"]["state"] == state
+    assert result["archives"] == {"baseline_sha256": "1" * 64, "upgrade_sha256": "0" * 64}
+
+
+@pytest.mark.parametrize("missing", [
+    "--baseline-archive", "--require-stable-health", "--unit-directives",
+    "--desktop-entrypoints", "--session-desktop-entrypoint",
+])
+def test_strict_cli_rejects_partial_checks(monkeypatch, capsys, missing):
+    monkeypatch.setattr(check.os, "geteuid", lambda: 1000)
+    args = _arguments()
+    if missing == "--baseline-archive":
+        args[args.index(missing):args.index("--systemd")] = ["--baseline", "old"]
+    else:
+        args.remove(missing)
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit) as exc:
+        check.main()
+    assert exc.value.code == 2
+    assert "--strict-window requires" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("pending", [False, True])

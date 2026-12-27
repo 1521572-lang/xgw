@@ -442,7 +442,11 @@ def assess(
     inspect_unit_directives: bool = False, inspect_desktop_entrypoints: bool = False,
     desktop_data_dirs: tuple[Path, ...] | None = None, recheck_systemd: bool = False,
     require_measured_health: bool = False, require_stable_health: bool = False,
+    strict_window: bool = False,
 ) -> dict:
+    if strict_window and not (require_stable_health and inspect_unit_directives
+                              and inspect_desktop_entrypoints and desktop_data_dirs is not None):
+        raise ValueError("strict window requires stable health, unit and desktop checks")
     if recheck_systemd and not inspect_systemd:
         raise ValueError("systemd recheck requires systemd inspection")
     if require_stable_health and not (recheck_systemd and require_measured_health):
@@ -478,6 +482,11 @@ def assess(
         reasons.append("RELEASE_BUNDLE_BLOCKED")
     if units["missing"] or units["differences"]["installed_unreadable"]:
         reasons.append("REGISTERED_UNITS_INCOMPLETE")
+    if strict_window and units["modified"]:
+        # A readable local override can be parsed successfully but is not evidence
+        # that the corresponding baseline file would be restored by a rollback.
+        if set(units["modified"]) != set(units["differences"]["matches_baseline"]):
+            reasons.append("REGISTERED_UNITS_OUTSIDE_BASELINE")
     reasons.extend(snapshot["reasons"])
     result = {
         "installed": installed,
@@ -575,6 +584,9 @@ def main() -> int:
                         help="Read the installed command and system desktop entry")
     parser.add_argument("--session-desktop-entrypoint", action="store_true",
                         help="Resolve the effective XGW desktop entry using session XDG data directories")
+    parser.add_argument("--strict-window", action="store_true",
+                        help="Require a pinned archive pair and all checks. Reject unrecognized "
+                             "local units and exit 3 for a blocked window after printing JSON.")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for this read-only check")
@@ -596,6 +608,11 @@ def main() -> int:
                      "and --systemd-recheck")
     if args.session_desktop_entrypoint and args.root.resolve() != Path("/"):
         parser.error("--session-desktop-entrypoint requires the current system root")
+    if args.strict_window and not (args.baseline_archive is not None and args.require_stable_health
+                                   and args.unit_directives and args.desktop_entrypoints
+                                   and args.session_desktop_entrypoint):
+        parser.error("--strict-window requires --baseline-archive, --require-stable-health, "
+                     "--unit-directives, --desktop-entrypoints and --session-desktop-entrypoint")
     try:
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
             dest = Path(work) / "upgrade"
@@ -613,6 +630,7 @@ def main() -> int:
                 recheck_systemd=args.systemd_recheck,
                 require_measured_health=args.require_measured_health,
                 require_stable_health=args.require_stable_health,
+                strict_window=args.strict_window,
                 inspect_unit_directives=args.unit_directives,
                 inspect_desktop_entrypoints=args.desktop_entrypoints,
                 desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None,
@@ -625,6 +643,8 @@ def main() -> int:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2
     print(json.dumps(result, sort_keys=True))
+    if args.strict_window and result["window_check"]["state"] != "CHECKS_PASSED":
+        return 3
     return 0
 
 

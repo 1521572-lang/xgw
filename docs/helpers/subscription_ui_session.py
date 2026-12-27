@@ -41,12 +41,42 @@ def check_state(state: dict, control: bool, *, up: bool = True) -> None:
         }
 
 
-def builtin(panel, app, control: bool) -> None:
+def qt_frame(widget, state: str) -> None:
+    from PyQt6.QtWidgets import QApplication
+
+    QApplication.processEvents()
+    assert widget.isVisible() and not widget.visibleRegion().isEmpty()
+    assert widget.grab().save(f"frames/qt-{state}.png", "PNG")
+
+
+def qt_help(app, widget, pos, expected: str) -> None:
+    """Request the widget's real tooltip and grab just its popup, never the desktop."""
+    from PyQt6.QtCore import QEvent, Qt
+    from PyQt6.QtGui import QHelpEvent
+    from PyQt6.QtWidgets import QToolTip
+
+    event = QHelpEvent(QEvent.Type.ToolTip, pos, widget.mapToGlobal(pos))
+    app.sendEvent(widget, event)
+    app.processEvents()
+    try:
+        assert QToolTip.isVisible() and QToolTip.text() == expected
+        (popup,) = (w for w in app.topLevelWidgets()
+                    if w.isVisible() and w.windowType() == Qt.WindowType.ToolTip)
+        qt_frame(popup, "tip")
+    finally:
+        QToolTip.hideText()
+
+
+def builtin(panel, app, control: bool, review: bool) -> None:
     from PyQt6.QtCore import Qt
     from PyQt6.QtTest import QTest
 
     from xgw.gui.pages import ServersPage
 
+    if review:
+        from xgw.gui import theme
+
+        theme.apply(app, "light")
     client = SimpleNamespace(
         session=object(), act=Mock(), fetch=Mock(), actions=SimpleNamespace(busy=lambda _: False),
     )
@@ -76,10 +106,17 @@ def builtin(panel, app, control: bool) -> None:
         assert replies.isChecked() and replies.toolTip() and all_rows.toolTip()
         group = page.groups["main"]
         assert not group.enable.isVisible() and not group.disable.isVisible()
+        if review:
+            replies.setFocus(Qt.FocusReason.TabFocusReason)
+            qt_frame(page, "responding")
+            assert replies.hasFocus()
+            qt_help(app, replies, replies.rect().center(), replies.toolTip())
         all_rows.setFocus()
         QTest.keyClick(all_rows, Qt.Key.Key_Space)
         rows(CATALOG)
         assert all_rows.hasFocus() and group.enable.isVisible() and group.disable.isVisible()
+        if review:
+            qt_frame(page, "all")
         page.search.setText("expired")
         rows({"Expired"})
         page.search.clear()
@@ -92,6 +129,8 @@ def builtin(panel, app, control: bool) -> None:
         replies.click()
         rows(set())
         assert page.empty.isVisible() and "Нет свежих ответов" in page.empty.text()
+        if review:
+            qt_frame(page, "empty")
         refresh(True)
         rows(REPLIES)
         assert replies.isChecked() and not page.empty.isVisible()
@@ -101,7 +140,7 @@ def builtin(panel, app, control: bool) -> None:
         client.fetch.assert_not_called()
 
 
-def proton(panel, app, control: bool) -> None:
+def proton(panel, app, control: bool, review: bool) -> None:
     from PyQt6.QtTest import QTest
 
     from vpn_ui.qt import Qt, QtCore, QtWidgets, Signal
@@ -118,21 +157,43 @@ def proton(panel, app, control: bool) -> None:
             super().__init__()
             self.pool = {}
             self.fetch_pool, self.select, self.send, self.automatic = Mock(), Mock(), Mock(), Mock()
-            self.refresh(True)
 
-        def refresh(self, up):
-            panel.scene = "work" if up else "trouble"
-            panel.refresh_status()
-            self.state = panel.state()
-            check_state(self.state, control, up=up)
-            self.sources, self.entries = catalog(self.state, self.pool)
-            self.gateway_changed.emit()
+    def refresh(up):
+        panel.scene = "work" if up else "trouble"
+        panel.refresh_status()
+        state = panel.state()
+        check_state(state, control, up=up)
+        if review:
+            bridge.on_state(state)
+        else:
+            bridge.state = state
+            bridge.sources, bridge.entries = catalog(state, bridge.pool)
+            bridge.gateway_changed.emit()
 
-    bridge = Bridge()
-    parent = QtWidgets.QWidget()
-    parent.resize(1100, 900)
-    sidebar = Sidebar(bridge, parent)
-    sidebar.setGeometry(0, 0, 450, 880)
+    if review:
+        # Use the installed window's own style sheet and layout. Never start a client session.
+        from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge
+        from vpn_ui.xgw.window import XgwWindow
+        from xgw.gui import client, login
+
+        api = GuardedApiClient(None)
+        api.act, api.fetch = Mock(), Mock()
+        bridge = XgwBridge(api)
+        bridge.link = client.LINK_OK
+        bridge.fetch_pool, bridge.select = Mock(), Mock()
+        bridge.send, bridge.automatic = Mock(), Mock()
+        parent = XgwWindow(bridge, login.LoginFlow(api.exchange), Path.cwd() / "session")
+        parent.resize(1280, 900)
+        refresh(True)
+        parent._open_section("subscriptions")
+        sidebar = parent.sidebar
+    else:
+        bridge = Bridge()
+        refresh(True)
+        parent = QtWidgets.QWidget()
+        parent.resize(1100, 900)
+        sidebar = Sidebar(bridge, parent)
+        sidebar.setGeometry(0, 0, 450, 880)
     tabs, tree = sidebar.filter, sidebar.servers
 
     def rows(expected):
@@ -148,10 +209,16 @@ def proton(panel, app, control: bool) -> None:
             assert tabs.currentIndex() == 0
             return
         assert tabs.currentIndex() == 1 and tabs.tabToolTip(1)
-        tabs.setFocus()
+        tabs.setFocus(Qt.FocusReason.TabFocusReason)
+        if review:
+            qt_frame(sidebar, "responding")
+            assert tabs.hasFocus()
+            qt_help(app, tabs, tabs.tabRect(1).center(), tabs.tabToolTip(1))
         QTest.keyClick(tabs, Qt.Key.Key_Left)
         rows(CATALOG)
         assert tabs.hasFocus() and tabs.currentIndex() == 0
+        if review:
+            qt_frame(sidebar, "all")
         sidebar.search.edit.setText("expired")
         rows({"Expired"})
         sidebar.search.edit.clear()
@@ -160,22 +227,27 @@ def proton(panel, app, control: bool) -> None:
         assert tabs.tabData(tabs.currentIndex()) == "responding"
         assert tabs.tabData(1) == "admitted"
         sidebar.sources.setCurrentRow(0)
-        bridge.refresh(False)
+        refresh(False)
         rows(CATALOG)
         assert tabs.currentIndex() == 0 and tabs.tabData(1) == "responding"
         QTest.mouseClick(tabs, Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
         rows(set())
         assert sidebar.empty.isVisible() and "Нет свежих ответов" in sidebar.empty.text()
-        bridge.refresh(True)
+        if review:
+            qt_frame(sidebar, "empty")
+        refresh(True)
         rows(REPLIES)
         assert tabs.currentIndex() == 1 and not sidebar.empty.isVisible()
     finally:
         parent.close()
+        if review:
+            api.act.assert_not_called()
+            api.fetch.assert_not_called()
         for action in (bridge.select, bridge.send, bridge.automatic):
             action.assert_not_called()
 
 
-def check_browser(page, panel, control: bool, reference: Path) -> None:
+def check_browser(page, panel, control: bool, reference: Path, review: bool) -> None:
     from panel_server_tabs_browser import check_served_assets, open_demo
     from playwright.sync_api import expect
 
@@ -185,6 +257,16 @@ def check_browser(page, panel, control: bool, reference: Path) -> None:
     check_served_assets(page, panel, reference)
     names = page.locator("#groups li.server .row-title > span:first-child")
     replies, all_rows = page.locator("#subs-replies"), page.locator("#subs-all")
+
+    def frame(state):
+        if review:
+            replies.evaluate("(el) => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            expect(replies).to_be_in_viewport()
+            expect(all_rows).to_be_in_viewport()
+            if state == "tip":
+                expect(page.locator("#subs-all-tip")).to_be_in_viewport()
+            page.screenshot(path=f"frames/{page.viewport_size['width']}-{state}.png",
+                            animations="disabled")
 
     def rows(expected):
         expect(names).to_have_count(len(expected), timeout=15_000)
@@ -201,6 +283,7 @@ def check_browser(page, panel, control: bool, reference: Path) -> None:
     expect(replies).to_have_attribute("aria-pressed", "true")
     expect(page.locator("#groups .group-tools:visible")).to_have_count(0)
     replies.scroll_into_view_if_needed()
+    frame("responding")
     replies.focus()
     expect(page.locator("#subs-replies-tip")).to_be_visible()
     page.keyboard.press("Escape")
@@ -212,9 +295,13 @@ def check_browser(page, panel, control: bool, reference: Path) -> None:
     bounds = tip.bounding_box()
     width = page.viewport_size["width"]
     assert bounds and 0 <= bounds["x"] < bounds["x"] + bounds["width"] <= width
+    frame("tip")
     page.keyboard.press("Space")
     rows(CATALOG)
     expect(page.locator("#groups .group-tools:visible")).to_have_count(1)
+    if review:
+        page.keyboard.press("Escape")
+        frame("all")
     with page.expect_response("**/api/pool"):
         page.locator("#tab-pool").click()
     expect(page.locator("#pool-replies")).to_have_attribute("aria-pressed", "true")
@@ -226,6 +313,9 @@ def check_browser(page, panel, control: bool, reference: Path) -> None:
     replies.click()
     rows(set())
     expect(page.locator("#servers-empty")).to_contain_text("Нет свежих ответов")
+    if review:
+        page.keyboard.press("Escape")
+        frame("empty")
     panel.scene = "work"
     rows(REPLIES)
     expect(page.locator("#servers-empty")).to_be_hidden()
@@ -233,7 +323,7 @@ def check_browser(page, panel, control: bool, reference: Path) -> None:
     assert reads and not writes and not errors
 
 
-def browser(panel, view: str, control: bool, reference: Path) -> None:
+def browser(panel, view: str, control: bool, reference: Path, review: bool) -> None:
     from playwright.sync_api import sync_playwright
 
     panel.start()
@@ -242,7 +332,7 @@ def browser(panel, view: str, control: bool, reference: Path) -> None:
             print(f"BROWSER={view} VERSION={engine.version}", flush=True)
             for width in (1280, 390):
                 with closing(engine.new_context(viewport={"width": width, "height": 850})) as ctx:
-                    check_browser(ctx.new_page(), panel, control, reference)
+                    check_browser(ctx.new_page(), panel, control, reference, review)
                 print(f"VIEWPORT={width} RESULT=PASS", flush=True)
 
 
@@ -257,7 +347,9 @@ def main() -> None:
     from xgw.watch import panel as installed
 
     assert installed.UI_DIR.resolve() == lib / "xgw/ui"
-    role, view = sys.argv[1:]
+    role, view, *options = sys.argv[1:]
+    review = options == ["--review"]
+    assert not options or (review and role == "candidate")
     control = role == "control"
     original = demo.snapshot
 
@@ -276,9 +368,9 @@ def main() -> None:
 
                 app = QApplication([])
                 assert app.platformName() == "offscreen"
-                (builtin if view == "builtin" else proton)(panel, app, control)
+                (builtin if view == "builtin" else proton)(panel, app, control, review)
             else:
-                browser(panel, view, control, work / "unpacked/xgw/src/xgw/ui")
+                browser(panel, view, control, work / "unpacked/xgw/src/xgw/ui", review)
         finally:
             panel.stop()
     for name, module in tuple(sys.modules.items()):

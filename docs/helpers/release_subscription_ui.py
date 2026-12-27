@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import socket
@@ -20,6 +21,40 @@ ARCHIVES = {
     "candidate": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
 }
 SESSION = Path(__file__).with_name("subscription_ui_session.py")
+STATES = ("responding", "tip", "all", "empty")
+
+
+def export_review(source: Path, destination: Path, view: str) -> None:
+    """Keep only complete, distinct demo frames from a successful isolated session."""
+    sizes = ("1280", "390") if view in ("chromium", "firefox") else ("qt",)
+    names = {f"{size}-{state}.png" for size in sizes for state in STATES}
+    if {entry.name for entry in source.iterdir()} != names:
+        raise ValueError("Unexpected review frame set")
+    frames = {}
+    hashes = set()
+    for name in sorted(names):
+        path = source / name
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 8 * 1024**2:
+            raise ValueError("Invalid review file")
+        data = path.read_bytes()
+        if (not data.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+                or not data.endswith(b"\0\0\0\0IEND\xaeB\x60\x82") or b"IDAT" not in data):
+            raise ValueError("Incomplete PNG frame")
+        width = int.from_bytes(data[16:20], "big")
+        height = int.from_bytes(data[20:24], "big")
+        size = name.split("-")[0]
+        if not width or not height or (size != "qt" and (width, height) != (int(size), 850)):
+            raise ValueError("Unexpected review frame dimensions")
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in hashes:
+            raise ValueError("Duplicate review frame")
+        hashes.add(digest)
+        frames[name] = data
+    destination.mkdir(mode=0o700)
+    for name, data in frames.items():
+        with (destination / name).open("xb") as file:
+            file.write(data)
+    print(f"REVIEW_FRAMES={len(frames)} VIEW={view}", flush=True)
 
 
 def main() -> None:
@@ -30,6 +65,8 @@ def main() -> None:
         "--view", required=True, choices=("builtin", "proton", "firefox", "chromium"),
     )
     parser.add_argument("--browser-root", type=Path)
+    parser.add_argument("--review-dir", type=Path,
+                        help="New private directory for local candidate demo frames")
     args = parser.parse_args()
     if os.geteuid() == 0 or not __debug__:
         parser.error("requires an unprivileged interpreter with assertions enabled")
@@ -39,6 +76,8 @@ def main() -> None:
     browser = args.view in ("firefox", "chromium")
     if browser != (args.browser_root is not None):
         parser.error("--browser-root is required only for browser sessions")
+    if args.review_dir is not None and args.role != "candidate":
+        parser.error("--review-dir requires the candidate archive")
     env = {
         "LANG": "C.UTF-8", "PATH": os.defpath, "XGW_UI_QT": "PyQt6",
         "QT_QPA_PLATFORM": "offscreen",
@@ -57,14 +96,20 @@ def main() -> None:
         for name in FIXTURES:
             shutil.copyfile(ROOT / "tests" / name, fixtures / name)
         # A fresh isolated process keeps checkout imports out of the measured session.
+        command = [sys.executable, "-I", "-B", str(SESSION), args.role, args.view]
+        if args.review_dir is not None:
+            (work / "frames").mkdir(mode=0o700)
+            command.append("--review")
         session = subprocess.run(
-            [sys.executable, "-I", "-B", str(SESSION), args.role, args.view],
+            command,
             env=env, cwd=work, stdout=subprocess.PIPE, text=True, timeout=150,
         )
         print(session.stdout, end="", flush=True)
         session.check_returncode()
         if "IMPORTS=INSTALLED_PREFIX NO_WRITES=PASS" not in session.stdout.splitlines():
             raise RuntimeError("session ended without completing its assertions")
+        if args.review_dir is not None:
+            export_review(work / "frames", args.review_dir, args.view)
     print(f"SUBSCRIPTION_UI=PASS ROLE={args.role} VIEW={args.view}", flush=True)
 
 
