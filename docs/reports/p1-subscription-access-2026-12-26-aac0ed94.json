@@ -1,0 +1,986 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-access-2026-12-26-aac0ed94",
+  "task_sha": "d846a7b6cd602414276c100cb06313a9595e09ff",
+  "task_sha256": "8580a251d7f5d29601d78dcda1a194811ca2f5c45a73318715b97eaaa96f36d9",
+  "card_sha256": "8580a251d7f5d29601d78dcda1a194811ca2f5c45a73318715b97eaaa96f36d9",
+  "candidate": "aac0ed94be1d7a04e25b27b52ccc55bb3e1e7412",
+  "parent": "7104cc243666e54a9277bb701c72a22bcf1b1d50",
+  "old_base": "a433622221c81fa6270696ac14428bf54b99c929",
+  "pool_base": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "bundle_ref": "refs/heads/codex/subscription-access-20261226",
+  "bundle_sha256": "a1360b1fce7fcb309d2cf218185e7a454c4693f55338011ac0f62f0c32a56b08",
+  "candidate_tar_sha256": "8646e9fcda693a12a4d5437a627411035aa44a4f638e867ca8fee18e643fccd1",
+  "parent_tar_sha256": "d924df6bd7bcf72129d307c84ae5807fd99697d44ed8f8cf2970c75c1b280b60",
+  "old_tar_sha256": "744b948c84257b163892eaa6184f00ea988f21888f1141cda2a4d631c75af2ea",
+  "pool_tar_sha256": "8cb0fc9de744022b4fc563eff23222fe122ded75b464cb2aa249f9f304aba597",
+  "target_tar_sha256": "e664a2eafec9d50f5c882b43b022ee7794de881835997f8252117470da2b76a8",
+  "supply_changes": {
+    "from_pool_changed_list_sha256": "82eb23803a2a81350b56c459c52e85c5e9b61d51939fd7ec0b537abfc3e62540",
+    "from_old_changed_list_sha256": "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd",
+    "pool_names_sha256": "a9d96e10d5f83bab479150f4a7a7f256b176cb4716848c4940b5db144a8f8e6e",
+    "pool_names_count": 24,
+    "names_sha256": "2e7028d6d9c4953e8fa54561b15b52b3e70df3b824f4e409b84fc4386ef39764",
+    "names_count": 33,
+    "old_pool_names_sha256": "7316e706c0a13162d821474f0366700ee7c73cd5fdbdf733199cdb32774c6d3c",
+    "old_pool_names_count": 12,
+    "old_names_sha256": "7aaa8b619156652478d4c67bbfed5ed698d9634c877e0531748395aec0778beb",
+    "old_names_count": 28,
+    "tree_release_inputs_changed": [
+      "config.example.toml",
+      "src/xgw/actions.py",
+      "src/xgw/config.py",
+      "src/xgw/daemon.py",
+      "src/xgw/engine.py",
+      "src/xgw/freepool/store.py",
+      "src/xgw/generator/builder.py",
+      "src/xgw/gui/listing.py",
+      "src/xgw/gui/pages.py",
+      "src/xgw/model.py",
+      "src/xgw/net/capture.py",
+      "src/xgw/net/nft.py",
+      "src/xgw/ui/app.js",
+      "src/xgw/ui/index.html",
+      "src/xgw/watch/panel.py",
+      "src/xgw/zapret2.py",
+      "vpn_ui/xgw/catalog.py",
+      "vpn_ui/xgw/sidebar.py"
+    ]
+  },
+  "prior_report_sha": "f7cbd6e30f49344ba5b6edfaa13c2d2e14b059f3",
+  "prior_task_sha": "fcb0871f745e6bda2f09f8a078638327d264f9a3",
+  "prior_report_md_sha256": "1d5f12bb2039ad20c174681b076e559842cee8cc30a1b6db7581b06ba1a83343",
+  "prior_report_json_sha256": "2bed42f7b2a732a3ec26fa1b9e51d431ff5717752afb16dc66af2eff4975e826",
+  "baseline_junit_sha256": "894a622dd34a66cd2f790a1d7387a87d9d7b47804414eb602c2f362a875429ec",
+  "ci_inputs": {
+    "sources_sha256": "402a0def31930ad78239025fe89e80abf0dc9e7cf2c7efc42757360848d5990f",
+    "files": {
+      "candidate.tar": "8646e9fcda693a12a4d5437a627411035aa44a4f638e867ca8fee18e643fccd1",
+      "baseline.xml": "894a622dd34a66cd2f790a1d7387a87d9d7b47804414eb602c2f362a875429ec",
+      "unit-qt-environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    }
+  },
+  "cache": {
+    "status": "PASS",
+    "qcow2_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+    "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "cache_manifest_sha256": "039a6044eca0bb1b843e7c7dc4c92a5d98eb9935965e0a48d1627afa30324e0b",
+    "accepted_image_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747",
+    "unchanged": true
+  },
+  "release": {
+    "sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+    "bytes": 2223007,
+    "archive_name": "xgw-0.2.0-linux-x86_64-zapret2.tar.gz",
+    "repack_control": "PASS",
+    "repack_a": "PASS",
+    "repack_b": "PASS",
+    "reproducible": "PASS",
+    "native_build": "BLOCKED",
+    "delta_freepool": {
+      "status": "PASS",
+      "members": 766,
+      "changed": 24
+    },
+    "delta_v020": {
+      "status": "PASS",
+      "members": 766,
+      "changed": 33
+    },
+    "baseline_archive_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "freepool_archive_sha256": "5e1b0a5889b7702b51078d724619774cc97334f4516ff6ba391446f83795daaa",
+    "release_inputs_sha256": "37791d491571bfa9820740b6aab404d44f2f494a08cbb610340e9890389684c6"
+  },
+  "status": "FAIL",
+  "overall": "FAIL",
+  "ci_status": "FAIL",
+  "rehearsal_status": "PASS",
+  "native_build": "BLOCKED",
+  "results": {
+    "ci": "FAIL",
+    "supply": "PASS",
+    "native_build": "BLOCKED"
+  },
+  "failure_reason": [
+    "ACCESS: 30/31; tests.test_nft::test_rustdesk_kernel_offload_keeps_both_transports_in_capture failed at tests/test_nft.py:1277 with assert 3 == 2: the output chain has 3 direct entries (UDP dport 443 plus TCP/UDP RustDesk exclusions) while the test expects 2.",
+    "Full UNIT_QT: 6571 tests, 6460 passed, 12 failed, 0 errors, 99 skipped. One failure is the same rustdesk kernel-offload test; 11 original baseline cases changed passed->failure: 3 in test_singbox_generations::test_preview_and_direct_bridge_use_member_tag_country, 2 in test_xray_restart_sections, 6 in test_zapret2_management::test_selective_youtube_client_priority.",
+    "UNIT_SUMMARY RC=2 with ok=false (focus_not_passed and combined_not_passed contain the rustdesk kernel-offload test); AUDIT RC=1 stopped at its first rc.log check with AssertionError: ACCESS; JUNIT.sha256 was not created. NFT focus also failed 17/18 on the same test; DNS focus passed 53/53; POOL 53/53 and CORE 715/715 passed."
+  ],
+  "blocked_reason": [
+    "UI_MANUAL: no interactive graphical session in the isolated headless VMs; manual visual inspection of Proton and Qt interfaces was not performed. Automated Qt groups passed; test_subscription_access 30/31.",
+    "NATIVE_BUILD: only the repack/rehearsal path was requested (echo NATIVE_BUILD=BLOCKED REPACK_ONLY=1); native rebuild in the standard environment remains open."
+  ],
+  "started_at_utc": "2026-12-26T22:02:44Z",
+  "prep_qemu_exit_at_utc": "2026-12-26T22:36:11Z",
+  "qemu_exit_at_utc": "2026-12-27T01:34:22Z",
+  "archive_qemu_exit_at_utc": "2026-12-26T23:52:14Z",
+  "finished_at_utc": "2026-12-27T01:39:00Z",
+  "harness_version": "deepseek-harness",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "qemu": "8.2.2",
+    "host_python": "3.12.3",
+    "gcc": "13.3.0-6ubuntu2~24.04.2",
+    "libc": "2.39-0ubuntu8.14",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt": "6.6.1",
+    "qt": "6.4.2",
+    "node": "18.19.1",
+    "xray": "26.11.9",
+    "singbox": "1.14.9"
+  },
+  "vm_hardware": {
+    "accelerator": "kvm",
+    "machine": "q35",
+    "cpu": "host",
+    "vcpus": 4,
+    "memory_mb": 4096
+  },
+  "vms": {
+    "prep": {
+      "status": "PASS",
+      "started_at_utc": "2026-12-26T22:25:13Z",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T22:36:11Z",
+      "elapsed_seconds": 658,
+      "shutdown": "PASS",
+      "network": "user"
+    },
+    "ci": {
+      "status": "FAIL",
+      "started_at_utc": "2026-12-26T22:07:05Z",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T01:34:22Z",
+      "elapsed_seconds": 12437,
+      "shutdown": "PASS",
+      "network": "none"
+    },
+    "archive": {
+      "status": "PASS",
+      "started_at_utc": "2026-12-26T23:16:59Z",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T23:52:14Z",
+      "elapsed_seconds": 2115,
+      "shutdown": "PASS",
+      "network": "none"
+    },
+    "archive_retries": [
+      {
+        "run": 1,
+        "started_at_utc": "2026-12-26T22:36:57Z",
+        "qemu_exit": 0,
+        "qemu_exit_at_utc": "2026-12-26T22:41:15Z",
+        "elapsed_seconds": 258,
+        "status": "FAIL",
+        "first_error": "cmp: unit-qt-environment.txt: No such file or directory (extra cmp in my harness; card D has none; path relative to guest input mount)",
+        "preserved": "artifacts/archive-run1"
+      },
+      {
+        "run": 2,
+        "started_at_utc": "2026-12-26T22:42:05Z",
+        "qemu_exit": 0,
+        "qemu_exit_at_utc": "2026-12-26T23:13:16Z",
+        "elapsed_seconds": 1871,
+        "status": "FAIL",
+        "first_error": "ModuleNotFoundError: No module named 'pins' in ARCHIVE_DNS/ARCHIVE_RUSTDESK collection (harness payload omitted tests/pins.py); TARGET/ARCHIVE_QT/SYSTEM/AUDIT passed",
+        "preserved": "artifacts/archive-run2"
+      },
+      {
+        "run": 3,
+        "started_at_utc": "2026-12-26T23:16:59Z",
+        "qemu_exit": 0,
+        "qemu_exit_at_utc": "2026-12-26T23:52:14Z",
+        "elapsed_seconds": 2115,
+        "status": "PASS"
+      }
+    ]
+  },
+  "ci": {
+    "status": "FAIL",
+    "vm_started_at_utc": "2026-12-26T22:07:05Z",
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-27T01:34:22Z",
+    "elapsed_seconds": 12437,
+    "shutdown": "PASS",
+    "unit_qt_rc": 1,
+    "unit_qt_seconds": 11376,
+    "junit": {
+      "tests": 6571,
+      "passed": 6460,
+      "failed": 12,
+      "errors": 0,
+      "skipped": 99,
+      "suites": {
+        "unit": {
+          "tests": 6298,
+          "passed": 6187,
+          "failed": 12,
+          "errors": 0,
+          "skipped": 99
+        },
+        "test_gui_poll": {
+          "tests": 12,
+          "passed": 12,
+          "failed": 0,
+          "skipped": 0
+        },
+        "test_gui_qt": {
+          "tests": 60,
+          "passed": 60,
+          "failed": 0,
+          "skipped": 0
+        },
+        "test_gui_pool_replies": {
+          "tests": 53,
+          "passed": 53,
+          "failed": 0,
+          "skipped": 0
+        },
+        "test_vpn_ui_map_visibility": {
+          "tests": 1,
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0
+        },
+        "test_vpn_ui_sidebar": {
+          "tests": 44,
+          "passed": 44,
+          "failed": 0,
+          "skipped": 0
+        },
+        "test_vpn_ui_window": {
+          "tests": 9,
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0
+        },
+        "test_vpn_ui_dashboard": {
+          "tests": 94,
+          "passed": 94,
+          "failed": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "coverage": {
+      "lines": [
+        45204,
+        50872
+      ],
+      "line_percent": 88.86,
+      "branches": [
+        14603,
+        17514
+      ],
+      "branch_percent": 83.38
+    },
+    "focus": {
+      "cases": 852,
+      "reports": 4,
+      "ok": false,
+      "added": {
+        "actual": 31,
+        "expected": 31,
+        "not_in_focus": []
+      },
+      "focus_not_passed": [
+        "tests.test_nft::test_rustdesk_kernel_offload_keeps_both_transports_in_capture"
+      ],
+      "combined_not_passed": [
+        "tests.test_nft::test_rustdesk_kernel_offload_keeps_both_transports_in_capture"
+      ]
+    },
+    "baseline_comparison": {
+      "baseline_cases": 6540,
+      "baseline_outcomes": {
+        "passed": 6441,
+        "skipped": 99,
+        "failure": 0,
+        "error": 0
+      },
+      "current_outcomes": {
+        "passed": 6460,
+        "failure": 12,
+        "error": 0,
+        "skipped": 99
+      },
+      "missing": 0,
+      "changed_outcome_original": 11,
+      "new_skips": 0,
+      "added": 31,
+      "added_tests": [
+        "ACCESS suite (31 tests): test_subscription_access, pinned build_release rehearsal, rustdesk policy, rustdesk kernel-offload, daemon rustdesk/zapret transitions, panel subscription replies"
+      ],
+      "original_preserved_except": "11 original cases changed passed->failure; 0 missing; 0 new skips; 6441-11=6430 original passed preserved",
+      "independent_diagnostic": "Audit first failed at ACCESS RC=1; manual XML comparison confirms the 12 failures and the name/outcome counts."
+    },
+    "junit_sha256": "f1876d8704a5acbf25eb3b5b180f01ea2575f8c23837d128a7241826de4dcde7",
+    "coverage_sha256": "f3c464f89e8257d8951694ae862954b99b4642e87f563821a981ae20b9958163",
+    "summary_sha256": "637adbe22b2b82817ac74568eadef5ec4071070ef853baf389365a846d95cf50",
+    "audit_log_sha256": "f7115bc4a1ad9d631d17901742f1043ab7eebb598b7158b71b3801c34b791dc3",
+    "results_manifest_sha256": "14060c70de1ab77b06f4a297da81f6ffa80923f441dcff7a079fc502b05950de",
+    "results_manifest_entries": 30,
+    "junit_manifest_sha256": null,
+    "failures": [
+      {
+        "test": "tests.test_nft::test_rustdesk_kernel_offload_keeps_both_transports_in_capture",
+        "kind": "assert 3 == 2 at test_nft.py:1277; output chain has UDP dport 443 + TCP/UDP RustDesk exclusions instead of 2 rules"
+      },
+      {
+        "test": "tests.test_singbox_generations::test_preview_and_direct_bridge_use_member_tag_country[unique-tag-country]",
+        "kind": "eligible_dual mismatch"
+      },
+      {
+        "test": "tests.test_singbox_generations::test_preview_and_direct_bridge_use_member_tag_country[same-country]",
+        "kind": "eligible_dual/unresolved mismatch"
+      },
+      {
+        "test": "tests.test_singbox_generations::test_preview_and_direct_bridge_use_member_tag_country[unknown-country]",
+        "kind": "unresolved mismatch"
+      },
+      {
+        "test": "tests.test_xray_restart_sections::test_automatic_preflight_with_only_spare_bridges",
+        "kind": "eligible_dual mismatch"
+      },
+      {
+        "test": "tests.test_xray_restart_sections::test_automatic_rotation_preflight_reports_unresolved_member_counts",
+        "kind": "missing_inventory_match/ambiguous_inventory mismatch"
+      },
+      {
+        "test": "tests.test_zapret2_management::test_selective_youtube_client_priority[single]",
+        "kind": "routing balancers config mismatch"
+      },
+      {
+        "test": "tests.test_zapret2_management::test_selective_youtube_client_priority[inside]",
+        "kind": "routing balancers config mismatch"
+      },
+      {
+        "test": "tests.test_zapret2_management::test_selective_youtube_client_priority[lower]",
+        "kind": "routing balancers config mismatch"
+      },
+      {
+        "test": "tests.test_zapret2_management::test_selective_youtube_client_priority[upper]",
+        "kind": "routing balancers config mismatch"
+      },
+      {
+        "test": "tests.test_zapret2_management::test_selective_youtube_client_priority[other-ports]",
+        "kind": "routing balancers config mismatch"
+      },
+      {
+        "test": "tests.test_zapret2_management::test_selective_youtube_client_priority[no-ports]",
+        "kind": "routing balancers config mismatch"
+      }
+    ]
+  },
+  "archive": {
+    "status": "PASS",
+    "vm_started_at_utc": "2026-12-26T23:16:59Z",
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-26T23:52:14Z",
+    "elapsed_seconds": 2115,
+    "shutdown": {
+      "status": "PASS",
+      "qemu_exit": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0
+    },
+    "prep_vm_started_at_utc": "2026-12-26T22:25:13Z",
+    "prep_vm_ended_at_utc": "2026-12-26T22:36:11Z",
+    "prep_elapsed_seconds": 658,
+    "prep_packages": 972,
+    "packages_inventory_sha256": "14d6c153088874c45f31c257d4fb80e00b10df176e9f009c0684c6f06babac73",
+    "packages_prep_before_after_equal": true,
+    "phases": {
+      "TARGET": {
+        "tests": 81,
+        "passed": 81,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 15.012
+      },
+      "ARCHIVE_QT": {
+        "tests": 53,
+        "passed": 53,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 10.574
+      },
+      "ARCHIVE_DNS": {
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 201.85,
+        "markers": [
+          "DNS_STAGE=online PLAIN_53=0",
+          "DNS_STAGE=offline PLAIN_53=0",
+          "DNS_STAGE=stopped PLAIN_53=0",
+          "DNS_STAGE=disabled PLAIN_53=0"
+        ]
+      },
+      "ARCHIVE_RUSTDESK": {
+        "tests": 2,
+        "passed": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 94.905,
+        "policies": [
+          "rustdesk_direct=False",
+          "rustdesk_direct=True"
+        ],
+        "sources": [
+          "gw",
+          "lan"
+        ],
+        "control_port": "TCP 21120 opposite route, no discrepancy"
+      },
+      "SYSTEM": {
+        "tests": 1,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 1472.292
+      }
+    },
+    "audit": {
+      "status": "PASS",
+      "rc": 0,
+      "output": "AUDIT=PASS PHASES=16 REJECTED=11 HTTP=96 FILE_HASHES=272 PANEL_STATE=16 EMPTY=1 PRESERVED=15 NEXT_DAY=0 ROUTE_POLICY=16 POOL_REPLIES=16 ARCHIVE_QT=53",
+      "files_match": 636,
+      "rejected": 11,
+      "http_resources": 6,
+      "hashes": 17,
+      "qt_stamps": {
+        "fresh": "64a09d099ac38f95",
+        "upgrade": "64a09d099ac38f95",
+        "rejected_restore": "567839ff1b755248"
+      },
+      "rollbacks": [
+        "REJECTED=11",
+        "RELEASE_RESTORE_OK",
+        "RELEASE_UNITS_LOCAL_RESTORE_OK",
+        "RELEASE_LAN_SINGBOX_OK",
+        "RELEASE_REMOVAL_OK"
+      ]
+    },
+    "cleanup": {
+      "status": "PASS",
+      "rc": 0,
+      "netns_before": 0,
+      "netns_after": 0,
+      "leftover_processes": 0,
+      "machinectl_list": 0,
+      "machine_root_removed": true,
+      "manifest_rc": 0,
+      "manifest_entries": 26
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TREE_DELTA": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "CACHE": "PASS",
+    "NATIVE_BUILD": "BLOCKED",
+    "REPACK_CONTROL": "PASS",
+    "REPACK_A": "PASS",
+    "REPACK_B": "PASS",
+    "REPRODUCIBLE": "PASS",
+    "DELTA_FREEPOOL": "PASS",
+    "DELTA_V020": "PASS",
+    "OFFLINE_GUEST": "PASS",
+    "ACCESS": "FAIL",
+    "POOL": "PASS",
+    "CORE": "PASS",
+    "DNS": "PASS",
+    "NFT": "FAIL",
+    "UI_MANUAL": "BLOCKED",
+    "UNIT_QT": "FAIL",
+    "UNIT_SUMMARY": "FAIL",
+    "AUDIT": "FAIL",
+    "CI_CLEANUP": "PASS",
+    "CI_SHUTDOWN": "PASS",
+    "PREPARE": "PASS",
+    "TARGET": "PASS",
+    "ARCHIVE_QT": "PASS",
+    "ARCHIVE_DNS": "PASS",
+    "ARCHIVE_RUSTDESK": "PASS",
+    "SYSTEM": "PASS",
+    "ARCHIVE_AUDIT": "PASS",
+    "ARCHIVE_CLEANUP": "PASS",
+    "ARCHIVE_SHUTDOWN": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_READY": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "LIVE_RUSTDESK": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 105,
+      "output": "PIN=PASS",
+      "task_sha256": "8580a251d7f5d29601d78dcda1a194811ca2f5c45a73318715b97eaaa96f36d9",
+      "bundle_verified": true,
+      "tar_hashes_verified": true,
+      "prior_sums_verified": true
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 2,
+      "seconds": 8,
+      "ok": false,
+      "release_inputs": 710,
+      "accepted_history": {
+        "target": "a433622221c81fa6270696ac14428bf54b99c929",
+        "candidate_only": 2,
+        "target_only": 0
+      },
+      "targets": [
+        {
+          "target": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+          "candidate_only": 4,
+          "target_only": 0
+        },
+        {
+          "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+          "candidate_only": 48,
+          "target_only": 0
+        }
+      ],
+      "sha256": "d6e3f6c1f52aa46caad400532bc5408c469146fb6bbec0df5fa97c19b2f59a2a"
+    },
+    "TREE_DELTA": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 1,
+      "changed": 18,
+      "output": "TREE_DELTA=PASS CHANGED=18",
+      "accepted_history_check": [
+        2,
+        4,
+        48
+      ]
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": 2,
+      "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+      "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+      "sha256": "80eafaf37464082510bb38ae6cad075b342975c4293fe5884582bc3e208498d4"
+    },
+    "CACHE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 58,
+      "qcow2_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "overlays": [
+        "ci",
+        "archive"
+      ]
+    },
+    "NATIVE_BUILD": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "reason": "repack-only rehearsal; native rebuild left open by card",
+      "output": "NATIVE_BUILD=BLOCKED REPACK_ONLY=1"
+    },
+    "REPACK_CONTROL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 23,
+      "produces_baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "bytes": 2210773
+    },
+    "REPACK_A": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 11,
+      "sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+      "bytes": 2223007
+    },
+    "REPACK_B": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 9,
+      "sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+      "bytes": 2223007
+    },
+    "REPRODUCIBLE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 1,
+      "a_equals_b": true
+    },
+    "DELTA_FREEPOOL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 2,
+      "members": 766,
+      "changed": 24,
+      "log_sha256": "03be2845f11148b2ab9f872a413a447d80a912994b01bd58236b43eca28d11b9"
+    },
+    "DELTA_V020": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 1,
+      "members": 766,
+      "changed": 33,
+      "log_sha256": "643bae9bfdab97bcdb58f245753ca5fa43dbfee9cfa46a52e00a2decfce0d968"
+    },
+    "OFFLINE_GUEST": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 14,
+      "packages": "PASS",
+      "offline_guest": "PASS",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "ACCESS": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 184.164,
+      "total": 31,
+      "passed": 30,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "f5efb70313902567a3b69961248d171ea2ff5e51bf2c3a4d5adf5efb8eeb8c02",
+      "failed_tests": [
+        "tests.test_nft::test_rustdesk_kernel_offload_keeps_both_transports_in_capture"
+      ],
+      "first_error": "assert 3 == 2 at tests/test_nft.py:1277 (output chain has 3 direct entries, expected 2)"
+    },
+    "POOL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 9.192,
+      "total": 53,
+      "passed": 53,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "7b3bd9e077a78fa65fe23f338f50a771e56e3ef9319e1e2722691041fcf701cd"
+    },
+    "CORE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 600.696,
+      "total": 715,
+      "passed": 715,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "69311b2fb154b9ca0e4aef5291c4a09310f817056ceaf6abc010c072b48ef66e",
+      "prior_timeout_tests_passed": [
+        "tests.test_selective_vpn_return::test_reject_unqualified_vpn[idle]",
+        "tests.test_selective_vpn_seek::test_reject_false_success[partial]"
+      ]
+    },
+    "DNS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 22.548,
+      "total": 53,
+      "passed": 53,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "a3c00df5c01b8a6f71b15fb4c8cd02bbbaba9ebc72240b283e03eddafda3df6b"
+    },
+    "NFT": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 21.551,
+      "total": 18,
+      "passed": 17,
+      "failed": 1,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "bc4a0f352f0683854b07d31639f8ea387b825c70f1d3a75c076fba41e4aee225",
+      "failed_tests": [
+        "tests.test_nft::test_rustdesk_kernel_offload_keeps_both_transports_in_capture"
+      ]
+    },
+    "UI_MANUAL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "reason": "no interactive graphical session in headless VM; automated Qt groups passed"
+    },
+    "UNIT_QT": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 11376,
+      "junit_seconds": 10367.81,
+      "total": 6571,
+      "passed": 6460,
+      "failed": 12,
+      "errors": 0,
+      "skipped": 99,
+      "junit_sha256": "f1876d8704a5acbf25eb3b5b180f01ea2575f8c23837d128a7241826de4dcde7",
+      "coverage_sha256": "f3c464f89e8257d8951694ae862954b99b4642e87f563821a981ae20b9958163",
+      "coverage": {
+        "lines": [
+          45204,
+          50872
+        ],
+        "branches": [
+          14603,
+          17514
+        ]
+      }
+    },
+    "UNIT_SUMMARY": {
+      "status": "FAIL",
+      "rc": 2,
+      "seconds": 4.455,
+      "ok": false,
+      "summary_sha256": "637adbe22b2b82817ac74568eadef5ec4071070ef853baf389365a846d95cf50",
+      "total": {
+        "passed": 6460,
+        "failure": 12,
+        "error": 0,
+        "skipped": 99
+      },
+      "focus_cases": 852,
+      "focus_reports": 4,
+      "added_actual": 31,
+      "added_expected": 31,
+      "baseline_cases": 6540,
+      "missing": 0,
+      "new_skips": 0,
+      "changed_original_outcome": 11
+    },
+    "AUDIT": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 1.547,
+      "first_error": "AssertionError: ACCESS",
+      "audit_log_sha256": "f7115bc4a1ad9d631d17901742f1043ab7eebb598b7158b71b3801c34b791dc3",
+      "junit_manifest_sha256": null
+    },
+    "CI_CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 7.14,
+      "netns_before": 0,
+      "netns_after": 0,
+      "before_after_inventory": "MATCH",
+      "leftover_processes": 0,
+      "service_state": "inactive",
+      "manifest_rc": 0,
+      "manifest_entries": 30,
+      "manifest_sha256": "14060c70de1ab77b06f4a297da81f6ffa80923f441dcff7a079fc502b05950de",
+      "junit_manifest_created": false
+    },
+    "CI_SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 16,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T01:34:22Z",
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0
+    },
+    "PREPARE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 658,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T22:36:11Z",
+      "apt_update_rc": 0,
+      "apt_install_rc": 0,
+      "packages": 972,
+      "tools_found": "all",
+      "shutdown": "PASS"
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 15.012,
+      "total": 81,
+      "passed": 81,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "f06893bf479949743de40b206cbb2e0b225686350bd53debaa71e74a0ed9e9f0"
+    },
+    "ARCHIVE_QT": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 10.574,
+      "total": 53,
+      "passed": 53,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "5b6c40ab3d1cffc56cc60a5ec3815c5d5e06c0f37e8d5dbea9d03e6b562ddcc3"
+    },
+    "ARCHIVE_DNS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 201.85,
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "markers": [
+        "DNS_STAGE=online PLAIN_53=0",
+        "DNS_STAGE=offline PLAIN_53=0",
+        "DNS_STAGE=stopped PLAIN_53=0",
+        "DNS_STAGE=disabled PLAIN_53=0"
+      ],
+      "xml_sha256": "d7c8269977947cdaaad4cb3c2f2e21ba320ceb1d4f386c0ceb212d8ebfce8c58",
+      "stages_sha256": "8ebf5c0899fc225e72f0feed67d9bccd1eae158db5215ad06fdb9e5799bdc774"
+    },
+    "ARCHIVE_RUSTDESK": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 94.905,
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "90cc192be9c8ef169e0d2951d297efce473fedb37f75b41725094cf4651ad20d",
+      "policies": [
+        "rustdesk_direct=False",
+        "rustdesk_direct=True"
+      ],
+      "sources": [
+        "gw",
+        "lan"
+      ],
+      "control_port": "TCP 21120; opposite route; no discrepancy"
+    },
+    "SYSTEM": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 1472.292,
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xml_sha256": "0fd793820976e28deb3aa36d894fc6b3243700505d44d787bbd3efb08e942b1b",
+      "files_match": 636,
+      "rejected": 11
+    },
+    "ARCHIVE_AUDIT": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 13,
+      "audit_log_sha256": "e4095be06bb171ac41b301e31621b32ab64ab646a3124f1d67bbbe02351f4c64",
+      "output": "AUDIT=PASS PHASES=16 REJECTED=11 HTTP=96 FILE_HASHES=272 PANEL_STATE=16 EMPTY=1 PRESERVED=15 NEXT_DAY=0 ROUTE_POLICY=16 POOL_REPLIES=16 ARCHIVE_QT=53",
+      "qt_stamps": {
+        "fresh": "64a09d099ac38f95",
+        "upgrade": "64a09d099ac38f95",
+        "rejected_restore": "567839ff1b755248"
+      }
+    },
+    "ARCHIVE_CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 10,
+      "netns_before": 0,
+      "netns_after": 0,
+      "leftover_processes": 0,
+      "machinectl_list": 0,
+      "machine_root_removed": true,
+      "manifest_rc": 0,
+      "manifest_entries": 26,
+      "manifest_sha256": "d530049cd6436c18e7ffa43106cedaba3c1ee6d93152918a7422930333131f80",
+      "packages_equal": true
+    },
+    "ARCHIVE_SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 15,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-26T23:52:14Z",
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0
+    }
+  },
+  "artifacts": {
+    "pin_log_sha256": "ff9398668447d757f4215f2e48a5c65fb0e4682bbfac1444ca911cc527006154",
+    "phaseb_log_sha256": "3e214c10fec62beb10eccf5fc01703ccdc68655ed7060b34f1efb75289a62688",
+    "tree_json_sha256": "d6e3f6c1f52aa46caad400532bc5408c469146fb6bbec0df5fa97c19b2f59a2a",
+    "target_heads_sha256": "80eafaf37464082510bb38ae6cad075b342975c4293fe5884582bc3e208498d4",
+    "delta_freepool_log_sha256": "03be2845f11148b2ab9f872a413a447d80a912994b01bd58236b43eca28d11b9",
+    "delta_v020_log_sha256": "643bae9bfdab97bcdb58f245753ca5fa43dbfee9cfa46a52e00a2decfce0d968",
+    "build_a_log_sha256": "bf0a91395b4a9d97108de722db5b2be8c5c9fe556f6e7359e09390d79c11071a",
+    "build_b_log_sha256": "c05b6f81a1c264cfff4102bf1c22c18894f14ae6fb9d98bd77616cefb4e5dd52",
+    "release_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+    "ci_access_xml_sha256": "f5efb70313902567a3b69961248d171ea2ff5e51bf2c3a4d5adf5efb8eeb8c02",
+    "ci_pool_xml_sha256": "7b3bd9e077a78fa65fe23f338f50a771e56e3ef9319e1e2722691041fcf701cd",
+    "ci_core_xml_sha256": "69311b2fb154b9ca0e4aef5291c4a09310f817056ceaf6abc010c072b48ef66e",
+    "ci_dns_xml_sha256": "a3c00df5c01b8a6f71b15fb4c8cd02bbbaba9ebc72240b283e03eddafda3df6b",
+    "ci_nft_xml_sha256": "bc4a0f352f0683854b07d31639f8ea387b825c70f1d3a75c076fba41e4aee225",
+    "ci_junit_sha256": "f1876d8704a5acbf25eb3b5b180f01ea2575f8c23837d128a7241826de4dcde7",
+    "ci_coverage_sha256": "f3c464f89e8257d8951694ae862954b99b4642e87f563821a981ae20b9958163",
+    "ci_summary_sha256": "637adbe22b2b82817ac74568eadef5ec4071070ef853baf389365a846d95cf50",
+    "ci_audit_log_sha256": "f7115bc4a1ad9d631d17901742f1043ab7eebb598b7158b71b3801c34b791dc3",
+    "ci_results_manifest_sha256": "14060c70de1ab77b06f4a297da81f6ffa80923f441dcff7a079fc502b05950de",
+    "ci_junit_manifest_sha256": null,
+    "ci_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "archive_target_xml_sha256": "f06893bf479949743de40b206cbb2e0b225686350bd53debaa71e74a0ed9e9f0",
+    "archive_qt_xml_sha256": "5b6c40ab3d1cffc56cc60a5ec3815c5d5e06c0f37e8d5dbea9d03e6b562ddcc3",
+    "archive_dns_xml_sha256": "d7c8269977947cdaaad4cb3c2f2e21ba320ceb1d4f386c0ceb212d8ebfce8c58",
+    "archive_rustdesk_xml_sha256": "90cc192be9c8ef169e0d2951d297efce473fedb37f75b41725094cf4651ad20d",
+    "archive_system_xml_sha256": "0fd793820976e28deb3aa36d894fc6b3243700505d44d787bbd3efb08e942b1b",
+    "archive_audit_log_sha256": "e4095be06bb171ac41b301e31621b32ab64ab646a3124f1d67bbbe02351f4c64",
+    "archive_results_manifest_sha256": "d530049cd6436c18e7ffa43106cedaba3c1ee6d93152918a7422930333131f80",
+    "archive_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "archive_packages_sha256": "14d6c153088874c45f31c257d4fb80e00b10df176e9f009c0684c6f06babac73",
+    "archive_stages_sha256": "8ebf5c0899fc225e72f0feed67d9bccd1eae158db5215ad06fdb9e5799bdc774",
+    "prep_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "preservation": {
+    "ci_xml": true,
+    "ci_logs": true,
+    "ci_results_manifest": true,
+    "ci_junit_manifest": false,
+    "archive_xml": true,
+    "archive_logs": true,
+    "archive_results_manifest": true,
+    "cache_qcow2": true,
+    "cache_inventory": true,
+    "inputs": true,
+    "archive_run1_partial": true,
+    "archive_run2_partial": true,
+    "local_artifacts": true
+  },
+  "ui_manual": "BLOCKED",
+  "live_rustdesk": "NOT_RUN"
+}
