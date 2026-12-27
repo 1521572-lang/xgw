@@ -23,6 +23,7 @@ def replay(monkeypatch):
         assert 0 < seconds <= 10
         clock.t += seconds
 
+    clock.sleep = sleep
     monkeypatch.setattr(watch, "time", clock)
     monkeypatch.setattr(watch.window, "time", clock)
     monkeypatch.setattr(watch.subprocess, "run", lambda *_a, **_kw: pytest.fail("unexpected I/O"))
@@ -46,6 +47,15 @@ def replay(monkeypatch):
         return data
 
     return run
+
+
+def test_replay_advances_virtual_time_in_exact_ten_second_steps(replay):
+    ticks = range(0, 1201, 10)
+    data = replay([snapshot(t) for t in ticks])
+    assert data["status"] == "OBSERVED" and data["start_fresh_check"]
+    assert data["completed"] == len(ticks)
+    assert [row["elapsed_s"] for row in data["samples"]] == list(ticks)
+    assert all(row["age_s"] == row["measurement_age_s"] == 0 for row in data["samples"])
 
 
 def _dead(t, *, checkpoint=False, since=2000):
