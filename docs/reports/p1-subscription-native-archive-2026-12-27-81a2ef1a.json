@@ -1,0 +1,622 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-native-archive-2026-12-27-81a2ef1a",
+  "candidate": "81a2ef1a7190e353cc3f2bb217151b85a967645b",
+  "parent": "9d1ceeeac464ddfdf30c44f74f78cca138a9866b",
+  "task_sha": "20927c67b2133a0d0202b8c129c40c1bcae69684",
+  "task_sha256": "e7902785d79a32dd743c7ec2c2760d2d7a5a9914f7ed5d5d5331eedfe73ff743",
+  "card_sha256": "e7902785d79a32dd743c7ec2c2760d2d7a5a9914f7ed5d5d5331eedfe73ff743",
+  "bundle_ref": "refs/heads/codex/subscription-native-archive-20261227",
+  "bundle_sha256": "0dd8473c75b8616ee976611beb62e0d987845a30abeb0c36ced80dd9d4bd19ab",
+  "candidate_tar_sha256": "20c4c1d4c57c82f18949f4bf73aba2a6951f040a861fffaab079ed64714f3c4a",
+  "parent_tar_sha256": "03ed7b9ede67da12d583dca5271c61d3425e854e09e3e0dcf613fb9071163139",
+  "prior_report_sha": "b8a2beadb5326f18dd89c02ab60a5f018ce02f00",
+  "prior_task_sha": "83c149f07ec62c607a0e8e08f70adc9ea2800ee2",
+  "prior_report_md_sha256": "92956382f00368f9524114522019b52acbd01d38d713ba1ce8f262df697f92ed",
+  "prior_report_json_sha256": "318a0ea7097f334323d9d8764a07bbd9a4658755785b71a72e99e2410f8aa470",
+  "supply_changes": {
+    "from_old_changed_list_count": 18,
+    "from_old_changed_list_sha256": "a9d96e10d5f83bab479150f4a7a7f256b176cb4716848c4940b5db144a8f8e6e",
+    "pool_names_count": 24,
+    "pool_names_sha256": "2e7028d6d9c4953e8fa54561b15b52b3e70df3b824f4e409b84fc4386ef39764",
+    "names_count": 33,
+    "names_sha256": "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd"
+  },
+  "previous_sources_sha256": "d6ad5cebb1c84a20b43d70cbe942ad1c4a21665893f5044fea464418b1769333",
+  "control_source": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "control_archive_expected_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "candidate_archive_expected_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+  "helper_files_sha256": "772bb0134262c06937d395baf0cb90cb4ce2327631c85842681f7741d49cc545",
+  "tree_sha256": "43c84fed6a5ca8b56d54e8a7a472b14c1505019b3cce69122377550906a2ec88",
+  "status": "PASS",
+  "overall": "PASS",
+  "native_build": "PASS",
+  "archive": "SKIPPED",
+  "ui_manual": "BLOCKED",
+  "results": {
+    "native_build": "PASS",
+    "toolchain": "PASS",
+    "audit": "PASS",
+    "archive": "SKIPPED",
+    "ui_manual": "BLOCKED"
+  },
+  "started_at_utc": "2026-12-27T07:05:49Z",
+  "finished_at_utc": "2026-12-27T07:29:56Z",
+  "qemu_exit_at_utc": "2026-12-27T07:26:14Z",
+  "first_error": null,
+  "harness_notes": [
+    "Two local expected-string typos in the PIN wrapper (parent tar hash and prior report MD hash) were corrected before PIN=PASS; task inputs, archives and prior reports were not modified."
+  ],
+  "prior_notes": {
+    "previous_report_typo": "In b8a2bead, candidate.tar hash in MD table and inputs.files omitted the two characters 'ca'; top-level candidate_tar_sha256 and actual sources.sha256 were complete. This report builds inputs.files from the actual sources.sha256.",
+    "old_evidence_unchanged": true
+  },
+  "prior_local": "PASS",
+  "prior_sources": "d6ad5cebb1c84a20b43d70cbe942ad1c4a21665893f5044fea464418b1769333",
+  "inputs": {
+    "files": {
+      "candidate.tar": "20c4c1d4c57c82f18949f4bf73aba2a6951f040a861fffaab079ed64714f3c4a",
+      "previous.json": "318a0ea7097f334323d9d8764a07bbd9a4658755785b71a72e99e2410f8aa470",
+      "control.tar": "e664a2eafec9d50f5c882b43b022ee7794de881835997f8252117470da2b76a8",
+      "names": "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "rehearsal.tar.gz": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e"
+    },
+    "sources_sha256": "04eb6e441f86ddcdbae7ba190ef05c5076f399bc2ddee9481f548091e51dae27",
+    "count": 6
+  },
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "qemu": "8.2.2",
+    "host_python": "3.12.3",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "guest_python": "3.12.3",
+    "snapshot": "20261220T150000Z",
+    "gcc": "13.3.0-6ubuntu2~24.04.2",
+    "libc": "2.39-0ubuntu8.13",
+    "cc": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "ld": "GNU ld (GNU Binutils for Ubuntu) 2.42",
+    "base_files": "13ubuntu10.5",
+    "archive_name": "xgw-0.2.0-linux-x86_64-zapret2.tar.gz",
+    "binary_sha256": "446674549919979c296f6cc6dbb513c810b93442399d4817820672bfb624ad1d",
+    "manifest_sha256": "cdda1a17377cd2a5a4589bd59a84e603731bf50143dbc089a1c1aeb4c0e3bb30"
+  },
+  "vm_hardware": {
+    "accelerator": "kvm",
+    "machine": "q35",
+    "cpu": "host",
+    "vcpus": 4,
+    "memory_mb": 4096
+  },
+  "tree": {
+    "status": "PASS",
+    "ok": true,
+    "accepted": "9d1ceeeac464ddfdf30c44f74f78cca138a9866b",
+    "candidate": "81a2ef1a7190e353cc3f2bb217151b85a967645b",
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "accepted_history": {
+      "target": "9d1ceeeac464ddfdf30c44f74f78cca138a9866b",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+        "target_only": 0,
+        "candidate_only": 8
+      },
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 52
+      }
+    ],
+    "helper_files": [
+      "docs/helpers/release_native_audit.py",
+      "tests/test_release_native_audit.py"
+    ],
+    "delivery_unchanged": true
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e"
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 2.64,
+    "total": 33,
+    "passed": 33,
+    "failed": 0,
+    "skipped": 0,
+    "new_native_audit_tests": 16,
+    "archive_delta_tests": 17,
+    "junit_sha256": "7664e986931f433fa70f2e616951791f8834bc75289a2ac5baf9cf5373c300d8",
+    "log_sha256": "612f91179084ebb9c11b3fbd900909e0ec4bd0c258c5bf45275a0a258662ba06"
+  },
+  "prep": {
+    "status": "PASS",
+    "vm_started_at_utc": "2026-12-27T07:07:34Z",
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-27T07:14:12Z",
+    "elapsed_seconds": 398,
+    "network": "user (prep VM only)",
+    "snapshot": "20261220T150000Z",
+    "snapshot_available": true,
+    "script_rc": 0,
+    "before": {
+      "libc6": "2.39-0ubuntu8.9",
+      "libc6-dev": "2.39-0ubuntu8.9",
+      "libc-bin": "2.39-0ubuntu8.9",
+      "gcc-13": "13.3.0-6ubuntu2~24.04.1"
+    },
+    "after": {
+      "libc6": "2.39-0ubuntu8.13",
+      "libc6-dev": "2.39-0ubuntu8.13",
+      "libc-bin": "2.39-0ubuntu8.13",
+      "gcc-13": "13.3.0-6ubuntu2~24.04.2",
+      "base-files": "13ubuntu10.5"
+    },
+    "policy": "gcc-13 Candidate 13.3.0-6ubuntu2~24.04.2; libc6/libc6-dev/libc-bin Candidate 2.39-0ubuntu8.13",
+    "simulation": "no Remv, no will be DOWNGRADED; only upgrades/installs of pinned versions and dependencies",
+    "install": "gcc-13 and libc6/libc6-dev/libc-bin pinned versions installed and verified",
+    "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "ld": "GNU ld (GNU Binutils for Ubuntu) 2.42",
+    "python": "Python 3.12.3",
+    "serial_sha256": "af00cd129aaf96b14fe5e7d246b40de4c9c29b3c7cef60b7cc1cf350b824935f",
+    "policy_versions_sha256": "a7285248b55cb7216b7181ab8431731bf291dbaab431b7b8eb6b6775bfae73ee"
+  },
+  "prep_shutdown": {
+    "status": "PASS",
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-27T07:14:12Z",
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "seal": {
+    "status": "PASS",
+    "origin": "REBUILT",
+    "snapshot": "20261220T150000Z",
+    "accepted_base_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747",
+    "accepted_base_unchanged": true,
+    "prepared_image_sha256": "054df8a5c125c492c79b1c1c39360503f6a892bd4abd6d466eae1e6ab5f21211",
+    "prepared_image_unchanged": true,
+    "cache_image_sha256": "9e2d43bcd8d7648729752fa2e624312f5fbc984e918f64df62f88b3a372087e6",
+    "cache_record_sha256": "90413a232ef846f762700cb37c219416b306df8fce62ce27b1c60a629d495e19",
+    "seal_json_sha256": "90413a232ef846f762700cb37c219416b306df8fce62ce27b1c60a629d495e19",
+    "cache_sha256_file_sha256": "e4d4378edcb2f7133088b8d16a78567648c571d46a50d880af6b5acb5dcd915a",
+    "prepared_sha256_file_sha256": "e4ed32a8631955c881f69708404520f82addfe606b41b035ecc98b9dc43b72a9",
+    "cache_private_0400": true,
+    "overlay_created": true
+  },
+  "native_vm": {
+    "status": "PASS",
+    "vm_started_at_utc": "2026-12-27T07:21:16Z",
+    "qemu_exit": 0,
+    "qemu_exit_at_utc": "2026-12-27T07:26:14Z",
+    "elapsed_seconds": 298,
+    "guest_start_utc": "2026-12-27T07:22:47Z",
+    "guest_end_utc": "2026-12-27T07:26:03Z",
+    "network": "none",
+    "offline_guest": "PASS",
+    "prep_and_native_run_identifiers_distinct": true,
+    "run_identifier_unchanged_in_guest": true,
+    "offline_log_sha256": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4",
+    "serial_sha256": "164653619ebc7dc4fe437dd5857425aed7d3c01ba91f853676c4742bca965af0",
+    "run_host_sha256": "d75789e42780b1fa4ea4b16fd9a1ea3b920db530eb808829d27e22fdeac57802",
+    "image_check_sha256": "794b4654bc39a9788d5f2cf761d07e44b918ad3389a1b09f77e0c5f9c2da1a16",
+    "shutdown": {
+      "status": "PASS",
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T07:26:14Z",
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "note": "inner poweroff completed; wrapper fallback POWEROFF_RC=1 during ongoing shutdown"
+    }
+  },
+  "toolchain": {
+    "status": "PASS",
+    "rc": 0,
+    "ok": true,
+    "differences": [],
+    "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "release": "Ubuntu 24.04.5 LTS",
+    "installed": {
+      "gcc-13": "13.3.0-6ubuntu2~24.04.2",
+      "libc-bin": "2.39-0ubuntu8.13",
+      "libc6": "2.39-0ubuntu8.13",
+      "libc6-dev": "2.39-0ubuntu8.13",
+      "liblua5.4-0": "5.4.6-3build2",
+      "libmnl0": "1.0.5-2build1",
+      "libnetfilter-queue1": "1.0.5-4build1",
+      "libnfnetlink0": "1.0.2-2build1",
+      "zlib1g": "1:1.3.dfsg-3.1ubuntu2.3"
+    },
+    "json_sha256": "b0a89c758abb820d0af3980f14c78028f9253cf88922a65131c35df8f161bb8c"
+  },
+  "builds": {
+    "control": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 56,
+      "archive_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "bytes": 2210773,
+      "checksum_rc": 0,
+      "log_sha256": "a7f2ef350e201047bcc6ba65d5fabb34493d7da9ed1ca66c2cbc92e3ed8f7688",
+      "checksum_log_sha256": "e5028079ffd5464790a87c58e49a70e8bc3e6d00aee93055a33f679cb16a9d21",
+      "compiler_invocation": "cc ... -std=gnu99 -Os -flto=auto ... -o nfqws2 *.c crypto/*.c -llua5.4 -lz -lnetfilter_queue -lnfnetlink -lmnl -lm ... -pie",
+      "build_probe": "self-built version Dec 13 2026 13:33:58; command line parameters verified"
+    },
+    "first": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 59,
+      "archive_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+      "bytes": 2223007,
+      "checksum_rc": 0,
+      "log_sha256": "e704f4c096f38ef7149c0fe09b56933190b2a5a7d18824f5ed1310315a10632b",
+      "checksum_log_sha256": "5093d207c0444c85a118244e87189303e4245d76fc6bb4b9cf30c1805e29b10f",
+      "compiler_invocation": "same cc command",
+      "build_probe": "self-built version Dec 13 2026 13:33:58; command line parameters verified"
+    },
+    "second": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 49,
+      "archive_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+      "bytes": 2223007,
+      "checksum_rc": 0,
+      "log_sha256": "7d0e097b37ef4b40627eea752482b2c87e74e59516beda21c30e152b8d112bf6",
+      "checksum_log_sha256": "5093d207c0444c85a118244e87189303e4245d76fc6bb4b9cf30c1805e29b10f",
+      "compiler_invocation": "same cc command",
+      "build_probe": "self-built version Dec 13 2026 13:33:58; command line parameters verified"
+    }
+  },
+  "comparisons": {
+    "CONTROL_REFERENCE": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "REPRODUCIBLE": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "FIRST_REFERENCE": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "SECOND_REFERENCE": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "audit": {
+    "status": "PASS",
+    "rc": 0,
+    "ok": true,
+    "reproducible": true,
+    "reference_members": 766,
+    "reference_changes": 33,
+    "control": {
+      "ok": true,
+      "sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "bytes": 2210773,
+      "members": 766,
+      "sidecar_ok": true,
+      "same_order": true,
+      "changed_members": 0,
+      "changed_outside_bundle": 0,
+      "binary_changed": false,
+      "manifest_changed": false,
+      "manifest_fields": [],
+      "package_differences": [],
+      "extra_packages": 0,
+      "binary_sha256": "446674549919979c296f6cc6dbb513c810b93442399d4817820672bfb624ad1d",
+      "manifest_sha256": "cdda1a17377cd2a5a4589bd59a84e603731bf50143dbc089a1c1aeb4c0e3bb30"
+    },
+    "first": {
+      "ok": true,
+      "sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+      "bytes": 2223007,
+      "members": 766,
+      "sidecar_ok": true,
+      "same_order": true,
+      "changed_members": 0,
+      "changed_outside_bundle": 0,
+      "binary_changed": false,
+      "manifest_changed": false,
+      "manifest_fields": [],
+      "package_differences": [],
+      "extra_packages": 0,
+      "binary_sha256": "446674549919979c296f6cc6dbb513c810b93442399d4817820672bfb624ad1d",
+      "manifest_sha256": "cdda1a17377cd2a5a4589bd59a84e603731bf50143dbc089a1c1aeb4c0e3bb30"
+    },
+    "second": {
+      "ok": true,
+      "sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+      "bytes": 2223007,
+      "members": 766,
+      "sidecar_ok": true,
+      "same_order": true,
+      "changed_members": 0,
+      "changed_outside_bundle": 0,
+      "binary_changed": false,
+      "manifest_changed": false,
+      "manifest_fields": [],
+      "package_differences": [],
+      "extra_packages": 0,
+      "binary_sha256": "446674549919979c296f6cc6dbb513c810b93442399d4817820672bfb624ad1d",
+      "manifest_sha256": "cdda1a17377cd2a5a4589bd59a84e603731bf50143dbc089a1c1aeb4c0e3bb30"
+    },
+    "json_sha256": "cccbf317bcc5a98257d8fc55a55df5304352aef649a781ad0ad318c61acb6e49"
+  },
+  "cleanup": {
+    "status": "PASS",
+    "rc": 0,
+    "before_after": "SAME",
+    "netns_before": 0,
+    "netns_after": 0,
+    "temporary_install_absent": true,
+    "inputs_ok": 6,
+    "run_identifier_unchanged": true,
+    "log_sha256": "22b74e7f2cde0595dcbce1f8888f25f583e4e8c6a4fd03f5483729b568c3fee4"
+  },
+  "manifest": {
+    "status": "PASS",
+    "entries": 23,
+    "sha256": "8d2d31c2defd42b6fc10b80d33e896867530510f332fefbde5b597b505a1ab5d",
+    "guest_rc": 0,
+    "host_verified": true,
+    "no_writes_after_manifest": true
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "CONTRACTS": "PASS",
+    "PREPARE": "PASS",
+    "PREP_SHUTDOWN": "PASS",
+    "SEAL": "PASS",
+    "OFFLINE_GUEST": "PASS",
+    "TOOLCHAIN": "PASS",
+    "CONTROL": "PASS",
+    "FIRST": "PASS",
+    "SECOND": "PASS",
+    "CONTROL_REFERENCE": "PASS",
+    "REPRODUCIBLE": "PASS",
+    "FIRST_REFERENCE": "PASS",
+    "SECOND_REFERENCE": "PASS",
+    "AUDIT": "PASS",
+    "CLEANUP": "PASS",
+    "MANIFEST": "PASS",
+    "SHUTDOWN": "PASS",
+    "PRIOR_SOURCES": "PASS",
+    "PRIOR_LOCAL": "PASS",
+    "UI_MANUAL": "BLOCKED",
+    "ARCHIVE": "SKIPPED",
+    "NATIVE_BUILD": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_READY": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 41,
+      "output": "PIN=PASS",
+      "pin_log_sha256": "08a7786167f6409c5a63d666a3eda4402679f54dbcb2dd863988336c879e58ba"
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 4,
+      "output": "TREE=PASS FILES=710 CHANGED=0",
+      "ok": true,
+      "sha256": "43c84fed6a5ca8b56d54e8a7a472b14c1505019b3cce69122377550906a2ec88"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 2.64,
+      "tests": 33,
+      "passed": 33,
+      "skipped": 0,
+      "output": "33 passed in 2.64s"
+    },
+    "PREPARE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 398,
+      "output": "PREPARE=PASS",
+      "qemu_exit": 0
+    },
+    "PREP_SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qemu_exit": 0,
+      "image_check_exit": 0
+    },
+    "SEAL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "origin": "REBUILT"
+    },
+    "OFFLINE_GUEST": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "output": "OFFLINE_GUEST RC=0"
+    },
+    "TOOLCHAIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "ok": true,
+      "differences": []
+    },
+    "CONTROL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 56
+    },
+    "FIRST": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 59
+    },
+    "SECOND": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 49
+    },
+    "CONTROL_REFERENCE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null
+    },
+    "REPRODUCIBLE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null
+    },
+    "FIRST_REFERENCE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null
+    },
+    "SECOND_REFERENCE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null
+    },
+    "AUDIT": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "ok": true,
+      "reproducible": true
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null
+    },
+    "MANIFEST": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "entries": 23
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "qemu_exit": 0,
+      "qemu_exit_at_utc": "2026-12-27T07:26:14Z"
+    },
+    "PRIOR_SOURCES": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "sha256": "d6ad5cebb1c84a20b43d70cbe942ad1c4a21665893f5044fea464418b1769333"
+    },
+    "PRIOR_LOCAL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null
+    },
+    "UI_MANUAL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "reason": "no graphical session in isolated VM"
+    },
+    "ARCHIVE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    },
+    "NATIVE_BUILD": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null
+    }
+  },
+  "artifacts": {
+    "pin_log_sha256": "08a7786167f6409c5a63d666a3eda4402679f54dbcb2dd863988336c879e58ba",
+    "identity_sha256": "3ec4472486bc502f9f21af81ff57f34e567b5401412702f118b0f0fabd22755f",
+    "tree_sha256": "43c84fed6a5ca8b56d54e8a7a472b14c1505019b3cce69122377550906a2ec88",
+    "target_heads_sha256": "80eafaf37464082510bb38ae6cad075b342975c4293fe5884582bc3e208498d4",
+    "previous_sources_sha256": "d6ad5cebb1c84a20b43d70cbe942ad1c4a21665893f5044fea464418b1769333",
+    "prior_local_sha256": "434abfdb850786a6250bcd67cda1d8fac4d746a022a864fe8b7d9c41bf2e3d4e",
+    "contracts_xml_sha256": "7664e986931f433fa70f2e616951791f8834bc75289a2ac5baf9cf5373c300d8",
+    "contracts_log_sha256": "612f91179084ebb9c11b3fbd900909e0ec4bd0c258c5bf45275a0a258662ba06",
+    "prep_serial_sha256": "af00cd129aaf96b14fe5e7d246b40de4c9c29b3c7cef60b7cc1cf350b824935f",
+    "prep_policy_versions_sha256": "a7285248b55cb7216b7181ab8431731bf291dbaab431b7b8eb6b6775bfae73ee",
+    "prep_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "prepared_image_sha256": "054df8a5c125c492c79b1c1c39360503f6a892bd4abd6d466eae1e6ab5f21211",
+    "cache_image_sha256": "9e2d43bcd8d7648729752fa2e624312f5fbc984e918f64df62f88b3a372087e6",
+    "cache_record_sha256": "90413a232ef846f762700cb37c219416b306df8fce62ce27b1c60a629d495e19",
+    "cache_sha256_file_sha256": "e4d4378edcb2f7133088b8d16a78567648c571d46a50d880af6b5acb5dcd915a",
+    "native_serial_sha256": "164653619ebc7dc4fe437dd5857425aed7d3c01ba91f853676c4742bca965af0",
+    "native_image_check_sha256": "794b4654bc39a9788d5f2cf761d07e44b918ad3389a1b09f77e0c5f9c2da1a16",
+    "native_shutdown_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "toolchain_json_sha256": "b0a89c758abb820d0af3980f14c78028f9253cf88922a65131c35df8f161bb8c",
+    "audit_json_sha256": "cccbf317bcc5a98257d8fc55a55df5304352aef649a781ad0ad318c61acb6e49",
+    "control_log_sha256": "a7f2ef350e201047bcc6ba65d5fabb34493d7da9ed1ca66c2cbc92e3ed8f7688",
+    "first_log_sha256": "e704f4c096f38ef7149c0fe09b56933190b2a5a7d18824f5ed1310315a10632b",
+    "second_log_sha256": "7d0e097b37ef4b40627eea752482b2c87e74e59516beda21c30e152b8d112bf6",
+    "control_checksum_log_sha256": "e5028079ffd5464790a87c58e49a70e8bc3e6d00aee93055a33f679cb16a9d21",
+    "first_checksum_log_sha256": "5093d207c0444c85a118244e87189303e4245d76fc6bb4b9cf30c1805e29b10f",
+    "second_checksum_log_sha256": "5093d207c0444c85a118244e87189303e4245d76fc6bb4b9cf30c1805e29b10f",
+    "results_manifest_sha256": "8d2d31c2defd42b6fc10b80d33e896867530510f332fefbde5b597b505a1ab5d",
+    "cleanup_log_sha256": "22b74e7f2cde0595dcbce1f8888f25f583e4e8c6a4fd03f5483729b568c3fee4",
+    "offline_log_sha256": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4"
+  },
+  "preservation": {
+    "inputs": true,
+    "control_archive": true,
+    "rehearsal_archive": true,
+    "control_tar": true,
+    "native_cache_private": true,
+    "prepared_image": true,
+    "overlay": true,
+    "build_archives": true,
+    "native_results": true,
+    "logs": true,
+    "manifests": true,
+    "previous_sources": true,
+    "prior_local": true,
+    "reports": true
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
