@@ -51,7 +51,7 @@ def observe(monkeypatch, tmp_path):
     monkeypatch.setattr(check, "session_desktop_entrypoint", lambda *_: {"state": "MATCH"})
 
     def run(make=snapshot, *, before=DAEMON, after=DAEMON, pending=False, stable=True,
-            end_delay=0, strict=False):
+            end_delay=0, strict=False, wait_for_idle=False):
         times = []
         clock.t = 0
 
@@ -78,7 +78,7 @@ def observe(monkeypatch, tmp_path):
             tmp_path, tmp_path, tmp_path, inspect_systemd=True, recheck_systemd=True,
             inspect_unit_directives=True, inspect_desktop_entrypoints=True,
             desktop_data_dirs=(tmp_path,), require_measured_health=True,
-            require_stable_health=stable, strict_window=strict,
+            require_stable_health=stable, strict_window=strict, wait_for_idle=wait_for_idle,
         )
         assert not list(tmp_path.iterdir())
         assert "private" not in json.dumps(result)
@@ -303,6 +303,126 @@ def test_one_shot_is_still_one_read(observe):
     result, times = observe(stable=False)
     assert times == [0] and "health_window" not in result
     assert result["snapshot"]["ready"] and result["blocked_by"] == []
+
+
+@pytest.mark.parametrize("assembly", ["queued", "building", "ready"])
+def test_busy_assembly_restarts_idle_window(observe, assembly):
+    def make(t):
+        row = snapshot(t)
+        if t in (130, 140):
+            row["assembly"]["state"] = assembly
+        return row
+
+    result, times = observe(make, strict=True, wait_for_idle=True)
+    window = result["health_window"]
+    assert times[-1] == 450 and window["completed"] == 31
+    assert window["busy_reads"] == 2 and window["idle_resets"] == 1
+    assert window["observed_s"] == window["measurement_span_s"] == 300
+    assert result["window_check"]["state"] == "CHECKS_PASSED"
+
+
+def test_busy_checkpoint_cannot_reuse_previous_measurement(observe):
+    def make(t):
+        row = snapshot(t)
+        if t == 120:
+            row["watchdog"]["phase"] = "checks"
+            row["assembly"]["state"] = "ready"
+        if t in (130, 140):
+            row["watchdog"]["health_observed"] = 620
+        return row
+
+    result, times = observe(make, strict=True, wait_for_idle=True)
+    window = result["health_window"]
+    assert times[-1] == 450 and window["completed"] == 31
+    assert window["idle_resets"] == 1 and window["checkpoints"] == 1
+    assert window["observed_s"] == 300 and window["stable"]
+
+
+def test_repeated_assemblies_cannot_accumulate_short_intervals(observe):
+    def make(t):
+        row = snapshot(t)
+        if t % 150 == 140:
+            row["assembly"]["state"] = "ready"
+        return row
+
+    result, times = observe(make, strict=True, wait_for_idle=True)
+    window = result["health_window"]
+    assert times[-1] == 1800 and window["idle_resets"] == 12
+    assert window["longest_idle_s"] == 130 and window["observed_s"] == 0
+    assert window["reason"] == "XGW_HEALTH_WINDOW_TIMEOUT"
+    assert result["window_check"]["state"] == "BLOCKED"
+
+
+@pytest.mark.parametrize(("fault", "reason"), [
+    ("dead", "XGW_MEMBERS_UNAVAILABLE"),
+    ("unmeasured", "XGW_MEMBERS_UNMEASURED"),
+    ("roster", "XGW_MEMBERS_CHANGED"),
+    ("bad_state", "XGW_ASSEMBLY_IDLE_UNCONFIRMED"),
+    ("clock", REGRESSED),
+    ("pending_restart", "XGW_RESTART_PENDING"),
+])
+def test_assembly_does_not_hide_other_failures(observe, fault, reason):
+    def make(t):
+        row = snapshot(t)
+        if t == 10:
+            row["assembly"]["state"] = "ready"
+            if fault == "dead":
+                row["members"][0]["alive"] = False
+            elif fault == "unmeasured":
+                row["members"][0]["alive"] = None
+            elif fault == "roster":
+                row["members"].pop()
+            elif fault == "bad_state":
+                row["assembly"]["state"] = "unknown"
+            elif fault == "clock":
+                row["updated"] = 1999
+            elif fault == "pending_restart":
+                row["pending_restart"] = True
+        return row
+
+    result, times = observe(make, strict=True, wait_for_idle=True)
+    assert times == [0, 10] and result["health_window"]["reason"] == reason
+    assert result["window_check"]["state"] == "BLOCKED"
+
+
+def test_daemon_change_invalidates_idle_window_after_reset(observe):
+    def make(t):
+        row = snapshot(t)
+        if t == 10:
+            row["assembly"]["state"] = "ready"
+        return row
+
+    result, times = observe(make, strict=True, wait_for_idle=True, after=DAEMON._replace(pid=777))
+    assert times[-1] == 320 and result["health_window"]["reason"] == CHANGED
+    assert not result["health_window"]["stable"]
+
+
+def test_idle_wait_preserves_systemd_blocker(observe):
+    result, _ = observe(strict=True, wait_for_idle=True, pending=True)
+    assert result["health_window"]["stable"] and result["blocked_by"] == [PENDING]
+    assert result["window_check"]["reload_pending_only"]
+
+
+def test_idle_wait_requires_strict_cli(monkeypatch, capsys):
+    monkeypatch.setattr(check.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", [*_arguments()[:-1], "--wait-for-idle-window"])
+    with pytest.raises(SystemExit) as exc:
+        check.main()
+    assert exc.value.code == 2 and "--wait-for-idle-window requires" in capsys.readouterr().err
+
+
+def test_strict_cli_uses_idle_wait(monkeypatch, capsys):
+    monkeypatch.setattr(check.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", [*_arguments(), "--wait-for-idle-window"])
+    monkeypatch.setattr(check, "prepare_archive", lambda *_: None)
+
+    def assess(*_, **kwargs):
+        assert kwargs["wait_for_idle"] is True and kwargs["strict_window"] is True
+        return {"window_check": {"state": "BLOCKED"}}
+
+    monkeypatch.setattr(check, "assess", assess)
+    assert check.main() == 3
+    assert json.loads(capsys.readouterr().out)["window_check"]["state"] == "BLOCKED"
 
 
 def test_cli_passes_all_guards_to_observer(monkeypatch, capsys):
