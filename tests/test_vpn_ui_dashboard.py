@@ -158,8 +158,13 @@ def test_map_markers_follow_visible_recent_servers(dashboard, scenario):
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar
     first, second = [row["tag"] for row in data["servers"][:2]]
-    servers = [{**row, "endpoint_country": "PL"} if row.get("tag") == "spare-pl-f6f6" else row
-               for row in data["servers"]]
+    # The fixture's wall clock moves to today. This scenario needs a responding
+    # spare outside recent history, not a scan from the original capture date.
+    servers = [
+        dict(row, endpoint_country="PL", scanned=data["now"] - 60)
+        if row.get("tag") == "spare-pl-f6f6" else row
+        for row in data["servers"]
+    ]
     changed = {**data, "servers": servers, "pin": {"tag": second, "until": None}}
     bridge.on_state(changed)
     assert bridge.recent == [("sub:main", second), ("sub:main", first)]
@@ -262,6 +267,49 @@ def test_subscription_picker_never_counts_enabled_rows_as_live(dashboard):
     assert not window.bridge.entries
     pane.filter.setCurrentIndex(0)
     assert pane.servers.topLevelItemCount() == 0
+
+
+def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    # Synthetic applied subset. Keep label exclusions distinct from expired
+    # results, which can remain in the management view but cannot be selected.
+    now = int(data["now"])
+    rows = [
+        dict(source="main", fingerprint=f"{i:08x}", tag=f"spare-{i:04x}",
+             name=f"Белые списки {i}" if i < 116 else f"Server {i}",
+             endpoint_country="NL" if i < 116 else "DE" if i == 124 else "PL",
+             status="spare", verdict="OK", scanned=now - (3601 if i == 124 else 3600))
+        for i in range(125)
+    ]
+    state = dict(data, servers=rows, now=now, updated=now, members=[], spares=[],
+                 pin=None, main=None, removed=[])
+    bridge.on_state(state)
+    visible = {row["tag"] for row in rows[116:124]}
+    assert set(pane.locations.rows) == visible
+    assert window.map.markers == ["PL"]
+    assert pane.source_picker.currentText().endswith("отвечают 8")
+    assert {entry.id for entry in bridge.entries if entry.choosable} == visible
+
+    # Only the observation ages out. The gateway snapshot is still current.
+    state = dict(state, now=now + 1, updated=now + 1)
+    bridge.on_state(state)
+    assert not pane.locations.rows and not window.map.markers
+    assert pane.source_picker.currentText().endswith("отвечают 0")
+    assert len(bridge.entries) == 9 and not any(e.choosable for e in bridge.entries)
+    bridge.select(rows[-1]["tag"])  # the dashboard fixture rejects any POST
+
+    fresh = dict(rows[-1], scanned=now + 1, verdict="SLOW")
+    bridge.on_state(dict(state, servers=[*rows[:-1], fresh]))
+    assert list(pane.locations.rows) == [fresh["tag"]]
+    assert window.map.markers == ["DE"]
+    assert pane.source_picker.currentText().endswith("отвечают 1")
+    bridge.on_state(dict(state, servers=[*rows[:-1], dict(fresh, name="Белые списки №9")]))
+    assert not pane.locations.rows and not window.map.markers
+    pane.set_group("subscriptions")
+    pane.filter.setCurrentIndex(0)
+    assert set(pane._rows) == visible
+    assert not any(e.choosable for e in bridge.entries)
 
 
 def test_header_click_sorts_speed_and_keeps_selection(dashboard):

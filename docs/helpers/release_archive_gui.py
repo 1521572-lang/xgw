@@ -54,6 +54,16 @@ for module, root in ((client, lib / "xgw"), (catalog, desktop), (locations, desk
     if not Path(module.__file__).resolve().is_relative_to(root):
         raise RuntimeError(f"Imported {module.__name__} outside the installed prefix")
 
+if sys.argv[6].startswith("PACKED_SUBSCRIPTION_"):
+    from vpn_ui.xgw import backend
+    from xgw import model
+    from xgw.gui import listing
+
+    for module, relative in ((backend, "_desktop/vpn_ui/xgw/backend.py"),
+                             (listing, "gui/listing.py"), (model, "model.py")):
+        if Path(module.__file__).resolve() != lib / "xgw" / relative:
+            raise RuntimeError(f"Imported {module.__name__} outside the installed prefix")
+
 if sys.argv[6].startswith("PACKED_YOUTUBE_"):
     from xgw.gui import operations, zapret2
     from xgw.watch import zapret2_control, zapret2_management
@@ -130,6 +140,7 @@ def rehearse(
     location_scroll: bool = False, search_shortcut: bool = False, search_escape: bool = False,
     search_results_focus: bool = False, search_return_focus: bool = False,
     freepool_reply_latency: bool = False, youtube_selective: bool = False,
+    subscription_choices: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -161,20 +172,31 @@ def rehearse(
             inputs.append(SIDEBAR_TEST_FILE)
         if (server_action_focus or recent_map_markers or source_refresh
                 or search_shortcut or search_results_focus or search_return_focus
-                or freepool_reply_latency):
+                or freepool_reply_latency or subscription_choices):
             sidebar = Path("vpn_ui/xgw/sidebar.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / sidebar
             expected = (source / sidebar).read_bytes()
             if not expected or installed.read_bytes() != expected:
                 raise ValueError("the installed sidebar differs from the release archive")
             print("PACKED_SIDEBAR_BYTES=MATCH", flush=True)
-        if freepool_reply_latency:
+        if freepool_reply_latency or subscription_choices:
             catalog = Path("vpn_ui/xgw/catalog.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / catalog
             expected = (source / catalog).read_bytes()
             if not expected or installed.read_bytes() != expected:
                 raise ValueError("the installed catalog differs from the release archive")
             print("PACKED_CATALOG_BYTES=MATCH", flush=True)
+        if subscription_choices:
+            lib = prefix / "opt/xgw/lib/xgw"
+            for relative, installed in (
+                ("src/xgw/model.py", lib / "model.py"),
+                ("src/xgw/gui/listing.py", lib / "gui/listing.py"),
+                ("vpn_ui/xgw/backend.py", lib / "_desktop/vpn_ui/xgw/backend.py"),
+            ):
+                packed = (source / relative).read_bytes()
+                if not packed or installed.read_bytes() != packed:
+                    raise ValueError(f"the installed {relative} differs from the release archive")
+            print("PACKED_SUBSCRIPTION_BYTES=MATCH", flush=True)
         if check_locations:
             locations = Path("vpn_ui/xgw/locations.py")
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / locations
@@ -239,6 +261,18 @@ def rehearse(
                 outcomes.append(check_gui(
                     phase, platform, "test_map_markers_follow_visible_recent_servers",
                     RECENT_MAP_CASES, prefix, checks, output, env,
+                ))
+        if subscription_choices:
+            for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
+                outcomes.append(check_gui(
+                    f"PACKED_SUBSCRIPTION_COUNT{suffix}", platform,
+                    "test_subscription_picker_never_counts_enabled_rows_as_live", (),
+                    prefix, checks, output, env,
+                ))
+                outcomes.append(check_gui(
+                    f"PACKED_SUBSCRIPTION_MAP{suffix}", platform,
+                    "test_subscription_map_tracks_fresh_replies_and_label_changes", (),
+                    prefix, checks, output, env,
                 ))
         if source_refresh:
             for suffix, platform in (("", "offscreen"), ("_X11", "xcb")):
@@ -377,6 +411,8 @@ def main() -> int:
                         help="Also verify keyboard focus in the installed compact Qt server pane")
     parser.add_argument("--recent-map-markers", action="store_true",
                         help="Also compare installed Qt map markers with recent server rows")
+    parser.add_argument("--subscription-choices", action="store_true",
+                        help="Verify installed Qt counts and map as scans expire and labels change")
     parser.add_argument("--source-refresh", action="store_true",
                         help="Also verify source selection during refresh in the installed Qt sidebar")
     parser.add_argument("--country-refresh", action="store_true",
@@ -404,6 +440,7 @@ def main() -> int:
                           asset_handover=args.asset_handover,
                           compact_server_focus=args.compact_server_focus,
                           recent_map_markers=args.recent_map_markers,
+                          subscription_choices=args.subscription_choices,
                           source_refresh=args.source_refresh,
                           country_refresh=args.country_refresh,
                           country_search=args.country_search,

@@ -112,6 +112,22 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         id="recent",
     ),
     pytest.param(
+        "subscription_choices", (
+            ("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),
+            ("vpn_ui/xgw/catalog.py", "installed catalog differs"),
+            ("src/xgw/model.py", r"installed src/xgw/model\.py differs"),
+            ("src/xgw/gui/listing.py", r"installed src/xgw/gui/listing\.py differs"),
+            ("vpn_ui/xgw/backend.py", r"installed vpn_ui/xgw/backend\.py differs"),
+        ),
+        (
+            ("PACKED_SUBSCRIPTION_COUNT",
+             "test_subscription_picker_never_counts_enabled_rows_as_live", (), release.TEST_FILE),
+            ("PACKED_SUBSCRIPTION_MAP",
+             "test_subscription_map_tracks_fresh_replies_and_label_changes", (), release.TEST_FILE),
+        ),
+        id="subscription-choices",
+    ),
+    pytest.param(
         "source_refresh", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
         (
             ("PACKED_SOURCE_REFRESH", "test_source_metadata_refresh_keeps_rows_and_pending_source",
