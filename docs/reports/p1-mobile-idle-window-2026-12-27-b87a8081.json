@@ -1,0 +1,370 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-idle-window-2026-12-27-b87a8081",
+  "task_sha": "b1c014e953011d78f31e1afe35519ff0f5dadad6",
+  "task_sha256": "d8abb996bb72b81c23475189bc717e8a9cf5f05bcc77da8170b46b86af310a7c",
+  "card_sha256": "d8abb996bb72b81c23475189bc717e8a9cf5f05bcc77da8170b46b86af310a7c",
+  "candidate": "b87a8081d8f857e65bad7670f72db63302d22d58",
+  "parent": "3b33258b71041fbe5ba92128764275b5094577ee",
+  "bundle_base": "3b33258b71041fbe5ba92128764275b5094577ee",
+  "bundle_ref": "refs/heads/codex/mobile-idle-window-20261227",
+  "bundle_sha256": "159f94ef91d83aec90c2c4580339e8a6666e0bc65129e6f607c2df9e139c81b4",
+  "candidate_tar_sha256": "70debb240f33c1462dfc7c351b0ffd23107a9cd5aa4c0a62c59241738aa6b3cd",
+  "parent_tar_sha256": "64ca01ea0e5cdcf3ff6df71a5f7a6c76bc3815d3b3471f11d632a0c04b97710e",
+  "prior_report_sha": "78a453db3978ab1951173f173b4f06655652fce3",
+  "prior_task_sha": "bf88f3524146f70ac1e1f3ed3672cc1da673304b",
+  "prior_report_md_sha256": "de91f91bc1721e2e9e8a51ee73b449b931d284aeb4a8afd67747f11e943e04c4",
+  "prior_report_json_sha256": "caf4918e3a101ccd1be6e0e88704b2adadb356b070cf737908d35e2dd0ac321e",
+  "files_sha256": "348ad0a6172963b06d5d601665aeb47267700d186a3ea4f780df3f53e9499325",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "5c10e8c7b5b3bc0835cd77efad03bc4986976b56",
+  "health_report_json_sha256": "a2f5f760303f1f17af090a277ef128378901fbdddc05056f1d46d90a0dfc70ea",
+  "tree_sha256": "309d5f0701385aac26052d7c2ea135290a3f55ec2fd57a8d828a4c0ba6269420",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": false,
+  "host_ready": {
+    "status": "PASS",
+    "install_possible": false,
+    "next_task": "P1-MOBILE-APPLY-R2-THINKCENTRE-2026-12-27",
+    "reason": "strict readiness CHECKS_PASSED; install to be performed only under the next apply TZ"
+  },
+  "apply": "SKIPPED",
+  "readiness": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-27T23:24:16Z",
+    "end_utc": "2026-12-27T23:30:02Z",
+    "seconds": 346,
+    "wait_for_idle_window": true,
+    "window_check": {
+      "state": "CHECKS_PASSED",
+      "blocked_by": [],
+      "reload_pending_only": false,
+      "missing_checks": []
+    },
+    "health_window": {
+      "required_s": 300,
+      "observed_s": 340.519,
+      "measurement_span_s": 337.966,
+      "longest_idle_s": 337.966,
+      "busy_reads": 0,
+      "idle_resets": 0,
+      "completed": 12,
+      "checkpoints": 20,
+      "repeated": 3,
+      "stable": true,
+      "reason": null
+    },
+    "snapshot": {
+      "state": "HEALTHY",
+      "ready": true,
+      "issues": [],
+      "reasons": [],
+      "measured_health_required": true,
+      "members": {
+        "alive": 5,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "replacement_unavailable_reported": false,
+      "snapshot_age_s": 11.7,
+      "snapshot_time_state": "fresh",
+      "spares": {
+        "last_scan_ok_or_slow": 84,
+        "total": 234
+      },
+      "rotation": {
+        "assembly_outcome": "unchanged",
+        "assembly_state": "idle",
+        "decision": "state_not_eligible",
+        "eligible_paths": 68,
+        "eligible_spares": 83,
+        "other_eligible_paths": 67,
+        "last_rotation_age_s": 10296.8,
+        "watchdog_phase": "complete"
+      }
+    },
+    "installed": {
+      "state": "BASELINE",
+      "expected": 636,
+      "matched_baseline": 636,
+      "matched_candidate": 599,
+      "changed": 37,
+      "drift": 0,
+      "missing": 0,
+      "extra": 0,
+      "code_only": false
+    },
+    "registered_units": {
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "modified": []
+    },
+    "systemd": {
+      "checked": 5,
+      "confirmed": 5,
+      "reload_pending": [],
+      "unconfirmed": [],
+      "fragment_mismatch": [],
+      "drop_ins": []
+    },
+    "systemd_recheck": {
+      "state": "STABLE",
+      "pending_before": 0,
+      "pending_after": 0,
+      "changed_units": [],
+      "second": {
+        "checked": 5,
+        "confirmed": 5,
+        "reload_pending": [],
+        "unconfirmed": [],
+        "fragment_mismatch": [],
+        "drop_ins": []
+      }
+    },
+    "unit_directives": {},
+    "desktop_entrypoints": {
+      "desktop_file": "MATCH",
+      "launcher": "MATCH"
+    },
+    "session_desktop_entrypoint": {
+      "source": "system",
+      "state": "MATCH"
+    },
+    "release_bundle": {
+      "source": "VALID",
+      "target": "MATCH",
+      "version": "1.0.9"
+    },
+    "daemon_snapshot": "current",
+    "archives": {
+      "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "upgrade_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e"
+    },
+    "first_error": null
+  },
+  "started_at_utc": "2026-12-27T23:23:35Z",
+  "finished_at_utc": "2026-12-27T23:30:43Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 7,
+    "files": {
+      "candidate.tar": "70debb240f33c1462dfc7c351b0ffd23107a9cd5aa4c0a62c59241738aa6b3cd",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "caf4918e3a101ccd1be6e0e88704b2adadb356b070cf737908d35e2dd0ac321e",
+      "health.json": "a2f5f760303f1f17af090a277ef128378901fbdddc05056f1d46d90a0dfc70ea",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "prior.xml": "bab29b3df734d280b9fe8127a276ab0b53ce85fc1f82d312f4116a072dd22ecf"
+    },
+    "sources_sha256": "e1c2caf5a3024349559079c95a8cf12778c76cc5a67b2dbb592b04183b319b44"
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-27T23:23:35Z",
+    "end_utc": "2026-12-27T23:23:42Z",
+    "seconds": 7,
+    "first_error": null
+  },
+  "tree": {
+    "status": "PASS",
+    "rc": 0,
+    "ok": true,
+    "accepted": "3b33258b71041fbe5ba92128764275b5094577ee",
+    "candidate": "b87a8081d8f857e65bad7670f72db63302d22d58",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "accepted_history": {
+      "target": "3b33258b71041fbe5ba92128764275b5094577ee",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 64
+      }
+    ],
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "files_count": 2,
+    "names_count": 38,
+    "changes_vs_v020": 38,
+    "tree_sha256": "309d5f0701385aac26052d7c2ea135290a3f55ec2fd57a8d828a4c0ba6269420",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261111": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-idle-window-20261227",
+    "candidate": "b87a8081d8f857e65bad7670f72db63302d22d58",
+    "heads_sha256": "3a7cb7cfef7c22f6b8aaf759f9e7fd172fd64db4ce35c952827112c14a9baffa",
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 9.18,
+    "tests": 272,
+    "passed": 272,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 48,
+      "test_release_stable_health": 73,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 20,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "junit_sha256": "279d9c0dc28509e8c1a9ddfeda13a7c4180689d9400ece626c19fb2086b61fff",
+    "first_error": null
+  },
+  "prior_xml": {
+    "status": "PASS",
+    "available": true,
+    "sha256": "bab29b3df734d280b9fe8127a276ab0b53ce85fc1f82d312f4116a072dd22ecf",
+    "previous_tests": 257,
+    "previous_passed": 257,
+    "all_preserved": true,
+    "added_tests": 15,
+    "added_group": "test_release_stable_health",
+    "first_error": null
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": null,
+    "PRIOR_XML": null,
+    "READINESS": null,
+    "HOST_READY": null
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "PASS",
+    "READINESS": "PASS",
+    "HOST_READY": "PASS",
+    "OVERALL": "PASS",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 7,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 9.18,
+      "tests": 272,
+      "passed": 272,
+      "first_error": null
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "previous_tests": 257,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 346,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "60012fa36c19bcefa7ad6fd9e6a7fbf5a9af5b3314929ad97ed92afc874f772a",
+    "identity": "985badc70ad33c1755ac395735eb3852a92404905fb18c49b73147cb2cba9d58",
+    "tree": "309d5f0701385aac26052d7c2ea135290a3f55ec2fd57a8d828a4c0ba6269420",
+    "heads": "3a7cb7cfef7c22f6b8aaf759f9e7fd172fd64db4ce35c952827112c14a9baffa",
+    "files": "348ad0a6172963b06d5d601665aeb47267700d186a3ea4f780df3f53e9499325",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "caf4918e3a101ccd1be6e0e88704b2adadb356b070cf737908d35e2dd0ac321e",
+    "health_json": "a2f5f760303f1f17af090a277ef128378901fbdddc05056f1d46d90a0dfc70ea",
+    "inputs_sources": "e1c2caf5a3024349559079c95a8cf12778c76cc5a67b2dbb592b04183b319b44",
+    "prior_xml": "bab29b3df734d280b9fe8127a276ab0b53ce85fc1f82d312f4116a072dd22ecf",
+    "contracts_xml": "279d9c0dc28509e8c1a9ddfeda13a7c4180689d9400ece626c19fb2086b61fff",
+    "contracts_log": "2adbecb30eec6487d1af02cd304a5ecd64517cf768fa657ef18d98891a34b427",
+    "contracts_pass": "9cfbbb22c5db7ebe7a5dc2eb08e02d152c53b666dd4f49a8be2399354cf9c1f4",
+    "ready_result": "8d1d80a7568d0185e03bd67b6c5fa5d3d6c0d1b3a8618c6a6087348f65b3eae7",
+    "ready_manifest": "bf86f31daf296423775be9adc2a3e9a83f8946565e0b46246eaf53e2d0fc73b9",
+    "ready_start": "2fcbd92d3b7a8ddadf27223e2f9d741a4f827ef1a197c3436364fecd89c4aa4d",
+    "ready_end": "2dc9676931c054daae3391b56995b5eb29871b5fc163d34622b46de1c6bd2ce0",
+    "ready_read": "632328bf7b1ef321ef5c1784dba608637396e260c0956a176a9bfd35a8d3d379",
+    "ready_rc": "ce853f096abcfa460cc04da8e3122d2b8ac3a5a7453132c249cfeb41019d9e1e"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "ready_result_private": true,
+    "contracts_xml_private": true,
+    "pin_kept_for_apply": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "published_raw_xml": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
