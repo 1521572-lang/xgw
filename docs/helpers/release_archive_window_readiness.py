@@ -558,6 +558,22 @@ def assess(
     return result
 
 
+def check_mobile_installation(result: dict) -> None:
+    """Require the exact installed layout rehearsed for the mobile subscription release."""
+    installed = result["installed"]
+    units = result["registered_units"]
+    reasons = []
+    if (installed["expected"], installed["changed"]) != (636, 37):
+        reasons.append("MOBILE_INSTALL_LAYOUT_MISMATCH")
+    if (units["expected"], units["matched"]) != (10, 10):
+        reasons.append("MOBILE_REGISTERED_UNITS_MISMATCH")
+    if result["release_bundle"]["target"] != "MATCH":
+        reasons.append("MOBILE_RELEASE_BUNDLE_NOT_MATCHED")
+    if reasons:
+        result["blocked_by"].extend(reasons)
+        result["window_check"].update(state="BLOCKED", reload_pending_only=False)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
@@ -587,6 +603,8 @@ def main() -> int:
     parser.add_argument("--strict-window", action="store_true",
                         help="Require a pinned archive pair and all checks. Reject unrecognized "
                              "local units and exit 3 for a blocked window after printing JSON.")
+    parser.add_argument("--mobile-group", action="store_true",
+                        help="Require the rehearsed mobile archive pair and installation layout")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for this read-only check")
@@ -613,6 +631,13 @@ def main() -> int:
                                    and args.session_desktop_entrypoint):
         parser.error("--strict-window requires --baseline-archive, --require-stable-health, "
                      "--unit-directives, --desktop-entrypoints and --session-desktop-entrypoint")
+    if args.mobile_group:
+        from .release_native_audit import BASE_SHA256, MOBILE_REHEARSAL
+
+        if not args.strict_window:
+            parser.error("--mobile-group requires --strict-window")
+        if (args.baseline_sha256, args.sha256) != (BASE_SHA256, MOBILE_REHEARSAL):
+            parser.error("--mobile-group requires the accepted v0.2.0 and mobile R2 archives")
     try:
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
             dest = Path(work) / "upgrade"
@@ -639,6 +664,8 @@ def main() -> int:
                 result["archives"] = {
                     "baseline_sha256": args.baseline_sha256, "upgrade_sha256": args.sha256,
                 }
+            if args.mobile_group:
+                check_mobile_installation(result)
     except (OSError, ValueError, EOFError, tarfile.TarError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2

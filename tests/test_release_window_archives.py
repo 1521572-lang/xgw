@@ -117,3 +117,68 @@ def test_bad_archive_rejected_before_observation(tmp_path, monkeypatch, capsys, 
     out, err = capsys.readouterr()
     assert not out and "READINESS=ERROR" in err
     assert not (tmp_path / "root").exists()
+
+
+@pytest.fixture
+def mobile_args(options):
+    args = [item for pair in options.items() for item in pair]
+    args.extend(["--mobile-group", "--systemd", "--systemd-recheck", "--require-measured-health",
+                 "--require-stable-health", "--unit-directives", "--desktop-entrypoints",
+                 "--session-desktop-entrypoint", "--strict-window"])
+    args[args.index("--root") + 1] = "/"
+    return args
+
+
+@pytest.mark.parametrize("fault", ["non_strict", "baseline", "upgrade"])
+def test_mobile_pair_rejected_before_observation(monkeypatch, options, mobile_args, fault):
+    from docs.helpers import release_native_audit as native
+
+    if fault != "baseline":
+        monkeypatch.setattr(native, "BASE_SHA256", options["--baseline-sha256"])
+    if fault != "upgrade":
+        monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--sha256"])
+    if fault == "non_strict":
+        mobile_args.remove("--strict-window")
+    monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
+    with pytest.raises(SystemExit) as exc:
+        check.main()
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(("fault", "reason"), [
+    ("none", ""),
+    ("count", "MOBILE_INSTALL_LAYOUT_MISMATCH"),
+    ("delta", "MOBILE_INSTALL_LAYOUT_MISMATCH"),
+    ("units", "MOBILE_REGISTERED_UNITS_MISMATCH"),
+    ("bundle", "MOBILE_RELEASE_BUNDLE_NOT_MATCHED"),
+    ("pending", "SYSTEMD_RELOAD_PENDING"),
+    ("pending_bundle", "MOBILE_RELEASE_BUNDLE_NOT_MATCHED"),
+])
+def test_mobile_window_requires_exact_installed_layout(
+    monkeypatch, options, mobile_args, capsys, fault, reason,
+):
+    from docs.helpers import release_native_audit as native
+
+    monkeypatch.setattr(native, "BASE_SHA256", options["--baseline-sha256"])
+    monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--sha256"])
+    monkeypatch.setattr(check, "session_data_dirs", lambda: ())
+    monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
+    pending = fault in ("pending", "pending_bundle")
+    result = {
+        "installed": {"expected": 635 if fault == "count" else 636,
+                      "changed": 36 if fault == "delta" else 37},
+        "registered_units": {"expected": 10, "matched": 9 if fault == "units" else 10},
+        "release_bundle": {"target": "ABSENT" if "bundle" in fault else "MATCH"},
+        "blocked_by": ["SYSTEMD_RELOAD_PENDING"] if pending else [],
+        "window_check": {"state": "BLOCKED" if pending else "CHECKS_PASSED",
+                         "missing_checks": [], "reload_pending_only": pending},
+    }
+    monkeypatch.setattr(check, "assess", lambda *_a, **_kw: result)
+    assert check.main() == (3 if reason else 0)
+    evidence = json.loads(capsys.readouterr().out)
+    assert evidence["window_check"]["reload_pending_only"] is (fault == "pending")
+    assert evidence["window_check"]["state"] == ("BLOCKED" if reason else "CHECKS_PASSED")
+    expected = ["SYSTEMD_RELOAD_PENDING"] if pending else []
+    if reason and fault != "pending":
+        expected.append(reason)
+    assert evidence["blocked_by"] == expected
