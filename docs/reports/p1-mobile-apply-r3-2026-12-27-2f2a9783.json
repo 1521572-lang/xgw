@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-apply-r3-2026-12-27-2f2a9783",
+  "task_sha": "c44bdc5b08ffe7442c46fa4c9555f6844b0becd0",
+  "task_sha256": "c02b8ce3efdbb01352e27e37ad53c2e1b6512c08c667e5dd6f5ae1b1de8f0dd2",
+  "card_sha256": "c02b8ce3efdbb01352e27e37ad53c2e1b6512c08c667e5dd6f5ae1b1de8f0dd2",
+  "candidate": "2f2a97839624a667d8425146b3239665b474e0a9",
+  "parent": "b87a8081d8f857e65bad7670f72db63302d22d58",
+  "bundle_base": "b87a8081d8f857e65bad7670f72db63302d22d58",
+  "bundle_ref": "refs/heads/codex/mobile-measured-window-20261227",
+  "bundle_sha256": "c34ef1d06f597cb90ff6ebac9e1c3cc31a00dea09cbcdaeda2c94d3287edda16",
+  "candidate_tar_sha256": "2f0bb23fc66aa3d23dd936328661aa04582f27d8ceef5e1838fa9415017a43b1",
+  "parent_tar_sha256": "70debb240f33c1462dfc7c351b0ffd23107a9cd5aa4c0a62c59241738aa6b3cd",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "prior_report_sha": "af6d84fa6499553e8adb9d412332ffa9ce63427f",
+  "prior_task_sha": "03603eca1c0f5c62a9a38bd7c6ba791550b79bde",
+  "prior_card_sha256": "ab16c65c2c3c69427a767ad244d7982bf700f8b7c4dc21c6898630c7eb2f268f",
+  "prior_report_md_sha256": "f2029978ad8ebd848df36736b1c44cff70f1f6d9e43219618a829867d62fffe0",
+  "prior_report_json_sha256": "7cb397a71468da57c3a9a9fe7d302d6e33eade9d1c4694f4d491e0f4cb5c7579",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "install_possible": false,
+  "apply_started": false,
+  "host_touched": false,
+  "update_started": false,
+  "rollback_required": false,
+  "host_ready": "BLOCKED",
+  "apply": "SKIPPED",
+  "update": "SKIPPED",
+  "rollback": "SKIPPED",
+  "started_at_utc": "2026-12-27T23:55:55Z",
+  "finished_at_utc": "2026-12-27T23:56:12Z",
+  "model": "deepseek-v4.1-flash",
+  "head_checked": "af6d84fa6499553e8adb9d412332ffa9ce63427f",
+  "working_version_before": "b5cbbdeb / v0.2.0 (ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236)",
+  "working_version_after": "UNCHANGED (b5cbbdeb / v0.2.0)",
+  "precondition": {
+    "readiness_task": "03603eca1c0f5c62a9a38bd7c6ba791550b79bde",
+    "readiness_report_commit": "af6d84fa6499553e8adb9d412332ffa9ce63427f",
+    "readiness_status": "FAIL",
+    "readiness_outcomes": {
+      "CONTRACTS": "FAIL",
+      "READINESS": "SKIPPED",
+      "HOST_READY": "BLOCKED",
+      "OVERALL": "FAIL"
+    },
+    "contracts_tests": 282,
+    "contracts_passed": 281,
+    "contracts_failed": 1,
+    "first_error": {
+      "test": "tests/test_release_stable_health.py::test_cli_passes_wait_for_members",
+      "type": "TypeError",
+      "message": "Object of type PosixPath is not JSON serializable",
+      "location": "docs/helpers/release_archive_window_readiness.py:727"
+    },
+    "reason": "Apply card forbids installation on FAIL/BLOCKED readmission; owner authorization applies only after full PASS including HOST_READY=PASS"
+  },
+  "prior_attempts": {
+    "p1-mobile-apply": "BLOCKED (no install)",
+    "p1-mobile-apply-r2": "BLOCKED (no install; backup retained)"
+  },
+  "outcomes": {
+    "PIN": "BLOCKED",
+    "CONTRACTS": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "CONSOLE": "SKIPPED",
+    "BACKUP": "SKIPPED",
+    "DB_BACKUP": "SKIPPED",
+    "FINAL_HOST_READY": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "POST_FILES": "SKIPPED",
+    "SERVICES": "SKIPPED",
+    "VPN": "SKIPPED",
+    "LAN_WAN": "SKIPPED",
+    "DATABASE": "SKIPPED",
+    "GUI": "SKIPPED",
+    "WEB": "SKIPPED",
+    "MOBILE_GROUP": "SKIPPED",
+    "UPDATE": "SKIPPED",
+    "ROLLBACK": "SKIPPED",
+    "OVERALL": "BLOCKED"
+  },
+  "phases": {
+    "PIN": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONSOLE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "BACKUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "DB_BACKUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "FINAL_HOST_READY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "POST_FILES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "SERVICES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "VPN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "LAN_WAN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "DATABASE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "GUI": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "WEB": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "MOBILE_GROUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "UPDATE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "ROLLBACK": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "first_error": null,
+  "blocked_reason": "Readiness 03603eca published FAIL (281/282; TypeError: Object of type PosixPath is not JSON serializable at release_archive_window_readiness.py:727); apply card forbids installation on FAIL; no host actions taken",
+  "evidence": {
+    "readiness_report_commit": "af6d84fa6499553e8adb9d412332ffa9ce63427f",
+    "readiness_md_sha256": "f2029978ad8ebd848df36736b1c44cff70f1f6d9e43219618a829867d62fffe0",
+    "readiness_json_sha256": "7cb397a71468da57c3a9a9fe7d302d6e33eade9d1c4694f4d491e0f4cb5c7579",
+    "readiness_card_sha256": "ab16c65c2c3c69427a767ad244d7982bf700f8b7c4dc21c6898630c7eb2f268f",
+    "head": "af6d84fa6499553e8adb9d412332ffa9ce63427f",
+    "apply_r3_report_before": "ABSENT",
+    "previous_backup_stage_retained_private": true
+  },
+  "preservation": {
+    "readiness_report_preserved_private": true,
+    "previous_backup_stage_retained_private": true,
+    "no_host_changes": true,
+    "no_sudo": true,
+    "no_config_db_subscription_log_access": true,
+    "old_reports_untouched": true,
+    "apply_report_published": true
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
