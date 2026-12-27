@@ -1,0 +1,359 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-health-watch-2026-12-27-4274b088",
+  "candidate": "4274b088a30001a53bb0b4ac60b566487f240b3c",
+  "parent": "bd7bf2e2b0f3ee3201e52077ac29e6179753032f",
+  "task_sha": "44820d9d6e6f6d6ec16b9f4c2c72dbc0133f402b",
+  "task_sha256": "97c9bb4010bcecd4515c6f32c67e89668d8f2c4f574fca3e955ecac6817e8926",
+  "card_sha256": "97c9bb4010bcecd4515c6f32c67e89668d8f2c4f574fca3e955ecac6817e8926",
+  "bundle_ref": "refs/heads/codex/subscription-health-watch-20261227",
+  "bundle_sha256": "232d8e72a3cccacad74b79ccf2eec592857e6d555707e43351c60f17e41d066b",
+  "candidate_tar_sha256": "9c6f98cc739fb2327b12da2531a98ee3aae9924b3a5fd766f4714fb2062f87eb",
+  "parent_tar_sha256": "3cad1d2857401f0e36c1fc09b7ea667f7cc708773ee0047235221b437ecfda7b",
+  "prior_report_sha": "5fd1b68faa0b93524a770c14e2676d6b3ce0b9af",
+  "prior_task_sha": "255abd5d097a3d0221384cc1db368666798ea27d",
+  "prior_report_md_sha256": "350ebc52d1e6efd66a7a9dbfa7439c47e8c3429aee50c9c3c6e374e9dd5f159f",
+  "prior_report_json_sha256": "f3e4c42e13af4e016306813274de1da37ed1dd00ed1bdfd7724ae8cdafdc954e",
+  "supply_changes": {
+    "from_old_changed_list_count": 18,
+    "from_old_changed_list_sha256": "a9d96e10d5f83bab479150f4a7a7f256b176cb4716848c4940b5db144a8f8e6e",
+    "pool_names_count": 24,
+    "pool_names_sha256": "2e7028d6d9c4953e8fa54561b15b52b3e70df3b824f4e409b84fc4386ef39764",
+    "names_count": 33,
+    "names_sha256": "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd"
+  },
+  "previous_sources_sha256": "266eb00b066897f6c57ac8a03c71953e4bbe06130853dfe7dab96bdd05326a85",
+  "control_source": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "control_archive_expected_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "candidate_archive_expected_sha256": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e",
+  "helper_files_sha256": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+  "tree_sha256": "bc4ea81744a2b459edc051ac8a738028f4662071ee4cda50e51cf3ae609c76ab",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "contracts_status": "FAIL",
+  "observation": {
+    "status": "SKIPPED",
+    "reason": "section B contracts failed; section C not started per card gate",
+    "runs": 0,
+    "start_utc": null,
+    "end_utc": null,
+    "duration_s": null,
+    "completed": null,
+    "checkpoints": null,
+    "repeated": null,
+    "samples": null,
+    "start_fresh_check": null,
+    "journal": {
+      "status": "NOT_ACCESSED",
+      "reason": "section C not started; no journal query",
+      "visible_records": null,
+      "counts": null
+    },
+    "wd_cycles": null,
+    "member_pattern": null,
+    "rotation_delta": null
+  },
+  "readiness": {
+    "status": "SKIPPED",
+    "rc": null,
+    "runs": 0,
+    "reason": "no successful observation C and start_fresh_check unavailable; strict preflight not started",
+    "prior_readiness_reused_as_new": false,
+    "prior_blocked_by": [
+      "XGW_GATEWAY_NOT_HEALTHY",
+      "XGW_MEMBERS_UNAVAILABLE",
+      "XGW_WATCHDOG_INCOMPLETE"
+    ]
+  },
+  "host_ready": {
+    "status": "BLOCKED",
+    "reason": "no fresh observation or strict preflight; prior gateway/members/watchdog block persists; cannot authorize update",
+    "actions": "none",
+    "host_state_modified": false
+  },
+  "prior_local": {
+    "status": "PASS",
+    "ready_sha256": "3d9d75d87016e287fd96beafed65e1c85b4c1c661d3aad427c27a1246f9068ef",
+    "result_json_sha256": "7b956f0cefc936acf9129fb32d6ca7763ef02c900c8d8f7793c7c50191223dec",
+    "expected_ready_sha256": "3d9d75d87016e287fd96beafed65e1c85b4c1c661d3aad427c27a1246f9068ef",
+    "expected_result_sha256": "7b956f0cefc936acf9129fb32d6ca7763ef02c900c8d8f7793c7c50191223dec",
+    "both_match": true,
+    "old_evidence_unchanged": true,
+    "prior_readiness_rerun": false
+  },
+  "started_at_utc": "2026-12-27T08:32:53Z",
+  "finished_at_utc": "2026-12-27T08:35:06Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "host_python": "3.12.3",
+    "pytest": "7.4.4",
+    "qemu": "8.2.2",
+    "guest_vm": "not required"
+  },
+  "vm_required": false,
+  "inputs": {
+    "files": {
+      "candidate.tar": "9c6f98cc739fb2327b12da2531a98ee3aae9924b3a5fd766f4714fb2062f87eb",
+      "previous.json": "f3e4c42e13af4e016306813274de1da37ed1dd00ed1bdfd7724ae8cdafdc954e",
+      "names": "d184065e6badba490184d067e9fdefed5a10f826e643caa01b45102216cc02dd",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar.gz": "b555e481b38a4c868f5ce83bf74661a2f84a24387675c896a02a6448e234e80e"
+    },
+    "sources_sha256": "1e1bca3ce343c12baa97a0b2e4c8eed6e17f1e69f1eca0217fa585b3e7c2f07a",
+    "count": 5
+  },
+  "tree": {
+    "status": "PASS",
+    "ok": true,
+    "accepted": "bd7bf2e2b0f3ee3201e52077ac29e6179753032f",
+    "candidate": "4274b088a30001a53bb0b4ac60b566487f240b3c",
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "accepted_history": {
+      "target": "bd7bf2e2b0f3ee3201e52077ac29e6179753032f",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "8510bc167cd52cbfecad5e4c7f388e01c0551397",
+        "target_only": 0,
+        "candidate_only": 10
+      },
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 54
+      }
+    ],
+    "helper_files": [
+      "docs/helpers/release_health_watch.py",
+      "tests/test_release_health_watch.py"
+    ],
+    "delivery_unchanged": true
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/subscription-health-watch-20261227"
+  },
+  "contracts": {
+    "status": "FAIL",
+    "rc": 1,
+    "seconds": 7.08,
+    "start_utc": "2026-12-27T08:33:07Z",
+    "end_utc": "2026-12-27T08:33:14Z",
+    "total": 220,
+    "passed": 196,
+    "failed": 24,
+    "skipped": 0,
+    "errors": 0,
+    "run_count": 1,
+    "retries": 0,
+    "groups": {
+      "test_release_health_watch": {
+        "total": 34,
+        "passed": 10,
+        "failed": 24
+      },
+      "test_release_stable_health": {
+        "total": 58,
+        "passed": 58,
+        "failed": 0
+      },
+      "test_release_measured_health": {
+        "total": 38,
+        "passed": 38,
+        "failed": 0
+      },
+      "test_release_systemd_recheck": {
+        "total": 18,
+        "passed": 18,
+        "failed": 0
+      },
+      "test_release_archive_window_readiness": {
+        "total": 53,
+        "passed": 53,
+        "failed": 0
+      },
+      "test_rotation_journal": {
+        "total": 19,
+        "passed": 19,
+        "failed": 0
+      }
+    },
+    "new_health_watch_tests": 34,
+    "new_health_watch_failed": 24,
+    "first_error": {
+      "phase": "CONTRACTS",
+      "type": "AttributeError",
+      "message": "'types.SimpleNamespace' object has no attribute 'sleep'",
+      "module": "docs/helpers/release_health_watch.py",
+      "function": "observe",
+      "line": 193,
+      "call": "time.sleep(delay)",
+      "first_test": "test_observation_counts_natural_recovery_and_recurrence",
+      "failed_tests": 24,
+      "unique_error_messages": 1
+    },
+    "diagnosis": "Fixture replay in tests/test_release_health_watch.py creates clock = SimpleNamespace(t=0) with time and monotonic attributes and a separate local sleep(seconds) function, but does not attach sleep to clock; it then monkeypatches watch.time = clock. release_health_watch.observe calls time.sleep(delay), raising AttributeError before reading any snapshot. Deterministic candidate helper/test defect, not environment or host state.",
+    "special_cases_evaluated": false,
+    "special_cases_note": "dead-member disappearance, recurrence after recovery, daemon change, fingerprint substitution, missed observations and missing journal are among the unexecuted assertions because replay aborted before assertions",
+    "junit_sha256": "01be15a7bcfd4f9231f9a268fb301dddc86c316484c7b649bf76850952b23dff",
+    "log_sha256": "aa81f3c6a2bfc53cee094688c3313307003d0e62416f592167f6c1a10a17f6e6",
+    "summary_sha256": "418a3f58751166d10881c2d7191df15f9ae7cd7d0bccdc3067290b5cd33d11d3",
+    "raw_published": false
+  },
+  "first_error": {
+    "type": "AttributeError",
+    "message": "'types.SimpleNamespace' object has no attribute 'sleep'",
+    "phase": "CONTRACTS",
+    "module": "docs/helpers/release_health_watch.py",
+    "function": "observe",
+    "line": 193,
+    "test": "test_observation_counts_natural_recovery_and_recurrence",
+    "failed_count": 24
+  },
+  "blocked_reason": "HOST_READY not evaluated: CONTRACTS failed (24/34 new tests, AttributeError SimpleNamespace.sleep); OBSERVATION/READINESS skipped per gate",
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "PRIOR_LOCAL": "PASS",
+    "CONTRACTS": "FAIL",
+    "OBSERVATION": "SKIPPED",
+    "WD_CYCLES": "SKIPPED",
+    "MEMBER_PATTERN": "SKIPPED",
+    "ROTATION_DELTA": "SKIPPED",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "ARCHIVE": "SKIPPED",
+    "NATIVE_BUILD": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 5,
+      "start_utc": "2026-12-27T08:32:53Z",
+      "end_utc": "2026-12-27T08:32:58Z",
+      "output": "PIN=PASS",
+      "pin_log_sha256": "744b1081356c973e6c24448b3525bb27f3fe7f91f390ff4f500d2b267c1503a6"
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "output": "TREE=PASS FILES=710 CHANGED=0",
+      "ok": true,
+      "sha256": "bc4ea81744a2b459edc051ac8a738028f4662071ee4cda50e51cf3ae609c76ab"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null
+    },
+    "PRIOR_LOCAL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null
+    },
+    "CONTRACTS": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 7.08,
+      "total": 220,
+      "passed": 196,
+      "failed": 24,
+      "skipped": 0,
+      "errors": 0,
+      "start_utc": "2026-12-27T08:33:07Z",
+      "end_utc": "2026-12-27T08:33:14Z"
+    },
+    "OBSERVATION": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "runs": 0
+    },
+    "WD_CYCLES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    },
+    "MEMBER_PATTERN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    },
+    "ROTATION_DELTA": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "runs": 0
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null
+    },
+    "ARCHIVE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    },
+    "NATIVE_BUILD": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "744b1081356c973e6c24448b3525bb27f3fe7f91f390ff4f500d2b267c1503a6",
+    "identity": "3fbbe8940f2d49a4d99ee07c0780246b6237bc44b6bfb62d5e73d2f54d695a98",
+    "tree": "bc4ea81744a2b459edc051ac8a738028f4662071ee4cda50e51cf3ae609c76ab",
+    "target_heads": "80eafaf37464082510bb38ae6cad075b342975c4293fe5884582bc3e208498d4",
+    "sources_sha256_file": "1e1bca3ce343c12baa97a0b2e4c8eed6e17f1e69f1eca0217fa585b3e7c2f07a",
+    "contracts_xml": "01be15a7bcfd4f9231f9a268fb301dddc86c316484c7b649bf76850952b23dff",
+    "contracts_log": "aa81f3c6a2bfc53cee094688c3313307003d0e62416f592167f6c1a10a17f6e6",
+    "contracts_summary": "418a3f58751166d10881c2d7191df15f9ae7cd7d0bccdc3067290b5cd33d11d3",
+    "prior_ready_sha256": "3d9d75d87016e287fd96beafed65e1c85b4c1c661d3aad427c27a1246f9068ef",
+    "prior_result_json": "7b956f0cefc936acf9129fb32d6ca7763ef02c900c8d8f7793c7c50191223dec",
+    "prior_local_log": "8793282c424105961beed381ec4f29e3e7ac860be11168597d3354e9dc218817"
+  },
+  "preservation": {
+    "inputs": true,
+    "pin_identity_tree": true,
+    "contracts_raw_private": true,
+    "prior_ready_pair_unchanged": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "observation_started": false,
+    "readiness_started": false,
+    "journal_accessed": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
