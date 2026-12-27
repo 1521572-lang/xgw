@@ -1,0 +1,577 @@
+{
+  "schema": 1,
+  "job_id": "p0-mobile-subscription-group-2026-12-27-da3130c8",
+  "task_sha": "b1bd7fe263db0b1e73e27303f2a0c1af36c83529",
+  "task_sha256": "a0587247c440bc76ff387766430cf15f81df7f9f25b087f29babae7015016791",
+  "card_sha256": "a0587247c440bc76ff387766430cf15f81df7f9f25b087f29babae7015016791",
+  "candidate": "da3130c8ff04124af0f44fbb99f76db73240d406",
+  "parent": "8cea396484f2746589df1d64c9ba7e32d5f46ff1",
+  "bundle_base": "8cea396484f2746589df1d64c9ba7e32d5f46ff1",
+  "bundle_ref": "refs/heads/codex/subscription-mobile-group-20261227",
+  "bundle_sha256": "515500ad95b22f87e2539b156f4817c79d401dfbddc627cf0f0d9b91181bb99b",
+  "candidate_tar_sha256": "a28a35a176867eaa90bb53938f4fef912a62002206f443ae256fff9340ae6475",
+  "parent_tar_sha256": "a30fbd13a239743d00f44550bc88daf8c8a80ec4ff23c5454e04982aae775101",
+  "prior_report_sha": "cf2b2c2f0f2dd79ab288b0ccace43776b51a244e",
+  "prior_task_sha": "040189681b05144be367d7c8974c36a8a5f646f5",
+  "prior_report_md_sha256": "197c8542bbb57d204b3c90e5aeccced5f629fc08fe06f7110a6c23ad4044bdb1",
+  "prior_report_json_sha256": "03a4ef63c4e737229cee14e82b4236a8d77b50bbe9993afe2bc35e30482513ff",
+  "files_sha256": "77dd83aa2cef92c605e39f36d9fe7f21e5496b3916a584c614edc3f67a06f311",
+  "ship_sha256": "b9e542d214c0a5c367f48032418d5782c66a2156ea048ecd3ef618d26f7a80f7",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "tree_sha256": "64bdc227aaed20ce213170f8d49875cf9b9b8ec2641346a1cf7b76ed31c01164",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "install_possible": false,
+  "host_ready": "BLOCKED",
+  "apply": "SKIPPED",
+  "started_at_utc": "2026-12-27T14:55:51Z",
+  "finished_at_utc": "2026-12-27T16:11:08Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "host_python": "3.12.3",
+    "host_pytest": "7.4.4",
+    "qemu": "8.2.2",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "guest_python": "3.12.3",
+    "guest_pytest": "8.4.2",
+    "pyqt6": true,
+    "qtsvg": true,
+    "qttest": true,
+    "xvfb": true,
+    "dbus": true,
+    "playwright": "1.66.0",
+    "chromium": "160.0.8195.19",
+    "firefox": "162.0",
+    "node_present": true,
+    "ruff": "NOT_AVAILABLE"
+  },
+  "inputs": {
+    "files": {
+      "candidate.tar": "a28a35a176867eaa90bb53938f4fef912a62002206f443ae256fff9340ae6475",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "upgrade.tar.gz": "17a763d86c97d5ea5d105b3f7b945c196a68f45b0beade5f218f5e3ccbc68b9b"
+    },
+    "count": 4,
+    "sources_sha256": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-27T14:55:51Z",
+    "end_utc": "2026-12-27T14:55:58Z",
+    "seconds": 7,
+    "first_error": null
+  },
+  "tree_delta": {
+    "status": "PASS",
+    "tree_rc": 2,
+    "tree_ok": false,
+    "accepted_history": {
+      "target": "8cea396484f2746589df1d64c9ba7e32d5f46ff1",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 59
+      }
+    ],
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed_count": 17,
+      "changed_equals_ship": true
+    },
+    "files_count": 27,
+    "ship_count": 17,
+    "names_count": 38,
+    "tree_sha256": "64bdc227aaed20ce213170f8d49875cf9b9b8ec2641346a1cf7b76ed31c01164",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/subscription-mobile-group-20261227",
+    "first_error": null
+  },
+  "b_summary": {
+    "status": "FAIL",
+    "rc": 1,
+    "processes": 18,
+    "unique": 989,
+    "expected_baseline": 911,
+    "settings": 42,
+    "applier": 36,
+    "ok": false,
+    "errors": [
+      "daemon_rc",
+      "daemon_outcome_or_duplicate"
+    ],
+    "all_rc_zero": false,
+    "xmls_present": true,
+    "groups": {
+      "promotion": {
+        "total": 1,
+        "rc": 0
+      },
+      "dashboard": {
+        "total": 97,
+        "rc": 0
+      },
+      "daemon": {
+        "total": 72,
+        "rc": 1,
+        "passed": 71,
+        "failed": 1,
+        "deselected": 1
+      },
+      "access": {
+        "total": 54,
+        "rc": 0
+      },
+      "settings": {
+        "total": 42,
+        "rc": 0
+      },
+      "applier": {
+        "total": 36,
+        "rc": 0
+      },
+      "archive": {
+        "total": 73,
+        "rc": 0
+      },
+      "gui_qt": {
+        "total": 61,
+        "rc": 0
+      },
+      "gui_pool_replies": {
+        "total": 53,
+        "rc": 0
+      },
+      "vpn_ui_sidebar": {
+        "total": 44,
+        "rc": 0
+      },
+      "gui_listing": {
+        "total": 8,
+        "rc": 0
+      },
+      "gui_server_data": {
+        "total": 10,
+        "rc": 0
+      },
+      "reality": {
+        "total": 13,
+        "rc": 0
+      },
+      "engine": {
+        "total": 34,
+        "rc": 0
+      },
+      "generator": {
+        "total": 43,
+        "rc": 0
+      },
+      "panel": {
+        "total": 267,
+        "rc": 0
+      },
+      "cli_commands": {
+        "total": 73,
+        "rc": 0
+      },
+      "hotpath_optimizations": {
+        "total": 8,
+        "rc": 0
+      }
+    },
+    "required_mobile_cases_present": true,
+    "mobile_consent_cases": 6,
+    "first_error": "test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route"
+  },
+  "daemon": {
+    "status": "FAIL",
+    "rc": 1,
+    "seconds": 631.04,
+    "selected": 72,
+    "passed": 71,
+    "failed": 1,
+    "deselected": 1,
+    "failing_test": "test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route",
+    "assert": "assert not tags('proxy')",
+    "observed": "2 proxy tags remained in mobile-only feed after refresh",
+    "synthetic_tag_values_published": false,
+    "minimal_data": "mobile-only feed refresh; expected no proxy tags / no direct route; got two ordinary proxy tags",
+    "first_error": "test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route"
+  },
+  "regression": {
+    "status": "PASS",
+    "first_error": null,
+    "groups": 11,
+    "groups_map": {
+      "gui_qt": {
+        "passed": 61,
+        "rc": 0
+      },
+      "gui_pool_replies": {
+        "passed": 53,
+        "rc": 0
+      },
+      "vpn_ui_sidebar": {
+        "passed": 44,
+        "rc": 0
+      },
+      "gui_listing": {
+        "passed": 8,
+        "rc": 0
+      },
+      "gui_server_data": {
+        "passed": 10,
+        "rc": 0
+      },
+      "reality": {
+        "passed": 13,
+        "rc": 0
+      },
+      "engine": {
+        "passed": 34,
+        "rc": 0
+      },
+      "generator": {
+        "passed": 43,
+        "rc": 0
+      },
+      "panel": {
+        "passed": 267,
+        "rc": 0
+      },
+      "cli_commands": {
+        "passed": 73,
+        "rc": 0
+      },
+      "hotpath_optimizations": {
+        "passed": 8,
+        "rc": 0
+      }
+    }
+  },
+  "mobile_policy": {
+    "status": "FAIL",
+    "reason": "daemon mobile-only feed test failed; Firefox D did not reach 390/mobile group; Qt builtin/proton and Chromium confirmed MOBILE_GROUP=PASS",
+    "confirmed_in": [
+      "builtin",
+      "proton",
+      "chromium"
+    ],
+    "failed_in": [
+      "daemon",
+      "firefox"
+    ]
+  },
+  "repack": {
+    "status": "PASS",
+    "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "baseline_bytes": 2210773,
+    "builds": {
+      "build1_rc": 0,
+      "build2_rc": 0,
+      "sidecar_checks_rc": 0,
+      "cmp_rc": 0
+    },
+    "archive_sha256": "17a763d86c97d5ea5d105b3f7b945c196a68f45b0beade5f218f5e3ccbc68b9b",
+    "archive_bytes": 2230712,
+    "sidecar_sha256": "c75fc7e92445b9df8fbd31d57241518552e4e153bfad698dcd527a1d76775440",
+    "differs_r1": true,
+    "r1_archive_sha256": "841f1a27fc1de1c62f83062b7a8ee99a5da53347990155b1a0ef915238fd2e91",
+    "audit": {
+      "files": 725,
+      "changed": 38,
+      "changed_equals_names": true,
+      "executed": "host-side tar audit on extracted archive",
+      "evidence_sha256": "d4d14322ec0856a6bcfa1e6d5b5186cb76165afea36034b550746b4dc694e552"
+    },
+    "guest_inline_audit_note": "guest inline audit heredoc omitted in harness, producing empty repack-audit.json with misleading rc=0; host audit confirmed FILES 725 CHANGED 38; builds/cmp unaffected",
+    "archive_preserved_private": true,
+    "published_binary": false
+  },
+  "d_qt": {
+    "status": "PASS",
+    "views": {
+      "builtin": {
+        "rc": 0,
+        "manifest": "MATCH FILES=636",
+        "mobile_group": "PASS",
+        "imports": "INSTALLED_PREFIX NO_WRITES=PASS",
+        "ui": "PASS"
+      },
+      "proton": {
+        "rc": 0,
+        "manifest": "MATCH FILES=636",
+        "mobile_group": "PASS",
+        "imports": "INSTALLED_PREFIX NO_WRITES=PASS",
+        "ui": "PASS"
+      }
+    },
+    "archive_sha256": "17a763d86c97d5ea5d105b3f7b945c196a68f45b0beade5f218f5e3ccbc68b9b",
+    "inputs_check": "OK"
+  },
+  "d_browser": {
+    "status": "FAIL",
+    "views": {
+      "chromium": {
+        "rc": 0,
+        "browser": "chromium 160.0.8195.19",
+        "viewports": {
+          "1280": "PASS",
+          "390": "PASS"
+        },
+        "manifest": "MATCH FILES=636",
+        "served_assets": "PASS FILES=8",
+        "mobile_group": "PASS",
+        "imports": "INSTALLED_PREFIX NO_WRITES=PASS",
+        "ui": "PASS"
+      },
+      "firefox": {
+        "rc": 1,
+        "browser": "firefox 162.0",
+        "viewports": {
+          "1280": "PASS",
+          "390": "NOT_REACHED"
+        },
+        "manifest": "MATCH FILES=636",
+        "mobile_group": "NOT_REACHED",
+        "ui": "NOT_REACHED",
+        "error_type": "playwright._impl._errors.Error",
+        "error_message": "APIResponse.json: Response has been disposed",
+        "location": "route handler of panel tabs fixture",
+        "stage": "after VIEWPORT=1280 RESULT=PASS, before 390/mobile group"
+      }
+    },
+    "archive_sha256": "17a763d86c97d5ea5d105b3f7b945c196a68f45b0beade5f218f5e3ccbc68b9b",
+    "inputs_check": "OK",
+    "first_error": "firefox: APIResponse.json: Response has been disposed"
+  },
+  "shutdown": {
+    "status": "PASS",
+    "qt_vm": {
+      "start_utc": "2026-12-27T14:57:39Z",
+      "exit_utc": "2026-12-27T15:34:25Z",
+      "elapsed_seconds": 2206,
+      "guest_start_utc": "2026-12-27T15:00:37Z",
+      "guest_end_utc": "2026-12-27T15:34:08Z",
+      "qemu_exit": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true
+    },
+    "web_vm": {
+      "start_utc": "2026-12-27T16:03:11Z",
+      "exit_utc": "2026-12-27T16:10:04Z",
+      "elapsed_seconds": 413,
+      "guest_start_utc": "2026-12-27T16:05:27Z",
+      "guest_end_utc": "2026-12-27T16:09:48Z",
+      "qemu_exit": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true
+    },
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "poweroff": "reboot: Power down",
+    "first_error": null
+  },
+  "harness_notes": [
+    "Guest inline tar audit heredoc was omitted in C wrapper; empty repack-audit.json with rc=0; host-side audit of extracted archive confirmed FILES 725 CHANGED 38; builds/cmp unaffected.",
+    "Two initial Web-VM attempts did not start D due wrapper bugs: first root script did not pass BROWSER_ROOT under set -u; second seed still embedded the old root script; both VMs idled and were stopped without results. The third run with rebuilt seed executed Chromium and Firefox; results above are from that run. These were harness errors, not product results."
+  ],
+  "first_error": {
+    "phase": "DAEMON",
+    "type": "AssertionError",
+    "test": "test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route",
+    "assert": "assert not tags('proxy')",
+    "observed": "2 proxy tags remained in mobile-only feed after refresh",
+    "values_published": false
+  },
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE_DELTA": null,
+    "TARGET_HEADS": null,
+    "PROMOTION": null,
+    "DASHBOARD": null,
+    "DAEMON": "assert not tags('proxy'): 2 proxy tags remained in mobile-only feed",
+    "ACCESS": null,
+    "SETTINGS": null,
+    "APPLIER": null,
+    "ARCHIVE": null,
+    "REGRESSION": null,
+    "REPACK": null,
+    "BUILTIN": null,
+    "PROTON": null,
+    "CHROMIUM": null,
+    "FIREFOX": "APIResponse.json: Response has been disposed (panel tabs fixture) after 1280 PASS",
+    "SHUTDOWN": null
+  },
+  "blocked_reason": "DAEMON failed (mobile-only feed reused old proxy tags) and Firefox D failed (response disposed in fixture); HOST_READY BLOCKED; install not authorized",
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE_DELTA": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "MOBILE_POLICY": "FAIL",
+    "DAEMON": "FAIL",
+    "REGRESSION": "PASS",
+    "REPACK": "PASS",
+    "BUILTIN": "PASS",
+    "PROTON": "PASS",
+    "CHROMIUM": "PASS",
+    "FIREFOX": "FAIL",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "FAIL",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 7,
+      "start_utc": "2026-12-27T14:55:51Z",
+      "end_utc": "2026-12-27T14:55:58Z",
+      "first_error": null
+    },
+    "TREE_DELTA": {
+      "status": "PASS",
+      "rc": 2,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "DAEMON": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 631.04,
+      "passed": 71,
+      "failed": 1,
+      "first_error": "test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route"
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "REPACK": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "PROTON": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CHROMIUM": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "FIREFOX": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": null,
+      "first_error": "APIResponse.json: Response has been disposed"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 2206,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "13eadbdb0426aa493f94b74519c933ea723779775c06b1a3fa3425f81fb796e1",
+    "identity": "17f7c6c01643608894e95b323937a06e34fd8fa98abbf31d1d6d321f0d67d531",
+    "tree": "64bdc227aaed20ce213170f8d49875cf9b9b8ec2641346a1cf7b76ed31c01164",
+    "heads": "3e8d1930530ccb58d64488b6fb0b6eb6a8f9b9305f0483ef84f9f4fa3254a2d8",
+    "files": "77dd83aa2cef92c605e39f36d9fe7f21e5496b3916a584c614edc3f67a06f311",
+    "ship": "b9e542d214c0a5c367f48032418d5782c66a2156ea048ecd3ef618d26f7a80f7",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "03a4ef63c4e737229cee14e82b4236a8d77b50bbe9993afe2bc35e30482513ff",
+    "overlay_qt": "9d0f01d7ee457e955302afc3a4108eced28feb516fa767e7a3c9399276ec1186",
+    "overlay_browser": "5953217b2d0eb66f5e46519b8b6ddae7eee07e78612da2a7c4624f4a6c73d3c2",
+    "new_archive": "17a763d86c97d5ea5d105b3f7b945c196a68f45b0beade5f218f5e3ccbc68b9b",
+    "new_archive_sidecar": "c75fc7e92445b9df8fbd31d57241518552e4e153bfad698dcd527a1d76775440",
+    "b_summary": "abba10dda7cf1f059e9216c23d1a45562b58927141a2ef174befa0ab75f44ed4",
+    "b_rc": "e5f3c400afd67189d7e0ee9381d3fdab0ae351b1fdd57b7917393c816f6a34fd",
+    "daemon_xml": "775730dc8a7c5cbb59e5cb818f7cb624c7775ff9ab42dabb38c7b2d7b5b84052",
+    "daemon_log": "8c9208bff2a6781d9b3c95c85a9c871a8f422a63fbc3d9615f761c8177838097",
+    "dashboard_xml": "2bd73baaed6e350087de53bbdbec4fdc118b0971a2aecee1b2dea5fc64f74c38",
+    "archive_xml": "6ac0a81009317d5ad62752547b807466f223da03d07d4a250a438d10f1810c46",
+    "access_xml": "419c491dd85b9e90faf21f0dffc45260283954eb24b773f12c7579fa6c1ccdcc",
+    "settings_xml": "85b9a41208ce3b9440aaa64aa59526d7f157af1ee9001977980e8b19eda48f7a",
+    "applier_xml": "16c32e9f8a249a2f21b54b46f4c15aa59dbeef8c4b184d7c88f7e5511d9b5d6d",
+    "promotion_xml": "098e08b3e1e20a2dd518e9c9450e1ca97f7a4cdae2cf99d5e9009ae40e589e68",
+    "c_rc": "789f7b83557bf73f1903e3ed91b3118d3cd84c94b39e244f355f62de022342c7",
+    "c_repack_audit": "d4d14322ec0856a6bcfa1e6d5b5186cb76165afea36034b550746b4dc694e552",
+    "d_builtin_log": "8c6f715dcfb908adab05221d0e12708ebcf86df8e334c9e44c7df935cd18bcdf",
+    "d_proton_log": "cec99b6e79a70ba3f13a186163172d043111ff48a6ff5b0d17aff1ea34f00d7b",
+    "d_qt_results": "61c2c698697117758ee0ae3dfb436649383d790f68ce65519fa83e3278497779",
+    "d_chromium_log": "306671a72bbc358ad4d54d49ba316fd7283e3be593c216570585ba2f63e0282f",
+    "d_firefox_log": "249ee4348af59aa2d8efd02cec22dc12777db30292392a892db02cbfc64ac9fd",
+    "d_web_results": "2ddc7f742f91f03f7cc05cbfb11d76b54642c8c9f0044b729cfaaef9ee0b3f28",
+    "d_web_checks": "1cdd26cc3b06536d0bf177b6a9723fe8790cf35a0a1fab51f9bb9b50c2d3dc28",
+    "qt_serial": "5dd1a18f0450e875ffff7ae84ac271578d7a2b06ff59c7f93a99a1a8fc0987b7",
+    "qt_run_host": "903f3ecf5199a8a76fcb8b1daba7839ef784dd792925dd1704365cbd2ddc8f18",
+    "qt_shutdown": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "qt_image_check": "fd560f733c77327996642d70283e8a0e5d1efa56782b1acc6c5f085470825f8c",
+    "web_serial": "1d918b32e3eaa2d8f0ff8800084e79901df0382c7e0f5d83f13fa600dc74d2af",
+    "web_run_host": "0f3b08c3e6e3000927c11dc4c7457f848d8fff641fc5aca84be082043263075b",
+    "web_shutdown": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "web_image_check": "7a50a49c8a46aa1b7488217ab257ac3b23833f64ac902619f824121e0f3e4b03"
+  },
+  "preservation": {
+    "inputs": true,
+    "archive_private": true,
+    "pin_identity_tree": true,
+    "b_xml_logs_private": true,
+    "c_audit": true,
+    "d_qt_logs": true,
+    "d_browser_logs": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "raw_xml_published": false,
+    "archive_published": false,
+    "synthetic_tags_published": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
