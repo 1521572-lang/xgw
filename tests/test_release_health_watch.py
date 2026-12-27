@@ -253,3 +253,116 @@ def test_cli_is_diagnostic_even_on_success(monkeypatch, capsys, flag, status, co
     assert watch.main() == code
     result = json.loads(capsys.readouterr().out)
     assert result == {"status": status, "start_fresh_check": False}
+
+
+def test_blockers_are_counted_per_read_kind_and_do_not_grant_readiness(replay):
+    busy, unmeasured, dead = snapshot(10), snapshot(20), _dead(30)
+    busy["assembly"]["state"] = "building"
+    unmeasured["members"][0]["alive"] = None
+    unmeasured["assembly"]["state"] = "ready"
+    dead["selection"]["rotation_decision"] = "changed_config"
+    data = replay([snapshot(0), busy, unmeasured, dead, dead, _dead(50, checkpoint=True)])
+    assert data["blockers"] == {
+        "complete": {
+            "readings": 4, "without_issues": 1, "healthy_with_issues": 2,
+            "assembly_not_idle": 2, "assembly_only": 1, "unmeasured": 1,
+            "unavailable": 1, "changed_config": 1, "degraded_changed_config": 1,
+        },
+        "repeat": {"readings": 1, "unavailable": 1},
+        "checkpoint": {"readings": 1, "unavailable": 1},
+    }
+    assert not data["start_fresh_check"]
+    data["samples"][0]["issues"] = ["private unknown reason"]
+    assert "private" not in json.dumps(watch.summarize_blockers(data["samples"]))
+
+
+def _entry(stamp, message="private", **changes):
+    return json.dumps({
+        "_SYSTEMD_UNIT": "xgw.service", "_SYSTEMD_INVOCATION_ID": DAEMON.invocation,
+        "__REALTIME_TIMESTAMP": str(stamp), "MESSAGE": message, **changes,
+    }).encode()
+
+
+def _pages(monkeypatch, pages):
+    calls = []
+
+    def read(cmd, **kwargs):
+        assert cmd[0] == "journalctl" and "_SYSTEMD_UNIT=xgw.service" in cmd
+        assert f"_SYSTEMD_INVOCATION_ID={DAEMON.invocation}" in cmd
+        assert f"--lines={watch.JOURNAL_LIMIT + 1}" in cmd
+        assert kwargs["check"] and 0 < kwargs["timeout"] <= 15
+        bounds = tuple(int(arg.split("@")[1]) for arg in cmd if "=@" in arg)
+        calls.append(bounds)
+        page = pages[bounds]
+        if isinstance(page, Exception):
+            raise page
+        return SimpleNamespace(stdout=b"\n".join(page))
+
+    monkeypatch.setattr(watch.subprocess, "run", read)
+    return calls
+
+
+def test_dense_window_splits_without_losing_or_doubling_equal_timestamps(monkeypatch):
+    # Query [10, 20], exact observation [10.5, 19.5). Both children see 15.
+    boundary = _entry(15_000_000, "rotation: замена участников: private")
+    left = [_entry(10_499_999), _entry(10_500_000)] + [_entry(12_000_000)] * 1996
+    right = [boundary, boundary, _entry(19_499_999, "шаг watchdog завершился ошибкой"),
+             _entry(19_500_000), _entry(16_000_000, _SYSTEMD_INVOCATION_ID="b" * 32)]
+    calls = _pages(monkeypatch, {
+        (10, 20): (left + right)[-2001:], (10, 15): left + right[:2], (15, 20): right,
+    })
+    result = watch.rotation_counts(DAEMON.invocation, 10.5, 19.5)
+    assert calls == [(10, 20), (10, 15), (15, 20)]
+    assert result["status"] == "OBSERVED" and result["reads"] == {"requests": 3, "slices": 2}
+    counts = result["counts"]
+    assert counts["records"] == 2000 and counts["window"]["outside_records"] == 2
+    assert counts["events"]["rotation_committed"] == 2
+    assert counts["events"]["watchdog_error"] == 1
+    assert counts["last_event_age_us"]["rotation_committed"] == 4_500_000
+    assert counts["last_recognized_event"] == "watchdog_error"
+    assert "private" not in json.dumps(result) and DAEMON.invocation not in json.dumps(result)
+
+
+def test_dense_subinterval_is_bisected_until_each_page_fits(monkeypatch):
+    monkeypatch.setattr(watch, "JOURNAL_LIMIT", 2)
+    rows = [_entry(i * 1_000_000) for i in (11, 12, 13, 16, 17)]
+    calls = _pages(monkeypatch, {
+        (10, 20): rows[-3:], (10, 15): rows[:3], (10, 12): rows[:2],
+        (12, 15): rows[1:3], (15, 20): rows[3:],
+    })
+    result = watch.rotation_counts(DAEMON.invocation, 10, 19)
+    assert result["counts"]["records"] == 5
+    assert calls == [(10, 20), (10, 15), (10, 12), (12, 15), (15, 20)]
+    assert result["reads"] == {"requests": 5, "slices": 3}
+
+
+@pytest.mark.parametrize(("second", "status"), [
+    (subprocess.TimeoutExpired("private", 15), "UNAVAILABLE"),
+    (PermissionError("private"), "UNAVAILABLE"),
+    ([b"private"], "INCOMPLETE"),
+    ([_entry(16_000_000, __REALTIME_TIMESTAMP=None)], "INCOMPLETE"),
+    ([_entry(16_000_000, MESSAGE=None)], "INCOMPLETE"),
+    ([_entry(16_000_000, _SYSTEMD_INVOCATION_ID=None)], "INCOMPLETE"),
+    ([], "INCOMPLETE"),
+], ids=["timeout", "access", "malformed", "time", "message", "identity", "lost"])
+def test_bad_second_slice_discards_all_counts(monkeypatch, second, status):
+    monkeypatch.setattr(watch, "JOURNAL_LIMIT", 1)
+    first = _entry(11_000_000, "rotation: замена участников: private")
+    _pages(monkeypatch, {
+        (10, 20): [first, _entry(16_000_000)], (10, 15): [first], (15, 20): second,
+    })
+    assert watch.rotation_counts(DAEMON.invocation, 10, 19) == {"status": status}
+
+
+@pytest.mark.parametrize("limit", ["requests", "deadline", "one_second"])
+def test_dense_journal_is_bounded_even_on_repeated_overflow(monkeypatch, limit):
+    monkeypatch.setattr(watch, "JOURNAL_LIMIT", 1)
+    end = 10.5 if limit == "one_second" else 19
+    if limit == "requests":
+        monkeypatch.setattr(watch, "JOURNAL_REQUESTS", 1)
+    if limit == "deadline":
+        ticks = iter([100, 101, 100 + watch.JOURNAL_SECONDS])
+        monkeypatch.setattr(watch, "time", SimpleNamespace(monotonic=ticks.__next__))
+    calls = _pages(monkeypatch, {(10, int(end) + 1): [_entry(10_000_000)] * 2})
+    assert watch.rotation_counts(DAEMON.invocation, 10, end) == {"status": "TRUNCATED"}
+    assert len(calls) == 1

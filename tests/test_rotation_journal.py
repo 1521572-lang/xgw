@@ -14,6 +14,31 @@ def _row(message, **changes):
                        "__REALTIME_TIMESTAMP": "4000000", "MESSAGE": message, **changes})
 
 
+def test_apply_sources_are_opt_in_scoped_and_do_not_expose_unknown_text():
+    api = "применено через API без перезапуска"
+    subscription = f"apply: обновление подписки: {api} (private)"
+    rows = [
+        _row(subscription), _row(subscription),
+        _row("apply: изменение настроек: private"),
+        _row("apply: private: " + api),
+        _row("apply: профиль обхода: " + api),
+        _row("apply: YouTube: выход для видео: " + api),
+        _row("rotation: в работу — private"),
+        _row(subscription, _SYSTEMD_INVOCATION_ID="b" * 32),
+        _row(subscription, _SYSTEMD_UNIT="xgw-xray.service"),
+        _row(subscription, __REALTIME_TIMESTAMP="5000000"),
+    ]
+    options = {"window": (4_000_000, 5_000_000), "include_related_changes": True}
+    legacy = check.summarize(rows, INVOCATION, **options)
+    result = check.summarize(rows, INVOCATION, include_apply_sources=True, **options)
+    assert "private" not in json.dumps(result)
+    assert result.pop("apply_sources") == {
+        "subscription": {"api": 2}, "settings": {"unknown": 1}, "other": {"unknown": 1},
+        "profile_apply": {"api": 1}, "youtube_route": {"api": 1},
+    }
+    assert result == legacy
+
+
 def test_counts_only_current_assembly_and_rotation_without_copying_messages():
     rows = [
         _row("<6>2026-12-14 08:00:00,000 INFO xgw.daemon: сборка конфига начата — private"),

@@ -12,15 +12,48 @@ import os
 import subprocess
 import time
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 
 from . import install_code_runtime as runtime
 from . import release_archive_window_readiness as window
-from .rotation_journal import summarize
+from .rotation_journal import UNIT, _timestamp, summarize
 
 INTERVAL = 10
 DURATION = 20 * 60
 JOURNAL_LIMIT = 2000
+JOURNAL_REQUESTS = 31
+JOURNAL_SECONDS = 45
+
+
+def summarize_blockers(samples: list[dict]) -> dict:
+    """Count overlapping symptoms without inferring readiness or publishing row values."""
+    groups = {}
+    for kind in ("complete", "checkpoint", "repeat"):
+        counts = Counter()
+        for row in samples:
+            if row["kind"] != kind:
+                continue
+            counts["readings"] += 1
+            issues = row["issues"]
+            if not issues:
+                counts["without_issues"] += 1
+            elif row["state"] == "HEALTHY":
+                counts["healthy_with_issues"] += 1
+            if "XGW_MEMBERS_UNMEASURED" in issues:
+                counts["unmeasured"] += 1
+            if "XGW_MEMBERS_UNAVAILABLE" in issues:
+                counts["unavailable"] += 1
+            if "XGW_ASSEMBLY_IDLE_UNCONFIRMED" in issues:
+                counts["assembly_not_idle"] += 1
+                if len(issues) == 1:
+                    counts["assembly_only"] += 1
+            if kind == "complete" and row["rotation"]["decision"] == "changed_config":
+                counts["changed_config"] += 1
+                if row["state"] == "DEGRADED":
+                    counts["degraded_changed_config"] += 1
+        groups[kind] = dict(counts)
+    return groups
 
 
 class Observation:
@@ -147,36 +180,85 @@ class Observation:
             "repeated": counts["repeat"], "completed_states": dict(self.states),
             "completed_decisions": dict(self.decisions), "events": dict(self.events),
             "last": latest, "last_complete": completed, "start_fresh_check": can_recheck,
-            "samples": self.timeline,
+            "samples": self.timeline, "blockers": summarize_blockers(self.timeline),
         }
 
 
-def rotation_counts(invocation: str, start: float, end: float) -> dict:
-    """Optional bounded evidence. Do not copy raw lines or errors into the output."""
-    try:
-        result = subprocess.run(
+class _JournalLimit(Exception):
+    """The full interval could not be enumerated within the read budget."""
+
+
+def _journal_lines(invocation: str, start: int, end: int, reads: Counter) -> Iterator[str]:
+    """Discard overflowing pages. Read smaller slices in chronological order."""
+    pending = [(start, end)]
+    deadline = time.monotonic() + JOURNAL_SECONDS
+    yielded = 0
+    while pending:
+        left, right = pending.pop()
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or reads["requests"] >= JOURNAL_REQUESTS:
+            raise _JournalLimit
+        reads["requests"] += 1
+        lines = subprocess.run(
             ["journalctl", "--system", "--quiet", "--no-pager", "--output=json",
              "--output-fields=MESSAGE,_SYSTEMD_UNIT,_SYSTEMD_INVOCATION_ID",
              "_SYSTEMD_UNIT=xgw.service", f"_SYSTEMD_INVOCATION_ID={invocation}",
-             f"--since=@{int(start)}", f"--until=@{int(end) + 1}",
+             f"--since=@{left}", f"--until=@{right}",
              f"--lines={JOURNAL_LIMIT + 1}"],
-            capture_output=True, timeout=15, check=True,
+            capture_output=True, timeout=min(remaining, 15), check=True,
+        ).stdout.splitlines()
+        if len(lines) > JOURNAL_LIMIT:
+            if right - left <= 1:
+                raise _JournalLimit
+            middle = (left + right) // 2
+            pending.extend(((middle, right), (left, middle)))
+            continue
+        reads["slices"] += 1
+        for raw in lines:
+            line = raw.decode("utf-8")
+            row = json.loads(line)
+            if (not isinstance(row, dict) or not isinstance(row.get("_SYSTEMD_UNIT"), str)
+                    or not isinstance(row.get("_SYSTEMD_INVOCATION_ID"), str)):
+                raise ValueError
+            if row.get("_SYSTEMD_UNIT") != UNIT or row.get("_SYSTEMD_INVOCATION_ID") != invocation:
+                continue
+            stamp = _timestamp(row.get("__REALTIME_TIMESTAMP"))
+            if stamp is None:
+                raise ValueError
+            # journalctl can return a shared boundary in both slices. Keep
+            # every record at that timestamp in the right slice exactly once.
+            if left * 1_000_000 <= stamp < right * 1_000_000:
+                if not isinstance(row.get("MESSAGE"), str):
+                    raise ValueError
+                yielded += 1
+                yield line
+    # Overflow established a lower bound before subdivision. A journal
+    # vacuum between reads must not turn a known deficit into a valid total.
+    if reads["slices"] > 1 and yielded <= JOURNAL_LIMIT:
+        raise ValueError
+
+
+def rotation_counts(invocation: str, start: float, end: float) -> dict:
+    """Return no partial counters if any page is missing, invalid or over budget."""
+    reads = Counter()
+    try:
+        evidence = summarize(
+            _journal_lines(invocation, int(start), int(end) + 1, reads), invocation,
+            window=(int(start * 1_000_000), int(end * 1_000_000)),
+            include_event_ages=True, include_related_changes=True, include_restart_sections=True,
+            include_apply_sources=True,
         )
+    except _JournalLimit:
+        return {"status": "TRUNCATED"}
     except (OSError, subprocess.SubprocessError):
         return {"status": "UNAVAILABLE"}
-    lines = result.stdout.splitlines()
-    if len(lines) > JOURNAL_LIMIT:
-        return {"status": "TRUNCATED"}
-    evidence = summarize(
-        (line.decode("utf-8", "replace") for line in lines), invocation,
-        window=(int(start * 1_000_000), int(end * 1_000_000)),
-        include_event_ages=True, include_related_changes=True, include_restart_sections=True,
-    )
+    except (ValueError, RecursionError):
+        return {"status": "INCOMPLETE"}
     if evidence["invalid_json"] or evidence["window"]["records_without_timestamp"]:
         return {"status": "INCOMPLETE"}
     if not evidence["records"]:
         return {"status": "NO_VISIBLE_RECORDS"}
-    return {"status": "OBSERVED", "counts": evidence}
+    return {"status": "OBSERVED", "counts": evidence, "reads": dict(reads)}
 
 
 def observe(*, journal: bool) -> dict:

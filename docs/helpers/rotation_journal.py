@@ -35,6 +35,27 @@ RELATED_APPLY = {
     "apply: профиль обхода: ": "profile_apply",
 }
 RELATED_OUTCOMES = {**OUTCOMES, "unchanged": describe(ApplyOutcome("unchanged"))}
+# _report() includes the build reason before the outcome. Keep unknown text
+# private even when it contains a recognizable outcome or another prefix.
+APPLY_SOURCES = {
+    ROTATION_APPLY: "rotation",
+    **RELATED_APPLY,
+    "apply: обновление подписки: ": "subscription",
+    "apply: изменение настроек: ": "settings",
+    "apply: отложенный перезапуск: ": "pending_restart",
+    "apply: смена резервного сервера: ": "reserve",
+    "apply: перевод запасного в работу: ": "promotion",
+    "apply: замена придушенного участника: ": "throttled",
+    "apply: смена адреса проб ядра: ": "probe_target",
+    "apply: свой сервер устройства: ": "device",
+    "apply: появился Docker: контейнерам нужен inbound TUN: ": "docker_tun",
+    "apply: конфиг sing-box (окно перезапуска): ": "singbox_window",
+    "apply: sing-box снова работает: ": "singbox_recovered",
+    "apply: sing-box не поднимается: ": "singbox_failed",
+    "apply: Возврат к поколениям sing-box: ": "singbox_generation",
+    "apply: zapret2: маршрут: ": "zapret2_route",
+    "apply: YouTube: выход для видео: ": "youtube_route",
+}
 PREPARE_WARNING = EVENTS["generation_prepare_failed"] + " "
 XRAY_RESTART_REQUIRED = "смена поколения потребовала бы перезапуска Xray"
 XRAY_RESTART_SECTION_LABELS = {
@@ -126,6 +147,7 @@ def summarize(
     lines: Iterable[str], invocation: str, *, window: tuple[int, int] | None = None,
     include_spacing: bool = False, include_event_ages: bool = False,
     include_restart_sections: bool = False, include_related_changes: bool = False,
+    include_apply_sources: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     if include_event_ages and window is None:
@@ -147,6 +169,7 @@ def summarize(
          for name in RELATED_APPLY.values()} if include_related_changes else None
     )
     rating_proposals = 0
+    sources: dict[str, dict[str, int]] = {}
     for line in lines:
         try:
             row = json.loads(line)
@@ -171,6 +194,16 @@ def summarize(
             first = timestamp if first is None else min(first, timestamp)
             last = timestamp if last is None else max(last, timestamp)
         body = log_body(row["MESSAGE"])
+        if include_apply_sources and body.startswith("apply: "):
+            source, outcome = "other", "unknown"
+            for prefix, label in APPLY_SOURCES.items():
+                if body.startswith(prefix):
+                    source = label
+                    mode = _apply_mode(body.removeprefix(prefix), RELATED_OUTCOMES)
+                    outcome = mode or "unknown"
+                    break
+            bucket = sources.setdefault(source, {})
+            bucket[outcome] = bucket.get(outcome, 0) + 1
         if related_applies is not None:
             if body.startswith(RATING_PROPOSAL):
                 rating_proposals += 1
@@ -237,6 +270,8 @@ def summarize(
     if related_applies is not None:
         result["related_changes"] = {"rating_rebalance_proposals": rating_proposals,
                                      **related_applies}
+    if include_apply_sources:
+        result["apply_sources"] = sources
     return result
 
 
