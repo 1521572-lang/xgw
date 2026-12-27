@@ -1,0 +1,524 @@
+{
+  "schema": 1,
+  "job_id": "p0-subscription-label-guard-2026-12-27-7db7985a",
+  "task_sha": "eef19326aadab659984a1d44faa9a75d393f9684",
+  "task_sha256": "ddf45b1eba51b4dd04322b39eac7c73c3b884706e41b273d163a7b63d8fcf051",
+  "card_sha256": "ddf45b1eba51b4dd04322b39eac7c73c3b884706e41b273d163a7b63d8fcf051",
+  "candidate": "7db7985abd5ec88cd90a7141daf05dfbc6f0e48a",
+  "parent": "f7ac940edf4b6f7480903725e021713568b730d8",
+  "bundle_base": "2f85e6b0f7d6a1383cc0d92ae4a9754a0030a2c4",
+  "bundle_ref": "refs/heads/codex/subscription-label-guard-20261227",
+  "bundle_sha256": "9c935006fc900078e68db9eb8b5185f03a793615463f1cd6f1e40b634bda690a",
+  "candidate_tar_sha256": "382eedc5e256e31464ccba31190264a78337c00cd8ee6d242e60b4d600c2eee7",
+  "parent_tar_sha256": "c7e8ac39ddb3a8a132a7867a0bf2233bcfb456f3fc5b767ec3ad6f81e4270157",
+  "base_tar_sha256": "907fb0f197e67bf148927357308bdbcd015d98bc53a0173dd67163cce81efff7",
+  "prior_report_sha": "7def03878381cbbf53af8cbef1ee466a5a60b723",
+  "prior_task_sha": "8cd606f7a873818a6f13677023a439341a2d9da4",
+  "prior_report_md_sha256": "5d5c352a22c010987e032f1b917d97488ea88c9057bacc92dfda791f9bd312b2",
+  "prior_report_json_sha256": "2217e16995eb43ca11f77879b90def560be020277db1c885932a525a2560bce2",
+  "files_sha256": "7eb7ef40fab060ce30438086991c6dcd8610104f1e44d0f2b9b572fb4dc79bf0",
+  "ship_sha256": "968facf1cb38abfb1dde67e2c63b3b8780f0df13d5eb528934f7c60e73305fda",
+  "names_sha256": "485b0bc4689599dafbf8a6fe06c4928af64f6997099586f6a98ae85c3ed8cc06",
+  "tree_sha256": "74698018df580c6fb2cf61684aafee2ed12526d3f5e9f5facab03052cbdcf1a2",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "install_possible": false,
+  "host_ready": "BLOCKED",
+  "apply": "SKIPPED",
+  "started_at_utc": "2026-12-27T11:56:30Z",
+  "finished_at_utc": "2026-12-27T12:53:27Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "host_python": "3.12.3",
+    "host_pytest": "7.4.4",
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "guest_kernel": "6.8.0-155-generic",
+    "guest_python": "3.12.3",
+    "guest_pytest": "8.4.2",
+    "pyqt6": true,
+    "qemu": "8.2.2"
+  },
+  "inputs": {
+    "files": {
+      "candidate.tar": "382eedc5e256e31464ccba31190264a78337c00cd8ee6d242e60b4d600c2eee7",
+      "ship": "968facf1cb38abfb1dde67e2c63b3b8780f0df13d5eb528934f7c60e73305fda",
+      "names": "485b0bc4689599dafbf8a6fe06c4928af64f6997099586f6a98ae85c3ed8cc06",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236"
+    },
+    "count": 4,
+    "sources_sha256": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-27T11:56:30Z",
+    "end_utc": "2026-12-27T11:56:52Z",
+    "seconds": 22,
+    "checks": [
+      "card",
+      "bundle",
+      "prior_md_json",
+      "prior_card_bundle",
+      "bundle_verify",
+      "ref_heads",
+      "base_tar",
+      "parent_tar",
+      "files",
+      "ship",
+      "names",
+      "tree"
+    ],
+    "files_changed": 20,
+    "ship_changed": 11,
+    "names_changed": 35
+  },
+  "tree_delta": {
+    "status": "PASS",
+    "tree_rc": 2,
+    "tree_ok": false,
+    "accepted_history": {
+      "target": "2f85e6b0f7d6a1383cc0d92ae4a9754a0030a2c4",
+      "target_only": 0,
+      "candidate_only": 2
+    },
+    "targets": [
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 57
+      }
+    ],
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed_count": 11,
+      "changed_equals_ship": true
+    },
+    "names_count": 35,
+    "tree_sha256": "74698018df580c6fb2cf61684aafee2ed12526d3f5e9f5facab03052cbdcf1a2",
+    "note": "exact 11 shipped files changed; new delivery requires new acceptance"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/subscription-label-guard-20261227"
+  },
+  "installed_list": {
+    "status": "MATCH_TARGET",
+    "installed_sha256": "d4ebd997bdd1249a5b227220ad0a03ec2d8b91a26997a4884bafe301b3f7673f",
+    "target_sha256": "d4ebd997bdd1249a5b227220ad0a03ec2d8b91a26997a4884bafe301b3f7673f",
+    "base_sha256": "4cad644bc31ad1eb22bcac81a1a483f51182bd52f32b4c5f2f4787717e2ce6a9",
+    "candidate_sha256": "319eb341daa43f62b6b9dccd5e17c039747b97ff9dcc1fe31fa027a489afa5a7",
+    "matches_base": false,
+    "matches_candidate": false,
+    "note": "installed list file equals target version, not base and not candidate; host still runs older list code"
+  },
+  "panel": {
+    "status": "NOT_AVAILABLE",
+    "reason": "no private full /api/state snapshot was provided or extracted from browser/session; user rows and enabled_before unavailable"
+  },
+  "applied_only": {
+    "status": "OBSERVED",
+    "scope": "applied_only",
+    "source": "status snapshot only (incomplete coverage, not subscription cardinality)",
+    "groups": 2,
+    "rows": {
+      "g1": 125,
+      "g2": 53,
+      "total": 178
+    },
+    "responding": {
+      "g1": 8,
+      "g2": 44,
+      "total": 52,
+      "members": 2,
+      "spares": 50
+    },
+    "labelled": {
+      "g1": 116,
+      "g2": 1,
+      "total": 117
+    },
+    "positive_but_not_current": 1,
+    "dead_members": 0,
+    "unmeasured_members": 0,
+    "duplicate_ids": 0,
+    "spares_failed": {
+      "g1": 0,
+      "g2": 8,
+      "total": 8
+    },
+    "spares_without_scan": 0,
+    "enabled_before": null,
+    "retained": null,
+    "waiting": null,
+    "source_known": true,
+    "raw_published": false
+  },
+  "count_match": {
+    "status": "UNCONFIRMED",
+    "reason": "no full panel snapshot or user counter; installed list is old target code; applied-only status rows (178) are not subscription size; cannot confirm 126 rows/125 enabled/15 fresh/12 after change or explain prior UI numbers",
+    "other_client_comparison": "not a criterion; not performed",
+    "gui_inspected": false,
+    "filters_unchanged": true
+  },
+  "prior_observation": {
+    "status": "PASS",
+    "raw_sha256": "606ba4570f3a1178d9410fc9149a67a6259a7e590edaefa04fd8b6520d4757fe",
+    "reread_from_private": true,
+    "rerun": false,
+    "complete": {
+      "readings": 30,
+      "without_issues": 21,
+      "healthy_with_issues": 7,
+      "unavailable": 2,
+      "unmeasured": 2,
+      "assembly_not_idle": 7,
+      "assembly_only": 5,
+      "changed_config": 7,
+      "degraded_changed_config": 1
+    },
+    "checkpoint": {
+      "readings": 81,
+      "without_issues": 60,
+      "healthy_with_issues": 12,
+      "unavailable": 9,
+      "unmeasured": 3,
+      "assembly_not_idle": 11,
+      "assembly_only": 9
+    },
+    "repeat": {
+      "readings": 10,
+      "without_issues": 9,
+      "healthy_with_issues": 1,
+      "assembly_not_idle": 1,
+      "assembly_only": 1
+    },
+    "note": "counters overlap; historical snapshots grant no admission; no 20-minute observation repeated"
+  },
+  "focus": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 62.38,
+    "total": 30,
+    "passed": 30,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "groups": {
+      "test_subscription_access": 26,
+      "test_panel": 2,
+      "test_daemon_main": 1,
+      "test_vpn_ui_dashboard": 1
+    },
+    "qt_offscreen": true,
+    "first_error": null,
+    "xml_sha256": "a78c1bd7e48879a6594ef382405c9aee4c422f2a38f05c8f463622a337a93974",
+    "log_sha256": "7b8dfb60a3545da128d02197eb8a3bc0cc4c1d61af722de25b443c17e6aefd0b",
+    "xml_present": true
+  },
+  "health": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 21.57,
+    "total": 235,
+    "passed": 235,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "groups": {
+      "test_release_health_watch": 48,
+      "test_release_stable_health": 58,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 20
+    },
+    "first_error": null,
+    "xml_sha256": "511dafa784102af1cc0c40ef48eae4c6316275e756ca92acf752bca59fc483fe",
+    "log_sha256": "20d40dec7b538ade28d1ac3b21523829ac3319cc99cb0e5a70d23174dab2380d",
+    "xml_present": true
+  },
+  "regression": {
+    "status": "FAIL",
+    "rc": 124,
+    "timeout_s": 2700,
+    "collected": 778,
+    "deselected": 4,
+    "selected": 774,
+    "passed": 402,
+    "failed": 4,
+    "attempted": 406,
+    "not_run": 368,
+    "reached_percent": 52,
+    "deselected_reason": "four cases already verified in FOCUS",
+    "deselected_tests": [
+      "test_panel.py::test_current_feed_wins_over_old_core_but_incomplete_feed_can_fall_back",
+      "test_panel.py::test_subscription_replies_require_fresh_health_and_exclude_old_labels",
+      "test_daemon_main.py::test_label_during_partial_refresh_retires_old_pin_and_pending_config",
+      "test_vpn_ui_dashboard.py::test_subscription_picker_never_counts_enabled_rows_as_live"
+    ],
+    "first_failure": {
+      "file": "tests/test_vpn_ui_dashboard.py",
+      "test": "test_map_markers_follow_visible_recent_servers",
+      "scenarios": [
+        "history",
+        "search",
+        "source",
+        "new-session"
+      ],
+      "failed": 4,
+      "assert_detail": null,
+      "note": "pytest was killed by timeout before failure summary; raw log preserved; first result not replaced by rerun"
+    },
+    "hang": {
+      "file": "tests/test_daemon_main.py",
+      "test": "test_faster_spare_is_promoted_and_becomes_the_main",
+      "position_in_file": 48,
+      "passed_before_in_file": 47,
+      "note": "did not complete before 45-minute suite timeout; suite killed with rc=124"
+    },
+    "xml_present": false,
+    "xml_missing_reason": "pytest killed by timeout before writing junitxml/summary",
+    "log_sha256": "419a427f1d8f45f565c50da7677679e050269a5d985375ae598d2311e4e8c864",
+    "first_error": "test_map_markers_follow_visible_recent_servers[history]"
+  },
+  "repack": {
+    "status": "PASS",
+    "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "baseline_bytes": 2210773,
+    "builds": {
+      "build1_rc": 0,
+      "build2_rc": 0,
+      "sidecar_checks_rc": 0,
+      "cmp_rc": 0
+    },
+    "archive_sha256": "841f1a27fc1de1c62f83062b7a8ee99a5da53347990155b1a0ef915238fd2e91",
+    "archive_bytes": 2224423,
+    "sidecar_sha256": "cf0c290cc1bda76346b0bda0dc9c1aea5421c9378df43c563488d6c44370fb8d",
+    "audit": {
+      "files": 725,
+      "changed": 35,
+      "changed_equals_names": true,
+      "executed": "host-side tar audit on extracted archive",
+      "evidence_sha256": "06a70e160ad69e0dd605486685125443ae4c6446fb6346b0cdadbfb3fa136b9d"
+    },
+    "guest_inline_audit_note": "guest inline audit heredoc was omitted in harness, producing empty repack-audit.json with misleading rc=0; corrected by host-side audit of extracted archive; builds and cmp unaffected",
+    "archive_preserved_private": true,
+    "published_binary": false
+  },
+  "shutdown": {
+    "status": "PASS",
+    "vm_started_utc": "2026-12-27T11:59:04Z",
+    "vm_exited_utc": "2026-12-27T12:49:38Z",
+    "elapsed_seconds": 3034,
+    "guest_start_utc": "2026-12-27T12:01:36Z",
+    "guest_end_utc": "2026-12-27T12:49:22Z",
+    "qemu_exit": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "poweroff": "reboot: Power down",
+    "fallback_note": "inner poweroff completed; wrapper fallback POWEROFF_RC=1 during ongoing shutdown"
+  },
+  "optional_tools": {
+    "ruff": "NOT_AVAILABLE",
+    "node_check": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "first_error": {
+    "phase": "REGRESSION",
+    "rc": 124,
+    "failed": 4,
+    "first_test": "test_map_markers_follow_visible_recent_servers[history]",
+    "hang_test": "test_faster_spare_is_promoted_and_becomes_the_main",
+    "message": "4 failures in test_map_markers_follow_visible_recent_servers (all scenarios); suite then hung on test_faster_spare_is_promoted_and_becomes_the_main until 45-minute timeout (rc=124); pytest summary unavailable because killed",
+    "assert_detail": null
+  },
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE_DELTA": null,
+    "TARGET_HEADS": null,
+    "INSTALLED_LIST": null,
+    "COUNT_MATCH": null,
+    "APPLIED_ONLY": null,
+    "PANEL": null,
+    "PRIOR_OBSERVATION": null,
+    "FOCUS": null,
+    "HEALTH": null,
+    "REGRESSION": "test_map_markers_follow_visible_recent_servers[history] (4 failed), then hang on test_faster_spare_is_promoted_and_becomes_the_main; rc=124",
+    "REPACK": null,
+    "SHUTDOWN": null
+  },
+  "blocked_reason": "REGRESSION FAIL: 4 failures in map markers plus hang in faster-spare promotion until timeout; HOST_READY BLOCKED; install not authorized; COUNT_MATCH UNCONFIRMED",
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE_DELTA": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INSTALLED_LIST": "MATCH_TARGET",
+    "COUNT_MATCH": "UNCONFIRMED",
+    "APPLIED_ONLY": "OBSERVED",
+    "PANEL": "NOT_AVAILABLE",
+    "PRIOR_OBSERVATION": "PASS",
+    "FOCUS": "PASS",
+    "HEALTH": "PASS",
+    "REGRESSION": "FAIL",
+    "REPACK": "PASS",
+    "SHUTDOWN": "PASS",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "OVERALL": "FAIL"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 22,
+      "start_utc": "2026-12-27T11:56:30Z",
+      "end_utc": "2026-12-27T11:56:52Z",
+      "first_error": null
+    },
+    "TREE_DELTA": {
+      "status": "PASS",
+      "rc": 2,
+      "seconds": null,
+      "tree_ok": false,
+      "changed": 11,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INSTALLED_LIST": {
+      "status": "MATCH_TARGET",
+      "first_error": null
+    },
+    "APPLIED_ONLY": {
+      "status": "OBSERVED",
+      "first_error": null
+    },
+    "PANEL": {
+      "status": "NOT_AVAILABLE",
+      "first_error": null
+    },
+    "COUNT_MATCH": {
+      "status": "UNCONFIRMED",
+      "first_error": null
+    },
+    "PRIOR_OBSERVATION": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 62.38,
+      "passed": 30,
+      "total": 30,
+      "first_error": null
+    },
+    "HEALTH": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 21.57,
+      "passed": 235,
+      "total": 235,
+      "first_error": null
+    },
+    "REGRESSION": {
+      "status": "FAIL",
+      "rc": 124,
+      "seconds": 2700,
+      "passed": 402,
+      "failed": 4,
+      "selected": 774,
+      "first_error": "test_map_markers_follow_visible_recent_servers[history]"
+    },
+    "REPACK": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "files": 725,
+      "changed": 35,
+      "first_error": null
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 3034,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "870aed05690b4da380ae105da7f81e2232de02c6375d085fe41d0fd104f6a876",
+    "identity": "b3c570bcc60c230c103f84f0ced9ca109050f7f53c6a5febab48488ac7ddec25",
+    "tree": "74698018df580c6fb2cf61684aafee2ed12526d3f5e9f5facab03052cbdcf1a2",
+    "heads": "31764b4cb3a6123f27fab1f81532844bef1000b76f84151d4e2e1a686dd0b653",
+    "files": "7eb7ef40fab060ce30438086991c6dcd8610104f1e44d0f2b9b572fb4dc79bf0",
+    "ship": "968facf1cb38abfb1dde67e2c63b3b8780f0df13d5eb528934f7c60e73305fda",
+    "names": "485b0bc4689599dafbf8a6fe06c4928af64f6997099586f6a98ae85c3ed8cc06",
+    "previous_json": "2217e16995eb43ca11f77879b90def560be020277db1c885932a525a2560bce2",
+    "listing_hashes": "494e953af567bc0727b75c494d1b3aa88abb4c2860593e75260d565e5766aa74",
+    "installed_list_txt": "1b1bc8a8403f06e8592aa494b640ce265e2ebcd90b3d8e9f1e4611fdf681a333",
+    "applied_json": "b6c9a00d53020f5f704e4ed3e0653ae7e6a84ecbea6046e95327f2f78053fafc",
+    "prior_blockers": "d1671b77b52b672282d8b4e6b260f4445051032df03a7cc5529f35d47e22259c",
+    "host_checks": "9d4b5ec0ebcd45cf315f1e4a3cf15a9d6a5bbcc79324660773ff8a07ac379dd4",
+    "overlay": "7e2435f5476ae55043dda1aed975324a1853ba10fac32ea3a73b33e1675b6cc4",
+    "focus_log": "7b8dfb60a3545da128d02197eb8a3bc0cc4c1d61af722de25b443c17e6aefd0b",
+    "focus_xml": "a78c1bd7e48879a6594ef382405c9aee4c422f2a38f05c8f463622a337a93974",
+    "health_log": "20d40dec7b538ade28d1ac3b21523829ac3319cc99cb0e5a70d23174dab2380d",
+    "health_xml": "511dafa784102af1cc0c40ef48eae4c6316275e756ca92acf752bca59fc483fe",
+    "regression_log": "419a427f1d8f45f565c50da7677679e050269a5d985375ae598d2311e4e8c864",
+    "rc": "3f8724135e70affe7eae45882350466c3c8c15891bb2ed558603b0ea131f7d1b",
+    "suite_rcs": "4d46d172baa4ecf5165f2fa1694d622c140822e6565b71ec33caac57e6481bba",
+    "suite_summary": "071d285a1e617ec4a6ab7396a325a824a0cba33751fbcc7516ed783ec82a3dff",
+    "optional_tools": "076b75e5fd1718150b0b7fb063a9c3b1d6170ab5bf47c334ed225b1e7572ac01",
+    "env_log": "31e7d6d8fd3b56db327c2f3f7f411e9c707e6022fd23aae2d3abfcfbe7458e74",
+    "new_archive": "841f1a27fc1de1c62f83062b7a8ee99a5da53347990155b1a0ef915238fd2e91",
+    "new_archive_sidecar": "cf0c290cc1bda76346b0bda0dc9c1aea5421c9378df43c563488d6c44370fb8d",
+    "repack_audit": "06a70e160ad69e0dd605486685125443ae4c6446fb6346b0cdadbfb3fa136b9d",
+    "results_manifest": "0c0174ca28eb43d76f6156caccb0cb6006498ee87d02cb98110208f567db25ae",
+    "serial": "0185ec8c9023ae0a6c6ad15e3cba1cbada3ac8b50ecbd5335487a2a5e1191c12",
+    "run_host": "ff0560825b106383b2b540a531841d9a8756db85e813916498844d71c7d6868b",
+    "shutdown": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "image_check": "398e600c3a1802ce13af6358560e04a50deac34c0e721112939003afbf008b32"
+  },
+  "preservation": {
+    "inputs": true,
+    "pin_identity_tree": true,
+    "host_B_aggregates": true,
+    "prior_observation_private": true,
+    "focus_health_logs_xml": true,
+    "regression_log": true,
+    "new_archive_private": true,
+    "archive_sidecar": true,
+    "vm_manifest": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "published_binary": false,
+    "raw_xml_published": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
