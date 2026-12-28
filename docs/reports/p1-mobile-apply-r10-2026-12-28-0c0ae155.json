@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-apply-r10-2026-12-28-0c0ae155",
+  "task_sha": "02afd4f9c5df4a2bb38d5467b35da3be3b687fb6",
+  "task_sha256": "76886c108f34fc31ab37352a0c490718681751232514cd345e161199cd0602e7",
+  "card_sha256": "76886c108f34fc31ab37352a0c490718681751232514cd345e161199cd0602e7",
+  "candidate": "0c0ae1556dcd9197f5aa4630015ce6c4167ca3ae",
+  "parent": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+  "bundle_base": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+  "bundle_ref": "refs/heads/codex/mobile-recovered-quiet-20261228",
+  "bundle_sha256": "b76087cd9f2ad025d46edca8aa7e8b83f379639cf28aa0c1cda563a6f672e24c",
+  "candidate_tar_sha256": "b36479e9eaf0136cff536ed312878a0b3fbf1c64bc5a5eb1ca005df965218eb7",
+  "parent_tar_sha256": "9b19ee6e1765c285de9b6872cab5addd9ed7452fe8582e25b2a389b3a9fef14c",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "prior_report_sha": "787b6c57094b18847d844641aab5a76cd46a8ed2",
+  "prior_task_sha": "e167d5b263b3a4af7061a41646d6d3247d753d4b",
+  "prior_card_sha256": "a731f82c0f66be5b9010b2ebb0562aeb08b22398f951b6f25fd11776d6802e5b",
+  "prior_report_md_sha256": "09ca3d0a56d053d77719dcc3f6187da811a4a2b4a9e38b29165b37d8b20088bf",
+  "prior_report_json_sha256": "5fa30e664373f45f4276a4e0fe2bbcd3e0de2877924d9bad1d3f35e308d49ab7",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "install_possible": false,
+  "apply_started": false,
+  "host_touched": false,
+  "update_started": false,
+  "rollback_required": false,
+  "host_ready": "BLOCKED",
+  "apply": "SKIPPED",
+  "update": "SKIPPED",
+  "rollback": "SKIPPED",
+  "started_at_utc": "2026-12-28T07:54:55Z",
+  "finished_at_utc": "2026-12-28T07:55:08Z",
+  "model": "deepseek-v4.1-flash",
+  "head_checked": "787b6c57094b18847d844641aab5a76cd46a8ed2",
+  "working_version_before": "b5cbbdeb / v0.2.0 (ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236)",
+  "working_version_after": "UNCHANGED (b5cbbdeb / v0.2.0)",
+  "precondition": {
+    "readiness_task": "e167d5b263b3a4af7061a41646d6d3247d753d4b",
+    "readiness_report_commit": "787b6c57094b18847d844641aab5a76cd46a8ed2",
+    "readiness_status": "BLOCKED",
+    "readiness_outcomes": {
+      "CONTRACTS": "PASS",
+      "OBSERVATION": "BLOCKED",
+      "READINESS": "SKIPPED",
+      "HOST_READY": "BLOCKED",
+      "OVERALL": "BLOCKED"
+    },
+    "contracts_tests": 346,
+    "contracts_passed": 346,
+    "observation": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "seconds": 5402,
+      "reason": "XGW_PROFILE_QUIET_TIMEOUT",
+      "reads": 541,
+      "completed": 166,
+      "longest_quiet_s": 160.003,
+      "resets": 7,
+      "start_fresh_check": false,
+      "unavailable_distinct": 1,
+      "unavailable_complete_reads": 2,
+      "failed_again_after_recovery": 1,
+      "spares_changes": 143,
+      "spares_distinct": 36,
+      "builds": 115
+    },
+    "ready_dir_ready_present": false,
+    "reason": "Apply card forbids installation on BLOCKED/FAIL readmission; owner authorization applies only after full PASS including HOST_READY=PASS"
+  },
+  "prior_attempts": {
+    "p1-mobile-apply": "BLOCKED (no install)",
+    "p1-mobile-apply-r2": "BLOCKED (no install; backup retained)",
+    "p1-mobile-apply-r3": "BLOCKED (no install)",
+    "p1-mobile-apply-r4": "BLOCKED (no install)",
+    "p1-mobile-apply-r5": "BLOCKED (no install)",
+    "p1-mobile-apply-r6": "BLOCKED (no install)",
+    "p1-mobile-apply-r7": "BLOCKED (no install)",
+    "p1-mobile-apply-r8": "BLOCKED (no install)",
+    "p1-mobile-apply-r9": "BLOCKED (no install)"
+  },
+  "outcomes": {
+    "PIN": "BLOCKED",
+    "CONTRACTS": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "CONSOLE": "SKIPPED",
+    "BACKUP": "SKIPPED",
+    "DB_BACKUP": "SKIPPED",
+    "FINAL_HOST_READY": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "POST_FILES": "SKIPPED",
+    "SERVICES": "SKIPPED",
+    "VPN": "SKIPPED",
+    "LAN_WAN": "SKIPPED",
+    "DATABASE": "SKIPPED",
+    "GUI": "SKIPPED",
+    "WEB": "SKIPPED",
+    "MOBILE_GROUP": "SKIPPED",
+    "UPDATE": "SKIPPED",
+    "ROLLBACK": "SKIPPED",
+    "OVERALL": "BLOCKED"
+  },
+  "phases": {
+    "PIN": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONSOLE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "BACKUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "DB_BACKUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "FINAL_HOST_READY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "POST_FILES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "SERVICES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "VPN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "LAN_WAN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "DATABASE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "GUI": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "WEB": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "MOBILE_GROUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "UPDATE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "ROLLBACK": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "first_error": null,
+  "blocked_reason": "Readiness e167d5b2 published BLOCKED (contracts 346/346 pass, but recovered-quiet observation timed out after 5402s: XGW_PROFILE_QUIET_TIMEOUT, RC=3, longest quiet 160.003s <300s, 7 resets; one participant failed twice and recovered twice; spare profiles changed 143 times across 36 spares; 115 builds; readiness skipped; HOST_READY=BLOCKED); apply card forbids installation; no host actions taken",
+  "evidence": {
+    "readiness_report_commit": "787b6c57094b18847d844641aab5a76cd46a8ed2",
+    "readiness_md_sha256": "09ca3d0a56d053d77719dcc3f6187da811a4a2b4a9e38b29165b37d8b20088bf",
+    "readiness_json_sha256": "5fa30e664373f45f4276a4e0fe2bbcd3e0de2877924d9bad1d3f35e308d49ab7",
+    "readiness_card_sha256": "a731f82c0f66be5b9010b2ebb0562aeb08b22398f951b6f25fd11776d6802e5b",
+    "head": "787b6c57094b18847d844641aab5a76cd46a8ed2",
+    "apply_r10_report_before": "ABSENT",
+    "previous_backup_stage_retained_private": true
+  },
+  "preservation": {
+    "readiness_report_preserved_private": true,
+    "previous_backup_stage_retained_private": true,
+    "no_host_changes": true,
+    "no_sudo": true,
+    "no_config_db_subscription_log_access": true,
+    "old_reports_untouched": true,
+    "apply_report_published": true
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
