@@ -487,6 +487,52 @@ class RosterTrace:
         self.previous_us, self.members, self.spares = stamp, current, spares
 
 
+class SwapTrace:
+    """Track role changes per read, even when a checkpoint is never completed."""
+
+    def __init__(self, wall: float):
+        self.origin_us = int(wall * 1_000_000)
+        self.previous_us = None
+        self.previous_kind = None
+        self.changes = []
+        self.pending = []
+        self.unpaired = False
+
+    def add(self, raw: dict, row: dict, previous: dict, current: dict) -> bool:
+        # ProfileActivity has validated unique fingerprints across both roles.
+        stamp = int(raw["updated"] * 1_000_000) - self.origin_us
+        before = {key for key, (role, _) in previous.items() if role == "members"}
+        after = {key for key, (role, _) in current.items() if role == "members"}
+        stop = self.unpaired and row["kind"] == "complete"
+        if row["kind"] == "complete":
+            for change, expected in self.pending:
+                change["next_complete"] = {
+                    "offset_us": stamp, "same_roster": expected == after,
+                    "members": row["members"], "state": row["state"],
+                }
+            self.pending.clear()
+        if self.previous_us is not None and before != after:
+            added, removed = after - before, before - after
+            from_spares = len(added & previous.keys())
+            to_spares = len(removed & current.keys())
+            paired = len(added) == len(removed) == from_spares == to_spares == 1
+            change = {
+                "from_us": self.previous_us, "to_us": stamp,
+                "before_kind": self.previous_kind, "kind": row["kind"],
+                "before_count": len(before), "after_count": len(after),
+                "added": len(added), "removed": len(removed),
+                "from_spares": from_spares, "to_spares": to_spares,
+                "spares_before": len(previous) - len(before), "spares_after": len(current) - len(after),
+                "paired": paired, "assembly_state": row["rotation"]["assembly_state"],
+                "members": row["members"], "next_complete": None,
+            }
+            self.changes.append(change)
+            self.pending.append((change, after))
+            self.unpaired |= not paired
+        self.previous_us, self.previous_kind = stamp, row["kind"]
+        return stop
+
+
 def _waiting_issues(raw: dict, row: dict, *, recovery: bool) -> list[str]:
     """Only explicit transient states may interrupt the passive wait without ending it."""
     issues = list(row["issues"])
@@ -505,7 +551,9 @@ def _waiting_issues(raw: dict, row: dict, *, recovery: bool) -> list[str]:
 
 def observe(*, journal: bool, wait_for_idle_start: bool = False,
             wait_for_profile_quiet: bool = False, profile_trace: bool = False,
-            wait_for_recovery: bool = False, wait_for_stable_roster: bool = False) -> dict:
+            wait_for_recovery: bool = False, wait_for_stable_roster: bool = False,
+            swap_trace: bool = False) -> dict:
+    profile_trace = profile_trace or swap_trace
     wait_for_recovery = wait_for_recovery or wait_for_stable_roster
     roster_resets = 0
     last_roster_reset_s = None
@@ -516,10 +564,11 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
     initial_time = initial_since = initial_roster = None
     activity = ProfileActivity() if wait_for_profile_quiet or profile_trace or wait_for_recovery else None
     trace = RosterTrace(wall) if profile_trace else None
+    swaps = SwapTrace(wall) if swap_trace else None
     limit = IDLE_START_LIMIT if wait_for_idle_start else DURATION
     if wait_for_profile_quiet:
         limit = PROFILE_QUIET_LIMIT
-    if wait_for_recovery:
+    if wait_for_recovery or swap_trace:
         limit = RECOVERY_LIMIT
     if daemon is None or daemon.started > wall:
         reason = "SYSTEMD_DAEMON_STATE_UNCONFIRMED"
@@ -542,11 +591,14 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
             if profile_trace:
                 # This diagnostic follows failures and recoveries without
                 # ever offering the resulting series as a preflight start.
+                previous = activity.previous
                 reason = activity.add(raw, series, elapsed)
                 if reason:
                     break
                 if series.timeline[-1]["kind"] == "complete":
                     trace.add(raw)
+                if swaps is not None and swaps.add(raw, series.timeline[-1], previous, activity.previous):
+                    break
                 continue
             if not wait_for_idle_start and activity is None:
                 continue
@@ -627,6 +679,8 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
             report = Observation().report("SYSTEMD_DAEMON_CHANGED_DURING_READ")
             report.update(profile_activity=ProfileActivity().summary(), profile_trace_limit_s=limit,
                           roster_transitions=[], journal={"status": "SKIPPED"})
+    if swaps is not None:
+        report["swap_attempts"] = swaps.changes if report["status"] == "OBSERVED" else []
     return report
 
 
@@ -645,6 +699,8 @@ def main() -> int:
                        help="Restart the passive quiet interval after a verified one-for-one spare swap")
     modes.add_argument("--profile-trace", action="store_true",
                        help="Observe profiles and roster transitions for 20 minutes without requesting preflight")
+    modes.add_argument("--swap-trace", action="store_true",
+                       help="Trace all reads until an unpaired change and the next completion, up to 90 minutes")
     modes.add_argument("--assembly-history", nargs=2, type=int, metavar=("START", "END"),
                        help="Summarize past assembly events in a half-open Unix seconds interval")
     modes.add_argument("--profile-history", nargs=2, type=int, metavar=("START", "END"),
@@ -661,6 +717,8 @@ def main() -> int:
             parser.error(f"History requires a separate interval of at most {limit} seconds")
         result = assembly_history(start, end, profile_history=bool(args.profile_history),
                                   include_timeline=bool(args.member_history))
+    elif args.swap_trace:
+        result = observe(journal=args.rotation_journal, swap_trace=True)
     elif args.wait_for_stable_roster:
         result = observe(journal=args.rotation_journal, wait_for_stable_roster=True)
     else:

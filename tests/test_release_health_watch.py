@@ -30,13 +30,13 @@ def replay(monkeypatch):
 
     def run(rows, *, before=DAEMON, after=DAEMON, gap=False, wait_for_idle_start=False,
             wait_for_profile_quiet=False, profile_trace=False, wait_for_recovery=False,
-            wait_for_stable_roster=False):
+            wait_for_stable_roster=False, swap_trace=False):
         clock.t = 0
         inputs = iter(rows)
         limit = "IDLE_START_LIMIT" if wait_for_idle_start else "DURATION"
         if wait_for_profile_quiet:
             limit = "PROFILE_QUIET_LIMIT"
-        if wait_for_recovery or wait_for_stable_roster:
+        if wait_for_recovery or wait_for_stable_roster or swap_trace:
             limit = "RECOVERY_LIMIT"
         monkeypatch.setattr(watch, limit, (len(rows) - 1) * 10)
         monkeypatch.setattr(watch.window, "daemon_identity", iter([before, after]).__next__)
@@ -50,7 +50,8 @@ def replay(monkeypatch):
         monkeypatch.setattr(watch.window, "_read_snapshot", read)
         data = watch.observe(journal=False, wait_for_idle_start=wait_for_idle_start,
                              wait_for_profile_quiet=wait_for_profile_quiet, profile_trace=profile_trace,
-                             wait_for_recovery=wait_for_recovery, wait_for_stable_roster=wait_for_stable_roster)
+                             wait_for_recovery=wait_for_recovery, wait_for_stable_roster=wait_for_stable_roster,
+                             swap_trace=swap_trace)
         assert "private" not in json.dumps(data) and DAEMON.invocation not in json.dumps(data)
         assert data["journal"] == {"status": "SKIPPED"} and "ready" not in data
         return data
@@ -220,6 +221,91 @@ def _swap_spare(row):
     leaving = row["members"][0]
     row["members"][0] = dict(row["spares"][0], alive=True)
     row["spares"][0] = leaving
+
+
+def test_swap_trace_keeps_checkpoint_change_even_if_composition_returns(replay):
+    rows = [_profile_snapshot(t) for t in (0, 10, 20, 30)]
+    rows[1]["watchdog"]["phase"] = "checks"
+    rows[1]["assembly"]["state"] = "building"
+    rows[1]["members"][0]["fingerprint"] = "private-unseen"
+    result = replay(rows, swap_trace=True)
+    assert result["status"] == "OBSERVED" and not result["start_fresh_check"]
+    assert result["last"]["elapsed_s"] == 20 and result["roster_transitions"] == []
+    change, returned = result["swap_attempts"]
+    assert change["kind"] == "checkpoint" and change["assembly_state"] == "building"
+    assert change["before_kind"] == "complete" and change["from_us"] == 0 and change["to_us"] == 10_000_000
+    assert change["added"] == change["removed"] == 1 and not change["paired"]
+    assert change["from_spares"] == change["to_spares"] == 0
+    assert change["next_complete"]["same_roster"] is False
+    assert returned["kind"] == "complete" and returned["next_complete"] is None
+
+
+def test_swap_trace_separates_paired_changes_from_unconfirmed_roles(replay):
+    rows = [_profile_snapshot(t) for t in (0, 10, 20, 30, 40)]
+    for row in rows[1:]:
+        _swap_spare(row)
+    for row in rows[2:]:
+        row["members"][0]["fingerprint"] = "private-unseen"
+    rows[2]["watchdog"]["phase"] = "checks"
+    rows[3]["members"][0]["alive"] = None
+    result = replay(rows, swap_trace=True)
+    first, second = result["swap_attempts"]
+    assert first["paired"] and first["from_spares"] == first["to_spares"] == 1
+    assert not second["paired"] and second["from_spares"] == second["to_spares"] == 0
+    assert second["next_complete"]["same_roster"] is True
+    assert second["next_complete"]["members"] == {"alive": 1, "dead": 0, "unmeasured": 1}
+    assert result["last"]["elapsed_s"] == 30 and not result["start_fresh_check"]
+
+
+@pytest.mark.parametrize("role", ["new_member", "missing_spare", "multiple"])
+def test_swap_trace_explains_rejected_exchange(replay, role):
+    first, changed = _profile_snapshot(0), _profile_snapshot(10)
+    _swap_spare(changed)
+    if role == "new_member":
+        changed["members"][0]["fingerprint"] = "private-unseen"
+    elif role == "missing_spare":
+        changed["spares"].clear()
+    else:
+        changed["members"][1]["fingerprint"] = "private-second-new"
+    result = replay([first, changed], swap_trace=True)
+    change, = result["swap_attempts"]
+    assert not change["paired"] and change["next_complete"] is None
+    assert change["from_spares"] == int(role != "new_member")
+    assert change["to_spares"] == int(role != "missing_spare")
+    assert change["added"] == change["removed"] == (2 if role == "multiple" else 1)
+    assert not result["start_fresh_check"]
+
+
+def test_swap_trace_uses_all_reads_without_granting_a_quiet_window(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 401, 10)]
+    for row in rows[10:]:
+        _swap_spare(row)
+    rows[10]["watchdog"]["health_observed"] = rows[9]["watchdog"]["health_observed"]
+    result = replay(rows, swap_trace=True)
+    change, = result["swap_attempts"]
+    assert change["kind"] == "repeat" and change["paired"]
+    assert change["next_complete"]["same_roster"] and result["last"]["elapsed_s"] == 400
+    assert result["profile_trace_limit_s"] == 400 and not result["start_fresh_check"]
+
+
+def test_swap_trace_drops_evidence_on_daemon_restart(replay):
+    first, changed = _profile_snapshot(0), _profile_snapshot(10)
+    _swap_spare(changed)
+    result = replay([first, changed], swap_trace=True, after=DAEMON._replace(pid=124))
+    assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
+    assert result["swap_attempts"] == result["roster_transitions"] == []
+
+
+def test_swap_trace_cli_is_diagnostic_only(monkeypatch, capsys):
+    def observe(*, journal, swap_trace):
+        assert journal and swap_trace
+        return {"status": "OBSERVED", "start_fresh_check": False}
+
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--swap-trace"])
+    monkeypatch.setattr(watch, "observe", observe)
+    assert watch.main() == 0
+    assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED", "start_fresh_check": False}
 
 
 def test_stable_roster_waits_for_two_unmeasured_completions_then_full_window(replay):
