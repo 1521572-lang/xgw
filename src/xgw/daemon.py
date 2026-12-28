@@ -3534,6 +3534,10 @@ class Daemon:
             for key, callback in request.callbacks.items():
                 callbacks.pop(key, None)
                 callbacks[key] = callback
+            # Если профиль добавлен к уже выбранному составу, сохраняем причину
+            # перестановки в журнале. Новый явный состав по-прежнему имеет приоритет.
+            if request.profiles and request.prefer is None and base.prefer is not None:
+                reason = base.reason
             request = _BuildRequest(
                 request.prefer if request.prefer is not None else base.prefer,
                 base.urgent or request.urgent, reason,

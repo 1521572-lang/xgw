@@ -17,7 +17,8 @@ from xgw.apply import singbox_generation as generations
 from xgw.apply.applier import ApplyOutcome
 from xgw.config import Config
 from xgw.daemon import (
-    CORE_RECOVER, PROFILE_RECHECK, PROFILE_RETRY, SINGBOX_RETRY, TRIALS_META, ProfileWish,
+    CORE_RECOVER, PROFILE_RECHECK, PROFILE_RETRY, REBALANCE_EVERY, SINGBOX_RETRY, TRIALS_META,
+    ProfileWish,
 )
 from xgw.generator import builder, profiles
 from xgw.generator import fragment as fragmenting
@@ -26,6 +27,7 @@ from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
 from xgw.paths import Paths, atomic_write_json
 from xgw.watch.scan import ScanResult
+from xgw.watch.states import State
 
 ANYTLS = "anytls://pw@any.example:443?sni=any.example#%F0%9F%87%B8%F0%9F%87%AA%20AnyTLS"
 HY2 = ("hysteria2://s3cret@hy.example.com:443/?sni=hy.example.com"
@@ -290,6 +292,84 @@ def busy_profiles(dual):
         gate.set()
         if dual._build is not None:
             assert dual._build.done.wait(5)
+
+
+@pytest.mark.parametrize("role", ["spare", "member"])
+def test_rating_rebalance_keeps_its_reason_when_a_profile_arrives(
+    dual, monkeypatch, record_property, role,
+):
+    """Keep the original selection visible even if the worker has to start over."""
+    dual.source = _inventory([
+        links.VLESS_WS.replace("de.example.com", f"node-{index}.example.com")
+        for index in range(4)
+    ])
+    _start(dual)
+    view = dual.view()
+    kept, leaving = [info for info in view if info.role == "proxy"]
+    incoming, spare = dual.spares(capability="dual", tls=True)
+    scores = {kept.fingerprint: 20, leaving.fingerprint: 10,
+              incoming.fingerprint: 100, spare.fingerprint: 5}
+    monkeypatch.setattr(dual, "_score", lambda info, observatory=None: scores[info.fingerprint])
+    dual.t += REBALANCE_EVERY + 1
+    dual.store.save_scan(incoming.probe_tag, "OK", 65536, 0.5, "", ts=dual.wall())
+    dual.scan_queue.clear()
+    dual.refresh_wait = 0
+    previous = set(dual.events())
+    gate, entered, calls = _blocked_build(dual)
+    try:
+        assert not dual._rebalance(view, dual.observatory, State.HEALTHY)
+        assert entered.wait(1)
+        first = dual._build
+        assert set(first.request.prefer) == {kept.fingerprint, incoming.fingerprint}
+        target = spare if role == "spare" else kept
+        if role == "spare":
+            dual._profile_note(spare, "FROZEN")
+        else:
+            dual._profile_wanted[kept.fingerprint] = ProfileWish(
+                profiles.XRAY_FRAGMENT, True, [], kept.profile, escalate=True,
+            )
+        assert not dual._profile_step(view)
+        deferred = target.fingerprint in dual._profile_wanted
+        if not deferred:
+            assert dual._build_next.prefer == first.request.prefer
+            assert set(dual._build_next.profiles) == {target.fingerprint}
+        gate.set()
+        assert first.done.wait(5)
+        dual._finish_build()
+        if dual._build is not None:
+            assert dual._build.done.wait(5) and dual._finish_build()
+        if deferred:
+            dual._build_applied = False
+            dual.refresh_wait = None
+            assert dual._profile_step(dual.view())
+    finally:
+        gate.set()
+        if dual._build is not None:
+            assert dual._build.done.wait(5)
+
+    members = {info.fingerprint for info in dual.view() if info.role == "proxy"}
+    assert members == {kept.fingerprint, incoming.fingerprint}
+    assert dual.profile(target) == profiles.XRAY_FRAGMENT
+    assert set(dual._profile_trial) == {target.fingerprint}
+    assert set(_saved(dual)["trials"]) == {target.fingerprint}
+    assert not dual._profile_wanted and dual._build_next is None
+    events = [event for event in dual.events() if event not in previous]
+    metrics = {
+        "role": role, "deferred": deferred, "discarded": first.discard,
+        "builds": len(calls), "applies": len(dual.applied),
+        "urgent": [urgent for _, urgent in dual.applied],
+        "proposals": sum(e.startswith("rotation: в работу — ") for e in events),
+        "rating": sum(e.startswith("apply: перестановка по рейтингу: ") for e in events),
+        "profile": sum(e.startswith("apply: профиль обхода: ") for e in events),
+        "members_changed": members != {kept.fingerprint, leaving.fingerprint},
+    }
+    record_property("profile_overlap", json.dumps(metrics, sort_keys=True))
+    assert metrics["proposals"] == 1 and metrics["members_changed"]
+    assert metrics["rating"] == 1
+    assert metrics["profile"] == int(role == "spare")
+    assert deferred == (role == "spare") and first.discard == (role == "member")
+    assert metrics["builds"] == 2 and metrics["applies"] == 1 + int(deferred)
+    assert metrics["urgent"] == ([False, False] if deferred else [True])
 
 
 def test_spare_trials_share_the_next_build_without_discarding_the_first(dual, busy_profiles):
