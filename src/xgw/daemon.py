@@ -1173,16 +1173,7 @@ class Daemon:
                 # freepool-recovery, youtube: режим «весь дом» не появлялся в ней 3 минуты).
                 self.log.warning("шаг watchdog занял %d с — состояние обновлено с опозданием (%s)",
                                  spent, self._tick_work())
-            pause = WAN_DOWN_INTERVAL if state is State.WAN_DOWN else self.cfg.watchdog.interval_s
-            if self.cfg.zapret2.mode == "standalone":
-                pause = min(pause, zapret2.START_POLL if self._zapret2.start_deadline is not None
-                            else 15)
-            elif (state is not State.WAN_DOWN and self.cfg.zapret2.probe_enabled
-                  and self._zapret2.start_deadline is not None
-                  and self.clock() < self._zapret2.start_deadline):
-                pause = min(pause, zapret2.START_POLL)
-            if self._build is not None or self._build_next is not None:
-                pause = min(pause, 5)  # сводка продолжает обновляться во время сборки
+            pause = self._watchdog_pause(state)
             manual_scan_ready = (self._manual_scan and bool(self.scan_queue)
                                  and not self.probe_target and not self._diag_partial)
             if manual_scan_ready:
@@ -1238,6 +1229,25 @@ class Daemon:
         with cleanup("store"):
             self.store.close()
         self.log.info("демон XGW остановлен" if stop.is_set() else "настройки изменены")
+
+    def _watchdog_pause(self, state: State) -> float:
+        """Интервал до поправки на ручной скан, разброс и ближайшие сроки."""
+        pause = WAN_DOWN_INTERVAL if state is State.WAN_DOWN else self.cfg.watchdog.interval_s
+        if self.cfg.zapret2.mode == "standalone":
+            pause = min(pause, zapret2.START_POLL if self._zapret2.start_deadline is not None
+                        else 15)
+        elif (state is not State.WAN_DOWN and self.cfg.zapret2.probe_enabled
+              and self._zapret2.start_deadline is not None
+              and self.clock() < self._zapret2.start_deadline):
+            pause = min(pause, zapret2.START_POLL)
+        # Если первая порция профилей ждёт продолжения планового скана, используем
+        # тот же интервал, что и при сборке. Без решений запасных скан идёт как обычно.
+        collecting = (
+            state is State.HEALTHY and self._planned_scan_deferred and bool(self._profile_wanted)
+        )
+        if self._build is not None or self._build_next is not None or collecting:
+            pause = min(pause, 5)
+        return pause
 
     def close_traffic_metrics(self) -> None:
         if self._fresh_traffic is not None:

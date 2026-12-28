@@ -17,7 +17,9 @@ from xgw import engine, fetch, nfqws2, usage, zapret2
 from xgw.apply.applier import ApplyOutcome
 from xgw.apply.singbox import SingboxOutcome
 from xgw.config import Config, Subscription
-from xgw.daemon import MEDIA_RETRY, MEDIA_VERIFY, SERVER_DNS_INTERVAL, Daemon, ShutdownTiming
+from xgw.daemon import (
+    MEDIA_RETRY, MEDIA_VERIFY, SERVER_DNS_INTERVAL, Daemon, ProfileWish, ShutdownTiming,
+)
 from xgw.generator import builder, profiles
 from xgw.model import raw_to_node
 from xgw.parsers.common import parse_links_text
@@ -4637,6 +4639,26 @@ def test_watchdog_schedule_while_building_keeps_short_period(daemon, monkeypatch
     daemon._build_next = object()
     starts, sleeps = _scheduled_run(daemon, monkeypatch, State.HEALTHY, [2, 2])
     assert starts == [0, 5] and sleeps == [3, 3]
+
+
+@pytest.mark.parametrize(("state", "deferred", "pending", "work", "period"), [
+    (State.HEALTHY, True, True, 2, 5),
+    (State.HEALTHY, True, True, 8, 5),
+    (State.HEALTHY, True, False, 2, 20),
+    (State.HEALTHY, False, True, 2, 20),
+    (State.WAN_DOWN, True, True, 2, 60),
+], ids=["collecting", "overrun", "scan-only", "pending-only", "wan-down"])
+def test_watchdog_schedule_pending_profiles(
+    daemon, monkeypatch, state, deferred, pending, work, period,
+):
+    daemon._planned_scan_deferred = deferred
+    if pending:
+        daemon._profile_wanted["spare"] = ProfileWish(
+            profiles.XRAY_FRAGMENT, True, [], profiles.XRAY_DEFAULT,
+        )
+    starts, sleeps = _scheduled_run(daemon, monkeypatch, state, [work, work])
+    wait = period if state is State.WAN_DOWN else max(0, period - work)
+    assert starts == [0, work + wait] and sleeps == [wait, wait]
 
 
 @pytest.mark.parametrize(("now", "state", "pause"), [

@@ -271,11 +271,11 @@ def _timed_ticks(dual, monkeypatch, build_s, gap_s, record_property):
                             or dual._profile_trial or dual.scan_queue)
         if not work_remains:
             break
-        # Use the normal watchdog period, shortened during a build. A completed
-        # worker wakes the watchdog early, but never interrupts an active scan.
-        period = dual.cfg.watchdog.interval_s
+        # Use the daemon's interval at the midpoint of the jitter range.
+        # A completed worker can wake the watchdog, but never interrupts a scan.
+        period = dual._watchdog_pause(State.HEALTHY)
         if pending is not None:
-            period = min(5, period, origin + starts[-1] + build_s - tick_start)
+            period = min(period, origin + starts[-1] + build_s - tick_start)
         dual.t = max(dual.t, tick_start + period)
     assert len(starts) == dual._build_count - initial_builds
     assert len(starts) == len(ends) + int(pending is not None)
