@@ -301,15 +301,17 @@ def _journal_lines(invocation: str, start: int, end: int, reads: Counter) -> Ite
         raise ValueError
 
 
-def rotation_counts(invocation: str, start: float, end: float) -> dict:
+def rotation_counts(invocation: str, start: float, end: float, *,
+                    assembly_history: bool = False) -> dict:
     """Return no partial counters if any page is missing, invalid or over budget."""
     reads = Counter()
     try:
+        stop = int(end) if assembly_history else int(end) + 1
         evidence = summarize(
-            _journal_lines(invocation, int(start), int(end) + 1, reads), invocation,
+            _journal_lines(invocation, int(start), stop, reads), invocation,
             window=(int(start * 1_000_000), int(end * 1_000_000)),
             include_event_ages=True, include_related_changes=True, include_restart_sections=True,
-            include_apply_sources=True,
+            include_apply_sources=True, include_assembly_intervals=assembly_history,
         )
     except _JournalLimit:
         return {"status": "TRUNCATED"}
@@ -322,6 +324,17 @@ def rotation_counts(invocation: str, start: float, end: float) -> dict:
     if not evidence["records"]:
         return {"status": "NO_VISIBLE_RECORDS"}
     return {"status": "OBSERVED", "counts": evidence, "reads": dict(reads)}
+
+
+def assembly_history(start: int, end: int) -> dict:
+    """Read an earlier interval only when the current invocation spans it."""
+    daemon = window.daemon_identity()
+    if daemon is None or daemon.started > start or end > time.time():
+        return {"status": "BLOCKED", "reason": "XGW_JOURNAL_WINDOW_UNCONFIRMED"}
+    report = rotation_counts(daemon.invocation, start, end, assembly_history=True)
+    if window.daemon_identity() != daemon:
+        return {"status": "BLOCKED", "reason": "SYSTEMD_DAEMON_CHANGED_DURING_READ"}
+    return report
 
 
 def observe(*, journal: bool, wait_for_idle_start: bool = False) -> dict:
@@ -398,10 +411,18 @@ def main() -> int:
                         help="Also count visible xgw.service events in this observation")
     parser.add_argument("--wait-for-idle-start", action="store_true",
                         help="Wait up to ten minutes for a fresh idle completion before a separate preflight")
+    parser.add_argument("--assembly-history", nargs=2, type=int, metavar=("START", "END"),
+                        help="Summarize past assembly events in a half-open Unix seconds interval")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for read-only observation")
-    result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start)
+    if args.assembly_history:
+        start, end = args.assembly_history
+        if args.rotation_journal or args.wait_for_idle_start or not (0 < start < end <= start + 3600):
+            parser.error("--assembly-history requires a separate interval of at most 3600 seconds")
+        result = assembly_history(start, end)
+    else:
+        result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start)
     print(json.dumps(result, sort_keys=True, allow_nan=False))
     return 0 if result["status"] == "OBSERVED" else 3
 

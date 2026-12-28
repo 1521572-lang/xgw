@@ -39,6 +39,79 @@ def test_apply_sources_are_opt_in_scoped_and_do_not_expose_unknown_text():
     assert result == legacy
 
 
+def _assembly(event, seconds, **fields):
+    return _row(check.EVENTS[event] + " private", __REALTIME_TIMESTAMP=str(seconds * 1_000_000),
+                **fields)
+
+
+def test_assembly_intervals_count_finished_sources_and_gaps():
+    rows = [
+        _assembly("build_started", 10),
+        _row("apply: профиль обхода: применено через API без перезапуска", __REALTIME_TIMESTAMP="12000000"),
+        _assembly("build_finished", 15),
+        _assembly("build_started", 25),
+        _assembly("build_discarded", 30),
+        _assembly("build_started", 330),
+        _assembly("build_finished", 335),
+    ]
+    options = {"window": (0, 360_000_000), "include_apply_sources": True}
+    result = check.summarize(rows, INVOCATION, include_assembly_intervals=True, **options)
+    assert result.pop("assembly_intervals") == {
+        "finished_by_source": {"profile_apply": 1, "unknown": 1},
+        "unpaired_boundaries": 0, "open_at_end": False, "ambiguous_applies": 0,
+        "clock_regressions": 0, "gaps": 2, "gaps_at_least_300s": 1,
+        "min_gap_us": 10_000_000, "max_gap_us": 300_000_000,
+    }
+    assert result == check.summarize(rows, INVOCATION, **options)
+    assert "private" not in json.dumps(result)
+
+
+def test_assembly_intervals_ignore_other_invocations_and_boundaries():
+    rows = [
+        _assembly("build_started", 9),
+        _assembly("build_finished", 10),
+        _assembly("build_started", 20, _SYSTEMD_INVOCATION_ID="b" * 32),
+        _assembly("build_started", 30),
+        _assembly("build_finished", 40),
+    ]
+    result = check.summarize(rows, INVOCATION, window=(10_000_000, 40_000_000),
+                             include_assembly_intervals=True)
+    intervals = result["assembly_intervals"]
+    assert intervals["open_at_end"] and intervals["unpaired_boundaries"] == 1
+    assert intervals["gaps"] == 0 and intervals["max_gap_us"] is None
+    assert intervals["finished_by_source"] == {}
+
+
+def test_assembly_intervals_do_not_guess_source_when_multiple_applies():
+    rows = [
+        _assembly("build_started", 1),
+        _row("apply: профиль обхода: private", __REALTIME_TIMESTAMP="2000000"),
+        _row("apply: private", __REALTIME_TIMESTAMP="3000000"),
+        _assembly("build_finished", 4),
+    ]
+    result = check.summarize(rows, INVOCATION, window=(0, 5_000_000),
+                             include_assembly_intervals=True)
+    assert result["assembly_intervals"]["finished_by_source"] == {"ambiguous": 1}
+    assert result["assembly_intervals"]["ambiguous_applies"] == 1
+    assert "private" not in json.dumps(result)
+
+
+def test_assembly_intervals_break_on_clock_regression_and_missing_finish():
+    rows = [_assembly("build_started", 1), _assembly("build_finished", 10),
+            _assembly("build_started", 2), _assembly("build_started", 12),
+            _assembly("build_finished", 13)]
+    result = check.summarize(rows, INVOCATION, window=(0, 20_000_000),
+                             include_assembly_intervals=True)
+    intervals = result["assembly_intervals"]
+    assert intervals["clock_regressions"] == intervals["unpaired_boundaries"] == 1
+    assert intervals["gaps"] == 0 and intervals["min_gap_us"] is None
+
+
+def test_assembly_intervals_require_bounds():
+    with pytest.raises(ValueError, match="fixed window"):
+        check.summarize([], INVOCATION, include_assembly_intervals=True)
+
+
 def test_counts_only_current_assembly_and_rotation_without_copying_messages():
     rows = [
         _row("<6>2026-12-14 08:00:00,000 INFO xgw.daemon: сборка конфига начата — private"),

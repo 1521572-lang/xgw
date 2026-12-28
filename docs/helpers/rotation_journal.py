@@ -130,6 +130,51 @@ class _RotationErrorSpacing:
         }
 
 
+class _AssemblyIntervals:
+    """Pair only visible build boundaries. Log gaps are not a health window."""
+
+    def __init__(self):
+        self.started = self.closed = self.last_stamp = None
+        self.source = None
+        self.gaps = []
+        self.pairs = {}
+        self.unpaired = self.ambiguous = self.regressions = 0
+
+    def observe(self, stamp: int, event: str | None, source: str | None) -> None:
+        if self.last_stamp is not None and stamp < self.last_stamp:
+            self.regressions += 1
+            self.started = self.closed = None
+        self.last_stamp = stamp
+        if event == "build_started":
+            if self.started is not None:
+                self.unpaired += 1
+            if self.closed is not None:
+                self.gaps.append(stamp - self.closed)
+            self.started, self.closed, self.source = stamp, None, None
+        elif event in ("build_finished", "build_discarded"):
+            if self.started is None:
+                self.unpaired += 1
+                self.closed = None
+                return
+            if event == "build_finished":
+                label = self.source or "unknown"
+                self.pairs[label] = self.pairs.get(label, 0) + 1
+            self.started, self.closed = None, stamp
+        elif source is not None and self.started is not None:
+            self.source = source if self.source is None else "ambiguous"
+            if self.source == "ambiguous":
+                self.ambiguous += 1
+
+    def summary(self) -> dict:
+        return {
+            "finished_by_source": self.pairs, "unpaired_boundaries": self.unpaired,
+            "open_at_end": self.started is not None, "ambiguous_applies": self.ambiguous,
+            "clock_regressions": self.regressions, "gaps": len(self.gaps),
+            "gaps_at_least_300s": sum(gap >= 300_000_000 for gap in self.gaps),
+            "min_gap_us": min(self.gaps, default=None), "max_gap_us": max(self.gaps, default=None),
+        }
+
+
 def _xray_restart_labels(reason: str) -> set[str | None]:
     prefix = XRAY_RESTART_REQUIRED + ": "
     if not reason.startswith(prefix):
@@ -147,11 +192,14 @@ def summarize(
     lines: Iterable[str], invocation: str, *, window: tuple[int, int] | None = None,
     include_spacing: bool = False, include_event_ages: bool = False,
     include_restart_sections: bool = False, include_related_changes: bool = False,
-    include_apply_sources: bool = False,
+    include_apply_sources: bool = False, include_assembly_intervals: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     if include_event_ages and window is None:
         raise ValueError("event ages require a fixed window")
+    if include_assembly_intervals and window is None:
+        raise ValueError("assembly intervals require a fixed window")
+    intervals = _AssemblyIntervals() if include_assembly_intervals else None
     latest = dict.fromkeys((*EVENTS, "xray_restart_required")) if include_event_ages else None
     counts = dict.fromkeys(EVENTS, 0)
     outcomes = dict.fromkeys(APPLY_MODES, 0)
@@ -194,7 +242,8 @@ def summarize(
             first = timestamp if first is None else min(first, timestamp)
             last = timestamp if last is None else max(last, timestamp)
         body = log_body(row["MESSAGE"])
-        if include_apply_sources and body.startswith("apply: "):
+        source = None
+        if (include_apply_sources or intervals is not None) and body.startswith("apply: "):
             source, outcome = "other", "unknown"
             for prefix, label in APPLY_SOURCES.items():
                 if body.startswith(prefix):
@@ -204,6 +253,9 @@ def summarize(
                     break
             bucket = sources.setdefault(source, {})
             bucket[outcome] = bucket.get(outcome, 0) + 1
+        event = next((name for name, prefix in EVENTS.items() if body.startswith(prefix)), None)
+        if intervals is not None:
+            intervals.observe(timestamp, event, source)
         if related_applies is not None:
             if body.startswith(RATING_PROPOSAL):
                 rating_proposals += 1
@@ -219,7 +271,6 @@ def summarize(
                 outcomes[mode] += 1
                 last_event = "rotation_apply_" + mode
             continue
-        event = next((name for name, prefix in EVENTS.items() if body.startswith(prefix)), None)
         if event is not None:
             counts[event] += 1
             last_event = event
@@ -272,6 +323,8 @@ def summarize(
                                      **related_applies}
     if include_apply_sources:
         result["apply_sources"] = sources
+    if intervals is not None:
+        result["assembly_intervals"] = intervals.summary()
     return result
 
 

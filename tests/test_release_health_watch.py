@@ -336,6 +336,51 @@ def test_unavailable_journal_is_not_zero_events(monkeypatch, body, reason):
     assert watch.rotation_counts(DAEMON.invocation, 10, 20) == {"status": reason}
 
 
+def test_assembly_history_binds_process_and_exact_end(monkeypatch):
+    monkeypatch.setattr(watch.window, "daemon_identity", lambda: DAEMON)
+    monkeypatch.setattr(watch.time, "time", lambda: 3000)
+
+    def read(cmd, **kwargs):
+        assert "--since=@1600" in cmd and "--until=@1700" in cmd
+        rows = [_entry(1_600_000_000, "сборка конфига начата — private"),
+                _entry(1_690_000_000, "конфиг собран в фоне за private"),
+                _entry(1_700_000_000, "сборка конфига начата — private")]
+        return SimpleNamespace(stdout=b"\n".join(rows))
+
+    monkeypatch.setattr(watch.subprocess, "run", read)
+    result = watch.assembly_history(1600, 1700)
+    assert result["status"] == "OBSERVED" and result["counts"]["records"] == 2
+    assert result["counts"]["assembly_intervals"]["finished_by_source"] == {"unknown": 1}
+    assert "private" not in json.dumps(result) and DAEMON.invocation not in json.dumps(result)
+
+
+@pytest.mark.parametrize("bounds", [(1400, 1600), (1600, 3100)])
+def test_assembly_history_rejects_unconfirmed_interval(monkeypatch, bounds):
+    monkeypatch.setattr(watch.window, "daemon_identity", lambda: DAEMON)
+    monkeypatch.setattr(watch.time, "time", lambda: 3000)
+    monkeypatch.setattr(watch, "rotation_counts", lambda *_a, **_kw: pytest.fail("unexpected read"))
+    assert watch.assembly_history(*bounds) == {
+        "status": "BLOCKED", "reason": "XGW_JOURNAL_WINDOW_UNCONFIRMED",
+    }
+
+
+def test_assembly_history_discards_data_after_daemon_change(monkeypatch):
+    monkeypatch.setattr(watch.window, "daemon_identity", iter([DAEMON, None]).__next__)
+    monkeypatch.setattr(watch, "rotation_counts", lambda *_a, **_kw: {"status": "OBSERVED"})
+    assert watch.assembly_history(1600, 1700) == {
+        "status": "BLOCKED", "reason": "SYSTEMD_DAEMON_CHANGED_DURING_READ",
+    }
+
+
+def test_assembly_history_cli_rejects_mixed_modes(monkeypatch, capsys):
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--assembly-history", "1600", "1700",
+                                       "--wait-for-idle-start"])
+    with pytest.raises(SystemExit) as exc:
+        watch.main()
+    assert exc.value.code == 2 and "--assembly-history requires" in capsys.readouterr().err
+
+
 def test_real_root_rejected_before_observation(monkeypatch):
     monkeypatch.setattr(watch.os, "geteuid", lambda: 0)
     monkeypatch.setattr(sys, "argv", ["health-watch"])
