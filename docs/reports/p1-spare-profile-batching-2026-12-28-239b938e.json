@@ -1,0 +1,419 @@
+{
+  "schema": 1,
+  "job_id": "p1-spare-profile-batching-2026-12-28-239b938e",
+  "task_sha": "33e199ed20faa1c0c0f50cfc3bb888d25f87a548",
+  "task_sha256": "06ebb4d5c8eb45b67ed68bb802870fa0cea2442d69e4412380bf84d2b63344c5",
+  "card_sha256": "06ebb4d5c8eb45b67ed68bb802870fa0cea2442d69e4412380bf84d2b63344c5",
+  "candidate": "239b938e736e768b6b52371dcbb7e35f39f37a6f",
+  "parent": "75272266c322da657b2b4d0071f8a2691d01f4b0",
+  "bundle_base": "75272266c322da657b2b4d0071f8a2691d01f4b0",
+  "bundle_ref": "refs/heads/codex/spare-profile-batching-20261228",
+  "bundle_sha256": "6f7289d097a1b48b9230bc56f868b2dc5c53a2ff0ebb483d238c45a2833c09d6",
+  "candidate_tar_sha256": "536e4c115a40406c8a65006dac9d066cb04092ae4b8fd2f09a98db77359792b7",
+  "parent_tar_sha256": "d3a4c0709467471109bbd7a7208efeb1a5204baa8e69a2da49bb2b93d8534d7b",
+  "prior_report_sha": "0d0805a1876b516175e91fe077391fcbcfc85533",
+  "prior_task_sha": "176ba6f0ff1590da47faf0736d8cd42d6ae9b7bc",
+  "prior_report_md_sha256": "b9f7ad9894b426996cf85f37767ad76fb599a0e62a62146cad615ff5a5754de5",
+  "prior_report_json_sha256": "bf2d1e4af4a629f3f2f35d98f2e1dfbead55c57ef187f1762e64b42efe103522",
+  "files_sha256": "b8bd5899e109f7562b5a079cfd33d2211b3d729c80a76e2a332e72685ceb7605",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "787b6c57094b18847d844641aab5a76cd46a8ed2",
+  "health_report_json_sha256": "5fa30e664373f45f4276a4e0fe2bbcd3e0de2877924d9bad1d3f35e308d49ab7",
+  "release_changed": [
+    "src/xgw/daemon.py"
+  ],
+  "reference_r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": false,
+  "started_at_utc": "2026-12-28T08:36:15Z",
+  "finished_at_utc": "2026-12-28T09:05:19Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 7,
+    "files": {
+      "candidate.tar": "536e4c115a40406c8a65006dac9d066cb04092ae4b8fd2f09a98db77359792b7",
+      "parent.tar": "d3a4c0709467471109bbd7a7208efeb1a5204baa8e69a2da49bb2b93d8534d7b",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "files": "b8bd5899e109f7562b5a079cfd33d2211b3d729c80a76e2a332e72685ceb7605",
+      "release-files": "2de88a31797dee2bf6e43e73b54478abe90aeafd7c22250fe9296047376045ae",
+      "previous.json": "bf2d1e4af4a629f3f2f35d98f2e1dfbead55c57ef187f1762e64b42efe103522",
+      "health.json": "5fa30e664373f45f4276a4e0fe2bbcd3e0de2877924d9bad1d3f35e308d49ab7"
+    },
+    "sources_sha256": "d1ec5d8cb3c42c625bcc8d85b163ee9b2eec40d92c7f7aa280e84082e54535f0"
+  },
+  "tree": {
+    "status": "PASS",
+    "changed_files": [
+      "src/xgw/daemon.py",
+      "tests/test_dualcore.py"
+    ],
+    "changed_count": 2,
+    "release_files": [
+      "src/xgw/daemon.py"
+    ],
+    "release_changed": [
+      "src/xgw/daemon.py"
+    ],
+    "release_changed_count": 1,
+    "names_count": 38,
+    "candidate_only": 76,
+    "reference_r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "files_sha256": "b8bd5899e109f7562b5a079cfd33d2211b3d729c80a76e2a332e72685ceb7605",
+    "release_files_sha256": "2de88a31797dee2bf6e43e73b54478abe90aeafd7c22250fe9296047376045ae",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/spare-profile-batching-20261228",
+    "candidate": "239b938e736e768b6b52371dcbb7e35f39f37a6f",
+    "heads_sha256": "4d375ac6485057eea6aca9b1e4e7318d506b2d100b1950a2525dd69b0aedd532",
+    "first_error": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-28T08:36:15Z",
+    "end_utc": "2026-12-28T08:36:21Z",
+    "seconds": 6,
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 7,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "repro": {
+    "status": "PASS",
+    "rc": 1,
+    "expected_rc": 1,
+    "seconds": 9,
+    "start_utc": "2026-12-28T08:36:21Z",
+    "end_utc": "2026-12-28T08:36:30Z",
+    "tests": 1,
+    "passed": 0,
+    "failed": 1,
+    "skipped": 0,
+    "outcome": "expected_failure",
+    "failing_test": "tests/test_dualcore.py::test_spare_trials_share_the_next_build_without_discarding_the_first",
+    "failure_line": "tests/test_dualcore.py:302",
+    "assertion": "assert dual._build is job and not job.discard and dual._build_next is None",
+    "observed": "first build has discard=True; assertion fails at 'not job.discard' (short-circuit before _build_next check)",
+    "expected_behavior": "first build is not discarded; two spare profile requests are batched into the next build",
+    "junit_sha256": "2a0eb46cda4c44aec11667736b7c70d083480241a7a77092a2ed12b445305d75",
+    "log_sha256": "4c677d57ce1c2e991ce82140fed181c3a203e57ca8831869c9d8c5c919f709e1",
+    "first_error": null
+  },
+  "focus": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 27.7,
+    "start_utc": "2026-12-28T08:36:30Z",
+    "end_utc": "2026-12-28T08:36:58Z",
+    "tests": 13,
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "junit_sha256": "394b07a778950a8f0e6e0d05e6c68ccdd8ddbf4b4b04caa38558df1e2499b4ee",
+    "log_sha256": "2e084f02961b249f322068749aba794052c14acd20cd64e0e3c1696cc94af3dc",
+    "three_spares": {
+      "builds": 2,
+      "applies": 2,
+      "discards": 0,
+      "saved_trials": 3,
+      "first_profile_applied_separately": true,
+      "remaining_two_batched": true,
+      "probes_only_on_applied_profiles": true
+    },
+    "revalidation_cases": [
+      "promoted",
+      "removed",
+      "profile",
+      "port"
+    ],
+    "checks_after_apply": [
+      "pending spare excluded from selection with old success",
+      "revalidation rejects promoted/removed/profile-changed/port-changed spare before submission",
+      "urgent member request preempts spare batch; spare stays pending",
+      "auto mode disabled clears pending spare",
+      "pending spare not submitted on top of existing queue",
+      "pending profile recheck waits for current assembly",
+      "saved trial not replayed during profile build",
+      "rejected spare batch records no unapplied trial",
+      "scan during assembly preserves next trial"
+    ],
+    "first_error": null
+  },
+  "regression": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 824,
+    "start_utc": "2026-12-28T08:50:29Z",
+    "end_utc": "2026-12-28T09:04:13Z",
+    "tests": 552,
+    "passed": 550,
+    "failed": 0,
+    "skipped": 2,
+    "skipped_tests": [
+      {
+        "test": "tests/test_fragment.py::test_xray_accepts_the_config_with_fragmenting",
+        "reason": "нужен Xray (XGW_XRAY_BIN)"
+      },
+      {
+        "test": "tests/test_fragment.py::test_xray_accepts_managed_finalmask_and_xhttp_xmux",
+        "reason": "нужен Xray (XGW_XRAY_BIN)"
+      }
+    ],
+    "junit_sha256": "8ebd0d6d101af6b6e52a0a6650f445b189d9f983fc6ade39db76c426a0774bd3",
+    "log_sha256": "5df183e760a7ab3e8a67b528374b5cfd397b8fd00ce5f266b326e2473ad9db29",
+    "first_error": null
+  },
+  "compare": {
+    "status": "PASS",
+    "old": 539,
+    "new": 13,
+    "total": 552,
+    "preserved": 539,
+    "same_outcomes": true,
+    "added_only_focus": true,
+    "skipped_in_both": 2,
+    "skipped_reason": "native Xray binary absent (XGW_XRAY_BIN)",
+    "log_sha256": "1ed46b956687e697c44e7efb48d75cc87e15fc950ede33f9309e67b6baaf19ce",
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 8.9,
+    "tests": 358,
+    "passed": 358,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 103,
+      "test_release_stable_health": 92,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 32,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "cli_regression": "PASS",
+    "junit_sha256": "28f77d0d08ad1cb65ddd308fcf4fcc04547be05d3ff025bd3b022a732c5fcaf6",
+    "log_sha256": "d73773c3f1434163c343b21708526af096222c2a29bede4356b2092a9d7326a1",
+    "first_error": null
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "REPRO": null,
+    "FOCUS": null,
+    "PARENT": null,
+    "REGRESSION": null,
+    "COMPARE": null,
+    "CONTRACTS": null
+  },
+  "blocked_reason": null,
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "REPRO": "PASS",
+    "FOCUS": "PASS",
+    "PARENT": "PASS",
+    "REGRESSION": "PASS",
+    "COMPARE": "PASS",
+    "CONTRACTS": "PASS",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "OVERALL": "PASS",
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 6,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "REPRO": {
+      "status": "PASS",
+      "rc": 1,
+      "seconds": 9,
+      "tests": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "expected_failure": true,
+      "first_error": null
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 27.7,
+      "tests": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "PARENT": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 811,
+      "tests": 539,
+      "passed": 537,
+      "failed": 0,
+      "skipped": 2,
+      "first_error": null
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 824,
+      "tests": 552,
+      "passed": 550,
+      "failed": 0,
+      "skipped": 2,
+      "first_error": null
+    },
+    "COMPARE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "old": 539,
+      "new": 13,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 8.9,
+      "tests": 358,
+      "passed": 358,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_SUDO": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "run_log": "3677ca8b2b546a3747790dcc3cab210dd755f803d029b3d4f110d76eaea947e8",
+    "identity": "aee06d53e2258b883ea66014beca028d21e992d896155f9ef4152650cd7b7ad6",
+    "heads": "4d375ac6485057eea6aca9b1e4e7318d506b2d100b1950a2525dd69b0aedd532",
+    "files": "b8bd5899e109f7562b5a079cfd33d2211b3d729c80a76e2a332e72685ceb7605",
+    "release_files": "2de88a31797dee2bf6e43e73b54478abe90aeafd7c22250fe9296047376045ae",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "bf2d1e4af4a629f3f2f35d98f2e1dfbead55c57ef187f1762e64b42efe103522",
+    "health_json": "5fa30e664373f45f4276a4e0fe2bbcd3e0de2877924d9bad1d3f35e308d49ab7",
+    "inputs_sources": "d1ec5d8cb3c42c625bcc8d85b163ee9b2eec40d92c7f7aa280e84082e54535f0",
+    "repro_xml": "2a0eb46cda4c44aec11667736b7c70d083480241a7a77092a2ed12b445305d75",
+    "repro_log": "4c677d57ce1c2e991ce82140fed181c3a203e57ca8831869c9d8c5c919f709e1",
+    "focus_xml": "394b07a778950a8f0e6e0d05e6c68ccdd8ddbf4b4b04caa38558df1e2499b4ee",
+    "focus_log": "2e084f02961b249f322068749aba794052c14acd20cd64e0e3c1696cc94af3dc",
+    "parent_xml": "34a06b803548afadc5759e9c4f7bdc67966b16a6244304d6560ef3cf60174a92",
+    "parent_log": "829d9443d384e743a41c5ee8d8428b5c867dd0eeee4ca22c8375b5ce1b713ff6",
+    "regression_xml": "8ebd0d6d101af6b6e52a0a6650f445b189d9f983fc6ade39db76c426a0774bd3",
+    "regression_log": "5df183e760a7ab3e8a67b528374b5cfd397b8fd00ce5f266b326e2473ad9db29",
+    "compare_log": "1ed46b956687e697c44e7efb48d75cc87e15fc950ede33f9309e67b6baaf19ce",
+    "contracts_xml": "28f77d0d08ad1cb65ddd308fcf4fcc04547be05d3ff025bd3b022a732c5fcaf6",
+    "contracts_log": "d73773c3f1434163c343b21708526af096222c2a29bede4356b2092a9d7326a1"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "suites_private": true,
+    "contracts_xml_private": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "no_gateway_access": true,
+    "published_raw_xml": false,
+    "published_raw_logs": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN",
+  "parent_suite": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 811,
+    "start_utc": "2026-12-28T08:36:58Z",
+    "end_utc": "2026-12-28T08:50:29Z",
+    "tests": 539,
+    "passed": 537,
+    "failed": 0,
+    "skipped": 2,
+    "skipped_tests": [
+      {
+        "test": "tests/test_fragment.py::test_xray_accepts_the_config_with_fragmenting",
+        "reason": "нужен Xray (XGW_XRAY_BIN)"
+      },
+      {
+        "test": "tests/test_fragment.py::test_xray_accepts_managed_finalmask_and_xhttp_xmux",
+        "reason": "нужен Xray (XGW_XRAY_BIN)"
+      }
+    ],
+    "junit_sha256": "34a06b803548afadc5759e9c4f7bdc67966b16a6244304d6560ef3cf60174a92",
+    "log_sha256": "829d9443d384e743a41c5ee8d8428b5c867dd0eeee4ca22c8375b5ce1b713ff6",
+    "first_error": null
+  }
+}
