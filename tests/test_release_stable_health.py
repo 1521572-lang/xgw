@@ -51,7 +51,8 @@ def observe(monkeypatch, tmp_path):
     monkeypatch.setattr(check, "session_desktop_entrypoint", lambda *_: {"state": "MATCH"})
 
     def run(make=snapshot, *, before=DAEMON, after=DAEMON, pending=False, stable=True,
-            end_delay=0, strict=False, wait_for_idle=False, wait_for_members=False):
+            end_delay=0, strict=False, wait_for_idle=False, wait_for_members=False,
+            follow_member_failure=False):
         times = []
         clock.t = 0
 
@@ -80,6 +81,7 @@ def observe(monkeypatch, tmp_path):
             desktop_data_dirs=(tmp_path,), require_measured_health=True,
             require_stable_health=stable, strict_window=strict, wait_for_idle=wait_for_idle,
             wait_for_members=wait_for_members,
+            follow_member_failure=follow_member_failure,
         )
         assert not list(tmp_path.iterdir())
         assert "private" not in json.dumps(result)
@@ -518,6 +520,89 @@ def test_cli_passes_wait_for_members(monkeypatch, capsys):
     monkeypatch.setattr(check, "assess", assess)
     assert check.main() == 3
     assert json.loads(capsys.readouterr().out)["window_check"]["state"] == "BLOCKED"
+
+
+def _failed_checkpoint(t):
+    row = snapshot(t)
+    row["state"] = "DEGRADED"
+    row["members"][0]["alive"] = False
+    row["watchdog"]["phase"] = "checks"
+    return row
+
+
+@pytest.mark.parametrize("outcome", ["alive", "dead", "unmeasured", "removed"])
+def test_followup_preserves_blocker_at_next_completion(observe, outcome):
+    def make(t):
+        if t in (10, 20):
+            return _failed_checkpoint(t)
+        row = snapshot(t)
+        if t == 30:
+            if outcome == "dead":
+                row["members"][0]["alive"] = False
+                row["state"] = "DEGRADED"
+            elif outcome == "unmeasured":
+                row["members"][0]["alive"] = None
+            elif outcome == "removed":
+                row["members"][0]["fingerprint"] = "private-replacement"
+        return row
+
+    result, times = observe(make, strict=True, wait_for_idle=True, wait_for_members=True,
+                            follow_member_failure=True)
+    assert times == [0, 10, 20, 30]
+    followup = result["member_followup"]
+    assert followup["status"] == "OBSERVED" and followup["measurement"] == "new"
+    assert followup["checkpoint_failures"] == {outcome: 1}
+    assert followup["reads"] == 3 and followup["elapsed_s"] == 20
+    assert result["snapshot"]["state"] == "DEGRADED" and result["snapshot"]["members"]["dead"] == 1
+    assert result["window_check"]["state"] == "BLOCKED"
+    assert result["health_window"]["reason"] == "XGW_GATEWAY_NOT_HEALTHY"
+
+
+def test_followup_same_measurement_is_not_new_health_evidence(observe):
+    def make(t):
+        if not t:
+            return _failed_checkpoint(t)
+        row = snapshot(t)
+        row["watchdog"]["health_observed"] = 500
+        return row
+
+    result, times = observe(make, strict=True, follow_member_failure=True)
+    assert times == [0, 10] and result["member_followup"]["measurement"] == "same"
+    assert result["window_check"]["state"] == "BLOCKED"
+
+
+def test_followup_timeout_never_reopens_window(observe):
+    result, times = observe(_failed_checkpoint, strict=True, follow_member_failure=True)
+    assert times == list(range(0, 121, 10))
+    assert result["member_followup"]["reason"] == "NO_COMPLETED_MEASUREMENTS"
+    assert result["window_check"]["state"] == "BLOCKED"
+
+
+def test_followup_discards_comparison_after_daemon_change(observe):
+    result, times = observe(lambda t: snapshot(t) if t else _failed_checkpoint(t),
+                            strict=True, follow_member_failure=True, after=DAEMON._replace(pid=777))
+    assert times == [0, 10]
+    assert result["member_followup"] == {"status": "BLOCKED", "reason": CHANGED}
+    assert CHANGED in result["blocked_by"]
+
+
+def test_followup_skips_completed_failure(observe):
+    def make(t):
+        row = _failed_checkpoint(t)
+        row["watchdog"]["phase"] = "complete"
+        return row
+
+    result, times = observe(make, strict=True, follow_member_failure=True)
+    assert times == [0] and "member_followup" not in result
+    assert result["window_check"]["state"] == "BLOCKED"
+
+
+def test_followup_requires_strict_cli(monkeypatch, capsys):
+    monkeypatch.setattr(check.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", [*_arguments()[:-1], "--follow-member-failure"])
+    with pytest.raises(SystemExit) as exc:
+        check.main()
+    assert exc.value.code == 2 and "--follow-member-failure requires" in capsys.readouterr().err
 
 
 def test_idle_wait_requires_strict_cli(monkeypatch, capsys):

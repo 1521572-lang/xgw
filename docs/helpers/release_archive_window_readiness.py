@@ -480,7 +480,10 @@ def assess(
     desktop_data_dirs: tuple[Path, ...] | None = None, recheck_systemd: bool = False,
     require_measured_health: bool = False, require_stable_health: bool = False,
     strict_window: bool = False, wait_for_idle: bool = False, wait_for_members: bool = False,
+    follow_member_failure: bool = False,
 ) -> dict:
+    if follow_member_failure and not strict_window:
+        raise ValueError("member failure follow-up requires a strict window")
     if wait_for_members and not wait_for_idle:
         raise ValueError("waiting for measurements requires waiting for idle")
     if wait_for_idle and not strict_window:
@@ -492,13 +495,23 @@ def assess(
         raise ValueError("systemd recheck requires systemd inspection")
     if require_stable_health and not (recheck_systemd and require_measured_health):
         raise ValueError("stable health requires measured health and systemd recheck")
-    window = None
+    window = followup = None
     if require_stable_health:
         before = daemon_identity()
         registration = systemd_registration()
         raw, window = _observe_health(
             root, before, wait_for_idle=wait_for_idle, wait_for_members=wait_for_members,
         )
+        if (follow_member_failure and before is not None and raw is not None
+                and window["reason"] in ("XGW_GATEWAY_NOT_HEALTHY", "XGW_MEMBERS_UNAVAILABLE")
+                and isinstance(raw.get("watchdog"), dict) and raw["watchdog"].get("phase") == "checks"
+                and _measured_health_reasons(raw, allow_checkpoint=True) in (
+                    ["XGW_MEMBERS_UNAVAILABLE"],
+                    ["XGW_MEMBERS_UNAVAILABLE", "XGW_ASSEMBLY_IDLE_UNCONFIRMED"],
+                )):
+            from .release_health_watch import follow_member_failure as observe_failure
+
+            followup = observe_failure(root, before, raw)
     installed = files.readiness(baseline, source, root)
     units = files.registered_units(source, root, list(UNIT_FILES), baseline=baseline)
     bundle = files.release_bundle_status(source, root)
@@ -589,6 +602,12 @@ def assess(
             if not window["stable"] and window["reason"] not in reasons:
                 reasons.append(window["reason"])
             result["health_window"] = window
+            if followup is not None:
+                # Never replace the failed snapshot or its blockers. Discard
+                # comparisons if the daemon changed during the follow-up.
+                result["member_followup"] = (followup if daemon_issue is None else {
+                    "status": "BLOCKED", "reason": daemon_issue,
+                })
         # A healthy snapshot alone says nothing about the installation or systemd.
         checks = ("unit_directives", "desktop_entrypoints", "session_desktop_entrypoint")
         missing = [key for key in checks if key not in result]
@@ -654,6 +673,9 @@ def main() -> int:
     parser.add_argument("--wait-for-fresh-members", action="store_true",
                         help="With --wait-for-idle-window, restart the interval after a member "
                              "with alive=null. Require a newer full measurement within the same limit.")
+    parser.add_argument("--follow-member-failure", action="store_true",
+                        help="After a blocked checkpoint, observe the next completion for up to "
+                             "120 seconds. The blocked result is unchanged.")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for this read-only check")
@@ -684,6 +706,8 @@ def main() -> int:
         parser.error("--wait-for-idle-window requires --strict-window")
     if args.wait_for_fresh_members and not args.wait_for_idle_window:
         parser.error("--wait-for-fresh-members requires --wait-for-idle-window")
+    if args.follow_member_failure and not args.strict_window:
+        parser.error("--follow-member-failure requires --strict-window")
     if args.mobile_group:
         from .release_native_audit import BASE_SHA256, MOBILE_REHEARSAL
 
@@ -711,6 +735,7 @@ def main() -> int:
                 strict_window=args.strict_window,
                 wait_for_idle=args.wait_for_idle_window,
                 wait_for_members=args.wait_for_fresh_members,
+                follow_member_failure=args.follow_member_failure,
                 inspect_unit_directives=args.unit_directives,
                 inspect_desktop_entrypoints=args.desktop_entrypoints,
                 desktop_data_dirs=session_data_dirs() if args.session_desktop_entrypoint else None,

@@ -22,6 +22,7 @@ from .rotation_journal import UNIT, _timestamp, summarize
 INTERVAL = 10
 DURATION = 20 * 60
 IDLE_START_LIMIT = 10 * 60
+FOLLOWUP_LIMIT = 120
 JOURNAL_LIMIT = 2000
 JOURNAL_REQUESTS = 31
 JOURNAL_SECONDS = 45
@@ -203,6 +204,47 @@ class Observation:
             "last": latest, "last_complete": completed, "start_fresh_check": can_recheck,
             "samples": self.timeline, "blockers": summarize_blockers(self.timeline),
         }
+
+
+def follow_member_failure(root: Path, daemon: window.DaemonIdentity, failure: dict) -> dict:
+    """Compare a failed checkpoint to its next completion, without granting readiness."""
+    series = Observation()
+    start = time.monotonic()
+    reason = series.add(failure, daemon.started, 0)
+    if reason is None:
+        for index in range(1, FOLLOWUP_LIMIT // INTERVAL + 1):
+            delay = start + index * INTERVAL - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            raw = window._read_snapshot(root)
+            elapsed = time.monotonic() - start
+            if elapsed > FOLLOWUP_LIMIT:
+                break
+            if raw is None:
+                reason = "XGW_SNAPSHOT_UNREADABLE"
+                break
+            reason = series.add(raw, daemon.started, elapsed)
+            if reason:
+                break
+            if "XGW_WATCHDOG_TICK_FAILED" in series.timeline[-1]["issues"]:
+                reason = "XGW_WATCHDOG_TICK_FAILED"
+                break
+            if series.last_complete is not None:
+                break
+        if reason is None and series.last_complete is None:
+            reason = "NO_COMPLETED_MEASUREMENTS"
+    result = {
+        "status": "BLOCKED" if reason else "OBSERVED", "reason": reason,
+        "reads": len(series.timeline), "elapsed_s": round(time.monotonic() - start, 2),
+    }
+    if not reason:
+        result.update(
+            checkpoint_failures=dict(series.checkpoint_outcomes),
+            completion=series.timeline[-1],
+            measurement=("same" if series.last_complete == failure["watchdog"]["health_observed"]
+                         else "new"),
+        )
+    return result
 
 
 class _JournalLimit(Exception):
