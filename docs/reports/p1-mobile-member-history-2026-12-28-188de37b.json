@@ -1,0 +1,1204 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-member-history-2026-12-28-188de37b",
+  "task_sha": "0ece08466b06e51a03a0023a275d29c17727918f",
+  "task_sha256": "69535fdc0fe55149d5dbe4cb4494173dd698fb18617f977d7ef238c051c7546f",
+  "card_sha256": "69535fdc0fe55149d5dbe4cb4494173dd698fb18617f977d7ef238c051c7546f",
+  "candidate": "188de37b866c4835dc6ad536f616997a04e618aa",
+  "parent": "75272266c322da657b2b4d0071f8a2691d01f4b0",
+  "bundle_base": "75272266c322da657b2b4d0071f8a2691d01f4b0",
+  "bundle_ref": "refs/heads/codex/mobile-member-history-20261228",
+  "bundle_sha256": "18d3b7975742f9181aa66f0806da73c1e6841f7ec7a82ba236e0b8b370cbfea4",
+  "candidate_tar_sha256": "5283479a6d6f510cb4f6959c4c455b2e0112c33c6b612817487a8d2e6f43db09",
+  "parent_tar_sha256": "d3a4c0709467471109bbd7a7208efeb1a5204baa8e69a2da49bb2b93d8534d7b",
+  "prior_report_sha": "bf5b28a4dd38a1c878454d1c6fb74f09e7b544c1",
+  "prior_task_sha": "d65b69c63e1a03f68bf95bf4e1366e8952f68bbd",
+  "prior_report_md_sha256": "a709997743d97aac91e82ccaad46515a7b0405c3f468d05735f6f3a88eb88d3e",
+  "prior_report_json_sha256": "99013e98413a1a0ba899f298ce9980a2a0eefdd02717a6c9fba4db39a3fb0179",
+  "files_sha256": "fd412640ec91b4fbe86fbf4611569fdc220fcc4a188ccdd486081e7f286ebc7e",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "b83006f86e3ab875247ba818c2c4c99d8a452a4c",
+  "health_report_json_sha256": "ced9f55e5abfb28673e59279d0923fb393bf004b60dab28233bbaf1c58c1c426",
+  "tree_sha256": "00f5228a673596184e209ab6e1a3829a75761d0a2062839921bfd03b5970e69f",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": false,
+  "started_at_utc": "2026-12-28T17:32:26Z",
+  "finished_at_utc": "2026-12-28T17:34:37Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 6,
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "5283479a6d6f510cb4f6959c4c455b2e0112c33c6b612817487a8d2e6f43db09",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "health.json": "ced9f55e5abfb28673e59279d0923fb393bf004b60dab28233bbaf1c58c1c426",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "99013e98413a1a0ba899f298ce9980a2a0eefdd02717a6c9fba4db39a3fb0179"
+    },
+    "sources_sha256": "b28117fc5bafc35ab5e24e8f93c00fc4cf7ea0ef8f1ea13a1418a1400f6f6753"
+  },
+  "tree": {
+    "status": "PASS",
+    "files": [
+      "docs/helpers/release_health_watch.py",
+      "tests/test_release_health_watch.py",
+      "docs/helpers/rotation_journal.py",
+      "tests/test_rotation_journal.py"
+    ],
+    "files_count": 4,
+    "names_count": 38,
+    "candidate_only": 76,
+    "accepted_history_candidate_only": 1,
+    "target_only": 0,
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "tree_sha256": "00f5228a673596184e209ab6e1a3829a75761d0a2062839921bfd03b5970e69f",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-member-history-20261228",
+    "candidate": "188de37b866c4835dc6ad536f616997a04e618aa",
+    "heads_sha256": "69a93a58afa6451b6b9ed94bec6ac2e83e8365433e2f8b71c362c35be55f58cc",
+    "first_error": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 19,
+    "start_utc": "2026-12-28T17:32:26Z",
+    "end_utc": "2026-12-28T17:32:45Z",
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 6,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 9.05,
+    "tests": 364,
+    "passed": 364,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 107,
+      "test_release_stable_health": 92,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 34,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "cli_regression": "PASS",
+    "junit_sha256": "99d2b8117c583895ceb98c798b0577e5c14b9fa826bc6fc6c81cb2fedee016a1",
+    "log_sha256": "3ccfb2ddadefcc883b121731f5eb7c988ba2504a803d15d4734996e8b617cf4c",
+    "first_error": null
+  },
+  "prior_xml": {
+    "status": "NOT_AVAILABLE",
+    "reason": "prior JUnit from report b83006f8 not present locally after pin cleanup; counts from report: 358/358 passed",
+    "new_cases_count": 6,
+    "new_cases": [
+      {
+        "classname": "tests.test_release_health_watch",
+        "name": "test_profile_history_preserves_independent_limits[--member-history-5201]",
+        "outcome": "passed"
+      },
+      {
+        "classname": "tests.test_release_health_watch",
+        "name": "test_member_history_reads_one_past_window",
+        "outcome": "passed"
+      },
+      {
+        "classname": "tests.test_release_health_watch",
+        "name": "test_member_history_rejects_live_and_mixed_modes[extra0]",
+        "outcome": "passed"
+      },
+      {
+        "classname": "tests.test_release_health_watch",
+        "name": "test_member_history_rejects_live_and_mixed_modes[extra1]",
+        "outcome": "passed"
+      },
+      {
+        "classname": "tests.test_rotation_journal",
+        "name": "test_timeline_contains_only_classified_events_in_window",
+        "outcome": "passed"
+      },
+      {
+        "classname": "tests.test_rotation_journal",
+        "name": "test_timeline_requires_fixed_window",
+        "outcome": "passed"
+      }
+    ],
+    "first_error": null
+  },
+  "history": {
+    "rc": 0,
+    "status": "OBSERVED",
+    "start_utc": "2026-12-28T16:43:19Z",
+    "end_exclusive_utc": "2026-12-28T17:11:22Z",
+    "window_seconds": 1683,
+    "reads": {
+      "requests": 1,
+      "slices": 1
+    },
+    "counts": {
+      "apply_sources": {
+        "profile_apply": {
+          "api": 24
+        }
+      },
+      "assembly_intervals": {
+        "ambiguous_applies": 0,
+        "clock_regressions": 0,
+        "finished_by_source": {
+          "profile_apply": 23
+        },
+        "gaps": 23,
+        "gaps_at_least_300s": 1,
+        "max_gap_us": 436240695,
+        "min_gap_us": 855976,
+        "open_at_end": false,
+        "unpaired_boundaries": 1
+      },
+      "events": {
+        "build_discarded": 1,
+        "build_finished": 24,
+        "build_started": 24,
+        "generation_changed": 0,
+        "generation_prepare_failed": 0,
+        "rotation_build_error": 0,
+        "rotation_committed": 0,
+        "watchdog_error": 0
+      },
+      "generation_prepare_failures": {
+        "bridge_probe_failed": 0,
+        "config_check_failed": 0,
+        "core_unready": 0,
+        "generation_busy": 0,
+        "missing_baseline": 0,
+        "other": 0,
+        "prepare_cancelled": 0,
+        "run_changed": 0,
+        "run_unconfirmed": 0,
+        "wireguard_conflict": 0,
+        "xray_restart_required": 0
+      },
+      "invalid_json": 0,
+      "last_event_age_us": {
+        "build_discarded": 14286401,
+        "build_finished": 3800504,
+        "build_started": 13430425,
+        "generation_changed": null,
+        "generation_prepare_failed": null,
+        "rotation_build_error": null,
+        "rotation_committed": null,
+        "watchdog_error": null,
+        "xray_restart_required": null
+      },
+      "last_recognized_event": "build_finished",
+      "record_span_s": 1676.6,
+      "records": 866,
+      "related_changes": {
+        "profile_apply": {
+          "api": 24,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_apply": {
+          "api": 0,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_proposals": 1
+      },
+      "rotation_apply": {
+        "api": 0,
+        "failed": 0,
+        "rejected": 0,
+        "restart": 0,
+        "restart_deferred": 0,
+        "rollback": 0
+      },
+      "timeline": [
+        {
+          "event": "apply",
+          "offset_us": 2683448,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 2801606
+        },
+        {
+          "event": "build_started",
+          "offset_us": 42308813
+        },
+        {
+          "event": "apply",
+          "offset_us": 52297612,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 52415577
+        },
+        {
+          "event": "build_started",
+          "offset_us": 90015078
+        },
+        {
+          "event": "apply",
+          "offset_us": 97505505,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 97612500
+        },
+        {
+          "event": "build_started",
+          "offset_us": 134812612
+        },
+        {
+          "event": "apply",
+          "offset_us": 140506970,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 140641171
+        },
+        {
+          "event": "build_started",
+          "offset_us": 183323878
+        },
+        {
+          "event": "apply",
+          "offset_us": 191980638,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 192098832
+        },
+        {
+          "event": "build_started",
+          "offset_us": 294186360
+        },
+        {
+          "event": "apply",
+          "offset_us": 300763487,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 300876610
+        },
+        {
+          "event": "build_started",
+          "offset_us": 324534912
+        },
+        {
+          "event": "apply",
+          "offset_us": 339134631,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 339287581
+        },
+        {
+          "event": "build_started",
+          "offset_us": 381106234
+        },
+        {
+          "event": "apply",
+          "offset_us": 390093819,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 390214959
+        },
+        {
+          "event": "build_started",
+          "offset_us": 436202705
+        },
+        {
+          "event": "apply",
+          "offset_us": 444186878,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 444311112
+        },
+        {
+          "event": "build_started",
+          "offset_us": 458871602
+        },
+        {
+          "event": "apply",
+          "offset_us": 488019687,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 488135210
+        },
+        {
+          "event": "build_started",
+          "offset_us": 551803634
+        },
+        {
+          "event": "apply",
+          "offset_us": 557336612,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 557451668
+        },
+        {
+          "event": "build_started",
+          "offset_us": 993692363
+        },
+        {
+          "event": "apply",
+          "offset_us": 1000493589,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1000603684
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1034516850
+        },
+        {
+          "event": "apply",
+          "offset_us": 1047551766,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1047811785
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1078106055
+        },
+        {
+          "event": "apply",
+          "offset_us": 1084811983,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1084927909
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1125609610
+        },
+        {
+          "event": "apply",
+          "offset_us": 1131261925,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1131381708
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1166944962
+        },
+        {
+          "event": "apply",
+          "offset_us": 1178280655,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1178457560
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1230421081
+        },
+        {
+          "event": "apply",
+          "offset_us": 1236361105,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1236498787
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1275680448
+        },
+        {
+          "event": "apply",
+          "offset_us": 1283690185,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1283805685
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1335986876
+        },
+        {
+          "event": "apply",
+          "offset_us": 1341833760,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1341951189
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1375427725
+        },
+        {
+          "event": "apply",
+          "offset_us": 1394024627,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1394137741
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1430717000
+        },
+        {
+          "event": "apply",
+          "offset_us": 1437618214,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1437735681
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1480949901
+        },
+        {
+          "event": "apply",
+          "offset_us": 1498988605,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1499108013
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1526503576
+        },
+        {
+          "event": "apply",
+          "offset_us": 1535046795,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1535169957
+        },
+        {
+          "event": "rating_rebalance_proposed",
+          "offset_us": 1663122860
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1663993778
+        },
+        {
+          "event": "build_discarded",
+          "offset_us": 1668713599
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1669569575
+        },
+        {
+          "event": "apply",
+          "offset_us": 1679083881,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1679199496
+        }
+      ],
+      "timestamped_records": 866,
+      "window": {
+        "duration_s": 1683,
+        "newest_record_age_us": 3800504,
+        "oldest_record_age_us": 1680367362,
+        "outside_records": 0,
+        "records_without_timestamp": 0
+      },
+      "xray_restart_required_sections": {
+        "counts": {
+          "api": 0,
+          "burstObservatory": 0,
+          "dns": 0,
+          "inbounds": 0,
+          "log": 0,
+          "metrics": 0,
+          "outbounds": 0,
+          "policy": 0,
+          "stats": 0
+        },
+        "unclassified_records": 0
+      }
+    },
+    "segments": {
+      "observation": [
+        {
+          "event": "apply",
+          "offset_us": 2683448,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 2801606
+        },
+        {
+          "event": "build_started",
+          "offset_us": 42308813
+        },
+        {
+          "event": "apply",
+          "offset_us": 52297612,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 52415577
+        },
+        {
+          "event": "build_started",
+          "offset_us": 90015078
+        },
+        {
+          "event": "apply",
+          "offset_us": 97505505,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 97612500
+        },
+        {
+          "event": "build_started",
+          "offset_us": 134812612
+        },
+        {
+          "event": "apply",
+          "offset_us": 140506970,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 140641171
+        },
+        {
+          "event": "build_started",
+          "offset_us": 183323878
+        },
+        {
+          "event": "apply",
+          "offset_us": 191980638,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 192098832
+        },
+        {
+          "event": "build_started",
+          "offset_us": 294186360
+        },
+        {
+          "event": "apply",
+          "offset_us": 300763487,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 300876610
+        },
+        {
+          "event": "build_started",
+          "offset_us": 324534912
+        },
+        {
+          "event": "apply",
+          "offset_us": 339134631,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 339287581
+        },
+        {
+          "event": "build_started",
+          "offset_us": 381106234
+        },
+        {
+          "event": "apply",
+          "offset_us": 390093819,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 390214959
+        },
+        {
+          "event": "build_started",
+          "offset_us": 436202705
+        },
+        {
+          "event": "apply",
+          "offset_us": 444186878,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 444311112
+        },
+        {
+          "event": "build_started",
+          "offset_us": 458871602
+        },
+        {
+          "event": "apply",
+          "offset_us": 488019687,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 488135210
+        },
+        {
+          "event": "build_started",
+          "offset_us": 551803634
+        },
+        {
+          "event": "apply",
+          "offset_us": 557336612,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 557451668
+        }
+      ],
+      "between": [
+        {
+          "event": "build_started",
+          "offset_us": 993692363
+        },
+        {
+          "event": "apply",
+          "offset_us": 1000493589,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1000603684
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1034516850
+        },
+        {
+          "event": "apply",
+          "offset_us": 1047551766,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1047811785
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1078106055
+        },
+        {
+          "event": "apply",
+          "offset_us": 1084811983,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1084927909
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1125609610
+        },
+        {
+          "event": "apply",
+          "offset_us": 1131261925,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1131381708
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1166944962
+        },
+        {
+          "event": "apply",
+          "offset_us": 1178280655,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1178457560
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1230421081
+        },
+        {
+          "event": "apply",
+          "offset_us": 1236361105,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1236498787
+        }
+      ],
+      "strict": [
+        {
+          "event": "build_started",
+          "offset_us": 1275680448
+        },
+        {
+          "event": "apply",
+          "offset_us": 1283690185,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1283805685
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1335986876
+        },
+        {
+          "event": "apply",
+          "offset_us": 1341833760,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1341951189
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1375427725
+        },
+        {
+          "event": "apply",
+          "offset_us": 1394024627,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1394137741
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1430717000
+        },
+        {
+          "event": "apply",
+          "offset_us": 1437618214,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1437735681
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1480949901
+        },
+        {
+          "event": "apply",
+          "offset_us": 1498988605,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1499108013
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1526503576
+        },
+        {
+          "event": "apply",
+          "offset_us": 1535046795,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1535169957
+        },
+        {
+          "event": "rating_rebalance_proposed",
+          "offset_us": 1663122860
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1663993778
+        },
+        {
+          "event": "build_discarded",
+          "offset_us": 1668713599
+        },
+        {
+          "event": "build_started",
+          "offset_us": 1669569575
+        },
+        {
+          "event": "apply",
+          "offset_us": 1679083881,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 1679199496
+        }
+      ]
+    },
+    "segments_meta": {
+      "start_utc": "2026-12-28T16:43:19Z",
+      "end_exclusive_utc": "2026-12-28T17:11:22Z",
+      "strict_start_us": 1268000000
+    },
+    "history_started_utc": "2026-12-28T17:33:17Z",
+    "history_ended_utc": "2026-12-28T17:33:20Z",
+    "history_seconds": 3,
+    "first_error": null
+  },
+  "analysis": {
+    "segment_counts": {
+      "observation": 32,
+      "between": 18,
+      "strict": 24
+    },
+    "observation_vs_journal_seconds": {
+      "observation_clock_s": 900.01,
+      "journal_segment_s": 903,
+      "extra_s": 3,
+      "events_in_extra": 0,
+      "note": "journal observation segment spans 16:43:19-16:58:22 UTC (903 s); observation report clock 900.01 s; same 10 starts/11 finishes/11 applies; counts not adjusted"
+    },
+    "strict_relative_events": {
+      "applies_seconds": [
+        15.69,
+        73.834,
+        126.025,
+        169.618,
+        230.989,
+        267.047,
+        411.084
+      ],
+      "rating_rebalance_proposed_seconds": [
+        395.123
+      ],
+      "build_discarded_seconds": [
+        400.714
+      ],
+      "rotation_committed": 0,
+      "rating_rebalance_apply": 0,
+      "subscription_changes": 0,
+      "generation_changed": 0,
+      "unknown_applies": 0
+    },
+    "between_apply_seconds": [
+      -267.506,
+      -220.448,
+      -183.188,
+      -136.738,
+      -89.719,
+      -31.639
+    ],
+    "observation_apply_seconds": [
+      -1265.317,
+      -1215.702,
+      -1170.494,
+      -1127.493,
+      -1076.019,
+      -967.237,
+      -928.865,
+      -877.906,
+      -823.813,
+      -779.98,
+      -710.663
+    ],
+    "assembly": {
+      "open_at_end": false,
+      "unpaired_boundaries": 1,
+      "ambiguous_applies": 0,
+      "gaps": 23,
+      "gaps_at_least_300s": 1,
+      "max_gap_s": 436.240695,
+      "min_gap_s": 0.855976,
+      "finished_by_source": {
+        "profile_apply": 23
+      }
+    },
+    "member_change_source": "NOT_ESTABLISHED",
+    "member_change_source_note": "No confirmed replacement (rotation_committed=0), no rating_rebalance_apply, no subscription change or transfer; one rating_rebalance_proposed at +395.123 s and one build_discarded at +400.714 s near end, but attribution by time proximity is not allowed; last snapshot HEALTHY 4 alive/0 dead/1 unmeasured."
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": null,
+    "PRIOR_XML": null,
+    "HISTORY": null
+  },
+  "blocked_reason": null,
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "NOT_AVAILABLE",
+    "HISTORY": "PASS",
+    "OVERALL": "PASS",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 19,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 9.05,
+      "tests": 364,
+      "passed": 364,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "PRIOR_XML": {
+      "status": "NOT_AVAILABLE",
+      "rc": null,
+      "seconds": null,
+      "tests": 358,
+      "passed": 358,
+      "first_error": null
+    },
+    "HISTORY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 3,
+      "reads": {
+        "requests": 1,
+        "slices": 1
+      },
+      "records": 74,
+      "first_error": null
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_SUDO": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "a_log": "209e49d8802e27170c69fe0346838c67db6d302f701742583c81196ac920d956",
+    "b_log": "0d88881ed48605d20a3833641d587b6ec7fa0546e5b952c43e9f45d76fe138c3",
+    "identity": "6f3c66e4e6e54e56823adaf934663ac9b36b383188fecfa8e1ef9acb5badedbc",
+    "tree": "00f5228a673596184e209ab6e1a3829a75761d0a2062839921bfd03b5970e69f",
+    "heads": "69a93a58afa6451b6b9ed94bec6ac2e83e8365433e2f8b71c362c35be55f58cc",
+    "files": "fd412640ec91b4fbe86fbf4611569fdc220fcc4a188ccdd486081e7f286ebc7e",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "99013e98413a1a0ba899f298ce9980a2a0eefdd02717a6c9fba4db39a3fb0179",
+    "health_json": "ced9f55e5abfb28673e59279d0923fb393bf004b60dab28233bbaf1c58c1c426",
+    "inputs_sources": "b28117fc5bafc35ab5e24e8f93c00fc4cf7ea0ef8f1ea13a1418a1400f6f6753",
+    "contracts_xml": "99d2b8117c583895ceb98c798b0577e5c14b9fa826bc6fc6c81cb2fedee016a1",
+    "contracts_log": "3ccfb2ddadefcc883b121731f5eb7c988ba2504a803d15d4734996e8b617cf4c",
+    "contract_check_log": "13fe81d86c48b7bf9c8eb3859e8768dee09f10bf732449393d675f9c679a816c",
+    "history_result": "c14dc50b9b68a009c1e81a326a27add7a5a8d6843d3c68ca7bf50a99b5b9dc9b",
+    "history_read_log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "history_rc_log": "a1d4446a0c2dded997699ada3f5169b5a572a5a01a9cbcae903332163bc0bf8f",
+    "history_sha256": "fe71148033278ba98548e871d9a30763a0f0853c3747c265c32263b1a7bcdd8f",
+    "segments": "b7f18f5e26c7cb2986d39b81717374dd9375e5ec1894f70c4d65fe2f4ded8364",
+    "history_check_log": "f20af02272529047aaea7539d60fb34de15ac105162c9d0db961ec20f5d827c5"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "contracts_xml_private": true,
+    "history_private": true,
+    "segments_private": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "no_gateway_actions": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_identifiers": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
