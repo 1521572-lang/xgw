@@ -2132,6 +2132,9 @@ class Daemon:
                 if not self._manual_scan:
                     self._queue_scan(view, now)
             self._queue_members(view)
+            # Только первая порция планового скана может подождать ещё один шаг.
+            # Отложенные решения следующая порция обязана передать в сборку.
+            collect_spares = not self._profile_wanted and not self._scan_urgent
             with self._measure_detail("scan_queue"):
                 self._scan_step(view, applied, now)
             if self._manual_scan and not self.scan_queue:
@@ -2163,7 +2166,9 @@ class Daemon:
             if not changed:
                 with self._measure_detail("profile_checks"):
                     self._member_profiles(view, observatory or {})
-                    changed = self._profile_step(view)
+                    changed = self._profile_step(
+                        view, defer_spares=collect_spares and self._planned_scan_deferred,
+                    )
         elif changed:
             self._rotation_decision = RotationDecision.CHANGED_CONFIG
         elif self.probe_target:
@@ -5856,7 +5861,7 @@ class Daemon:
                     steps[0], True, steps[1:], info.profile, verdict=verdict, spare=info,
                 )
 
-    def _profile_step(self, view: list[NodeInfo]) -> bool:
+    def _profile_step(self, view: list[NodeInfo], *, defer_spares: bool = False) -> bool:
         """Применяет решения _profile_note одной сборкой конфига: outbounds серверов меняются
         через API Xray (профили sing-box заведены в нём заранее), без перезапуска Xray и без
         перечитывания sing-box. Проверяемые серверы — в начало очереди скана."""
@@ -5872,11 +5877,12 @@ class Daemon:
             if key in by_fingerprint and by_fingerprint[key].profile != wish.profile
             and (wish.spare is None or wish.spare == by_fingerprint[key])
         }
-        if self._build is not None or self._build_next is not None:
-            # Новая проба запасного не должна отменять уже начатую сборку. Пока она
-            # идёт, собираем решения по разным запасным для следующего шага. Пробы
-            # участников проходят сразу, в том числе при наличии отложенных решений.
-            self._profile_wanted = {key: wish for key, wish in wanted.items() if wish.spare is not None}
+        if self._build is not None or self._build_next is not None or defer_spares:
+            # Объединяем решения запасных со следующей порцией скана или ждём
+            # текущую сборку. Решения по участникам проходят сразу в обоих случаях.
+            self._profile_wanted = {
+                key: wish for key, wish in wanted.items() if wish.spare is not None
+            }
             wanted = {key: wish for key, wish in wanted.items() if wish.spare is None}
         if not wanted:
             return False

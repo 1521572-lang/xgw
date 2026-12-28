@@ -147,6 +147,54 @@ def test_xray_accepts_spare_profile_batches(dual, monkeypatch, record_property, 
     assert checked == 8
 
 
+@pytest.mark.parametrize("priority", ["planned", "urgent", "member"])
+def test_spare_profiles_across_scan_steps(dual, monkeypatch, priority):
+    """A full scan budget can defer a fresh spare batch once, never a member request."""
+    _, groups, _, _ = _prepare_profile_series(dual, monkeypatch, 3)
+    first, second, third = (group[0] for group in groups)
+    dual.scan_queue.extend(info.probe_tag for info in (first, second, third))
+    scan = dual._scan
+
+    def slow_probe(*args, **kwargs):
+        dual.t += 3.0
+        return scan(*args, **kwargs)
+
+    monkeypatch.setattr(dual, "_scan", slow_probe)
+    if priority == "urgent":
+        dual._queue_first(first.probe_tag, urgent=True)
+    if priority == "member":
+        member = next(info for info in dual.view() if info.role == "proxy")
+
+        def request_member(view, observatory):
+            dual._profile_wanted[member.fingerprint] = daemon.ProfileWish(
+                profiles.XRAY_FRAGMENT, True, [], member.profile, escalate=True,
+            )
+
+        monkeypatch.setattr(dual, "_member_profiles", request_member)
+
+    assert dual.tick() is State.HEALTHY and dual._planned_scan_deferred
+    assert dual.seen == [(first.probe_tag, profiles.XRAY_DEFAULT)]
+    if priority == "urgent":
+        assert len(dual.applied) == 1 and not dual._profile_wanted
+        assert set(dual._profile_trial) == {first.fingerprint}
+        return
+    assert set(dual._profile_wanted) == {first.fingerprint}
+    assert first.probe_tag not in dual._fresh_scans()
+    if priority == "member":
+        assert len(dual.applied) == 1 and dual.applied[0][1]
+        assert set(dual._profile_trial) == {member.fingerprint}
+        return
+
+    assert not dual.applied and dual._build is None and not dual._profile_trial
+    assert dual.status()["assembly"]["state"] == "queued"
+    assert dual.tick() is State.HEALTHY and dual._planned_scan_deferred
+    assert len(dual.applied) == 1 and not dual._profile_wanted
+    assert set(dual._profile_trial) == {first.fingerprint, second.fingerprint}
+    assert set(_saved(dual)["trials"]) == set(dual._profile_trial)
+    assert len(dual.scan_queue) == 3
+    assert set(dual.scan_queue) == {first.probe_tag, second.probe_tag, third.probe_tag}
+
+
 def _timed_ticks(dual, monkeypatch, build_s, gap_s, record_property):
     """Run watchdog steps and the assembly callback on the same simulated clock."""
     origin = dual.t
