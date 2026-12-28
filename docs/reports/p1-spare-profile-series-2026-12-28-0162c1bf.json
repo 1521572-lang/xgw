@@ -1,0 +1,474 @@
+{
+  "schema": 1,
+  "job_id": "p1-spare-profile-series-2026-12-28-0162c1bf",
+  "task_sha": "46bdc42ad47150e750b6dbee326d6b522ea6b3b1",
+  "task_sha256": "f3bcad0d4dc759154e02bd3fd04a1cdd66a4c40c2e1f79886a03795f09a5843f",
+  "card_sha256": "f3bcad0d4dc759154e02bd3fd04a1cdd66a4c40c2e1f79886a03795f09a5843f",
+  "candidate": "0162c1bf70270ad741cd74df5cd51c6ad77979b9",
+  "parent": "239b938e736e768b6b52371dcbb7e35f39f37a6f",
+  "bundle_base": "239b938e736e768b6b52371dcbb7e35f39f37a6f",
+  "bundle_ref": "refs/heads/codex/spare-profile-series-20261228",
+  "bundle_sha256": "b9093a43b5b88263db4383fbc38ed268341f92cb9f2abcb8453c3da66f89e8c8",
+  "candidate_tar_sha256": "a272cd5f43e5c82c17037dfb40b3d5f55c7a4c639f1f660c9450e1216eaed862",
+  "parent_tar_sha256": "536e4c115a40406c8a65006dac9d066cb04092ae4b8fd2f09a98db77359792b7",
+  "prior_report_sha": "e22ea99f2d445f363597cd28f3d10fe77d0a60bd",
+  "prior_task_sha": "33e199ed20faa1c0c0f50cfc3bb888d25f87a548",
+  "prior_report_md_sha256": "3c7c0501cae5b3f79d767cabd8a1877e109bf3a055387c6de4baff884c6b9734",
+  "prior_report_json_sha256": "2d74b37fb7fbe36a91dad22547d69c6fc3a8052076d53d6a62cd5c1149266c8c",
+  "files_sha256": "9ec63088755aa296aeac48de2ae9fe90ff6ebafac5c7bdc65c78ec55f6dc37e1",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "787b6c57094b18847d844641aab5a76cd46a8ed2",
+  "health_report_json_sha256": "5fa30e664373f45f4276a4e0fe2bbcd3e0de2877924d9bad1d3f35e308d49ab7",
+  "release_changed": [],
+  "reference_r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "reference_sha": "75272266c322da657b2b4d0071f8a2691d01f4b0",
+  "reference_tar_sha256": "d3a4c0709467471109bbd7a7208efeb1a5204baa8e69a2da49bb2b93d8534d7b",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": false,
+  "started_at_utc": "2026-12-28T09:27:20Z",
+  "finished_at_utc": "2026-12-28T09:30:19Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 8,
+    "files": {
+      "candidate.tar": "a272cd5f43e5c82c17037dfb40b3d5f55c7a4c639f1f660c9450e1216eaed862",
+      "parent.tar": "536e4c115a40406c8a65006dac9d066cb04092ae4b8fd2f09a98db77359792b7",
+      "reference.tar": "d3a4c0709467471109bbd7a7208efeb1a5204baa8e69a2da49bb2b93d8534d7b",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "files": "9ec63088755aa296aeac48de2ae9fe90ff6ebafac5c7bdc65c78ec55f6dc37e1",
+      "release-files": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "previous.json": "2d74b37fb7fbe36a91dad22547d69c6fc3a8052076d53d6a62cd5c1149266c8c",
+      "health.json": "5fa30e664373f45f4276a4e0fe2bbcd3e0de2877924d9bad1d3f35e308d49ab7"
+    },
+    "sources_sha256": "e90d090f3836bdd03cd8be700943066bae1a19238b24de9342ad46c534fd3c8a"
+  },
+  "tree": {
+    "status": "PASS",
+    "files": [
+      "tests/test_spare_profile_series.py"
+    ],
+    "files_count": 1,
+    "release_files": [],
+    "release_changed": [],
+    "release_changed_count": 0,
+    "names_count": 38,
+    "candidate_only": 77,
+    "reference_sha": "75272266c322da657b2b4d0071f8a2691d01f4b0",
+    "reference_tar_sha256": "d3a4c0709467471109bbd7a7208efeb1a5204baa8e69a2da49bb2b93d8534d7b",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/spare-profile-series-20261228",
+    "candidate": "0162c1bf70270ad741cd74df5cd51c6ad77979b9",
+    "heads_sha256": "2cc014757763f9051625a481d0e49998b2d3a9393a0070e5d02521de955e21fe",
+    "first_error": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-28T09:27:20Z",
+    "end_utc": "2026-12-28T09:27:28Z",
+    "seconds": 8,
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 8,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "reference_run": {
+    "status": "PASS",
+    "rc": 1,
+    "expected_rc": 1,
+    "seconds": 49,
+    "start_utc": "2026-12-28T09:27:28Z",
+    "end_utc": "2026-12-28T09:28:17Z",
+    "tests": 3,
+    "passed": 0,
+    "failed": 3,
+    "skipped": 0,
+    "outcome": "expected_failure",
+    "failure_reason": "metrics[\"discards\"] == 0 failed for all three sizes",
+    "junit_sha256": "5cccd65a194e5b34ed984fd56359022e9057e8ffc339e9600b9965b81a8e5999",
+    "log_sha256": "381a63cfe34f07897e1ceb6118d05ea19d5364e75ee985d138cae800ff07e372",
+    "rows": {
+      "3": {
+        "probes": 11,
+        "learned": 2,
+        "restored": 1,
+        "builds": 8,
+        "old_discards": 3,
+        "old_applies": 5,
+        "new_discards": 0,
+        "new_applies": 8,
+        "rounds": [
+          2,
+          2,
+          2,
+          1,
+          1
+        ]
+      },
+      "12": {
+        "probes": 44,
+        "learned": 8,
+        "restored": 4,
+        "builds": 8,
+        "old_discards": 3,
+        "old_applies": 5,
+        "new_discards": 0,
+        "new_applies": 8,
+        "rounds": [
+          2,
+          2,
+          2,
+          1,
+          1
+        ]
+      },
+      "36": {
+        "probes": 132,
+        "learned": 24,
+        "restored": 12,
+        "builds": 8,
+        "old_discards": 3,
+        "old_applies": 5,
+        "new_discards": 0,
+        "new_applies": 8,
+        "rounds": [
+          2,
+          2,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    "first_error": null
+  },
+  "series_run": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 50,
+    "start_utc": "2026-12-28T09:28:17Z",
+    "end_utc": "2026-12-28T09:29:07Z",
+    "tests": 3,
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "junit_sha256": "e278e9d25bcb74846ecfa243b72dad470670c11521b8ff36242b4d48c470193f",
+    "log_sha256": "7c0692edc1a67d8804bc339cba011d49ecf727f19f7fdfd3c67327f077a0677f",
+    "rows": {
+      "3": {
+        "probes": 11,
+        "learned": 2,
+        "restored": 1,
+        "builds": 8,
+        "old_discards": 3,
+        "old_applies": 5,
+        "new_discards": 0,
+        "new_applies": 8,
+        "rounds": [
+          2,
+          2,
+          2,
+          1,
+          1
+        ]
+      },
+      "12": {
+        "probes": 44,
+        "learned": 8,
+        "restored": 4,
+        "builds": 8,
+        "old_discards": 3,
+        "old_applies": 5,
+        "new_discards": 0,
+        "new_applies": 8,
+        "rounds": [
+          2,
+          2,
+          2,
+          1,
+          1
+        ]
+      },
+      "36": {
+        "probes": 132,
+        "learned": 24,
+        "restored": 12,
+        "builds": 8,
+        "old_discards": 3,
+        "old_applies": 5,
+        "new_discards": 0,
+        "new_applies": 8,
+        "rounds": [
+          2,
+          2,
+          2,
+          1,
+          1
+        ]
+      }
+    },
+    "first_error": null
+  },
+  "focus_run": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 30,
+    "start_utc": "2026-12-28T09:29:07Z",
+    "end_utc": "2026-12-28T09:29:37Z",
+    "tests": 13,
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "junit_sha256": "2c6a26cff60b8e356197e50d53fe2f63f62b3bda3d46b902fdb482674f5e009b",
+    "log_sha256": "96da3892967e9b82a50f5d9501f958483d0322b731901a6de2a4cc2e28f2a2e3",
+    "first_error": null
+  },
+  "compare": {
+    "status": "PASS",
+    "series": "3/3",
+    "focus": "13/13",
+    "sizes": [
+      3,
+      12,
+      36
+    ],
+    "builds_equal": true,
+    "probes_equal": [
+      11,
+      44,
+      132
+    ],
+    "learned": [
+      2,
+      8,
+      24
+    ],
+    "restored": [
+      1,
+      4,
+      12
+    ],
+    "rounds_equal": [
+      2,
+      2,
+      2,
+      1,
+      1
+    ],
+    "old": {
+      "discards": 3,
+      "applies": 5
+    },
+    "new": {
+      "discards": 0,
+      "applies": 8
+    },
+    "participants_preserved": 2,
+    "all_probes_completed": true,
+    "log_sha256": "f6edff789b2c6e47e619f61ca7f9be0d602b0e11ff82c4d65ffdbbb286e6e958",
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 8.3,
+    "tests": 358,
+    "passed": 358,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 103,
+      "test_release_stable_health": 92,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 32,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "cli_regression": "PASS",
+    "junit_sha256": "50691bb019be85708d8c6ed57285badf90eafb5ceb3952fc0389f33b618f5aee",
+    "log_sha256": "bed41fd38780c735a1ef542c7cd2ed9d7d9d3a2d55e61cc87b89db2d1f50148d",
+    "first_error": null
+  },
+  "interpretation": "Paired comparison on identical scan order and substituted kernels/clocks/network: old 75272266 performs 8 builds with 3 discards and 5 applies; fixed 239b938e performs 8 builds with 0 discards and 8 applies; probes are identical old/new (11/44/132), learned 2/8/24, restored to base 1/4/12, rounds [2,2,2,1,1]; two participants keep profiles; all probes complete. The increase in applies (5->8) with the same number of builds and probes is scenario-specific and requires separate assessment before drawing conclusions about build frequency on the live gateway. Results are from an isolated test stand with substituted kernels/clocks/network and do not confirm gateway readiness.",
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "REFERENCE": null,
+    "SERIES": null,
+    "FOCUS": null,
+    "COMPARE": null,
+    "CONTRACTS": null
+  },
+  "blocked_reason": null,
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "REFERENCE": "PASS",
+    "SERIES": "PASS",
+    "FOCUS": "PASS",
+    "COMPARE": "PASS",
+    "CONTRACTS": "PASS",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "OVERALL": "PASS",
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 8,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "REFERENCE": {
+      "status": "PASS",
+      "rc": 1,
+      "seconds": 49,
+      "tests": 3,
+      "passed": 0,
+      "failed": 3,
+      "skipped": 0,
+      "expected_failure": true,
+      "first_error": null
+    },
+    "SERIES": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 50,
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 30,
+      "tests": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "COMPARE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "series": "3/3",
+      "focus": "13/13",
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 8.3,
+      "tests": 358,
+      "passed": 358,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_SUDO": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "run_log": "4ad96ca767b43f7046f848e80e822e44cc6ab05e20a36a0ef2ac177b84cc3aab",
+    "identity": "599227f1f235ece1762c8e7261db2e866d565c57b39f4f0a14a6c1738dccfe51",
+    "heads": "2cc014757763f9051625a481d0e49998b2d3a9393a0070e5d02521de955e21fe",
+    "files": "9ec63088755aa296aeac48de2ae9fe90ff6ebafac5c7bdc65c78ec55f6dc37e1",
+    "release_files": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "2d74b37fb7fbe36a91dad22547d69c6fc3a8052076d53d6a62cd5c1149266c8c",
+    "inputs_sources": "e90d090f3836bdd03cd8be700943066bae1a19238b24de9342ad46c534fd3c8a",
+    "reference_xml": "5cccd65a194e5b34ed984fd56359022e9057e8ffc339e9600b9965b81a8e5999",
+    "reference_log": "381a63cfe34f07897e1ceb6118d05ea19d5364e75ee985d138cae800ff07e372",
+    "series_xml": "e278e9d25bcb74846ecfa243b72dad470670c11521b8ff36242b4d48c470193f",
+    "series_log": "7c0692edc1a67d8804bc339cba011d49ecf727f19f7fdfd3c67327f077a0677f",
+    "focus_xml": "2c6a26cff60b8e356197e50d53fe2f63f62b3bda3d46b902fdb482674f5e009b",
+    "focus_log": "96da3892967e9b82a50f5d9501f958483d0322b731901a6de2a4cc2e28f2a2e3",
+    "compare_log": "f6edff789b2c6e47e619f61ca7f9be0d602b0e11ff82c4d65ffdbbb286e6e958",
+    "contracts_xml": "50691bb019be85708d8c6ed57285badf90eafb5ceb3952fc0389f33b618f5aee",
+    "contracts_log": "bed41fd38780c735a1ef542c7cd2ed9d7d9d3a2d55e61cc87b89db2d1f50148d"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "suites_private": true,
+    "contracts_xml_private": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "no_gateway_access": true,
+    "published_raw_xml": false,
+    "published_raw_logs": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
