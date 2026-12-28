@@ -87,6 +87,59 @@ def test_observation_counts_natural_recovery_and_recurrence(replay):
     assert result["samples"][5]["rotation"]["eligible_spares"] == 1
 
 
+def test_checkpoint_failure_can_clear_before_completion(replay):
+    row = _dead(10, checkpoint=True)
+    row["assembly"]["state"] = "ready"
+    result = replay([snapshot(0), row, snapshot(20)])
+    assert result["checkpoint_failures"] == {"alive": 1, "pending": 0}
+    assert result["events"] == {} and result["completed_states"] == {"HEALTHY": 2}
+
+
+def test_checkpoint_reads_count_one_failure_per_member_until_completion(replay):
+    first = _dead(10, checkpoint=True)
+    second = _dead(20, checkpoint=True)
+    second["members"][1]["alive"] = False
+    complete = _dead(30)
+    complete["members"].reverse()
+    result = replay([snapshot(0), first, second, complete])
+    assert result["checkpoint_failures"] == {"alive": 1, "dead": 1, "pending": 0}
+    assert result["events"] == {"alive_to_dead": 1}
+    assert not result["start_fresh_check"]
+
+
+@pytest.mark.parametrize("outcome", ["removed", "unmeasured"])
+def test_checkpoint_failure_does_not_infer_recovery(replay, outcome):
+    complete = snapshot(20)
+    if outcome == "removed":
+        complete["members"][0]["fingerprint"] = "private-replacement"
+    else:
+        complete["members"][0]["alive"] = None
+    result = replay([snapshot(0), _dead(10, checkpoint=True), complete])
+    assert result["checkpoint_failures"] == {outcome: 1, "pending": 0}
+    assert "dead_to_alive" not in result["events"]
+
+
+def test_checkpoint_failure_cannot_cross_completion_gap(replay):
+    rows = [snapshot(0), _dead(10, checkpoint=True)]
+    for t in range(20, 190, 10):
+        row = snapshot(t)
+        row["watchdog"]["phase"] = "checks"
+        rows.append(row)
+    result = replay([*rows, snapshot(190)])
+    assert result["checkpoint_failures"] == {"gap": 1, "pending": 0}
+    assert result["reason"] == "XGW_HEALTH_OBSERVATION_GAP"
+
+
+def test_repeat_cannot_resolve_checkpoint_failure(replay):
+    repeat = snapshot(20)
+    repeat["watchdog"]["health_observed"] = 500
+    checkpoint = _dead(10, checkpoint=True)
+    checkpoint["watchdog"]["health_observed"] = 500
+    result = replay([snapshot(0), checkpoint, repeat])
+    assert result["checkpoint_failures"] == {"pending": 1}
+    assert result["repeated"] == 1 and not result["start_fresh_check"]
+
+
 def test_changes_are_not_counted_as_recoveries(replay):
     replacement = snapshot(10)
     # Same text but a tag fallback is not the previous fingerprint.

@@ -66,6 +66,8 @@ class Observation:
         self.last_complete_ok = False
         self.previous = {}
         self.recovered = set()
+        self.checkpoint_dead = set()
+        self.checkpoint_outcomes = Counter()
         self.events = Counter()
         self.states = Counter()
         self.decisions = Counter()
@@ -78,6 +80,16 @@ class Observation:
             (key,) = window._member_keys([row])
             value = row.get("alive")
             current[key] = value if type(value) is bool else None
+        # A failure seen during checks is provisional. Compare it only with
+        # the next distinct completion, without counting it as a transition.
+        for key in self.checkpoint_dead:
+            if key not in current:
+                self.checkpoint_outcomes["removed"] += 1
+            elif current[key] is None:
+                self.checkpoint_outcomes["unmeasured"] += 1
+            else:
+                self.checkpoint_outcomes["alive" if current[key] else "dead"] += 1
+        self.checkpoint_dead.clear()
         if self.previous and current.keys() != self.previous.keys():
             self.events["roster_changes"] += 1
             self.events["removed_while_dead"] += sum(
@@ -133,6 +145,9 @@ class Observation:
         issues = summary["reasons"] + window._measured_health_reasons(raw, allow_checkpoint=True)
         if watchdog["phase"] == "checks":
             kind = "checkpoint"
+            for member in members:
+                if member.get("alive") is False:
+                    self.checkpoint_dead.update(window._member_keys([member]))
         elif self.last_complete == observed:
             kind = "repeat"
         else:
@@ -142,6 +157,8 @@ class Observation:
                 self.events["completion_gaps"] += 1
                 self.previous.clear()
                 self.recovered.clear()
+                self.checkpoint_outcomes["gap"] += len(self.checkpoint_dead)
+                self.checkpoint_dead.clear()
             self.last_complete = observed
             self.last_complete_ok = not issues
             self.states[summary["state"]] += 1
@@ -179,6 +196,9 @@ class Observation:
             "completed": counts["complete"], "checkpoints": counts["checkpoint"],
             "repeated": counts["repeat"], "completed_states": dict(self.states),
             "completed_decisions": dict(self.decisions), "events": dict(self.events),
+            "checkpoint_failures": {
+                **self.checkpoint_outcomes, "pending": len(self.checkpoint_dead),
+            },
             "last": latest, "last_complete": completed, "start_fresh_check": can_recheck,
             "samples": self.timeline, "blockers": summarize_blockers(self.timeline),
         }
