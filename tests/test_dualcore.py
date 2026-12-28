@@ -3,19 +3,22 @@
 ссылки и ключи — фейковые."""
 
 import json
+from dataclasses import replace
 from itertools import groupby
 from threading import Event
 from types import SimpleNamespace
 
 import links
 import pytest
-from test_daemon import Harness
+from test_daemon import Harness, _blocked_build
 
 from xgw import cores, engine, managed
 from xgw.apply import singbox_generation as generations
 from xgw.apply.applier import ApplyOutcome
 from xgw.config import Config
-from xgw.daemon import CORE_RECOVER, PROFILE_RECHECK, PROFILE_RETRY, SINGBOX_RETRY, TRIALS_META
+from xgw.daemon import (
+    CORE_RECOVER, PROFILE_RECHECK, PROFILE_RETRY, SINGBOX_RETRY, TRIALS_META, ProfileWish,
+)
 from xgw.generator import builder, profiles
 from xgw.generator import fragment as fragmenting
 from xgw.generator import singbox as singboxing
@@ -265,6 +268,176 @@ def test_a_server_only_singbox_can_run_is_dropped_when_pinned_to_xray(dual):
 
 
 # --- лестница профилей -------------------------------------------------------------------
+
+
+@pytest.fixture
+def busy_profiles(dual):
+    """Keep the first background assembly in flight while other scans finish."""
+    dual.source = _inventory([*LINKS, links.VLESS_WS.replace("de.example.com", "spare.example.com")])
+    _start(dual)
+    first, second = dual.spares(capability="dual", tls=True)[:2]
+    third = next(info for info in dual.spares(capability="singbox")
+                 if dual.node(info).name.endswith("AnyTLS"))
+    dual.scan_queue.clear()
+    dual.refresh_wait = 0
+    gate, entered, calls = _blocked_build(dual)
+    try:
+        dual._profile_note(first, "FROZEN")
+        assert not dual._profile_step(dual.view())
+        assert entered.wait(1)
+        yield first, second, third, gate, calls
+    finally:
+        gate.set()
+        if dual._build is not None:
+            assert dual._build.done.wait(5)
+
+
+def test_spare_trials_share_the_next_build_without_discarding_the_first(dual, busy_profiles):
+    first, second, third, gate, calls = busy_profiles
+    job = dual._build
+    started = dual._build_count
+    for spare in (second, third):
+        dual._profile_note(spare, "FROZEN")
+        assert not dual._profile_step(dual.view())
+    assert dual._build is job and not job.discard and dual._build_next is None
+    assert set(dual._profile_wanted) == {second.fingerprint, third.fingerprint}
+    assert not dual._profile_trial and not dual.applied
+    gate.set()
+    assert job.done.wait(5) and dual._finish_build()
+    assert set(dual._profile_trial) == {first.fingerprint}
+    assert dual.profile(first) == profiles.XRAY_FRAGMENT
+    dual._build_applied = False
+    dual.refresh_wait = None
+    assert dual._profile_step(dual.view())
+    assert dual._build_count == started + 1 and len(calls) == len(dual.applied) == 2
+    assert dual._build_discarded == 0 and not dual._profile_wanted
+    assert dual.profile(second) == profiles.XRAY_FRAGMENT
+    assert dual.profile(third) == profiles.SB_FRAGMENT
+    assert set(dual._profile_trial) == {first.fingerprint, second.fingerprint, third.fingerprint}
+    assert set(_saved(dual)["trials"]) == set(dual._profile_trial)
+    assert list(dual.scan_queue).count(second.probe_tag) == list(dual.scan_queue).count(third.probe_tag) == 1
+
+
+def test_pending_spare_is_excluded_from_selection_even_with_an_old_success(dual, busy_profiles):
+    _, spare, _, _, _ = busy_profiles
+    dual.store.save_scan(spare.probe_tag, "OK", 65536, 0.5, "", ts=dual.wall())
+    assert spare.probe_tag in dual._fresh_scans()
+    dual._profile_note(spare, "FROZEN")
+    dual._profile_step(dual.view())
+    assert spare.probe_tag not in dual._fresh_scans()
+    assert spare.fingerprint not in dual._profile_trial
+    assert spare.fingerprint not in _saved(dual).get("trials", {})
+
+
+@pytest.mark.parametrize("change", ["promoted", "removed", "profile", "port"])
+def test_pending_spare_is_revalidated_before_submission(dual, busy_profiles, change):
+    _, spare, _, gate, calls = busy_profiles
+    dual._profile_note(spare, "FROZEN")
+    dual._profile_step(dual.view())
+    gate.set()
+    assert dual._build.done.wait(5) and dual._finish_build()
+    dual._build_applied = False
+    view = [info for info in dual.view() if info.fingerprint != spare.fingerprint]
+    if change == "promoted":
+        view.append(replace(spare, role="proxy"))
+    elif change == "profile":
+        view.append(replace(spare, profile=profiles.SB_DEFAULT))
+    elif change == "port":
+        view.append(replace(spare, probe_port=spare.probe_port + 1))
+    assert not dual._profile_step(view)
+    assert not dual._profile_wanted and spare.fingerprint not in dual._profile_trial
+    assert dual._build is None and len(calls) == 1
+
+
+def test_spare_waits_while_a_member_request_preempts_a_build(dual, busy_profiles):
+    first, spare, _, _, _ = busy_profiles
+    member = next(info for info in dual.view() if info.role == "proxy" and info.profile == profiles.XRAY_DEFAULT)
+    dual._profile_note(spare, "FROZEN")
+    dual._profile_wanted[member.fingerprint] = ProfileWish(
+        profiles.XRAY_FRAGMENT, True, [], member.profile, escalate=True,
+    )
+    assert not dual._profile_step(dual.view())
+    assert dual._build.discard and dual._build_next.urgent
+    assert set(dual._build_next.profiles) == {first.fingerprint, member.fingerprint}
+    assert set(dual._profile_wanted) == {spare.fingerprint}
+    assert not dual._profile_step(dual.view())
+    assert spare.fingerprint not in dual._build_next.profiles
+
+
+def test_pending_spare_is_cleared_if_auto_mode_is_disabled(dual, busy_profiles):
+    _, spare, _, _, _ = busy_profiles
+    dual._profile_note(spare, "FROZEN")
+    dual._profile_step(dual.view())
+    dual.cfg.fragment.mode = "off"
+    assert not dual._profile_step(dual.view())
+    assert not dual._profile_wanted and not dual._build.discard
+
+
+def test_pending_spare_is_not_submitted_on_top_of_an_existing_queue(dual, busy_profiles):
+    _, second, third, _, _ = busy_profiles
+    dual._rebuild(None, urgent=True, reason="изменение настроек")
+    request = dual._build_next
+    assert request is not None and dual._build.discard
+    for spare in (second, third):
+        dual._profile_note(spare, "FROZEN")
+        assert not dual._profile_step(dual.view())
+    assert dual._build_next is request and request.urgent
+    assert set(dual._profile_wanted) == {second.fingerprint, third.fingerprint}
+    assert not set(request.profiles) & set(dual._profile_wanted)
+
+
+def test_pending_profile_recheck_waits_for_current_assembly(dual, busy_profiles):
+    _, spare, _, _, _ = busy_profiles
+    spare = replace(spare, profile=profiles.XRAY_FRAGMENT)
+    dual._recheck_base(spare, profiles.XRAY_DEFAULT, "test")
+    view = [spare if info.fingerprint == spare.fingerprint else info for info in dual.view()]
+    assert not dual._profile_step(view)
+    wish = dual._profile_wanted[spare.fingerprint]
+    assert wish.recheck and wish.trial and not dual._build.discard
+
+
+def test_saved_trial_is_not_replayed_during_a_profile_build(dual, busy_profiles):
+    first, _, _, _, _ = busy_profiles
+    dual._trial_saved[first.fingerprint] = {
+        "profile": first.profile, "prev": first.profile, "rest": [], "recheck": False,
+    }
+    dual._resume_trials()
+    assert first.fingerprint not in dual._profile_trial and first.probe_tag not in dual.scan_queue
+    assert first.fingerprint in dual._trial_saved
+
+
+def test_rejected_spare_batch_does_not_record_an_unapplied_trial(dual, busy_profiles):
+    first, spare, _, gate, _ = busy_profiles
+    dual._profile_note(spare, "FROZEN")
+    dual._profile_step(dual.view())
+    gate.set()
+    assert dual._build.done.wait(5) and dual._finish_build()
+    dual._build_applied = False
+    dual.refresh_wait = None
+    dual.apply_mode = "rejected"
+    assert not dual._profile_step(dual.view())
+    assert set(dual._profile_trial) == set(_saved(dual)["trials"]) == {first.fingerprint}
+    assert dual.profile(spare) == spare.profile and spare.probe_tag not in dual.scan_queue
+
+
+def test_spare_scan_during_assembly_preserves_the_next_trial(dual, busy_profiles):
+    _, spare, _, gate, calls = busy_profiles
+    dual.table[spare.probe_tag] = {"xray:default": "FROZEN", "xray:fragment": "OK"}
+    dual.scan_queue.append(spare.probe_tag)
+    dual._scan_step(dual.view(), engine.read_json(dual.paths.xray_config_file))
+    assert not dual._profile_step(dual.view())
+    assert not dual._build.discard and spare.fingerprint in dual._profile_wanted
+    gate.set()
+    assert dual._build.done.wait(5) and dual._finish_build()
+    dual._build_applied = False
+    dual.refresh_wait = None
+    assert dual._profile_step(dual.view())
+    assert len(calls) == 2 and dual.profile(spare) == profiles.XRAY_FRAGMENT
+    dual._scan_step(dual.view(), engine.read_json(dual.paths.xray_config_file))
+    assert spare.fingerprint not in dual._profile_trial
+    assert [profile for tag, profile in dual.seen if tag == spare.probe_tag] == [
+        profiles.XRAY_DEFAULT, profiles.XRAY_FRAGMENT,
+    ]
 
 
 def test_frozen_spare_climbs_the_ladder_to_the_first_profile_that_answers(dual):

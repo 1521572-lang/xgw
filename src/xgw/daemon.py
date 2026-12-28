@@ -347,6 +347,7 @@ class ProfileWish:
     recheck: bool = False
     verdict: str = ""
     escalate: bool = False
+    spare: NodeInfo | None = None  # роль и профиль на момент проверки запасного
 
 
 UDP_PROTOCOLS = ("hysteria2", "hysteria", "tuic", "wireguard")
@@ -5698,6 +5699,9 @@ class Daemon:
         # Скан сервера, который сейчас проверяется в другом профиле обхода, получен ещё в
         # прежнем профиле — по нему сервер не ставится ни участником, ни резервным выходом.
         trial = {item.probe_tag for item in self._profile_trial.values()}
+        # У отложенной смены профиля скан тоже относится к предыдущей ступени.
+        trial.update(wish.spare.probe_tag for wish in self._profile_wanted.values()
+                     if wish.spare is not None)
         return {
             tag: entry for tag, entry in self.store.scans().items()
             if entry["ts"] >= fresh_after and tag not in trial
@@ -5813,7 +5817,7 @@ class Daemon:
             if trial.rest:
                 following = trial.rest[0]
                 self._profile_wanted[fingerprint] = ProfileWish(
-                    following, True, trial.rest[1:], trial.prev, verdict=trial.verdict,
+                    following, True, trial.rest[1:], trial.prev, verdict=trial.verdict, spare=info,
                 )
                 self._profile_event(
                     trial.profile, following,
@@ -5823,7 +5827,7 @@ class Daemon:
                 del self._profile_trial[fingerprint]
                 return
             del self._profile_trial[fingerprint]
-            self._profile_wanted[fingerprint] = ProfileWish(trial.prev, False, [], trial.prev)
+            self._profile_wanted[fingerprint] = ProfileWish(trial.prev, False, [], trial.prev, spare=info)
             self._profile_event(trial.prev, trial.profile, f"{name} {_fail_text(trial)}")
             return
         last = self._profile_switched.get(fingerprint)
@@ -5849,7 +5853,7 @@ class Daemon:
                          if profiling.core_of(step) == profiling.core_of(default)]
             if steps and self._may_escalate(fingerprint, name):
                 self._profile_wanted[fingerprint] = ProfileWish(
-                    steps[0], True, steps[1:], info.profile, verdict=verdict,
+                    steps[0], True, steps[1:], info.profile, verdict=verdict, spare=info,
                 )
 
     def _profile_step(self, view: list[NodeInfo]) -> bool:
@@ -5863,13 +5867,20 @@ class Daemon:
         by_fingerprint = {
             info.fingerprint: info for info in view if info.role in ("spare", "proxy")
         }
-        wanted = {key: wish for key, wish in wanted.items() if key in by_fingerprint}
-        changes = {
-            key: wish.profile for key, wish in wanted.items()
-            if by_fingerprint[key].profile != wish.profile
+        wanted = {
+            key: wish for key, wish in wanted.items()
+            if key in by_fingerprint and by_fingerprint[key].profile != wish.profile
+            and (wish.spare is None or wish.spare == by_fingerprint[key])
         }
-        if not changes:
+        if self._build is not None or self._build_next is not None:
+            # Новая проба запасного не должна отменять уже начатую сборку. Пока она
+            # идёт, собираем решения по разным запасным для следующего шага. Пробы
+            # участников проходят сразу, в том числе при наличии отложенных решений.
+            self._profile_wanted = {key: wish for key, wish in wanted.items() if wish.spare is not None}
+            wanted = {key: wish for key, wish in wanted.items() if wish.spare is None}
+        if not wanted:
             return False
+        changes = {key: wish.profile for key, wish in wanted.items()}
         # Проба дробления у участника — сразу: он не отвечает, и трафик ждёт (через API ядра,
         # без перезапуска Xray).
         urgent = any(wish.escalate for wish in wanted.values())
@@ -6345,15 +6356,16 @@ class Daemon:
         Теневой пробы нет — как до 0.2.0: проба на месте (кроме live — основного и
         выбранного вручную: у них неудача оборвала бы весь трафик)."""
         fingerprint = info.fingerprint
+        spare = info if info.role == "spare" else None
         verdict = self._shadow_verdict(info)
         if verdict is None:
             if not live:
                 self._profile_wanted[fingerprint] = ProfileWish(
-                    default, True, [], info.profile, recheck=True,
+                    default, True, [], info.profile, recheck=True, spare=spare,
                 )
             return
         if verdict in REPLACEABLE_VERDICTS:
-            self._profile_wanted[fingerprint] = ProfileWish(default, False, [], info.profile)
+            self._profile_wanted[fingerprint] = ProfileWish(default, False, [], info.profile, spare=spare)
             self._escalated.pop(fingerprint, None)
             self._profile_event(
                 info.profile, default,
@@ -6521,9 +6533,15 @@ class Daemon:
         не применился. Сервер всё ещё на пробном профиле — проба продолжается с той же ступени
         (отсчёт заново, скан — первым); ушёл с него (настройки ядра сменились, пока демон
         стоял, сервер пропал из конфига) — запись снимается."""
+        # Пока результат следующей ступени ещё собирается, запись в базе нужна
+        # для восстановления после сбоя. Повторно ставить старую пробу в очередь рано.
+        pending = self._build_next
+        if pending is None and self._build is not None and not self._build.discard:
+            pending = self._build.request
         waiting = [
             key for key in self._trial_saved
             if key not in self._profile_trial and key not in self._profile_wanted
+            and (pending is None or key not in pending.profiles)
         ]
         if not waiting or self.inventory is None or self.cfg.fragment.mode != "auto":
             return
@@ -8504,7 +8522,7 @@ class Daemon:
         job = self._build
         snapshot["assembly"] = {
             "state": ("queued" if job.discard else "ready" if job.done.is_set() else "building")
-            if job is not None else "queued" if self._build_next is not None else "idle",
+            if job is not None else "queued" if self._build_next or self._profile_wanted else "idle",
             "elapsed_s": round(time.monotonic() - job.began, 1) if job else 0,
             "builds": self._build_count, "discarded": self._build_discarded,
             "build_s": round(self._build_last[0], 3),
