@@ -1,0 +1,315 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-apply-r13-2026-12-28-3dbb8280",
+  "task_sha": "a55bfe641845c849bf7e26594dc583fdfc1e31e2",
+  "task_sha256": "69fa3f6a72eb98e21a6562b9b21448c0364d1cae6a5ad2898ee99aa673d0b7f8",
+  "card_sha256": "69fa3f6a72eb98e21a6562b9b21448c0364d1cae6a5ad2898ee99aa673d0b7f8",
+  "candidate": "3dbb82805e4528d9b90c91a9c50a002ff25ec60e",
+  "parent": "d10394d78ca37abf018820b0c554399057fa9229",
+  "bundle_base": "d10394d78ca37abf018820b0c554399057fa9229",
+  "bundle_ref": "refs/heads/codex/mobile-spare-swap-20261228",
+  "bundle_sha256": "48fec2094eea0532ad77bdb50636e0511405f15687a89b6fa2fa1a7156a87f23",
+  "candidate_tar_sha256": "28d2708aedce73694fdb91b124c047882c9d75c7412ec2a97118b2eedfee729e",
+  "parent_tar_sha256": "6fb5518e1c5211202509b29391f269008fdcd3ed0fc7ee1c7b3e80c020c78a81",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "prior_report_sha": "9d299a95097ed765658841fca7f0f0f556838908",
+  "prior_task_sha": "68049e426378b3c7aeef33a6992b1790d51c6ff3",
+  "prior_report_md_sha256": "a5876378d73b60f1aba169312ad479a4d9aea5796f2f1c5fe5e53aca4f104367",
+  "prior_report_json_sha256": "0329f2e8a35ffccc79383a594cd4a6c9ab46d3f37af3fb39a8ae45967f2f9b98",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "install_possible": false,
+  "started_at_utc": "2026-12-28T22:46:00Z",
+  "finished_at_utc": "2026-12-28T22:59:44Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "apply_started": false,
+  "update_started": false,
+  "rollback_required": false,
+  "rollback_complete": null,
+  "confirmed_version": "b5cbbdeb",
+  "confirmed_bundle_version": "v0.2.0",
+  "confirmed_bundle_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "apply_archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "qt_fingerprint_after": null,
+  "blocked_reason": "Pre-admission R2-SPARE-SWAP (68049e42, commit 9d299a95) ended BLOCKED: observation RC=3 with XGW_MEMBERS_CHANGED after 4930.01 s (2 accepted one-to-one swaps, then a rejected roster change); strict readiness not started (transition_s=null); HOST_READY=BLOCKED. Card forbids installation without full PASS and HOST_READY=PASS.",
+  "pre_apply_final_readiness": {
+    "executed": false,
+    "rc": null,
+    "seconds": null,
+    "reason": "not started: pre-admission R2-SPARE-SWAP BLOCKED at observation (RC=3, XGW_MEMBERS_CHANGED); HOST_READY=PASS not achieved; installation forbidden",
+    "member_followup": null,
+    "member_followup_reason": "pre-admission did not run strict readiness",
+    "observed_s": null,
+    "measurement_span_s": null,
+    "busy_reads": null,
+    "idle_resets": null,
+    "unmeasured_reads": null,
+    "measurement_resets": null,
+    "longest_idle_s": null,
+    "completed": null,
+    "checkpoints": null,
+    "repeated": null,
+    "snapshot": null,
+    "pre_admission_reference": {
+      "observation_status": "BLOCKED",
+      "observation_rc": 3,
+      "observation_elapsed_s": 4930.01,
+      "reason": "XGW_MEMBERS_CHANGED",
+      "roster_resets": 2,
+      "last_roster_reset_s": 4280.01,
+      "events": {
+        "roster_changes": 2,
+        "removed_while_dead": 0
+      },
+      "completed": 123,
+      "checkpoints": 330,
+      "repeated": 41,
+      "checkpoint_failures": {
+        "pending": 0
+      },
+      "start_fresh_check": false,
+      "longest_quiet_s": 160.001,
+      "builds": 80,
+      "profile_changes_spares": 80,
+      "distinct_spares": 21,
+      "last_complete": {
+        "state": "HEALTHY",
+        "members": {
+          "alive": 5,
+          "dead": 0,
+          "unmeasured": 0
+        },
+        "assembly_state": "idle"
+      },
+      "transition_s": null,
+      "readiness": "SKIPPED"
+    }
+  },
+  "precondition_check": {
+    "head": "9d299a95097ed765658841fca7f0f0f556838908",
+    "task_commit_ancestor": true,
+    "card_sha_matched": true,
+    "next_step_task_matched": true,
+    "apply_report_absent_before": true,
+    "prior_report_commit": "9d299a95097ed765658841fca7f0f0f556838908",
+    "prior_report_md_matched": true,
+    "prior_report_json_matched": true,
+    "readiness_rc": null,
+    "readiness_pass": false,
+    "host_ready_pass": false
+  },
+  "first_error": {
+    "phase": "HOST_READY",
+    "source": "pre-admission R2-SPARE-SWAP",
+    "rc": 3,
+    "reason": "XGW_MEMBERS_CHANGED after 2 accepted spare swaps and 1 rejected roster change at 4930.01 s; strict readiness not started",
+    "observation_elapsed_s": 4930.01
+  },
+  "first_error_by_phase": {
+    "PIN": null,
+    "CONTRACTS": null,
+    "HOST_READY": "pre-admission observation RC=3: XGW_MEMBERS_CHANGED; strict readiness not started",
+    "FINAL_HOST_READY": null,
+    "CONSOLE": null,
+    "BACKUP": null,
+    "DB_BACKUP": null,
+    "APPLY": null,
+    "POST_FILES": null,
+    "SERVICES": null,
+    "VPN": null,
+    "LAN_WAN": null,
+    "DATABASE": null,
+    "GUI": null,
+    "WEB": null,
+    "MOBILE_GROUP": null,
+    "UPDATE": null,
+    "ROLLBACK": null
+  },
+  "outcomes": {
+    "PIN": "BLOCKED",
+    "CONTRACTS": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "CONSOLE": "SKIPPED",
+    "BACKUP": "SKIPPED",
+    "DB_BACKUP": "SKIPPED",
+    "FINAL_HOST_READY": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "POST_FILES": "SKIPPED",
+    "SERVICES": "SKIPPED",
+    "VPN": "SKIPPED",
+    "LAN_WAN": "SKIPPED",
+    "DATABASE": "SKIPPED",
+    "GUI": "SKIPPED",
+    "WEB": "SKIPPED",
+    "MOBILE_GROUP": "SKIPPED",
+    "UPDATE": "SKIPPED",
+    "ROLLBACK": "SKIPPED",
+    "OVERALL": "BLOCKED",
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "reason": "Git binding verified read-only, but readiness precondition READINESS RC=0/HOST_READY=PASS not met",
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "tests": 383,
+      "passed": 383,
+      "failed": 0,
+      "skipped": 0,
+      "reason": "pre-admission 383/383 passed, but readiness blocked",
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "seconds": 4930.01,
+      "reason": "observation XGW_MEMBERS_CHANGED after 2 accepted swaps and 1 rejected roster change; strict readiness not started",
+      "first_error": "pre-admission observation RC=3"
+    },
+    "FINAL_HOST_READY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run: installation forbidden; strict readiness not started",
+      "first_error": null
+    },
+    "CONSOLE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation forbidden",
+      "first_error": null
+    },
+    "BACKUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation forbidden",
+      "first_error": null
+    },
+    "DB_BACKUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation forbidden",
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation forbidden; apply_started=false",
+      "first_error": null
+    },
+    "POST_FILES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run",
+      "first_error": null
+    },
+    "SERVICES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run",
+      "first_error": null
+    },
+    "VPN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run",
+      "first_error": null
+    },
+    "LAN_WAN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run",
+      "first_error": null
+    },
+    "DATABASE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run",
+      "first_error": null
+    },
+    "GUI": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run",
+      "first_error": null
+    },
+    "WEB": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run",
+      "first_error": null
+    },
+    "MOBILE_GROUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not run",
+      "first_error": null
+    },
+    "UPDATE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "update_started=false",
+      "first_error": null
+    },
+    "ROLLBACK": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "rollback_required=false; installation never started",
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "card_sha256": "69fa3f6a72eb98e21a6562b9b21448c0364d1cae6a5ad2898ee99aa673d0b7f8",
+    "prior_report_commit": "9d299a95097ed765658841fca7f0f0f556838908",
+    "prior_report_md": "a5876378d73b60f1aba169312ad479a4d9aea5796f2f1c5fe5e53aca4f104367",
+    "prior_report_json": "0329f2e8a35ffccc79383a594cd4a6c9ab46d3f37af3fb39a8ae45967f2f9b98",
+    "prior_card": "e6f57d89fc2df7fdf1ba1ce3bfd6648464312f4c9941559ba9568968b0ac6619",
+    "prior_task": "68049e426378b3c7aeef33a6992b1790d51c6ff3",
+    "archive": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "baseline": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "candidate": "3dbb82805e4528d9b90c91a9c50a002ff25ec60e",
+    "bundle": "48fec2094eea0532ad77bdb50636e0511405f15687a89b6fa2fa1a7156a87f23"
+  },
+  "preservation": {
+    "readiness_report_private": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "no_install_or_sudo": true,
+    "published_raw_configs": false,
+    "published_raw_logs": false,
+    "backup_retained_privately": true
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
