@@ -361,6 +361,19 @@ class ProfileActivity:
         self.longest = self.current = 0.0
         self.samples = 0
 
+    def is_spare_swap(self, raw: dict, before: set, after: set) -> bool:
+        """Only a one-for-one exchange with a previously observed spare can restart the wait."""
+        added, removed = after - before, before - after
+        if len(added) != 1 or len(removed) != 1 or not isinstance(raw.get("spares"), list):
+            return False
+        (new_field, new_key), = added
+        (old_field, old_key), = removed
+        if new_field != "fingerprint" or old_field != "fingerprint":
+            return False
+        return (self.previous.get(new_key, (None,))[0] == "spares"
+                and any(isinstance(row, dict) and row.get("fingerprint") == old_key
+                        for row in raw["spares"]))
+
     def add(self, raw: dict, series: Observation, elapsed: float, *, state_changed: bool = False) -> str | None:
         assembly = raw.get("assembly")
         builds = assembly.get("builds") if isinstance(assembly, dict) else None
@@ -492,7 +505,10 @@ def _waiting_issues(raw: dict, row: dict, *, recovery: bool) -> list[str]:
 
 def observe(*, journal: bool, wait_for_idle_start: bool = False,
             wait_for_profile_quiet: bool = False, profile_trace: bool = False,
-            wait_for_recovery: bool = False) -> dict:
+            wait_for_recovery: bool = False, wait_for_stable_roster: bool = False) -> dict:
+    wait_for_recovery = wait_for_recovery or wait_for_stable_roster
+    roster_resets = 0
+    last_roster_reset_s = None
     series = Observation()
     daemon = window.daemon_identity()
     start, wall = time.monotonic(), time.time()
@@ -548,9 +564,11 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
             if initial_time is None:
                 initial_time = max(start, series.last_seen)
                 initial_since, initial_roster = since, roster
-            if roster != initial_roster:
-                reason = "XGW_MEMBERS_CHANGED"
-                break
+            swapped = roster != initial_roster
+            if swapped:
+                if not wait_for_stable_roster or not activity.is_spare_swap(raw, initial_roster, roster):
+                    reason = "XGW_MEMBERS_CHANGED"
+                    break
             state_changed = since != initial_since
             if state_changed and (not wait_for_recovery or since < initial_since):
                 reason = "XGW_HEALTH_STATE_CHANGED"
@@ -560,9 +578,14 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
                 reason = "XGW_PROFILE_QUIET_TIMEOUT" if activity is not None else "XGW_IDLE_START_TIMEOUT"
                 break
             if activity is not None:
-                reason = activity.add(raw, series, elapsed, state_changed=state_changed)
+                # The swap itself and any repeat of its measurement must not start a new window.
+                reason = activity.add(raw, series, elapsed, state_changed=state_changed or swapped)
                 if reason:
                     break
+                if swapped:
+                    initial_roster = roster
+                    roster_resets += 1
+                    last_roster_reset_s = round(elapsed, 3)
                 if activity.current < window.HEALTH_WINDOW_S:
                     continue
             if (row["kind"] == "complete" and series.last_complete_ok
@@ -579,6 +602,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
         series = Observation()
         if activity is not None:
             activity = ProfileActivity()
+        roster_resets, last_roster_reset_s = 0, None
         reason = "SYSTEMD_DAEMON_CHANGED_DURING_READ"
     report = series.report(reason)
     if wait_for_idle_start:
@@ -587,6 +611,9 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
         report["profile_activity"] = activity.summary()
     if wait_for_profile_quiet or wait_for_recovery:
         report["profile_quiet_limit_s"] = limit
+    if wait_for_stable_roster:
+        report["roster_resets"] = roster_resets
+        report["last_roster_reset_s"] = last_roster_reset_s
     if profile_trace:
         report["start_fresh_check"] = False
         report["profile_trace_limit_s"] = limit
@@ -614,6 +641,8 @@ def main() -> int:
                        help="Observe profile and build changes until a quiet interval or a 30 minute timeout")
     modes.add_argument("--wait-for-recovered-quiet", action="store_true",
                        help="Wait up to 90 minutes for a fresh quiet interval after member recovery")
+    modes.add_argument("--wait-for-stable-roster", action="store_true",
+                       help="Restart the passive quiet interval after a verified one-for-one spare swap")
     modes.add_argument("--profile-trace", action="store_true",
                        help="Observe profiles and roster transitions for 20 minutes without requesting preflight")
     modes.add_argument("--assembly-history", nargs=2, type=int, metavar=("START", "END"),
@@ -632,6 +661,8 @@ def main() -> int:
             parser.error(f"History requires a separate interval of at most {limit} seconds")
         result = assembly_history(start, end, profile_history=bool(args.profile_history),
                                   include_timeline=bool(args.member_history))
+    elif args.wait_for_stable_roster:
+        result = observe(journal=args.rotation_journal, wait_for_stable_roster=True)
     else:
         result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start,
                          wait_for_profile_quiet=args.wait_for_profile_quiet, profile_trace=args.profile_trace,
