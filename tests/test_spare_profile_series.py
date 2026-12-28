@@ -1,6 +1,8 @@
 """Replay overlapping spare scans against the two fake cores, with no network or wall-clock sleeps."""
 
 import json
+import os
+from pathlib import Path
 
 import links
 import pytest
@@ -8,7 +10,7 @@ from test_daemon import _blocked_build
 from test_dualcore import _inventory, _saved, _start, dual
 
 from xgw import engine, nfqws2
-from xgw.generator import profiles
+from xgw.generator import profiles, validate
 
 
 def _scan_round(daemon, groups):
@@ -48,8 +50,7 @@ def _scan_round(daemon, groups):
         daemon._assemble = original
 
 
-@pytest.mark.parametrize("size", [3, 12, 36])
-def test_spare_profile_series(dual, monkeypatch, record_property, size):
+def _run_profile_series(dual, monkeypatch, size):
     """One third succeeds on the first step, one third on the third, the rest return to base."""
     monkeypatch.setattr(nfqws2, "enabled", lambda cfg: False)
     dual.source = _inventory([
@@ -107,9 +108,31 @@ def test_spare_profile_series(dual, monkeypatch, record_property, size):
         "discards": dual._build_discarded - initial_discards,
         "learned": len(dual._worked), "restored": size // 3,
     }
-    record_property("profile_series", json.dumps(metrics, sort_keys=True))
     assert metrics["builds"] == sum(rounds) == metrics["applies"] + metrics["discards"]
     assert metrics["learned"] == 2 * size // 3
+    return metrics
+
+
+@pytest.mark.parametrize("size", [3, 12, 36])
+def test_spare_profile_series(dual, monkeypatch, record_property, size):
+    metrics = _run_profile_series(dual, monkeypatch, size)
+    record_property("profile_series", json.dumps(metrics, sort_keys=True))
     assert metrics["discards"] == 0
-    assert rounds == [2, 2, 2, 1, 1]
+    assert metrics["rounds"] == [2, 2, 2, 1, 1]
     assert metrics["applies"] == 8
+
+
+@pytest.mark.skipif(not os.environ.get("XGW_XRAY_BIN"), reason="нужен Xray (XGW_XRAY_BIN)")
+@pytest.mark.parametrize("size", [3, 12, 36])
+def test_xray_accepts_spare_profile_batches(dual, monkeypatch, record_property, size):
+    """Check all intermediate configurations, including the final return to base."""
+    binary = Path(os.environ["XGW_XRAY_BIN"])
+    metrics = _run_profile_series(dual, monkeypatch, size)
+    assert metrics["discards"] == 0 and metrics["applies"] == 8
+    checked = 0
+    for index, (config, _) in enumerate(dual.applied, start=1):
+        ok, output = validate.validate_config(config, binary)
+        assert ok is True, f"batch {index}: {output}"
+        checked += 1
+    record_property("xray_checks", str(checked))
+    assert checked == 8
