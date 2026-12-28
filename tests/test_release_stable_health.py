@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from docs.helpers import release_archive_window_readiness as check
+from docs.helpers import release_health_watch as watch
 
 DAEMON = check.DaemonIdentity("private-invocation", 321, 1000)
 PENDING = "SYSTEMD_RELOAD_PENDING"
@@ -39,7 +40,10 @@ def observe(monkeypatch, tmp_path):
         clock.t += seconds
 
     clock.sleep = sleep
+    # The strict check hands its failed snapshot to the observer. Both
+    # modules must use the same wall clock, monotonic clock and sleep.
     monkeypatch.setattr(check, "time", clock)
+    monkeypatch.setattr(watch, "time", clock)
     monkeypatch.setattr(check.files, "readiness", lambda *_: {"state": "BASELINE"})
     monkeypatch.setattr(check.files, "registered_units", lambda *_, **kw: {
         "missing": [], "modified": [], "differences": {"installed_unreadable": []},
