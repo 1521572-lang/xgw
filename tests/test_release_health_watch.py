@@ -111,6 +111,73 @@ def test_profile_trace_does_not_count_removed_dead_member_as_recovery(replay):
     assert result["profile_activity"]["unavailable_with_profile_changes"] == 0
 
 
+def test_roster_trace_spare_replaces_live_member_before_first_measurement(replay):
+    first, changed, measured = [_profile_snapshot(t) for t in (0, 10, 20)]
+    for row in (changed, measured):
+        leaving = row["members"][0]
+        row["members"][0] = dict(row["spares"][0], alive=None)
+        row["spares"][0] = leaving
+    measured["members"][0]["alive"] = True
+    result = replay([first, changed, measured], profile_trace=True)
+    assert result["roster_transitions"] == [{
+        "from_us": 0, "to_us": 10_000_000, "added": {"unmeasured": 1},
+        "removed": {"alive": 1}, "retained": {"alive": 1},
+        "added_from_spares": 1, "removed_to_spares": 1, "next_complete": {"alive": 1},
+    }]
+    assert result["events"]["roster_changes"] == 1 and not result["start_fresh_check"]
+
+
+def test_roster_trace_separates_retained_unmeasured_from_missing_value(replay):
+    first, last = _profile_snapshot(0), _profile_snapshot(10)
+    last["members"][0]["fingerprint"] = "private-new"
+    del last["members"][0]["alive"]
+    last["members"][1]["alive"] = None
+    change, = replay([first, last], profile_trace=True)["roster_transitions"]
+    assert change["added"] == {"unknown": 1} and change["retained"] == {"unmeasured": 1}
+    assert change["added_from_spares"] == change["removed_to_spares"] == 0
+    assert change["next_complete"] is None
+
+
+def test_roster_trace_keeps_successive_changes_separate(replay):
+    rows = [_profile_snapshot(t) for t in (0, 10, 20, 30)]
+    rows[1]["members"][0].update(fingerprint="private-new", alive=None)
+    for row in rows[2:]:
+        row["members"][0].update(fingerprint="private-other", alive=False)
+    changes = replay(rows, profile_trace=True)["roster_transitions"]
+    assert len(changes) == 2 and changes[0]["next_complete"] == {"absent": 1}
+    assert changes[1]["removed"] == {"unmeasured": 1}
+    assert changes[1]["added"] == changes[1]["next_complete"] == {"dead": 1}
+
+
+def test_roster_trace_ignores_checks_rewrites_and_order(replay):
+    rows = [_profile_snapshot(t) for t in (0, 10, 20, 30)]
+    rows[1]["watchdog"]["phase"] = "checks"
+    rows[2]["watchdog"]["health_observed"] = 500
+    for row in rows[1:3]:
+        row["members"][0]["fingerprint"] = "private-transient"
+    rows[-1]["members"].reverse()
+    result = replay(rows, profile_trace=True)
+    assert result["checkpoints"] == result["repeated"] == 1
+    assert result["roster_transitions"] == [] and not result["events"]
+
+
+def test_roster_trace_discards_changes_after_interrupted_observation(replay):
+    rows = [_profile_snapshot(t) for t in (0, 10, 20)]
+    rows[1]["members"][0]["fingerprint"] = "private-new"
+    rows[2]["spares"][0]["fingerprint"] = rows[2]["members"][0]["fingerprint"]
+    result = replay(rows, profile_trace=True)
+    assert result["reason"] == "XGW_PROFILE_ROSTER_UNCONFIRMED"
+    assert result["roster_transitions"] == [] and not result["start_fresh_check"]
+
+
+def test_roster_trace_never_changes_the_recovery_gate(replay):
+    first, last = _profile_snapshot(0), _profile_snapshot(10)
+    last["members"][0].update(fingerprint="private-new", alive=None)
+    result = replay([first, last], wait_for_recovery=True)
+    assert result["reason"] == "XGW_MEMBERS_CHANGED" and not result["start_fresh_check"]
+    assert "roster_transitions" not in result
+
+
 def test_profile_trace_keeps_checkpoint_failures_separate(replay):
     rows = [_profile_snapshot(t) for t in (0, 10, 20)]
     rows[1]["watchdog"]["phase"] = "checks"
@@ -136,6 +203,7 @@ def test_profile_trace_discards_evidence_across_daemon_change(replay):
     result = replay(rows, profile_trace=True, after=DAEMON._replace(pid=124))
     assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
     assert result["profile_activity"]["samples"] == result["profile_activity"]["unavailable_distinct"] == 0
+    assert result["roster_transitions"] == []
 
 
 def test_profile_trace_stops_on_missing_assembly_data(replay):
@@ -592,6 +660,28 @@ def test_unavailable_journal_is_not_zero_events(monkeypatch, body, reason):
 
     monkeypatch.setattr(watch.subprocess, "run", read)
     assert watch.rotation_counts(DAEMON.invocation, 10, 20) == {"status": reason}
+
+
+@pytest.mark.parametrize("after", [DAEMON, None], ids=["stable", "restarted"])
+def test_roster_trace_journal_uses_same_origin_and_checks_identity(replay, monkeypatch, after):
+    first, changed = _profile_snapshot(0), _profile_snapshot(10)
+    changed["members"][0]["fingerprint"] = "private-new"
+    rows = iter([first, changed])
+    monkeypatch.setattr(watch, "DURATION", 10)
+    monkeypatch.setattr(watch.window, "_read_snapshot", lambda root: next(rows))
+    monkeypatch.setattr(watch.window, "daemon_identity", iter([DAEMON, DAEMON, after]).__next__)
+    entry = _entry(2_005_000_000, "rotation: в работу — private")
+    monkeypatch.setattr(watch.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=entry))
+    result = watch.observe(journal=True, profile_trace=True)
+    assert not result["start_fresh_check"] and "private" not in json.dumps(result)
+    if after is None:
+        assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
+        assert result["journal"] == {"status": "SKIPPED"} and not result["roster_transitions"]
+    else:
+        change, = result["roster_transitions"]
+        event, = result["journal"]["counts"]["timeline"]
+        assert event == {"offset_us": 5_000_000, "event": "rating_rebalance_proposed"}
+        assert change["from_us"] < event["offset_us"] < change["to_us"]
 
 
 def test_profile_history_reads_one_recovery_interval(monkeypatch):

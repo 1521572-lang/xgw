@@ -426,6 +426,54 @@ class ProfileActivity:
         }
 
 
+class RosterTrace:
+    """Compare adjacent completions. Only counts and relative times leave the observer."""
+
+    def __init__(self, wall: float):
+        self.origin_us = int(wall * 1_000_000)
+        self.previous_us = None
+        self.members = {}
+        self.spares = set()
+        self.pending = set()
+        self.changes = []
+
+    @staticmethod
+    def _counts(members: dict, keys: set) -> dict:
+        counts = Counter(members.get(key, "absent") for key in keys)
+        return dict(counts)
+
+    def add(self, raw: dict) -> None:
+        # ProfileActivity has already checked that fingerprints are present and unique.
+        current = {}
+        for member in raw["members"]:
+            value = member.get("alive")
+            state = "unknown"
+            if type(value) is bool:
+                state = "alive" if value else "dead"
+            elif "alive" in member and value is None:
+                state = "unmeasured"
+            current[member["fingerprint"]] = state
+        spares = {row["fingerprint"] for row in raw["spares"]}
+        stamp = int(raw["updated"] * 1_000_000) - self.origin_us
+        if self.pending:
+            self.changes[-1]["next_complete"] = self._counts(current, self.pending)
+            self.pending = set()
+        if self.previous_us is not None and current.keys() != self.members.keys():
+            added = current.keys() - self.members.keys()
+            removed = self.members.keys() - current.keys()
+            self.changes.append({
+                "from_us": self.previous_us, "to_us": stamp,
+                "added": self._counts(current, added),
+                "removed": self._counts(self.members, removed),
+                "retained": self._counts(current, current.keys() & self.members.keys()),
+                "added_from_spares": len(added & self.spares),
+                "removed_to_spares": len(removed & spares),
+                "next_complete": None,
+            })
+            self.pending = added
+        self.previous_us, self.members, self.spares = stamp, current, spares
+
+
 def _waiting_issues(raw: dict, row: dict, *, recovery: bool) -> list[str]:
     """Only explicit transient states may interrupt the passive wait without ending it."""
     issues = list(row["issues"])
@@ -451,6 +499,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
     reason = None
     initial_time = initial_since = initial_roster = None
     activity = ProfileActivity() if wait_for_profile_quiet or profile_trace or wait_for_recovery else None
+    trace = RosterTrace(wall) if profile_trace else None
     limit = IDLE_START_LIMIT if wait_for_idle_start else DURATION
     if wait_for_profile_quiet:
         limit = PROFILE_QUIET_LIMIT
@@ -480,6 +529,8 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
                 reason = activity.add(raw, series, elapsed)
                 if reason:
                     break
+                if series.timeline[-1]["kind"] == "complete":
+                    trace.add(raw)
                 continue
             if not wait_for_idle_start and activity is None:
                 continue
@@ -539,10 +590,16 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
     if profile_trace:
         report["start_fresh_check"] = False
         report["profile_trace_limit_s"] = limit
+        report["roster_transitions"] = trace.changes if report["status"] == "OBSERVED" else []
     report["journal"] = {"status": "SKIPPED"}
     if journal and daemon is not None and (report["status"] == "OBSERVED"
                                            or report["reason"] == "XGW_PROFILE_QUIET_TIMEOUT"):
-        report["journal"] = rotation_counts(daemon.invocation, wall, end)
+        report["journal"] = rotation_counts(daemon.invocation, wall, end, include_timeline=profile_trace)
+        if profile_trace and window.daemon_identity() != daemon:
+            # A restart during journal pagination invalidates the association.
+            report = Observation().report("SYSTEMD_DAEMON_CHANGED_DURING_READ")
+            report.update(profile_activity=ProfileActivity().summary(), profile_trace_limit_s=limit,
+                          roster_transitions=[], journal={"status": "SKIPPED"})
     return report
 
 
@@ -558,7 +615,7 @@ def main() -> int:
     modes.add_argument("--wait-for-recovered-quiet", action="store_true",
                        help="Wait up to 90 minutes for a fresh quiet interval after member recovery")
     modes.add_argument("--profile-trace", action="store_true",
-                       help="Observe profiles and member failures for 20 minutes without requesting preflight")
+                       help="Observe profiles and roster transitions for 20 minutes without requesting preflight")
     modes.add_argument("--assembly-history", nargs=2, type=int, metavar=("START", "END"),
                        help="Summarize past assembly events in a half-open Unix seconds interval")
     modes.add_argument("--profile-history", nargs=2, type=int, metavar=("START", "END"),
