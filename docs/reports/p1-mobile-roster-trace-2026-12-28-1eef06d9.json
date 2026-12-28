@@ -1,0 +1,356 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-roster-trace-2026-12-28-1eef06d9",
+  "task_sha": "a29bf105cbdc93d232a1e8e13069614ff8bcc682",
+  "task_sha256": "697fa4eb82929f7dbb7f480589320df8e2f060aa85c785f4a688f559d0f9de5a",
+  "card_sha256": "697fa4eb82929f7dbb7f480589320df8e2f060aa85c785f4a688f559d0f9de5a",
+  "candidate": "1eef06d996e81bc9bca5e29d824e6cdf1c6f3945",
+  "parent": "188de37b866c4835dc6ad536f616997a04e618aa",
+  "bundle_base": "188de37b866c4835dc6ad536f616997a04e618aa",
+  "bundle_ref": "refs/heads/codex/mobile-roster-trace-20261228",
+  "bundle_sha256": "4a529d9fe0e9a2abeaf5a1bc55771fbc97679a2e49d17754442d1b045da45c56",
+  "candidate_tar_sha256": "6732a09a2e11210458c46e6341d278280e862ae2f2715f31323f60fda7b5e8b5",
+  "parent_tar_sha256": "5283479a6d6f510cb4f6959c4c455b2e0112c33c6b612817487a8d2e6f43db09",
+  "prior_report_sha": "4d00baffc5e94696930fe5e2e09e3b487f567aeb",
+  "prior_task_sha": "8bcfd96094c651d45c96c070184ab0d9d4c19ffd",
+  "prior_report_md_sha256": "6bff3302db856c41fe61a428009ed45d5d9a3571076710fcd781355d13d6f726",
+  "prior_report_json_sha256": "f974506307d10e1d401a02020ccad9c4828000c81703bb20e9f47568a2d7c6f1",
+  "files_sha256": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "1482222fdb7e8f9d8f278783775884e82c90fc9e",
+  "health_report_json_sha256": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+  "tree_sha256": "b860ce09e0c51e3d61915f6b0595f34d5fc06f8a8296e821545fcb5dbf04ecaa",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "install_possible": false,
+  "started_at_utc": "2026-12-28T19:22:40Z",
+  "finished_at_utc": "2026-12-28T19:32:47Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 6,
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "6732a09a2e11210458c46e6341d278280e862ae2f2715f31323f60fda7b5e8b5",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "health.json": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "f974506307d10e1d401a02020ccad9c4828000c81703bb20e9f47568a2d7c6f1"
+    },
+    "sources_sha256": "0e04158a50f7c849432f385bf552df749efd8dc95e6ccb2266ccfd74457a3c12"
+  },
+  "tree": {
+    "status": "PASS",
+    "files": [
+      "docs/helpers/release_health_watch.py",
+      "tests/test_release_health_watch.py"
+    ],
+    "files_count": 2,
+    "names_count": 38,
+    "candidate_only": 77,
+    "accepted_history_candidate_only": 1,
+    "target_only": 0,
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "tree_sha256": "b860ce09e0c51e3d61915f6b0595f34d5fc06f8a8296e821545fcb5dbf04ecaa",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-roster-trace-20261228",
+    "candidate": "1eef06d996e81bc9bca5e29d824e6cdf1c6f3945",
+    "heads_sha256": "a269141165b676963b3031bb8cd2b85569ccda278fc0a4beb70bde07cf441957",
+    "first_error": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 14,
+    "start_utc": "2026-12-28T19:22:40Z",
+    "end_utc": "2026-12-28T19:22:54Z",
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 6,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "contracts": {
+    "status": "FAIL",
+    "rc": 1,
+    "seconds": 9.02,
+    "tests": 372,
+    "passed": 371,
+    "failed": 1,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 115,
+      "test_release_stable_health": 92,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 34,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "cli_regression": "PASS",
+    "failed_cases": [
+      "test_roster_trace_ignores_checks_rewrites_and_order"
+    ],
+    "new_cases": [
+      {
+        "name": "test_roster_trace_spare_replaces_live_member_before_first_measurement",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_separates_retained_unmeasured_from_missing_value",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_keeps_successive_changes_separate",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_ignores_checks_rewrites_and_order",
+        "outcome": "failed"
+      },
+      {
+        "name": "test_roster_trace_discards_changes_after_interrupted_observation",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_never_changes_the_recovery_gate",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_journal_uses_same_origin_and_checks_identity[stable]",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_journal_uses_same_origin_and_checks_identity[restarted]",
+        "outcome": "passed"
+      }
+    ],
+    "junit_sha256": "4426471571f742ee969ab47c51452b008d458f50370fe00a4883547373a502d4",
+    "log_sha256": "a766f57e9de1bc098923731a2a9a023c70029cf567e4630248201bd7d40546b5",
+    "first_error": "test_roster_trace_ignores_checks_rewrites_and_order at tests/test_release_health_watch.py:160: assert result[\"checkpoints\"] == result[\"repeated\"] == 1 -> 1 == 0 (checkpoints=1, repeated=0)"
+  },
+  "prior_xml": {
+    "status": "NOT_AVAILABLE",
+    "reason": "prior JUnit from report 1482222f not present locally after pin cleanup; new run contains 364 prior names + 8 new cases; 7 new passed, 1 failed",
+    "first_error": null
+  },
+  "failure_analysis": {
+    "case": "test_roster_trace_ignores_checks_rewrites_and_order",
+    "line": "tests/test_release_health_watch.py:160",
+    "assertion": "result[\"checkpoints\"] == result[\"repeated\"] == 1",
+    "observed": "checkpoints=1, repeated=0; observation stopped after second snapshot",
+    "root_cause": "test data sets health_observed=500 at t=20 after a t=10 checkpoint with health_observed=510; monotonic guard observed < last_seen returns XGW_HEALTH_TIME_REGRESSED, so t=20 never reaches repeat classification; deterministic candidate test contradiction",
+    "candidate_fault": true,
+    "environment_related": false,
+    "retried_for_pass": false
+  },
+  "history": {
+    "status": "SKIPPED",
+    "executed": false,
+    "rc": null,
+    "seconds": null,
+    "reason": "C requires 372/372 contracts; card directs saving first evidence and going to D on B error; interval 18:52:31-19:03:44 UTC not read",
+    "counts": null,
+    "reads": null,
+    "result_sha256": null,
+    "first_error": null
+  },
+  "trace": {
+    "status": "SKIPPED",
+    "executed": false,
+    "rc": null,
+    "seconds": null,
+    "reason": "not started: C gated on 372/372 contracts after CONTRACTS=FAIL",
+    "result_sha256": null,
+    "first_error": null
+  },
+  "trace_journal": {
+    "status": "SKIPPED",
+    "executed": false,
+    "reason": "trace not started"
+  },
+  "first_error": {
+    "phase": "CONTRACTS",
+    "test": "test_roster_trace_ignores_checks_rewrites_and_order",
+    "line": "tests/test_release_health_watch.py:160",
+    "assertion": "result[\"checkpoints\"] == result[\"repeated\"] == 1",
+    "observed": "1 == 0 (checkpoints=1, repeated=0)",
+    "root_cause": "health_observed=500 after checkpoint at 510 triggers XGW_HEALTH_TIME_REGRESSED; deterministic contradictory test data"
+  },
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": "test_roster_trace_ignores_checks_rewrites_and_order: checkpoints==repeated==1 -> 1==0",
+    "PRIOR_XML": null,
+    "HISTORY": "SKIPPED (contracts failed)",
+    "TRACE": "SKIPPED (contracts failed)",
+    "TRACE_JOURNAL": "SKIPPED",
+    "READINESS": null,
+    "HOST_READY": null,
+    "APPLY": null,
+    "HOST_SUDO": null
+  },
+  "blocked_reason": null,
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "FAIL",
+    "PRIOR_XML": "NOT_AVAILABLE",
+    "HISTORY": "SKIPPED",
+    "TRACE": "SKIPPED",
+    "TRACE_JOURNAL": "SKIPPED",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "OVERALL": "FAIL",
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 14,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "FAIL",
+      "rc": 1,
+      "seconds": 9.02,
+      "tests": 372,
+      "passed": 371,
+      "failed": 1,
+      "skipped": 0,
+      "first_error": "test_roster_trace_ignores_checks_rewrites_and_order: 1 == 0"
+    },
+    "PRIOR_XML": {
+      "status": "NOT_AVAILABLE",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HISTORY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "TRACE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "TRACE_JOURNAL": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_SUDO": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "OVERALL": {
+      "status": "FAIL",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "a_log": "96c7a6e074eb6bb1552b1221f411d94a19ea5aeb59ad82c271aa46fb2265534b",
+    "b_log": "2d169d835a80dd0e372a3f143d0c7415b2aff05ee356ee105c35d5c7184dadbd",
+    "identity": "dc09fbe3bd471dc95cbc84e7f43f1d0bd5c94b9cc354477f9675e8639f73453d",
+    "tree": "b860ce09e0c51e3d61915f6b0595f34d5fc06f8a8296e821545fcb5dbf04ecaa",
+    "heads": "a269141165b676963b3031bb8cd2b85569ccda278fc0a4beb70bde07cf441957",
+    "files": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "f974506307d10e1d401a02020ccad9c4828000c81703bb20e9f47568a2d7c6f1",
+    "health_json": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+    "inputs_sources": "0e04158a50f7c849432f385bf552df749efd8dc95e6ccb2266ccfd74457a3c12",
+    "contracts_xml": "4426471571f742ee969ab47c51452b008d458f50370fe00a4883547373a502d4",
+    "contracts_log": "a766f57e9de1bc098923731a2a9a023c70029cf567e4630248201bd7d40546b5",
+    "history_result": null,
+    "trace_result": null
+  },
+  "preservation": {
+    "inputs_private": true,
+    "contracts_xml_private": true,
+    "history_not_run": true,
+    "trace_not_run": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "no_gateway_actions": true,
+    "published_raw_xml": false,
+    "published_raw_logs": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
