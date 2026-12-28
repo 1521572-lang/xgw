@@ -1,0 +1,477 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-profile-trace-2026-12-28-fd97bd18",
+  "task_sha": "2f591a01d3d38d70a7404a807a63ab805ba5257f",
+  "task_sha256": "d4c9cb13e1417d4901d66c6978e31d952fcef4c914911cec1260d0a52e1fed90",
+  "card_sha256": "d4c9cb13e1417d4901d66c6978e31d952fcef4c914911cec1260d0a52e1fed90",
+  "candidate": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+  "parent": "2271ca80f81f8b1cc1d25b31c23fd113ce82e152",
+  "bundle_base": "2271ca80f81f8b1cc1d25b31c23fd113ce82e152",
+  "bundle_ref": "refs/heads/codex/mobile-profile-trace-20261228",
+  "bundle_sha256": "629a9771588d93b9928a3914fd8bb949eab4d4f16917c68508339f5aed5a2d24",
+  "candidate_tar_sha256": "9b19ee6e1765c285de9b6872cab5addd9ed7452fe8582e25b2a389b3a9fef14c",
+  "parent_tar_sha256": "72183b2cc532dadf84ac7b526d3dba1c41c9f7dc3f68a00ec632bf937c0a5e75",
+  "prior_report_sha": "61e0279953a2bc3254efc12e5f437ba89714db99",
+  "prior_task_sha": "1432d2aa7bd0c2a462cc1f5c4ac9b37093cb1fc9",
+  "prior_report_md_sha256": "6f75f8bc483471163b095939cafb805105cc9e4b38c2a921fbc9ad2ff9722a76",
+  "prior_report_json_sha256": "ed8b4350d9ce14d0271aa37810e6f6113692a8d2d037b6a788412b8d52216b19",
+  "files_sha256": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "a3954d2f3808608d879abaaec3987733e9352337",
+  "health_report_json_sha256": "4186855991dfa026410ecb68c5ca1c637e2ac5366c96ab028f149fff9899699b",
+  "tree_sha256": "2ce15a0ec3a6faf6e4e026b00824c5e851d32633c4b9d491c4b83e154f65ca90",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": false,
+  "started_at_utc": "2026-12-28T05:42:32Z",
+  "finished_at_utc": "2026-12-28T06:03:40Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 7,
+    "files": {
+      "candidate.tar": "9b19ee6e1765c285de9b6872cab5addd9ed7452fe8582e25b2a389b3a9fef14c",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "ed8b4350d9ce14d0271aa37810e6f6113692a8d2d037b6a788412b8d52216b19",
+      "health.json": "4186855991dfa026410ecb68c5ca1c637e2ac5366c96ab028f149fff9899699b",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "prior.xml": "826a12ca5d61ad70f9a7f559f89fa95121cd7cc9c64408afea212af310c28c26"
+    },
+    "sources_sha256": "6910be68278f7c25c1535c7639e18f0c85a5d301ff4cda89e5ef6d2d4770933d"
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-28T05:42:32Z",
+    "end_utc": "2026-12-28T05:42:47Z",
+    "seconds": 15,
+    "first_error": null
+  },
+  "tree": {
+    "status": "PASS",
+    "rc": 0,
+    "ok": true,
+    "accepted": "2271ca80f81f8b1cc1d25b31c23fd113ce82e152",
+    "candidate": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "accepted_history": {
+      "target": "2271ca80f81f8b1cc1d25b31c23fd113ce82e152",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 73
+      }
+    ],
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "files_count": 2,
+    "names_count": 38,
+    "changes_vs_v020": 38,
+    "tree_sha256": "2ce15a0ec3a6faf6e4e026b00824c5e851d32633c4b9d491c4b83e154f65ca90",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-profile-trace-20261228",
+    "candidate": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+    "heads_sha256": "f6b3d26d1fcd7b5358ab47dcdb4872101bab1d513f852061f765e1420be0c882",
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 7,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 8.37,
+    "tests": 334,
+    "passed": 334,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 86,
+      "test_release_stable_health": 92,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 25,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "cli_regression": "PASS",
+    "junit_sha256": "e31e580ad19c8bfe298d9776fb75bc391980edc4d9b9a54f673b7fdebffb5a7a",
+    "first_error": null
+  },
+  "prior_xml": {
+    "status": "PASS",
+    "available": true,
+    "sha256": "826a12ca5d61ad70f9a7f559f89fa95121cd7cc9c64408afea212af310c28c26",
+    "previous_tests": 326,
+    "previous_passed": 326,
+    "all_preserved": true,
+    "added_tests": 8,
+    "added_group": "test_release_health_watch",
+    "first_error": null
+  },
+  "observation": {
+    "status": "OBSERVED",
+    "rc": 0,
+    "start_utc": "2026-12-28T05:42:53Z",
+    "end_utc": "2026-12-28T06:02:55Z",
+    "seconds": 1202,
+    "limit_s": 1200,
+    "start_fresh_check": false,
+    "reason": null,
+    "reads": 121,
+    "completed": 35,
+    "checkpoints": 68,
+    "repeated": 18,
+    "completed_states": {
+      "HEALTHY": 34,
+      "DEGRADED": 1
+    },
+    "completed_decisions": {
+      "changed_config": 16,
+      "state_not_eligible": 18,
+      "no_plan": 1
+    },
+    "checkpoint_failures": {
+      "dead": 1,
+      "pending": 0
+    },
+    "events": {
+      "alive_to_dead": 1,
+      "dead_to_alive": 1
+    },
+    "blockers": {
+      "complete": {
+        "assembly_not_idle": 4,
+        "assembly_only": 3,
+        "changed_config": 16,
+        "healthy_with_issues": 3,
+        "unavailable": 1,
+        "without_issues": 31,
+        "readings": 35
+      },
+      "checkpoint": {
+        "assembly_not_idle": 19,
+        "assembly_only": 19,
+        "healthy_with_issues": 19,
+        "unavailable": 2,
+        "without_issues": 47,
+        "readings": 68
+      },
+      "repeat": {
+        "readings": 18,
+        "without_issues": 18
+      }
+    },
+    "profile_activity": {
+      "builds": 19,
+      "changes": {
+        "spares": 19
+      },
+      "distinct": {
+        "members": 0,
+        "spares": 7
+      },
+      "current_s": 0.0,
+      "longest_s": 199.797,
+      "required_s": 300,
+      "samples": 121,
+      "resets": 4,
+      "unavailable_complete_reads": 1,
+      "unavailable_distinct": 1,
+      "unavailable_with_profile_changes": 0
+    },
+    "last": {
+      "age_s": 7.4,
+      "elapsed_s": 1200.02,
+      "issues": [
+        "XGW_ASSEMBLY_IDLE_UNCONFIRMED"
+      ],
+      "kind": "checkpoint",
+      "measurement_age_s": 8.99,
+      "members": {
+        "alive": 5,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "replacement_unavailable": false,
+      "rotation": {
+        "assembly_outcome": "api",
+        "assembly_state": "ready",
+        "dead_member_ages_known": 0,
+        "decision": null,
+        "eligible_paths": 81,
+        "eligible_spares": 107,
+        "last_rotation_age_s": 9690.8,
+        "newest_dead_s": null,
+        "oldest_dead_s": null,
+        "other_eligible_paths": 81,
+        "watchdog_phase": "checks"
+      },
+      "spares": {
+        "last_scan_ok_or_slow": 110,
+        "total": 221
+      },
+      "state": "HEALTHY"
+    },
+    "last_complete": {
+      "age_s": 3.8,
+      "elapsed_s": 1130.01,
+      "issues": [],
+      "kind": "complete",
+      "measurement_age_s": 7.71,
+      "members": {
+        "alive": 5,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "replacement_unavailable": false,
+      "rotation": {
+        "assembly_outcome": "api",
+        "assembly_state": "idle",
+        "dead_member_ages_known": 0,
+        "decision": "changed_config",
+        "eligible_paths": 81,
+        "eligible_spares": 107,
+        "last_rotation_age_s": 9624.4,
+        "newest_dead_s": null,
+        "oldest_dead_s": null,
+        "other_eligible_paths": 81,
+        "watchdog_phase": "complete"
+      },
+      "spares": {
+        "last_scan_ok_or_slow": 110,
+        "total": 221
+      },
+      "state": "HEALTHY"
+    },
+    "journal": {
+      "status": "OBSERVED",
+      "records": 568,
+      "last_recognized_event": "build_started",
+      "events": {
+        "build_started": 19,
+        "build_finished": 17,
+        "build_discarded": 1,
+        "generation_changed": 1,
+        "generation_prepare_failed": 0,
+        "rotation_build_error": 0,
+        "rotation_committed": 0,
+        "watchdog_error": 0
+      },
+      "apply_sources": {
+        "profile_apply": {
+          "api": 17
+        }
+      },
+      "related_changes": {
+        "profile_apply": {
+          "api": 17,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_apply": {
+          "api": 0,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_proposals": 0
+      },
+      "generation_prepare_failures": {
+        "bridge_probe_failed": 0,
+        "config_check_failed": 0,
+        "core_unready": 0,
+        "generation_busy": 0,
+        "missing_baseline": 0,
+        "prepare_cancelled": 0,
+        "run_changed": 0,
+        "run_unconfirmed": 0,
+        "wireguard_conflict": 0,
+        "xray_restart_required": 0,
+        "other": 0
+      }
+    },
+    "interpretation": "One participant unavailable once on completed snapshots (1 completed DEGRADED, 1 distinct unavailable), same participant recovered (alive_to_dead=1, dead_to_alive=1); no removals/gaps and composition unchanged; participant profiles unchanged (changes.members absent, distinct.members=0); spare profiles changed 19 times across 7 distinct spares; unavailable member had no profile change (unavailable_with_profile_changes=0); 19 builds (17 finished, 1 discarded, last event build_started => one build open at end); 17 profile_apply via API; longest quiet 199.797 s < 300, 4 resets; spare profile changes coinciding with the outage do not prove causation",
+    "first_error": null
+  },
+  "readiness": {
+    "status": "SKIPPED",
+    "rc": null,
+    "seconds": null,
+    "reason": "not part of this task; no readiness run",
+    "first_error": null
+  },
+  "host_ready": {
+    "status": "BLOCKED",
+    "reason": "no readiness run in this task; trace cannot confirm readiness",
+    "install_possible": false
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": null,
+    "PRIOR_XML": null,
+    "OBSERVATION": null,
+    "READINESS": null,
+    "HOST_READY": null
+  },
+  "blocked_reason": null,
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "PASS",
+    "OBSERVATION": "PASS",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "OVERALL": "PASS",
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 15,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 8.37,
+      "tests": 334,
+      "passed": 334,
+      "first_error": null
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "previous_tests": 326,
+      "first_error": null
+    },
+    "OBSERVATION": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 1202,
+      "reads": 121,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_SUDO": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "a9daa685851c0fca1d2aed1c5ba5c459de8a6d6504cd4c1514c100154baa2083",
+    "identity": "18d3b895ba19d28409e5edcec00b13ef901bdc7c2e0b7cb03cfaea39d57ef0ce",
+    "tree": "2ce15a0ec3a6faf6e4e026b00824c5e851d32633c4b9d491c4b83e154f65ca90",
+    "heads": "f6b3d26d1fcd7b5358ab47dcdb4872101bab1d513f852061f765e1420be0c882",
+    "files": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "ed8b4350d9ce14d0271aa37810e6f6113692a8d2d037b6a788412b8d52216b19",
+    "health_json": "4186855991dfa026410ecb68c5ca1c637e2ac5366c96ab028f149fff9899699b",
+    "inputs_sources": "6910be68278f7c25c1535c7639e18f0c85a5d301ff4cda89e5ef6d2d4770933d",
+    "prior_xml": "826a12ca5d61ad70f9a7f559f89fa95121cd7cc9c64408afea212af310c28c26",
+    "contracts_xml": "e31e580ad19c8bfe298d9776fb75bc391980edc4d9b9a54f673b7fdebffb5a7a",
+    "contracts_log": "5af4227b4247c88135dd51eb8a6ddef9592dbe89f68c91e72159a55244d59294",
+    "contracts_pass": "9cfbbb22c5db7ebe7a5dc2eb08e02d152c53b666dd4f49a8be2399354cf9c1f4",
+    "observe_result": "55fb4012d1adbca85e7ae0ae36dd6b323f389f5db58f21438922aab88a748292",
+    "observe_manifest": "d94e652b0a8563da944455e1bbe76ab57108e914b390dffaccf8d44379cc9516",
+    "observe_start": "9ad50693fae2be7a07cd679fa687fe1b8d662345344a4be17fbd671fb2e6a656",
+    "observe_end": "afcee860dac95791c2eba4bbec247756d694358a36921c8dcc18f879ca3e2f96",
+    "observe_rc": "1e7da17883205d99a696ae62b9919aac436257fd6cdb27953134d89bd5257a14"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "observe_result_private": true,
+    "contracts_xml_private": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "published_raw_xml": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
