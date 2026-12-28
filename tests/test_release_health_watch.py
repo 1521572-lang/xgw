@@ -152,11 +152,13 @@ def test_roster_trace_keeps_successive_changes_separate(replay):
 def test_roster_trace_ignores_checks_rewrites_and_order(replay):
     rows = [_profile_snapshot(t) for t in (0, 10, 20, 30)]
     rows[1]["watchdog"]["phase"] = "checks"
-    rows[2]["watchdog"]["health_observed"] = 500
+    # Both intermediate writes retain the last completed measurement.
     for row in rows[1:3]:
+        row["watchdog"]["health_observed"] = rows[0]["watchdog"]["health_observed"]
         row["members"][0]["fingerprint"] = "private-transient"
     rows[-1]["members"].reverse()
     result = replay(rows, profile_trace=True)
+    assert result["status"] == "OBSERVED" and result["completed"] == 2
     assert result["checkpoints"] == result["repeated"] == 1
     assert result["roster_transitions"] == [] and not result["events"]
 
