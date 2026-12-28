@@ -3,6 +3,8 @@
 import json
 import os
 from pathlib import Path
+from threading import Thread
+from types import SimpleNamespace
 
 import links
 import pytest
@@ -146,25 +148,29 @@ def test_xray_accepts_spare_profile_batches(dual, monkeypatch, record_property, 
 
 
 def _timed_ticks(dual, monkeypatch, build_s, gap_s):
-    """Run real watchdog steps on the fixture clock. Only the worker completion is gated."""
+    """Run watchdog steps and the assembly callback on the same simulated clock."""
     origin = dual.t
     starts, ends, applies, probes = [], [], [], []
     initial_builds, initial_discards = dual._build_count, dual._build_discarded
-    start_build, assemble, scan = dual._start_build, dual._assemble, dual._scan
+    start_build, scan = dual._start_build, dual._scan
     pending = None
 
+    class DeferredWorker(Thread):
+        def start(self):
+            nonlocal pending
+            assert self.name == "xgw-config-build" and pending is None
+            pending = self.run
+
     def begin(request):
-        nonlocal pending
         assert request.profiles and not request.urgent
-        gate, entered, _ = _blocked_build(dual)
-        try:
+        # Only this worker is deferred. The real _start_build captures its inputs now,
+        # and the real callback publishes the result when the simulated deadline arrives.
+        with monkeypatch.context() as patch:
+            patch.setattr(daemon, "threading", SimpleNamespace(Thread=DeferredWorker))
             job = start_build(request)
-            pending = job, gate
-            starts.append(dual.t - origin)
-            assert entered.wait(1)
-            return job
-        finally:
-            dual._assemble = assemble
+        assert pending is not None and not job.done.is_set()
+        starts.append(dual.t - origin)
+        return job
 
     def probe(*args, **kwargs):
         result = scan(*args, **kwargs)
@@ -184,38 +190,32 @@ def _timed_ticks(dual, monkeypatch, build_s, gap_s):
     ))
     dual.refresh_wait = 0
     dual.next_refresh = dual.next_scan = origin + 3600
-    try:
-        while dual.t < origin + 3600:
-            tick_start = dual.t
-            if pending is not None and tick_start - origin >= starts[-1] + build_s:
-                job, gate = pending
-                gate.set()
-                assert job.done.wait(5)
-                pending = None
-                ends.append(tick_start - origin)
-            assert dual.tick() is State.HEALTHY
-            assert len(dual.scan_queue) == len(set(dual.scan_queue))
-            probes.append(dual._queue_probe_count)
-            if len(dual.applied) > len(applies):
-                assert len(dual.applied) == len(applies) + 1
-                applies.append(tick_start - origin)
-            if not (dual._build or dual._build_next or dual._profile_wanted
-                    or dual._profile_trial or dual.scan_queue):
-                break
-            # Use the normal watchdog period, shortened during a build. A completed
-            # worker wakes the watchdog early, but never interrupts an active scan.
-            period = dual.cfg.watchdog.interval_s
-            if pending is not None:
-                period = min(5, period, origin + starts[-1] + build_s - tick_start)
-            dual.t = max(dual.t, tick_start + period)
-        else:
-            pytest.fail("profile queue did not drain within one simulated hour")
-    finally:
+    while dual.t < origin + 3600:
+        tick_start = dual.t
+        if pending is not None and tick_start - origin >= starts[-1] + build_s:
+            pending()
+            pending = None
+            assert dual._build.done.is_set()
+            ends.append(tick_start - origin)
+        assert dual.tick() is State.HEALTHY
+        assert len(dual.scan_queue) == len(set(dual.scan_queue))
+        probes.append(dual._queue_probe_count)
+        if len(dual.applied) > len(applies):
+            assert len(dual.applied) == len(applies) + 1
+            applies.append(tick_start - origin)
+        if not (dual._build or dual._build_next or dual._profile_wanted
+                or dual._profile_trial or dual.scan_queue):
+            break
+        # Use the normal watchdog period, shortened during a build. A completed
+        # worker wakes the watchdog early, but never interrupts an active scan.
+        period = dual.cfg.watchdog.interval_s
         if pending is not None:
-            job, gate = pending
-            gate.set()
-            assert job.done.wait(5)
+            period = min(5, period, origin + starts[-1] + build_s - tick_start)
+        dual.t = max(dual.t, tick_start + period)
+    else:
+        pytest.fail("profile queue did not drain within one simulated hour")
 
+    assert pending is None
     assert len(starts) == len(ends) == dual._build_count - initial_builds
     assert sum(probes) == len(dual.seen)
     assert applies and len(applies) == len(dual.applied)
@@ -236,12 +236,14 @@ def test_spare_profile_cadence(dual, monkeypatch, record_property, size, build_s
     # scheduled by the daemon, including the rechecks queued by each apply.
     dual.scan_queue.extend(info.probe_tag for row in zip(*groups, strict=True) for info in row)
     metrics = _timed_ticks(dual, monkeypatch, build_s, gap_s)
-    repeated = wrong_paths = learned = restored = 0
+    repeated = wrong_paths = out_of_order = learned = restored = 0
     for group, path, success in zip(groups, paths, successful, strict=True):
         for spare in group:
             seen = [profile for tag, profile in dual.seen if tag == spare.probe_tag]
-            repeated += len(seen) - len(set(seen))
+            distinct = list(dict.fromkeys(seen))
+            repeated += len(seen) - len(distinct)
             wrong_paths += seen != path
+            out_of_order += distinct != path
             final = dual.profile(spare)
             saved = dual._worked.get(spare.fingerprint)
             if success:
@@ -249,11 +251,12 @@ def test_spare_profile_cadence(dual, monkeypatch, record_property, size, build_s
             else:
                 restored += final == profiles.XRAY_DEFAULT and saved is None
     metrics.update(spares=size, learned=learned, restored=restored, repeated=repeated,
-                   wrong_paths=wrong_paths)
+                   wrong_paths=wrong_paths, out_of_order=out_of_order)
     record_property("profile_cadence", json.dumps(metrics, sort_keys=True))
     assert members == {i.fingerprint: i.profile for i in dual.view() if i.role == "proxy"}
     assert not _saved(dual)["trials"]
     assert metrics["builds"] == metrics["applies"] + metrics["discards"]
-    assert metrics["discards"] == 0
-    assert wrong_paths == repeated == 0 and metrics["probes"] == 11 * size // 3
+    assert out_of_order == 0 and metrics["probes"] == 11 * size // 3 + repeated
     assert learned == 2 * size // 3 and restored == size // 3
+    assert metrics["discards"] == 0
+    assert wrong_paths == repeated == 0
