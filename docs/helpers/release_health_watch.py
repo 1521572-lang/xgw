@@ -22,6 +22,7 @@ from .rotation_journal import UNIT, _timestamp, summarize
 INTERVAL = 10
 DURATION = 20 * 60
 IDLE_START_LIMIT = 10 * 60
+PROFILE_QUIET_LIMIT = 30 * 60
 FOLLOWUP_LIMIT = 120
 JOURNAL_LIMIT = 2000
 JOURNAL_REQUESTS = 31
@@ -337,13 +338,85 @@ def assembly_history(start: int, end: int) -> dict:
     return report
 
 
-def observe(*, journal: bool, wait_for_idle_start: bool = False) -> dict:
+class ProfileActivity:
+    """Track profile changes locally and find a quiet period for a separate preflight."""
+
+    def __init__(self):
+        self.previous = {}
+        self.changed = {"members": set(), "spares": set()}
+        self.changes = Counter()
+        self.builds = self.first_builds = None
+        self.first_read = self.first_measurement = None
+        self.resets = 0
+        self.longest = self.current = 0.0
+        self.samples = 0
+
+    def add(self, raw: dict, series: Observation, elapsed: float) -> str | None:
+        builds = raw["assembly"].get("builds")
+        if type(builds) is not int or builds < 0 or (self.builds is not None and builds < self.builds):
+            return "XGW_ASSEMBLY_COUNT_UNCONFIRMED"
+        current = {}
+        for role in ("members", "spares"):
+            rows = raw.get(role)
+            if not isinstance(rows, list):
+                return "XGW_PROFILE_ROSTER_UNCONFIRMED"
+            for entry in rows:
+                if not isinstance(entry, dict):
+                    return "XGW_PROFILE_ROSTER_UNCONFIRMED"
+                key, profile = entry.get("fingerprint"), entry.get("profile")
+                if not isinstance(key, str) or not key or key in current:
+                    return "XGW_PROFILE_ROSTER_UNCONFIRMED"
+                if not isinstance(profile, str) or not profile:
+                    return "XGW_PROFILE_UNCONFIRMED"
+                current[key] = (role, profile)
+
+        changed = False
+        for key in self.previous.keys() & current.keys():
+            old_role, old_profile = self.previous[key]
+            role, profile = current[key]
+            if old_role == role and old_profile != profile:
+                self.changes[role] += 1
+                self.changed[role].add(key)
+                changed = True
+        self.previous = current
+        self.samples += 1
+        if self.first_builds is None:
+            self.first_builds = builds
+        interrupted = builds != self.builds or changed or bool(series.timeline[-1]["issues"])
+        self.builds = builds
+        if interrupted:
+            if self.first_read is not None:
+                self.resets += 1
+            self.first_read = self.first_measurement = None
+            self.current = 0.0
+        if not interrupted and series.timeline[-1]["kind"] == "complete":
+            if self.first_read is None:
+                self.first_read, self.first_measurement = elapsed, series.last_seen
+            self.current = min(elapsed - self.first_read, series.last_seen - self.first_measurement)
+            self.longest = max(self.longest, self.current)
+        return None
+
+    def summary(self) -> dict:
+        return {
+            "samples": self.samples, "builds": self.builds - self.first_builds if self.samples else 0,
+            "changes": dict(self.changes),
+            "distinct": {role: len(keys) for role, keys in self.changed.items()},
+            "resets": self.resets, "longest_s": round(self.longest, 3),
+            "current_s": round(self.current, 3), "required_s": window.HEALTH_WINDOW_S,
+        }
+
+
+def observe(*, journal: bool, wait_for_idle_start: bool = False,
+            wait_for_profile_quiet: bool = False) -> dict:
     series = Observation()
     daemon = window.daemon_identity()
     start, wall = time.monotonic(), time.time()
     reason = None
     initial_time = initial_since = initial_roster = None
+    activity = ProfileActivity() if wait_for_profile_quiet else None
     limit = IDLE_START_LIMIT if wait_for_idle_start else DURATION
+    if activity is not None:
+        limit = PROFILE_QUIET_LIMIT
     if daemon is None or daemon.started > wall:
         reason = "SYSTEMD_DAEMON_STATE_UNCONFIRMED"
     else:
@@ -362,7 +435,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False) -> dict:
                 reason = series.add(raw, daemon.started, elapsed)
             if reason:
                 break
-            if not wait_for_idle_start:
+            if not wait_for_idle_start and activity is None:
                 continue
             # Only assembly work may delay the start. A fresh completion
             # after entry is necessary even if the first snapshot was idle.
@@ -383,24 +456,38 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False) -> dict:
                 reason = "XGW_HEALTH_STATE_CHANGED" if since != initial_since else "XGW_MEMBERS_CHANGED"
                 break
             if elapsed > limit:
-                reason = "XGW_IDLE_START_TIMEOUT"
+                reason = "XGW_PROFILE_QUIET_TIMEOUT" if activity is not None else "XGW_IDLE_START_TIMEOUT"
                 break
+            if activity is not None:
+                reason = activity.add(raw, series, elapsed)
+                if reason:
+                    break
+                if activity.current < window.HEALTH_WINDOW_S:
+                    continue
             if (row["kind"] == "complete" and series.last_complete_ok
                     and series.last_seen > initial_time):
                 break
         else:
-            if wait_for_idle_start:
+            if activity is not None:
+                reason = "XGW_PROFILE_QUIET_TIMEOUT"
+            elif wait_for_idle_start:
                 reason = "XGW_IDLE_START_TIMEOUT"
     end = time.time()
     if daemon is not None and window.daemon_identity() != daemon:
         # Never correlate identities or failures across a daemon restart.
         series = Observation()
+        if activity is not None:
+            activity = ProfileActivity()
         reason = "SYSTEMD_DAEMON_CHANGED_DURING_READ"
     report = series.report(reason)
     if wait_for_idle_start:
         report["idle_start_limit_s"] = limit
+    if activity is not None:
+        report["profile_activity"] = activity.summary()
+        report["profile_quiet_limit_s"] = limit
     report["journal"] = {"status": "SKIPPED"}
-    if journal and daemon is not None and report["status"] == "OBSERVED":
+    if journal and daemon is not None and (report["status"] == "OBSERVED"
+                                           or report["reason"] == "XGW_PROFILE_QUIET_TIMEOUT"):
         report["journal"] = rotation_counts(daemon.invocation, wall, end)
     return report
 
@@ -409,20 +496,24 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rotation-journal", action="store_true",
                         help="Also count visible xgw.service events in this observation")
-    parser.add_argument("--wait-for-idle-start", action="store_true",
-                        help="Wait up to ten minutes for a fresh idle completion before a separate preflight")
-    parser.add_argument("--assembly-history", nargs=2, type=int, metavar=("START", "END"),
-                        help="Summarize past assembly events in a half-open Unix seconds interval")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--wait-for-idle-start", action="store_true",
+                       help="Wait up to ten minutes for a fresh idle completion before a separate preflight")
+    modes.add_argument("--wait-for-profile-quiet", action="store_true",
+                       help="Observe profile and build changes until a quiet interval or a 30 minute timeout")
+    modes.add_argument("--assembly-history", nargs=2, type=int, metavar=("START", "END"),
+                       help="Summarize past assembly events in a half-open Unix seconds interval")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for read-only observation")
     if args.assembly_history:
         start, end = args.assembly_history
-        if args.rotation_journal or args.wait_for_idle_start or not (0 < start < end <= start + 3600):
+        if args.rotation_journal or not (0 < start < end <= start + 3600):
             parser.error("--assembly-history requires a separate interval of at most 3600 seconds")
         result = assembly_history(start, end)
     else:
-        result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start)
+        result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start,
+                         wait_for_profile_quiet=args.wait_for_profile_quiet)
     print(json.dumps(result, sort_keys=True, allow_nan=False))
     return 0 if result["status"] == "OBSERVED" else 3
 
