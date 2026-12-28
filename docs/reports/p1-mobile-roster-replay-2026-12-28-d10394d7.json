@@ -1,0 +1,1253 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-roster-replay-2026-12-28-d10394d7",
+  "task_sha": "6bab55823482f197ea49678788399532eed05b6b",
+  "task_sha256": "5d44937369cdaf8f34e2bfed7a494d3211bed38e3ecf2272f526ea4c1a3e451a",
+  "card_sha256": "5d44937369cdaf8f34e2bfed7a494d3211bed38e3ecf2272f526ea4c1a3e451a",
+  "candidate": "d10394d78ca37abf018820b0c554399057fa9229",
+  "parent": "1eef06d996e81bc9bca5e29d824e6cdf1c6f3945",
+  "bundle_base": "1eef06d996e81bc9bca5e29d824e6cdf1c6f3945",
+  "bundle_ref": "refs/heads/codex/mobile-roster-replay-20261228",
+  "bundle_sha256": "cacf574eeb2e50f16b4be9228ebda379c9e7a55df2008786ebffcf09aba02eb2",
+  "candidate_tar_sha256": "6fb5518e1c5211202509b29391f269008fdcd3ed0fc7ee1c7b3e80c020c78a81",
+  "parent_tar_sha256": "6732a09a2e11210458c46e6341d278280e862ae2f2715f31323f60fda7b5e8b5",
+  "prior_report_sha": "d66ab4f5ac9d7789b2a3d32ef87d8443ca4390e9",
+  "prior_task_sha": "a29bf105cbdc93d232a1e8e13069614ff8bcc682",
+  "prior_report_md_sha256": "08bdaf88b98bbae2389680d2a6f2d39868657b76b9c6f8ef30bf7d323a20e592",
+  "prior_report_json_sha256": "2f7c3a7b1c71892c7bdda6f28cdc5239e2ed78042e86712b7c2070b85afc0c56",
+  "apply_report_sha": "4d00baffc5e94696930fe5e2e09e3b487f567aeb",
+  "apply_task_sha": "8bcfd96094c651d45c96c070184ab0d9d4c19ffd",
+  "apply_report_md_sha256": "6bff3302db856c41fe61a428009ed45d5d9a3571076710fcd781355d13d6f726",
+  "apply_report_json_sha256": "f974506307d10e1d401a02020ccad9c4828000c81703bb20e9f47568a2d7c6f1",
+  "files_sha256": "49a715f1eb41bae8046ff1e78644bfdb8e7f465e3bead43e5330fe7f6cbd2bd0",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "1482222fdb7e8f9d8f278783775884e82c90fc9e",
+  "health_report_json_sha256": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+  "tree_sha256": "cf789d2a24969e317152d8653920c6cd7d49ed81903fbb4f6774fe46ca1497ee",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": false,
+  "started_at_utc": "2026-12-28T20:42:55Z",
+  "finished_at_utc": "2026-12-28T21:06:04Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 7,
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "6fb5518e1c5211202509b29391f269008fdcd3ed0fc7ee1c7b3e80c020c78a81",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "health.json": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "f974506307d10e1d401a02020ccad9c4828000c81703bb20e9f47568a2d7c6f1",
+      "replay.json": "2f7c3a7b1c71892c7bdda6f28cdc5239e2ed78042e86712b7c2070b85afc0c56"
+    },
+    "sources_sha256": "2a9f97ba43e74622777048ebbc3da36e49f07628b0fa3b6198b4f265b487c65b"
+  },
+  "tree": {
+    "status": "PASS",
+    "files": [
+      "tests/test_release_health_watch.py"
+    ],
+    "files_count": 1,
+    "release_files": [],
+    "release_changed": [],
+    "release_changed_count": 0,
+    "names_count": 38,
+    "candidate_only": 78,
+    "accepted_history_candidate_only": 1,
+    "target_only": 0,
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "tree_sha256": "cf789d2a24969e317152d8653920c6cd7d49ed81903fbb4f6774fe46ca1497ee",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-roster-replay-20261228",
+    "candidate": "d10394d78ca37abf018820b0c554399057fa9229",
+    "heads_sha256": "8a23f4b12b74bf7d8f64504cd2bbcf934b825b1ee250b8a9a75a4b243eb6b336",
+    "first_error": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 32,
+    "start_utc": "2026-12-28T20:42:55Z",
+    "end_utc": "2026-12-28T20:43:27Z",
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 7,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 9.25,
+    "tests": 372,
+    "passed": 372,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 115,
+      "test_release_stable_health": 92,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 34,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "cli_regression": "PASS",
+    "new_cases": [
+      {
+        "name": "test_roster_trace_spare_replaces_live_member_before_first_measurement",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_separates_retained_unmeasured_from_missing_value",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_keeps_successive_changes_separate",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_ignores_checks_rewrites_and_order",
+        "outcome": "passed (FAIL->PASS)"
+      },
+      {
+        "name": "test_roster_trace_discards_changes_after_interrupted_observation",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_never_changes_the_recovery_gate",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_journal_uses_same_origin_and_checks_identity[stable]",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_roster_trace_journal_uses_same_origin_and_checks_identity[restarted]",
+        "outcome": "passed"
+      }
+    ],
+    "junit_sha256": "cf5ed3af9f46ecdc68bdb086bf936b6ff2d1b3be614f3ef029f8fc584dab7eeb",
+    "log_sha256": "821684a1288122dac6c08999f2f9fce3fda0d5a3104acd8603eede00d673449d",
+    "first_error": null
+  },
+  "prior_xml": {
+    "status": "NOT_AVAILABLE",
+    "reason": "prior JUnit 1482222f not present locally after pin cleanup; all 364 prior names included and passed in 372-test run",
+    "first_error": null
+  },
+  "failed_xml": {
+    "status": "NOT_AVAILABLE",
+    "reason": "JUnit d66ab4f5 not present locally after pin cleanup; eight cases compared with replay.json: fail_to_pass=1, other=7/7",
+    "first_error": null
+  },
+  "replay": {
+    "status": "PASS",
+    "fail_to_pass": [
+      "test_roster_trace_ignores_checks_rewrites_and_order"
+    ],
+    "other_passed": 7,
+    "other_total": 7,
+    "changed_test": {
+      "completed": 2,
+      "checkpoints": 1,
+      "repeated": 1,
+      "roster_transitions": [],
+      "events": {}
+    },
+    "first_error": null
+  },
+  "history": {
+    "rc": 0,
+    "status": "OBSERVED",
+    "started_utc": "2026-12-28T18:52:31Z",
+    "ended_utc": "2026-12-28T19:03:44Z",
+    "window_seconds": 673,
+    "reads": {
+      "requests": 1,
+      "slices": 1
+    },
+    "counts": {
+      "apply_sources": {
+        "profile_apply": {
+          "api": 5
+        },
+        "rating_rebalance_apply": {
+          "api": 1
+        }
+      },
+      "assembly_intervals": {
+        "ambiguous_applies": 0,
+        "clock_regressions": 0,
+        "finished_by_source": {
+          "profile_apply": 5,
+          "rating_rebalance_apply": 1
+        },
+        "gaps": 5,
+        "gaps_at_least_300s": 0,
+        "max_gap_us": 42252296,
+        "min_gap_us": 26261143,
+        "open_at_end": false,
+        "unpaired_boundaries": 0
+      },
+      "events": {
+        "build_discarded": 0,
+        "build_finished": 6,
+        "build_started": 6,
+        "generation_changed": 0,
+        "generation_prepare_failed": 0,
+        "rotation_build_error": 0,
+        "rotation_committed": 0,
+        "watchdog_error": 0
+      },
+      "generation_prepare_failures": {
+        "bridge_probe_failed": 0,
+        "config_check_failed": 0,
+        "core_unready": 0,
+        "generation_busy": 0,
+        "missing_baseline": 0,
+        "other": 0,
+        "prepare_cancelled": 0,
+        "run_changed": 0,
+        "run_unconfirmed": 0,
+        "wireguard_conflict": 0,
+        "xray_restart_required": 0
+      },
+      "invalid_json": 0,
+      "last_event_age_us": {
+        "build_discarded": null,
+        "build_finished": 12771201,
+        "build_started": 23714674,
+        "generation_changed": null,
+        "generation_prepare_failed": null,
+        "rotation_build_error": null,
+        "rotation_committed": null,
+        "watchdog_error": null,
+        "xray_restart_required": null
+      },
+      "last_recognized_event": "build_finished",
+      "record_span_s": 661.6,
+      "records": 314,
+      "related_changes": {
+        "profile_apply": {
+          "api": 5,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_apply": {
+          "api": 1,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_proposals": 1
+      },
+      "rotation_apply": {
+        "api": 0,
+        "failed": 0,
+        "rejected": 0,
+        "restart": 0,
+        "restart_deferred": 0,
+        "rollback": 0
+      },
+      "timeline": [
+        {
+          "event": "build_started",
+          "offset_us": 395233815
+        },
+        {
+          "event": "apply",
+          "offset_us": 433577437,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 433874640
+        },
+        {
+          "event": "build_started",
+          "offset_us": 460135783
+        },
+        {
+          "event": "apply",
+          "offset_us": 470064678,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 470344129
+        },
+        {
+          "event": "build_started",
+          "offset_us": 503891708
+        },
+        {
+          "event": "apply",
+          "offset_us": 514330603,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 514649865
+        },
+        {
+          "event": "build_started",
+          "offset_us": 549542320
+        },
+        {
+          "event": "apply",
+          "offset_us": 559357637,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 559557723
+        },
+        {
+          "event": "build_started",
+          "offset_us": 592276761
+        },
+        {
+          "event": "apply",
+          "offset_us": 606865382,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 607033030
+        },
+        {
+          "event": "rating_rebalance_proposed",
+          "offset_us": 647233565
+        },
+        {
+          "event": "build_started",
+          "offset_us": 649285326
+        },
+        {
+          "event": "apply",
+          "offset_us": 660182406,
+          "outcome": "api",
+          "source": "rating_rebalance_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 660228799
+        }
+      ],
+      "timestamped_records": 314,
+      "window": {
+        "duration_s": 673,
+        "newest_record_age_us": 5315050,
+        "oldest_record_age_us": 666937357,
+        "outside_records": 0,
+        "records_without_timestamp": 0
+      },
+      "xray_restart_required_sections": {
+        "counts": {
+          "api": 0,
+          "burstObservatory": 0,
+          "dns": 0,
+          "inbounds": 0,
+          "log": 0,
+          "metrics": 0,
+          "outbounds": 0,
+          "policy": 0,
+          "stats": 0
+        },
+        "unclassified_records": 0
+      }
+    },
+    "result_sha256": "f7ae47938f8d9fa543dda97ba4f9c4457d4fb90743c25b84251262b610b15755"
+  },
+  "trace": {
+    "status": "OBSERVED",
+    "completed": 39,
+    "checkpoints": 66,
+    "repeated": 16,
+    "completed_states": {
+      "HEALTHY": 39
+    },
+    "completed_decisions": {
+      "changed_config": 24,
+      "state_not_eligible": 15
+    },
+    "events": {
+      "alive_to_dead": 1,
+      "dead_to_alive": 1,
+      "removed_while_dead": 0,
+      "roster_changes": 1
+    },
+    "checkpoint_failures": {
+      "dead": 1,
+      "pending": 0
+    },
+    "profile_activity": {
+      "builds": 28,
+      "changes": {
+        "spares": 30
+      },
+      "current_s": 0.0,
+      "distinct": {
+        "members": 0,
+        "spares": 8
+      },
+      "longest_s": 43.015,
+      "required_s": 300,
+      "resets": 2,
+      "samples": 121,
+      "unavailable_complete_reads": 1,
+      "unavailable_distinct": 1,
+      "unavailable_with_profile_changes": 0
+    },
+    "roster_transitions": [
+      {
+        "added": {
+          "unmeasured": 1
+        },
+        "added_from_spares": 1,
+        "from_us": 396682657,
+        "next_complete": {
+          "unmeasured": 1
+        },
+        "removed": {
+          "alive": 1
+        },
+        "removed_to_spares": 1,
+        "retained": {
+          "alive": 4
+        },
+        "to_us": 404810743
+      }
+    ],
+    "journal": {
+      "counts": {
+        "apply_sources": {
+          "profile_apply": {
+            "api": 24
+          }
+        },
+        "events": {
+          "build_discarded": 4,
+          "build_finished": 24,
+          "build_started": 28,
+          "generation_changed": 0,
+          "generation_prepare_failed": 0,
+          "rotation_build_error": 0,
+          "rotation_committed": 0,
+          "watchdog_error": 0
+        },
+        "generation_prepare_failures": {
+          "bridge_probe_failed": 0,
+          "config_check_failed": 0,
+          "core_unready": 0,
+          "generation_busy": 0,
+          "missing_baseline": 0,
+          "other": 0,
+          "prepare_cancelled": 0,
+          "run_changed": 0,
+          "run_unconfirmed": 0,
+          "wireguard_conflict": 0,
+          "xray_restart_required": 0
+        },
+        "invalid_json": 0,
+        "last_event_age_us": {
+          "build_discarded": 809488654,
+          "build_finished": 23583168,
+          "build_started": 32237582,
+          "generation_changed": null,
+          "generation_prepare_failed": null,
+          "rotation_build_error": null,
+          "rotation_committed": null,
+          "watchdog_error": null,
+          "xray_restart_required": null
+        },
+        "last_recognized_event": "build_finished",
+        "record_span_s": 1171.2,
+        "records": 795,
+        "related_changes": {
+          "profile_apply": {
+            "api": 24,
+            "failed": 0,
+            "rejected": 0,
+            "restart": 0,
+            "restart_deferred": 0,
+            "rollback": 0,
+            "unchanged": 0,
+            "unknown": 0
+          },
+          "rating_rebalance_apply": {
+            "api": 0,
+            "failed": 0,
+            "rejected": 0,
+            "restart": 0,
+            "restart_deferred": 0,
+            "rollback": 0,
+            "unchanged": 0,
+            "unknown": 0
+          },
+          "rating_rebalance_proposals": 1
+        },
+        "rotation_apply": {
+          "api": 0,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0
+        },
+        "timeline": [
+          {
+            "event": "build_started",
+            "offset_us": 11400634
+          },
+          {
+            "event": "apply",
+            "offset_us": 19743120,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 19906379
+          },
+          {
+            "event": "build_started",
+            "offset_us": 48400407
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 55910287
+          },
+          {
+            "event": "build_started",
+            "offset_us": 57112126
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 70903559
+          },
+          {
+            "event": "build_started",
+            "offset_us": 73690666
+          },
+          {
+            "event": "apply",
+            "offset_us": 97974986,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 98111334
+          },
+          {
+            "event": "build_started",
+            "offset_us": 124032933
+          },
+          {
+            "event": "apply",
+            "offset_us": 132923309,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 133143362
+          },
+          {
+            "event": "build_started",
+            "offset_us": 167741152
+          },
+          {
+            "event": "apply",
+            "offset_us": 175036248,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 175167603
+          },
+          {
+            "event": "build_started",
+            "offset_us": 235224291
+          },
+          {
+            "event": "apply",
+            "offset_us": 243393762,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 243531297
+          },
+          {
+            "event": "build_started",
+            "offset_us": 263678452
+          },
+          {
+            "event": "apply",
+            "offset_us": 279048618,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 279205009
+          },
+          {
+            "event": "build_started",
+            "offset_us": 306403256
+          },
+          {
+            "event": "apply",
+            "offset_us": 313665626,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 313805135
+          },
+          {
+            "event": "build_started",
+            "offset_us": 349620960
+          },
+          {
+            "event": "rating_rebalance_proposed",
+            "offset_us": 375144447
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 380836279
+          },
+          {
+            "event": "build_started",
+            "offset_us": 382294385
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 390521091
+          },
+          {
+            "event": "build_started",
+            "offset_us": 392181077
+          },
+          {
+            "event": "apply",
+            "offset_us": 402464944,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 402894502
+          },
+          {
+            "event": "build_started",
+            "offset_us": 432447625
+          },
+          {
+            "event": "apply",
+            "offset_us": 444787285,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 445023839
+          },
+          {
+            "event": "build_started",
+            "offset_us": 466457291
+          },
+          {
+            "event": "apply",
+            "offset_us": 474197897,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 474348733
+          },
+          {
+            "event": "build_started",
+            "offset_us": 498057022
+          },
+          {
+            "event": "apply",
+            "offset_us": 508679389,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 508899127
+          },
+          {
+            "event": "build_started",
+            "offset_us": 536858720
+          },
+          {
+            "event": "apply",
+            "offset_us": 549085024,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 549303875
+          },
+          {
+            "event": "build_started",
+            "offset_us": 582751035
+          },
+          {
+            "event": "apply",
+            "offset_us": 590029577,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 590272902
+          },
+          {
+            "event": "build_started",
+            "offset_us": 627811917
+          },
+          {
+            "event": "apply",
+            "offset_us": 645840709,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 645992922
+          },
+          {
+            "event": "build_started",
+            "offset_us": 678805135
+          },
+          {
+            "event": "apply",
+            "offset_us": 688740347,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 689101870
+          },
+          {
+            "event": "build_started",
+            "offset_us": 732161289
+          },
+          {
+            "event": "apply",
+            "offset_us": 745866267,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 745994167
+          },
+          {
+            "event": "build_started",
+            "offset_us": 835609367
+          },
+          {
+            "event": "apply",
+            "offset_us": 843170543,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 843412323
+          },
+          {
+            "event": "build_started",
+            "offset_us": 868977306
+          },
+          {
+            "event": "apply",
+            "offset_us": 877443246,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 877581370
+          },
+          {
+            "event": "build_started",
+            "offset_us": 909409334
+          },
+          {
+            "event": "apply",
+            "offset_us": 916828862,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 916980585
+          },
+          {
+            "event": "build_started",
+            "offset_us": 975102239
+          },
+          {
+            "event": "apply",
+            "offset_us": 983475104,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 983621368
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1024366592
+          },
+          {
+            "event": "apply",
+            "offset_us": 1034404613,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1034538633
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1070440498
+          },
+          {
+            "event": "apply",
+            "offset_us": 1079384706,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1079521370
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1123416834
+          },
+          {
+            "event": "apply",
+            "offset_us": 1132470373,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1132630375
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1167772163
+          },
+          {
+            "event": "apply",
+            "offset_us": 1176293326,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1176426577
+          }
+        ],
+        "timestamped_records": 795,
+        "window": {
+          "duration_s": 1200,
+          "newest_record_age_us": 20042437,
+          "oldest_record_age_us": 1191235417,
+          "outside_records": 0,
+          "records_without_timestamp": 0
+        },
+        "xray_restart_required_sections": {
+          "counts": {
+            "api": 0,
+            "burstObservatory": 0,
+            "dns": 0,
+            "inbounds": 0,
+            "log": 0,
+            "metrics": 0,
+            "outbounds": 0,
+            "policy": 0,
+            "stats": 0
+          },
+          "unclassified_records": 0
+        }
+      },
+      "reads": {
+        "requests": 1,
+        "slices": 1
+      },
+      "status": "OBSERVED"
+    },
+    "start_fresh_check": false,
+    "profile_trace_limit_s": 1200,
+    "blockers": {
+      "checkpoint": {
+        "assembly_not_idle": 16,
+        "assembly_only": 15,
+        "healthy_with_issues": 18,
+        "readings": 66,
+        "unavailable": 1,
+        "unmeasured": 2,
+        "without_issues": 48
+      },
+      "complete": {
+        "assembly_not_idle": 11,
+        "assembly_only": 10,
+        "changed_config": 24,
+        "healthy_with_issues": 14,
+        "readings": 39,
+        "unavailable": 1,
+        "unmeasured": 3,
+        "without_issues": 25
+      },
+      "repeat": {
+        "healthy_with_issues": 3,
+        "readings": 16,
+        "unavailable": 1,
+        "unmeasured": 2,
+        "without_issues": 13
+      }
+    },
+    "rc": 0,
+    "started_utc": "2026-12-28T20:44:41Z",
+    "ended_utc": "2026-12-28T21:04:43Z",
+    "seconds": 1200.02,
+    "result_sha256": "006549924b8d562743da41f108da06ebd610434173603027244da37eafba135d"
+  },
+  "analysis": {
+    "history_vs_previous_window": {
+      "previous_window_report": "43533f4a",
+      "previous_sequence": {
+        "rating_rebalance_proposed_s": 395.123,
+        "build_discarded_s": 400.714,
+        "profile_apply_s": 411.084,
+        "rating_rebalance_apply": 0
+      },
+      "current_sequence": {
+        "rating_rebalance_proposed_s": 647.234,
+        "build_started_s": 649.285,
+        "rating_rebalance_apply_s": 660.182,
+        "build_finished_s": 660.229,
+        "build_discarded": 0,
+        "profile_apply_s": [
+          433.577,
+          470.065,
+          514.331,
+          559.357,
+          606.865
+        ]
+      },
+      "note": "different intervals; current history (673 s) shows proposal then successful rating_rebalance_apply via API near end without discard; previous window showed proposal -> discard -> profile_apply; cannot transfer events to new observation"
+    },
+    "trace_transition": {
+      "from_s": 396.682657,
+      "to_s": 404.810743,
+      "added": {
+        "unmeasured": 1
+      },
+      "removed": {
+        "alive": 1
+      },
+      "retained": {
+        "alive": 4
+      },
+      "added_from_spares": 1,
+      "removed_to_spares": 1,
+      "next_complete": {
+        "unmeasured": 1
+      },
+      "who_unmeasured": "the member added from spares had no measurement at the roster change",
+      "next_complete_result": "the added member was still unmeasured in the next completed snapshot; later all five measured (5/0/0 HEALTHY at last_complete 1180.01 s)",
+      "journal_events_in_interval": [
+        {
+          "s": 402.464944,
+          "event": "apply",
+          "source": "profile_apply",
+          "outcome": "api"
+        },
+        {
+          "s": 402.894502,
+          "event": "build_finished"
+        }
+      ],
+      "rating_rebalance_proposed_before_transition_s": 375.144447,
+      "discards_before_transition_s": [
+        380.836279,
+        390.521091
+      ],
+      "rotation_committed": 0,
+      "rating_rebalance_apply": 0,
+      "source": "NOT_ESTABLISHED",
+      "note": "no confirmed replacement or rating rebalance apply in new interval; proposal and two discards occurred earlier; attribution by time proximity not allowed"
+    },
+    "new_observation_scope": "only its own interval; does not prove cause of past roster change; start_fresh_check=false, no 300 s quiet claim"
+  },
+  "conclusions": {
+    "who_unmeasured": "added from spares member (unmeasured)",
+    "removed": "alive member moved to spares",
+    "retained_alive": 4,
+    "next_complete": "new member still unmeasured",
+    "final_snapshot": "HEALTHY 5 alive/0 dead/0 unmeasured at 1180.01 s",
+    "roster_change_source": "NOT_ESTABLISHED",
+    "history_observation": "two complete? no: 6 builds, 5 profile_apply + 1 rating_rebalance_apply via API; proposal 647.234 s, apply 660.182 s, no discard",
+    "trace_observation": "39 complete HEALTHY, 1 roster change, 28 builds, 30 spare profile changes, 24 profile_apply, 4 discards, 1 proposal, 0 rebalance apply"
+  },
+  "card_note": {
+    "items": [
+      {
+        "location": "A: candidate_tar_sha256 for reports 4d00baff/1482222f",
+        "card_value": "6732a09a2e11210458c46e6341d278280e862ae2f2715f31323f60fda7b5e8b5",
+        "actual_value": "5283479a6d6f510cb4f6959c4c455b2e0112c33c6b612817487a8d2e6f43db09",
+        "explanation": "reports R2/R3 belong to candidate 188de37b whose candidate.tar is 5283479a; 6732a09a is parent.tar of current task; binding verified with actual published SHA; all other assertions matched"
+      },
+      {
+        "location": "D validation: files[previous.json] vs prior_report_json_sha256",
+        "card_mapping": "previous.json (apply-R12 report, JSON f9745063) compared with prior_report_json_sha256 (roster-trace report JSON 2f7c3a7b)",
+        "actual_mapping": "previous.json f9745063 == apply_report_json_sha256; replay.json 2f7c3a7b == prior_report_json_sha256; inputs and identity are consistent; report keeps actual mapping"
+      }
+    ],
+    "note": "card typos, not data discrepancies"
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": null,
+    "PRIOR_XML": null,
+    "FAILED_XML": null,
+    "REPLAY": null,
+    "HISTORY": null,
+    "TRACE": null,
+    "TRACE_JOURNAL": null
+  },
+  "blocked_reason": null,
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "NOT_AVAILABLE",
+    "FAILED_XML": "NOT_AVAILABLE",
+    "REPLAY": "PASS",
+    "HISTORY": "PASS",
+    "TRACE": "PASS",
+    "TRACE_JOURNAL": "PASS",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "OVERALL": "PASS",
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 32,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 9.25,
+      "tests": 372,
+      "passed": 372,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "PRIOR_XML": {
+      "status": "NOT_AVAILABLE",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "FAILED_XML": {
+      "status": "NOT_AVAILABLE",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "REPLAY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "fail_to_pass": 1,
+      "other_passed": 7,
+      "first_error": null
+    },
+    "HISTORY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 3,
+      "window_seconds": 673,
+      "records": 314,
+      "events": 19,
+      "first_error": null
+    },
+    "TRACE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 1200.02,
+      "samples": 121,
+      "completed": 39,
+      "checkpoints": 66,
+      "repeated": 16,
+      "roster_changes": 1,
+      "first_error": null
+    },
+    "TRACE_JOURNAL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "journal_status": "OBSERVED",
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_SUDO": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "a_log": "d6bcc91b90d8117ad82c7013c19ea7e492cadc8cec7b063a0c42edf55a417d44",
+    "b_log": "c0699f63891ffeeb6db3165db41abf3b5d444beee98eb8f5a12eea74d91cef62",
+    "c1_log": "a06c3ab3e263469865162df0c4b897f8369a5fa24b0a8b222ab4307f38c87576",
+    "c2_log": "1eb8e51a59018646f70cbfbe13bfd79db1d2d0a81b86c47a3d499c283c8af758",
+    "identity": "dfcb7d416310ec5d305e8741fcbbe4ee129db2029ec04d5e193c0382dba50fe6",
+    "tree": "cf789d2a24969e317152d8653920c6cd7d49ed81903fbb4f6774fe46ca1497ee",
+    "heads": "8a23f4b12b74bf7d8f64504cd2bbcf934b825b1ee250b8a9a75a4b243eb6b336",
+    "files": "49a715f1eb41bae8046ff1e78644bfdb8e7f465e3bead43e5330fe7f6cbd2bd0",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "f974506307d10e1d401a02020ccad9c4828000c81703bb20e9f47568a2d7c6f1",
+    "health_json": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+    "replay_json": "2f7c3a7b1c71892c7bdda6f28cdc5239e2ed78042e86712b7c2070b85afc0c56",
+    "inputs_sources": "2a9f97ba43e74622777048ebbc3da36e49f07628b0fa3b6198b4f265b487c65b",
+    "contracts_xml": "cf5ed3af9f46ecdc68bdb086bf936b6ff2d1b3be614f3ef029f8fc584dab7eeb",
+    "contracts_log": "821684a1288122dac6c08999f2f9fce3fda0d5a3104acd8603eede00d673449d",
+    "history_result": "f7ae47938f8d9fa543dda97ba4f9c4457d4fb90743c25b84251262b610b15755",
+    "history_check_log": "db651922c3574fdc28db25708704a25831424d25babf62b00ee0d85e8edcf1e4",
+    "trace_result": "006549924b8d562743da41f108da06ebd610434173603027244da37eafba135d",
+    "trace_check_log": "3ac0e19091e834335f31beef063fef24557588f68175224d4964886b4fcab5a1"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "contracts_xml_private": true,
+    "history_private": true,
+    "trace_private": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "no_gateway_actions": true,
+    "published_raw_xml": false,
+    "published_raw_logs": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
