@@ -1,0 +1,376 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-measured-cli-2026-12-28-d1a4b4f8",
+  "task_sha": "117df8e355074679148cbd1f39717114a591e0c8",
+  "task_sha256": "0a77873000f3e4c3c1648f5d726e5fb3ba45e6afa2c4db19e39713ba3c7dd225",
+  "card_sha256": "0a77873000f3e4c3c1648f5d726e5fb3ba45e6afa2c4db19e39713ba3c7dd225",
+  "candidate": "d1a4b4f89c654f3b0ed5733bb6c558641371fdd5",
+  "parent": "2f2a97839624a667d8425146b3239665b474e0a9",
+  "bundle_base": "2f2a97839624a667d8425146b3239665b474e0a9",
+  "bundle_ref": "refs/heads/codex/mobile-measured-cli-20261228",
+  "bundle_sha256": "5b5d389d8104cc4c8248d25c625d24e36e8176c913440a166b6ae5f00d225b02",
+  "candidate_tar_sha256": "da87b1a955428e78398fcf64e9508e5769f182d25db0daf03630b94f9d2a2eed",
+  "parent_tar_sha256": "2f0bb23fc66aa3d23dd936328661aa04582f27d8ceef5e1838fa9415017a43b1",
+  "prior_report_sha": "e60b7875605b5bdd859ed543cd334fe63ada9789",
+  "prior_task_sha": "c44bdc5b08ffe7442c46fa4c9555f6844b0becd0",
+  "prior_report_md_sha256": "291cb161d858357950910880e64ef42a3f5914c85cacd96dd40c0f2da761c5e8",
+  "prior_report_json_sha256": "36a95a0238f344b89eef2c42867d0a3d529616e2571d81a086abf519dcbcbf2b",
+  "files_sha256": "aa6dd680195fdc03220d2a800494402ad473ff9ab6521dc8e02c7924237b78d3",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "af6d84fa6499553e8adb9d412332ffa9ce63427f",
+  "health_report_json_sha256": "7cb397a71468da57c3a9a9fe7d302d6e33eade9d1c4694f4d491e0f4cb5c7579",
+  "tree_sha256": "c0d6b702404be168ce460f60992788aa11daaeb418f1dc7c9d8c4b7868bafd84",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "install_possible": false,
+  "host_ready": {
+    "status": "BLOCKED",
+    "reason": "DEGRADED 4/1/0; completed=0; idle_resets=4; longest_idle_s=0; blocked_by four codes; install forbidden",
+    "install_possible": false
+  },
+  "apply": "SKIPPED",
+  "readiness": {
+    "status": "BLOCKED",
+    "rc": 3,
+    "start_utc": "2026-12-28T00:34:40Z",
+    "end_utc": "2026-12-28T00:41:47Z",
+    "seconds": 427,
+    "wait_for_idle_window": true,
+    "wait_for_fresh_members": true,
+    "window_check": {
+      "state": "BLOCKED",
+      "blocked_by": [
+        "XGW_GATEWAY_NOT_HEALTHY",
+        "XGW_MEMBERS_UNAVAILABLE",
+        "XGW_WATCHDOG_INCOMPLETE",
+        "XGW_ASSEMBLY_IDLE_UNCONFIRMED"
+      ],
+      "reload_pending_only": false,
+      "missing_checks": []
+    },
+    "health_window": {
+      "required_s": 300,
+      "observed_s": 0.0,
+      "measurement_span_s": 0.0,
+      "longest_idle_s": 0.0,
+      "busy_reads": 12,
+      "idle_resets": 4,
+      "unmeasured_reads": 0,
+      "measurement_resets": 0,
+      "completed": 0,
+      "checkpoints": 29,
+      "repeated": 2,
+      "stable": false,
+      "reason": "XGW_GATEWAY_NOT_HEALTHY"
+    },
+    "snapshot": {
+      "state": "DEGRADED",
+      "ready": false,
+      "reasons": [
+        "XGW_GATEWAY_NOT_HEALTHY",
+        "XGW_MEMBERS_UNAVAILABLE",
+        "XGW_WATCHDOG_INCOMPLETE",
+        "XGW_ASSEMBLY_IDLE_UNCONFIRMED"
+      ],
+      "measured_health_required": true,
+      "members": {
+        "alive": 4,
+        "dead": 1,
+        "unmeasured": 0
+      },
+      "replacement_unavailable_reported": false,
+      "snapshot_time_state": "fresh",
+      "snapshot_age_s": 5.2,
+      "spares": {
+        "last_scan_ok_or_slow": 107,
+        "total": 297
+      },
+      "rotation": {
+        "assembly_outcome": "api",
+        "assembly_state": "ready",
+        "decision": null,
+        "dead_member_ages_known": 1,
+        "newest_dead_s": 0.6,
+        "oldest_dead_s": 0.6,
+        "eligible_paths": 88,
+        "eligible_spares": 106,
+        "other_eligible_paths": 87,
+        "last_rotation_age_s": 2860.8,
+        "watchdog_phase": "checks"
+      }
+    },
+    "installed": {
+      "state": "BASELINE",
+      "expected": 636,
+      "matched_baseline": 636,
+      "matched_candidate": 599,
+      "changed": 37,
+      "drift": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "registered_units": {
+      "expected": 10,
+      "matched": 10
+    },
+    "systemd": {
+      "checked": 5,
+      "confirmed": 5,
+      "reload_pending": []
+    },
+    "systemd_recheck": {
+      "state": "STABLE",
+      "pending_before": 0,
+      "pending_after": 0,
+      "second_confirmed": 5
+    },
+    "release_bundle": {
+      "source": "VALID",
+      "target": "MATCH",
+      "version": "1.0.9"
+    },
+    "daemon_snapshot": "current",
+    "archives": {
+      "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "upgrade_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e"
+    },
+    "first_error": null
+  },
+  "readiness_rc": 3,
+  "started_at_utc": "2026-12-28T00:33:57Z",
+  "finished_at_utc": "2026-12-28T00:42:27Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 7,
+    "files": {
+      "candidate.tar": "da87b1a955428e78398fcf64e9508e5769f182d25db0daf03630b94f9d2a2eed",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "36a95a0238f344b89eef2c42867d0a3d529616e2571d81a086abf519dcbcbf2b",
+      "health.json": "7cb397a71468da57c3a9a9fe7d302d6e33eade9d1c4694f4d491e0f4cb5c7579",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "prior.xml": "d37d037449b56b302bdaa9037c4ab562d253c941408274566f211f386608d391"
+    },
+    "sources_sha256": "9f8b333adaf809ae6e93a7ba3062c2f5f49fcbf8be0d2a54eb04323d9e68a3e5"
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-28T00:33:57Z",
+    "end_utc": "2026-12-28T00:34:04Z",
+    "seconds": 7,
+    "first_error": null
+  },
+  "tree": {
+    "status": "PASS",
+    "rc": 0,
+    "ok": true,
+    "accepted": "2f2a97839624a667d8425146b3239665b474e0a9",
+    "candidate": "d1a4b4f89c654f3b0ed5733bb6c558641371fdd5",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "accepted_history": {
+      "target": "2f2a97839624a667d8425146b3239665b474e0a9",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 66
+      }
+    ],
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "files_count": 1,
+    "names_count": 38,
+    "changes_vs_v020": 38,
+    "tree_sha256": "c0d6b702404be168ce460f60992788aa11daaeb418f1dc7c9d8c4b7868bafd84",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-measured-cli-20261228",
+    "candidate": "d1a4b4f89c654f3b0ed5733bb6c558641371fdd5",
+    "heads_sha256": "0ba4f6a2411665f171da1d17f5d4d556c00842903e6a12e0366d73f80dbfcee4",
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 7,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 9.44,
+    "tests": 282,
+    "passed": 282,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 48,
+      "test_release_stable_health": 83,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 20,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "junit_sha256": "5b5c9ab884882acb1450d3cc2d7c1afb57da346508984f4a3157d40dc179f994",
+    "first_error": null
+  },
+  "prior_xml": {
+    "status": "PASS",
+    "available": true,
+    "sha256": "d37d037449b56b302bdaa9037c4ab562d253c941408274566f211f386608d391",
+    "previous_tests": 282,
+    "previous_passed": 281,
+    "previous_failed": 1,
+    "previous_failure": "test_cli_passes_wait_for_members",
+    "all_names_preserved": true,
+    "previous_failure_now_passed": true,
+    "first_error": null
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": null,
+    "PRIOR_XML": null,
+    "READINESS": null,
+    "HOST_READY": null
+  },
+  "blocked_reason": "Strict readiness RC=3 blocked_by=[XGW_GATEWAY_NOT_HEALTHY, XGW_MEMBERS_UNAVAILABLE, XGW_WATCHDOG_INCOMPLETE, XGW_ASSEMBLY_IDLE_UNCONFIRMED]: DEGRADED 4 alive/1 dead/0 unmeasured, completed=0, idle_resets=4, longest_idle_s=0; natural readiness block",
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "PASS",
+    "READINESS": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 7,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 9.44,
+      "tests": 282,
+      "passed": 282,
+      "first_error": null
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "previous_tests": 282,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "seconds": 427,
+      "blocked_by": [
+        "XGW_GATEWAY_NOT_HEALTHY",
+        "XGW_MEMBERS_UNAVAILABLE",
+        "XGW_WATCHDOG_INCOMPLETE",
+        "XGW_ASSEMBLY_IDLE_UNCONFIRMED"
+      ],
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "1b08e5f5e36c2b617214a69b9204bc4b4966af52e64150993e77f2dd5fb8427c",
+    "identity": "14c6132dd131775a47c542c2c1685ef7caa40465ca8a1bb7b1f90c9b44e274de",
+    "tree": "c0d6b702404be168ce460f60992788aa11daaeb418f1dc7c9d8c4b7868bafd84",
+    "heads": "0ba4f6a2411665f171da1d17f5d4d556c00842903e6a12e0366d73f80dbfcee4",
+    "files": "aa6dd680195fdc03220d2a800494402ad473ff9ab6521dc8e02c7924237b78d3",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "36a95a0238f344b89eef2c42867d0a3d529616e2571d81a086abf519dcbcbf2b",
+    "health_json": "7cb397a71468da57c3a9a9fe7d302d6e33eade9d1c4694f4d491e0f4cb5c7579",
+    "inputs_sources": "9f8b333adaf809ae6e93a7ba3062c2f5f49fcbf8be0d2a54eb04323d9e68a3e5",
+    "prior_xml": "d37d037449b56b302bdaa9037c4ab562d253c941408274566f211f386608d391",
+    "contracts_xml": "5b5c9ab884882acb1450d3cc2d7c1afb57da346508984f4a3157d40dc179f994",
+    "contracts_log": "1cc1695870e6f3d7aff0bb6345ad8614117adc5738d19f3fc8737562bde26b33",
+    "contracts_pass": "9cfbbb22c5db7ebe7a5dc2eb08e02d152c53b666dd4f49a8be2399354cf9c1f4",
+    "ready_result": "d0285ea3806b2bf401378b0fcc771b1d7b3a79539ee7311392189dada426b515",
+    "ready_manifest": "0e62f9ed7be4cb8c9cce78c826e0b64b7ecb9f78132816be026b6c5168627e0d",
+    "ready_start": "3f6e948753bcd4d2e18e943952bc4d82855271efda5eac6ae107388f82fa6047",
+    "ready_end": "ddeddd7b6e553e5f6df64135fcaf8b89a150fb8f6d57fb00b2917942acce0060",
+    "ready_read": "632328bf7b1ef321ef5c1784dba608637396e260c0956a176a9bfd35a8d3d379",
+    "ready_rc": "9bca9a7f7e5b5b1057ac4c3c77918595506a9922c9d3f5b016512d91fd4abbf4"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "ready_result_private": true,
+    "contracts_xml_private": true,
+    "pin_kept_for_apply_block_report": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "published_raw_xml": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
