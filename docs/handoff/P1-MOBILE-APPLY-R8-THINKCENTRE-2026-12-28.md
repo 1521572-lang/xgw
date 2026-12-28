@@ -1,0 +1,637 @@
+# ThinkCentre · P1 · Установка XGW с группой «Мобильный интернет»
+
+**Flash · задание `p1-mobile-apply-r8-2026-12-28-4e197d5b` · 28 декабря 2026 года.**
+
+Владелец поручил установить обновление на рабочий XGW сразу после успешных тестов. [Предыдущая попытка](https://github.com/1521572-lang/xgw/blob/3ecdf66fe052bc6835b8062efa60622950e7954e/docs/reports/p1-mobile-apply-r7-2026-12-28-0e139eb3.md) завершилась до действий на шлюзе после ошибок в семи тестах. Разрешение действует для одной установки указанного архива R2 на ThinkCentre и возврата исходной версии при отказе. После полного PASS по ТЗ f7923ab2 с HOST_READY=PASS опубликуйте отчёт и сразу переходите к этому заданию. Повторное подтверждение и ожидание следующей проверки разработчика не требуются. При BLOCKED, FAIL, пропуске обязательного этапа или отсутствии отчёта установка запрещена. Если установка уже началась по другому заданию, остановитесь и сверяйте фактическое состояние. Подготовьте новую резервную копию для этой попытки.
+
+| Поле | Закреплённое значение |
+| --- | --- |
+| [Преддопуск](https://github.com/1521572-lang/xgw/blob/f7923ab2acac3cc2c29604faabfcdb93dbe7dcad/docs/handoff/P1-MOBILE-FOLLOWUP-CLOCK-THINKCENTRE-2026-12-28.md) | `f7923ab2acac3cc2c29604faabfcdb93dbe7dcad` |
+| SHA-256 карточки преддопуска | `e5696f8eb4614b2b04d9e168921f4955f1173e88c0d7f6e3b47620187585c165` |
+| Кандидат проверки | `4e197d5bae06dec6986afe0576cffa48a36bd5f0` |
+| Родитель и основа бандла | `0e139eb3b71c5fb7336f2470efbce90b67d9c650` |
+| Ветка | `refs/heads/codex/mobile-followup-clock-20261228` |
+| Бандл | `docs/handoff/artifacts/xgw-p1-mobile-followup-clock.bundle` |
+| SHA-256 бандла | `79af0b3e6db673569e4fca039ace7d93c3434ccf8b9cd7d09f2509a781cf1afe` |
+| candidate.tar | `f24dd5a7e9cb40e2a10c0fb16ddac7d0ed6345d68b12fb881d3c69dd6fa47a3f` |
+| parent.tar | `ca668460b9aa18f2361dca2742a6e62ee93c28fdae348df8fd424b9988089361` |
+| Рабочая версия b5cbbdeb, v0.2.0 · 2 210 773 байта | `ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236` |
+| Новый архив R2 · 2 231 692 байта | `2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e` |
+| Отпечаток GUI до и после | `567839ff1b755248` → `0ca812dfc4852181` |
+
+[Группа и два интерфейса](https://github.com/1521572-lang/xgw/blob/359730283e1b5ed9e78252677b28d2207998e72b/docs/reports/p0-mobile-subscription-group-r2-2026-12-27-cf36f302.md) · [Репетиция и откат](https://github.com/1521572-lang/xgw/blob/475faa044ada2cda8995bdf90293ab11a609ba2b/docs/reports/p1-mobile-archive-2026-12-27-48d4a69f.md) · [Нативная сборка и закрытие пропуска](https://github.com/1521572-lang/xgw/blob/9f2517b64a09726aab3f66acc645c43c4d65955e/docs/reports/p1-mobile-native-2026-12-27-4a2b6445.md).
+
+**Условия.** Используйте локальную консоль ThinkCentre с доступом к восстановлению при потере сети и графическую сессию владельца. Сначала точная команда с sudo -n. Если нужен пароль, запросите его только в местном окне. При отсутствии консоли, прав, времени на откат или проверенной копии остановитесь до применения. Штатный установщик может перезапустить XGW, сетевые службы и ядра. Сохраните существующие настройки, версии ядер, режимы, маршруты и пользовательские данные. Без --force, uninstall, обновления пакетов или ядер, принудительной ротации, изменения подписок, закрепления серверов, переключения zapret2, изменения политики RustDesk, публикации сборки, слияния и выпуска. Разрешены проверки действующего маршрута, установка, проверка и необходимый откат в одном окне. При любом результате сохраните первое свидетельство. Не повторяйте установку.
+
+## A. Привязка к опубликованной приёмке
+
+В корне полной копии Git задайте APPLY_TASK_SHA и APPLY_TASK_SHA256 из NEXT_STEP, READY_DIR как абсолютный путь к приватному каталогу `pin` из f7923ab2. Используйте Bash от обычного пользователя. Запишите UTC начала. Запускайте только после публикации обеих частей отчёта преддопуска. Сохраните идентификатор его коммита, а также обе контрольные суммы. Сверьте отсутствие отчёта установки и параллельной операции. При наличии предыдущей попытки сначала проверьте её фактический исход.
+
+~~~bash
+set -euo pipefail
+umask 077
+[[ $EUID != 0 && ${READY_DIR:?} = /var/tmp/xgw-followup-clock.* ]]
+[[ ${APPLY_TASK_SHA:?} =~ ^[0-9a-f]{40}$ && ${APPLY_TASK_SHA256:?} =~ ^[0-9a-f]{64}$ ]]
+pin_dir=$(mktemp -d /var/tmp/xgw-mobile-apply.XXXXXXXX)
+task=$APPLY_TASK_SHA
+card=docs/handoff/P1-MOBILE-APPLY-R8-THINKCENTRE-2026-12-28.md
+pair=docs/reports/p1-mobile-followup-clock-2026-12-28-4e197d5b
+result=docs/reports/p1-mobile-apply-r8-2026-12-28-4e197d5b
+ref=refs/heads/codex/mobile-followup-clock-20261228
+code=4e197d5bae06dec6986afe0576cffa48a36bd5f0
+target=30bff0adb238e87b833bdc267fc7cb5741235d5e
+git -c http.version=HTTP/1.1 fetch --no-tags origin refs/heads/docs/thinkcentre-updates
+head=$(git rev-parse FETCH_HEAD)
+git merge-base --is-ancestor "$task" "$head"
+test "$(git rev-parse "$task^")" = f7923ab2acac3cc2c29604faabfcdb93dbe7dcad
+test "$(git rev-parse "$task^^")" = 3ecdf66fe052bc6835b8062efa60622950e7954e
+git show 3ecdf66fe052bc6835b8062efa60622950e7954e:docs/reports/p1-mobile-apply-r7-2026-12-28-0e139eb3.json | sha256sum | grep -Fx 'bbebbff717f3ae52dbb10e87038ea75a010c2e33ce6c3b0af2dc27d08c3a92a7  -'
+git show 3ecdf66fe052bc6835b8062efa60622950e7954e:docs/reports/p1-mobile-apply-r7-2026-12-28-0e139eb3.md | sha256sum | grep -Fx '9eaa8aa2ceff5784fa298326091b7f33eda15a7a9212729d5b11a2ebccaf8544  -'
+git merge-base --is-ancestor 3ecdf66fe052bc6835b8062efa60622950e7954e "$task"
+test "$(git log -1 --format=%H "$head" -- "$card")" = "$task"
+git show "$task:$card" | sha256sum | grep -Fx "$APPLY_TASK_SHA256  -"
+git show "$head:docs/handoff/NEXT_STEP.md" | grep -F "$task" | grep -F "$APPLY_TASK_SHA256"
+for suffix in md json; do
+    if git cat-file -e "$head:$result.$suffix" 2>/dev/null; then exit 1; fi
+done
+prior=$(git log -1 --format=%H "$head" -- "$pair.json")
+[[ "$prior" =~ ^[0-9a-f]{40}$ ]]
+test "$(git log -1 --format=%H "$head" -- "$pair.md")" = "$prior"
+git merge-base --is-ancestor 3ecdf66fe052bc6835b8062efa60622950e7954e "$prior"
+git show "$prior:$pair.json" >"$pin_dir/readiness.json"
+git show "$prior:$pair.md" >"$pin_dir/readiness.md"
+git show f7923ab2acac3cc2c29604faabfcdb93dbe7dcad:docs/handoff/P1-MOBILE-FOLLOWUP-CLOCK-THINKCENTRE-2026-12-28.md | sha256sum | grep -Fx 'e5696f8eb4614b2b04d9e168921f4955f1173e88c0d7f6e3b47620187585c165  -'
+git show f7923ab2acac3cc2c29604faabfcdb93dbe7dcad:docs/handoff/artifacts/xgw-p1-mobile-followup-clock.bundle >"$pin_dir/code.bundle"
+printf '%s  %s\n' 79af0b3e6db673569e4fca039ace7d93c3434ccf8b9cd7d09f2509a781cf1afe "$pin_dir/code.bundle" | sha256sum --strict -c -
+git bundle verify "$pin_dir/code.bundle"
+test "$(git bundle list-heads "$pin_dir/code.bundle")" = "$code $ref"
+test "$(git show -s --format=%P "$code")" = 0e139eb3b71c5fb7336f2470efbce90b67d9c650
+git -c http.version=HTTP/1.1 ls-remote --heads origin "$ref" refs/heads/main \
+    refs/heads/integration/proton-ui-20261211 >"$pin_dir/heads"
+grep -Fx "$(printf '%s\t%s' "$code" "$ref")" "$pin_dir/heads"
+for branch in main integration/proton-ui-20261211; do
+    grep -Fx "$(printf '%s\trefs/heads/%s' "$target" "$branch")" "$pin_dir/heads"
+done
+(cd "$READY_DIR/input" && sha256sum --strict -c sources.sha256)
+(cd "$READY_DIR/ready" && sha256sum --strict -c ready.sha256)
+(cd "$READY_DIR/observe" && sha256sum --strict -c observe.sha256)
+grep -Fx CONTRACTS=PASS "$READY_DIR/contracts.pass"
+grep -E '^READINESS RC=0 seconds=[0-9]+$' "$READY_DIR/ready/rc.log"
+install -m 0400 "$READY_DIR/input/"{candidate.tar,baseline.tar.gz,candidate.tar.gz,names} "$pin_dir/"
+cd "$pin_dir"
+cat >sources.sha256 <<'PINS'
+f24dd5a7e9cb40e2a10c0fb16ddac7d0ed6345d68b12fb881d3c69dd6fa47a3f  candidate.tar
+ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236  baseline.tar.gz
+2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e  candidate.tar.gz
+3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8  names
+PINS
+sha256sum --strict -c sources.sha256
+test "$(stat -c %s baseline.tar.gz)" = 2210773
+test "$(stat -c %s candidate.tar.gz)" = 2231692
+/usr/bin/python3 -I -B - "$READY_DIR" "$task" "$APPLY_TASK_SHA256" "$prior" <<'PY' >identity.json
+import hashlib, json, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+task, card, previous = sys.argv[2:]
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+report = json.loads(Path("readiness.json").read_bytes())
+identity = json.loads((root / "identity.json").read_bytes())
+assert report["schema"] == 1 and report["job_id"] == "p1-mobile-followup-clock-2026-12-28-4e197d5b"
+for key, value in identity.items():
+    assert report[key] == value, key
+assert report["candidate"] == "4e197d5bae06dec6986afe0576cffa48a36bd5f0" and report["task_sha"] == "f7923ab2acac3cc2c29604faabfcdb93dbe7dcad"
+assert report["card_sha256"] == "e5696f8eb4614b2b04d9e168921f4955f1173e88c0d7f6e3b47620187585c165" and report["bundle_sha256"] == "79af0b3e6db673569e4fca039ace7d93c3434ccf8b9cd7d09f2509a781cf1afe"
+assert report["candidate_tar_sha256"] == "f24dd5a7e9cb40e2a10c0fb16ddac7d0ed6345d68b12fb881d3c69dd6fa47a3f" and report["parent_tar_sha256"] == "ca668460b9aa18f2361dca2742a6e62ee93c28fdae348df8fd424b9988089361"
+assert report["prior_report_sha"] == "3ecdf66fe052bc6835b8062efa60622950e7954e" and report["prior_task_sha"] == "60fdfdb9b34e3eec3be2417741ecfa5ef6aa40aa"
+assert report["health_report_sha"] == "7758b3f8ed05c60b032060403ded2bf9e5b9160b"
+assert report["parent"] == report["bundle_base"] == "0e139eb3b71c5fb7336f2470efbce90b67d9c650"
+assert report["bundle_ref"] == "refs/heads/codex/mobile-followup-clock-20261228"
+assert report["archive_sha256"] == "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e"
+assert report["inputs"]["sources_sha256"] == sha(root / "input/sources.sha256")
+assert report["contracts"]["passed"] == 306 and report["contracts"]["rc"] == 0
+assert report["contracts"]["groups"]["test_release_stable_health"] == 92
+assert report["contracts"]["groups"]["test_release_health_watch"] == 63
+assert report["contracts"]["failed"] == report["contracts"]["skipped"] == 0
+assert report["readiness"]["rc"] == 0
+assert report["artifacts"]["contracts_xml"] == sha(root / "contracts.xml")
+assert report["artifacts"]["ready_result"] == sha(root / "ready/result.json")
+assert report["artifacts"]["observation_result"] == sha(root / "observe/result.json")
+observation = json.loads((root / "observe/result.json").read_bytes())
+assert observation["status"] == "OBSERVED" and observation["start_fresh_check"] is True
+assert report["observation"]["checkpoint_failures"] == observation["checkpoint_failures"]
+assert observation["idle_start_limit_s"] == 600 and 2 <= len(observation["samples"]) <= 61
+assert observation["last"]["kind"] == "complete" and observation["last"] == observation["last_complete"]
+assert observation["last"]["rotation"]["assembly_state"] == "idle"
+assert observation["last"]["state"] == "HEALTHY" and not observation["last"]["issues"]
+assert observation["last"]["members"]["dead"] == observation["last"]["members"]["unmeasured"] == 0
+for name in ("baseline.tar.gz", "candidate.tar.gz", "candidate.tar", "names"):
+    assert report["inputs"]["files"][name] == sha(Path(name))
+outcomes = report["outcomes"]
+assert outcomes["PRIOR_XML"] in ("PASS", "NOT_AVAILABLE")
+assert outcomes["OBSERVATION"] in ("PASS", "OBSERVED")
+for phase in ("PIN", "TREE", "INPUTS", "CONTRACTS", "READINESS", "HOST_READY"):
+    assert outcomes[phase] == "PASS", phase
+assert outcomes["TARGET_HEADS"] == "MATCH" and outcomes["OVERALL"] == "PASS"
+assert outcomes["APPLY"] == "SKIPPED"
+assert "FAIL" not in outcomes.values()
+from xml.etree import ElementTree
+contracts = ElementTree.parse(root / "contracts.xml").findall(".//testcase")
+assert len(contracts) == 306 and len({(case.get("classname"), case.get("name")) for case in contracts}) == 306
+assert not any(case.find(tag) is not None for case in contracts for tag in ("error", "failure", "skipped"))
+previous = json.loads((root / "input/health.json").read_bytes())
+assert sha(root / "input/health.json") == "7de151e613c2abb7aecc416965f04906d75d3b5f45b8a2672c2310eea1101076"
+failed = set(previous["contracts"]["failing_tests"])
+assert len(failed) == 7
+assert failed <= {case.get("name") for case in contracts
+                  if case.get("classname", "").endswith("test_release_stable_health")}
+assert sum(case.get("name") == "test_cli_passes_wait_for_members"
+           and case.get("classname", "").endswith("test_release_stable_health")
+           for case in contracts) == 1
+gate = json.loads((root / "ready/result.json").read_bytes())
+assert gate["archives"] == dict(baseline_sha256=sha(Path("baseline.tar.gz")),
+                                upgrade_sha256=sha(Path("candidate.tar.gz")))
+assert gate["window_check"]["state"] == "CHECKS_PASSED" and not gate["blocked_by"]
+assert "member_followup" not in gate
+assert not gate["window_check"]["missing_checks"] and gate["daemon_snapshot"] == "current"
+assert gate["health_window"]["stable"] and gate["health_window"]["completed"] >= 2
+assert gate["health_window"]["longest_idle_s"] >= 300
+assert 0 <= gate["health_window"]["idle_resets"] <= gate["health_window"]["busy_reads"]
+assert 0 <= gate["health_window"]["measurement_resets"] <= gate["health_window"]["unmeasured_reads"]
+assert min(gate["health_window"]["observed_s"], gate["health_window"]["measurement_span_s"]) >= 300
+assert gate["snapshot"]["state"] == "HEALTHY" and gate["snapshot"]["ready"]
+assert gate["snapshot"]["measured_health_required"]
+members = gate["snapshot"]["members"]
+assert members["alive"] > 0 and not members["dead"] and not members["unmeasured"]
+installed = gate["installed"]
+assert installed["state"] == "BASELINE" and installed["expected"] == installed["matched_baseline"] == 636
+assert installed["matched_candidate"] == 599 and installed["changed"] == 37
+assert gate["registered_units"]["matched"] == gate["registered_units"]["expected"] == 10
+assert gate["systemd"]["confirmed"] == gate["systemd_recheck"]["second"]["confirmed"] == 5
+assert gate["systemd_recheck"]["state"] == "STABLE"
+assert gate["release_bundle"]["source"] == "VALID" and gate["release_bundle"]["target"] == "MATCH"
+assert gate["session_desktop_entrypoint"]["state"] == "MATCH"
+assert all(value == "MATCH" for value in gate["desktop_entrypoints"].values())
+print(json.dumps(dict(schema=1, job_id="p1-mobile-apply-r8-2026-12-28-4e197d5b", task_sha=task, task_sha256=card,
+    card_sha256=card, candidate=report["candidate"], parent=report["parent"],
+    bundle_base=report["bundle_base"], bundle_ref=report["bundle_ref"],
+    bundle_sha256=report["bundle_sha256"], candidate_tar_sha256=report["candidate_tar_sha256"],
+    parent_tar_sha256=report["parent_tar_sha256"], archive_sha256=report["archive_sha256"],
+    baseline_sha256=sha(Path("baseline.tar.gz")), prior_report_sha=previous,
+    prior_task_sha=report["task_sha"], prior_report_md_sha256=sha(Path("readiness.md")),
+    prior_report_json_sha256=sha(Path("readiness.json"))), indent=2))
+PY
+mkdir -m 700 candidate
+tar -xf candidate.tar -C candidate
+cd candidate
+mapfile -t changes <"$pin_dir/names"
+PYTHONPATH=. /usr/bin/python3 -B -P -m docs.helpers.release_archive_delta \
+    --previous "$pin_dir/baseline.tar.gz" --previous-sha256 ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236 \
+    --archive "$pin_dir/candidate.tar.gz" --sha256 2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e \
+    --source "$pin_dir/candidate" "${changes[@]}" | tee "$pin_dir/DELTA.log"
+grep -Fx 'ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=38' "$pin_dir/DELTA.log"
+~~~
+
+Сопоставьте сохранённые результаты с отчётом по SHA-256, включая contracts.xml, результат наблюдения и готовность. Для условий B сохраните и сверьте хеши этих файлов с опубликованными свидетельствами. Для контрактов нужны 306/306 без пропусков, включая test_cli_passes_wait_for_members и 9 случаев проверки отказа, включая 7 исправленных. При смене процесса, деградации или изменении установки после преддопуска не используйте прежний PASS. Если отсутствует хотя бы одно обязательное свидетельство, завершите задание без применения. Окончательная проверка непосредственно перед установкой проводится в C.
+
+## B. Местная консоль и проверенная копия
+
+Проверьте доступность локальной консоли и сохранение доступа в случае пропадания сети. Подтвердите работающую сессию владельца, достаточное место для копии, её распаковки и возврата. Сохраните локально исходную картину служб, активного поколения, сетевых ролей LAN/WAN, DHCP, маршрутов, защиты и подключённых клиентов. Сверьте настройки и убедитесь в отсутствии незавершённых операций. До и после проверьте HTTPS через штатный прокси и обычный клиентский путь. Для контроля обычного пути используйте штатный vpn_control, с привязкой к выходу. Выполняйте только эту проверку в текущем режиме и без переключения маршрутов. При недоступной атрибуции остановитесь до обновления.
+
+~~~bash
+set -euo pipefail
+umask 077
+[[ $EUID != 0 && $pin_dir = /var/tmp/xgw-mobile-apply.* ]]
+test -s "$pin_dir/identity.json"
+test ! -e "$pin_dir/APPLY.started"
+verify_route() {
+    local phase=$1
+    sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 \
+        PYTHONPATH=/opt/xgw/lib /usr/bin/python3 -B -P -m xgw.desync.vpn_control \
+        --live --route >"$pin_dir/vpn-$phase.json" || return 1
+    /usr/bin/python3 -I -B - "$pin_dir/vpn-$phase.json" <<'PY'
+import json, sys
+from pathlib import Path
+result = json.loads(Path(sys.argv[1]).read_bytes())
+ordinary = result["paths"]["http_in"]
+assert ordinary["http"] == 200 and ordinary["bytes"] > 0
+route = ordinary["accepted_route"]
+assert route["state"] == "observed" and route["group"] in ("xray", "sing-box")
+print("VPN=PASS", route["group"])
+PY
+}
+verify_route before
+stage=$(sudo -n mktemp -d /var/backups/xgw-mobile-r2.XXXXXXXX)
+sudo -n chmod 0700 "$stage"
+sudo -n install -m 0600 -- "$pin_dir/candidate.tar" "$pin_dir/baseline.tar.gz" \
+    "$pin_dir/candidate.tar.gz" "$pin_dir/names" "$pin_dir/sources.sha256" "$stage/"
+sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 \
+    /bin/bash -se -- "$stage" "$HOME" <<'ROOT'
+set -euo pipefail
+umask 077
+stage=$1
+gui_home=$2
+[[ "$stage" == /var/backups/xgw-mobile-r2.* && "$gui_home" = /* ]]
+cd "$stage"
+sha256sum --strict -c -- sources.sha256
+sha256sum --strict -c - <<'FIXED'
+f24dd5a7e9cb40e2a10c0fb16ddac7d0ed6345d68b12fb881d3c69dd6fa47a3f  candidate.tar
+ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236  baseline.tar.gz
+2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e  candidate.tar.gz
+3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8  names
+FIXED
+mkdir -m 700 -- candidate baseline unpacked saved
+tar -xf candidate.tar -C candidate
+tar -xzf baseline.tar.gz -C baseline
+tar -xzf candidate.tar.gz -C unpacked
+test -f baseline/xgw/packaging/install.sh
+test -f unpacked/xgw/packaging/install.sh
+export PYTHONPATH="$stage/candidate:$stage/candidate/src"
+# Проверить версии, зависимости и отсутствие уже начатой операции обновления.
+python3 -B -P - "$stage/unpacked/xgw" <<'PY'
+import sys
+import hashlib
+import json
+import time
+from pathlib import Path
+from xgw import config, cores
+from xgw.install import Installer
+from xgw.paths import Paths
+from docs.helpers.install_code_readiness import PENDING
+from docs.helpers import install_code_runtime as runtime, install_code_live as live
+from docs.helpers.release_archive_window_readiness import daemon_identity, _measured_health_reasons
+from docs.helpers import install_code_readiness as files
+
+paths = Paths(Path("/"))
+cfg, _ = config.load(paths.config_file)
+installer = Installer(cfg, paths, source_root=Path(sys.argv[1]))
+facts = installer.facts()
+assert not facts.packages and not installer.problems(facts)
+assert cfg.managed.mobile_lists is False
+installed = files.readiness(Path("baseline/xgw"), Path("unpacked/xgw"), paths.root)
+assert installed["state"] == "BASELINE" and installed["matched_baseline"] == 636
+assert installed["changed"] == 37 and installed["matched_candidate"] == 599
+assert files.release_bundle_status(Path("unpacked/xgw"), paths.root)["target"] == "MATCH"
+assert installer._xray_fits(facts.xray_version) and installer._singbox_fits(facts.singbox_version)
+assert not cores.pending_updates(paths)
+assert not any(path.exists() for path in (paths.api_dirty_file, paths.pending_config_file,
+              paths.singbox_pending_file, paths.cores_request_file))
+assert not any((paths.root / path).exists() or (paths.root / path).is_symlink()
+               for path in PENDING)
+assert not cfg.panel.enabled or installer.has_qt()
+identity = daemon_identity()
+assert identity is not None
+snapshot = runtime.read_snapshot(paths.root)
+assert runtime.snapshot_time_state(snapshot.get("updated"), time.time(),
+                                   not_before=identity.started) == "fresh"
+assert not runtime.snapshot_reasons(snapshot, fresh=True)
+assert not _measured_health_reasons(snapshot, allow_checkpoint=True)
+slot, port = runtime.runtime(paths.root, time.time())
+live.https(port)
+settings = runtime.settings(paths.root)
+with paths.xray_bin.open("rb") as stream:
+    xray_sha = hashlib.file_digest(stream, "sha256").hexdigest()
+with paths.singbox_bin.open("rb") as stream:
+    singbox_sha = hashlib.file_digest(stream, "sha256").hexdigest()
+assert daemon_identity() == identity
+assert not snapshot.get("pending_restart")
+assert snapshot.get("capture", {}).get("mode") == "on"
+Path("runtime-before.json").write_text(json.dumps({
+    "invocation": identity.invocation, "slot": slot, "port": port,
+    "since": snapshot["since"], "alive": len(snapshot["members"]),
+    "members": sorted([m.get("fingerprint") or m["tag"] for m in snapshot["members"]]),
+    "settings": settings, "xray_sha256": xray_sha, "singbox_sha256": singbox_sha,
+}))
+print("INSTALL_PREREQUISITES=PASS")
+PY
+# Файлы всех десяти юнитов, в том числе локально отличающиеся.
+python3 -B -P - <<'PY' >unit-paths.txt
+from xgw.install import UNIT_FILES
+for unit in UNIT_FILES:
+    print("etc/systemd/system/" + unit)
+PY
+mapfile -t units <unit-paths.txt
+test "${#units[@]}" -eq 10
+for relative in "${units[@]}"; do
+    unit=${relative##*/}
+    if [[ "$unit" == *@.service ]]; then
+        printf '%s TEMPLATE\n' "$unit"
+        continue
+    fi
+    systemctl show "$unit" -p LoadState -p ActiveState -p UnitFileState -p NeedDaemonReload
+done >unit-status.txt
+dpkg-query -W -f='${binary:Package} ${Version}\n' | LC_ALL=C sort >packages.txt
+paths=(opt/xgw etc/xgw usr/local/bin/xgw usr/local/share/applications/xgw-panel.desktop
+       var/lib/xgw/backup "${units[@]}")
+for relative in "${paths[@]}"; do test -e "/$relative"; done
+optional=(etc/sysctl.d/90-xgw.conf etc/dnsmasq.d/xgw.conf etc/xdg/autostart/xgw-tray.desktop
+          var/lib/xgw/cores.json var/lib/xgw/last-good.json var/lib/xgw/panel-token
+          var/lib/xgw/status-token "${gui_home#/}/.config/xgw/tray.json")
+for relative in "${optional[@]}"; do
+    if [[ -e "/$relative" || -L "/$relative" ]]; then
+        paths+=("$relative")
+    else
+        printf '%s\n' "$relative" >>absent-before.txt
+    fi
+done
+if [[ ! -e /opt/xgw/zapret2/1.0.9 && ! -L /opt/xgw/zapret2/1.0.9 ]]; then
+    printf '%s\n' opt/xgw/zapret2/1.0.9 >>absent-before.txt
+fi
+# Отдельные сетевые резервные копии для восстановления только затронутых настроек.
+network=()
+for relative in etc/NetworkManager/system-connections etc/ufw; do
+    if [[ -d "/$relative" ]]; then network+=("$relative"); fi
+done
+if (( ${#network[@]} )); then
+    tar --create --acls --xattrs --numeric-owner --file network.tar --directory=/ -- "${network[@]}"
+    tar --compare --acls --xattrs --numeric-owner --file network.tar --directory=/
+fi
+printf '%s\n' "${paths[@]}" >payload-paths.txt
+du -sh -- /opt/xgw /etc/xgw /var/lib/xgw
+df -h -- "$stage" /opt/xgw /var/lib/xgw
+tar --create --format=pax --acls --xattrs --numeric-owner --exclude='__pycache__' --file payload.tar --directory=/ -- "${paths[@]}"
+tar --compare --acls --xattrs --numeric-owner --file payload.tar --directory=/
+tar --extract --acls --xattrs --numeric-owner --same-owner --same-permissions \
+    --delay-directory-restore --file payload.tar --directory saved
+tar --compare --acls --xattrs --numeric-owner --file payload.tar --directory saved
+# SQLite Online Backup API: отдельная согласованная копия, без копирования WAL/SHM.
+timeout -k 5s 120s /usr/bin/python3 -I -B - <<'PY'
+import json
+import os
+import sqlite3
+import stat
+from contextlib import closing
+from pathlib import Path
+
+source = Path("/var/lib/xgw/state.db")
+target = Path("state.db.backup")
+assert not target.exists()
+with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
+    assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    with closing(sqlite3.connect(target)) as backup:
+        db.backup(backup)
+        assert backup.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+        assert backup.execute("PRAGMA user_version").fetchone()[0] == version
+metadata = source.stat()
+Path("db-metadata.json").write_text(json.dumps({
+    "uid": metadata.st_uid, "gid": metadata.st_gid,
+    "mode": stat.S_IMODE(metadata.st_mode), "version": version,
+}))
+os.chmod(target, 0o600)
+print("DATABASE_BACKUP=PASS")
+PY
+sha256sum -- payload.tar state.db.backup db-metadata.json unit-paths.txt payload-paths.txt \
+    runtime-before.json unit-status.txt packages.txt >backup.sha256
+for optional_file in network.tar absent-before.txt; do
+    if [[ -f "$optional_file" ]]; then sha256sum -- "$optional_file" >>backup.sha256; fi
+done
+sha256sum --strict -c -- backup.sha256
+sync
+printf 'BACKUP=PASS\n'
+ROOT
+printf '%s\n' "$stage" >"$pin_dir/stage.path"
+~~~
+
+В закрытом каталоге сохраните состояние всех десяти юнитов и действующее поколение sing-box. Отметьте два шаблона как TEMPLATE. Для остальных восьми запишите свойства systemd. Проверьте зарегистрированные экземпляры по штатному преддопуску. Подтвердите отсутствие изменения WAN, режима перехвата и политики маршрутизации. Проверьте копию сетевых настроек по фактической конфигурации, сохранённый системный ярлык и пользовательские данные. Хеши, адреса, конфигурации и архивы остаются локально. При дрейфе данных, ошибке копии или недоступности любого обязательного условия отметьте APPLY=SKIPPED. Сохраните работоспособный путь возврата в этой же консоли.
+
+## C. Применение в согласованном окне
+
+Повторите строгий преддопуск с нуля непосредственно перед применением, используя исходный XDG графического пользователя. При queued, building, ready или явном alive=null требуется новый непрерывный интервал 300 секунд с полным набором измерений. Общий предел наблюдения 30 минут. Проверьте срок действия прав в местной консоли перед началом и при необходимости подтвердите их там же. Приведённый ниже блок определяет функцию проверки и для последующего отката. При первом отказе преддопуска сохраните исходный результат и остановитесь до применения. При наличии member_followup включите дополнительные данные в отчёт, сохранив исходный BLOCKED. Убедитесь, что все предыдущие этапы прошли. Сверьте контекст сеанса и целостность копии перед единственным запуском. На время установки держите локальную консоль открытой. Сохраните время начала и код выхода. При зависании проверьте состояние транзакции и не запускайте второй установщик.
+
+~~~bash
+set -euo pipefail
+umask 077
+[[ $EUID != 0 && $stage = /var/backups/xgw-mobile-r2.* ]]
+test ! -e "$pin_dir/APPLY.started"
+(cd "$pin_dir" && sha256sum --strict -c sources.sha256)
+cd "$pin_dir/candidate"
+verify_installed() {
+post_rc=0
+sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 \
+    PYTHONPATH="$stage/candidate:$stage/candidate/src" \
+    /usr/bin/python3 -B -P - "$stage" "$1" <<'PY' >"$pin_dir/$1.log" 2>&1 || post_rc=$?
+import hashlib
+import json
+import sqlite3
+import sys
+import time
+from contextlib import closing
+from pathlib import Path
+
+from xgw.install import UNIT_FILES
+from xgw.paths import Paths
+from docs.helpers import install_code_readiness as files
+from docs.helpers import install_code_runtime as runtime, install_code_live as live
+from docs.helpers.release_archive_window_readiness import daemon_identity, systemd_registration
+from docs.helpers import release_archive_window_readiness as window
+from xgw import config, cores
+
+stage = Path(sys.argv[1])
+before = json.loads((stage / "runtime-before.json").read_text())
+paths = Paths(Path("/"))
+rollback = sys.argv[2] == "rollback"
+source = stage / ("baseline/xgw" if rollback else "unpacked/xgw")
+installed = files.readiness(stage / "baseline/xgw", stage / "unpacked/xgw", paths.root)
+assert installed["state"] == ("BASELINE" if rollback else "CANDIDATE")
+assert installed["expected"] == 636 and installed["changed"] == 37
+assert installed["matched_baseline" if rollback else "matched_candidate"] == 636
+assert not any(
+    installed[key] for key in ("missing", "extra", "drift")
+)
+units = files.registered_units(source, paths.root, list(UNIT_FILES))
+assert units["matched"] == 10 and not units["missing"] and not units["modified"]
+bundle = files.release_bundle_status(source, paths.root)
+assert bundle == {"source": "VALID", "target": "MATCH", "version": "1.0.9"}
+registration = systemd_registration()
+assert registration["checked"] == registration["confirmed"] == 5
+assert not cores.pending_updates(paths)
+assert not any(path.exists() for path in (paths.api_dirty_file, paths.pending_config_file,
+              paths.singbox_pending_file, paths.cores_request_file))
+if not rollback:
+    cfg, _ = config.load(paths.config_file)
+    assert cfg.managed.mobile_lists is False
+deadline = time.monotonic() + 180
+while True:
+    identity = daemon_identity()
+    try:
+        snapshot = runtime.read_snapshot(paths.root)
+        if (identity is None or identity.invocation == before["invocation"]
+                or runtime.snapshot_time_state(snapshot.get("updated"), time.time(),
+                                               not_before=identity.started) != "fresh"
+                or runtime.snapshot_reasons(snapshot, fresh=True)
+                or window._measured_health_reasons(snapshot)):
+            raise runtime.StateError("post-update snapshot unready")
+        slot, port = runtime.runtime(paths.root, time.time())
+        if daemon_identity() != identity:
+            raise runtime.StateError("daemon changed during verification")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        if time.monotonic() >= deadline:
+            raise RuntimeError("no fresh healthy daemon after update") from error
+        time.sleep(2)
+    else:
+        break
+assert slot == before["slot"] and port == before["port"]
+settings = runtime.settings(paths.root)
+for key in ("etc/xgw/config.toml", "etc/xgw/panel.json"):
+    assert settings[key] == before["settings"][key], key
+for core, path in (("xray", paths.xray_bin), ("singbox", paths.singbox_bin)):
+    with path.open("rb") as stream:
+        assert hashlib.file_digest(stream, "sha256").hexdigest() == before[core + "_sha256"]
+metadata = json.loads((stage / "db-metadata.json").read_text())
+with closing(sqlite3.connect(paths.db_file.as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
+    assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)]
+    assert db.execute("PRAGMA user_version").fetchone()[0] == metadata["version"]
+live.https(port)
+assert daemon_identity() == identity
+assert runtime.gui_snapshot(paths.root)["ready"]
+assert not any((paths.root / path).exists() for path in files.PENDING)
+with (stage / "packages.txt").open() as pkg:
+    import subprocess
+    current = subprocess.check_output(
+        ["dpkg-query", "-W", "-f=${binary:Package} ${Version}\\n"], text=True)
+    assert sorted(current.splitlines()) == sorted(pkg.read().splitlines())
+assert window.systemd_registration() == registration
+assert all(value == "MATCH" for value in window.desktop_entrypoints(paths.root).values())
+first_observed = snapshot["watchdog"]["health_observed"]
+until = time.monotonic() + 180
+while True:
+    current = runtime.read_snapshot(paths.root)
+    assert daemon_identity() == identity
+    assert not runtime.snapshot_reasons(
+        current, fresh=runtime.snapshot_time_state(current.get("updated"), time.time()) == "fresh")
+    assert not window._measured_health_reasons(current, allow_checkpoint=True)
+    if (current["watchdog"]["phase"] == "complete"
+            and current["watchdog"]["health_observed"] > first_observed):
+        break
+    if time.monotonic() >= until:
+        raise RuntimeError("no second complete health observation")
+    time.sleep(2)
+print("HEALTH=PASS", "ALIVE", len(current["members"]), "DEAD 0 UNMEASURED 0")
+print("POST_FILES=PASS FILES=636 UNITS=10 BUNDLE=1.0.9")
+print("POST_RUNTIME=PASS CORES=MATCH SETTINGS=MATCH DB=OK")
+PY
+printf 'POST %s RC=%s\n' "$1" "$post_rc"
+return "$post_rc"
+}
+env -i HOME="$HOME" LANG=C.UTF-8 PATH=/usr/bin:/bin PYTHONPATH=.:src PYTHONNOUSERSITE=1 \
+    XDG_DATA_HOME="${XDG_DATA_HOME:-}" XDG_DATA_DIRS="${XDG_DATA_DIRS:-}" TMPDIR="$pin_dir" \
+    timeout -k 15s 35m /usr/bin/python3 -B -P -m docs.helpers.release_archive_window_readiness \
+    --root / --archive "$pin_dir/candidate.tar.gz" --sha256 2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e \
+    --baseline-archive "$pin_dir/baseline.tar.gz" --baseline-sha256 ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236 \
+    --systemd --systemd-recheck --unit-directives --desktop-entrypoints \
+    --session-desktop-entrypoint --require-measured-health --require-stable-health \
+    --strict-window --mobile-group --wait-for-idle-window --wait-for-fresh-members --follow-member-failure >"$pin_dir/FINAL-READINESS.json" 2>"$pin_dir/FINAL-READINESS.log"
+sudo -n /bin/bash -ec 'cd "$1"; sha256sum --strict -c -- sources.sha256 backup.sha256
+    tar --compare --acls --xattrs --numeric-owner --file payload.tar --directory=/
+    tar --compare --acls --xattrs --numeric-owner --file payload.tar --directory=saved' bash "$stage"
+sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 \
+    PYTHONPATH="$stage/candidate:$stage/candidate/src" \
+    /usr/bin/python3 -B -P - "$stage" <<'PY'
+import json
+import sys
+import time
+from pathlib import Path
+from docs.helpers import install_code_runtime as runtime
+from docs.helpers.release_archive_window_readiness import (
+    daemon_identity, _measured_health_reasons, systemd_registration,
+)
+from docs.helpers import install_code_readiness as files
+from xgw import cores
+from xgw.install import UNIT_FILES
+from xgw.paths import Paths
+
+root = Path("/")
+before = json.loads((Path(sys.argv[1]) / "runtime-before.json").read_text())
+identity = daemon_identity()
+assert identity is not None and identity.invocation == before["invocation"]
+snapshot = runtime.read_snapshot(root)
+assert runtime.snapshot_time_state(snapshot.get("updated"), time.time(),
+                                   not_before=identity.started) == "fresh"
+assert not runtime.snapshot_reasons(snapshot, fresh=True)
+assert not _measured_health_reasons(snapshot, allow_checkpoint=True)
+assert snapshot["since"] == before["since"]
+assert len(snapshot["members"]) == before["alive"]
+assert sorted(m.get("fingerprint") or m["tag"] for m in snapshot["members"]) == before["members"]
+assert not cores.pending_updates(Paths(root))
+assert not any((root / key).exists() for key in files.PENDING)
+stage = Path(sys.argv[1])
+assert files.readiness(stage / "baseline/xgw", stage / "unpacked/xgw", root)["state"] == "BASELINE"
+assert runtime.runtime(root, time.time()) == (before["slot"], before["port"])
+assert runtime.settings(root) == before["settings"]
+assert files.registered_units(stage / "baseline/xgw", root, list(UNIT_FILES))["matched"] == 10
+assert files.release_bundle_status(stage / "unpacked/xgw", root)["target"] == "MATCH"
+assert systemd_registration()["confirmed"] == 5
+assert daemon_identity() == identity
+assert not any(path.exists() for path in (Paths(root).api_dirty_file,
+    Paths(root).pending_config_file, Paths(root).singbox_pending_file, Paths(root).cores_request_file))
+print("FINAL_HOST_READY=PASS")
+PY
+apply_rc=0
+printf 'APPLY_STARTED %s\n' "$(date -u +%FT%TZ)" >"$pin_dir/APPLY.started"
+sudo -n /usr/bin/sh "$stage/unpacked/xgw/packaging/install.sh" --yes \
+    >"$pin_dir/INSTALL.log" 2>&1 || apply_rc=$?
+printf 'INSTALL RC=%s\n' "$apply_rc" | tee "$pin_dir/apply.rc"
+~~~
+
+Если установщик вернул ненулевой код или не завершил транзакцию, переходите к E. Если он завершился с RC=0, сразу выполните D. При неудаче любой обязательной проверки после изменения установки переходите к E в том же окне. Не подменяйте результат дополнительными попытками установки.
+
+## D. Приёмка установленного XGW
+
+~~~bash
+test "$apply_rc" -eq 0
+verify_installed upgrade
+verify_route after
+~~~
+
+Проверьте все обязательные службы и отсутствие неожиданных перезапусков. Подтвердите свежий HEALTHY в двух разных завершённых измерениях нового процесса, доступность Xray и действующего поколения sing-box, отсутствие перехода на прямой выход. Сравните состояние LAN/WAN, DHCP, клиентский HTTPS, активные правила и защиту с исходным состоянием. Сопоставьте фактические версии и хеши ядер, состояние комплектов и учётных данных, настройки и целостность SQLite. Сверьте системный и пользовательский ярлыки. Рост статистики и журнала в SQLite допустим.
+
+Из графической сессии владельца проверьте точный отпечаток установленного Qt из нового кода.
+
+~~~bash
+/usr/bin/python3 -I -B - <<'PY'
+import sys
+from pathlib import Path
+lib = Path("/opt/xgw/lib")
+sys.path[:0] = [str(lib), str(lib / "xgw/_desktop")]
+from vpn_ui import main_xgw
+from xgw.gui import app
+assert Path(app.__file__).resolve() == lib / "xgw/gui/app.py"
+assert Path(main_xgw.__file__).resolve() == lib / "xgw/_desktop/vpn_ui/main_xgw.py"
+assert main_xgw._instance_stamp(False) == "0ca812dfc4852181"
+print("GUI_STAMP=PASS")
+PY
+~~~
+
+Откройте штатное окно XGW от имени владельца. Проверьте обновление окна, трей, список отвечающих серверов и метрики. Обновите веб-панель без кеша. Сверьте ответы /, /zapret2 и /api/state, загрузку app.js, app.css и index.html с установленными файлами. Используйте действующую локальную сессию без публикации кода входа или данных подписок. Проверьте, что /api/state возвращает `mobile_lists=false` и массив `mobile_servers`. При наличии строк с пометками «белые списки», «бел. списки» и мобильными списками проверьте их отдельную группу и блокировку выбора в Qt и веб-панели. В обычных списках, среди действующих участников и запасных их быть не должно. Сверьте также псевдонимы по отпечатку. При пустой группе зафиксируйте ноль и результаты принятой проверки на синтетических данных. Не добавляйте записи в подписки и не включайте разрешение для мобильной группы. При успешном завершении оставьте новую версию работающей и сохраните путь отката. Укажите APPLY=PASS, UPDATE=PASS, ROLLBACK=AVAILABLE.
+
+## E. Возврат к b5cbbdeb при отказе
+
+Сохраните первичную ошибку, состояние служб и результаты сверки файлов. Если установка не началась или штатный установщик уже восстановил исходное состояние, проверьте его и исключите лишний перезапуск. При частичном обновлении дождитесь завершения установщика. Если есть незавершённая транзакция файлов, используйте принятый `recover_pending` из `docs.helpers.proton_code_live` с распакованным R2 после остановки xgw.service и подтверждения отсутствия параллельной операции. При неясном состоянии сохраните свидетельства и остановитесь до выяснения причин.
+
+Перед возвратом подтвердите SHA-256 исходного архива и копии. Изменённые config.toml и panel.json восстановите по проверенной резервной копии с владельцами, правами и метаданными. При совместимой исправной БД сохраните текущие данные. При повреждении или несовместимости сначала остановите всех писателей, изолируйте отклонённую БД и связанные WAL, SHM и journal, затем восстановите проверенную копию через атомарную замену с исходными UID, GID и mode. Не заменяйте сетевые настройки целиком.
+
+~~~bash
+set -euo pipefail
+[[ $EUID != 0 && $stage = /var/backups/xgw-mobile-r2.* ]]
+test -s "$pin_dir/APPLY.started"
+sudo -n /bin/bash -ec 'cd "$1"
+    sha256sum --strict -c -- sources.sha256 backup.sha256
+    tar --compare --acls --xattrs --numeric-owner --file payload.tar --directory=saved' bash "$stage"
+restore_rc=0
+sudo -n /usr/bin/sh "$stage/baseline/xgw/packaging/install.sh" --yes \
+    >"$pin_dir/ROLLBACK-INSTALL.log" 2>&1 || restore_rc=$?
+printf 'ROLLBACK_INSTALL RC=%s\n' "$restore_rc"
+test "$restore_rc" -eq 0
+sudo -n /bin/bash -ec 'cd "$1"
+    tar --compare --acls --xattrs --numeric-owner --file payload.tar \
+        --directory=/ --files-from unit-paths.txt' bash "$stage"
+verify_installed rollback
+verify_route restored
+~~~
+
+При расхождении локальных юнитов восстановите только изменённые файлы и их исходные метаданные из payload.tar. Сверьте enablement и при изменении фрагментов выполните штатное перечитывание и возврат эффективных служб с местной консоли. Проверьте исходные 636 файлов, 10 юнитов, настройки, БД, комплект 1.0.9, режимы, контрольные HTTPS, LAN/WAN и отпечаток GUI `567839ff1b755248`. Убедитесь в работоспособности панели и в двух завершённых измерениях HEALTHY. Если штатный возврат не завершился, сохраните копию и сведения для восстановления. Не запускайте повторное обновление. Укажите ROLLBACK=PASS только после подтверждения работоспособности исходной версии. При частичном возврате или отказе сразу сообщите владельцу фактическое состояние и сохраните резервную копию.
+
+## F. Отчёт
+
+В ветке docs/thinkcentre-updates одним коммитом добавьте только `docs/reports/p1-mobile-apply-r8-2026-12-28-4e197d5b.{md,json}`. Используйте поля identity.json на верхнем уровне, укажите UTC начала и конца, SHA отчёта о преддопуске, обе его контрольные суммы, фактический архив, результаты по фазам и первую ошибку. Укажите в pre_apply_final_readiness код, длительность, причину остановки, member_followup при наличии, оба интервала, busy_reads, idle_resets, unmeasured_reads, measurement_resets, longest_idle_s, completed, checkpoints, repeated и сводку последнего снимка. Отдельно укажите PIN, CONTRACTS, HOST_READY, CONSOLE, BACKUP, DB_BACKUP, FINAL_HOST_READY, APPLY, POST_FILES, SERVICES, VPN, LAN_WAN, DATABASE, GUI, WEB, MOBILE_GROUP, UPDATE и ROLLBACK. Для невыполненных этапов используйте SKIPPED или BLOCKED с причиной. При незавершённом обновлении укажите реально работающую версию или UNKNOWN. При успешной установке укажите R2 и отпечаток Qt. Сохраните доказательства и резервную копию локально. Не публикуйте содержимое БД, конфигов, журналов, пути, имена подписок, адреса, идентификаторы, ключи или коды авторизации. Не редактируйте планы, карточки и предыдущие отчёты.
