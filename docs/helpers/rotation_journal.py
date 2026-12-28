@@ -6,6 +6,7 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -130,6 +131,33 @@ class _RotationErrorSpacing:
         }
 
 
+def _profile_notice(body: str) -> str | None:
+    """Classify daemon notices by their action, never by the private server label."""
+    if not body.startswith(("profile: ", "fragment: ")):
+        return None
+    _, separator, action = body.partition(") ")
+    if not separator:
+        return "other"
+    if action.startswith("в работе не отвечает"):
+        return "member_failure"
+    if action.startswith("не отвечает на профиле «") and "» — пробую «" in action:
+        return "next_trial"
+    if action.startswith("не отвечает ни на одном профиле — возвращён «"):
+        return "exhausted"
+    if action.startswith("на профиле «") and "» не отвечает — возвращён «" in action:
+        return "failed_recheck"
+    if action.startswith("отвечает на профиле «") and "» — он закреплён " in action:
+        return "kept"
+    if action.startswith(("отвечает и на профиле «", "отвечает и без ")):
+        return "base_restored"
+    if action.startswith(("отвечает только с дроблением ", "отвечает только с нарезкой ")):
+        return "kept"
+    if action.startswith(("не отвечает и с дроблением ", "без дробления ", "без нарезки ")):
+        # Older Xray notices do not distinguish a failed recheck from an exhausted ladder.
+        return "fragment_return"
+    return "other"
+
+
 class _AssemblyIntervals:
     """Pair only visible build boundaries. Log gaps are not a health window."""
 
@@ -139,6 +167,9 @@ class _AssemblyIntervals:
         self.gaps = []
         self.pairs = {}
         self.unpaired = self.ambiguous = self.regressions = 0
+        self.durations = {"build_finished": [], "build_discarded": []}
+        self.after_discard = []
+        self.last_close = None
 
     def observe(self, stamp: int, event: str | None, source: str | None) -> None:
         if self.last_stamp is not None and stamp < self.last_stamp:
@@ -150,6 +181,8 @@ class _AssemblyIntervals:
                 self.unpaired += 1
             if self.closed is not None:
                 self.gaps.append(stamp - self.closed)
+                if self.last_close == "build_discarded":
+                    self.after_discard.append(stamp - self.closed)
             self.started, self.closed, self.source = stamp, None, None
         elif event in ("build_finished", "build_discarded"):
             if self.started is None:
@@ -159,6 +192,8 @@ class _AssemblyIntervals:
             if event == "build_finished":
                 label = self.source or "unknown"
                 self.pairs[label] = self.pairs.get(label, 0) + 1
+            self.durations[event].append(stamp - self.started)
+            self.last_close = event
             self.started, self.closed = None, stamp
         elif source is not None and self.started is not None:
             self.source = source if self.source is None else "ambiguous"
@@ -172,6 +207,24 @@ class _AssemblyIntervals:
             "clock_regressions": self.regressions, "gaps": len(self.gaps),
             "gaps_at_least_300s": sum(gap >= 300_000_000 for gap in self.gaps),
             "min_gap_us": min(self.gaps, default=None), "max_gap_us": max(self.gaps, default=None),
+        }
+
+    def activity(self) -> dict:
+        """Only paired durations and interior gaps count. Edges remain unknown."""
+        durations = {
+            outcome: {"count": len(values), "total_us": sum(values),
+                      "min_us": min(values, default=None), "max_us": max(values, default=None)}
+            for outcome, values in self.durations.items()
+        }
+        return {
+            "durations": durations,
+            "gap_buckets": {
+                "under_60s": sum(gap < 60_000_000 for gap in self.gaps),
+                "from_60_to_under_300s": sum(60_000_000 <= gap < 300_000_000 for gap in self.gaps),
+                "at_least_300s": sum(gap >= 300_000_000 for gap in self.gaps),
+            },
+            "after_discard": {"count": len(self.after_discard),
+                              "max_gap_us": max(self.after_discard, default=None)},
         }
 
 
@@ -193,13 +246,15 @@ def summarize(
     include_spacing: bool = False, include_event_ages: bool = False,
     include_restart_sections: bool = False, include_related_changes: bool = False,
     include_apply_sources: bool = False, include_assembly_intervals: bool = False,
+    include_profile_history: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     if include_event_ages and window is None:
         raise ValueError("event ages require a fixed window")
-    if include_assembly_intervals and window is None:
+    if (include_assembly_intervals or include_profile_history) and window is None:
         raise ValueError("assembly intervals require a fixed window")
-    intervals = _AssemblyIntervals() if include_assembly_intervals else None
+    intervals = _AssemblyIntervals() if include_assembly_intervals or include_profile_history else None
+    notices = Counter()
     latest = dict.fromkeys((*EVENTS, "xray_restart_required")) if include_event_ages else None
     counts = dict.fromkeys(EVENTS, 0)
     outcomes = dict.fromkeys(APPLY_MODES, 0)
@@ -242,6 +297,10 @@ def summarize(
             first = timestamp if first is None else min(first, timestamp)
             last = timestamp if last is None else max(last, timestamp)
         body = log_body(row["MESSAGE"])
+        if include_profile_history:
+            action = _profile_notice(body)
+            if action is not None:
+                notices[action] += 1
         source = None
         if (include_apply_sources or intervals is not None) and body.startswith("apply: "):
             source, outcome = "other", "unknown"
@@ -325,6 +384,8 @@ def summarize(
         result["apply_sources"] = sources
     if intervals is not None:
         result["assembly_intervals"] = intervals.summary()
+    if include_profile_history:
+        result["profile_history"] = {**intervals.activity(), "notices": dict(notices)}
     return result
 
 

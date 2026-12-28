@@ -594,6 +594,56 @@ def test_unavailable_journal_is_not_zero_events(monkeypatch, body, reason):
     assert watch.rotation_counts(DAEMON.invocation, 10, 20) == {"status": reason}
 
 
+def test_profile_history_reads_one_recovery_interval(monkeypatch):
+    monkeypatch.setattr(watch.window, "daemon_identity", lambda: DAEMON)
+    monkeypatch.setattr(watch.time, "time", lambda: 8000)
+
+    def read(cmd, **kwargs):
+        assert "--since=@1600" in cmd and "--until=@7004" in cmd
+        rows = [_entry(1_600_000_000, "сборка конфига начата — private"),
+                _entry(1_610_000_000, "конфиг собран в фоне за private"),
+                _entry(7_004_000_000, "сборка конфига начата — private")]
+        return SimpleNamespace(stdout=b"\n".join(rows))
+
+    monkeypatch.setattr(watch.subprocess, "run", read)
+    result = watch.assembly_history(1600, 7004, profile_history=True)
+    assert result["status"] == "OBSERVED" and result["counts"]["records"] == 2
+    assert result["counts"]["profile_history"]["durations"]["build_finished"]["total_us"] == 10_000_000
+    assert "private" not in json.dumps(result) and DAEMON.invocation not in json.dumps(result)
+
+
+def test_profile_history_discards_data_after_daemon_change(monkeypatch):
+    monkeypatch.setattr(watch.time, "time", lambda: 8000)
+    monkeypatch.setattr(watch.window, "daemon_identity", iter([DAEMON, None]).__next__)
+    monkeypatch.setattr(watch, "rotation_counts", lambda *_a, **_kw: {"status": "OBSERVED"})
+    assert watch.assembly_history(1600, 7004, profile_history=True) == {
+        "status": "BLOCKED", "reason": "SYSTEMD_DAEMON_CHANGED_DURING_READ",
+    }
+
+
+@pytest.mark.parametrize(("flag", "end"), [("--profile-history", "7011"), ("--assembly-history", "5201")])
+def test_profile_history_preserves_independent_limits(monkeypatch, flag, end):
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", ["health-watch", flag, "1600", end])
+    monkeypatch.setattr(watch, "assembly_history", lambda *_a, **_kw: pytest.fail("unexpected read"))
+    with pytest.raises(SystemExit) as exc:
+        watch.main()
+    assert exc.value.code == 2
+
+
+def test_cli_profile_history_only_reads_past_events(monkeypatch, capsys):
+    def history(start, end, *, profile_history):
+        assert (start, end) == (1600, 7004) and profile_history
+        return {"status": "OBSERVED"}
+
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--profile-history", "1600", "7004"])
+    monkeypatch.setattr(watch, "assembly_history", history)
+    monkeypatch.setattr(watch, "observe", lambda **kw: pytest.fail("unexpected live observation"))
+    assert watch.main() == 0
+    assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED"}
+
+
 def test_assembly_history_binds_process_and_exact_end(monkeypatch):
     monkeypatch.setattr(watch.window, "daemon_identity", lambda: DAEMON)
     monkeypatch.setattr(watch.time, "time", lambda: 3000)

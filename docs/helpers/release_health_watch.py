@@ -304,16 +304,17 @@ def _journal_lines(invocation: str, start: int, end: int, reads: Counter) -> Ite
 
 
 def rotation_counts(invocation: str, start: float, end: float, *,
-                    assembly_history: bool = False) -> dict:
+                    assembly_history: bool = False, profile_history: bool = False) -> dict:
     """Return no partial counters if any page is missing, invalid or over budget."""
     reads = Counter()
     try:
-        stop = int(end) if assembly_history else int(end) + 1
+        stop = int(end) if assembly_history or profile_history else int(end) + 1
         evidence = summarize(
             _journal_lines(invocation, int(start), stop, reads), invocation,
             window=(int(start * 1_000_000), int(end * 1_000_000)),
             include_event_ages=True, include_related_changes=True, include_restart_sections=True,
             include_apply_sources=True, include_assembly_intervals=assembly_history,
+            include_profile_history=profile_history,
         )
     except _JournalLimit:
         return {"status": "TRUNCATED"}
@@ -328,12 +329,15 @@ def rotation_counts(invocation: str, start: float, end: float, *,
     return {"status": "OBSERVED", "counts": evidence, "reads": dict(reads)}
 
 
-def assembly_history(start: int, end: int) -> dict:
+def assembly_history(start: int, end: int, *, profile_history: bool = False) -> dict:
     """Read an earlier interval only when the current invocation spans it."""
     daemon = window.daemon_identity()
-    if daemon is None or daemon.started > start or end > time.time():
+    limit = RECOVERY_LIMIT + INTERVAL if profile_history else 3600
+    if (not 0 < start < end <= start + limit or daemon is None
+            or daemon.started > start or end > time.time()):
         return {"status": "BLOCKED", "reason": "XGW_JOURNAL_WINDOW_UNCONFIRMED"}
-    report = rotation_counts(daemon.invocation, start, end, assembly_history=True)
+    report = rotation_counts(daemon.invocation, start, end, assembly_history=True,
+                             profile_history=profile_history)
     if window.daemon_identity() != daemon:
         return {"status": "BLOCKED", "reason": "SYSTEMD_DAEMON_CHANGED_DURING_READ"}
     return report
@@ -555,14 +559,17 @@ def main() -> int:
                        help="Observe profiles and member failures for 20 minutes without requesting preflight")
     modes.add_argument("--assembly-history", nargs=2, type=int, metavar=("START", "END"),
                        help="Summarize past assembly events in a half-open Unix seconds interval")
+    modes.add_argument("--profile-history", nargs=2, type=int, metavar=("START", "END"),
+                       help="Count profile notices and paired build durations over one recovery observation")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for read-only observation")
-    if args.assembly_history:
-        start, end = args.assembly_history
-        if args.rotation_journal or not (0 < start < end <= start + 3600):
-            parser.error("--assembly-history requires a separate interval of at most 3600 seconds")
-        result = assembly_history(start, end)
+    if args.assembly_history or args.profile_history:
+        start, end = args.assembly_history or args.profile_history
+        limit = RECOVERY_LIMIT + INTERVAL if args.profile_history else 3600
+        if args.rotation_journal or not (0 < start < end <= start + limit):
+            parser.error(f"History requires a separate interval of at most {limit} seconds")
+        result = assembly_history(start, end, profile_history=bool(args.profile_history))
     else:
         result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start,
                          wait_for_profile_quiet=args.wait_for_profile_quiet, profile_trace=args.profile_trace,

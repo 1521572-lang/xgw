@@ -44,6 +44,86 @@ def _assembly(event, seconds, **fields):
                 **fields)
 
 
+def test_profile_history_counts_actions_without_private_text():
+    rows = [
+        _row("profile: «private» (hidden) не отвечает на профиле «A» — пробую «B»"),
+        _row("profile: «private» (hidden) не отвечает ни на одном профиле — возвращён «A», следующая попытка через 6 ч"),
+        _row("profile: «private» (hidden) отвечает на профиле «B» — он закреплён (был «A»)"),
+        _row("profile: «private» (hidden) на профиле «A» не отвечает — возвращён «B»"),
+        _row("fragment: «private» (hidden) отвечает и без дробления ClientHello — оно выключено"),
+        _row("fragment: «private» (hidden) не отвечает и с дроблением ClientHello — оно выключено"),
+        _row("fragment: «private» (hidden) в работе не отвечает — пробую «A»"),
+        _row("profile: private"),
+        _row("apply: профиль обхода: private"),
+    ]
+    result = check.summarize(rows, INVOCATION, window=(0, 5_000_000), include_profile_history=True)
+    assert result["profile_history"]["notices"] == {
+        "next_trial": 1, "exhausted": 1, "kept": 1, "failed_recheck": 1,
+        "base_restored": 1, "fragment_return": 1, "member_failure": 1, "other": 1,
+    }
+    assert all(value not in json.dumps(result) for value in ("private", "hidden", INVOCATION))
+
+
+def test_profile_history_respects_invocation_and_end_boundary():
+    notice = "profile: «private» (hidden) не отвечает ни на одном профиле — возвращён «A»"
+    rows = [_row(notice), _row(notice, _SYSTEMD_UNIT="other.service"),
+            _row(notice, _SYSTEMD_INVOCATION_ID="b" * 32),
+            _row(notice, __REALTIME_TIMESTAMP="5000000")]
+    result = check.summarize(rows, INVOCATION, window=(4_000_000, 5_000_000), include_profile_history=True)
+    assert result["profile_history"]["notices"] == {"exhausted": 1}
+
+
+def test_profile_history_separates_closed_and_discarded_durations():
+    rows = [_assembly("build_started", 1), _assembly("build_finished", 4),
+            _assembly("build_started", 10), _assembly("build_discarded", 15),
+            _assembly("build_started", 15), _assembly("build_finished", 20)]
+    result = check.summarize(rows, INVOCATION, window=(0, 30_000_000), include_profile_history=True)
+    activity = result["profile_history"]
+    assert activity["durations"] == {
+        "build_finished": {"count": 2, "total_us": 8_000_000, "min_us": 3_000_000, "max_us": 5_000_000},
+        "build_discarded": {"count": 1, "total_us": 5_000_000, "min_us": 5_000_000, "max_us": 5_000_000},
+    }
+    assert activity["after_discard"] == {"count": 1, "max_gap_us": 0}
+
+
+def test_profile_history_gap_buckets_include_exact_boundaries():
+    rows = [_assembly("build_started", 1), _assembly("build_finished", 2),
+            _assembly("build_started", 61), _assembly("build_finished", 62),
+            _assembly("build_started", 122), _assembly("build_discarded", 123),
+            _assembly("build_started", 423)]
+    result = check.summarize(rows, INVOCATION, window=(0, 500_000_000), include_profile_history=True)
+    assert result["profile_history"]["gap_buckets"] == {
+        "under_60s": 1, "from_60_to_under_300s": 1, "at_least_300s": 1,
+    }
+    assert result["assembly_intervals"]["open_at_end"]
+    assert result["profile_history"]["after_discard"]["max_gap_us"] == 300_000_000
+
+
+def test_profile_history_does_not_infer_missing_boundaries_or_negative_time():
+    rows = [_assembly("build_finished", 1), _assembly("build_started", 5),
+            _assembly("build_discarded", 3), _assembly("build_started", 10)]
+    result = check.summarize(rows, INVOCATION, window=(0, 11_000_000), include_profile_history=True)
+    assert result["assembly_intervals"]["clock_regressions"] == 1
+    assert result["assembly_intervals"]["unpaired_boundaries"] == 2
+    assert result["assembly_intervals"]["gaps"] == 0
+    assert all(row["count"] == 0 for row in result["profile_history"]["durations"].values())
+
+
+def test_profile_history_keeps_legacy_output_separate():
+    rows = [_assembly("build_started", 1), _assembly("build_finished", 5)]
+    options = dict(window=(0, 10_000_000), include_assembly_intervals=True)
+    regular = check.summarize(rows, INVOCATION, **options)
+    extended = check.summarize(rows, INVOCATION, include_profile_history=True, **options)
+    assert "profile_history" not in regular
+    assert extended.pop("profile_history")["notices"] == {}
+    assert extended == regular
+
+
+def test_profile_history_requires_fixed_bounds():
+    with pytest.raises(ValueError, match="fixed window"):
+        check.summarize([], INVOCATION, include_profile_history=True)
+
+
 def test_assembly_intervals_count_finished_sources_and_gaps():
     rows = [
         _assembly("build_started", 10),
