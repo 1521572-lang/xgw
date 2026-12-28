@@ -21,6 +21,7 @@ from .rotation_journal import UNIT, _timestamp, summarize
 
 INTERVAL = 10
 DURATION = 20 * 60
+IDLE_START_LIMIT = 10 * 60
 JOURNAL_LIMIT = 2000
 JOURNAL_REQUESTS = 31
 JOURNAL_SECONDS = 45
@@ -281,15 +282,17 @@ def rotation_counts(invocation: str, start: float, end: float) -> dict:
     return {"status": "OBSERVED", "counts": evidence, "reads": dict(reads)}
 
 
-def observe(*, journal: bool) -> dict:
+def observe(*, journal: bool, wait_for_idle_start: bool = False) -> dict:
     series = Observation()
     daemon = window.daemon_identity()
     start, wall = time.monotonic(), time.time()
     reason = None
+    initial_time = initial_since = initial_roster = None
+    limit = IDLE_START_LIMIT if wait_for_idle_start else DURATION
     if daemon is None or daemon.started > wall:
         reason = "SYSTEMD_DAEMON_STATE_UNCONFIRMED"
     else:
-        for index in range(DURATION // INTERVAL + 1):
+        for index in range(limit // INTERVAL + 1):
             delay = start + INTERVAL * index - time.monotonic()
             if delay > 0:
                 time.sleep(delay)
@@ -304,12 +307,43 @@ def observe(*, journal: bool) -> dict:
                 reason = series.add(raw, daemon.started, elapsed)
             if reason:
                 break
+            if not wait_for_idle_start:
+                continue
+            # Only assembly work may delay the start. A fresh completion
+            # after entry is necessary even if the first snapshot was idle.
+            row = series.timeline[-1]
+            busy = row["rotation"]["assembly_state"] in ("queued", "building", "ready")
+            if row["issues"] and not (busy and row["issues"] == ["XGW_ASSEMBLY_IDLE_UNCONFIRMED"]):
+                reason = row["issues"][0]
+                break
+            since = raw.get("since")
+            if runtime.snapshot_time_state(since, raw["updated"], not_before=daemon.started) != "fresh":
+                reason = "XGW_HEALTH_SINCE_UNCONFIRMED"
+                break
+            roster = window._member_keys(raw["members"])
+            if initial_time is None:
+                initial_time = max(start, series.last_seen)
+                initial_since, initial_roster = since, roster
+            if since != initial_since or roster != initial_roster:
+                reason = "XGW_HEALTH_STATE_CHANGED" if since != initial_since else "XGW_MEMBERS_CHANGED"
+                break
+            if elapsed > limit:
+                reason = "XGW_IDLE_START_TIMEOUT"
+                break
+            if (row["kind"] == "complete" and series.last_complete_ok
+                    and series.last_seen > initial_time):
+                break
+        else:
+            if wait_for_idle_start:
+                reason = "XGW_IDLE_START_TIMEOUT"
     end = time.time()
     if daemon is not None and window.daemon_identity() != daemon:
         # Never correlate identities or failures across a daemon restart.
         series = Observation()
         reason = "SYSTEMD_DAEMON_CHANGED_DURING_READ"
     report = series.report(reason)
+    if wait_for_idle_start:
+        report["idle_start_limit_s"] = limit
     report["journal"] = {"status": "SKIPPED"}
     if journal and daemon is not None and report["status"] == "OBSERVED":
         report["journal"] = rotation_counts(daemon.invocation, wall, end)
@@ -320,10 +354,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rotation-journal", action="store_true",
                         help="Also count visible xgw.service events in this observation")
+    parser.add_argument("--wait-for-idle-start", action="store_true",
+                        help="Wait up to ten minutes for a fresh idle completion before a separate preflight")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for read-only observation")
-    result = observe(journal=args.rotation_journal)
+    result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start)
     print(json.dumps(result, sort_keys=True, allow_nan=False))
     return 0 if result["status"] == "OBSERVED" else 3
 

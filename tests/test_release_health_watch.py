@@ -28,10 +28,11 @@ def replay(monkeypatch):
     monkeypatch.setattr(watch.window, "time", clock)
     monkeypatch.setattr(watch.subprocess, "run", lambda *_a, **_kw: pytest.fail("unexpected I/O"))
 
-    def run(rows, *, before=DAEMON, after=DAEMON, gap=False):
+    def run(rows, *, before=DAEMON, after=DAEMON, gap=False, wait_for_idle_start=False):
         clock.t = 0
         inputs = iter(rows)
-        monkeypatch.setattr(watch, "DURATION", (len(rows) - 1) * 10)
+        limit = "IDLE_START_LIMIT" if wait_for_idle_start else "DURATION"
+        monkeypatch.setattr(watch, limit, (len(rows) - 1) * 10)
         monkeypatch.setattr(watch.window, "daemon_identity", iter([before, after]).__next__)
 
         def read(root):
@@ -41,12 +42,64 @@ def replay(monkeypatch):
             return next(inputs)
 
         monkeypatch.setattr(watch.window, "_read_snapshot", read)
-        data = watch.observe(journal=False)
+        data = watch.observe(journal=False, wait_for_idle_start=wait_for_idle_start)
         assert "private" not in json.dumps(data) and DAEMON.invocation not in json.dumps(data)
         assert data["journal"] == {"status": "SKIPPED"} and "ready" not in data
         return data
 
     return run
+
+
+def test_idle_start_waits_for_distinct_completion_after_assembly(replay):
+    rows = [snapshot(t) for t in range(0, 80, 10)]
+    for row, state in zip(rows, ("queued", "building", "ready")):
+        row["assembly"]["state"] = state
+    rows[3]["watchdog"]["health_observed"] = 520
+    rows[4]["watchdog"]["phase"] = "checks"
+    data = replay(rows, wait_for_idle_start=True)
+    assert data["start_fresh_check"] and data["last"]["elapsed_s"] == 50
+    assert data["repeated"] == data["checkpoints"] == 1
+    assert data["last"]["kind"] == "complete" and not data["last"]["issues"]
+
+
+def test_idle_start_cannot_credit_initial_idle_snapshot(replay):
+    rows = [snapshot(t) for t in (0, 10, 20)]
+    rows[1]["watchdog"]["health_observed"] = 500
+    data = replay(rows, wait_for_idle_start=True)
+    assert data["start_fresh_check"] and data["last"]["elapsed_s"] == 20
+    assert data["repeated"] == 1
+
+
+def test_idle_start_stops_at_bound_if_still_busy(replay):
+    rows = [snapshot(t) for t in range(0, 601, 10)]
+    for row in rows:
+        row["assembly"]["state"] = "ready"
+    data = replay(rows, wait_for_idle_start=True)
+    assert data["idle_start_limit_s"] == data["last"]["elapsed_s"] == 600
+    assert data["reason"] == "XGW_IDLE_START_TIMEOUT" and not data["start_fresh_check"]
+
+
+@pytest.mark.parametrize(("fault", "reason"), [
+    ("dead", "XGW_GATEWAY_NOT_HEALTHY"),
+    ("unmeasured", "XGW_MEMBERS_UNMEASURED"),
+    ("unknown", "XGW_ASSEMBLY_IDLE_UNCONFIRMED"),
+    ("roster", "XGW_MEMBERS_CHANGED"),
+    ("since", "XGW_HEALTH_STATE_CHANGED"),
+])
+def test_idle_start_stops_on_other_changes(replay, fault, reason):
+    row = _dead(10, checkpoint=True) if fault == "dead" else snapshot(10)
+    row["assembly"]["state"] = "ready"
+    if fault == "unmeasured":
+        row["members"][0]["alive"] = None
+    elif fault == "unknown":
+        row["assembly"]["state"] = "unknown"
+    elif fault == "roster":
+        row["members"][0]["fingerprint"] = "private-replacement"
+    elif fault == "since":
+        row["since"] = 1510
+    data = replay([snapshot(0), row, snapshot(20)], wait_for_idle_start=True)
+    assert data["reason"] == reason and not data["start_fresh_check"]
+    assert data["last"]["elapsed_s"] == 10
 
 
 def test_replay_advances_virtual_time_in_exact_ten_second_steps(replay):
@@ -296,8 +349,8 @@ def test_real_root_rejected_before_observation(monkeypatch):
     (False, "OBSERVED", 0), (True, "OBSERVED", 0), (False, "BLOCKED", 3),
 ])
 def test_cli_is_diagnostic_even_on_success(monkeypatch, capsys, flag, status, code):
-    def observe(*, journal):
-        assert journal is flag
+    def observe(*, journal, wait_for_idle_start):
+        assert journal is flag and not wait_for_idle_start
         return {"status": status, "start_fresh_check": False}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
@@ -306,6 +359,18 @@ def test_cli_is_diagnostic_even_on_success(monkeypatch, capsys, flag, status, co
     assert watch.main() == code
     result = json.loads(capsys.readouterr().out)
     assert result == {"status": status, "start_fresh_check": False}
+
+
+def test_cli_requests_idle_start_without_granting_readiness(monkeypatch, capsys):
+    def observe(*, journal, wait_for_idle_start):
+        assert journal and wait_for_idle_start
+        return {"status": "OBSERVED", "start_fresh_check": True}
+
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-idle-start"])
+    monkeypatch.setattr(watch, "observe", observe)
+    assert watch.main() == 0
+    assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED", "start_fresh_check": True}
 
 
 def test_blockers_are_counted_per_read_kind_and_do_not_grant_readiness(replay):
