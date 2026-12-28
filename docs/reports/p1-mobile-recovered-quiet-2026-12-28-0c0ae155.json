@@ -1,0 +1,477 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-recovered-quiet-2026-12-28-0c0ae155",
+  "task_sha": "e167d5b263b3a4af7061a41646d6d3247d753d4b",
+  "task_sha256": "a731f82c0f66be5b9010b2ebb0562aeb08b22398f951b6f25fd11776d6802e5b",
+  "card_sha256": "a731f82c0f66be5b9010b2ebb0562aeb08b22398f951b6f25fd11776d6802e5b",
+  "candidate": "0c0ae1556dcd9197f5aa4630015ce6c4167ca3ae",
+  "parent": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+  "bundle_base": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+  "bundle_ref": "refs/heads/codex/mobile-recovered-quiet-20261228",
+  "bundle_sha256": "b76087cd9f2ad025d46edca8aa7e8b83f379639cf28aa0c1cda563a6f672e24c",
+  "candidate_tar_sha256": "b36479e9eaf0136cff536ed312878a0b3fbf1c64bc5a5eb1ca005df965218eb7",
+  "parent_tar_sha256": "9b19ee6e1765c285de9b6872cab5addd9ed7452fe8582e25b2a389b3a9fef14c",
+  "prior_report_sha": "c67ce702ee513ebd5a237b3ea353ef133238d056",
+  "prior_task_sha": "2f591a01d3d38d70a7404a807a63ab805ba5257f",
+  "prior_report_md_sha256": "33e99025ca85c0ba65c011a32fbe59ccc67561434f396bb9ef411955ffc9be7e",
+  "prior_report_json_sha256": "475dec072a30c15af852d6c8246d80dedd5e604d59428ae7c30a9404288be822",
+  "files_sha256": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "a3954d2f3808608d879abaaec3987733e9352337",
+  "health_report_json_sha256": "4186855991dfa026410ecb68c5ca1c637e2ac5366c96ab028f149fff9899699b",
+  "tree_sha256": "b12ae58385b9317c899b58120928fbe11b5efb0f828cf60e943d16941f38a3cf",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "install_possible": false,
+  "host_ready": {
+    "status": "BLOCKED",
+    "reason": "90-minute recovered-quiet observation timed out; longest quiet 160.003 s <300 s; one participant failed twice and recovered twice; observation not repeated",
+    "install_possible": false
+  },
+  "apply": "SKIPPED",
+  "readiness": {
+    "status": "SKIPPED",
+    "rc": null,
+    "seconds": null,
+    "reason": "observation BLOCKED (RC=3, XGW_PROFILE_QUIET_TIMEOUT, start_fresh_check=false); strict readiness not run",
+    "first_error": null
+  },
+  "readiness_rc": null,
+  "started_at_utc": "2026-12-28T06:22:35Z",
+  "finished_at_utc": "2026-12-28T07:53:46Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 7,
+    "files": {
+      "candidate.tar": "b36479e9eaf0136cff536ed312878a0b3fbf1c64bc5a5eb1ca005df965218eb7",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "475dec072a30c15af852d6c8246d80dedd5e604d59428ae7c30a9404288be822",
+      "health.json": "4186855991dfa026410ecb68c5ca1c637e2ac5366c96ab028f149fff9899699b",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "prior.xml": "e31e580ad19c8bfe298d9776fb75bc391980edc4d9b9a54f673b7fdebffb5a7a"
+    },
+    "sources_sha256": "23cb8aa273c351f7fa5ab0ffbbf11cfb9af97b4554ac14549b22ae7624ccf445"
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "start_utc": "2026-12-28T06:22:35Z",
+    "end_utc": "2026-12-28T06:22:50Z",
+    "seconds": 15,
+    "first_error": null
+  },
+  "tree": {
+    "status": "PASS",
+    "rc": 0,
+    "ok": true,
+    "accepted": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+    "candidate": "0c0ae1556dcd9197f5aa4630015ce6c4167ca3ae",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "accepted_history": {
+      "target": "fd97bd1896cabb908c95a58c513e2a2d38581478",
+      "target_only": 0,
+      "candidate_only": 1
+    },
+    "targets": [
+      {
+        "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+        "target_only": 0,
+        "candidate_only": 74
+      }
+    ],
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "files_count": 2,
+    "names_count": 38,
+    "changes_vs_v020": 38,
+    "tree_sha256": "b12ae58385b9317c899b58120928fbe11b5efb0f828cf60e943d16941f38a3cf",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-recovered-quiet-20261228",
+    "candidate": "0c0ae1556dcd9197f5aa4630015ce6c4167ca3ae",
+    "heads_sha256": "d94fd2c16f036bc49a5e5ec6f0485e642476a1451cd4c164de4a3207611be6fb",
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 7,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 8.71,
+    "tests": 346,
+    "passed": 346,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 98,
+      "test_release_stable_health": 92,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 25,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "cli_regression": "PASS",
+    "junit_sha256": "5db506364d860b3eb2fc4157d129de444ec2f212799062a9af8065e2c6fe0340",
+    "first_error": null
+  },
+  "prior_xml": {
+    "status": "PASS",
+    "available": true,
+    "sha256": "e31e580ad19c8bfe298d9776fb75bc391980edc4d9b9a54f673b7fdebffb5a7a",
+    "previous_tests": 334,
+    "previous_passed": 334,
+    "all_preserved": true,
+    "added_tests": 12,
+    "added_group": "test_release_health_watch",
+    "first_error": null
+  },
+  "observation": {
+    "status": "BLOCKED",
+    "rc": 3,
+    "start_utc": "2026-12-28T06:22:59Z",
+    "end_utc": "2026-12-28T07:53:03Z",
+    "seconds": 5402,
+    "limit_s": 5400,
+    "start_fresh_check": false,
+    "reason": "XGW_PROFILE_QUIET_TIMEOUT",
+    "reads": 541,
+    "completed": 166,
+    "checkpoints": 312,
+    "repeated": 63,
+    "completed_states": {
+      "HEALTHY": 164,
+      "DEGRADED": 2
+    },
+    "completed_decisions": {
+      "changed_config": 93,
+      "state_not_eligible": 72,
+      "no_plan": 1
+    },
+    "checkpoint_failures": {
+      "alive": 1,
+      "dead": 2,
+      "pending": 0
+    },
+    "events": {
+      "alive_to_dead": 2,
+      "dead_to_alive": 2,
+      "failed_again_after_recovery": 1
+    },
+    "blockers": {
+      "complete": {
+        "assembly_not_idle": 53,
+        "assembly_only": 52,
+        "changed_config": 93,
+        "degraded_changed_config": 1,
+        "healthy_with_issues": 52,
+        "unavailable": 2,
+        "without_issues": 112,
+        "readings": 166
+      },
+      "checkpoint": {
+        "assembly_not_idle": 95,
+        "assembly_only": 89,
+        "healthy_with_issues": 89,
+        "unavailable": 8,
+        "without_issues": 215,
+        "readings": 312
+      },
+      "repeat": {
+        "assembly_not_idle": 1,
+        "assembly_only": 1,
+        "healthy_with_issues": 1,
+        "unavailable": 1,
+        "without_issues": 61,
+        "readings": 63
+      }
+    },
+    "profile_activity": {
+      "builds": 115,
+      "changes": {
+        "spares": 143
+      },
+      "distinct": {
+        "members": 0,
+        "spares": 36
+      },
+      "current_s": 0.0,
+      "longest_s": 160.003,
+      "required_s": 300,
+      "samples": 540,
+      "resets": 7,
+      "unavailable_complete_reads": 2,
+      "unavailable_distinct": 1,
+      "unavailable_with_profile_changes": 0
+    },
+    "last": {
+      "age_s": 4.2,
+      "elapsed_s": 5400.01,
+      "issues": [],
+      "kind": "checkpoint",
+      "measurement_age_s": 4.51,
+      "members": {
+        "alive": 5,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "replacement_unavailable": false,
+      "rotation": {
+        "assembly_outcome": "api",
+        "assembly_state": "idle",
+        "dead_member_ages_known": 0,
+        "decision": null,
+        "eligible_paths": 115,
+        "eligible_spares": 143,
+        "last_rotation_age_s": 16300.7,
+        "newest_dead_s": null,
+        "oldest_dead_s": null,
+        "other_eligible_paths": 115,
+        "watchdog_phase": "checks"
+      },
+      "spares": {
+        "last_scan_ok_or_slow": 144,
+        "total": 221
+      },
+      "state": "HEALTHY"
+    },
+    "last_complete": {
+      "age_s": 8.4,
+      "elapsed_s": 5390.01,
+      "issues": [],
+      "kind": "complete",
+      "measurement_age_s": 13.17,
+      "members": {
+        "alive": 5,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "replacement_unavailable": false,
+      "rotation": {
+        "assembly_outcome": "api",
+        "assembly_state": "idle",
+        "dead_member_ages_known": 0,
+        "decision": "changed_config",
+        "eligible_paths": 115,
+        "eligible_spares": 143,
+        "last_rotation_age_s": 16286.6,
+        "newest_dead_s": null,
+        "oldest_dead_s": null,
+        "other_eligible_paths": 115,
+        "watchdog_phase": "complete"
+      },
+      "spares": {
+        "last_scan_ok_or_slow": 144,
+        "total": 221
+      },
+      "state": "HEALTHY"
+    },
+    "journal": {
+      "status": "OBSERVED",
+      "records": 3955,
+      "events": {
+        "build_discarded": 15,
+        "build_finished": 100,
+        "build_started": 115,
+        "generation_changed": 6,
+        "generation_prepare_failed": 0,
+        "rotation_build_error": 0,
+        "rotation_committed": 0,
+        "watchdog_error": 0
+      },
+      "apply_sources": {
+        "profile_apply": {
+          "api": 100
+        }
+      },
+      "related_changes": {
+        "profile_apply": {
+          "api": 100,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_apply": {
+          "api": 0,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_proposals": 0
+      },
+      "generation_prepare_failures": {
+        "bridge_probe_failed": 0,
+        "config_check_failed": 0,
+        "core_unready": 0,
+        "generation_busy": 0,
+        "missing_baseline": 0,
+        "other": 0,
+        "prepare_cancelled": 0,
+        "run_changed": 0,
+        "run_unconfirmed": 0,
+        "wireguard_conflict": 0,
+        "xray_restart_required": 0
+      },
+      "generation_changed": 6
+    },
+    "interpretation": "90-minute passive observation timed out (XGW_PROFILE_QUIET_TIMEOUT): 541 reads, 166 completed (164 HEALTHY, 2 DEGRADED), one participant unavailable twice and recovered twice with one failure again after recovery; composition unchanged; participant profiles unchanged; spare profiles changed 143 times across 36 distinct spares; 115 builds (100 finished, 15 discarded; 6 generation changes); 100 profile_apply via API; longest quiet 160.003 s <300 s, 7 resets, current 0; no 300 s quiet window elapsed; observation not repeated",
+    "first_error": null
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": null,
+    "PRIOR_XML": null,
+    "OBSERVATION": null,
+    "READINESS": null,
+    "HOST_READY": null
+  },
+  "blocked_reason": "Recovered-quiet observation BLOCKED after 5402 s (XGW_PROFILE_QUIET_TIMEOUT): 541 reads, 166 completed (164 HEALTHY, 2 DEGRADED), one participant failed twice and recovered twice (failed_again_after_recovery=1), spare profiles changed 143 times across 36 spares, 115 builds (100 finished, 15 discarded), 100 profile_apply via API, longest quiet 160.003 s <300 s, 7 resets; start_fresh_check=false; readiness skipped; observation not repeated",
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "PASS",
+    "OBSERVATION": "BLOCKED",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "PRIORITY_CHANGE": "SKIPPED",
+    "HOST_RELOAD": "SKIPPED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 15,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 8.71,
+      "tests": 346,
+      "passed": 346,
+      "first_error": null
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "previous_tests": 334,
+      "first_error": null
+    },
+    "OBSERVATION": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "seconds": 5402,
+      "reads": 541,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "pin_log": "15cfed11342b6ed05667ed7814cfa6132908415091a4cba4d17ea4380e299669",
+    "identity": "0ead30d0add1c0c887476749d6c2a3591e8fc5a66ee142ba308ae34b518e3fb5",
+    "tree": "b12ae58385b9317c899b58120928fbe11b5efb0f828cf60e943d16941f38a3cf",
+    "heads": "d94fd2c16f036bc49a5e5ec6f0485e642476a1451cd4c164de4a3207611be6fb",
+    "files": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "475dec072a30c15af852d6c8246d80dedd5e604d59428ae7c30a9404288be822",
+    "health_json": "4186855991dfa026410ecb68c5ca1c637e2ac5366c96ab028f149fff9899699b",
+    "inputs_sources": "23cb8aa273c351f7fa5ab0ffbbf11cfb9af97b4554ac14549b22ae7624ccf445",
+    "prior_xml": "e31e580ad19c8bfe298d9776fb75bc391980edc4d9b9a54f673b7fdebffb5a7a",
+    "contracts_xml": "5db506364d860b3eb2fc4157d129de444ec2f212799062a9af8065e2c6fe0340",
+    "contracts_log": "a6a101381258a8b827a3695905f1a5f4bf66d1f8b3452773ad638b88b83b777b",
+    "contracts_pass": "9cfbbb22c5db7ebe7a5dc2eb08e02d152c53b666dd4f49a8be2399354cf9c1f4",
+    "observe_result": "f5d983cb9b5ff50e54fd9c4288505405aa52e370ff72e209a808e675fdb7ae10",
+    "observe_manifest": "420c19717c5a2a794e4dcc4bf1b31158291b448536a5ac7e818ec626fa4fb448",
+    "observe_start": "7431cf7169ece39ef5107a44d0803148be9b06a245a3d4f9c67c1f452461483a",
+    "observe_end": "0c33627cbcfeb0b160114f3d53d7072e9724057ab8fc10e57950d73522eb27bd",
+    "observe_rc": "9b852402ab3d29667d758e68febf3b8c92052b3a3e7ee3389574ed52bb949bc4"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "observe_result_private": true,
+    "contracts_xml_private": true,
+    "pin_kept_for_apply_block_report": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "published_raw_xml": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
