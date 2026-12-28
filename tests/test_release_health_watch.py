@@ -29,12 +29,14 @@ def replay(monkeypatch):
     monkeypatch.setattr(watch.subprocess, "run", lambda *_a, **_kw: pytest.fail("unexpected I/O"))
 
     def run(rows, *, before=DAEMON, after=DAEMON, gap=False, wait_for_idle_start=False,
-            wait_for_profile_quiet=False, profile_trace=False):
+            wait_for_profile_quiet=False, profile_trace=False, wait_for_recovery=False):
         clock.t = 0
         inputs = iter(rows)
         limit = "IDLE_START_LIMIT" if wait_for_idle_start else "DURATION"
         if wait_for_profile_quiet:
             limit = "PROFILE_QUIET_LIMIT"
+        if wait_for_recovery:
+            limit = "RECOVERY_LIMIT"
         monkeypatch.setattr(watch, limit, (len(rows) - 1) * 10)
         monkeypatch.setattr(watch.window, "daemon_identity", iter([before, after]).__next__)
 
@@ -46,7 +48,8 @@ def replay(monkeypatch):
 
         monkeypatch.setattr(watch.window, "_read_snapshot", read)
         data = watch.observe(journal=False, wait_for_idle_start=wait_for_idle_start,
-                             wait_for_profile_quiet=wait_for_profile_quiet, profile_trace=profile_trace)
+                             wait_for_profile_quiet=wait_for_profile_quiet, profile_trace=profile_trace,
+                             wait_for_recovery=wait_for_recovery)
         assert "private" not in json.dumps(data) and DAEMON.invocation not in json.dumps(data)
         assert data["journal"] == {"status": "SKIPPED"} and "ready" not in data
         return data
@@ -140,6 +143,94 @@ def test_profile_trace_stops_on_missing_assembly_data(replay):
     del row["assembly"]
     result = replay([_profile_snapshot(0), row], profile_trace=True)
     assert result["reason"] == "XGW_ASSEMBLY_COUNT_UNCONFIRMED" and not result["start_fresh_check"]
+
+
+def test_recovery_wait_starts_after_healthy_state_transition(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 331, 10)]
+    for row in rows[:2]:
+        row["state"] = "DEGRADED"
+        row["members"][0]["alive"] = False
+    for row in rows[2:]:
+        row["since"] = 2020
+    result = replay(rows, wait_for_recovery=True)
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 330
+    assert result["events"] == {"dead_to_alive": 1}
+    assert result["profile_activity"]["current_s"] == 300
+
+
+def test_recovery_wait_restarts_on_checkpoint_and_requires_new_measurement(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 471, 10)]
+    rows[15]["watchdog"]["phase"] = "checks"
+    rows[15]["members"][0]["alive"] = False
+    rows[16]["watchdog"]["health_observed"] = rows[15]["watchdog"]["health_observed"]
+    result = replay(rows, wait_for_recovery=True)
+    assert result["checkpoint_failures"] == {"alive": 1, "pending": 0}
+    assert result["profile_activity"]["resets"] == 1
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 470
+
+
+def test_recovery_wait_restarts_on_explicit_null(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 421, 10)]
+    rows[11]["members"][0]["alive"] = None
+    result = replay(rows, wait_for_recovery=True)
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 420
+    assert result["profile_activity"]["resets"] == 1
+
+
+def test_recovery_wait_excludes_spare_profile_and_hidden_build_changes(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 601, 10)]
+    for row in rows[10:]:
+        row["spares"][0]["profile"] = "private-alternate"
+    for row in rows[29:]:
+        row["assembly"]["builds"] += 1
+    result = replay(rows, wait_for_recovery=True)
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 600
+    assert result["profile_activity"]["resets"] == 2
+    assert result["profile_activity"]["changes"] == {"spares": 1}
+
+
+def test_recovery_wait_does_not_combine_short_intervals(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 601, 10)]
+    for row in rows[20::20]:
+        row["state"] = "DEGRADED"
+        row["members"][0]["alive"] = False
+    result = replay(rows, wait_for_recovery=True)
+    assert result["reason"] == "XGW_PROFILE_QUIET_TIMEOUT" and not result["start_fresh_check"]
+    assert result["profile_activity"]["longest_s"] == 180
+    assert result["profile_activity"]["resets"] == 3
+
+
+@pytest.mark.parametrize(("fault", "reason"), [
+    ("capture", "XGW_CAPTURE_NOT_ON"),
+    ("missing", "XGW_MEMBERS_UNMEASURED"),
+    ("unknown", "XGW_ASSEMBLY_IDLE_UNCONFIRMED"),
+    ("roster", "XGW_MEMBERS_CHANGED"),
+    ("regression", "XGW_HEALTH_STATE_CHANGED"),
+])
+def test_recovery_wait_stops_on_unconfirmed_state(replay, fault, reason):
+    first, row = _profile_snapshot(0), _profile_snapshot(10)
+    row["state"] = "DEGRADED"
+    row["members"][0]["alive"] = False
+    if fault == "capture":
+        row["capture"]["mode"] = "off"
+    elif fault == "missing":
+        del row["members"][1]["alive"]
+    elif fault == "unknown":
+        row["assembly"]["state"] = "unknown"
+    elif fault == "roster":
+        row["members"][1]["fingerprint"] = "private-new"
+    else:
+        first["since"] = 1900
+        row["since"] = 1800
+    result = replay([first, row], wait_for_recovery=True)
+    assert result["reason"] == reason and not result["start_fresh_check"]
+
+
+def test_recovery_wait_rejects_process_change_after_quiet_interval(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 311, 10)]
+    result = replay(rows, wait_for_recovery=True, after=DAEMON._replace(pid=124))
+    assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
+    assert not result["start_fresh_check"] and result["profile_activity"]["samples"] == 0
 
 
 def test_profile_quiet_requires_full_measurement_span(replay):
@@ -561,7 +652,8 @@ def test_real_root_rejected_before_observation(monkeypatch):
     (False, "OBSERVED", 0), (True, "OBSERVED", 0), (False, "BLOCKED", 3),
 ])
 def test_cli_is_diagnostic_even_on_success(monkeypatch, capsys, flag, status, code):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace):
+    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+        assert not wait_for_recovery
         assert journal is flag and not wait_for_idle_start and not wait_for_profile_quiet and not profile_trace
         return {"status": status, "start_fresh_check": False}
 
@@ -574,7 +666,8 @@ def test_cli_is_diagnostic_even_on_success(monkeypatch, capsys, flag, status, co
 
 
 def test_cli_requests_idle_start_without_granting_readiness(monkeypatch, capsys):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace):
+    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+        assert not wait_for_recovery
         assert journal and wait_for_idle_start and not wait_for_profile_quiet and not profile_trace
         return {"status": "OBSERVED", "start_fresh_check": True}
 
@@ -586,7 +679,8 @@ def test_cli_requests_idle_start_without_granting_readiness(monkeypatch, capsys)
 
 
 def test_cli_runs_profile_quiet_as_observation(monkeypatch, capsys):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace):
+    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+        assert not wait_for_recovery
         assert journal and wait_for_profile_quiet and not wait_for_idle_start and not profile_trace
         return {"status": "OBSERVED", "start_fresh_check": True}
 
@@ -598,7 +692,8 @@ def test_cli_runs_profile_quiet_as_observation(monkeypatch, capsys):
 
 
 def test_cli_runs_profile_trace_without_preflight(monkeypatch, capsys):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace):
+    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+        assert not wait_for_recovery
         assert journal and profile_trace and not wait_for_idle_start and not wait_for_profile_quiet
         return {"status": "OBSERVED", "start_fresh_check": False}
 
@@ -607,6 +702,19 @@ def test_cli_runs_profile_trace_without_preflight(monkeypatch, capsys):
     monkeypatch.setattr(watch, "observe", observe)
     assert watch.main() == 0
     assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED", "start_fresh_check": False}
+
+
+def test_cli_waits_for_recovered_quiet_without_granting_readiness(monkeypatch, capsys):
+    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+        assert wait_for_recovery and not journal and not wait_for_idle_start
+        assert not wait_for_profile_quiet and not profile_trace
+        return {"status": "OBSERVED", "start_fresh_check": True}
+
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--wait-for-recovered-quiet"])
+    monkeypatch.setattr(watch, "observe", observe)
+    assert watch.main() == 0
+    assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED", "start_fresh_check": True}
 
 
 def test_blockers_are_counted_per_read_kind_and_do_not_grant_readiness(replay):
