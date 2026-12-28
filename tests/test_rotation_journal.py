@@ -39,6 +39,34 @@ def test_apply_sources_are_opt_in_scoped_and_do_not_expose_unknown_text():
     assert result == legacy
 
 
+def test_timeline_contains_only_classified_events_in_window():
+    rows = [
+        _row("rotation: в работу — private"),
+        _row("apply: перестановка по рейтингу: применено через API без перезапуска (private)",
+             __REALTIME_TIMESTAMP="4000001"),
+        _row("rotation: замена участников: private", __REALTIME_TIMESTAMP="4000002"),
+        _row("apply: private: ignored", __REALTIME_TIMESTAMP="4000003"),
+        _row("private", __REALTIME_TIMESTAMP="4000004"),
+        _row("apply: замена участника: private", _SYSTEMD_INVOCATION_ID="b" * 32),
+        _row("rotation: замена участников: private", __REALTIME_TIMESTAMP="5000000"),
+    ]
+    options = {"window": (4_000_000, 5_000_000), "include_apply_sources": True}
+    result = check.summarize(rows, INVOCATION, include_timeline=True, **options)
+    assert "private" not in json.dumps(result) and INVOCATION not in json.dumps(result)
+    assert result.pop("timeline") == [
+        {"offset_us": 0, "event": "rating_rebalance_proposed"},
+        {"offset_us": 1, "event": "apply", "source": "rating_rebalance_apply", "outcome": "api"},
+        {"offset_us": 2, "event": "rotation_committed"},
+        {"offset_us": 3, "event": "apply", "source": "other", "outcome": "unknown"},
+    ]
+    assert result == check.summarize(rows, INVOCATION, **options)
+
+
+def test_timeline_requires_fixed_window():
+    with pytest.raises(ValueError, match="timeline requires a fixed window"):
+        check.summarize([], INVOCATION, include_timeline=True)
+
+
 def _assembly(event, seconds, **fields):
     return _row(check.EVENTS[event] + " private", __REALTIME_TIMESTAMP=str(seconds * 1_000_000),
                 **fields)

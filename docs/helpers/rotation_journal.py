@@ -246,11 +246,13 @@ def summarize(
     include_spacing: bool = False, include_event_ages: bool = False,
     include_restart_sections: bool = False, include_related_changes: bool = False,
     include_apply_sources: bool = False, include_assembly_intervals: bool = False,
-    include_profile_history: bool = False,
+    include_profile_history: bool = False, include_timeline: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     if include_event_ages and window is None:
         raise ValueError("event ages require a fixed window")
+    if include_timeline and window is None:
+        raise ValueError("timeline requires a fixed window")
     if (include_assembly_intervals or include_profile_history) and window is None:
         raise ValueError("assembly intervals require a fixed window")
     intervals = _AssemblyIntervals() if include_assembly_intervals or include_profile_history else None
@@ -273,6 +275,8 @@ def summarize(
     )
     rating_proposals = 0
     sources: dict[str, dict[str, int]] = {}
+    classify_applies = include_apply_sources or include_timeline or intervals is not None
+    timeline = []
     for line in lines:
         try:
             row = json.loads(line)
@@ -302,7 +306,7 @@ def summarize(
             if action is not None:
                 notices[action] += 1
         source = None
-        if (include_apply_sources or intervals is not None) and body.startswith("apply: "):
+        if classify_applies and body.startswith("apply: "):
             source, outcome = "other", "unknown"
             for prefix, label in APPLY_SOURCES.items():
                 if body.startswith(prefix):
@@ -313,6 +317,14 @@ def summarize(
             bucket = sources.setdefault(source, {})
             bucket[outcome] = bucket.get(outcome, 0) + 1
         event = next((name for name, prefix in EVENTS.items() if body.startswith(prefix)), None)
+        if include_timeline:
+            # Only relative times and classified labels leave the journal reader.
+            if source is not None:
+                timeline.append({"offset_us": timestamp - window[0], "event": "apply",
+                                 "source": source, "outcome": outcome})
+            elif event is not None or body.startswith(RATING_PROPOSAL):
+                timeline.append({"offset_us": timestamp - window[0],
+                                 "event": event or "rating_rebalance_proposed"})
         if intervals is not None:
             intervals.observe(timestamp, event, source)
         if related_applies is not None:
@@ -382,6 +394,8 @@ def summarize(
                                      **related_applies}
     if include_apply_sources:
         result["apply_sources"] = sources
+    if include_timeline:
+        result["timeline"] = timeline
     if intervals is not None:
         result["assembly_intervals"] = intervals.summary()
     if include_profile_history:
