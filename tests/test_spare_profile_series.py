@@ -147,12 +147,14 @@ def test_xray_accepts_spare_profile_batches(dual, monkeypatch, record_property, 
     assert checked == 8
 
 
-def _timed_ticks(dual, monkeypatch, build_s, gap_s):
+def _timed_ticks(dual, monkeypatch, build_s, gap_s, record_property):
     """Run watchdog steps and the assembly callback on the same simulated clock."""
     origin = dual.t
     starts, ends, applies, probes = [], [], [], []
     initial_builds, initial_discards = dual._build_count, dual._build_discarded
     start_build, scan = dual._start_build, dual._scan
+    resume_trials = dual._resume_trials
+    resumed_pending = 0
     pending = None
 
     class DeferredWorker(Thread):
@@ -182,6 +184,19 @@ def _timed_ticks(dual, monkeypatch, build_s, gap_s):
         dual.t += seconds
         return False
 
+    def observe_resume():
+        nonlocal resumed_pending
+        before = set(dual._profile_trial)
+        resume_trials()
+        resumed = set(dual._profile_trial) - before
+        outstanding = set()
+        if dual._build is not None:
+            outstanding.update(dual._build.request.profiles)
+        if dual._build_next is not None:
+            outstanding.update(dual._build_next.profiles)
+        resumed_pending += len(resumed & outstanding)
+
+    monkeypatch.setattr(dual, "_resume_trials", observe_resume)
     monkeypatch.setattr(dual, "_start_build", begin)
     monkeypatch.setattr(dual, "_scan", probe)
     monkeypatch.setattr(dual, "_scan_gap", wait)
@@ -203,8 +218,10 @@ def _timed_ticks(dual, monkeypatch, build_s, gap_s):
         if len(dual.applied) > len(applies):
             assert len(dual.applied) == len(applies) + 1
             applies.append(tick_start - origin)
-        if not (dual._build or dual._build_next or dual._profile_wanted
-                or dual._profile_trial or dual.scan_queue):
+        tick_end = dual.t
+        work_remains = bool(dual._build or dual._build_next or dual._profile_wanted
+                            or dual._profile_trial or dual.scan_queue)
+        if not work_remains:
             break
         # Use the normal watchdog period, shortened during a build. A completed
         # worker wakes the watchdog early, but never interrupts an active scan.
@@ -212,19 +229,38 @@ def _timed_ticks(dual, monkeypatch, build_s, gap_s):
         if pending is not None:
             period = min(5, period, origin + starts[-1] + build_s - tick_start)
         dual.t = max(dual.t, tick_start + period)
-    else:
-        pytest.fail("profile queue did not drain within one simulated hour")
-
-    assert pending is None
-    assert len(starts) == len(ends) == dual._build_count - initial_builds
+    assert len(starts) == dual._build_count - initial_builds
+    assert len(starts) == len(ends) + int(pending is not None)
     assert sum(probes) == len(dual.seen)
-    assert applies and len(applies) == len(dual.applied)
-    return {
-        "build_s": build_s, "gap_s": gap_s, "elapsed_s": dual.t - origin,
+    assert len(applies) == len(dual.applied)
+    metrics = {
+        "build_s": build_s, "gap_s": gap_s, "elapsed_s": tick_end - origin,
         "builds": len(starts), "discards": dual._build_discarded - initial_discards,
         "applies": len(applies), "probes": sum(probes), "probes_per_tick": probes,
         "starts_s": starts, "ends_s": ends, "applies_s": applies,
+        "resumed_pending": resumed_pending,
     }
+    assert len(ends) == metrics["applies"] + metrics["discards"]
+    if work_remains:
+        # Record the last completed step, without counting the wait for the next tick.
+        # Preserve the partial observation before failing the one-hour check.
+        assert dual.t >= origin + 3600
+        active = dual._build
+        following = dual._build_next
+        unique = len(set(dual.seen))
+        metrics.update(
+            limit_s=3600, last_tick_start_s=tick_start - origin, next_tick_s=dual.t - origin,
+            unique_probes=unique, repeated=len(dual.seen) - unique, learned=len(dual._worked),
+            queued=len(dual.scan_queue), trials=len(dual._profile_trial),
+            saved_trials=len(_saved(dual)["trials"]), wanted=len(dual._profile_wanted),
+            active_profiles=len(active.request.profiles) if active else 0,
+            next_profiles=len(following.profiles) if following else 0,
+            active_discard=bool(active and active.discard),
+        )
+        record_property("profile_limit", json.dumps(metrics, sort_keys=True))
+        pytest.fail("profile queue did not drain within one simulated hour")
+    assert pending is None and applies
+    return metrics
 
 
 @pytest.mark.parametrize("size", [3, 12, 36])
@@ -235,7 +271,7 @@ def test_spare_profile_cadence(dual, monkeypatch, record_property, size, build_s
     # Interleave the three outcomes in the initial queue. Subsequent probes are
     # scheduled by the daemon, including the rechecks queued by each apply.
     dual.scan_queue.extend(info.probe_tag for row in zip(*groups, strict=True) for info in row)
-    metrics = _timed_ticks(dual, monkeypatch, build_s, gap_s)
+    metrics = _timed_ticks(dual, monkeypatch, build_s, gap_s, record_property)
     repeated = wrong_paths = out_of_order = learned = restored = 0
     for group, path, success in zip(groups, paths, successful, strict=True):
         for spare in group:
@@ -260,3 +296,4 @@ def test_spare_profile_cadence(dual, monkeypatch, record_property, size, build_s
     assert learned == 2 * size // 3 and restored == size // 3
     assert metrics["discards"] == 0
     assert wrong_paths == repeated == 0
+    assert metrics["resumed_pending"] == 0
