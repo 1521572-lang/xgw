@@ -244,6 +244,35 @@ def test_incoherent_evidence_fails_closed(tmp_path, monkeypatch, capsys, case):
     assert result["reason"] == ("invalid_rule" if case.endswith("rule") else "capture_window")
 
 
+@pytest.mark.parametrize("case", ["wrong_phase", "bad_list", "too_many", "overlap", "rewind",
+                                  "different_peer", "duplicate", "next_tick"])
+def test_fast_peers_reject_incoherent_reads(tmp_path, monkeypatch, capsys, case):
+    trace = _trace()
+    _, log, *_ = trace
+    sample = log[3]["sockets"][0].copy()
+    read = {"socket_start_unix": 104.25, "socket_unix": 104.26, "sockets": [sample]}
+    log[3]["socket_reads"] = [read]
+    if case == "wrong_phase":
+        log[2]["socket_reads"] = [read]
+    elif case == "bad_list":
+        log[3]["socket_reads"] = {}
+    elif case == "too_many":
+        log[3]["socket_reads"] *= 10
+    elif case == "overlap":
+        read["socket_start_unix"] = 104.09
+    elif case == "rewind":
+        sample["bytes_received"] -= 1
+    elif case == "different_peer":
+        sample["peer_ip"] = "198.51.100.3"
+    elif case == "duplicate":
+        read["sockets"] *= 2
+    elif case == "next_tick":
+        read["socket_unix"] = 105.01
+    code, result = _run(tmp_path, monkeypatch, capsys, trace)
+    assert code == 2 and result["reason"] == "capture_window"
+    assert result["playback_verified"] and result["flow_seek"] == "INCONCLUSIVE"
+
+
 @pytest.mark.parametrize("public", [0, 1, 2, 3, None])
 def test_private_files_and_required_duration(tmp_path, monkeypatch, capsys, public):
     trace = _trace(window=120 if public is None else 300)

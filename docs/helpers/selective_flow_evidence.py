@@ -113,6 +113,8 @@ def _match_flows(player, journal, before, after, *, include_record_counts=False)
 def analyze(player, journal, before, after, *, observe_applied_change=False):
     if len(journal) >= MAX_LOG_ROWS:
         return {"state": "inconclusive", "reason": "journal_limit"}
+    if any("socket_reads" in row for row in player):
+        player = _capture_rows(player, before, after)
     try:
         route_evidence.deltas(before, after)
     except route_evidence.EvidenceError as exc:
@@ -142,6 +144,25 @@ def analyze(player, journal, before, after, *, observe_applied_change=False):
     return _match_flows(player, journal, before, after, include_record_counts=observe_applied_change)
 
 
+def _consistent_sockets(sockets, peers, counts):
+    if not isinstance(sockets, list):
+        return False
+    seen = set()
+    for sample in sockets:
+        cookie, received = sample["socket"], sample["bytes_received"]
+        if not isinstance(cookie, str) or not cookie or cookie in seen:
+            return False
+        if peers.setdefault(cookie, sample["peer_ip"]) != sample["peer_ip"]:
+            return False
+        seen.add(cookie)
+        if received is None:
+            continue
+        if type(received) is not int or received < counts.get(cookie, 0):
+            return False
+        counts[cookie] = received
+    return True
+
+
 def _capture_rows(player, before, after):
     """Tie the early socket trace to the same host clock as the longer mpv trace."""
     begin, end = before["unix"], after["unix"]
@@ -164,29 +185,29 @@ def _capture_rows(player, before, after):
             return []
         if at > end:
             break
-        left, right = row.get("socket_start_unix"), row.get("socket_unix")
-        if (row.get("capture_started_unix") != start or not number(left) or not number(right)
-                or not at <= left <= right):
+        extra = row.get("socket_reads", [])
+        if (row.get("capture_started_unix") != start or not isinstance(extra, list)
+                or len(extra) > 9 or (extra and row.get("eligible_phase") is not True)):
             return []
-        if right > end:
-            break
-        last = right
-        seen = set()
-        if not isinstance(row["sockets"], list):
-            return []
-        for sample in row["sockets"]:
-            cookie, received = sample["socket"], sample["bytes_received"]
-            if not isinstance(cookie, str) or not cookie or cookie in seen:
+        last = at
+        for read in (row, *extra):
+            if not isinstance(read, dict):
                 return []
-            if peers.setdefault(cookie, sample["peer_ip"]) != sample["peer_ip"]:
+            left, right = read.get("socket_start_unix"), read.get("socket_unix")
+            if not number(left) or not number(right) or not last <= left <= right:
                 return []
-            seen.add(cookie)
-            if received is None:
-                continue
-            if type(received) is not int or received < counts.get(cookie, 0):
+            if right > end:
+                return window
+            last = right
+            sockets = read.get("sockets")
+            if not _consistent_sockets(sockets, peers, counts):
                 return []
-            counts[cookie] = received
-        window.append(row)
+            # Keep socket reads separate from playback ticks and inherit the
+            # verified phase from the enclosing player observation.
+            window.append({
+                "capture_started_unix": start, "eligible_phase": row.get("eligible_phase"),
+                "socket_start_unix": left, "socket_unix": right, "sockets": sockets,
+            })
     return window
 
 

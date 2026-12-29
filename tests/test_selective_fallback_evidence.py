@@ -163,11 +163,13 @@ def test_reject_unproven_transition(tmp_path, monkeypatch, capsys, case):
     }
 
 
-@pytest.mark.parametrize("case", ["native", "bridge", "spare", "queue", "restarted", "two_intervals"])
+@pytest.mark.parametrize("case", ["native", "bridge", "spare", "queue", "restarted",
+                                  "two_intervals", "fast_peers"])
 def test_worker_return(tmp_path, monkeypatch, capsys, case):
     result = _run(tmp_path, monkeypatch, capsys, case)
     assert result["ok"] and result["worker_fallback_verified"] and result["media_overlap"]
-    assert result["vpn_control_to_media_overlap_s"] == (9.1 if case == "two_intervals" else 8.1)
+    expected = {"two_intervals": 9.1, "fast_peers": 7.76}
+    assert result["vpn_control_to_media_overlap_s"] == expected.get(case, 8.1)
     assert result["playback"]["subscription_verified"] and result["playback"]["playback_verified"]
     group = "sing-box" if case == "bridge" else "xray"
     assert result["playback"]["groups"] == {group: 1}

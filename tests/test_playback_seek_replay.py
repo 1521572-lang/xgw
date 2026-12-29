@@ -167,8 +167,11 @@ def test_replay_cli_is_offline_and_does_not_echo_private_data(
     assert before == (previous.read_bytes(), samples.read_bytes())
 
 
-@pytest.mark.parametrize(("cached", "target"), [(6.5, 485.25), (600, 605)])
-def test_capture_to_replay_without_player(tmp_path, monkeypatch, capsys, cached, target):
+@pytest.mark.parametrize(("cached", "target", "flags"), [
+    (6.5, 485.25, []), (600, 605, []), (6.5, 485.25, ["--peers"]),
+    (6.5, 485.25, ["--peers", "--fast-peers"]),
+])
+def test_capture_to_replay_without_player(tmp_path, monkeypatch, capsys, cached, target, flags):
     # Supply only properties mpv would return. Let capture() issue the seek and write the log.
     frames = iter(_record(cached=cached)[1])
     commands = []
@@ -187,8 +190,10 @@ def test_capture_to_replay_without_player(tmp_path, monkeypatch, capsys, cached,
         return {key: frame.get(key) for key in playback.PROPERTIES}
 
     clock = SimpleNamespace(monotonic=lambda: now, time=lambda: 1000 + now, sleep=advance)
-    proc = SimpleNamespace(terminate=lambda: None, wait=lambda timeout: 0)
+    proc = SimpleNamespace(pid=42, terminate=lambda: None, wait=lambda timeout: 0)
     sock = SimpleNamespace(settimeout=lambda timeout: None, connect=lambda address: None)
+    reads = []
+    monkeypatch.setattr(playback, "player_sockets", lambda pid: reads.append(pid) or [])
     monkeypatch.setattr(playback, "time", clock)
     monkeypatch.setattr(playback, "read_format", lambda source: ("fixture", 2000, 800000))
     monkeypatch.setattr(playback.shutil, "which", lambda name: name)
@@ -199,7 +204,8 @@ def test_capture_to_replay_without_player(tmp_path, monkeypatch, capsys, cached,
                                                                         sample=sample))
     previous, samples = tmp_path / "summary.json", tmp_path / "samples.jsonl"
     monkeypatch.setattr(sys, "argv", ["playback", "fixture", "play", "--strict", "--seconds",
-                                      "120", "--seek-forward", "480", "--samples", str(samples)])
+                                      "120", "--seek-forward", "480", "--samples", str(samples),
+                                      *flags])
     assert playback.main() == 0
     assert commands == [("loadfile", "fixture"), ("seek", target, "absolute+exact")]
     previous.write_text(capsys.readouterr().out)
@@ -207,3 +213,45 @@ def test_capture_to_replay_without_player(tmp_path, monkeypatch, capsys, cached,
     result = playback.replay(previous, samples, require_seek_window=120)
     assert result["ok"] and result["seek_evidence"] == "verified"
     assert result["samples"] == 136 and result["acceptance"]["observed_seconds"] == 120
+    log = playback.read_log(samples)
+    assert len(log) == 139
+    assert len(reads) == (len(log) if flags else 0) + (180 if "--fast-peers" in flags else 0)
+    assert all(pid == 42 for pid in reads)
+    extra = [row for row in log if "socket_reads" in row]
+    assert extra == (log[3:23] if "--fast-peers" in flags else [])
+    for row in extra:
+        assert len(row["socket_reads"]) == 9
+        assert [read["socket_unix"] for read in row["socket_reads"]] == pytest.approx(
+            [row["unix"] + slot / 10 for slot in range(1, 10)]
+        )
+
+
+@pytest.mark.parametrize("flags", [["--fast-peers"], ["--peers", "--fast-peers"],
+                                   ["--seek-forward", "480", "--fast-peers"]])
+def test_fast_peers_requires_both_options(tmp_path, monkeypatch, flags):
+    output = tmp_path / "samples.jsonl"
+    monkeypatch.setattr(sys, "argv", ["playback", "fixture", "play", "--seconds", "120",
+                                      "--samples", str(output), *flags])
+    with pytest.raises(SystemExit) as exc:
+        playback.main()
+    assert exc.value.code == 2 and not output.exists()
+
+
+def test_fast_peers_skips_late_reads(monkeypatch):
+    now = 0.35
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
+    def slow_read(pid):
+        advance(0.35)
+        return []
+
+    monkeypatch.setattr(playback, "time", SimpleNamespace(
+        monotonic=lambda: now, time=lambda: 1000 + now, sleep=advance,
+    ))
+    monkeypatch.setattr(playback, "player_sockets", slow_read)
+    reads = playback._extra_reads(42, 0, 0.85)
+    assert [row["socket_start_unix"] for row in reads] == pytest.approx([1000.4, 1000.8])
+    assert playback._extra_reads(42, 0, 1) == []

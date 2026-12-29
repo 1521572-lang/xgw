@@ -23,6 +23,8 @@ CONTROL_CASES = {
     "limit": "subscription_unconfirmed", "outside": "media_overlap_unconfirmed",
     "thin_overlap": "media_overlap_unconfirmed",
     "short_control": "media_overlap_unconfirmed",
+    "fast_single": "media_overlap_unconfirmed",
+    "fast_gap": "media_overlap_unconfirmed",
     "late_start": "media_overlap_unconfirmed",
     "early_end": "media_overlap_unconfirmed",
     "idle_tag": "subscription_counters_unconfirmed",
@@ -82,6 +84,18 @@ def _case(case):
         event["__REALTIME_TIMESTAMP"] = "105300000"
     elif case == "short_control":
         record.update(start_us=104200000, end_us=104900000)
+    elif case in ("fast_peers", "fast_single", "fast_gap"):
+        record.update(start_us=104200000, end_us=104900000)
+        player[3]["socket_reads"] = [
+            {"socket_start_unix": 104.25, "socket_unix": 104.26, "sockets": player[3]["sockets"]},
+            {"socket_start_unix": 104.75, "socket_unix": 104.76, "sockets": player[4]["sockets"]},
+        ]
+        if case == "fast_single":
+            player[3]["socket_reads"].pop()
+        elif case == "fast_gap":
+            player[3]["socket_reads"].insert(
+                1, {"socket_start_unix": 104.5, "socket_unix": 104.51, "sockets": []},
+            )
     elif case == "late_start":
         record["start_us"] += 1
     elif case == "early_end":
@@ -183,7 +197,8 @@ def test_control_rejects_false_split(tmp_path, case, monkeypatch, capsys, split)
         assert result["control_route"]["state"] == "journal_limit"
 
 
-@pytest.mark.parametrize("case", ["native", "bridge", "spare", "background", "two_intervals"])
+@pytest.mark.parametrize("case", ["native", "bridge", "spare", "background", "two_intervals",
+                                  "fast_peers"])
 def test_split_requires_media_and_one_subscription(tmp_path, case, monkeypatch, capsys, split):
     result = _verify(tmp_path, case, monkeypatch, capsys, split)
     assert result["ok"] and result["https_complete"] and result["media_overlap"]

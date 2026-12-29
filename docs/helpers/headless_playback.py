@@ -378,8 +378,33 @@ def player_sockets(pid):
         return []
 
 
-def capture(url, duration, output, required, seek, *, peers=False):
+def _socket_read(pid):
+    start = time.time()
+    sockets = player_sockets(pid)
+    return {"socket_start_unix": start, "sockets": sockets, "socket_unix": time.time()}
+
+
+def _extra_reads(pid, tick, deadline):
+    """Sample between playback ticks, skipping missed slots after a slow ss call."""
+    reads = []
+    for slot in range(1, 10):
+        target = tick + slot / 10
+        now = time.monotonic()
+        if target >= deadline:
+            break
+        if target < now:
+            continue
+        time.sleep(target - now)
+        if time.monotonic() >= deadline:
+            break
+        reads.append(_socket_read(pid))
+    return reads
+
+
+def capture(url, duration, output, required, seek, *, peers=False, fast_peers=False):
     """Return one phase. Begin timing only after playback starts or the seek lands."""
+    if fast_peers and (not peers or seek is None):
+        raise ValueError("fast_peers_requires_seek")
     rows, target, previous = [], None, None
     seek_request = None
     outcome = "elapsed"
@@ -413,9 +438,7 @@ def capture(url, duration, output, required, seek, *, peers=False):
                     row.update(mono=tick, unix=time.time())
                     if peers and tick - started < 180:
                         row["capture_started_unix"] = capture_started_unix
-                        row["socket_start_unix"] = time.time()
-                        row["sockets"] = player_sockets(proc.pid)
-                        row["socket_unix"] = time.time()
+                        row.update(_socket_read(proc.pid))
                     if not rows:
                         position = row["time-pos"]
                         if (number(position) and row["height"] == 720 and row["seeking"] is False
@@ -443,6 +466,9 @@ def capture(url, duration, output, required, seek, *, peers=False):
                     else:
                         rows.append(row)
                     row["eligible_phase"] = bool(rows)
+                    if fast_peers and rows and tick - rows[0]["mono"] < 20:
+                        deadline = min(tick + 1, started + 180, rows[0]["mono"] + 20)
+                        row["socket_reads"] = _extra_reads(proc.pid, tick, deadline)
                     log.write(json.dumps(row, allow_nan=False) + "\n")
                     log.flush()
                     if rows and tick - rows[0]["mono"] >= required + 15:
@@ -479,6 +505,9 @@ def main():
     play.add_argument("--samples", type=Path, required=True)
     play.add_argument("--peers", action="store_true",
                       help="Record private TCP endpoints and counters for the first 180 s")
+    play.add_argument("--fast-peers", action="store_true",
+                      help="With --peers and --seek-forward, sample sockets at up to 10 Hz "
+                           "for the first 20 s after the seek lands")
     play.add_argument("--strict", action="store_true",
                       help="Apply the complete-window playback and stall acceptance limits")
     saved = commands.add_parser("replay", help="Recompute saved strict playback without loading media")
@@ -486,6 +515,8 @@ def main():
     saved.add_argument("--require-seek-window", type=int, choices=PLAYBACK_SECONDS,
                        help="Require a verified 480 s seek beyond cache and this playback duration")
     args = parser.parse_args()
+    if args.action == "play" and args.fast_peers and not (args.peers and args.seek_forward):
+        parser.error("--fast-peers requires --peers and --seek-forward")
     try:
         if os.name != "posix":
             raise ValueError("dependencies")
@@ -506,7 +537,8 @@ def main():
             if duration < args.seconds + 65 + (args.seek_forward or 0):
                 raise ValueError("duration")
             rows, target, outcome = capture(url, duration, args.samples, args.seconds,
-                                            args.seek_forward, peers=args.peers)
+                                            args.seek_forward, peers=args.peers,
+                                            fast_peers=args.fast_peers)
             result = measure(rows, args.seconds, bitrate)
             if args.strict:
                 result["acceptance"] = playback_acceptance(rows, args.seconds)
