@@ -457,6 +457,72 @@ def test_wait_evidence_is_empty_for_an_unchanged_roster(replay):
     result = replay(rows, wait_for_stable_roster=True)
     assert result["swap_attempts"] == [] and result["roster_resets"] == 0
     assert result["last"]["elapsed_s"] == 310 and result["start_fresh_check"]
+    assert result["member_episodes"] == []
+
+
+def test_roster_episodes_track_recurring_failures_before_quiet_period(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 661, 10)]
+    for row in (rows[1], rows[3]):
+        row["state"] = "DEGRADED"
+        row["members"][0]["alive"] = False
+        row["selection"] = {"spares_ok": 1, "paths": 1, "rotation_decision": "no_plan"}
+    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600)
+    group, = result["member_episodes"]
+    assert [episode["outcome"] for episode in group] == ["recovered", "recovered"]
+    assert [episode["decisions"] for episode in group] == [{"no_plan": 1}, {"no_plan": 1}]
+    assert result["events"]["failed_again_after_recovery"] == 1
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 640
+    assert result["profile_activity"]["current_s"] == 600
+
+
+def test_roster_episodes_keep_open_failure_on_timeout(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 61, 10)]
+    for row in rows[2:]:
+        row["state"] = "DEGRADED"
+        row["members"][0]["alive"] = False
+    rows[3]["watchdog"]["phase"] = "checks"
+    result = replay(rows, wait_for_stable_roster=True)
+    episode, = result["member_episodes"][0]
+    assert episode["outcome"] == "open" and episode["dead_reads"] == 4
+    assert episode["duration_s"] is None and episode["end_s"] is None
+    assert result["reason"] == "XGW_PROFILE_QUIET_TIMEOUT" and not result["start_fresh_check"]
+
+
+def test_roster_episodes_distinguish_replacement_from_recovery(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 341, 10)]
+    rows[1]["state"] = "DEGRADED"
+    rows[1]["members"][0]["alive"] = False
+    for row in rows[2:]:
+        _swap_spare(row)
+    result = replay(rows, wait_for_stable_roster=True)
+    episode, = result["member_episodes"][0]
+    assert episode["outcome"] == "absent" and episode["duration_s"] is None
+    assert result["roster_resets"] == 1 and result["last"]["elapsed_s"] == 330
+    assert not result["events"].get("dead_to_alive") and result["start_fresh_check"]
+
+
+def test_roster_episodes_do_not_cross_measurement_gaps(replay):
+    rows = _completion_gap_rows(960)
+    rows[10]["state"] = "DEGRADED"
+    rows[10]["members"][0]["alive"] = False
+    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600,
+                    restart_after_completion_gap=True)
+    episode, = result["member_episodes"][0]
+    assert episode["outcome"] == "gap" and episode["duration_s"] is None
+    assert not result["events"].get("dead_to_alive")
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 950
+
+
+def test_roster_episodes_discard_unverified_process_or_roster(replay):
+    first, failed, changed = [_profile_snapshot(t) for t in (0, 10, 20)]
+    failed["state"] = "DEGRADED"
+    failed["members"][0]["alive"] = False
+    changed["members"][0]["fingerprint"] = "private-unconfirmed"
+    rejected = replay([first, failed, changed], wait_for_stable_roster=True)
+    assert rejected["reason"] == "XGW_MEMBERS_CHANGED" and rejected["member_episodes"] == []
+    restarted = replay([first, failed], wait_for_stable_roster=True, after=DAEMON._replace(pid=124))
+    assert restarted["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
+    assert restarted["member_episodes"] == [] and not restarted["start_fresh_check"]
 
 
 def test_member_episodes_stable_roster_requests_health_transition_timeline(replay, monkeypatch):

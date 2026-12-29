@@ -623,7 +623,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
     reason = None
     initial_time = initial_since = initial_roster = None
     activity = ProfileActivity(required_s) if wait_for_profile_quiet or profile_trace or wait_for_recovery else None
-    trace = RosterTrace(wall) if profile_trace else None
+    trace = RosterTrace(wall) if profile_trace or wait_for_stable_roster else None
     swaps = SwapTrace(wall) if swap_trace or wait_for_stable_roster else None
     limit = IDLE_START_LIMIT if wait_for_idle_start else DURATION
     if wait_for_profile_quiet:
@@ -694,6 +694,8 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
                                       wait_swaps=swaps)
                 if reason:
                     break
+                if trace is not None and row["kind"] == "complete":
+                    trace.add(raw, row, gap=series.completion_gap)
                 if swapped:
                     initial_roster = roster
                     roster_resets += 1
@@ -745,7 +747,11 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
         report["start_fresh_check"] = False
         report["profile_trace_limit_s"] = limit
         report["roster_transitions"] = trace.changes if report["status"] == "OBSERVED" else []
-        report["member_episodes"] = list(trace.episodes.values()) if report["status"] == "OBSERVED" else []
+    if trace is not None:
+        # A timeout can still describe completed failures. Discard episodes
+        # if the process, clock or roster could no longer be verified.
+        keep_episodes = report["status"] == "OBSERVED" or report["reason"] == "XGW_PROFILE_QUIET_TIMEOUT"
+        report["member_episodes"] = list(trace.episodes.values()) if keep_episodes else []
     if wait_for_stable_roster:
         report["swap_attempts"] = swaps.changes if swaps is not None else []
     elif swap_trace:
