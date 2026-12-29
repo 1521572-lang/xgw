@@ -1,0 +1,549 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-apply-r15-2026-12-29-ef1021ee",
+  "task_sha": "46941787a6e40eac1b5b39e6c545de0e0b947021",
+  "task_sha256": "b422b706a27ae9d966780ce13d896ee1784d234bb7b2b4dd28bba89ef01c01f5",
+  "card_sha256": "b422b706a27ae9d966780ce13d896ee1784d234bb7b2b4dd28bba89ef01c01f5",
+  "candidate": "ef1021ee30ed00043e88d4d327949dbb5a099212",
+  "parent": "49eb6c9a7615a1780ad7bc1f06eed017b3ae4a9d",
+  "bundle_base": "49eb6c9a7615a1780ad7bc1f06eed017b3ae4a9d",
+  "bundle_ref": "refs/heads/codex/mobile-r2-backup-window-20261229",
+  "bundle_sha256": "226598ff41487fdec96c5b9a48da22a4e98ef3dfc2560ca1043d0af6b3318e98",
+  "candidate_tar_sha256": "efc576840f0c533e69774a7f51d3828c72bddb10afd455ac0bdc0300656498bc",
+  "parent_tar_sha256": "c8a93fe4ff026d8cb9529278feef11588e2418884db76eeededf9ee9c5cf2037",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "prior_report_sha": "88ce3a55572c92d27548352baf4ac9191e796dcf",
+  "prior_task_sha": "6ae180d775bc12a781b2e054f657c325ceb8b1e4",
+  "prior_report_md_sha256": "1f69d477e8395bcad03f7c28d1d08d75e19d518077cbf011c24b9c072addb2e3",
+  "prior_report_json_sha256": "d14601b24ea183efff8d28f206542ecc9a89ffb84fac30fb20dacd4a442bab4d",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": true,
+  "started_at_utc": "2026-12-29T03:52:29Z",
+  "finished_at_utc": "2026-12-29T04:21:44Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_before": "0.2.0",
+    "release_bundle_after": "1.0.9",
+    "xray": "26.11.9",
+    "singbox": "1.14.10"
+  },
+  "apply_started": true,
+  "update_started": true,
+  "rollback_required": false,
+  "rollback_complete": null,
+  "rollback_full": null,
+  "rollback_available": true,
+  "confirmed_version": "R2",
+  "confirmed_release_bundle": "1.0.9",
+  "confirmed_bundle_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "apply_archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "qt_fingerprint_after": "0ca812dfc4852181",
+  "qt_fingerprint_before": "567839ff1b755248",
+  "cli_version_reported": "0.2.0",
+  "card_note": {
+    "location": "A binding variable pair",
+    "card_value": "docs/reports/p1-mobile-r2-swap-evidence-2026-12-29-49eb6c9a",
+    "actual_value": "docs/reports/p1-mobile-r2-backup-window-2026-12-29-ef1021ee",
+    "explanation": "all subsequent A assertions (HEAD==report commit, previous.json, job_id of pre-admission, prior_report_sha, health_report_sha) refer to R2-BACKUP-WINDOW report 88ce3a55; binding executed against 88ce3a55; all SHA/parent/branch/bundle/NEXT_STEP checks matched; card typo, not data discrepancy"
+  },
+  "precondition_check": {
+    "head": "88ce3a55572c92d27548352baf4ac9191e796dcf",
+    "task_commit_ancestor": true,
+    "card_sha_matched": true,
+    "next_step_task_matched": true,
+    "apply_report_absent_before": true,
+    "archive_delta": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=38",
+    "strict_window": "PASS",
+    "status_allowed": true
+  },
+  "pre_apply_final_readiness": {
+    "executed": true,
+    "rc": 0,
+    "seconds": 325,
+    "started_utc": "2026-12-29T03:53:29Z",
+    "ended_utc": "2026-12-29T03:58:34Z",
+    "reason": null,
+    "blocked_by": [],
+    "state": "CHECKS_PASSED",
+    "member_followup": null,
+    "member_followup_reason": "not required: strict readiness passed on first attempt; original snapshot retained",
+    "observed_s": 320.391,
+    "measurement_span_s": 320.511,
+    "longest_idle_s": 320.391,
+    "busy_reads": 0,
+    "idle_resets": 0,
+    "unmeasured_reads": 0,
+    "measurement_resets": 0,
+    "completed": 15,
+    "checkpoints": 9,
+    "repeated": 9,
+    "snapshot": {
+      "state": "HEALTHY",
+      "ready": true,
+      "members": {
+        "alive": 5,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "issues": [],
+      "reasons": [],
+      "assembly_state": "idle",
+      "decision": "state_not_eligible",
+      "fresh": true,
+      "snapshot_age_s": 8.5,
+      "measured_health_required": true
+    },
+    "systemd": {
+      "state": "STABLE",
+      "first_confirmed": 5,
+      "second_confirmed": 5,
+      "pending_before": 0,
+      "pending_after": 0
+    },
+    "installed": {
+      "state": "BASELINE",
+      "expected": 636,
+      "matched_baseline": 636,
+      "matched_candidate": 599,
+      "changed": 37,
+      "drift": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "registered_units": {
+      "matched": 10,
+      "expected": 10
+    },
+    "release_bundle": {
+      "source": "VALID",
+      "target": "MATCH",
+      "version": "1.0.9"
+    },
+    "desktop_entrypoints": {
+      "launcher": "MATCH",
+      "desktop_file": "MATCH",
+      "session": "MATCH"
+    },
+    "daemon_snapshot": "current"
+  },
+  "timeline_utc": {
+    "start": "2026-12-29T03:52:29Z",
+    "pin_done": "2026-12-29T03:52:50Z",
+    "console_and_stage_ready": "2026-12-29T03:53:04Z",
+    "final_readiness_start": "2026-12-29T03:53:29Z",
+    "final_readiness_end": "2026-12-29T03:58:34Z",
+    "backup_start": "2026-12-29T03:58:34Z",
+    "backup_end": "2026-12-29T03:58:52Z",
+    "final_host_ready": "2026-12-29T03:58:59Z",
+    "apply_started": "2026-12-29T03:58:59Z",
+    "install_end": "2026-12-29T04:01:17Z",
+    "post_upgrade_verified": "2026-12-29T04:08:37Z",
+    "gui_stamp_checked": "2026-12-29T04:08:56Z",
+    "gui_web_checks": "2026-12-29T04:18:00Z",
+    "default_window_restored": "2026-12-29T04:19:40Z",
+    "finished": "2026-12-29T04:21:44Z"
+  },
+  "conclusion": null,
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "CONTRACTS": null,
+    "HOST_READY": null,
+    "CONSOLE": null,
+    "BACKUP": null,
+    "DB_BACKUP": null,
+    "FINAL_HOST_READY": null,
+    "APPLY": null,
+    "POST_FILES": null,
+    "SERVICES": null,
+    "VPN": null,
+    "LAN_WAN": null,
+    "DATABASE": null,
+    "GUI": null,
+    "WEB": null,
+    "MOBILE_GROUP": null,
+    "UPDATE": null,
+    "ROLLBACK": null
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "CONTRACTS": "PASS",
+    "HOST_READY": "PASS",
+    "CONSOLE": "PASS",
+    "BACKUP": "PASS",
+    "DB_BACKUP": "PASS",
+    "FINAL_HOST_READY": "PASS",
+    "APPLY": "PASS",
+    "POST_FILES": "PASS",
+    "SERVICES": "PASS",
+    "VPN": "PASS",
+    "LAN_WAN": "PASS",
+    "DATABASE": "PASS",
+    "GUI": "PASS",
+    "WEB": "PASS",
+    "MOBILE_GROUP": "PASS",
+    "UPDATE": "PASS",
+    "ROLLBACK": "AVAILABLE",
+    "OVERALL": "PASS",
+    "install_possible": true,
+    "apply_started": true,
+    "update_started": true,
+    "rollback_required": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 21,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "tests": 413,
+      "passed": 413,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONSOLE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "vpn_before": "PASS xray",
+      "prerequisites": "PASS",
+      "first_error": null
+    },
+    "BACKUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 18,
+      "boundary_start": "PASS",
+      "boundary_end": "PASS",
+      "payload_live_compare": "PASS",
+      "payload_saved_compare": "PASS",
+      "first_error": null
+    },
+    "DB_BACKUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "quick_check": "ok",
+      "first_error": null
+    },
+    "FINAL_READINESS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 325,
+      "window_check": "CHECKS_PASSED",
+      "observed_s": 320.391,
+      "longest_idle_s": 320.391,
+      "first_error": null
+    },
+    "FINAL_HOST_READY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "PASS",
+      "rc": 0,
+      "started_utc": "2026-12-29T03:58:59Z",
+      "ended_utc": "2026-12-29T04:01:17Z",
+      "seconds": 138,
+      "installer_summary": {
+        "ok": 37,
+        "warn": 7,
+        "fail": 0,
+        "warnings_after_checks": 1
+      },
+      "first_error": null
+    },
+    "POST_FILES": {
+      "status": "PASS",
+      "rc": 0,
+      "files": 636,
+      "units": 10,
+      "bundle": "1.0.9",
+      "state": "CANDIDATE",
+      "first_error": null
+    },
+    "SERVICES": {
+      "status": "PASS",
+      "rc": 0,
+      "health": "HEALTHY",
+      "xgw": {
+        "state": "active",
+        "restarts": 0,
+        "started_utc": "2026-12-29T04:01:15Z"
+      },
+      "xray": {
+        "state": "active",
+        "restarts": 0
+      },
+      "singbox_active_generation": "active",
+      "singbox_service": "inactive (by design)",
+      "failed_units": 0,
+      "tray": "running",
+      "two_complete_measurements": true,
+      "first_error": null
+    },
+    "VPN": {
+      "status": "PASS",
+      "rc": 0,
+      "before": {
+        "http": 200,
+        "route": "xray"
+      },
+      "after": {
+        "http": 200,
+        "route": "xray",
+        "matched_pinned_outbound": null
+      },
+      "direct_exit": false,
+      "first_error": null
+    },
+    "LAN_WAN": {
+      "status": "PASS",
+      "rc": 0,
+      "network_config_compare": "PASS",
+      "capture": "on",
+      "fail_mode": "closed",
+      "lan_if": "enp4s0",
+      "dhcp": "active",
+      "nftables": "active",
+      "first_error": null
+    },
+    "DATABASE": {
+      "status": "PASS",
+      "rc": 0,
+      "quick_check": "ok",
+      "user_version_match": true,
+      "first_error": null
+    },
+    "GUI": {
+      "status": "PASS",
+      "rc": 0,
+      "stamp": "0ca812dfc4852181",
+      "interfaces_checked": [
+        "proton-native (default)",
+        "builtin"
+      ],
+      "mobile_group_visible": true,
+      "mobile_selection_blocked": true,
+      "mobile_permission_enabled": false,
+      "first_error": null
+    },
+    "WEB": {
+      "status": "PASS",
+      "rc": 0,
+      "pages": {
+        "index": "MATCH",
+        "zapret2": "MATCH"
+      },
+      "assets": {
+        "app_js": "MATCH",
+        "app_css": "MATCH",
+        "zapret2_js": "MATCH",
+        "zapret2_css": "MATCH"
+      },
+      "api_state": 200,
+      "mobile_lists": false,
+      "mobile_servers": 222,
+      "hard_reload": true,
+      "mobile_group_visible": true,
+      "mobile_selection_blocked": true,
+      "regular_marked_rows": 0,
+      "first_error": null
+    },
+    "MOBILE_GROUP": {
+      "status": "PASS",
+      "rc": 0,
+      "mobile_rows": 222,
+      "all_marked_mobile_list": true,
+      "mobile_flag_true": 222,
+      "skip_label": 222,
+      "status_skipped": 222,
+      "distinct_fingerprints": 222,
+      "regular_members": 3,
+      "regular_spares": 58,
+      "regular_servers": 61,
+      "regular_overlap_fingerprint_or_tag": 0,
+      "before_balancer_members": 5,
+      "retained_regular_members": 3,
+      "moved_to_mobile_only": 2,
+      "active_nodes_reported": 5,
+      "permission_enabled": false,
+      "subscriptions_changed": false,
+      "first_error": null
+    },
+    "UPDATE": {
+      "status": "PASS",
+      "rc": 0,
+      "update_started": true,
+      "confirmed_version": "R2",
+      "first_error": null
+    },
+    "ROLLBACK": {
+      "status": "AVAILABLE",
+      "executed": false,
+      "rc": null,
+      "rollback_required": false,
+      "rollback_complete": null,
+      "rollback_full": null,
+      "reason": "installation succeeded; backup and baseline installer retained privately",
+      "first_error": null
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "post_install_state": {
+    "state": "HEALTHY",
+    "since_utc": "2026-12-29T04:01:15Z",
+    "pending_restart": false,
+    "singbox_pending": false,
+    "capture_mode": "on",
+    "capture_fail_mode": "closed",
+    "mobile_lists": false,
+    "mobile_servers_count": 222,
+    "members_alive": 3,
+    "members_dead": 0,
+    "members_unmeasured": 0,
+    "active_nodes": 5,
+    "spares": 58,
+    "regular_servers": 61,
+    "removed": 6,
+    "singbox": {
+      "version": "1.14.10",
+      "alive": true,
+      "generation": "blue",
+      "servers": 0
+    },
+    "xray": {
+      "version": "26.11.9",
+      "ok": true
+    },
+    "pinned_manual": "present (unchanged by mobile clicks)",
+    "tray": "running",
+    "gui_default_running": true
+  },
+  "limitations": [
+    {
+      "item": "installer warning after checks",
+      "detail": "candidate sing-box config was rejected by installer because changing DNS section would require restarting Xray; previous sing-box generation kept active",
+      "impact": "Xray and active sing-box generation healthy; mobile group (disabled) and UI/daemon installed; no pending_restart/pending config flags; no direct exit"
+    },
+    {
+      "item": "pre-check warnings",
+      "detail": "installer reported 7 pre-check WARN (QUIC buffers, UDP GRO, DNS protection mode, probe hosts, bootstrap DNS); 0 FAIL",
+      "impact": "non-blocking, existing configuration preserved"
+    }
+  ],
+  "evidence": {
+    "gui_qt": {
+      "default_source": "proton-native",
+      "builtin_verified": true,
+      "group_text": "Мобильный интернет",
+      "mobile_rows_seen": 222,
+      "toggle_text": "Разрешить для VPN",
+      "selection_control_disabled": true,
+      "row_click_changed_pin": false
+    },
+    "web": {
+      "dom_mobile_box_visible": true,
+      "dom_mobile_count": "222 · отключены для VPN",
+      "dom_mobile_rows": 222,
+      "dom_mobile_rows_marked": 222,
+      "dom_mobile_off_rows": 222,
+      "dom_mobile_choose_buttons": 0,
+      "dom_mobile_action_buttons": 0,
+      "dom_regular_rows": 43,
+      "dom_regular_marked": 0,
+      "mobile_fps_in_regular_dom": 0,
+      "pin_unchanged_after_click": true,
+      "toggle_not_clicked": true
+    },
+    "mobile_analysis": {
+      "regular_marked_rows_initial_check": "2 server rows + 2 spare rows matched broad marker only due to country name containing substring 'бел' (Belarus); verified not mobile-list markers, mobile flag absent, fingerprint/tag overlap with mobile group 0",
+      "marker_variants": {
+        "белые списки": 219,
+        "белых списков": 3
+      },
+      "without_marker": 0
+    }
+  },
+  "artifacts": {
+    "a_log": "af869364fdeea8beaeb81a544b45cc93e3b7dd2d100707b11b13104e603f0976",
+    "b_log": "d2e224ca94ce8c83c54f378583c259a58538518c1ae0017fbf5594f54cdcb30d",
+    "c_log": "a9f7976bc2b78939aaa861522d4bdc1800aa79ae20cb874fac9e9b0f8954e65a",
+    "d_log": "aa95a9c70022afcd2943367e178cf916e249980efcc0c2660e21b402ab7b210c",
+    "d2_log": "feabca3f131224cd78437ce8f63268e1795f0e9b60e6d5959fd060f4f9cf6b88",
+    "identity": "6bb1b651ac16fb04d949817013816efdac648a6a5e207bf801a05b3b919152ce",
+    "final_readiness_json": "900fbbd7981731b76bcd07d6bede26e5048b967bbc44512840f9356f34a5d1ad",
+    "final_readiness_rc": "4f06d93bc528e51a2e2b00803a299d14d4e0048f7c58068ca3a9645e51bd8a1b",
+    "final_readiness_log": "632328bf7b1ef321ef5c1784dba608637396e260c0956a176a9bfd35a8d3d379",
+    "backup_start": "1dc4bd0410a9b51096d3f4e1bdccffe93d41a51544182da9b4974f0d1d5463f6",
+    "backup_end": "d781079990f925dfff0eb82fe82900ba350aa708ead3948242203ca5a48e91a6",
+    "apply_started": "c356b1592bc177f10bab772c80d1a4ce9169a25f63faed1b20222f13b9e5bdef",
+    "apply_rc": "674025f30307bf789c4fa9ee335dcaf4176114d60640be182379fa14e5b6c00e",
+    "install_log": "fa9cdabbec9aa64e40af8cfb8fe72b8db0c6504a8ec572b07747ad199d5a48c2",
+    "upgrade_log": "47b0b47c022445ee65184f5162f6ffae7c15e014eebb370c40727ff31f593a36",
+    "vpn_before": "d5ca88d79bfd3094e51d4433caf20ba2e110f1a1fc650f7cd814b323e8f1a1e1",
+    "vpn_after": "656c5b1689feb95ff7f72354cf7a8a2649213da0333027e78ea51f9fd1d1e67b",
+    "check_ready": "3c6f75889f8b17683ed4fa774aef9740ca32bfc535a340f6a7b291fa030c0017",
+    "check_ready_sha256": "d3a00b1d675847a8676d341d9d14b43f236adae1d9bf455f49dbcc4d94e8dea4",
+    "payload_tar": "d941e99db097d25aa5360960dcf3a495b48e06774825c0177f06e3be91458bd2",
+    "state_db_backup": "8caa22e41d2fc19e8d368a7b5bbb03c1da467ae5bbd433a9607a6695abd945b5",
+    "backup_sha256": "0dc36fd328190ae99303d763ae960dc427eea880f680a23f67d6a443f394b9af",
+    "network_tar": "f0984201a76d99c0e076e200ba8ede2d89b4b657dd5e70c3bb705e251a7b4e54",
+    "runtime_before": "e8f4dd2b43a0d730ce4c86b37932b89a7301fd98112af2e50fba5c2dfb7461e2",
+    "runtime_opening": "e8f4dd2b43a0d730ce4c86b37932b89a7301fd98112af2e50fba5c2dfb7461e2",
+    "backup_boundary": "deb8cef309548fff646d62c598cb15544c251f167b65d1fc24e3b8318b163d1c",
+    "opening_sha256": "7a5edfe2934cf1c8ea61d9feac212056f7d220b18ca67e0cf2f0ea22dda9149e",
+    "api_state_private": "25eaec17db72d2294fdd594e26727a71403274904b12cbf96f1c21f4554eeb2d",
+    "web_mobile_png": "af0e573213bf1576d0ec9ae100df81fb1d9f6593a5fddf27be8fe9f9ed7e8c21",
+    "screenshots": {
+      "xgw": "49eb3883ffa3f5877d84a584d55d3a74213c9c4dfc6fec0b96952d9f040a3baf",
+      "sources": "03356c3657a62937d403d8c994aff4d2696c06f155655aac89d78988fb6ed3de",
+      "mobile_qt": "4e2a6e5046c418d816c3c4cd51157b254bf54afa650048bbadc8a68c8e5c02c4",
+      "mobile_qt_expanded": "6c40ce1e998e7cbf62c33d99670f012acfaa78aed0f6b30df2de5a6171d99a6a",
+      "mobile_click": "a0f1b2d95d74fc1271f716906a0fc953be4e661822fa8d7a53f6696b0dfa9725",
+      "builtin": "2ae6263f161a295d3ec72bb97285a7d3ad354d161a5de6a6ad2ab48e47ac901b",
+      "builtin_servers": "5d27e0bae449e649c3f32680f12b16a7b7b354f1e5050d94c1ea51979b2b6b32",
+      "builtin_mobile": "ce6976dce373869a7948cfece04195eb00468524206283636fe56e29a25318ed",
+      "chromium_reloaded": "3fd4e13b4aa0fac33cae140ddddcb57c48a8bf70b0e8c79b541137a552c0d18e"
+    }
+  },
+  "preservation": {
+    "backup_retained_privately": true,
+    "backup_path_private": true,
+    "baseline_installer_retained": true,
+    "pin_cleaned_after_report": true,
+    "old_reports_untouched": true,
+    "published_raw_configs": false,
+    "published_raw_logs": false,
+    "published_raw_state": false,
+    "published_screenshots": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
