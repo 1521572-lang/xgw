@@ -1,0 +1,408 @@
+{
+  "schema": 1,
+  "job_id": "p2-gui-active-mobile-2026-12-29-e5a56e9a",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "Qt GUI verification in disposable offline VM; working gateway untouched",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "network_used_in_guest": false,
+  "task_sha": "bfd334d089398a68d064379daf9aa70e665f77e9",
+  "task_sha256": "526045a895d444950179c6142c75dab7bd139b6f14858e5782cb7083353d22fc",
+  "candidate": "e5a56e9aca6ca595c17d51b4396129e364d6dfed",
+  "parent": "f4d6a3dda5549be704c64db3da53b427311c915d",
+  "bundle_ref": "refs/heads/codex/gui-active-mobile-20261229",
+  "bundle_sha256": "06b4140f3a4ffbb4c79c793af044299fd95a427c713d3a6f3a678e310d5b2f30",
+  "candidate_tar_sha256": "d7191e6a2c4efd4ea0aed0c39fbf06563326c147af7d27ccabfd1ee19872a78b",
+  "parent_tar_sha256": "6df6302a3b3caa449c9171f126c3f32b197145b97b9367ee4192eee99f5f4ceb",
+  "files_sha256": "3759e64148fbd783068c51838ebc71a82d70dcf76c22908aedf76027db4b24c5",
+  "files": [
+    "tests/test_vpn_ui_dashboard.py",
+    "vpn_ui/xgw/backend.py",
+    "vpn_ui/xgw/overview.py"
+  ],
+  "gui_sha256": "ead5bc8ebb5a14e9eb051a5b47c2c68b85078bd5a44dc1ff26f987625d628b29",
+  "gui": [
+    "vpn_ui/xgw/backend.py",
+    "vpn_ui/xgw/overview.py"
+  ],
+  "delta_sha256": "6d44019b4daaac6a39f4cb76eed38b28be85cef5005a6cc96277b56b7c4f921e",
+  "delta": [
+    "src/xgw/watch/status.py",
+    "vpn_ui/xgw/backend.py",
+    "vpn_ui/xgw/overview.py"
+  ],
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "names_count": 39,
+  "prior_report_sha": "dcc46d212877a8f4f10a386ec87778dd8218080a",
+  "prior_report_md_sha256": "cc8c53189facf1ddc6d2fdc5b1d00af71c4959f7a1e721665717ef88853185b7",
+  "prior_report_json_sha256": "f44139903ae3b064445f119d30cc518486818635222298a700bf78c37caa5956",
+  "started_at_utc": "2026-12-29T18:23:00Z",
+  "finished_at_utc": "2026-12-29T18:39:38Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "sqlite": "3.45.1",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 102,
+    "ahead_of_r2_base": 42
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "174cf1fc747d607bf6a6ea28822135f51a0057bdcfdcad9dd5129a36cd242fba",
+    "files": {
+      "candidate.tar": "d7191e6a2c4efd4ea0aed0c39fbf06563326c147af7d27ccabfd1ee19872a78b",
+      "delta": "6d44019b4daaac6a39f4cb76eed38b28be85cef5005a6cc96277b56b7c4f921e",
+      "gui": "ead5bc8ebb5a14e9eb051a5b47c2c68b85078bd5a44dc1ff26f987625d628b29",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "parent.tar": "6df6302a3b3caa449c9171f126c3f32b197145b97b9367ee4192eee99f5f4ceb",
+      "prior.xml": "1df762c5346ffb077ab515baf1ed6fc092dc24736ea48bdc2304fed47a981548"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "BASELINE": "PASS",
+    "TARGET": "PASS",
+    "DASHBOARD": "PASS",
+    "SIDEBAR": "PASS",
+    "WINDOW": "PASS",
+    "MAP": "PASS",
+    "X11": "PASS",
+    "PRIOR_XML": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "BASELINE",
+    "expected": true,
+    "detail": "6 expected failures on parent: legacy_name, legacy_alias, legacy_selected, retired, mobile_pin, mobile_main; one passed: mobile_selected",
+    "parent_rc": 1,
+    "candidate_failures": 0
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "3759e641…",
+      "gui_sha256": "ead5bc8e…",
+      "delta_sha256": "6d44019b…",
+      "names_sha256": "5c363e68…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 102,
+      "ahead_r2_base": 42
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "174cf1fc…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "accepted_image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "overlay_created": true,
+      "accepted_image_unchanged": true,
+      "qemu_img_check_exit": 0,
+      "overlay_allocated_pct": 0.74
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "offline_guest": "PASS",
+      "packages": "PASS",
+      "kernel": "6.8.0-155-generic",
+      "python": "3.12.3",
+      "sqlite": "3.45.1",
+      "pytest": "8.4.2",
+      "pyqt6": "6.6.1",
+      "qt": "6.4.2",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "environment_identical_to_accepted": true,
+      "discrepancies": []
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 1,
+      "expected_failures": 6,
+      "passed": 1,
+      "failed": 6,
+      "first_error": "expected: 6 hidden-server scenarios fail on parent because stale hidden server remains current or map shows country; no import/fixture errors",
+      "cases": [
+        {
+          "case": "legacy_name",
+          "outcome": "failure",
+          "first_mismatch": "hidden legacy tag remains active instead of no active/automatic choice",
+          "cause": "stale name pin not cleared when server is hidden"
+        },
+        {
+          "case": "legacy_alias",
+          "outcome": "failure",
+          "first_mismatch": "hidden legacy tag remains active instead of no active/automatic choice",
+          "cause": "stale alias keeps hidden server as current"
+        },
+        {
+          "case": "legacy_selected",
+          "outcome": "failure",
+          "first_mismatch": "map country is non-empty instead of empty",
+          "cause": "selected hidden server still drives map country"
+        },
+        {
+          "case": "retired",
+          "outcome": "failure",
+          "first_mismatch": "hidden retired tag remains active instead of no active/automatic choice",
+          "cause": "retired server not excluded from active choice"
+        },
+        {
+          "case": "mobile_pin",
+          "outcome": "failure",
+          "first_mismatch": "hidden tag remains active instead of no active/automatic choice",
+          "cause": "disabled mobile group not excluded with pin"
+        },
+        {
+          "case": "mobile_main",
+          "outcome": "failure",
+          "first_mismatch": "hidden tag remains active instead of no active/automatic choice",
+          "cause": "disabled mobile group not excluded with main"
+        },
+        {
+          "case": "mobile_selected",
+          "outcome": "passed",
+          "first_mismatch": null,
+          "cause": "previous behavior preserved"
+        }
+      ],
+      "xml_sha256": "cf3168b2139faaa057fdb10975f33001e2dfc6a4ebbbbf69728573ca8abf85de",
+      "log_sha256": "62c10b12c4c250d343cd51174f4db44d7929a898e3166ee434a2642d47a6b1fd"
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 22.24,
+      "xml_sha256": "383599d9ef6feaa54deb75d37d5d2f31b8f50cc83bce813ec678ebc74c3d1255",
+      "log_sha256": "00e29008e38dd50a30bd22db04e87f7a067ac21088e3a81ae484b0b445aacaa4"
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 104,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 220.43,
+      "xml_sha256": "db35007071d50a3bf50094d6feaeef6738c6cd1af529283fd48f8ce9ae815b5d"
+    },
+    "SIDEBAR": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 20.82,
+      "xml_sha256": "6fddec3210b4036c97e8ae53a2cb5506939dd24e2d02052630f691ffcee89656"
+    },
+    "WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 39.28,
+      "xml_sha256": "fbc91279adaa96b54822ef6c22d8649cda7651b06a51f3e4df0ef1badd03de47"
+    },
+    "MAP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 7.93,
+      "xml_sha256": "d91c5a4fc66d4392e57f2bbc1fdaed7afce316fd587a3ce166ad98bb24797a77"
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 28.66,
+      "xml_sha256": "02d6645cbf64512b52e8ef705c602100d73586d37d5df2b416d239f8e6e1ce70",
+      "repeats": 9,
+      "note": "Xvfb + dbus-run-session; 7 TARGET plus 2 additional restoration scenarios"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "1df762c5346ffb077ab515baf1ed6fc092dc24736ea48bdc2304fed47a981548",
+      "previous_cases": 91,
+      "previous_passed": 91,
+      "disjoint": true
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": [],
+      "vm_elapsed_s": 586
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "suites": {
+    "TARGET": {
+      "passed": 7,
+      "failed": 0,
+      "seconds": 22.24,
+      "xml_sha256": "383599d9ef6feaa54deb75d37d5d2f31b8f50cc83bce813ec678ebc74c3d1255"
+    },
+    "DASHBOARD": {
+      "passed": 104,
+      "failed": 0,
+      "seconds": 220.43,
+      "xml_sha256": "db35007071d50a3bf50094d6feaeef6738c6cd1af529283fd48f8ce9ae815b5d"
+    },
+    "SIDEBAR": {
+      "passed": 44,
+      "failed": 0,
+      "seconds": 20.82,
+      "xml_sha256": "6fddec3210b4036c97e8ae53a2cb5506939dd24e2d02052630f691ffcee89656"
+    },
+    "WINDOW": {
+      "passed": 9,
+      "failed": 0,
+      "seconds": 39.28,
+      "xml_sha256": "fbc91279adaa96b54822ef6c22d8649cda7651b06a51f3e4df0ef1badd03de47"
+    },
+    "MAP": {
+      "passed": 1,
+      "failed": 0,
+      "seconds": 7.93,
+      "xml_sha256": "d91c5a4fc66d4392e57f2bbc1fdaed7afce316fd587a3ce166ad98bb24797a77"
+    },
+    "X11": {
+      "passed": 9,
+      "failed": 0,
+      "seconds": 28.66,
+      "xml_sha256": "02d6645cbf64512b52e8ef705c602100d73586d37d5df2b416d239f8e6e1ce70",
+      "note": "XVFB + dbus-run-session; 7 TARGET + 2 extra restoration scenarios"
+    }
+  },
+  "findings": {
+    "unique_ids": 158,
+    "total_target_dashboard_sidebar_window_map": 165,
+    "x11_repeats": 9,
+    "no_skips": true,
+    "target_subset_of_dashboard": true,
+    "target_subset_of_x11": true,
+    "baseline_expected_failures": 6,
+    "baseline_passed": 1,
+    "restoration": "after permission restored and gateway confirms, country and server info restored; after repeated ban they disappear again; single selected without pin/main uses only available route; normal subscription shown after return",
+    "gateway_actions": 0,
+    "vm": {
+      "kvm": true,
+      "vcpu": 4,
+      "memory_mb": 4096,
+      "network": "-nic none",
+      "input_disk": "read-only ext4",
+      "result_disk": "rw ext4",
+      "shared_dirs": false,
+      "guest_interfaces": [
+        "lo"
+      ],
+      "new_instance_id": true,
+      "serial_log_private": true,
+      "qemu_rc": 0,
+      "guest_power_down": true,
+      "image_check": "no errors",
+      "accepted_image_unchanged": true,
+      "elapsed_s": 586
+    }
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "verification in disposable Qt VM only; working gateway and network untouched",
+    "BASELINE intentionally runs on parent with only the candidate test copied; 6 expected failures reproduce stale hidden-server behavior; this is not a regression on candidate",
+    "broad Qt suites take several minutes; DASHBOARD 220 s",
+    "no live RustDesk/YouTube/field checks; those remain NOT_RUN"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "serial_log_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_guest_identifiers": false
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "day_selective_detail": "NOT_RUN"
+}
