@@ -10,7 +10,7 @@ from ..core.bridge import VpnUiBridge
 from ..core.state import ConnectionState, ServerNode
 from ..qt import QtCore, Signal
 from .catalog import POOL, catalog
-from .overview import WanSample
+from .overview import WanSample, current_server
 
 
 class GuardedApiClient(api.ApiClient):
@@ -260,17 +260,17 @@ class XgwBridge(VpnUiBridge):
             state = ConnectionState.CONNECTED
         else:
             state = ConnectionState.DISCONNECTED
-        main = model.main_server(self.state) if self.state else None
         self.active_id = ""
         if (state is ConnectionState.CONNECTED and self._confirmed_vpn()
-                and not model.pool_house(self.state) and main):
-            self.active_id = main.tag
-        if remember and self.active_id:
-            # Resolve shortcuts against the current catalog. Never store names or credentials.
-            current = next((e for e in self.entries if e.id == self.active_id), None)
-            if current:
-                key = (current.source, current.id)
-                self.recent = [key, *(item for item in self.recent if item != key)][:12]
+                and not model.pool_house(self.state)):
+            main = model.main_server(self.state)
+            current = next((e for e in self.entries if main and e.id == main.tag), None)
+            if current is not None:
+                self.active_id = current.id
+                if remember:
+                    # Keep shortcut keys only, never names or credentials.
+                    key = (current.source, current.id)
+                    self.recent = [key, *(item for item in self.recent if item != key)][:12]
         self.update_connection_state(state, self.active_id or "auto", power.sub)
         self.gateway_changed.emit()
 
@@ -291,16 +291,7 @@ class XgwBridge(VpnUiBridge):
         if model.pool_house(state):
             flow = model.pool_flow(state) or {}
             return str(flow.get("endpoint_country") or "").upper()
-        main = model.main_server(state)
-        servers = list(state.get("servers") or [])
-        if state.get("mobile_lists") is True:
-            servers.extend(state.get("mobile_servers") or [])
-        if main is not None:
-            row = next((row for row in servers if row.get("tag") == main.tag), {})
-        else:
-            selected = [row for row in servers if row.get("selected")]
-            # Балансировщик может использовать несколько серверов одновременно.
-            row = selected[0] if len(selected) == 1 else {}
+        _, row = current_server(state)
         return str(row.get("endpoint_country") or "").upper()
 
     def close(self):

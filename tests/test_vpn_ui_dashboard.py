@@ -348,6 +348,55 @@ def test_mobile_group_stays_separate_and_restores_subscription_filter(dashboard,
     assert pane.mobile_toggle.isHidden() and mobile["tag"] not in pane._rows
 
 
+@pytest.mark.parametrize("case", ["legacy_name", "legacy_alias", "legacy_selected", "retired",
+                                  "mobile_pin", "mobile_main", "mobile_selected"])
+def test_hidden_server_cannot_be_current(dashboard, case):
+    from vpn_ui.xgw.catalog import MOBILE
+    from vpn_ui.xgw.overview import overview
+
+    window, data = dashboard
+    bridge = window.bridge
+    first = data["servers"][0]
+    tag = first["tag"]
+    row = dict(first, name="Старый сервер", endpoint_country="PL")
+    state = dict(data, servers=[row], pin={"tag": tag, "until": None}, main=None)
+    if case in ("legacy_name", "legacy_selected"):
+        row["name"] = "Бел. списки"
+        if case == "legacy_selected":
+            state["pin"] = None
+            row["selected"] = True
+    elif case == "legacy_alias":
+        state["servers"].append(dict(row, name="Белые списки", source="other", tag="proxy-pl-1234"))
+    elif case == "retired":
+        row["skip"] = "retained"
+    else:
+        state.update(servers=[], mobile_servers=[row], mobile_lists=False)
+        if case != "mobile_pin":
+            state["pin"] = None
+            state["main"] = {"tag": tag} if case == "mobile_main" else None
+            row["selected"] = True
+
+    bridge.on_state(state)
+    assert not bridge.active_id and bridge.connection.server_id == "auto"
+    assert bridge.map_country() == "" and window.map.focus_code == ""
+    assert overview(state, False).server == "Автовыбор XGW"
+    assert not any(entry.id == tag for entry in bridge.entries)
+    if case.startswith("mobile_"):
+        bridge.on_state(dict(state, mobile_lists=True))
+        assert bridge.map_country() == "PL" and window.map.focus_code == "PL"
+        if case != "mobile_selected":
+            assert bridge.active_id == tag and bridge.recent[0] == (MOBILE, tag)
+            assert overview(bridge.state, False).server == row["name"]
+        bridge.on_state(state)
+        assert not bridge.active_id and not bridge.map_country()
+        assert window.map.focus_code == ""
+        assert not any(entry.id == tag for entry in bridge.entries)
+
+    bridge.on_state(data)
+    assert bridge.active_id == tag and window.map.focus_code == "NL"
+    assert bridge.recent[0] == ("sub:main", tag)
+
+
 def test_header_click_sorts_speed_and_keeps_selection(dashboard):
     window, data = dashboard
     pane = window.sidebar
