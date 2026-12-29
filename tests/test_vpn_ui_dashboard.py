@@ -312,6 +312,41 @@ def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
     assert not any(e.choosable for e in bridge.entries)
 
 
+def test_subscription_picker_shows_both_catalogs_with_one_reply(dashboard):
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    picker = pane.source_picker
+    rows = [dict(data["servers"][0], source="primary", status="member", alive=True,
+                 responding=True),
+            dict(data["servers"][1], source="backup", status="member", alive=False,
+                 responding=False)]
+    state = dict(data, sources=["primary", "backup", "manual"],
+                 subscriptions=[{"name": "primary", "servers": 1},
+                                {"name": "backup", "servers": 1}],
+                 servers=rows, members=[], spares=[], pin=None, main=None, removed=[])
+    bridge.on_state(state)
+    assert picker.currentText() == "1/2 · primary  ·  отвечают 1"
+    assert "другую подписку" in picker.toolTip()
+    assert picker.itemText(1) == "2/2 · backup  ·  отвечают 0"
+    assert picker.itemText(picker.findData("sub:manual")) == "Отдельные ссылки"
+    assert picker.itemText(picker.findData(POOL)).startswith("Бесплатный пул")
+    picker.activated.emit(1)
+    assert picker.currentData() == "sub:backup" and not pane.locations.rows
+    assert "в каталоге 1" in pane.source_note.text()
+    live = dict(rows[1], alive=True, responding=True)
+    bridge.on_state(dict(state, servers=[rows[0], live]))
+    assert picker.currentText() == "2/2 · backup  ·  отвечают 1"
+    assert set(pane.locations.rows) == {live["tag"]}
+    pane.set_group("subscriptions")
+    assert pane.sources.currentItem().text() == "backup"
+    bridge.on_state(dict(state, subscriptions=[{"name": "backup"}], sources=["backup"],
+                         servers=[], hidden_subscriptions=[{"name": "primary"}]))
+    assert picker.currentText() == "backup" and pane.source_note.text() == "Серверов нет"
+    assert "другую подписку" not in picker.toolTip()
+
+
 def test_subscription_directory_distinguishes_mobile_only_from_hidden(dashboard):
     window, data = dashboard
     pane, bridge = window.sidebar, window.bridge

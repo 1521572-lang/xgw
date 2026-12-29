@@ -812,7 +812,7 @@ class Sidebar(QtWidgets.QFrame):
                 self.sources.clear()
                 self.source_picker.clear()
             for index, source in enumerate(updated):
-                label = source.name
+                label = f"{source.position} · {source.name}" if source.position else source.name
                 if source.detail.startswith(("отвечают ", "включено ")):
                     label += "  ·  " + source.detail.split(" · ", 1)[0]
                 if rebuild:
@@ -845,7 +845,10 @@ class Sidebar(QtWidgets.QFrame):
         source = next((item for item in sources if item.id == self._source), None)
         detail = source.detail if source else "Добавьте подписку или ссылку сервера"
         self.source_picker.setCurrentIndex(self.sources.currentRow())
-        self.source_picker.setToolTip(detail)
+        tooltip = detail
+        if source and source.position:
+            tooltip = "Откройте список, чтобы выбрать другую подписку.\n" + detail
+        self.source_picker.setToolTip(tooltip)
         self.source_note.setVisible(self.group == "subscriptions" or self._source == POOL
                                     or not source or source.error or not any(
                                         e.source == self._source for e in self.bridge.entries))

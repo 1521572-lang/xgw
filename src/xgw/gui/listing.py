@@ -385,7 +385,7 @@ def groups(state: dict | None, query: str = "", *, responding_only: bool = False
                      or needle in item.code.casefold()]
             if not items:
                 continue
-        count = f"отвечают {len(replies)} · в каталоге {len(mine)}" if mine else "серверов нет"
+        count = f"отвечают {len(replies)} · в каталоге {len(mine)}" if mine else "Серверов нет"
         if mobile[source]:
             if not mine:
                 count = "обычных серверов нет"
