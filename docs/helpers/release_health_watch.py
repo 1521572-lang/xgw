@@ -348,7 +348,8 @@ def assembly_history(start: int, end: int, *, profile_history: bool = False,
 class ProfileActivity:
     """Track profile changes locally and find a quiet period for a separate preflight."""
 
-    def __init__(self):
+    def __init__(self, required_s: int = window.HEALTH_WINDOW_S):
+        self.required_s = required_s
         self.previous = {}
         self.changed = {"members": set(), "spares": set()}
         self.changes = Counter()
@@ -429,7 +430,7 @@ class ProfileActivity:
             "unavailable_distinct": len(self.unavailable),
             "unavailable_with_profile_changes": len(self.unavailable & self.changed["members"]),
             "resets": self.resets, "longest_s": round(self.longest, 3),
-            "current_s": round(self.current, 3), "required_s": window.HEALTH_WINDOW_S,
+            "current_s": round(self.current, 3), "required_s": self.required_s,
         }
 
 
@@ -543,10 +544,18 @@ def _waiting_issues(raw: dict, row: dict, *, recovery: bool) -> list[str]:
     return issues
 
 
+def _valid_roster_quiet(seconds: int) -> bool:
+    # Leave room for the first fresh completion within the bounded observation.
+    return type(seconds) is int and window.HEALTH_WINDOW_S <= seconds <= RECOVERY_LIMIT - INTERVAL
+
+
 def observe(*, journal: bool, wait_for_idle_start: bool = False,
             wait_for_profile_quiet: bool = False, profile_trace: bool = False,
             wait_for_recovery: bool = False, wait_for_stable_roster: bool = False,
-            swap_trace: bool = False) -> dict:
+            swap_trace: bool = False, roster_quiet_s: int | None = None) -> dict:
+    if roster_quiet_s is not None and (not wait_for_stable_roster or not _valid_roster_quiet(roster_quiet_s)):
+        raise ValueError("Invalid quiet interval for stable roster observation")
+    required_s = roster_quiet_s if roster_quiet_s is not None else window.HEALTH_WINDOW_S
     profile_trace = profile_trace or swap_trace
     wait_for_recovery = wait_for_recovery or wait_for_stable_roster
     roster_resets = 0
@@ -556,7 +565,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
     start, wall = time.monotonic(), time.time()
     reason = None
     initial_time = initial_since = initial_roster = None
-    activity = ProfileActivity() if wait_for_profile_quiet or profile_trace or wait_for_recovery else None
+    activity = ProfileActivity(required_s) if wait_for_profile_quiet or profile_trace or wait_for_recovery else None
     trace = RosterTrace(wall) if profile_trace else None
     swaps = SwapTrace(wall) if swap_trace or wait_for_stable_roster else None
     limit = IDLE_START_LIMIT if wait_for_idle_start else DURATION
@@ -632,7 +641,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
                     initial_roster = roster
                     roster_resets += 1
                     last_roster_reset_s = round(elapsed, 3)
-                if activity.current < window.HEALTH_WINDOW_S:
+                if activity.current < activity.required_s:
                     continue
             if (row["kind"] == "complete" and series.last_complete_ok
                     and series.last_seen > initial_time):
@@ -656,7 +665,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
         report = Observation().report("SYSTEMD_DAEMON_CHANGED_DURING_READ")
         report["journal"] = {"status": "SKIPPED"}
         if activity is not None:
-            activity = ProfileActivity()
+            activity = ProfileActivity(required_s)
         swaps = None
         roster_resets, last_roster_reset_s = 0, None
     if wait_for_idle_start:
@@ -683,6 +692,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rotation-journal", action="store_true",
                         help="Also count visible xgw.service events in this observation")
+    parser.add_argument("--roster-quiet-seconds", type=int, metavar="SECONDS",
+                        help="Extend the passive quiet interval for --wait-for-stable-roster only")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--wait-for-idle-start", action="store_true",
                        help="Wait up to ten minutes for a fresh idle completion before a separate preflight")
@@ -705,6 +716,10 @@ def main() -> int:
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for read-only observation")
+    if args.roster_quiet_seconds is not None:
+        if not args.wait_for_stable_roster or not _valid_roster_quiet(args.roster_quiet_seconds):
+            parser.error(f"--roster-quiet-seconds requires --wait-for-stable-roster and a value "
+                         f"from {window.HEALTH_WINDOW_S} to {RECOVERY_LIMIT - INTERVAL}")
     if args.assembly_history or args.profile_history or args.member_history:
         start, end = args.assembly_history or args.profile_history or args.member_history
         limit = RECOVERY_LIMIT + INTERVAL if args.profile_history else 3600
@@ -715,7 +730,8 @@ def main() -> int:
     elif args.swap_trace:
         result = observe(journal=args.rotation_journal, swap_trace=True)
     elif args.wait_for_stable_roster:
-        result = observe(journal=args.rotation_journal, wait_for_stable_roster=True)
+        result = observe(journal=args.rotation_journal, wait_for_stable_roster=True,
+                         roster_quiet_s=args.roster_quiet_seconds)
     else:
         result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start,
                          wait_for_profile_quiet=args.wait_for_profile_quiet, profile_trace=args.profile_trace,

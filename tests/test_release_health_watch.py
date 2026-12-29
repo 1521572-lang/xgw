@@ -30,7 +30,7 @@ def replay(monkeypatch):
 
     def run(rows, *, before=DAEMON, after=DAEMON, gap=False, wait_for_idle_start=False,
             wait_for_profile_quiet=False, profile_trace=False, wait_for_recovery=False,
-            wait_for_stable_roster=False, swap_trace=False):
+            wait_for_stable_roster=False, swap_trace=False, roster_quiet_s=None):
         clock.t = 0
         inputs = iter(rows)
         limit = "IDLE_START_LIMIT" if wait_for_idle_start else "DURATION"
@@ -51,7 +51,7 @@ def replay(monkeypatch):
         data = watch.observe(journal=False, wait_for_idle_start=wait_for_idle_start,
                              wait_for_profile_quiet=wait_for_profile_quiet, profile_trace=profile_trace,
                              wait_for_recovery=wait_for_recovery, wait_for_stable_roster=wait_for_stable_roster,
-                             swap_trace=swap_trace)
+                             swap_trace=swap_trace, roster_quiet_s=roster_quiet_s)
         assert "private" not in json.dumps(data) and DAEMON.invocation not in json.dumps(data)
         assert data["journal"] == {"status": "SKIPPED"} and "ready" not in data
         return data
@@ -472,8 +472,8 @@ def test_stable_roster_requires_opt_in_even_for_confirmed_swap(replay):
 
 
 def test_stable_roster_cli_uses_only_passive_observation(monkeypatch, capsys):
-    def observe(*, journal, wait_for_stable_roster):
-        assert journal and wait_for_stable_roster
+    def observe(*, journal, wait_for_stable_roster, roster_quiet_s):
+        assert journal and wait_for_stable_roster and roster_quiet_s is None
         return {"status": "BLOCKED", "start_fresh_check": False}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
@@ -481,6 +481,66 @@ def test_stable_roster_cli_uses_only_passive_observation(monkeypatch, capsys):
     monkeypatch.setattr(watch, "observe", observe)
     assert watch.main() == 3
     assert json.loads(capsys.readouterr().out) == {"status": "BLOCKED", "start_fresh_check": False}
+
+
+def test_roster_quiet_restarts_after_repeated_loss_of_same_member(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 1241, 10)]
+    since = rows[0]["since"]
+    for index, row in enumerate(rows):
+        if index in (1, 2, 61, 62):
+            since = row["updated"]
+        row["since"] = since
+        if index in (1, 61):
+            row["state"] = "DEGRADED"
+            row["members"][0]["alive"] = False
+    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600)
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 1230
+    assert result["events"]["failed_again_after_recovery"] == 1
+    assert result["profile_activity"]["unavailable_distinct"] == 1
+    assert result["profile_activity"]["current_s"] == result["profile_activity"]["required_s"] == 600
+    assert result["roster_resets"] == 0
+
+
+def test_roster_quiet_needs_new_completion_after_extended_interval(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 631, 10)]
+    rows[61]["watchdog"]["phase"] = "checks"
+    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600)
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 620
+    assert result["last"]["kind"] == "complete" and result["profile_activity"]["current_s"] == 610
+
+
+def test_roster_quiet_does_not_open_preflight_on_short_series(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 601, 10)]
+    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600)
+    assert not result["start_fresh_check"] and result["reason"] == "XGW_PROFILE_QUIET_TIMEOUT"
+    assert result["profile_activity"]["current_s"] == 590
+    assert result["profile_activity"]["required_s"] == 600
+
+
+def test_roster_quiet_keeps_requested_threshold_after_process_change(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 621, 10)]
+    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600, after=DAEMON._replace(pid=124))
+    assert not result["start_fresh_check"] and result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
+    assert result["profile_activity"]["required_s"] == 600 and result["profile_activity"]["current_s"] == 0
+
+
+def test_roster_quiet_cli_only_extends_stable_roster_wait(monkeypatch, capsys):
+    def observe(*, journal, wait_for_stable_roster, roster_quiet_s):
+        assert journal and wait_for_stable_roster and roster_quiet_s == 600
+        return {"status": "OBSERVED", "start_fresh_check": True}
+
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(watch, "observe", observe)
+    for mode, value in (("--profile-trace", "600"), ("--wait-for-stable-roster", "299"),
+                        ("--wait-for-stable-roster", "5400")):
+        monkeypatch.setattr(sys, "argv", ["health-watch", mode, "--roster-quiet-seconds", value])
+        with pytest.raises(SystemExit) as exc:
+            watch.main()
+        assert exc.value.code == 2
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster",
+                                      "--roster-quiet-seconds", "600"])
+    assert watch.main() == 0
+    assert json.loads(capsys.readouterr().out)["start_fresh_check"]
 
 
 def test_recovery_wait_starts_after_healthy_state_transition(replay):
