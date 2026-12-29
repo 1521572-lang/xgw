@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-r3-roster-window-2026-12-29-63d5af07",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "gateway_reads": 0,
+  "task_sha": "87cad92444d7c57ff45d5974c277e215cddf6871",
+  "task_sha256": "ccc4d983471ff942a18d035cdefa1ffa83290f6c0d16277bea39582a16b11668",
+  "candidate": "63d5af0724a13cf497812ea4313e0fc9ff906a1c",
+  "parent": "29b405d27219d566e52e91b0a01519ff2f60d0ef",
+  "bundle_ref": "refs/heads/codex/mobile-r3-roster-window-20261229",
+  "bundle_sha256": "2b781b808df3b2ed117807ec0d0b7791387fda4acf520558c2f324638bcd1da7",
+  "candidate_tar_sha256": "36035a13bc13890d0c9ce1d4e14845d189ad9216accce66b05929604279f0cda",
+  "parent_tar_sha256": "b7af218b9e5bb7f703358d185b9bd23b17d6e0404661c8b6d15db04673ce234e",
+  "files_sha256": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+  "files": [
+    "docs/helpers/release_health_watch.py",
+    "tests/test_release_health_watch.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "f0fae3061e3d8ba7b0f7fa959b1d167be557f5ff",
+  "prior_report_md_sha256": "831ed3d79e56fa3cc0e109e4ab9db48aaf0c8b9818ada3b93f95fe549c259e38",
+  "prior_report_json_sha256": "685eb2c5e5ed82f049abfa226bb7bfa03159699658154c7c63764c647b6a7bfd",
+  "started_at_utc": "2026-12-29T09:31:30Z",
+  "finished_at_utc": "2026-12-29T09:33:14Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 88,
+    "ahead_of_r2_base": 28
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 6,
+    "sources_sha256": "63cde6a293ad6a1b1f40e4b96042ad57762137ab7a3d557b973ada60cd9328ba",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "36035a13bc13890d0c9ce1d4e14845d189ad9216accce66b05929604279f0cda",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "prior.xml": "05ecd69a5bbaf6cad589d32ef341991357adefc36115f9ed26f2aaee9b235b79"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "BLOCKED",
+    "PRIOR_XML": "NOT_RUN",
+    "DELTA_R2": "NOT_RUN",
+    "LIVE_COUNTS": "NOT_RUN",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "CONTRACTS",
+    "test": "tests/test_release_health_watch.py::test_roster_quiet_does_not_open_preflight_on_short_series",
+    "error": "ValueError: Invalid quiet interval for stable roster observation",
+    "location": "docs/helpers/release_health_watch.py:557",
+    "cause": "_valid_roster_quiet(600) requires 300 <= seconds <= RECOVERY_LIMIT - INTERVAL; replay fixture monkeypatches RECOVERY_LIMIT to 600 for the 61-row short series, making 600 <= 590 false; guard rejects valid roster_quiet_s=600",
+    "reproducible": true,
+    "environment_related": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files": [
+        "docs/helpers/release_health_watch.py",
+        "tests/test_release_health_watch.py"
+      ],
+      "files_sha256": "a9503015…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 88,
+      "ahead_r2_base": 28
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 6,
+      "sources_sha256": "63cde6a2…"
+    },
+    "CONTRACTS": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "test_roster_quiet_does_not_open_preflight_on_short_series: ValueError: Invalid quiet interval for stable roster observation",
+      "tests": 436,
+      "passed": 435,
+      "failed": 1,
+      "skipped": 0,
+      "seconds": 7.45,
+      "groups_expected": {
+        "test_release_health_watch": 147,
+        "test_release_stable_health": 92,
+        "test_release_measured_health": 38,
+        "test_release_systemd_recheck": 18,
+        "test_release_archive_window_readiness": 53,
+        "test_rotation_journal": 37,
+        "test_release_window_archives": 33,
+        "test_release_backup_window": 18
+      },
+      "new_roster_quiet_cases": 5,
+      "new_roster_quiet_passed": 4,
+      "new_roster_quiet_failed": 1,
+      "contracts_pass_created": false,
+      "contract_check_run": false,
+      "xml_sha256": "ba088303e4c0bd9eb45d2b649576488c628a6c872bda289e3a64618a83936ea5",
+      "log_sha256": "7b6118ebadb1b765f4549be6c3c11d912e6a643911f2aa9c62cc31871dd4ae12"
+    },
+    "PRIOR_XML": {
+      "status": "NOT_RUN",
+      "rc": null,
+      "first_error": "contract stage failed before prior XML comparison; prior.xml available at 05ecd69a…"
+    },
+    "DELTA_R2": {
+      "status": "NOT_RUN",
+      "rc": null,
+      "first_error": "B2 gate requires CONTRACTS=PASS; contracts.pass absent"
+    },
+    "LIVE_COUNTS": {
+      "status": "NOT_RUN",
+      "rc": null,
+      "first_error": "B2 gate requires CONTRACTS=PASS; contracts.pass absent"
+    },
+    "OBSERVATION": {
+      "status": "NOT_RUN",
+      "rc": null,
+      "first_error": "stopped before observation per card on contract failure"
+    },
+    "READINESS": {
+      "status": "NOT_RUN",
+      "rc": null,
+      "first_error": "observation blocked; strict preflight not started"
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "CONTRACTS 435/436: test_roster_quiet_does_not_open_preflight_on_short_series"
+    }
+  },
+  "artifact_hashes": {
+    "A.log": "6bb610fd52d4178e815a11e4efe65fd54853fe68329a285a526644ac9484c596",
+    "B1.log": "be17eb9d22af75e3d85cc7cd9a45a3d86d429570c93621ed01cf97b4c1f3fee8",
+    "B2.log": "56be09b624497e95031e76c4f4652c762b6f48c8ca05705ee02881c1785d136a",
+    "contracts.xml": "ba088303e4c0bd9eb45d2b649576488c628a6c872bda289e3a64618a83936ea5",
+    "contracts.log": "7b6118ebadb1b765f4549be6c3c11d912e6a643911f2aa9c62cc31871dd4ae12",
+    "sources.sha256": "63cde6a293ad6a1b1f40e4b96042ad57762137ab7a3d557b973ada60cd9328ba",
+    "candidate.tar": "36035a13…",
+    "parent.tar": "b7af218b…",
+    "prior.xml": "05ecd69a…"
+  },
+  "limitations": [
+    "contract failure stopped all dependent stages; no observation or strict window run; HOST_READY=BLOCKED",
+    "prior XML available but not compared; deltas/live counts not computed because B2 gate requires CONTRACTS=PASS",
+    "candidate defect: validator couples roster_quiet_s to RECOVERY_LIMIT which the short-series fixture shrinks to 600; validator requires <=590",
+    "working gateway untouched; no snapshot read, no panel requests, no sudo"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
