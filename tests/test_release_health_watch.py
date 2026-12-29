@@ -513,6 +513,7 @@ def test_roster_quiet_does_not_open_preflight_on_short_series(replay):
     rows = [_profile_snapshot(t) for t in range(0, 601, 10)]
     result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600)
     assert not result["start_fresh_check"] and result["reason"] == "XGW_PROFILE_QUIET_TIMEOUT"
+    assert result["profile_quiet_limit_s"] == 600 and result["completed"] == 61
     assert result["profile_activity"]["current_s"] == 590
     assert result["profile_activity"]["required_s"] == 600
 
@@ -526,21 +527,23 @@ def test_roster_quiet_keeps_requested_threshold_after_process_change(replay):
 
 def test_roster_quiet_cli_only_extends_stable_roster_wait(monkeypatch, capsys):
     def observe(*, journal, wait_for_stable_roster, roster_quiet_s):
-        assert journal and wait_for_stable_roster and roster_quiet_s == 600
-        return {"status": "OBSERVED", "start_fresh_check": True}
+        assert journal and wait_for_stable_roster
+        return {"status": "OBSERVED", "start_fresh_check": True, "required_s": roster_quiet_s}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
     monkeypatch.setattr(watch, "observe", observe)
     for mode, value in (("--profile-trace", "600"), ("--wait-for-stable-roster", "299"),
-                        ("--wait-for-stable-roster", "5400")):
+                        ("--wait-for-stable-roster", "5391"), ("--wait-for-stable-roster", "5400")):
         monkeypatch.setattr(sys, "argv", ["health-watch", mode, "--roster-quiet-seconds", value])
         with pytest.raises(SystemExit) as exc:
             watch.main()
         assert exc.value.code == 2
-    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster",
-                                      "--roster-quiet-seconds", "600"])
-    assert watch.main() == 0
-    assert json.loads(capsys.readouterr().out)["start_fresh_check"]
+    for seconds in (300, 600, 5390):
+        monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster",
+                                          "--roster-quiet-seconds", str(seconds)])
+        assert watch.main() == 0
+        result = json.loads(capsys.readouterr().out)
+        assert result["start_fresh_check"] and result["required_s"] == seconds
 
 
 def test_recovery_wait_starts_after_healthy_state_transition(replay):

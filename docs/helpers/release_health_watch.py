@@ -24,6 +24,9 @@ DURATION = 20 * 60
 IDLE_START_LIMIT = 10 * 60
 PROFILE_QUIET_LIMIT = 30 * 60
 RECOVERY_LIMIT = 90 * 60
+# The supported interval leaves room for the first fresh completion. A shorter
+# observation budget can expire before the requested interval is reached.
+MAX_ROSTER_QUIET_S = RECOVERY_LIMIT - INTERVAL
 FOLLOWUP_LIMIT = 120
 JOURNAL_LIMIT = 2000
 JOURNAL_REQUESTS = 31
@@ -545,8 +548,7 @@ def _waiting_issues(raw: dict, row: dict, *, recovery: bool) -> list[str]:
 
 
 def _valid_roster_quiet(seconds: int) -> bool:
-    # Leave room for the first fresh completion within the bounded observation.
-    return type(seconds) is int and window.HEALTH_WINDOW_S <= seconds <= RECOVERY_LIMIT - INTERVAL
+    return type(seconds) is int and window.HEALTH_WINDOW_S <= seconds <= MAX_ROSTER_QUIET_S
 
 
 def observe(*, journal: bool, wait_for_idle_start: bool = False,
@@ -719,7 +721,7 @@ def main() -> int:
     if args.roster_quiet_seconds is not None:
         if not args.wait_for_stable_roster or not _valid_roster_quiet(args.roster_quiet_seconds):
             parser.error(f"--roster-quiet-seconds requires --wait-for-stable-roster and a value "
-                         f"from {window.HEALTH_WINDOW_S} to {RECOVERY_LIMIT - INTERVAL}")
+                         f"from {window.HEALTH_WINDOW_S} to {MAX_ROSTER_QUIET_S}")
     if args.assembly_history or args.profile_history or args.member_history:
         start, end = args.assembly_history or args.profile_history or args.member_history
         limit = RECOVERY_LIMIT + INTERVAL if args.profile_history else 3600
