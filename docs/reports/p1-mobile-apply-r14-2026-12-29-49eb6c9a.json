@@ -1,0 +1,379 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-apply-r14-2026-12-29-49eb6c9a",
+  "task_sha": "92e6727f20aa39bd9627e78e54daf4c09457a0bb",
+  "task_sha256": "d4009976cd80c7399f6d2cb55f61620fda3048c6b58db7c169b17d3a1bd2c987",
+  "card_sha256": "d4009976cd80c7399f6d2cb55f61620fda3048c6b58db7c169b17d3a1bd2c987",
+  "candidate": "49eb6c9a7615a1780ad7bc1f06eed017b3ae4a9d",
+  "parent": "6942e697c6fc955dfa88f25457f445d58a675ecc",
+  "bundle_base": "6942e697c6fc955dfa88f25457f445d58a675ecc",
+  "bundle_ref": "refs/heads/codex/mobile-r2-swap-evidence-20261229",
+  "bundle_sha256": "03a7df105061f74ca49a1f4563b5a9e0fb0244392786efe9b56bc235189ae519",
+  "candidate_tar_sha256": "c8a93fe4ff026d8cb9529278feef11588e2418884db76eeededf9ee9c5cf2037",
+  "parent_tar_sha256": "119b896280d2bce057d34818b9d014ead4ed50e665326ab3ad5cef081acf5f75",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "prior_report_sha": "c589a367d7b559da82360bb25f6f6815fcb429a1",
+  "prior_task_sha": "a9cf4bef95a227b491141f48887e0d06f330eacc",
+  "prior_report_md_sha256": "b69251b1e571a6f795654c01844025f660a7f1d1a7ff9d8c8ddbfe8dd019721b",
+  "prior_report_json_sha256": "d0bbdca58ba5229933a3d9eef9dc4c61937954078800ed162cd51853c4abbda8",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "install_possible": true,
+  "started_at_utc": "2026-12-29T02:47:38Z",
+  "finished_at_utc": "2026-12-29T03:04:36Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "apply_started": false,
+  "update_started": false,
+  "rollback_required": false,
+  "rollback_complete": null,
+  "rollback_full": null,
+  "confirmed_version": "b5cbbdeb",
+  "confirmed_bundle_version": "v0.2.0",
+  "confirmed_bundle_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "apply_archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "qt_fingerprint_after": null,
+  "qt_fingerprint_note": "installed version unchanged; GUI not reopened; baseline fingerprint remains 567839ff1b755248",
+  "blocked_reason": "Mandatory pre-apply comparison of payload.tar against the live system detected drift of four runtime-managed files (Xray config, sing-box config and current generation, last-good) since the backup taken at 02:47 UTC during the 846 s final readiness window. Backup copy integrity (saved) passed. Per card, data drift => APPLY=SKIPPED; installer not started; APPLY.started absent; host remains baseline b5cbbdeb/v0.2.0.",
+  "first_error": {
+    "phase": "C_PRE_APPLY_PAYLOAD_COMPARE",
+    "rc": 1,
+    "code": "PAYLOAD_DRIFT",
+    "live_compare_rc": 1,
+    "saved_compare_rc": 0,
+    "drifted_files_count": 4,
+    "drifted_components": [
+      "Xray configuration",
+      "sing-box configuration",
+      "sing-box current generation",
+      "last-good state"
+    ],
+    "drift_kind": "mtime and size changed by normal gateway runtime activity during final readiness; user settings and DB not changed beyond normal operation",
+    "action": "installation skipped per card; no retry"
+  },
+  "first_error_by_phase": {
+    "PIN": null,
+    "CONTRACTS": null,
+    "HOST_READY": null,
+    "CONSOLE": null,
+    "BACKUP": null,
+    "DB_BACKUP": null,
+    "FINAL_HOST_READY": "not reached: stopped by payload drift before final host-ready check",
+    "APPLY": "PAYLOAD_DRIFT; installer not started",
+    "POST_FILES": null,
+    "SERVICES": null,
+    "VPN": null,
+    "LAN_WAN": null,
+    "DATABASE": null,
+    "GUI": null,
+    "WEB": null,
+    "MOBILE_GROUP": null,
+    "UPDATE": null,
+    "ROLLBACK": null
+  },
+  "pre_apply_final_readiness": {
+    "executed": true,
+    "rc": 0,
+    "seconds": 846,
+    "started_utc": "2026-12-29T02:48:26Z",
+    "ended_utc": "2026-12-29T03:02:32Z",
+    "reason": null,
+    "blocked_by": [],
+    "state": "CHECKS_PASSED",
+    "member_followup": null,
+    "member_followup_reason": "not required: strict readiness passed on first attempt; original snapshot retained",
+    "observed_s": 320.394,
+    "measurement_span_s": 319.134,
+    "longest_idle_s": 319.134,
+    "busy_reads": 9,
+    "idle_resets": 3,
+    "unmeasured_reads": 0,
+    "measurement_resets": 0,
+    "completed": 13,
+    "checkpoints": 44,
+    "repeated": 12,
+    "snapshot": {
+      "state": "HEALTHY",
+      "ready": true,
+      "members": {
+        "alive": 5,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "issues": [],
+      "assembly_state": "idle",
+      "decision": "state_not_eligible",
+      "fresh": true,
+      "measured_health_required": true
+    },
+    "systemd": {
+      "state": "STABLE",
+      "first_confirmed": 5,
+      "second_confirmed": 5,
+      "pending_before": 0,
+      "pending_after": 0
+    },
+    "installed": {
+      "state": "BASELINE",
+      "expected": 636,
+      "matched_baseline": 636,
+      "matched_candidate": 599,
+      "changed": 37,
+      "drift": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "registered_units": {
+      "matched": 10,
+      "expected": 10
+    },
+    "release_bundle": {
+      "source": "VALID",
+      "target": "MATCH",
+      "version": "1.0.9"
+    },
+    "desktop_entrypoints": {
+      "launcher": "MATCH",
+      "desktop_file": "MATCH",
+      "session": "MATCH"
+    },
+    "payload_saved_compare": "PASS",
+    "payload_live_compare": "FAIL",
+    "payload_live_compare_rc": 1
+  },
+  "precondition_check": {
+    "head": "c589a367d7b559da82360bb25f6f6815fcb429a1",
+    "task_commit_ancestor": true,
+    "card_sha_matched": true,
+    "next_step_task_matched": true,
+    "apply_report_absent_before": true,
+    "prior_report_commit": "c589a367d7b559da82360bb25f6f6815fcb429a1",
+    "prior_report_md_matched": true,
+    "prior_report_json_matched": true,
+    "archive_delta": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=38",
+    "strict_window": "PASS"
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "CONTRACTS": "PASS",
+    "HOST_READY": "PASS",
+    "CONSOLE": "PASS",
+    "BACKUP": "PASS",
+    "DB_BACKUP": "PASS",
+    "FINAL_HOST_READY": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "POST_FILES": "SKIPPED",
+    "SERVICES": "SKIPPED",
+    "VPN": "SKIPPED",
+    "LAN_WAN": "SKIPPED",
+    "DATABASE": "SKIPPED",
+    "GUI": "SKIPPED",
+    "WEB": "SKIPPED",
+    "MOBILE_GROUP": "SKIPPED",
+    "UPDATE": "SKIPPED",
+    "ROLLBACK": "SKIPPED",
+    "OVERALL": "BLOCKED",
+    "install_possible": true,
+    "apply_started": false,
+    "update_started": false,
+    "rollback_required": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 22,
+      "start_utc": "2026-12-29T02:47:38Z",
+      "end_utc": "2026-12-29T02:48:00Z",
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "tests": 399,
+      "passed": 399,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONSOLE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "vpn_before": "PASS xray",
+      "install_prerequisites": "PASS",
+      "first_error": null
+    },
+    "BACKUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "DB_BACKUP": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "FINAL_HOST_READY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "not reached: payload drift check stopped before final host-ready check; final strict readiness itself PASS",
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "PAYLOAD_DRIFT before installer start; APPLY.started absent; installer not started",
+      "first_error": "PAYLOAD_DRIFT (4 runtime files)"
+    },
+    "POST_FILES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation not started",
+      "first_error": null
+    },
+    "SERVICES": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation not started",
+      "first_error": null
+    },
+    "VPN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "acceptance checks not run; baseline route before and after failure: HTTP 200, xray observed",
+      "first_error": null
+    },
+    "LAN_WAN": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation not started",
+      "first_error": null
+    },
+    "DATABASE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation not started",
+      "first_error": null
+    },
+    "GUI": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation not started",
+      "first_error": null
+    },
+    "WEB": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation not started",
+      "first_error": null
+    },
+    "MOBILE_GROUP": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "installation not started",
+      "first_error": null
+    },
+    "UPDATE": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "update_started=false",
+      "first_error": null
+    },
+    "ROLLBACK": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "reason": "rollback_required=false; installation never started; rollback_complete=null",
+      "first_error": null
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": "PAYLOAD_DRIFT before apply"
+    }
+  },
+  "post_failure_state": {
+    "apply_started_file": false,
+    "install_log": false,
+    "apply_rc": false,
+    "services": {
+      "xgw": "active",
+      "xgw-xray": "active",
+      "xgw-singbox": "inactive"
+    },
+    "vpn_after_failure": {
+      "http": 200,
+      "route_group": "xray",
+      "state": "observed"
+    },
+    "confirmed_version": "b5cbbdeb",
+    "confirmed_bundle_version": "v0.2.0",
+    "archive_installed": false
+  },
+  "artifacts": {
+    "a_log": "a4add5c0e1b0461082eff427766e2e44ed58a69d91bf8ef902ba9ec8b7066a23",
+    "b_log": "495f22a369062f3b92ca71addae3501da2795bd57fcdfc0c05cfc9b5b71dc960",
+    "c_log": "22ecef7af71158810e49f7be7f20fd7412e9af87620c1449bd704862b63e209d",
+    "identity_json": "0e6cc6605dd7bd7096e746f0948a6d2bed9c2dca0df1902b32a4c45cb58f47ed",
+    "final_readiness_json": "9815ea46c7550715db84033e42a8596b465ce183cce5e011c6d66a41eb5667f0",
+    "final_readiness_rc": "72491edb440a2c267218fae21327e67419c7f47555afdb37608372f63e6d8a5b",
+    "final_readiness_log": "632328bf7b1ef321ef5c1784dba608637396e260c0956a176a9bfd35a8d3d379",
+    "check_ready": "3c6f75889f8b17683ed4fa774aef9740ca32bfc535a340f6a7b291fa030c0017",
+    "check_ready_sha256": "d3a00b1d675847a8676d341d9d14b43f236adae1d9bf455f49dbcc4d94e8dea4",
+    "delta_log": "6ed074ed2cbefb70129a3da0f0d72b63e7cb96ab15cd0e6a7ce1a1d9e7f23f20",
+    "vpn_before": "89c9dd539061933e890e698f1c16e3f08effe791a61d145f50dea1197ce4b15b",
+    "vpn_after_failure": "4277ab4b8298bf2193cdf2328cb404fb83049a6f7d9257462149cdf725ba75d4",
+    "runtime_before": "4d89ebe89dc7ba0c9915164584ec538da5a41be5c7ca205b483ba6e0d7e111d8",
+    "payload_tar": "f75d0e6d6531290ce5671ef447edc42823ab955f47da6b3bfab127f81c4d3262",
+    "state_db_backup": "6dd5b00023a19322c483c484a8d9233fb5a6041281875b6af099bfb5ec3ca4ee",
+    "backup_sha256": "95df434ebf1240ab2bb93e40531d2840716409fbfca31a8763243b21aa192e8d",
+    "network_tar": "95990848c6c192783676f323b5e74a53bfef2edaa664d72b4ab8f88a3786cb5a",
+    "apply_started": null,
+    "install_log": null,
+    "apply_rc": null,
+    "rollback_install_log": null
+  },
+  "preservation": {
+    "backup_retained_privately": true,
+    "backup_path_private": true,
+    "pin_retained_until_report": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "no_install_or_sudo_install": true,
+    "published_raw_configs": false,
+    "published_raw_logs": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
