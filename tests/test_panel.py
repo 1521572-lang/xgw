@@ -21,13 +21,14 @@ from xgw.freepool import pool as pooling
 from xgw.freepool import traffic as fptraffic
 from xgw.freepool.models import ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
+from xgw.generator.builder import applied_nodes
 from xgw.net import dnsmasq
 from xgw.net.capture import Capture
 from xgw.net.cmd import CommandError
 from xgw.paths import Paths, atomic_write_json, atomic_write_text
 from xgw.store import Store, SubscriptionCache
 from xgw.watch import panel as panel_module
-from xgw.watch import panel_netcheck, status
+from xgw.watch import panel_netcheck, status, status_page
 from xgw.watch.panel import Panel
 
 TOKEN = "panel-token-for-tests"
@@ -3480,6 +3481,30 @@ def test_state_carries_the_probe_budget_the_node_summary_and_the_probe_url_warni
     script = user.request("GET", "/app.js")[1]
     for text in ("PROBE_TARGET_UNREACHABLE", "ГБ в месяц", "Это больше лимита", "inbound_missing"):
         assert text in script
+
+
+def test_state_counts_applied_servers_after_mobile_retirement(rig, user):
+    # Снимок ThinkCentre после переноса двух участников и части запасных.
+    previous = {"members": 5, "spares": 243, "dropped": 6, "duplicates": 4}
+    with actions.open_store(rig.paths) as store:
+        store.set_meta("nodes_summary", json.dumps(previous))
+
+    outbounds = [
+        {"tag": f"{role}-nl-{index:04x}", "protocol": "vless" if index < active else "blackhole"}
+        for role, total, active in (("proxy", 5, 3), ("spare", 243, 58))
+        for index in range(total)
+    ]
+    snapshot = status.collect_status(
+        config.Config(), rig.paths, applied_nodes({"outbounds": outbounds}),
+        observatory=None, xray_ok=True, daemon=True,
+    )
+    status.write_status(rig.paths, snapshot)
+    state = user.state()
+    assert len(state["members"]) == 3 and len(state["spares"]) == 58
+    assert state["nodes"] == {**previous, "members": 3, "spares": 58}
+    line = "Узлов: 3 активных, 58 запасных"
+    assert line in status.render_status(snapshot)
+    assert line in status_page.render_page(snapshot, [])
 
 
 def test_state_shows_speeds_of_members_and_spares(rig, user):
