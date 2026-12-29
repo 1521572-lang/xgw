@@ -189,6 +189,34 @@ def _projection_paths(paths: Paths) -> tuple[Path, ...]:
             target._fallback_file(paths))
 
 
+def dns_input_status(paths: Paths) -> dict:
+    """Check only file metadata and read access. Never open or return configuration data."""
+    labels = ("settings", "panel", "xray", "probe_fallback")
+    states = {}
+    for label, path in zip(labels, _projection_paths(paths), strict=True):
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            states[label] = "missing"
+        except PermissionError:
+            states[label] = "denied"
+        except OSError:
+            states[label] = "unknown"
+        else:
+            if not stat.S_ISREG(info.st_mode):
+                states[label] = "not_regular"
+            elif os.access(path, os.R_OK):
+                states[label] = "readable"
+            else:
+                states[label] = "denied"
+    # A missing panel or fallback is supported by config.load and observatory_url.
+    # Access is advisory. The actual projection must still revalidate all inputs.
+    eligible = all(state == "readable" or (
+        state == "missing" and label in ("panel", "probe_fallback")
+    ) for label, state in states.items())
+    return {"inputs": states, "eligible": eligible}
+
+
 def _projection_inputs(paths: Paths) -> tuple[bytes, dict, dict, config.Config]:
     inputs = _projection_paths(paths)
     before = tuple(_stamp(path) for path in inputs)
@@ -233,7 +261,17 @@ def _dns_server_changes(old: list, new: list) -> dict:
 
 def dns_projection(paths: Paths) -> dict:
     """Explain the current static DNS difference, without preparing or applying a generation."""
-    _, applied, projected, _cfg = _projection_inputs(paths)
+    try:
+        _, applied, projected, _cfg = _projection_inputs(paths)
+    except config.ConfigError as exc:
+        # A path, subscription or validation detail must never reach stderr.
+        if isinstance(exc.__cause__, PermissionError):
+            raise ProjectionError("XRAY_SETTINGS_UNREADABLE") from None
+        raise ProjectionError("XRAY_SETTINGS_LOAD_FAILED") from None
+    except builder.BuildError:
+        raise ProjectionError("XRAY_DNS_BUILD_FAILED") from None
+    except PermissionError:
+        raise ProjectionError("XRAY_INPUT_ACCESS_DENIED") from None
     old, new = applied.get("dns"), projected.get("dns")
     for dns in (old, new):
         if (not isinstance(dns, dict) or not isinstance(dns.get("servers"), list)
@@ -587,6 +625,8 @@ def main() -> int:
                         help="Compare plans against the same applied sing-box configuration")
     action.add_argument("--dns-projection", action="store_true",
                         help="Report only safe DNS field names, counts and restart requirements")
+    action.add_argument("--dns-input-status", action="store_true",
+                        help="Check access to projection inputs without opening their contents")
     action.add_argument("--automatic-rotation-preflight", action="store_true",
                         help="Also compare the daemon plan and count cached bridge candidates")
     action.add_argument("--probe-window", action="store_true",
@@ -600,8 +640,8 @@ def main() -> int:
     parser.add_argument("--verify-window-metrics", action="store_true",
                         help="Require a live metrics response with --verify-window-result")
     args = parser.parse_args()
-    if args.dns_projection and (args.reconcile or args.capture_sniffing):
-        parser.error("--dns-projection is a separate read-only action")
+    if (args.dns_projection or args.dns_input_status) and (args.reconcile or args.capture_sniffing):
+        parser.error("DNS diagnostics are separate read-only actions")
     if args.validate_rehearsal is not None:
         if any(value is None for value in (args.pair_sha256, args.xray_bin, args.xray_assets)):
             parser.error("Pass --pair-sha256, --xray-bin and --xray-assets with --validate-rehearsal")
@@ -637,6 +677,8 @@ def main() -> int:
             ready = window_https(paths, cfg)
             result = {"https": "confirmed" if ready else "unconfirmed"}
             exit_code = 0 if ready else 3
+        elif args.dns_input_status:
+            result = dns_input_status(paths)
         elif args.dns_projection:
             result = dns_projection(paths)
         elif args.rotation_preflight or args.automatic_rotation_preflight:

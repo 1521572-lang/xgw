@@ -51,6 +51,111 @@ def _dns_inputs(tmp_path, monkeypatch):
     return paths, applied
 
 
+def test_dns_input_status_uses_metadata_only_and_hides_paths(tmp_path, monkeypatch, capsys):
+    paths = _runtime(tmp_path, monkeypatch)
+    paths.xray_config_file.write_text("private", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["check", "--root", str(tmp_path), "--dns-input-status"])
+    monkeypatch.setattr(Path, "open", lambda *a, **kw: pytest.fail("unexpected file read"))
+    assert check.main() == 0
+    output = capsys.readouterr()
+    assert not output.err and "private" not in output.out and str(tmp_path) not in output.out
+    assert json.loads(output.out) == {
+        "inputs": {"settings": "readable", "xray": "readable",
+                   "panel": "missing", "probe_fallback": "missing"},
+        "eligible": True,
+    }
+
+
+def test_dns_input_status_blocks_missing_required_files(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    paths.config_file.unlink()
+    result = check.dns_input_status(paths)
+    assert result["inputs"]["xray"] == result["inputs"]["settings"] == "missing"
+    assert result["eligible"] is False
+
+
+def test_dns_input_status_blocks_denied_optional_file(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    paths.xray_config_file.touch()
+    panel = check.managed.path_for(paths.config_file)
+    panel.touch()
+    monkeypatch.setattr(os, "access", lambda path, mode: path != panel and mode == os.R_OK)
+    result = check.dns_input_status(paths)
+    assert result["inputs"]["panel"] == "denied" and result["eligible"] is False
+
+
+def test_dns_input_status_distinguishes_denied_metadata_and_unknown(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    original = Path.stat
+
+    def fake_stat(path, *args, **kwargs):
+        if path == paths.config_file:
+            raise PermissionError("private")
+        if path == paths.xray_config_file:
+            raise OSError("private")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", fake_stat)
+    result = check.dns_input_status(paths)
+    assert result["inputs"]["settings"] == "denied" and result["inputs"]["xray"] == "unknown"
+    assert result["eligible"] is False
+
+
+def test_dns_input_status_blocks_nonregular_inputs(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    paths.xray_config_file.mkdir()
+    result = check.dns_input_status(paths)
+    assert result["inputs"]["xray"] == "not_regular" and result["eligible"] is False
+
+
+def test_dns_input_status_rejects_mixed_actions(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["check", "--dns-input-status", "--dns-projection"])
+    with pytest.raises(SystemExit) as exc:
+        check.main()
+    assert exc.value.code == 2 and not capsys.readouterr().out
+
+
+def test_dns_input_projection_reports_settings_denied_without_details(tmp_path, monkeypatch, capsys):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    original = Path.read_text
+
+    def denied(path, *args, **kwargs):
+        if path == paths.config_file:
+            raise PermissionError("private")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", denied)
+    monkeypatch.setattr(sys, "argv", ["check", "--root", str(tmp_path), "--dns-projection"])
+    assert check.main() == 2
+    output = capsys.readouterr()
+    assert not output.out and output.err.strip() == "XRAY_SETTINGS_UNREADABLE"
+
+
+def test_dns_input_projection_reports_invalid_settings_without_details(tmp_path, monkeypatch, capsys):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    paths.config_file.write_text("private = [", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["check", "--root", str(tmp_path), "--dns-projection"])
+    assert check.main() == 2
+    output = capsys.readouterr()
+    assert not output.out and output.err.strip() == "XRAY_SETTINGS_LOAD_FAILED"
+
+
+def test_dns_input_projection_reports_build_failure_without_details(tmp_path, monkeypatch, capsys):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+
+    def fail(*args, **kwargs):
+        raise check.builder.BuildError("private")
+
+    monkeypatch.setattr(check, "_project", fail)
+    monkeypatch.setattr(sys, "argv", ["check", "--root", str(tmp_path), "--dns-projection"])
+    assert check.main() == 2
+    output = capsys.readouterr()
+    assert not output.out and output.err.strip() == "XRAY_DNS_BUILD_FAILED"
+
+
 def test_dns_projection_reports_unchanged_policy(tmp_path, monkeypatch):
     paths, applied = _dns_inputs(tmp_path, monkeypatch)
     paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
