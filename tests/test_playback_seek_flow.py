@@ -273,6 +273,41 @@ def test_fast_peers_reject_incoherent_reads(tmp_path, monkeypatch, capsys, case)
     assert result["playback_verified"] and result["flow_seek"] == "INCONCLUSIVE"
 
 
+@pytest.mark.parametrize(("case", "verdict", "qualified"), [
+    ("fast_only", "VPN_CONFIRMED", 1),
+    ("second_route", "UNEXPECTED_ROUTE", 2),
+    ("below_threshold", "INCONCLUSIVE", 0),
+    ("missing_tick", "INCONCLUSIVE", 0),
+])
+def test_route_counts_each_socket_once_across_sampling_rates(
+        tmp_path, monkeypatch, capsys, case, verdict, qualified):
+    tags = ["proxy-private", "direct"] if case == "second_route" else ["proxy-private"]
+    trace = _trace(tags)
+    _, log, *_ = trace
+    first, last = log[3], log[4]
+    fast_first = first["sockets"][-1].copy()
+    fast_last = last["sockets"][-1].copy()
+    first["socket_reads"] = [
+        {"socket_start_unix": 104.25, "socket_unix": 104.26, "sockets": [fast_first]},
+        {"socket_start_unix": 104.75, "socket_unix": 104.76, "sockets": [fast_last]},
+    ]
+    if case in ("fast_only", "second_route"):
+        first["sockets"].pop()
+        last["sockets"].pop()
+    elif case == "below_threshold":
+        fast_last["bytes_received"] -= 1
+        last["sockets"][0]["bytes_received"] -= 1
+    else:
+        first["socket_reads"].clear()
+        log[5]["sockets"] = last["sockets"]
+        last["sockets"] = []
+
+    code, result = _run(tmp_path, monkeypatch, capsys, trace)
+    assert code == (0 if verdict == "VPN_CONFIRMED" else 2)
+    assert result["playback_verified"] and result["flow_seek"] == verdict
+    assert result["qualified_flows"] == qualified
+
+
 @pytest.mark.parametrize("public", [0, 1, 2, 3, None])
 def test_private_files_and_required_duration(tmp_path, monkeypatch, capsys, public):
     trace = _trace(window=120 if public is None else 300)

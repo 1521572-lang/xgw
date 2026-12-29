@@ -24,10 +24,19 @@ XRAY_UNIT = "xgw-xray.service"
 MAX_CAPTURE_SECONDS = 180
 
 
-def media_flows(player, start, end):
+def _qualified_flows(player, start, end):
     intervals = read_intervals(player, start, end)
-    flows = {key for key, spans in intervals.items()
-             if sum(count for _, _, count in spans) >= MIN_MEDIA_BYTES}
+    return {key for key, spans in intervals.items()
+            if sum(count for _, _, count in spans) >= MIN_MEDIA_BYTES}
+
+
+def media_flows(player, start, end):
+    flows = _qualified_flows(player, start, end)
+    if any(row.get("extra_read") is True for row in player):
+        # A missed extra read must not erase a valid pair of playback ticks.
+        # Keep fast-only flows too, and never add bytes from overlapping pairs.
+        ticks = [row for row in player if row.get("extra_read") is not True]
+        flows.update(_qualified_flows(ticks, start, end))
     endpoints = defaultdict(set)
     first_seen = {}
     for row in player:
@@ -207,6 +216,7 @@ def _capture_rows(player, before, after):
             window.append({
                 "capture_started_unix": start, "eligible_phase": row.get("eligible_phase"),
                 "socket_start_unix": left, "socket_unix": right, "sockets": sockets,
+                "extra_read": read is not row,
             })
     return window
 

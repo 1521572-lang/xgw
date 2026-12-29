@@ -181,7 +181,7 @@ def test_worker_return(tmp_path, monkeypatch, capsys, case):
     "gate_open", "same_semantics", "media_pool", "media_direct", "still_selective", "media_quiet",
     "early_media", "late_control", "rule_returns", "pool", "failed", "idle_tag", "outside",
     "thin_overlap", "duplicate", "limit", "clock", "epoch", "revision", "order", "reset",
-    "short_control", "late_start", "early_end",
+    "short_control", "late_start", "early_end", "fast_gap",
     "journal_limit", "no_seek", "stopped",
 ])
 def test_bad_post_failure_evidence(tmp_path, monkeypatch, capsys, case):
@@ -194,8 +194,10 @@ def test_bad_post_failure_evidence(tmp_path, monkeypatch, capsys, case):
         assert result["reason"] == "subscription_unconfirmed"
     elif case == "gate_open":
         assert result["reason"] == "worker_return_unconfirmed"
-    elif case in ("short_control", "late_start", "early_end"):
+    elif case in ("short_control", "late_start", "early_end", "fast_gap"):
         assert result["playback"]["subscription_verified"]
+        assert result["playback"]["playback_verified"]
+        assert result["control_route"]["outbound_role"] == "subscription"
         assert result["reason"] == "media_overlap_unconfirmed"
 
 
