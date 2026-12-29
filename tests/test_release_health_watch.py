@@ -1017,6 +1017,7 @@ def test_member_history_reads_one_past_window(monkeypatch, capsys):
         assert "--since=@1600" in cmd and "--until=@5200" in cmd
         rows = [_entry(1_600_000_000, "rotation: в работу — private"),
                 _entry(1_601_500_000, "apply: перестановка по рейтингу: private"),
+                _entry(1_602_000_000, "DEGRADED: HEALTHY → DEGRADED: private"),
                 _entry(5_200_000_000, "rotation: замена участников: private")]
         return SimpleNamespace(stdout=b"\n".join(rows))
 
@@ -1025,7 +1026,10 @@ def test_member_history_reads_one_past_window(monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "private" not in output and DAEMON.invocation not in output
     result = json.loads(output)
-    assert result["status"] == "OBSERVED" and result["counts"]["records"] == 2
+    assert result["status"] == "OBSERVED" and result["counts"]["records"] == 3
+    assert result["counts"]["failure_timeline"] == [
+        {"offset_us": 2_000_000, "event": "health_transition", "previous": "HEALTHY", "current": "DEGRADED"},
+    ]
     assert result["counts"]["timeline"] == [
         {"offset_us": 0, "event": "rating_rebalance_proposed"},
         {"offset_us": 1_500_000, "event": "apply", "source": "rating_rebalance_apply",

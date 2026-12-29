@@ -62,6 +62,60 @@ def test_timeline_contains_only_classified_events_in_window():
     assert result == check.summarize(rows, INVOCATION, **options)
 
 
+def test_failure_timeline_links_restart_sections_to_health_changes_without_details():
+    required = check.PREPARE_WARNING + check.XRAY_RESTART_REQUIRED
+    rows = [
+        _row(required + ": секция dns, секция dns, private"),
+        _row("2026-12-29 08:27:34,000 WARNING xgw.watch: DEGRADED: HEALTHY → DEGRADED: private",
+             __REALTIME_TIMESTAMP="4000001"),
+        _row(required + ": секция metrics, секция dns", __REALTIME_TIMESTAMP="4000002"),
+        _row("HEALTHY: DEGRADED → HEALTHY: private", __REALTIME_TIMESTAMP="4999999"),
+    ]
+    result = check.summarize(rows, INVOCATION, window=(4_000_000, 5_000_000),
+                             include_timeline=True, include_restart_sections=True)
+    assert "private" not in json.dumps(result)
+    assert result["failure_timeline"] == [
+        {"offset_us": 0, "event": "generation_prepare_failed", "reason": "xray_restart_required",
+         "sections": ["dns"], "unclassified_section": True},
+        {"offset_us": 1, "event": "health_transition", "previous": "HEALTHY", "current": "DEGRADED"},
+        {"offset_us": 2, "event": "generation_prepare_failed", "reason": "xray_restart_required",
+         "sections": ["dns", "metrics"], "unclassified_section": False},
+        {"offset_us": 999999, "event": "health_transition", "previous": "DEGRADED", "current": "HEALTHY"},
+    ]
+    assert result["xray_restart_required_sections"]["counts"]["dns"] == 2
+    assert result["xray_restart_required_sections"]["unclassified_records"] == 1
+    assert [row["offset_us"] for row in result["timeline"]] == [0, 2]
+
+
+def test_failure_timeline_ignores_invalid_transitions_and_rows_outside_invocation():
+    transition = "DEGRADED: HEALTHY → DEGRADED: private"
+    rows = [
+        _row("DEGRADED: private → DEGRADED: private"),
+        _row("DEGRADED: HEALTHY → HEALTHY: private"),
+        _row("DEGRADED: DEGRADED → DEGRADED: private"),
+        _row("private: " + transition),
+        _row(transition, _SYSTEMD_UNIT="xgw-xray.service"),
+        _row(transition, _SYSTEMD_INVOCATION_ID="b" * 32),
+        _row(transition, __REALTIME_TIMESTAMP="3999999"),
+        _row(transition, __REALTIME_TIMESTAMP="5000000"),
+        _row(transition, __REALTIME_TIMESTAMP="invalid"),
+        _row(check.PREPARE_WARNING + "private"),
+    ]
+    result = check.summarize(rows, INVOCATION, window=(4_000_000, 5_000_000),
+                             include_timeline=True, include_restart_sections=True)
+    assert result["failure_timeline"] == [
+        {"offset_us": 0, "event": "generation_prepare_failed", "reason": "other"},
+    ]
+    assert "private" not in json.dumps(result)
+
+
+def test_failure_timeline_requires_both_options():
+    rows = [_row("DEGRADED: HEALTHY → DEGRADED: private")]
+    for options in ({"include_timeline": True}, {"include_restart_sections": True}):
+        result = check.summarize(rows, INVOCATION, window=(4_000_000, 5_000_000), **options)
+        assert "failure_timeline" not in result
+
+
 def test_timeline_requires_fixed_window():
     with pytest.raises(ValueError, match="timeline requires a fixed window"):
         check.summarize([], INVOCATION, include_timeline=True)

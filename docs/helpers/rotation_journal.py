@@ -13,10 +13,14 @@ from dataclasses import dataclass
 from xgw.apply.applier import ApplyOutcome
 from xgw.engine import describe
 from xgw.generator.diff import RESTART_SECTIONS
+from xgw.watch.states import State
 
 from .background_build import log_body
 
 UNIT = "xgw.service"
+HEALTH_STATES = frozenset(state.value for state in State)
+# The notifier repeats the destination as the event kind. Ignore free-form detail.
+HEALTH_TRANSITION = re.compile(r"^(\w+): (\w+) → \1: ")
 EVENTS = {
     "build_started": "сборка конфига начата —",
     "build_discarded": "устаревшая сборка конфига отброшена без применения",
@@ -277,6 +281,7 @@ def summarize(
     sources: dict[str, dict[str, int]] = {}
     classify_applies = include_apply_sources or include_timeline or intervals is not None
     timeline = []
+    failure_timeline = [] if include_timeline and include_restart_sections else None
     for line in lines:
         try:
             row = json.loads(line)
@@ -301,6 +306,13 @@ def summarize(
             first = timestamp if first is None else min(first, timestamp)
             last = timestamp if last is None else max(last, timestamp)
         body = log_body(row["MESSAGE"])
+        if failure_timeline is not None and (match := HEALTH_TRANSITION.match(body)):
+            current, previous = match.groups()
+            if previous in HEALTH_STATES and current in HEALTH_STATES and previous != current:
+                failure_timeline.append({
+                    "offset_us": timestamp - window[0], "event": "health_transition",
+                    "previous": previous, "current": current,
+                })
         if include_profile_history:
             action = _profile_notice(body)
             if action is not None:
@@ -351,8 +363,18 @@ def summarize(
                 kind = next((kind for kind, text in PREPARE_REASONS if reason.startswith(text)),
                             "other")
                 failures[kind] += 1
+                if failure_timeline is not None:
+                    failure_timeline.append({
+                        "offset_us": timestamp - window[0], "event": event, "reason": kind,
+                    })
                 if include_restart_sections and kind == "xray_restart_required":
-                    for section in _xray_restart_labels(reason):
+                    labels = _xray_restart_labels(reason)
+                    if failure_timeline is not None:
+                        failure_timeline[-1].update(
+                            sections=sorted(label for label in labels if label is not None),
+                            unclassified_section=None in labels,
+                        )
+                    for section in labels:
                         if section is None:
                             unclassified_restart_records += 1
                         else:
@@ -396,6 +418,8 @@ def summarize(
         result["apply_sources"] = sources
     if include_timeline:
         result["timeline"] = timeline
+    if failure_timeline is not None:
+        result["failure_timeline"] = failure_timeline
     if intervals is not None:
         result["assembly_intervals"] = intervals.summary()
     if include_profile_history:
