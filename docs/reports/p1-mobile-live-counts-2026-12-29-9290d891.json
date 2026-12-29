@@ -1,0 +1,339 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-live-counts-2026-12-29-9290d891",
+  "task_sha": "da4ac30b740a381fc18ffa3e7e9de67b65cfb0c7",
+  "task_sha256": "2023d948c283d90de591401b8bad98cf90ef92d7522ca7ccecf321f5d2bd19c2",
+  "candidate": "9290d8911fec2ec980c533c20ce78b14cbc8f17f",
+  "parent": "ef1021ee30ed00043e88d4d327949dbb5a099212",
+  "bundle_ref": "refs/heads/codex/mobile-live-counts-20261229",
+  "bundle_sha256": "ba72a304ee9477c769b05d825acfc7f74dd8bacb4a2e93b31a1a80bda6c92273",
+  "candidate_tar_sha256": "8173e5c743b24ac7e07da4700534765b939352ff0d73ce443b143850b8d9ae48",
+  "parent_tar_sha256": "efc576840f0c533e69774a7f51d3828c72bddb10afd455ac0bdc0300656498bc",
+  "prior_report_sha": "b24eb7be6c017abb104a6c5dc82431c687bab46b",
+  "prior_report_md_sha256": "aafe3467d0a198b70a6fec67a1a424baef673e91cb2c515ab7f83119b48bd7f7",
+  "prior_report_json_sha256": "6a8f58dddd8a87bbcbba24c7113802417735831eb83838dc7003aff39410b2e2",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "started_at_utc": "2026-12-29T04:42:02Z",
+  "finished_at_utc": "2026-12-29T04:46:06Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "installed_release": "R2",
+    "installed_bundle": "1.0.9",
+    "xray": "26.11.9",
+    "singbox": "1.14.10"
+  },
+  "r15_bindings": {
+    "pre_admission": {
+      "task_sha": "6ae180d775bc12a781b2e054f657c325ceb8b1e4",
+      "report_sha": "88ce3a55572c92d27548352baf4ac9191e796dcf",
+      "report_md_sha256": "1f69d477e8395bcad03f7c28d1d08d75e19d518077cbf011c24b9c072addb2e3",
+      "report_json_sha256": "d14601b24ea183efff8d28f206542ecc9a89ffb84fac30fb20dacd4a442bab4d"
+    },
+    "apply": {
+      "task_sha": "46941787a6e40eac1b5b39e6c545de0e0b947021",
+      "report_sha": "b24eb7be6c017abb104a6c5dc82431c687bab46b",
+      "report_md_sha256": "aafe3467d0a198b70a6fec67a1a424baef673e91cb2c515ab7f83119b48bd7f7",
+      "report_json_sha256": "6a8f58dddd8a87bbcbba24c7113802417735831eb83838dc7003aff39410b2e2"
+    }
+  },
+  "archives": {
+    "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "baseline_bytes": 2210773,
+    "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "r2_bytes": 2231692
+  },
+  "apply": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_modified": false,
+  "outcomes": {
+    "PIN": "PASS",
+    "BEFORE": "PASS",
+    "AFTER": "PASS",
+    "REGRESSION": "PASS",
+    "ARCHIVE_DELTA": "PASS",
+    "INSTALLED": "PASS",
+    "BUNDLE_FIELD": "PASS",
+    "SNAPSHOT": "OBSERVED",
+    "OVERALL": "PASS",
+    "APPLY": "SKIPPED",
+    "update_started": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null,
+      "files_changed": [
+        "src/xgw/watch/status.py",
+        "tests/test_runtime.py"
+      ],
+      "names_count": 38,
+      "files_sha256": "ebebc9481fe254834248c17e677257c64076fda7389334c3c1409c0305f06cc4",
+      "bundle_sha256": "ba72a304ee9477c769b05d825acfc7f74dd8bacb4a2e93b31a1a80bda6c92273",
+      "candidate_tar_sha256": "8173e5c743b24ac7e07da4700534765b939352ff0d73ce443b143850b8d9ae48",
+      "parent_tar_sha256": "efc576840f0c533e69774a7f51d3828c72bddb10afd455ac0bdc0300656498bc"
+    },
+    "BEFORE": {
+      "status": "PASS",
+      "rc": 1,
+      "expected_rc": 1,
+      "tests": 2,
+      "passed": 0,
+      "failed": 2,
+      "errors": 0,
+      "skipped": 0,
+      "first_error": {
+        "test": "test_status_summary_uses_applied_roles_after_mobile_retirement",
+        "line": "tests/test_runtime.py:720",
+        "assertion": "snapshot['nodes'] == {**previous, 'members': 3, 'spares': 1}",
+        "observed": "members 5 != 3; spares 2 != 1"
+      },
+      "second_failure": {
+        "test": "test_status_summary_handles_empty_view_and_missing_history",
+        "line": "tests/test_runtime.py:734",
+        "assertion": "snapshot['nodes'] == {'members': 0, 'spares': 0, 'dropped': 6}",
+        "observed": "members 5 != 0; spares 58 != 0"
+      },
+      "xml_sha256": "729bda1c66cbc72998e4ef79463f4488e86af54629e79583fc4b97f0a15e5602",
+      "log_sha256": "cfd7681681a6639b5615f564b66253f325add9ed850c5970771ae56f72051d6e"
+    },
+    "AFTER": {
+      "status": "PASS",
+      "rc": 0,
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "first_error": null,
+      "xml_sha256": "c2edc70842179f93acbf515acbe70744445e9a2ad2aed9a809099daf1d8d7a8f",
+      "log_sha256": "977bba90284d5c4088327928fdd3b452a101e9e0bd87b213f3c0a12c36517f0f"
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "tests": 185,
+      "passed": 185,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "first_error": null,
+      "xml_sha256": "dabc21dcd5d732f02b3d4fb4aae56010f6ed095c479629296c372e2c0e063937",
+      "log_sha256": "da399854655872477c4b7fd614457e9fcc6a75d10ad36ba1953a8ff105431d24"
+    },
+    "ARCHIVE_DELTA": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=38",
+      "delta_log_sha256": "6ed074ed2cbefb70129a3da0f0d72b63e7cb96ab15cd0e6a7ce1a1d9e7f23f20"
+    },
+    "INSTALLED": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "state": "CANDIDATE",
+      "expected": 636,
+      "matched_candidate": 636,
+      "matched_baseline": 599,
+      "changed": 37,
+      "drift": 0,
+      "missing": 0,
+      "extra": 0,
+      "units_expected": 10,
+      "units_matched": 10,
+      "release_bundle": {
+        "version": "1.0.9",
+        "source": "VALID",
+        "target": "MATCH"
+      },
+      "files_json_sha256": "55afead6a92e3ba928bba64718bd0f6625e708fb3ed512751ec9d87290e4076d"
+    },
+    "BUNDLE_FIELD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "field": "confirmed_bundle_sha256",
+      "field_value": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "source": "SHA-256 of baseline v0.2.0 archive (2,210,773 B); equals baseline_sha256; not R2",
+      "r2_archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "r2_archive_bytes": 2231692,
+      "archive_fields": {
+        "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+        "apply_archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e"
+      },
+      "installed_tree_matches_r2": true,
+      "release_bundle_version_separate": "1.0.9",
+      "conclusion": "field contains baseline hash (stale/misnamed); no evidence it was ever R2; actual installed R2 verified by 636/636 match with R2 archive"
+    },
+    "SNAPSHOT": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "state": "HEALTHY",
+      "age_limit_s": 180,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported_nodes": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "note": "installed R2 without candidate 9290d891; stale summary expected; candidate fix verified in isolated tree only",
+      "sha256": "a37a4d23654757a1bc3b998bd57c9132809a96f7d4f202a5d973e3d63daee739"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "note": "candidate fix and regression PASS in isolation; installed R2 read-only verified; snapshot divergence is expected pre-fix observation; no gateway changes"
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "first_error": null,
+      "reason": "this task is read-only verification; R2 already installed; no apply/update performed"
+    },
+    "update_started": false
+  },
+  "parsing_statistics": {
+    "fixture": {
+      "previous_nodes_summary": {
+        "members": 5,
+        "spares": 2,
+        "dropped": 6,
+        "duplicates": 4,
+        "excluded": 222
+      },
+      "applied_view": {
+        "members": 3,
+        "spares": 1
+      },
+      "empty_view": {
+        "members": 0,
+        "spares": 0
+      },
+      "dropped_preserved": 6,
+      "duplicates_preserved": 4,
+      "excluded_preserved": 222,
+      "stored_summary_preserved": true,
+      "cli_line": "Узлов: 3 активных, 1 запасных",
+      "missing_history_nodes": {}
+    },
+    "live_installed_r2": {
+      "actual_members": 3,
+      "actual_spares": 58,
+      "reported_nodes": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "note": "old summary persists on installed R2 before candidate deployment"
+    }
+  },
+  "candidate_fix": {
+    "files": [
+      "src/xgw/watch/status.py",
+      "tests/test_runtime.py"
+    ],
+    "status_py_lines_added": 5,
+    "summary": "when summary present, update its members/spares from applied members/spares so composition comes from the same snapshot as lists; dropped/duplicates/excluded remain from DB; stored DB summary not rewritten",
+    "tests_added": 2,
+    "new_tests": [
+      "test_status_summary_uses_applied_roles_after_mobile_retirement",
+      "test_status_summary_handles_empty_view_and_missing_history"
+    ]
+  },
+  "coverage": {
+    "fixtures": [
+      "tests/test_runtime.py (2 new tests)",
+      "tests/test_subscription_access.py",
+      "3 CLI status tests",
+      "engine dropped/merged summary test",
+      "4 daemon mobile/label tests",
+      "notify page test",
+      "2 panel mobile tests"
+    ],
+    "live_read_only": [
+      "installed files/units/bundle vs baseline and R2 archives",
+      "fresh status.json counts (read_status max_age=180)"
+    ],
+    "gateway_commands_run": false,
+    "gui_or_panel_requests": false,
+    "sudo_used": false
+  },
+  "first_error": {
+    "phase": "BEFORE",
+    "note": "expected failures on parent; not an error of the task",
+    "tests": [
+      {
+        "name": "test_status_summary_uses_applied_roles_after_mobile_retirement",
+        "line": "tests/test_runtime.py:720",
+        "detail": "nodes members 5/spares 2 vs expected 3/1"
+      },
+      {
+        "name": "test_status_summary_handles_empty_view_and_missing_history",
+        "line": "tests/test_runtime.py:734",
+        "detail": "nodes members 5/spares 58 vs expected 0/0"
+      }
+    ]
+  },
+  "first_error_by_phase": {
+    "PIN": null,
+    "BEFORE": "expected 2 failures on parent at test_runtime.py:720 and :734; confirmed defect",
+    "AFTER": null,
+    "REGRESSION": null,
+    "ARCHIVE_DELTA": null,
+    "INSTALLED": null,
+    "BUNDLE_FIELD": null,
+    "SNAPSHOT": "match=false on installed R2 without candidate (expected)",
+    "OVERALL": null
+  },
+  "artifacts": {
+    "a_log": "02e0909e2682933b4ef30d55a1ccb7319454fb75c5916c1bf23a027791743657",
+    "b_log": "033c0fa9cb0a9258de96c82f37adc3d750fe24eee2c54653aba771c8264f2b21",
+    "c_log": "47730cc14b5ba07787a3a9d61177d901c9fae9370f6f530962393c1254098f93",
+    "c2_log": "457491e57c678f49663f3c18bd676984ecadf755172b70342808aa66600159f8",
+    "before_xml": "729bda1c66cbc72998e4ef79463f4488e86af54629e79583fc4b97f0a15e5602",
+    "after_xml": "c2edc70842179f93acbf515acbe70744445e9a2ad2aed9a809099daf1d8d7a8f",
+    "regression_xml": "dabc21dcd5d732f02b3d4fb4aae56010f6ed095c479629296c372e2c0e063937",
+    "before_log": "cfd7681681a6639b5615f564b66253f325add9ed850c5970771ae56f72051d6e",
+    "after_log": "977bba90284d5c4088327928fdd3b452a101e9e0bd87b213f3c0a12c36517f0f",
+    "regression_log": "da399854655872477c4b7fd614457e9fcc6a75d10ad36ba1953a8ff105431d24",
+    "delta_log": "6ed074ed2cbefb70129a3da0f0d72b63e7cb96ab15cd0e6a7ce1a1d9e7f23f20",
+    "files_json": "55afead6a92e3ba928bba64718bd0f6625e708fb3ed512751ec9d87290e4076d",
+    "snapshot_counts": "a37a4d23654757a1bc3b998bd57c9132809a96f7d4f202a5d973e3d63daee739",
+    "installed_json": "6a8f58dddd8a87bbcbba24c7113802417735831eb83838dc7003aff39410b2e2",
+    "files": "ebebc9481fe254834248c17e677257c64076fda7389334c3c1409c0305f06cc4",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "code_bundle": "ba72a304ee9477c769b05d825acfc7f74dd8bacb4a2e93b31a1a80bda6c92273",
+    "parent_tar": "efc576840f0c533e69774a7f51d3828c72bddb10afd455ac0bdc0300656498bc",
+    "candidate_tar": "8173e5c743b24ac7e07da4700534765b939352ff0d73ce443b143850b8d9ae48",
+    "baseline_archive": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "r2_archive": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e"
+  },
+  "preservation": {
+    "pin_private": true,
+    "junit_private": true,
+    "logs_private": true,
+    "snapshot_private": true,
+    "gateway_untouched": true,
+    "published_raw_xml": false,
+    "published_raw_logs": false,
+    "published_snapshot": false
+  },
+  "limitations": [
+    "candidate 9290d891 is verified only in an isolated tree; it is not deployed to the working gateway; installed R2 still reports stale nodes summary on live snapshot",
+    "snapshot read is a point-in-time reading; composition may change later and was not requested to repeat 3/58"
+  ]
+}
