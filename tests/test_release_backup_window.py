@@ -7,10 +7,11 @@ from test_release_stable_health import DAEMON, snapshot
 
 
 @pytest.fixture
-def boundary(monkeypatch, tmp_path):
+def boundary(monkeypatch, tmp_path, request):
     row = snapshot(0)
     row["assembly"]["builds"] = 10
-    row["members"].extend({"fingerprint": f"private-{n}", "alive": True} for n in range(3))
+    count = getattr(request, "param", 5)
+    row["members"].extend({"fingerprint": f"private-{n}", "alive": True} for n in range(count - 2))
     settings = {"etc/xgw/config.toml": "config", "etc/xgw/panel.json": "panel",
                 "etc/xgw/sing-box/config.json": "opening"}
     opening = {"invocation": DAEMON.invocation, "since": row["since"], "slot": "blue", "port": 10809,
@@ -23,8 +24,8 @@ def boundary(monkeypatch, tmp_path):
     monkeypatch.setattr(backup.time, "time", lambda: 2010)
     monkeypatch.setattr(backup.time, "monotonic", lambda: 510)
 
-    def read(previous=None):
-        return backup.sample(tmp_path, opening, previous=previous)
+    def read(previous=None, **options):
+        return backup.sample(tmp_path, opening, previous=previous, **options)
 
     return read, row, settings
 
@@ -103,3 +104,23 @@ def test_backup_window_blocks_slot_change(boundary, monkeypatch):
     monkeypatch.setattr(backup.runtime, "runtime", lambda root, now: ("green", 10809))
     with pytest.raises(backup.runtime.StateError, match="XGW_ROUTE_CHANGED_DURING_BACKUP"):
         read(anchor)
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+def test_backup_window_binds_three_measured_members_to_the_opening(boundary):
+    read, row, _ = boundary
+    with pytest.raises(backup.runtime.StateError, match="XGW_MEMBERS_CHANGED"):
+        read()
+    anchor = read(expected_members=3)
+    row["members"].reverse()
+    read(anchor, expected_members=3)
+    row["members"][0]["fingerprint"] = "private-replacement"
+    with pytest.raises(backup.runtime.StateError, match="XGW_MEMBERS_CHANGED"):
+        read(anchor, expected_members=3)
+
+
+@pytest.mark.parametrize("count", [0, True, 3])
+def test_backup_window_rejects_wrong_member_count(boundary, count):
+    read, _, _ = boundary
+    with pytest.raises(backup.runtime.StateError, match="XGW_MEMBERS_CHANGED"):
+        read(expected_members=count)

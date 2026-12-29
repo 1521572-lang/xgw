@@ -9,7 +9,9 @@ from . import install_code_runtime as runtime
 from . import release_archive_window_readiness as window
 
 
-def sample(root: Path, opening: dict, *, previous: dict | None = None) -> dict:
+def sample(
+    root: Path, opening: dict, *, previous: dict | None = None, expected_members: int = 5,
+) -> dict:
     """Check a local boundary after strict readiness. Neither read grants readiness."""
     identity = window.daemon_identity()
     if identity is None or identity.invocation != opening["invocation"]:
@@ -24,7 +26,9 @@ def sample(root: Path, opening: dict, *, previous: dict | None = None) -> dict:
     if updated < identity.started or raw.get("since") != opening["since"]:
         raise runtime.StateError("XGW_HEALTH_STATE_CHANGED")
     keys = window._member_keys(raw["members"])
-    if keys is None or len(keys) != 5 or sorted(map(list, keys)) != opening["members"]:
+    # R3 callers bind the size to the completed strict window. R2 keeps its five-member check.
+    if (type(expected_members) is not int or expected_members < 1 or keys is None
+            or len(keys) != expected_members or sorted(map(list, keys)) != opening["members"]):
         raise runtime.StateError("XGW_MEMBERS_CHANGED")
     builds = raw["assembly"].get("builds")
     if type(builds) is not int or builds < 0:

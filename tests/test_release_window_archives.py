@@ -182,3 +182,72 @@ def test_mobile_window_requires_exact_installed_layout(
     if reason and fault != "pending":
         expected.append(reason)
     assert evidence["blocked_by"] == expected
+
+
+@pytest.mark.parametrize("fault", [
+    "none", "wrong_base", "wrong_candidate", "non_strict", "mixed_modes",
+    "wrong_path", "extra_change", "wrong_layout", "incomplete_install", "wrong_units", "bundle",
+])
+def test_mobile_status_requires_exact_r2_to_r3_transition(
+    monkeypatch, options, mobile_args, capsys, fault,
+):
+    from docs.helpers import release_native_audit as native
+
+    mobile_args[mobile_args.index("--mobile-group")] = "--mobile-status"
+    if fault != "wrong_base":
+        monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--baseline-sha256"])
+    if fault != "wrong_candidate":
+        monkeypatch.setattr(check, "MOBILE_STATUS_SHA256", options["--sha256"])
+    if fault == "non_strict":
+        mobile_args.remove("--strict-window")
+    if fault == "mixed_modes":
+        mobile_args.append("--mobile-group")
+    monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
+    if fault in ("wrong_base", "wrong_candidate", "non_strict", "mixed_modes"):
+        with pytest.raises(SystemExit) as exc:
+            check.main()
+        assert exc.value.code == 2
+        return
+
+    status = check.files.PACKAGE / "watch/status.py"
+    other = check.files.PACKAGE / "watch/panel.py"
+    before = {check.files.PACKAGE / f"part-{i}": "old" for i in range(634)}
+    before.update({status: "old", other: "old"})
+    after = {**before, status: "new"}
+    if fault == "wrong_path":
+        after = {**before, other: "new"}
+    if fault == "extra_change":
+        after[other] = "new"
+    if fault == "wrong_layout":
+        del after[other]
+
+    def manifest(tree):
+        return before if tree.parent.name == "baseline" else after
+
+    monkeypatch.setattr(check.files, "manifest", manifest)
+    if fault in ("wrong_path", "extra_change", "wrong_layout"):
+        assert check.main() == 2
+        assert "READINESS=ERROR" in capsys.readouterr().err
+        return
+
+    result = {
+        "installed": {"state": "BASELINE", "code_only": True, "expected": 636, "changed": 1,
+                      "matched_baseline": 636, "matched_candidate": 635},
+        "registered_units": {"expected": 10, "matched": 10},
+        "release_bundle": {"target": "MATCH"},
+        "blocked_by": [],
+        "window_check": {"state": "CHECKS_PASSED", "missing_checks": [], "reload_pending_only": False},
+    }
+    if fault == "incomplete_install":
+        result["installed"]["matched_baseline"] = 635
+    if fault == "wrong_units":
+        result["registered_units"]["matched"] = 9
+    if fault == "bundle":
+        result["release_bundle"]["target"] = "ABSENT"
+    monkeypatch.setattr(check, "session_data_dirs", lambda: ())
+    monkeypatch.setattr(check, "assess", lambda *_a, **_kw: result)
+    assert check.main() == (0 if fault == "none" else 3)
+    evidence = json.loads(capsys.readouterr().out)
+    assert evidence["window_check"]["state"] == ("CHECKS_PASSED" if fault == "none" else "BLOCKED")
+    assert evidence["archives"] == {"baseline_sha256": options["--baseline-sha256"],
+                                    "upgrade_sha256": options["--sha256"]}

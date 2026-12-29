@@ -47,6 +47,7 @@ ENTRYPOINT_BLOCKERS = {
 HEALTH_POLL_S = 10
 HEALTH_WINDOW_S = 300
 HEALTH_TIMEOUT_S = 1800
+MOBILE_STATUS_SHA256 = "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b"
 
 
 class DaemonIdentity(NamedTuple):
@@ -620,13 +621,19 @@ def assess(
     return result
 
 
-def check_mobile_installation(result: dict) -> None:
+def check_mobile_installation(result: dict, *, status_only: bool = False) -> None:
     """Require the exact installed layout rehearsed for the mobile subscription release."""
     installed = result["installed"]
     units = result["registered_units"]
     reasons = []
-    if (installed["expected"], installed["changed"]) != (636, 37):
+    expected_changes = 1 if status_only else 37
+    if (installed["expected"], installed["changed"]) != (636, expected_changes):
         reasons.append("MOBILE_INSTALL_LAYOUT_MISMATCH")
+    if status_only and (
+        installed["state"] != "BASELINE" or not installed["code_only"]
+        or (installed["matched_baseline"], installed["matched_candidate"]) != (636, 635)
+    ):
+        reasons.append("MOBILE_STATUS_BASELINE_MISMATCH")
     if (units["expected"], units["matched"]) != (10, 10):
         reasons.append("MOBILE_REGISTERED_UNITS_MISMATCH")
     if result["release_bundle"]["target"] != "MATCH":
@@ -665,8 +672,11 @@ def main() -> int:
     parser.add_argument("--strict-window", action="store_true",
                         help="Require a pinned archive pair and all checks. Reject unrecognized "
                              "local units and exit 3 for a blocked window after printing JSON.")
-    parser.add_argument("--mobile-group", action="store_true",
+    mobile = parser.add_mutually_exclusive_group()
+    mobile.add_argument("--mobile-group", action="store_true",
                         help="Require the rehearsed mobile archive pair and installation layout")
+    mobile.add_argument("--mobile-status", action="store_true",
+                        help="Require the exact mobile R2 to R3 status.py update")
     parser.add_argument("--wait-for-idle-window", action="store_true",
                         help="Restart the strict idle interval after assembly work within the "
                              "original 30 minute limit.")
@@ -708,13 +718,16 @@ def main() -> int:
         parser.error("--wait-for-fresh-members requires --wait-for-idle-window")
     if args.follow_member_failure and not args.strict_window:
         parser.error("--follow-member-failure requires --strict-window")
-    if args.mobile_group:
+    if args.mobile_group or args.mobile_status:
         from .release_native_audit import BASE_SHA256, MOBILE_REHEARSAL
 
         if not args.strict_window:
-            parser.error("--mobile-group requires --strict-window")
-        if (args.baseline_sha256, args.sha256) != (BASE_SHA256, MOBILE_REHEARSAL):
+            parser.error("mobile archive checks require --strict-window")
+        pair = (args.baseline_sha256, args.sha256)
+        if args.mobile_group and pair != (BASE_SHA256, MOBILE_REHEARSAL):
             parser.error("--mobile-group requires the accepted v0.2.0 and mobile R2 archives")
+        if args.mobile_status and pair != (MOBILE_REHEARSAL, MOBILE_STATUS_SHA256):
+            parser.error("--mobile-status requires the accepted mobile R2 and R3 archives")
     try:
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
             dest = Path(work) / "upgrade"
@@ -727,6 +740,15 @@ def main() -> int:
                     prepare_archive(args.baseline_archive, args.baseline_sha256, old)
                     baseline = old / "xgw"
                 prepare_archive(args.archive, args.sha256, dest)
+            if args.mobile_status:
+                # Check the unpacked inputs before starting a live observation.
+                before = files.manifest(baseline)
+                after = files.manifest(dest / "xgw")
+                if before.keys() != after.keys() or len(before) != 636:
+                    raise ValueError("unexpected mobile status layout")
+                changed = {path for path in before if before[path] != after[path]}
+                if changed != {files.PACKAGE / "watch/status.py"}:
+                    raise ValueError("unexpected mobile status change")
             result = assess(
                 baseline, dest / "xgw", args.root, inspect_systemd=args.systemd,
                 recheck_systemd=args.systemd_recheck,
@@ -744,8 +766,8 @@ def main() -> int:
                 result["archives"] = {
                     "baseline_sha256": args.baseline_sha256, "upgrade_sha256": args.sha256,
                 }
-            if args.mobile_group:
-                check_mobile_installation(result)
+            if args.mobile_group or args.mobile_status:
+                check_mobile_installation(result, status_only=args.mobile_status)
     except (OSError, ValueError, EOFError, tarfile.TarError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2
