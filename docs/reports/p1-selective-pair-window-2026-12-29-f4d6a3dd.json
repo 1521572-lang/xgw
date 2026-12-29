@@ -1,0 +1,284 @@
+{
+  "schema": 1,
+  "job_id": "p1-selective-pair-window-2026-12-29-f4d6a3dd",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "PASS only for tool and contracts; recorded pair NOT_AVAILABLE; live T04 acceptance open",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "network_used": false,
+  "task_sha": "c79f93c98c4dbc408c642ee2fae6860e73a784aa",
+  "task_sha256": "e1a3fc12c4991dc421fb389eb4490094f4de4a073e3079e21e65e41360b2594f",
+  "candidate": "f4d6a3dda5549be704c64db3da53b427311c915d",
+  "parent": "4a28467b640f64101a1567d333adcd73d85c4418",
+  "bundle_ref": "refs/heads/codex/selective-pair-window-20261229",
+  "bundle_sha256": "4eb7e2ad6fdc1fba1dad00951fe0cb5fe9e108db59e96bff9b82e36ce665cb13",
+  "candidate_tar_sha256": "6df6302a3b3caa449c9171f126c3f32b197145b97b9367ee4192eee99f5f4ceb",
+  "parent_tar_sha256": "b75d48eb4a891eb981eb07a3258999d88f4dacf076edead8661b8e1bc6ae3059",
+  "files_sha256": "8ea4b5e0f37b02a2e702ec7437e807d63a67cf46d684e95a93231fb8fd55e363",
+  "files": [
+    "docs/helpers/standalone_cdn_compare.py",
+    "docs/helpers/standalone_return_live.sh",
+    "tests/test_standalone_cdn_compare.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "85ccc535fa7947b21164e81f097314b24c0c813a",
+  "prior_report_md_sha256": "d2934380f812ec9487e33ba4e86f9475d21a1651a292609f24380dcf78d32122",
+  "prior_report_json_sha256": "ce65c1833037e79244915b90fde539b74cefebce28ba827dda0daaf884b7355c",
+  "started_at_utc": "2026-12-29T16:31:25Z",
+  "finished_at_utc": "2026-12-29T16:32:18Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 101,
+    "ahead_of_r2_base": 41
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "a9ef875a168c59064582d17cc2b4920767c29719a08f51fdba291705ab5b290e",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "6df6302a3b3caa449c9171f126c3f32b197145b97b9367ee4192eee99f5f4ceb",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "parent.tar": "b75d48eb4a891eb981eb07a3258999d88f4dacf076edead8661b8e1bc6ae3059",
+      "prior.xml": "7d7116b81b3ff3e84bb70b91814087b81c0e6bfa49fc07d266a62372e7f69cc8"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "SHELL_SYNTAX": "PASS",
+    "CONTRACTS": "PASS",
+    "PAIR_WINDOW": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "TOOLS": "PASS",
+    "RECORDED_PAIR": "NOT_AVAILABLE",
+    "OVERALL": "PASS",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "RECORDED_PAIR",
+    "reason": "NOT_AVAILABLE",
+    "detail": "T04_DIR empty; owner did not provide private folder with pair-format.json, direct-cdn.out, off-cdn.out, direct-route.out, off-route.out",
+    "effect": "no real pair parsed; target/peer/routes/ranges/deadlines not confirmed on live data; live T04 acceptance remains open"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "8ea4b5e0…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 101,
+      "ahead_r2_base": 41
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "a9ef875a…"
+    },
+    "SHELL_SYNTAX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "command": "bash -n docs/helpers/standalone_return_live.sh",
+      "note": "script not executed"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 91,
+      "passed": 91,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 2.25,
+      "groups": {
+        "test_standalone_cdn_compare": 66,
+        "test_selective_admission": 23,
+        "test_desync_route_evidence": 2
+      },
+      "xml_sha256": "1df762c5346ffb077ab515baf1ed6fc092dc24736ea48bdc2304fed47a981548",
+      "log_sha256": "5d699be56039ba1cde8920ff6bc80cf4686e667a2732892a6ceeab7c7d857d0a",
+      "check_log_sha256": "b96f096a58ff391b744ea72a5faaaa0d113ca56582e7dd8eae12780313dd003f"
+    },
+    "PAIR_WINDOW": {
+      "status": "PASS",
+      "total": 24,
+      "passed": 24,
+      "failed": 0,
+      "scenarios": {
+        "success": [
+          "direct_retry-pair_verified",
+          "historical-pair_verified",
+          "long_url-pair_verified",
+          "same_boundary-pair_verified",
+          "vpn_retry-pair_verified"
+        ],
+        "expired": [
+          "expiry_during_retry-expired_during_pair",
+          "expiry_during_vpn-expired_during_pair",
+          "expiry_equal-expired_during_pair"
+        ],
+        "deadline_unconfirmed": [
+          "duplicate_expiry-deadline_unconfirmed",
+          "missing_expiry-deadline_unconfirmed",
+          "oversize-deadline_unconfirmed"
+        ],
+        "window_unconfirmed": [
+          "invalid_time-window_unconfirmed",
+          "missing_time-window_unconfirmed",
+          "overlap-window_unconfirmed",
+          "retry_rewind-window_unconfirmed",
+          "reversed-window_unconfirmed"
+        ],
+        "target_unconfirmed": [
+          "invalid_host-deadline_unconfirmed",
+          "other_peer-target_unconfirmed",
+          "other_url-target_unconfirmed",
+          "private_peer-target_unconfirmed",
+          "wrong_digest-target_unconfirmed"
+        ],
+        "invalid_evidence": [
+          "public-invalid_evidence",
+          "public_record-invalid_evidence",
+          "symlink-invalid_evidence"
+        ]
+      },
+      "success_cases": 5,
+      "note": "expiry checked at write time incl retries; historical replay after expiry allowed; exact expiry and later end -> expired_during_pair; success requires HTTP 206, exactly 65536 bytes and correct Content-Range on both routes"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "7d7116b8…",
+      "previous_cases": 306,
+      "previous_passed": 306,
+      "disjoint": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "TOOLS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": {
+        "curl": true,
+        "journalctl": true,
+        "mpv": true,
+        "ss": true,
+        "yt-dlp": true
+      },
+      "json_sha256": "ba4cd2768195372eaf2470fbc6a8c6f1d7f819a8284ed04c3ae569e07968c098",
+      "note": "presence checked via PATH without running"
+    },
+    "RECORDED_PAIR": {
+      "status": "NOT_AVAILABLE",
+      "rc": null,
+      "first_error": "T04_DIR empty; owner did not provide private run folder",
+      "t04_dir_set": false,
+      "files_searched": false,
+      "parsed": false
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "note": "PASS only for tool/contracts; recorded pair not available; live acceptance open"
+    }
+  },
+  "findings": {
+    "pair_window": "24 synthetic scenarios passed: 5 success, 3 expired_during_pair, 3 deadline_unconfirmed, 5 window_unconfirmed, 5 target_unconfirmed, 3 invalid_evidence",
+    "shell_syntax": "bash -n standalone_return_live.sh passed without execution",
+    "tools": {
+      "mpv": true,
+      "ss": true,
+      "curl": true,
+      "yt-dlp": true,
+      "journalctl": true
+    },
+    "recorded_pair": "NOT_AVAILABLE; T04_DIR unset; no file search performed",
+    "live_acceptance": "open: fresh pair of requests to one URL/IPv4/range with HTTP 206 and 65536 bytes on each route, playback, seek, plain HTTPS over VPN, post-failure return and two same-socket readings inside HTTPS not performed"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "PASS covers tool and contracts only; no real recorded pair and no live T04 acceptance",
+    "T04_DIR not provided; owner folder not searched; parsing not run",
+    "synthetic pair scenarios do not confirm public session; successful archived parse would still require a new agreed field window",
+    "no gateway or network access"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_private_materials": false
+  },
+  "live_rustdesk_detail": "NOT_RUN",
+  "live_youtube_detail": "NOT_RUN",
+  "day_selective_detail": "NOT_RUN"
+}
