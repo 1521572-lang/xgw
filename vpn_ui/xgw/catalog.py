@@ -78,11 +78,6 @@ def catalog(state: dict, pool: dict | None = None) -> tuple[list[Source], list[E
                                  rating=_number(row.get("score")),
                                  responding=listing.subscription_reply(row, state),
                                  active=any(text == "основной" for _tone, text in item.tags)))
-    # Подписка с нулём серверов всё равно доступна для просмотра ошибки/квоты.
-    for name, sub in subs.items():
-        if not any(source.id == "sub:" + name for source in sources):
-            sources.append(Source("sub:" + name, name,
-                                  " · ".join(filter(None, ("Серверов нет", sub.quota, sub.error)))))
     mobile = listing.mobile_rows(state)
     allowed = state.get("mobile_lists") is True
     if mobile or allowed:

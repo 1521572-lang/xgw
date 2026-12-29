@@ -98,6 +98,36 @@ def test_servers_are_grouped_by_subscription_and_speak_like_the_web_panel():
     assert listing.groups(_state("work"), "нет такого") == []
 
 
+@pytest.mark.parametrize("reason", ["empty", "no_reply", "mobile", "shared", "error"])
+def test_subscription_visibility_keeps_configured_sources(reason):
+    state = _state("work")
+    state["sources"] = ["main"]
+    state["servers"] = [dict(state["servers"][0], status="member", alive=True, responding=True)]
+    backup = state["subscriptions"][1]
+    backup.update(servers=0, error="HTTP 403" if reason == "error" else "")
+    if reason == "no_reply":
+        state["servers"].append(dict(source="запасная", name="PL", status="member",
+                                     alive=False, fingerprint="11111111", tag="proxy-pl-1111"))
+        backup["servers"] = 1
+    if reason in ("mobile", "shared"):
+        row = dict(name="Мобильный", source="запасная", fingerprint="abcd1234")
+        if reason == "shared":
+            row.update(source="main", sources=["main", "запасная", "запасная"])
+        state["mobile_servers"] = [row, dict(row, skip="retained")]
+    first, second = listing.groups(state, responding_only=True)
+    assert first.source == "main" and len(first.items) == 1
+    assert second.title == "запасная" and not second.items
+    assert not second.can_enable_all and not second.can_disable_all
+    if reason == "no_reply":
+        assert second.count == "отвечают 0 · в каталоге 1"
+        assert len(listing.groups(state)[1].items) == 1
+    if reason in ("mobile", "shared"):
+        assert second.count == "обычных серверов нет · Мобильный интернет: 1"
+        assert "Мобильный интернет: 1" in listing.subscriptions(state)[1].sub
+        assert ("Мобильный интернет" in first.count) == (reason == "shared")
+    assert not listing.groups(state, "несуществующий сервер", responding_only=True)
+
+
 def test_manual_choice_marks_the_server_and_explains_auto():
     state = dict(_state("work"), pin={"tag": "spare-pl-f6f6", "name": "", "down": None})
     items = [item for group in listing.groups(state) for item in group.items]

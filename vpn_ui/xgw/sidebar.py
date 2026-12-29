@@ -206,9 +206,9 @@ class Sidebar(QtWidgets.QFrame):
         self.source_header = QtWidgets.QWidget()
         head = QtWidgets.QHBoxLayout(self.source_header)
         head.setContentsMargins(0, 0, 0, 0)
-        title = QtWidgets.QLabel("Источники")
-        title.setObjectName("ListHeader")
-        head.addWidget(title)
+        self.source_title = QtWidgets.QLabel("Источники")
+        self.source_title.setObjectName("ListHeader")
+        head.addWidget(self.source_title)
         head.addStretch()
         manage = QtWidgets.QPushButton("Изменить")
         manage.setObjectName("SidebarLink")
@@ -837,6 +837,10 @@ class Sidebar(QtWidgets.QFrame):
 
     def render(self, *_args):
         sources = self.bridge.sources
+        subs = self.bridge.state.get("subscriptions")
+        title = f"Подписки ({len(subs)})" if isinstance(subs, list) else "Источники"
+        if self.source_title.text() != title:
+            self.source_title.setText(title)
         self._update_sources(sources)
         source = next((item for item in sources if item.id == self._source), None)
         detail = source.detail if source else "Добавьте подписку или ссылку сервера"

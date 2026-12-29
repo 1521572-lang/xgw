@@ -312,6 +312,30 @@ def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
     assert not any(e.choosable for e in bridge.entries)
 
 
+def test_subscription_directory_distinguishes_mobile_only_from_hidden(dashboard):
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("subscriptions")
+    mobile = dict(source="primary", sources=["primary", "backup"], fingerprint="1234abcd",
+                  name="Белые списки", tag="proxy-pl-1234", status="member", alive=True)
+    state = dict(data, sources=["primary", "backup", "manual"],
+                 subscriptions=[{"name": "primary"}, {"name": "backup"}],
+                 servers=[dict(data["servers"][0], source="primary")],
+                 members=[], spares=[], mobile_servers=[mobile], mobile_lists=False)
+    bridge.on_state(state)
+    assert pane.source_title.text() == "Подписки (2)"
+    assert [pane.sources.item(i).text() for i in range(2)] == ["primary", "backup"]
+    pane.sources.setCurrentRow(1)
+    assert pane.source_picker.currentData() == "sub:backup"
+    assert "Мобильный интернет: 1" in pane.source_note.text()
+    assert not pane._rows and not any(entry.choosable for entry in bridge.entries
+                                      if entry.id == mobile["tag"])
+    bridge.on_state(dict(state, sources=["primary"], subscriptions=[{"name": "primary"}],
+                         hidden_subscriptions=[{"name": "backup"}]))
+    assert pane.source_title.text() == "Подписки (1)"
+    assert pane.source_picker.findData("sub:backup") == -1
+
+
 def test_mobile_group_stays_separate_and_restores_subscription_filter(dashboard, monkeypatch):
     from vpn_ui.xgw.catalog import MOBILE
 

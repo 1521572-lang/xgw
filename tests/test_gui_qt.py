@@ -972,6 +972,33 @@ def test_status_word_hint_covers_the_row_and_closing_quits(qapp, demo, tmp_path)
     assert quits == [1]
 
 
+def test_builtin_keeps_empty_subscription_until_hidden(qapp, close_qt):
+    from xgw.gui.pages import ServersPage, SubscriptionsPage
+
+    client = SimpleNamespace(session=object(), actions=SimpleNamespace(busy=lambda _: False))
+    main = SimpleNamespace(client=client)
+    page, manage = ServersPage(main), SubscriptionsPage(main)
+    state = dict(subscriptions=[{"name": "primary"}, {"name": "backup"}],
+                 sources=["primary", "backup"], servers=[])
+    try:
+        page.show_state(state)
+        manage.show_state(state)
+        assert not page.groups["backup"].isHidden()
+        assert not page.groups["backup"].group.items
+        assert manage.title.text() == "Подписки (2)"
+        assert manage.cards[1][1]["name"].text() == "backup"
+        state.update(subscriptions=[{"name": "primary"}], sources=["primary"],
+                     hidden_subscriptions=[{"name": "backup"}])
+        page.show_state(state)
+        manage.show_state(state)
+        assert page.groups["backup"].isHidden() and manage.cards[1][0].isHidden()
+        assert manage.title.text() == "Подписки (1) · убрано: 1"
+        assert not manage.hidden_rows[0][0].isHidden()
+        assert manage.hidden_rows[0][1].text() == "backup"
+    finally:
+        close_qt(page, manage)
+
+
 def test_builtin_mobile_group_is_separate_and_requires_confirmation(qapp, close_qt):
     from xgw.gui.pages import ServersPage
 

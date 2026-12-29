@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime
 import math
 import time
+from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -323,16 +325,26 @@ def subscription_rows(state: dict, key: str = "servers") -> list[dict]:
     return rows
 
 
+def _mobile_sources(state: dict) -> Iterator[tuple[dict, tuple[str, ...]]]:
+    for row in _list(state.get("mobile_servers")):
+        if not isinstance(row, dict) or row.get("skip") == "retained":
+            continue
+        sources = _list(row.get("sources")) or [row.get("source")]
+        yield row, tuple(dict.fromkeys(src for src in sources if isinstance(src, str) and src))
+
+
+def _mobile_counts(state: dict) -> Counter[str]:
+    # Общий сервер учитывается один раз у каждой подписки, которая его выдала.
+    return Counter(name for _, names in _mobile_sources(state) for name in names)
+
+
 def mobile_rows(state: dict | None, query: str = "") -> list[dict]:
     """Keep the group separate even when its endpoints are allowed for VPN."""
     state = state or {}
     allowed = state.get("mobile_lists") is True
     result = []
-    for row in _list(state.get("mobile_servers")):
-        if not isinstance(row, dict) or row.get("skip") == "retained":
-            continue
-        sources = _list(row.get("sources")) or [row.get("source")]
-        origin = ", ".join(source_name(str(src)) for src in sources if src)
+    for row, sources in _mobile_sources(state):
+        origin = ", ".join(source_name(src) for src in sources)
         name = " · ".join(filter(None, (origin, str(row.get("name") or "Сервер"))))
         if query.strip().casefold() not in name.casefold():
             continue
@@ -346,14 +358,18 @@ def mobile_rows(state: dict | None, query: str = "") -> list[dict]:
 
 
 def groups(state: dict | None, query: str = "", *, responding_only: bool = False) -> list[Group]:
-    """Серверы по подпискам, как renderServers: порядок подписок — sources, затем прочие."""
+    """Фильтр отклика ограничивает серверы внутри каждой настроенной подписки."""
     if not state:
         return []
     rows = subscription_rows(state)
-    sources = [str(item) for item in _list(state.get("sources"))]
+    configured = [sub["name"] for sub in _list(state.get("subscriptions"))
+                  if isinstance(sub, dict) and isinstance(sub.get("name"), str) and sub["name"]]
+    mobile = _mobile_counts(state)
+    sources = dict.fromkeys(configured)
+    for item in _list(state.get("sources")):
+        sources.setdefault(str(item))
     for row in rows:
-        if str(row.get("source") or "") not in sources:
-            sources.append(str(row.get("source") or ""))
+        sources.setdefault(str(row.get("source") or ""))
     needle = query.strip().casefold()
     result = []
     for source in sources:
@@ -362,16 +378,21 @@ def groups(state: dict | None, query: str = "", *, responding_only: bool = False
         off = sum(1 for row in mine if row.get("status") == "disabled")
         replies = [row for row in mine if subscription_reply(row, state)]
         items = [server_item(row, state) for row in (replies if responding_only else mine)]
-        if responding_only and not items:
+        if responding_only and not items and source not in configured:
             continue
         if needle:
             items = [item for item in items if needle in item.name.casefold()
                      or needle in item.code.casefold()]
             if not items:
                 continue
+        count = f"отвечают {len(replies)} · в каталоге {len(mine)}" if mine else "серверов нет"
+        if mobile[source]:
+            if not mine:
+                count = "обычных серверов нет"
+            count += f" · {MOBILE_TITLE}: {mobile[source]}"
         result.append(Group(
             source=source, title=source_name(source),
-            count=f"отвечают {len(replies)} · в каталоге {len(mine)}" if mine else "серверов нет",
+            count=count,
             items=tuple(items), can_enable_all=not responding_only and off > 0,
             can_disable_all=not responding_only and on >= 2,
         ))
@@ -707,6 +728,7 @@ class SubItem:
 
 def subscriptions(state: dict | None) -> list[SubItem]:
     now = _num((state or {}).get("now")) or time.time()
+    mobile = _mobile_counts(state or {})
     result = []
     for sub in _list((state or {}).get("subscriptions")):
         if not isinstance(sub, dict):
@@ -733,9 +755,13 @@ def subscriptions(state: dict | None) -> list[SubItem]:
             share = min(1.0, used / total) if total else None
         elif sub.get("fetched"):
             text = "Безлимитная: лимит трафика подписка не сообщает"
+        name = str(sub.get("name") or "")
+        count = f"серверов: {sub.get('servers') or 0}"
+        if mobile[name]:
+            count = f"обычных серверов: {sub.get('servers') or 0} · {MOBILE_TITLE}: {mobile[name]}"
         result.append(SubItem(
-            name=str(sub.get("name") or ""), managed=bool(sub.get("managed")), tags=tuple(tags),
-            sub=f"{sub.get('host') or '—'} · серверов: {sub.get('servers') or 0} · {fetched}",
+            name=name, managed=bool(sub.get("managed")), tags=tuple(tags),
+            sub=f"{sub.get('host') or '—'} · {count} · {fetched}",
             error=f"Не обновилась: {sub['error']}" if sub.get("error") else "",
             quota=text, share=share, expired=expired,
             user_agent=str(sub.get("user_agent") or ""), headers=_dict(sub.get("headers")),

@@ -864,7 +864,8 @@ class SubscriptionsPage(QWidget):
         box.setContentsMargins(28, 22, 28, 24)
         box.setSpacing(12)
         head = QHBoxLayout()
-        head.addWidget(label("Подписки", name="pageTitle", wrap=False))
+        self.title = label("Подписки", name="pageTitle", wrap=False)
+        head.addWidget(self.title)
         head.addStretch(1)
         self.refresh = _button("Обновить все", lambda: self.main.client.act("refresh", {},
                                                                               key="refresh"))
@@ -906,7 +907,6 @@ class SubscriptionsPage(QWidget):
         self.happ.toggled.connect(self._draft_changed)
         options.addWidget(self.happ)
         card.addLayout(options)
-        box.addWidget(frame)
 
         self.subs_box = QVBoxLayout()
         self.subs_box.setSpacing(8)
@@ -926,6 +926,7 @@ class SubscriptionsPage(QWidget):
         self.hidden_box.setSpacing(6)
         box.addLayout(self.hidden_box)
         self.hidden_rows: list[tuple[QFrame, QLabel, QLabel, QPushButton]] = []
+        box.addWidget(frame)
         box.addStretch(1)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -972,6 +973,11 @@ class SubscriptionsPage(QWidget):
         self.refresh.setEnabled(not busy and not self.main.client.actions.busy("refresh"))
         self.add.setEnabled(not self.main.client.actions.busy("add"))
         subs = listing.subscriptions(state)
+        gone = listing.hidden(state)
+        title = f"Подписки ({len(subs)})"
+        if gone:
+            title += f" · убрано: {len(gone)}"
+        set_text(self.title, title)
         while len(self.cards) < len(subs):
             self.cards.append(self._sub_card())
         for (frame, parts), sub in zip(self.cards, subs, strict=False):
@@ -1003,8 +1009,8 @@ class SubscriptionsPage(QWidget):
             frame.hide()
         found = listing.links(state)
         set_text(self.empty, "" if subs or found else
-                 "Подписок пока нет. Вставьте адрес подписки в поле выше и нажмите «Добавить».")
-        self.empty.setVisible(not subs and not found)
+                 "Подписок пока нет. Вставьте адрес подписки в поле ниже и нажмите «Добавить».")
+        self.empty.setVisible(not subs and not found and not gone)
         self.links_title.setVisible(bool(found))
         while len(self.link_rows) < len(found):
             frame = QFrame()
@@ -1030,7 +1036,6 @@ class SubscriptionsPage(QWidget):
             frame.show()
         for frame, *_rest in self.link_rows[len(found):]:
             frame.hide()
-        gone = listing.hidden(state)
         self.hidden_title.setVisible(bool(gone))
         while len(self.hidden_rows) < len(gone):
             frame = QFrame()
