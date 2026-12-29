@@ -1,0 +1,307 @@
+{
+  "schema": 1,
+  "job_id": "p1-rustdesk-session-evidence-2026-12-29-ea2198df",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "PASS only for tool and contracts; live RustDesk scenario open",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "gateway_access": "read_only_one_snapshot",
+  "task_sha": "76d4a3359c399cd4b9639fcb79fc91cb950bf636",
+  "task_sha256": "dcc9b8edde5a295067795ba93acdb78429478a6c63ad77ef3b020f0fbb9bb9f5",
+  "candidate": "ea2198df6bbeb535940746db28ffd9ac1755cfa0",
+  "parent": "c4ce53cd0d967feda7626bb744f495c429bf9d0f",
+  "bundle_ref": "refs/heads/codex/rustdesk-session-evidence-20261229",
+  "bundle_sha256": "205d0d0b3b2b5c68ebacbd519f8be440ceb68a49567a1938a10b32cd97ae0919",
+  "candidate_tar_sha256": "5db5419a65bcb0fc1bcdddc5d88e83394324d1ebe6c4a2b87b9eeef6151ae74f",
+  "parent_tar_sha256": "4549add995e2d4d30f85dcdb602575f71a9ae1009d0dd7f2fd8a7da6f1c28fd9",
+  "files_sha256": "a6afee307ee6b59e5657796351a636fd5cd74e18b0f5ddc023de44f850db0f0b",
+  "files": [
+    "docs/helpers/rustdesk_session_evidence.py",
+    "tests/test_rustdesk_session_evidence.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "b16fb224351d0bb04e033a90b16fd908cc7b3159",
+  "prior_report_md_sha256": "05382410067deae3166369f311e4e75a7dd309e0cbc063ba7927ea0e27020fc5",
+  "prior_report_json_sha256": "bbfbaa0b8377ce6bb80990437f23c8a07edbeee8bf532128cf93422c73caccd8",
+  "started_at_utc": "2026-12-29T15:21:30Z",
+  "finished_at_utc": "2026-12-29T15:22:52Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 97,
+    "ahead_of_r2_base": 37
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 6,
+    "sources_sha256": "006f19a6960dfeddd21f9062cd2e686e853a5204b76c0e872598c352b68cdb20",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "5db5419a65bcb0fc1bcdddc5d88e83394324d1ebe6c4a2b87b9eeef6151ae74f",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "prior.xml": "9f0c17ccabe50da7b9c161ab82465579d0606151ff9265d0272639c049d4f85a"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "SESSION_EVIDENCE": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "LIVE_COUNTS": "OBSERVED",
+    "RECORDED_SESSIONS": "NOT_AVAILABLE",
+    "OVERALL": "PASS",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "RECORDED_SESSIONS",
+    "reason": "NOT_AVAILABLE",
+    "detail": "no owner-prepared private records: SESSION_DIR unset; record.json/journal.jsonl/before.json/after.json not found",
+    "effect": "C not run; live RustDesk route not confirmed; TCP/UDP, two sites and three stages not covered by real evidence"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "a6afee30…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 97,
+      "ahead_r2_base": 37
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 6,
+      "sources_sha256": "006f19a6…"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 27,
+      "passed": 27,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 10.9,
+      "groups": {
+        "test_rustdesk_session_evidence": 13,
+        "test_zapret2": 2,
+        "test_zapret2_management": 6,
+        "test_daemon_main": 3,
+        "test_nft": 1,
+        "test_desync_vpn_control": 2
+      },
+      "session_evidence_cases": 13,
+      "xml_sha256": "339a9d21b8f6a951a141261edc75f70051ccbba6e51611d87bd2a0c9e276eeb8",
+      "log_sha256": "5e24da3f25b0054a37ef33403aa8a860cba563349066b19ea92498fbcbd75d3f",
+      "check_log_sha256": "c1b795d7c40997228715aa00a6f9b70e892e402dc92c2ff0197e0522c7025a23"
+    },
+    "SESSION_EVIDENCE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 13,
+      "new_cases": [
+        "test_rustdesk_session_cli_requires_a_connected_session_and_private_files",
+        "test_rustdesk_session_distinguishes_direct_blocked_and_other_routes",
+        "test_rustdesk_session_does_not_infer_route_from_duplicates_or_truncation",
+        "test_rustdesk_session_matches_both_locations_and_transports[gateway-before-tcp-xray]",
+        "test_rustdesk_session_matches_both_locations_and_transports[gateway-restored-tcp-sing-box]",
+        "test_rustdesk_session_matches_both_locations_and_transports[gateway-selective-udp-sing-box]",
+        "test_rustdesk_session_matches_both_locations_and_transports[lan-before-udp-xray]",
+        "test_rustdesk_session_matches_both_locations_and_transports[lan-restored-udp-xray]",
+        "test_rustdesk_session_matches_both_locations_and_transports[lan-selective-tcp-sing-box]",
+        "test_rustdesk_session_rejects_changes_to_process_config_and_clock",
+        "test_rustdesk_session_rejects_other_socket_peer_process_and_transport",
+        "test_rustdesk_session_rejects_unsupported_service_ports",
+        "test_rustdesk_session_requires_both_counters_on_the_matched_tag"
+      ]
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "9f0c17cc…",
+      "previous_cases": 53,
+      "disjoint_keys": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "LIVE_COUNTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "state": "HEALTHY",
+      "snapshot_age_s": 10.2,
+      "snapshot_time_state": "fresh",
+      "ready": true,
+      "reasons": [],
+      "members": {
+        "alive": 3,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "spares": {
+        "total": 58,
+        "last_scan_ok_or_slow": 47
+      },
+      "eligible_spares": 47,
+      "paths": 36,
+      "other_paths": 35,
+      "decision": "state_not_eligible",
+      "assembly_state": "idle",
+      "watchdog_phase": "complete",
+      "replacement_unavailable": false,
+      "capture_local": true,
+      "capture_lan": true,
+      "zapret2_state": "off",
+      "standalone_reported": false,
+      "json_sha256": "06890eb55f6ceffe58d823f981815ccce6cdc2213254a14f7e7ca93067166853"
+    },
+    "RECORDED_SESSIONS": {
+      "status": "NOT_AVAILABLE",
+      "rc": null,
+      "first_error": "SESSION_DIR unset and no owner-prepared private record.json/journal.jsonl/before.json/after.json found",
+      "session_dir_set": false,
+      "files_found": [],
+      "c_run": false
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "note": "PASS only for tool/contracts; live RustDesk not confirmed"
+    }
+  },
+  "findings": {
+    "snapshot": {
+      "state": "HEALTHY",
+      "fresh_age_s": 10.2,
+      "members": "3/0/0",
+      "spares": "58 total, 47 OK/SLOW",
+      "eligible_spares": 47,
+      "paths": 36,
+      "decision": "state_not_eligible",
+      "assembly": "idle",
+      "capture_local": true,
+      "capture_lan": true,
+      "zapret2_state": "off",
+      "standalone_reported": false,
+      "counts": "3/58 lists vs 5/243 nodes, match=false"
+    },
+    "live_rustdesk": {
+      "status": "NOT_RUN",
+      "confirmed": false,
+      "reason": "no real recorded sessions; synthetic contract tests only"
+    },
+    "coverage": {
+      "sites": [
+        "gateway",
+        "lan"
+      ],
+      "stages": [
+        "before",
+        "selective",
+        "restored"
+      ],
+      "transports": [
+        "tcp",
+        "udp"
+      ],
+      "real_evidence": false
+    },
+    "zapret2_note": "zapret2 off and capture on do not by themselves prove RustDesk route; routing.rustdesk_direct not determined from snapshot"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "no owner-prepared private session records; RECORDED_SESSIONS=NOT_AVAILABLE and C not run",
+    "PASS covers only tool/contracts; live RustDesk over VPN, YouTube switching and restoration remain NOT_RUN",
+    "public scenario requires real sessions on both gateway and LAN with record/journal/before/after and owner confirmation; synthetic tests cannot confirm it",
+    "routing.rustdesk_direct cannot be determined from snapshot; zapret2 activity alone does not prove route",
+    "snapshot shows 3/58 lists vs 5/243 nodes (stale R2 counts), state HEALTHY"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "session_records_absent": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_session_materials": false
+  },
+  "live_rustdesk_detail": "NOT_RUN",
+  "live_youtube_detail": "NOT_RUN",
+  "day_selective_detail": "NOT_RUN"
+}
