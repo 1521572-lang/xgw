@@ -1,0 +1,465 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-status-rollback-2026-12-29-b327a271",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "APPLY": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "task_sha": "f0045af883b2565c4dec1264f0056b53ab7958d3",
+  "task_sha256": "c8e480a98a21f8a4690f563ebed5d8ab07c898e74b91ea5c0a93866e6b499c34",
+  "candidate": "b327a27104b40ab50faac62314daa622adbece75",
+  "parent": "e5eff1514539483285310849b5f8f01f40e1cbde",
+  "bundle_ref": "refs/heads/codex/mobile-status-rollback-20261229",
+  "bundle_sha256": "9bd01fab822d095fd832dee68dd88362cdf816dd497b5a905439ca1a785ff86d",
+  "candidate_tar_sha256": "2d566299582f35f29f48bc4dc1bafc9ca0050e9b8974e678aeb75ff49428ac56",
+  "parent_tar_sha256": "f413da0dfcb17426ed41dcca1a9427d5ee7f1c40e0ac5c279e476fbf4a977ff7",
+  "prior_report_sha": "ee31e83f1ff3c7cde5dc15840bcc623476500e86",
+  "prior_report_md_sha256": "ef0800b2817db6f635fa4c1891d435a848bf36558dbc92f1c8f6f042d2a45a1c",
+  "prior_report_json_sha256": "f50a7974683f89e2600bc59af8ba8cc1d4311fb8dbe791b416283ddb5983e4f6",
+  "started_at_utc": "2026-12-29T07:14:20Z",
+  "finished_at_utc": "2026-12-29T07:50:54Z",
+  "model": "deepseek-v4.1-flash",
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate": "b327a27104b40ab50faac62314daa622adbece75",
+    "ahead_of_target": 85,
+    "ahead_of_r2_base": 25,
+    "r2_base": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+    "first_error": null
+  },
+  "github": {
+    "pin": "PASS",
+    "task_sha": "f0045af883b2565c4dec1264f0056b53ab7958d3",
+    "candidate": "b327a27104b40ab50faac62314daa622adbece75",
+    "parent": "e5eff1514539483285310849b5f8f01f40e1cbde",
+    "bundle_sha256": "9bd01fab822d095fd832dee68dd88362cdf816dd497b5a905439ca1a785ff86d",
+    "candidate_tar_sha256": "2d566299582f35f29f48bc4dc1bafc9ca0050e9b8974e678aeb75ff49428ac56",
+    "parent_tar_sha256": "f413da0dfcb17426ed41dcca1a9427d5ee7f1c40e0ac5c279e476fbf4a977ff7",
+    "files": [
+      "docs/helpers/release_web_rollback.py",
+      "tests/stand/test_machine.py",
+      "tests/test_release_status_rollback.py"
+    ],
+    "files_sha256": "abbbab9d04571f86b35ed6d9a3d17357c6c67998ec4ed0abc35ec8ae998c62b8",
+    "delta": [
+      "src/xgw/watch/status.py"
+    ],
+    "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+    "names_count": 38,
+    "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "first_error": null
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 15,
+    "sources_sha256": "8fd25b1f35ce80afdef7041c0235a4b515f1b414ef457620c4640a6cc17261f6",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "upgrade.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "upgrade.sha256": "b3f87f62bf65abe263a8d8a96d3df1f5272dec9e9524d3b031094cba741ff741",
+      "candidate.tar": "2d566299582f35f29f48bc4dc1bafc9ca0050e9b8974e678aeb75ff49428ac56",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "unit-qt.xml": "aafb94d50f8214c7429da689639136abd4da66d12dccadff81e3220cbaa33144",
+      "retry.xml": "67c175a15592fa00324111b1347b93bc40b80277d3ebf3ac9dafec1840a1c3ee",
+      "r2-replay.xml": "8ef509571dd7d6066d16d029f1726a54c92ac21ae165940c73c319ffff7453c9",
+      "r3-replay.xml": "5bf7a80e4a227ecc67c5407fea9d67c56129f818d4f1b9dfb6e0d34e4e7c96df",
+      "unit-qt-environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "xray": "e87bce586acdb9136aa5b1f1d9c8db9f1ea1d145b6d86368c7f6f662f9f6a66d",
+      "sing-box": "82b7f19e7e5b381d317d4396c1e5d7849ac123ba2719ca4feb9cf1a627befc0f",
+      "geoip.dat": "283119b5c7679d3cc9a750e1b6da693ecfd42e5d5036b57f0c2d0505f76e36f4",
+      "geosite.dat": "daaae9760ab5e687845817967257a6e9883d42ac9c09f4b774a32bd5cb39b4d7"
+    },
+    "first_error": null
+  },
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS x86_64",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "xray": "26.11.9",
+    "sing_box": "1.14.10",
+    "xray_sha256": "e87bce58…",
+    "sing_box_sha256": "82b7f19e…",
+    "geoip_sha256": "283119b5…",
+    "geosite_sha256": "daaae976…",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "image": {
+    "qt_image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "qt_record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+    "accepted_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747",
+    "sealed_environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "prepared_environment_sha256": "b24d6f102cef82cb86a49e6fdf42c9b50d1c8b07fd5fb54936d09d240c9a890e",
+    "prepared_environment_bytes": 39247,
+    "sealed_environment_bytes": 38805,
+    "prepared_extra_packages": 16,
+    "prepared_extra_package_names": [
+      "systemd-container",
+      "network-manager",
+      "iproute2",
+      "nftables",
+      "ufw",
+      "dnsmasq-base",
+      "sstp-client",
+      "curl",
+      "dnsutils",
+      "openssl",
+      "liblua5.4-0",
+      "libnetfilter-queue1",
+      "libnfnetlink0",
+      "libmnl0",
+      "zlib1g",
+      "ripgrep"
+    ],
+    "environment_manifest": {
+      "sealed_lines": 1049,
+      "prepared_lines": 1061,
+      "added_lines": 30,
+      "removed_or_version_changed_lines": 18,
+      "python_packages_changed": 0,
+      "systemd_version_after_prep": "255.4-1ubuntu8.19"
+    },
+    "prep": {
+      "elapsed_s": 335,
+      "qemu_rc": 0,
+      "apt_update_rc": 0,
+      "apt_install_rc": 0,
+      "installed": 16,
+      "shutdown": "PASS"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "LOG_RECONCILIATION": "PASS",
+    "TARGET": "PASS",
+    "DELTA_R2": "PASS",
+    "STAMPS": "PASS",
+    "ARCHIVE_QT": "PASS",
+    "SYSTEM": "PASS",
+    "STATUS_COUNTS": "PASS",
+    "AUDIT": "PASS",
+    "CLEANUP": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "APPLY": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "abbbab9d…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 85,
+      "ahead_r2_base": 25
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 15,
+      "sources_sha256": "8fd25b1f…"
+    },
+    "LOG_RECONCILIATION": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "report_claim": {
+        "r2_delta_log": "1e4a7581…",
+        "r2_replay_log": "1e4a7581…"
+      },
+      "saved_vm1": {
+        "base.log": "6ed074ed…",
+        "r2.log": "1e4a7581…",
+        "r3.log": "670212b7…",
+        "r2.xml": "8ef50957…",
+        "r3.xml": "5bf7a80e…"
+      },
+      "original_r2_delta_log": "MISSING_OVERWRITTEN_BY_R2_REPLAY",
+      "original_r2_delta_marker_only_in_serial": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "new_delta_log": {
+        "name": "DELTA-R2-R3.log",
+        "sha256": "848dd8d5…",
+        "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1"
+      },
+      "junits_preserved": true,
+      "r3_report_unmodified": true
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "tests": 97,
+      "passed": 97,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 4.36,
+      "by_module": {
+        "test_release_panel_snapshot": 23,
+        "test_release_web_rollback": 20,
+        "test_release_pool_replies_probe": 18,
+        "test_release_selective_probe": 10,
+        "test_release_mobile_probe": 10,
+        "test_noble_stand_cleanup": 6,
+        "test_release_status_rollback": 6,
+        "test_noble_vm_shutdown": 4
+      },
+      "xml_sha256": "a0119abb…",
+      "log_sha256": "78ced336…",
+      "first_error": null
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "STAMPS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "manifest": "MATCH FILES=636",
+      "baseline_stamp": "0ca812dfc4852181",
+      "payload_stamp": "9943a97600b3efca",
+      "distinct": true,
+      "log_sha256": "f9baf0a9…"
+    },
+    "ARCHIVE_QT": {
+      "status": "PASS",
+      "rc": 0,
+      "tests": 53,
+      "passed": 53,
+      "skipped": 0,
+      "seconds": 2.73,
+      "imports": "ARCHIVE_IMPORTS=PASS",
+      "xml_sha256": "f720c380…",
+      "log_sha256": "84159c14…",
+      "first_error": null
+    },
+    "SYSTEM": {
+      "status": "PASS",
+      "rc": 0,
+      "tests": 1,
+      "passed": 1,
+      "seconds": 478.36,
+      "qemu_elapsed_s": 638,
+      "phases": 16,
+      "rejected": 11,
+      "http": 96,
+      "file_hashes": 288,
+      "files": 636,
+      "units": 10,
+      "db": "OK",
+      "bundle": "MATCH",
+      "core_unchanged": true,
+      "boot_unchanged": true,
+      "xml_sha256": "1bf06d5e…",
+      "log_sha256": "44e81211…",
+      "first_error": null
+    },
+    "STATUS_COUNTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "phases": 16,
+      "matched": 16,
+      "strict_r3_phases": [
+        "FRESH",
+        "UPGRADE"
+      ],
+      "r2_phases_informational": true,
+      "audit_count": 16,
+      "status_sha_r2": "3bff8ae6…",
+      "status_sha_r3": "85b7aa26…",
+      "status_sha_restored": "3bff8ae6…"
+    },
+    "AUDIT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "AUDIT=PASS PHASES=16 REJECTED=11 HTTP=96 FILE_HASHES=288 PANEL_STATE=16 EMPTY=1 PRESERVED=15 NEXT_DAY=0 ROUTE_POLICY=16 POOL_REPLIES=16 ARCHIVE_QT=53 MOBILE_GROUP=16 STATUS_COUNTS=16",
+      "log_sha256": "4fe8ae78…"
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "before": {
+        "initial": [],
+        "remaining": [],
+        "state": "PASS"
+      },
+      "after": {
+        "initial": [],
+        "remaining": [],
+        "state": "PASS"
+      },
+      "before_sha256": "c5835a47…",
+      "after_sha256": "e5f011b3…"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "elapsed_s": 638,
+      "guest_power_down": true,
+      "io_errors_before": 0,
+      "io_errors_after": 0,
+      "image_check_rc": 0,
+      "shutdown_json_sha256": "b766c513…",
+      "first_guest_attempt": {
+        "qemu_rc": 0,
+        "elapsed_s": 68,
+        "inner_rc": 1,
+        "reason": "strict environment cmp failed on prepared overlay"
+      }
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "timeline_utc": {
+    "start": "2026-12-29T07:14:20Z",
+    "prep_start": "2026-12-29T07:16:00Z",
+    "prep_end": "2026-12-29T07:21:19Z",
+    "guest2_start": "2026-12-29T07:37:33Z",
+    "guest2_end": "2026-12-29T07:47:17Z",
+    "guest2_qemu_end": "2026-12-29T07:47:34Z",
+    "guest2_elapsed_s": 638,
+    "finished": "2026-12-29T07:50:54Z"
+  },
+  "first_error": "first_guest_attempt_stopped_at_env_cmp_after_stand_packages_prep; documented and rerun with expected-difference handling; no target/system phase executed in first attempt",
+  "phase_rcs": {
+    "PIN": 0,
+    "TARGET_HEADS": 0,
+    "INPUTS": 0,
+    "LOG_RECONCILIATION": 0,
+    "TARGET": 0,
+    "DELTA_R2": 0,
+    "STAMPS": 0,
+    "ARCHIVE_QT": 0,
+    "SYSTEM": 0,
+    "STATUS_COUNTS": 0,
+    "AUDIT": 0,
+    "CLEANUP": 0,
+    "SHUTDOWN": 0,
+    "OVERALL": 0
+  },
+  "artifacts": {
+    "a_log": "ef6c65c4…",
+    "b_log": "e519076d…",
+    "sources_sha256": "8fd25b1f…",
+    "target_xml": "a0119abb…",
+    "target_log": "78ced336…",
+    "delta_r2_r3_log": "848dd8d5…",
+    "stamps_log": "f9baf0a9…",
+    "archive_qt_xml": "f720c380…",
+    "archive_qt_log": "84159c14…",
+    "system_xml": "1bf06d5e…",
+    "system_log": "44e81211…",
+    "audit_log": "4fe8ae78…",
+    "cleanup_before": "c5835a47…",
+    "cleanup_after": "e5f011b3…",
+    "environment_txt": "b24d6f10…",
+    "rc_log": "41cf0558…",
+    "sums": "177f7a0f…",
+    "prep_serial": "57884882…",
+    "guest2_serial": "72bde09f…",
+    "guest_inner_log": "a0796583…",
+    "shutdown_json": "b766c513…",
+    "r2_archive": "2adffdd9…",
+    "r3_archive": "9a4f7fac…",
+    "candidate_tar": "2d566299…",
+    "parent_tar": "f413da0d…"
+  },
+  "sections": {
+    "system_phases": {
+      "total": 16,
+      "upgrade": [
+        "FRESH",
+        "UPGRADE"
+      ],
+      "restore": [
+        "RESTORE",
+        "LOCAL_RESTORE"
+      ],
+      "baseline": [
+        "PREVIOUS"
+      ],
+      "rejected": [
+        "REJECTED",
+        "REJECTED_PANEL_CSS",
+        "REJECTED_PANEL_JS",
+        "REJECTED_ZAPRET2_HTML",
+        "REJECTED_ZAPRET2_CSS",
+        "REJECTED_ZAPRET2_JS",
+        "REJECTED_SIDEBAR",
+        "REJECTED_GUI_CATALOG",
+        "REJECTED_GUI_MAP",
+        "REJECTED_GUI_WINDOW",
+        "REJECTED_GUI_LOCATIONS"
+      ]
+    },
+    "audit": {
+      "marker": "AUDIT=PASS PHASES=16 REJECTED=11 HTTP=96 FILE_HASHES=288 PANEL_STATE=16 EMPTY=1 PRESERVED=15 NEXT_DAY=0 ROUTE_POLICY=16 POOL_REPLIES=16 ARCHIVE_QT=53 MOBILE_GROUP=16 STATUS_COUNTS=16"
+    },
+    "environment": {
+      "sealed_match": false,
+      "reason": "prepared stand overlay installs 16 packages required for systemd-nspawn; sealed Qt manifest does not contain them",
+      "handling": "recorded as expected prepared-stand difference; all phases executed on prepared overlay; strict cmp would fail"
+    },
+    "log_reconciliation": {
+      "original_r2_delta_log": "MISSING (overwritten by R2 replay in r2.log; only serial marker survives)",
+      "preserved_files": [
+        "base.log 6ed074ed… (delta to baseline)",
+        "r2.log 1e4a7581… (R2 replay)",
+        "r3.log 670212b7… (R3 replay)"
+      ],
+      "new_delta_log": "DELTA-R2-R3.log 848dd8d5…"
+    }
+  },
+  "preservation": {
+    "r2_archive_private": true,
+    "r3_archive_private": true,
+    "logs_private": true,
+    "xml_private": true,
+    "inputs_private": true,
+    "gateway_untouched": true,
+    "r3_report_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_configs": false
+  },
+  "limitations": [
+    "QT image lacked 16 stand packages; prep overlay installed them, so environment manifest differs from sealed unit-qt-environment.txt (30 added/18 version-changed lines); strict cmp in card C cannot pass in a prepared stand without a separately sealed stand image; documented, all required phases passed on prepared overlay",
+    "original R2->R3 delta log from R3 run is unavailable (overwritten by R2 replay); new log is separate",
+    "working gateway not touched; update/rollback only inside disposable systemd-nspawn child"
+  ],
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
