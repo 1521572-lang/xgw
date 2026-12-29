@@ -45,6 +45,101 @@ def test_projection_reports_only_fixed_changes_and_observatory_field_names(
     assert "private" not in output and paths.xray_config_file.read_bytes() == before
 
 
+def _dns_inputs(tmp_path, monkeypatch):
+    paths = _runtime(tmp_path, monkeypatch)
+    applied = check._project(paths, load(paths.config_file)[0])
+    return paths, applied
+
+
+def test_dns_projection_reports_unchanged_policy(tmp_path, monkeypatch):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    result = check.dns_projection(paths)
+    assert result["fields"] == [] and result["restart_required"] is False
+    assert result["hosts_deferred"] is False and result["servers"]["change"] == "unchanged"
+    assert result["encrypted_servers"] == {"applied": True, "projected": True}
+
+
+def test_dns_projection_separates_deferred_hosts(tmp_path, monkeypatch):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    applied["dns"]["hosts"]["private.example"] = ["192.0.2.42"]
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    result = check.dns_projection(paths)
+    assert result["fields"] == [] and result["restart_required"] is False
+    assert result["hosts_deferred"] is True and "private" not in json.dumps(result)
+
+
+def test_dns_projection_classifies_strategy_and_unknown_fields(tmp_path, monkeypatch):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    applied["dns"].update(queryStrategy="private", private_key="private")
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    result = check.dns_projection(paths)
+    assert result["restart_required"] is True and result["fields"] == ["queryStrategy", "other"]
+    assert "private" not in json.dumps(result)
+
+
+def test_dns_projection_reports_resolver_count(tmp_path, monkeypatch):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    servers = applied["dns"]["servers"]
+    servers.append("192.0.2.42")
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    result = check.dns_projection(paths)
+    assert result["restart_required"] is True and result["fields"] == ["servers"]
+    assert result["servers"] == {
+        "before_count": len(servers), "after_count": len(servers) - 1, "change": "count", "fields": [],
+    }
+    assert result["encrypted_servers"] == {"applied": False, "projected": True}
+
+
+def test_dns_projection_distinguishes_order_and_duplicate_resolvers():
+    first, last = {"address": "private", "tag": "a"}, {"address": "private", "tag": "b"}
+    old = [first, last, first]
+    assert check._dns_server_changes(old, [last, first, first])["change"] == "order"
+    changed = check._dns_server_changes(old, [last, first, last])
+    assert changed["change"] == "content" and changed["fields"] == ["tag"]
+
+
+def test_dns_projection_reports_only_allowed_fields_without_writes(tmp_path, monkeypatch, capsys):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    applied["dns"]["servers"][0].update(address="private.example", tag="private",
+                                        domains=["private"], private_key="private")
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    before = {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()}
+    monkeypatch.setattr(sys, "argv", ["check", "--root", str(tmp_path), "--dns-projection"])
+    assert check.main() == 0
+    output = capsys.readouterr()
+    result = json.loads(output.out)
+    assert not output.err and "private" not in output.out
+    assert result["servers"]["fields"] == ["address", "domains", "other", "tag"]
+    assert result["restart_required"] is True
+    assert {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()} == before
+
+
+def test_dns_projection_rejects_invalid_resolver_shapes(tmp_path, monkeypatch, capsys):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    applied["dns"]["servers"] = [None]
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["check", "--root", str(tmp_path), "--dns-projection"])
+    assert check.main() == 2
+    output = capsys.readouterr()
+    assert not output.out and output.err.strip() == "XRAY_DNS_UNREADABLE"
+
+
+def test_dns_projection_discards_changed_inputs(tmp_path, monkeypatch):
+    paths, applied = _dns_inputs(tmp_path, monkeypatch)
+    paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
+    project = check._project
+
+    def replace_panel(paths, cfg):
+        result = project(paths, cfg)
+        check.managed.path_for(paths.config_file).write_text("{}", encoding="utf-8")
+        return result
+
+    monkeypatch.setattr(check, "_project", replace_panel)
+    with pytest.raises(check.ProjectionError, match="INPUTS_CHANGED"):
+        check.dns_projection(paths)
+
+
 def test_projection_matches_unchanged_sections(tmp_path, monkeypatch):
     paths = _runtime(tmp_path, monkeypatch)
     projected = check._project(paths, load(paths.config_file)[0])

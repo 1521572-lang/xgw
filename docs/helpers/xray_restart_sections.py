@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import sys
+from collections import Counter
 from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
@@ -36,6 +37,8 @@ PROBE_FIELDS = ("destination", "connectivity", "interval", "sampling", "timeout"
 METRICS_RULE = {"type": "field", "inboundTag": [metrics.INBOUND_TAG], "outboundTag": metrics.TAG}
 CAPTURE_FIELDS = ("protocol", "listen", "port", "settings", "streamSettings", "sniffing")
 SNIFFING_FIELDS = ("enabled", "destOverride", "routeOnly", "domainsExcluded", "metadataOnly")
+DNS_FIELDS = ("servers", "queryStrategy")
+DNS_SERVER_FIELDS = ("address", "port", "tag", "domains", "skipFallback")
 
 
 class ProjectionError(ValueError):
@@ -201,6 +204,56 @@ def _projection_inputs(paths: Paths) -> tuple[bytes, dict, dict, config.Config]:
     if before != tuple(_stamp(path) for path in inputs):
         raise ProjectionError("INPUTS_CHANGED")
     return original, applied, projected, cfg
+
+
+def _dns_server_changes(old: list, new: list) -> dict:
+    """Compare ordered resolver lists without exposing addresses, domains or unknown keys."""
+    result = {"before_count": len(old), "after_count": len(new), "fields": []}
+    if old == new:
+        return result | {"change": "unchanged"}
+    if len(old) != len(new):
+        return result | {"change": "count"}
+    # Keep duplicate entries significant. Canonical keys are local to the comparison.
+    before = Counter(json.dumps(row, sort_keys=True) for row in old)
+    after = Counter(json.dumps(row, sort_keys=True) for row in new)
+    if before == after:
+        return result | {"change": "order"}
+    changed = set()
+    for left, right in zip(old, new, strict=True):
+        if left == right:
+            continue
+        if type(left) is not type(right):
+            changed.add("format")
+        elif isinstance(left, dict):
+            changed.update(_changed_fields(left, right, DNS_SERVER_FIELDS))
+        else:
+            changed.add("address")
+    return result | {"change": "content", "fields": sorted(changed)}
+
+
+def dns_projection(paths: Paths) -> dict:
+    """Explain the current static DNS difference, without preparing or applying a generation."""
+    _, applied, projected, _cfg = _projection_inputs(paths)
+    old, new = applied.get("dns"), projected.get("dns")
+    for dns in (old, new):
+        if (not isinstance(dns, dict) or not isinstance(dns.get("servers"), list)
+                or any(not isinstance(server, (dict, str)) for server in dns["servers"])):
+            raise ProjectionError("XRAY_DNS_UNREADABLE")
+    # Use the same restart decision as sing-box preparation. The synthetic projection
+    # has no subscription IPs, so hosts differences are only evidence of deferral.
+    diff = diff_configs({"dns": old}, {"dns": new})
+    fields = _changed_fields({k: v for k, v in old.items() if k != "hosts"},
+                             {k: v for k, v in new.items() if k != "hosts"}, DNS_FIELDS)
+    return {
+        "restart_required": bool(diff.restart_reasons),
+        "hosts_deferred": bool(diff.deferred),
+        "fields": fields,
+        "servers": _dns_server_changes(old["servers"], new["servers"]),
+        "encrypted_servers": {
+            "applied": builder.encrypted_dns_servers(applied),
+            "projected": builder.encrypted_dns_servers(projected),
+        },
+    }
 
 
 def compare(paths: Paths, *, include_reconcile: bool = False,
@@ -532,6 +585,8 @@ def main() -> int:
                         help="Identify the installed file against a private rehearsal pair")
     action.add_argument("--rotation-preflight", action="store_true",
                         help="Compare plans against the same applied sing-box configuration")
+    action.add_argument("--dns-projection", action="store_true",
+                        help="Report only safe DNS field names, counts and restart requirements")
     action.add_argument("--automatic-rotation-preflight", action="store_true",
                         help="Also compare the daemon plan and count cached bridge candidates")
     action.add_argument("--probe-window", action="store_true",
@@ -545,6 +600,8 @@ def main() -> int:
     parser.add_argument("--verify-window-metrics", action="store_true",
                         help="Require a live metrics response with --verify-window-result")
     args = parser.parse_args()
+    if args.dns_projection and (args.reconcile or args.capture_sniffing):
+        parser.error("--dns-projection is a separate read-only action")
     if args.validate_rehearsal is not None:
         if any(value is None for value in (args.pair_sha256, args.xray_bin, args.xray_assets)):
             parser.error("Pass --pair-sha256, --xray-bin and --xray-assets with --validate-rehearsal")
@@ -580,6 +637,8 @@ def main() -> int:
             ready = window_https(paths, cfg)
             result = {"https": "confirmed" if ready else "unconfirmed"}
             exit_code = 0 if ready else 3
+        elif args.dns_projection:
+            result = dns_projection(paths)
         elif args.rotation_preflight or args.automatic_rotation_preflight:
             result = rotation_preflight(paths, include_automatic=args.automatic_rotation_preflight)
         elif args.verify_rehearsal is not None:
