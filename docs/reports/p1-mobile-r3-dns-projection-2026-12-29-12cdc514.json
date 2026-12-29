@@ -1,0 +1,257 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-r3-dns-projection-2026-12-29-12cdc514",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "PASS only relates to the comparison; HOST_PROJECTION blocked",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "gateway_access": "read_only",
+  "task_sha": "a4c9ee434d789108227c8eb945483ec9c6fe7985",
+  "task_sha256": "d181d31d6f5dca15c4279ebd9e5b4bb59e9be57d7a2cf57c31c072b1424a979c",
+  "candidate": "12cdc51423719a9c9632a669af03dd3b267cdbe2",
+  "parent": "353ab8c6a05b0c1e833fb213ef2e4c7ef32d1182",
+  "bundle_ref": "refs/heads/codex/mobile-r3-dns-projection-20261229",
+  "bundle_sha256": "c3eb1412f38b505df3f51c73c741642736ef95e290e277d9c16f4d57632b3fb0",
+  "candidate_tar_sha256": "3fb0827fcafd0d6c8043903311fb129b7fba2e26a2f0ad04566fd5cdd0beea3c",
+  "parent_tar_sha256": "e02b57c46b0bc55f2251e8906f0390c5812182f07322bff651c93e7402b044f3",
+  "files_sha256": "454c9641036583c9e0c97b15168a5879527ddadef0440691624e2469fd0c7568",
+  "files": [
+    "docs/helpers/xray_restart_sections.py",
+    "tests/test_singbox_generations.py",
+    "tests/test_xray_restart_sections.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "0ad335e318495d2b8776302b88cd7be9aed6336e",
+  "prior_report_md_sha256": "b7a82ba4389890fc18519bea08f25d685fb292c6d3bb01970b0c155b190ce312",
+  "prior_report_json_sha256": "1200fe68201caf6c5127a3f40676fe5a44233c5f53b4b15e978903c7ef39ae94",
+  "started_at_utc": "2026-12-29T14:23:00Z",
+  "finished_at_utc": "2026-12-29T14:24:25Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 95,
+    "ahead_of_r2_base": 35
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "a459f7d2cd774d25393ed9a2918f4e130939fc501bea6f923a6850a63f1a9ea6",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "3fb0827fcafd0d6c8043903311fb129b7fba2e26a2f0ad04566fd5cdd0beea3c",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "prior.xml": "e3c9967aa013f01da3012291601759c2e84ee738e8d9810604928aca484738b2"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "DNS_PROJECTION": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "LIVE_COUNTS": "OBSERVED",
+    "HOST_PROJECTION": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "HOST_PROJECTION",
+    "rc": 2,
+    "safe_code": "XRAY_PROJECTION_UNAVAILABLE",
+    "projection_json_bytes": 0,
+    "effect": "applied vs projected DNS section could not be compared; source of current configuration difference not established",
+    "retry": "not repeated per card"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": "first attempt transient network error GnuTLS recv error (-110); retry succeeded",
+      "files_sha256": "454c9641…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 95,
+      "ahead_r2_base": 35
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "a459f7d2…"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 44,
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 3.08,
+      "selected": 44,
+      "deselected": 61,
+      "groups": {
+        "test_diff": 12,
+        "test_xray_restart_sections": 26,
+        "test_singbox_generations": 3,
+        "test_generator": 3
+      },
+      "xml_sha256": "c0f24ac06e5dca95ee18255eefd0915f26ac758306e39d9466426f53df0c4374",
+      "log_sha256": "0b94f93ff4ad3980e85f3048443f9368f1fa7d5e40c305ad1e81bf8a3542bc84",
+      "check_log_sha256": "69924a45290fa521a4a8c9f4004fb1087ed2b52e200e8a3aff718c54cc2ee721"
+    },
+    "DNS_PROJECTION": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "new_cases": 9,
+      "cases": [
+        "test_dns_projection_prepare_rejects_resolver_drift_before_start",
+        "test_dns_projection_classifies_strategy_and_unknown_fields",
+        "test_dns_projection_discards_changed_inputs",
+        "test_dns_projection_distinguishes_order_and_duplicate_resolvers",
+        "test_dns_projection_rejects_invalid_resolver_shapes",
+        "test_dns_projection_reports_only_allowed_fields_without_writes",
+        "test_dns_projection_reports_resolver_count",
+        "test_dns_projection_reports_unchanged_policy",
+        "test_dns_projection_separates_deferred_hosts"
+      ]
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "e3c9967a…",
+      "previous_cases": 462
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "LIVE_COUNTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "state": "DEGRADED",
+      "note": "one member unavailable in lists; single snapshot only",
+      "json_sha256": "8222191964e70e29d3f4087d0b644a2a26ee84ff7f4d2e129d44fa24bd025929"
+    },
+    "HOST_PROJECTION": {
+      "status": "BLOCKED",
+      "rc": 2,
+      "first_error": "XRAY_PROJECTION_UNAVAILABLE",
+      "projection_json_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "projection_json_bytes": 0,
+      "projection_log_sha256": "d2f9f42105e85674e0c06f807674c1d4d0980c0cd5a4a3aaf0af91d991fea6f9",
+      "safe_code": "XRAY_PROJECTION_UNAVAILABLE",
+      "config_difference_source": "not established",
+      "retry_with_other_rights": "not performed per card"
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "HOST_PROJECTION RC=2 XRAY_PROJECTION_UNAVAILABLE; comparison unavailable"
+    }
+  },
+  "findings": {
+    "dns_projection_contracts": {
+      "passed": 9,
+      "areas": [
+        "strategy and unknown fields",
+        "order and duplicate resolvers",
+        "resolver count",
+        "only allowed fields without writes",
+        "unchanged policy",
+        "deferred dns.hosts",
+        "discard changed inputs",
+        "invalid resolver shapes",
+        "reject resolver drift before candidate start"
+      ]
+    },
+    "live_projection": {
+      "status": "BLOCKED",
+      "rc": 2,
+      "safe_code": "XRAY_PROJECTION_UNAVAILABLE",
+      "config_difference_source": "not established"
+    },
+    "deferred_hosts": "verified in contracts only; live applied-vs-projected comparison unavailable"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "limitations": [
+    "host projection blocked (RC=2, XRAY_PROJECTION_UNAVAILABLE); source of current applied-vs-projected DNS difference not established; no retry with other rights",
+    "live snapshot shows DEGRADED state with 3/58 lists vs 5/243 nodes; only one snapshot read, no extra probes",
+    "PIN first attempt hit a transient GnuTLS network error and succeeded on retry",
+    "deferred dns.hosts behavior confirmed by contracts, not on live applied configuration; no claim about which field caused the ten historical failed builds"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_config_values": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
