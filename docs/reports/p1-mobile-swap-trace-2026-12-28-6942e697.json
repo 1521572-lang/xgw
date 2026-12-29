@@ -1,0 +1,2765 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-swap-trace-2026-12-28-6942e697",
+  "task_sha": "5119431248a3b6123969776641c8b9283181f23c",
+  "task_sha256": "ebc8706bde46036fa9b8b47e3951c6796a5851d33bc3ce93b6e0a0fc07368b8c",
+  "card_sha256": "ebc8706bde46036fa9b8b47e3951c6796a5851d33bc3ce93b6e0a0fc07368b8c",
+  "candidate": "6942e697c6fc955dfa88f25457f445d58a675ecc",
+  "parent": "3dbb82805e4528d9b90c91a9c50a002ff25ec60e",
+  "bundle_base": "3dbb82805e4528d9b90c91a9c50a002ff25ec60e",
+  "bundle_ref": "refs/heads/codex/mobile-swap-trace-20261228",
+  "bundle_sha256": "44c32a5362133f52ccfc8bc628e57138535446a744ecb669ca9fd88eba06b095",
+  "candidate_tar_sha256": "119b896280d2bce057d34818b9d014ead4ed50e665326ab3ad5cef081acf5f75",
+  "parent_tar_sha256": "28d2708aedce73694fdb91b124c047882c9d75c7412ec2a97118b2eedfee729e",
+  "prior_report_sha": "9d299a95097ed765658841fca7f0f0f556838908",
+  "prior_task_sha": "68049e426378b3c7aeef33a6992b1790d51c6ff3",
+  "prior_report_md_sha256": "a5876378d73b60f1aba169312ad479a4d9aea5796f2f1c5fe5e53aca4f104367",
+  "prior_report_json_sha256": "0329f2e8a35ffccc79383a594cd4a6c9ab46d3f37af3fb39a8ae45967f2f9b98",
+  "files_sha256": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+  "archive_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "health_report_sha": "1482222fdb7e8f9d8f278783775884e82c90fc9e",
+  "health_report_json_sha256": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+  "tree_sha256": "b7a8d7d481b1ce41468f8bd9096188fefdf2b6d2a7fdf0c639aaf44a65591e2c",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "install_possible": false,
+  "started_at_utc": "2026-12-28T23:10:55Z",
+  "finished_at_utc": "2026-12-29T00:43:36Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "host_kernel": "7.0.0-56-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "release_bundle_version": "1.0.9"
+  },
+  "inputs": {
+    "count": 6,
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "119b896280d2bce057d34818b9d014ead4ed50e665326ab3ad5cef081acf5f75",
+      "candidate.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "health.json": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "previous.json": "0329f2e8a35ffccc79383a594cd4a6c9ab46d3f37af3fb39a8ae45967f2f9b98"
+    },
+    "sources_sha256": "6341be0dd161ab4ff8c7010c4c9ddc5e1c6f12ae90b40fc58a0bf27bb9c302a4"
+  },
+  "tree": {
+    "status": "PASS",
+    "files": [
+      "docs/helpers/release_health_watch.py",
+      "tests/test_release_health_watch.py"
+    ],
+    "files_count": 2,
+    "names_count": 38,
+    "candidate_only": 80,
+    "accepted_history_candidate_only": 1,
+    "target_only": 0,
+    "release_inputs": {
+      "accepted_count": 710,
+      "candidate_count": 710,
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "tree_sha256": "b7a8d7d481b1ce41468f8bd9096188fefdf2b6d2a7fdf0c639aaf44a65591e2c",
+    "first_error": null
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "candidate_ref": "refs/heads/codex/mobile-swap-trace-20261228",
+    "candidate": "6942e697c6fc955dfa88f25457f445d58a675ecc",
+    "heads_sha256": "28628bb93632a901615c16cc1a7add9a2b6691706be801b1823dbe66c45fb6b4",
+    "first_error": null
+  },
+  "pin": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 19,
+    "start_utc": "2026-12-28T23:10:55Z",
+    "end_utc": "2026-12-28T23:11:14Z",
+    "first_error": null
+  },
+  "inputs_phase": {
+    "status": "PASS",
+    "count": 6,
+    "sources_verified": true,
+    "first_error": null
+  },
+  "contracts": {
+    "status": "PASS",
+    "rc": 0,
+    "seconds": 8.86,
+    "tests": 391,
+    "passed": 391,
+    "failed": 0,
+    "skipped": 0,
+    "groups": {
+      "test_release_health_watch": 134,
+      "test_release_stable_health": 92,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 34,
+      "test_release_window_archives": 22
+    },
+    "mobile_cases": 10,
+    "cli_regression": "PASS",
+    "new_cases": [
+      {
+        "name": "test_swap_trace_cli_is_diagnostic_only",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_swap_trace_drops_evidence_on_daemon_restart",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_swap_trace_explains_rejected_exchange[missing_spare]",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_swap_trace_explains_rejected_exchange[multiple]",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_swap_trace_explains_rejected_exchange[new_member]",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_swap_trace_keeps_checkpoint_change_even_if_composition_returns",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_swap_trace_separates_paired_changes_from_unconfirmed_roles",
+        "outcome": "passed"
+      },
+      {
+        "name": "test_swap_trace_uses_all_reads_without_granting_a_quiet_window",
+        "outcome": "passed"
+      }
+    ],
+    "failed_cases": [],
+    "junit_sha256": "1d1a9e67e8f3b6d8594a47b7410d2d1633a063cfa7c2cefafd2962cb3ee1c815",
+    "log_sha256": "55c7d1678a800ccf78689a994e48b383cde9bf90773fb55be6251e00e447df54",
+    "first_error": null
+  },
+  "prior_xml": {
+    "status": "NOT_AVAILABLE",
+    "reason": "prior JUnit 9d299a95 not present locally after pin cleanup; all 383 prior names included and passed in 391-test run",
+    "first_error": null
+  },
+  "profile_history": {
+    "rc": 0,
+    "status": "OBSERVED",
+    "started_utc": "2026-12-28T21:23:03Z",
+    "ended_utc": "2026-12-28T22:45:16Z",
+    "window_seconds": 4933,
+    "reads": {
+      "requests": 3,
+      "slices": 2
+    },
+    "counts": {
+      "apply_sources": {
+        "profile_apply": {
+          "api": 76
+        },
+        "rating_rebalance_apply": {
+          "api": 1
+        }
+      },
+      "assembly_intervals": {
+        "ambiguous_applies": 0,
+        "clock_regressions": 0,
+        "finished_by_source": {
+          "profile_apply": 76,
+          "rating_rebalance_apply": 1
+        },
+        "gaps": 80,
+        "gaps_at_least_300s": 0,
+        "max_gap_us": 195467734,
+        "min_gap_us": 1198472,
+        "open_at_end": true,
+        "unpaired_boundaries": 0
+      },
+      "events": {
+        "build_discarded": 3,
+        "build_finished": 77,
+        "build_started": 81,
+        "generation_changed": 0,
+        "generation_prepare_failed": 0,
+        "rotation_build_error": 0,
+        "rotation_committed": 0,
+        "watchdog_error": 0
+      },
+      "generation_prepare_failures": {
+        "bridge_probe_failed": 0,
+        "config_check_failed": 0,
+        "core_unready": 0,
+        "generation_busy": 0,
+        "missing_baseline": 0,
+        "other": 0,
+        "prepare_cancelled": 0,
+        "run_changed": 0,
+        "run_unconfirmed": 0,
+        "wireguard_conflict": 0,
+        "xray_restart_required": 0
+      },
+      "invalid_json": 0,
+      "last_event_age_us": {
+        "build_discarded": 689707134,
+        "build_finished": 23692155,
+        "build_started": 9581407,
+        "generation_changed": null,
+        "generation_prepare_failed": null,
+        "rotation_build_error": null,
+        "rotation_committed": null,
+        "watchdog_error": null,
+        "xray_restart_required": null
+      },
+      "last_recognized_event": "build_started",
+      "profile_history": {
+        "after_discard": {
+          "count": 3,
+          "max_gap_us": 5269152
+        },
+        "durations": {
+          "build_discarded": {
+            "count": 3,
+            "max_us": 32033372,
+            "min_us": 12044240,
+            "total_us": 56713659
+          },
+          "build_finished": {
+            "count": 77,
+            "max_us": 56471704,
+            "min_us": 7236384,
+            "total_us": 1028128786
+          }
+        },
+        "gap_buckets": {
+          "at_least_300s": 0,
+          "from_60_to_under_300s": 14,
+          "under_60s": 66
+        },
+        "notices": {
+          "exhausted": 18,
+          "fragment_return": 8,
+          "next_trial": 39
+        }
+      },
+      "record_span_s": 4926.0,
+      "records": 2753,
+      "related_changes": {
+        "profile_apply": {
+          "api": 76,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_apply": {
+          "api": 1,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_proposals": 2
+      },
+      "rotation_apply": {
+        "api": 0,
+        "failed": 0,
+        "rejected": 0,
+        "restart": 0,
+        "restart_deferred": 0,
+        "rollback": 0
+      },
+      "timestamped_records": 2753,
+      "window": {
+        "duration_s": 4933,
+        "newest_record_age_us": 143698,
+        "oldest_record_age_us": 4926108185,
+        "outside_records": 0,
+        "records_without_timestamp": 0
+      },
+      "xray_restart_required_sections": {
+        "counts": {
+          "api": 0,
+          "burstObservatory": 0,
+          "dns": 0,
+          "inbounds": 0,
+          "log": 0,
+          "metrics": 0,
+          "outbounds": 0,
+          "policy": 0,
+          "stats": 0
+        },
+        "unclassified_records": 0
+      }
+    },
+    "result_sha256": "923690262894ba0da1d440a1d7780e73fdbff3c9eb9e1f2f1538ba52e32c91df"
+  },
+  "history": {
+    "rc": 0,
+    "status": "OBSERVED",
+    "started_utc": "2026-12-28T22:30:16Z",
+    "ended_utc": "2026-12-28T22:45:16Z",
+    "window_seconds": 900,
+    "reads": {
+      "requests": 1,
+      "slices": 1
+    },
+    "counts": {
+      "apply_sources": {
+        "profile_apply": {
+          "api": 14
+        }
+      },
+      "assembly_intervals": {
+        "ambiguous_applies": 0,
+        "clock_regressions": 0,
+        "finished_by_source": {
+          "profile_apply": 14
+        },
+        "gaps": 15,
+        "gaps_at_least_300s": 0,
+        "max_gap_us": 132476687,
+        "min_gap_us": 5269152,
+        "open_at_end": true,
+        "unpaired_boundaries": 0
+      },
+      "events": {
+        "build_discarded": 1,
+        "build_finished": 14,
+        "build_started": 16,
+        "generation_changed": 0,
+        "generation_prepare_failed": 0,
+        "rotation_build_error": 0,
+        "rotation_committed": 0,
+        "watchdog_error": 0
+      },
+      "generation_prepare_failures": {
+        "bridge_probe_failed": 0,
+        "config_check_failed": 0,
+        "core_unready": 0,
+        "generation_busy": 0,
+        "missing_baseline": 0,
+        "other": 0,
+        "prepare_cancelled": 0,
+        "run_changed": 0,
+        "run_unconfirmed": 0,
+        "wireguard_conflict": 0,
+        "xray_restart_required": 0
+      },
+      "invalid_json": 0,
+      "last_event_age_us": {
+        "build_discarded": 689707134,
+        "build_finished": 23692155,
+        "build_started": 9581407,
+        "generation_changed": null,
+        "generation_prepare_failed": null,
+        "rotation_build_error": null,
+        "rotation_committed": null,
+        "watchdog_error": null,
+        "xray_restart_required": null
+      },
+      "last_recognized_event": "build_started",
+      "record_span_s": 899.2,
+      "records": 552,
+      "related_changes": {
+        "profile_apply": {
+          "api": 14,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_apply": {
+          "api": 0,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0,
+          "unchanged": 0,
+          "unknown": 0
+        },
+        "rating_rebalance_proposals": 1
+      },
+      "rotation_apply": {
+        "api": 0,
+        "failed": 0,
+        "rejected": 0,
+        "restart": 0,
+        "restart_deferred": 0,
+        "rollback": 0
+      },
+      "timeline": [
+        {
+          "event": "build_started",
+          "offset_us": 96282330
+        },
+        {
+          "event": "apply",
+          "offset_us": 118580631,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 118958598
+        },
+        {
+          "event": "build_started",
+          "offset_us": 151217502
+        },
+        {
+          "event": "apply",
+          "offset_us": 161855686,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 161987224
+        },
+        {
+          "event": "rating_rebalance_proposed",
+          "offset_us": 196122595
+        },
+        {
+          "event": "build_started",
+          "offset_us": 197656819
+        },
+        {
+          "event": "build_discarded",
+          "offset_us": 210292866
+        },
+        {
+          "event": "build_started",
+          "offset_us": 215562018
+        },
+        {
+          "event": "apply",
+          "offset_us": 238308777,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 238471364
+        },
+        {
+          "event": "build_started",
+          "offset_us": 370948051
+        },
+        {
+          "event": "apply",
+          "offset_us": 380866213,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 381009310
+        },
+        {
+          "event": "build_started",
+          "offset_us": 404738015
+        },
+        {
+          "event": "apply",
+          "offset_us": 411994208,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 412122577
+        },
+        {
+          "event": "build_started",
+          "offset_us": 439054126
+        },
+        {
+          "event": "apply",
+          "offset_us": 446468248,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 446603007
+        },
+        {
+          "event": "build_started",
+          "offset_us": 471691197
+        },
+        {
+          "event": "apply",
+          "offset_us": 483003479,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 483333779
+        },
+        {
+          "event": "build_started",
+          "offset_us": 518110602
+        },
+        {
+          "event": "apply",
+          "offset_us": 547346436,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 547481433
+        },
+        {
+          "event": "build_started",
+          "offset_us": 639569308
+        },
+        {
+          "event": "apply",
+          "offset_us": 647326846,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 647693690
+        },
+        {
+          "event": "build_started",
+          "offset_us": 674245238
+        },
+        {
+          "event": "apply",
+          "offset_us": 681667696,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 681804723
+        },
+        {
+          "event": "build_started",
+          "offset_us": 706947808
+        },
+        {
+          "event": "apply",
+          "offset_us": 724786776,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 724923586
+        },
+        {
+          "event": "build_started",
+          "offset_us": 758959296
+        },
+        {
+          "event": "apply",
+          "offset_us": 772736599,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 773218208
+        },
+        {
+          "event": "build_started",
+          "offset_us": 836599773
+        },
+        {
+          "event": "apply",
+          "offset_us": 843893016,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 844032873
+        },
+        {
+          "event": "build_started",
+          "offset_us": 865854528
+        },
+        {
+          "event": "apply",
+          "offset_us": 876049852,
+          "outcome": "api",
+          "source": "profile_apply"
+        },
+        {
+          "event": "build_finished",
+          "offset_us": 876307845
+        },
+        {
+          "event": "build_started",
+          "offset_us": 890418593
+        }
+      ],
+      "timestamped_records": 552,
+      "window": {
+        "duration_s": 900,
+        "newest_record_age_us": 143698,
+        "oldest_record_age_us": 899352896,
+        "outside_records": 0,
+        "records_without_timestamp": 0
+      },
+      "xray_restart_required_sections": {
+        "counts": {
+          "api": 0,
+          "burstObservatory": 0,
+          "dns": 0,
+          "inbounds": 0,
+          "log": 0,
+          "metrics": 0,
+          "outbounds": 0,
+          "policy": 0,
+          "stats": 0
+        },
+        "unclassified_records": 0
+      }
+    },
+    "result_sha256": "f5d107ba2dff23edf6caebe4d42450aa8f75c9e7b50c975e7e85443a9642e456"
+  },
+  "trace": {
+    "status": "OBSERVED",
+    "completed": 172,
+    "checkpoints": 302,
+    "repeated": 67,
+    "completed_states": {
+      "DEGRADED": 9,
+      "HEALTHY": 163
+    },
+    "completed_decisions": {
+      "changed_config": 105,
+      "no_plan": 5,
+      "state_not_eligible": 62
+    },
+    "events": {
+      "alive_to_dead": 5,
+      "dead_to_alive": 5,
+      "failed_again_after_recovery": 2
+    },
+    "checkpoint_failures": {
+      "dead": 7,
+      "pending": 0
+    },
+    "profile_activity": {
+      "builds": 121,
+      "changes": {
+        "spares": 182
+      },
+      "current_s": 0.0,
+      "distinct": {
+        "members": 0,
+        "spares": 45
+      },
+      "longest_s": 260.0,
+      "required_s": 300,
+      "resets": 6,
+      "samples": 541,
+      "unavailable_complete_reads": 9,
+      "unavailable_distinct": 3,
+      "unavailable_with_profile_changes": 0
+    },
+    "roster_transitions": [],
+    "swap_attempts": [],
+    "journal": {
+      "counts": {
+        "apply_sources": {
+          "profile_apply": {
+            "api": 113
+          }
+        },
+        "events": {
+          "build_discarded": 8,
+          "build_finished": 113,
+          "build_started": 121,
+          "generation_changed": 1,
+          "generation_prepare_failed": 0,
+          "rotation_build_error": 0,
+          "rotation_committed": 0,
+          "watchdog_error": 0
+        },
+        "generation_prepare_failures": {
+          "bridge_probe_failed": 0,
+          "config_check_failed": 0,
+          "core_unready": 0,
+          "generation_busy": 0,
+          "missing_baseline": 0,
+          "other": 0,
+          "prepare_cancelled": 0,
+          "run_changed": 0,
+          "run_unconfirmed": 0,
+          "wireguard_conflict": 0,
+          "xray_restart_required": 0
+        },
+        "invalid_json": 0,
+        "last_event_age_us": {
+          "build_discarded": 1350067232,
+          "build_finished": 1282755,
+          "build_started": 9210424,
+          "generation_changed": 3014180085,
+          "generation_prepare_failed": null,
+          "rotation_build_error": null,
+          "rotation_committed": null,
+          "watchdog_error": null,
+          "xray_restart_required": null
+        },
+        "last_recognized_event": "build_finished",
+        "record_span_s": 5398.2,
+        "records": 3363,
+        "related_changes": {
+          "profile_apply": {
+            "api": 113,
+            "failed": 0,
+            "rejected": 0,
+            "restart": 0,
+            "restart_deferred": 0,
+            "rollback": 0,
+            "unchanged": 0,
+            "unknown": 0
+          },
+          "rating_rebalance_apply": {
+            "api": 0,
+            "failed": 0,
+            "rejected": 0,
+            "restart": 0,
+            "restart_deferred": 0,
+            "rollback": 0,
+            "unchanged": 0,
+            "unknown": 0
+          },
+          "rating_rebalance_proposals": 0
+        },
+        "rotation_apply": {
+          "api": 0,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0
+        },
+        "timeline": [
+          {
+            "event": "build_started",
+            "offset_us": 492188
+          },
+          {
+            "event": "apply",
+            "offset_us": 7548631,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 7803391
+          },
+          {
+            "event": "build_started",
+            "offset_us": 32864865
+          },
+          {
+            "event": "apply",
+            "offset_us": 40919798,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 41147241
+          },
+          {
+            "event": "build_started",
+            "offset_us": 73165820
+          },
+          {
+            "event": "apply",
+            "offset_us": 80405683,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 80629051
+          },
+          {
+            "event": "build_started",
+            "offset_us": 110635332
+          },
+          {
+            "event": "apply",
+            "offset_us": 117701051,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 117826472
+          },
+          {
+            "event": "build_started",
+            "offset_us": 145303885
+          },
+          {
+            "event": "apply",
+            "offset_us": 152430640,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 152573243
+          },
+          {
+            "event": "build_started",
+            "offset_us": 191086417
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 205774781
+          },
+          {
+            "event": "build_started",
+            "offset_us": 207648747
+          },
+          {
+            "event": "apply",
+            "offset_us": 224464906,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 224965908
+          },
+          {
+            "event": "build_started",
+            "offset_us": 258815816
+          },
+          {
+            "event": "apply",
+            "offset_us": 266076327,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 266307403
+          },
+          {
+            "event": "build_started",
+            "offset_us": 297964311
+          },
+          {
+            "event": "apply",
+            "offset_us": 308684972,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 309057947
+          },
+          {
+            "event": "build_started",
+            "offset_us": 334982547
+          },
+          {
+            "event": "apply",
+            "offset_us": 350476745,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 350605847
+          },
+          {
+            "event": "build_started",
+            "offset_us": 379241069
+          },
+          {
+            "event": "apply",
+            "offset_us": 386612797,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 386763036
+          },
+          {
+            "event": "build_started",
+            "offset_us": 414730522
+          },
+          {
+            "event": "apply",
+            "offset_us": 421562936,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 421693734
+          },
+          {
+            "event": "build_started",
+            "offset_us": 446900476
+          },
+          {
+            "event": "apply",
+            "offset_us": 454191080,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 454321609
+          },
+          {
+            "event": "build_started",
+            "offset_us": 478355076
+          },
+          {
+            "event": "apply",
+            "offset_us": 485814307,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 485956512
+          },
+          {
+            "event": "build_started",
+            "offset_us": 528332905
+          },
+          {
+            "event": "apply",
+            "offset_us": 547698773,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 547830702
+          },
+          {
+            "event": "build_started",
+            "offset_us": 645897832
+          },
+          {
+            "event": "apply",
+            "offset_us": 663303242,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 663438555
+          },
+          {
+            "event": "build_started",
+            "offset_us": 697459244
+          },
+          {
+            "event": "apply",
+            "offset_us": 706909625,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 707041866
+          },
+          {
+            "event": "build_started",
+            "offset_us": 730517328
+          },
+          {
+            "event": "apply",
+            "offset_us": 737657777,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 737810065
+          },
+          {
+            "event": "build_started",
+            "offset_us": 775363769
+          },
+          {
+            "event": "apply",
+            "offset_us": 804264056,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 804398576
+          },
+          {
+            "event": "build_started",
+            "offset_us": 945485740
+          },
+          {
+            "event": "apply",
+            "offset_us": 952740240,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 952869455
+          },
+          {
+            "event": "build_started",
+            "offset_us": 987069264
+          },
+          {
+            "event": "apply",
+            "offset_us": 996422786,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 996558149
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1020240398
+          },
+          {
+            "event": "apply",
+            "offset_us": 1028307801,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1028436497
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1059105522
+          },
+          {
+            "event": "apply",
+            "offset_us": 1066041793,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1066172745
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1083030969
+          },
+          {
+            "event": "apply",
+            "offset_us": 1092368468,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1092514354
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1277193929
+          },
+          {
+            "event": "apply",
+            "offset_us": 1294050043,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1294192784
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1312620759
+          },
+          {
+            "event": "apply",
+            "offset_us": 1331290683,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1331570795
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1348277752
+          },
+          {
+            "event": "apply",
+            "offset_us": 1355563011,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1355702514
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1385424848
+          },
+          {
+            "event": "apply",
+            "offset_us": 1396863835,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1396995047
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1420732301
+          },
+          {
+            "event": "apply",
+            "offset_us": 1427952496,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1428088767
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1733179737
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 1749592745
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1750789880
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 1764012519
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1768957006
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 1784605418
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1785731086
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 1799985324
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1801563378
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 1815550932
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1816690196
+          },
+          {
+            "event": "apply",
+            "offset_us": 1834259998,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1835691774
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1885395446
+          },
+          {
+            "event": "apply",
+            "offset_us": 1892934419,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1893190983
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1919059314
+          },
+          {
+            "event": "apply",
+            "offset_us": 1926219477,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1926440971
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1952793416
+          },
+          {
+            "event": "apply",
+            "offset_us": 1975669027,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 1976225768
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2001602301
+          },
+          {
+            "event": "apply",
+            "offset_us": 2008985623,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2009120310
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2032139239
+          },
+          {
+            "event": "apply",
+            "offset_us": 2072199069,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2072744375
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2099342794
+          },
+          {
+            "event": "apply",
+            "offset_us": 2106419375,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2106642303
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2135131356
+          },
+          {
+            "event": "apply",
+            "offset_us": 2148716887,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2149474551
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2168198663
+          },
+          {
+            "event": "apply",
+            "offset_us": 2181080368,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2181291056
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2207821746
+          },
+          {
+            "event": "apply",
+            "offset_us": 2218566847,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2218725855
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2239869826
+          },
+          {
+            "event": "apply",
+            "offset_us": 2258721970,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2258914777
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2283225306
+          },
+          {
+            "event": "apply",
+            "offset_us": 2290604215,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2290819867
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2315983073
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 2345969818
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2350577764
+          },
+          {
+            "event": "generation_changed",
+            "offset_us": 2385830174
+          },
+          {
+            "event": "apply",
+            "offset_us": 2385969850,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2386099482
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2434521382
+          },
+          {
+            "event": "apply",
+            "offset_us": 2449520808,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2449763748
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2474485634
+          },
+          {
+            "event": "apply",
+            "offset_us": 2481918921,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2482138910
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2514371993
+          },
+          {
+            "event": "apply",
+            "offset_us": 2526282362,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2526592524
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2555131470
+          },
+          {
+            "event": "apply",
+            "offset_us": 2561968455,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2562202546
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2592463242
+          },
+          {
+            "event": "apply",
+            "offset_us": 2600390336,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2600522973
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2620669614
+          },
+          {
+            "event": "apply",
+            "offset_us": 2627728919,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2627950148
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2663244355
+          },
+          {
+            "event": "apply",
+            "offset_us": 2681541824,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2682133827
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2704377107
+          },
+          {
+            "event": "apply",
+            "offset_us": 2714898774,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2715116199
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2737728212
+          },
+          {
+            "event": "apply",
+            "offset_us": 2745674451,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2745802388
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2766268235
+          },
+          {
+            "event": "apply",
+            "offset_us": 2775663273,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2775889533
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2801786906
+          },
+          {
+            "event": "apply",
+            "offset_us": 2809169763,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2809394804
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2836173116
+          },
+          {
+            "event": "apply",
+            "offset_us": 2847873482,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2848127596
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2872429195
+          },
+          {
+            "event": "apply",
+            "offset_us": 2883089864,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2883223036
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2901373694
+          },
+          {
+            "event": "apply",
+            "offset_us": 2908375769,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2908507782
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2939631861
+          },
+          {
+            "event": "apply",
+            "offset_us": 2948206032,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2948510787
+          },
+          {
+            "event": "build_started",
+            "offset_us": 2973029749
+          },
+          {
+            "event": "apply",
+            "offset_us": 2980697335,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 2980832849
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3004541961
+          },
+          {
+            "event": "apply",
+            "offset_us": 3018449687,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3018734811
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3037553626
+          },
+          {
+            "event": "apply",
+            "offset_us": 3045061980,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3045308266
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3070450281
+          },
+          {
+            "event": "apply",
+            "offset_us": 3078291144,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3078580398
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3104276338
+          },
+          {
+            "event": "apply",
+            "offset_us": 3111571094,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3111802901
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3131110179
+          },
+          {
+            "event": "apply",
+            "offset_us": 3146435776,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3146742891
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3176064169
+          },
+          {
+            "event": "apply",
+            "offset_us": 3183157547,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3183283281
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3217502742
+          },
+          {
+            "event": "apply",
+            "offset_us": 3224655746,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3224896765
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3253012805
+          },
+          {
+            "event": "apply",
+            "offset_us": 3261557794,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3261703805
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3286400016
+          },
+          {
+            "event": "apply",
+            "offset_us": 3293663922,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3293841765
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3480219248
+          },
+          {
+            "event": "apply",
+            "offset_us": 3488835999,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3488976779
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3529511049
+          },
+          {
+            "event": "apply",
+            "offset_us": 3537265882,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3537412779
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3562863803
+          },
+          {
+            "event": "apply",
+            "offset_us": 3572092763,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3572309780
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3610018768
+          },
+          {
+            "event": "apply",
+            "offset_us": 3635738787,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3635870038
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3659164289
+          },
+          {
+            "event": "apply",
+            "offset_us": 3666402755,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3666628040
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3698861900
+          },
+          {
+            "event": "apply",
+            "offset_us": 3711122350,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3711340700
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3734740883
+          },
+          {
+            "event": "apply",
+            "offset_us": 3741991025,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3742129795
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3764191879
+          },
+          {
+            "event": "apply",
+            "offset_us": 3778953356,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3779304581
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3814572187
+          },
+          {
+            "event": "apply",
+            "offset_us": 3822723641,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3822946855
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3855338180
+          },
+          {
+            "event": "apply",
+            "offset_us": 3862558008,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3862695861
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3903462240
+          },
+          {
+            "event": "apply",
+            "offset_us": 3911590853,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3911730811
+          },
+          {
+            "event": "build_started",
+            "offset_us": 3954164898
+          },
+          {
+            "event": "apply",
+            "offset_us": 3964069334,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 3964197604
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4002541013
+          },
+          {
+            "event": "apply",
+            "offset_us": 4010076170,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4010299012
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4034551747
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 4049943027
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4052752977
+          },
+          {
+            "event": "apply",
+            "offset_us": 4082864173,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4083178772
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4117398253
+          },
+          {
+            "event": "apply",
+            "offset_us": 4126536755,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4126673894
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4157645432
+          },
+          {
+            "event": "apply",
+            "offset_us": 4167911078,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4168126937
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4199240998
+          },
+          {
+            "event": "apply",
+            "offset_us": 4207972779,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4208198839
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4235519089
+          },
+          {
+            "event": "apply",
+            "offset_us": 4242532616,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4242770761
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4268121646
+          },
+          {
+            "event": "apply",
+            "offset_us": 4275441614,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4275792577
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4317401803
+          },
+          {
+            "event": "apply",
+            "offset_us": 4326528759,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4327231764
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4350843112
+          },
+          {
+            "event": "apply",
+            "offset_us": 4359914867,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4360060170
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4397307974
+          },
+          {
+            "event": "apply",
+            "offset_us": 4411114935,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4411246826
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4438298485
+          },
+          {
+            "event": "apply",
+            "offset_us": 4446075755,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4446207894
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4477675519
+          },
+          {
+            "event": "apply",
+            "offset_us": 4487878082,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4488098946
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4516014588
+          },
+          {
+            "event": "apply",
+            "offset_us": 4536067735,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4536824425
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4547631801
+          },
+          {
+            "event": "apply",
+            "offset_us": 4555211999,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4555426436
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4577274601
+          },
+          {
+            "event": "apply",
+            "offset_us": 4590786508,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4591334297
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4612539079
+          },
+          {
+            "event": "apply",
+            "offset_us": 4619573769,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4619854107
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4658249350
+          },
+          {
+            "event": "apply",
+            "offset_us": 4669102875,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4669317646
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4692726415
+          },
+          {
+            "event": "apply",
+            "offset_us": 4701608895,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4702135802
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4712534562
+          },
+          {
+            "event": "apply",
+            "offset_us": 4720938885,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4721167882
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4742544796
+          },
+          {
+            "event": "apply",
+            "offset_us": 4749900662,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4750129779
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4771303864
+          },
+          {
+            "event": "apply",
+            "offset_us": 4778505386,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4778731352
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4807191594
+          },
+          {
+            "event": "apply",
+            "offset_us": 4814760887,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4814907777
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4840729889
+          },
+          {
+            "event": "apply",
+            "offset_us": 4847892751,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4848029181
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4879620524
+          },
+          {
+            "event": "apply",
+            "offset_us": 4887266798,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4887398149
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4913033370
+          },
+          {
+            "event": "apply",
+            "offset_us": 4920451200,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4920604407
+          },
+          {
+            "event": "build_started",
+            "offset_us": 4963654741
+          },
+          {
+            "event": "apply",
+            "offset_us": 4982225260,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 4982357562
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5017688707
+          },
+          {
+            "event": "apply",
+            "offset_us": 5025162806,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5025289783
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5062391432
+          },
+          {
+            "event": "apply",
+            "offset_us": 5072816989,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5072947368
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5115899891
+          },
+          {
+            "event": "apply",
+            "offset_us": 5123607749,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5123740996
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5148065791
+          },
+          {
+            "event": "apply",
+            "offset_us": 5154941926,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5155070825
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5181445566
+          },
+          {
+            "event": "apply",
+            "offset_us": 5194091645,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5194223016
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5226504173
+          },
+          {
+            "event": "apply",
+            "offset_us": 5235012049,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5235140816
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5271477923
+          },
+          {
+            "event": "apply",
+            "offset_us": 5296461525,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5296680062
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5353264902
+          },
+          {
+            "event": "apply",
+            "offset_us": 5361529314,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5361772910
+          },
+          {
+            "event": "build_started",
+            "offset_us": 5390799835
+          },
+          {
+            "event": "apply",
+            "offset_us": 5398573101,
+            "outcome": "api",
+            "source": "profile_apply"
+          },
+          {
+            "event": "build_finished",
+            "offset_us": 5398727504
+          }
+        ],
+        "timestamped_records": 3363,
+        "window": {
+          "duration_s": 5400,
+          "newest_record_age_us": 1282755,
+          "oldest_record_age_us": 5399518071,
+          "outside_records": 0,
+          "records_without_timestamp": 0
+        },
+        "xray_restart_required_sections": {
+          "counts": {
+            "api": 0,
+            "burstObservatory": 0,
+            "dns": 0,
+            "inbounds": 0,
+            "log": 0,
+            "metrics": 0,
+            "outbounds": 0,
+            "policy": 0,
+            "stats": 0
+          },
+          "unclassified_records": 0
+        }
+      },
+      "reads": {
+        "requests": 3,
+        "slices": 2
+      },
+      "status": "OBSERVED"
+    },
+    "start_fresh_check": false,
+    "profile_trace_limit_s": 5400,
+    "blockers": {
+      "checkpoint": {
+        "assembly_not_idle": 85,
+        "assembly_only": 82,
+        "healthy_with_issues": 82,
+        "readings": 302,
+        "unavailable": 23,
+        "without_issues": 197
+      },
+      "complete": {
+        "assembly_not_idle": 42,
+        "assembly_only": 38,
+        "changed_config": 105,
+        "degraded_changed_config": 4,
+        "healthy_with_issues": 38,
+        "readings": 172,
+        "unavailable": 9,
+        "without_issues": 125
+      },
+      "repeat": {
+        "assembly_not_idle": 2,
+        "assembly_only": 2,
+        "healthy_with_issues": 2,
+        "readings": 67,
+        "unavailable": 2,
+        "without_issues": 63
+      }
+    },
+    "rc": 0,
+    "started_utc": "2026-12-28T23:12:08Z",
+    "ended_utc": "2026-12-29T00:42:11Z",
+    "seconds": 5400.01,
+    "reason": null,
+    "result_sha256": "cbdcee729b42e5b59f59e18b4c283740eb8a8214f0fb053f77fca9566d940386"
+  },
+  "analysis": {
+    "interval": {
+      "started_utc": "2026-12-28T21:23:03Z",
+      "ended_utc": "2026-12-28T22:45:16Z",
+      "seconds": 4933
+    },
+    "profile_history": {
+      "build_started": 81,
+      "build_finished": 77,
+      "build_discarded": 3,
+      "rotation_committed": 0,
+      "profile_apply_api": 76,
+      "rating_rebalance_apply_api": 1,
+      "notices": {
+        "exhausted": 18,
+        "fragment_return": 8,
+        "next_trial": 39
+      },
+      "gaps": {
+        "at_least_300s": 0,
+        "from_60_to_under_300s": 14,
+        "under_60s": 66
+      },
+      "finished_duration_s": {
+        "min": 7.236384,
+        "max": 56.471704,
+        "total": 1028.128786
+      },
+      "discarded_duration_s": {
+        "min": 12.04424,
+        "max": 32.033372,
+        "total": 56.713659
+      }
+    },
+    "last_900s": {
+      "build_started": 16,
+      "build_finished": 14,
+      "build_discarded": 1,
+      "profile_apply_api": 14,
+      "rating_rebalance_proposals": 1,
+      "rating_rebalance_proposed_s": 196.122595,
+      "build_discarded_s": 210.292866,
+      "rating_rebalance_apply": 0,
+      "rotation_committed": 0,
+      "assembly_open_at_end": true,
+      "gaps": {
+        "count": 15,
+        "at_least_300s": 0,
+        "max_s": 132.476687,
+        "min_s": 5.269152
+      }
+    },
+    "new_observation": {
+      "duration_s": 5400,
+      "samples": 541,
+      "completed": 172,
+      "completed_states": {
+        "HEALTHY": 163,
+        "DEGRADED": 9
+      },
+      "checkpoints": 302,
+      "repeated": 67,
+      "swap_attempts": 0,
+      "roster_transitions": 0,
+      "roster_changes": 0,
+      "generation_changed": 1,
+      "build_started": 121,
+      "build_finished": 113,
+      "build_discarded": 8,
+      "profile_apply_api": 113,
+      "rating_rebalance_apply": 0,
+      "rating_rebalance_proposals": 0,
+      "rotation_committed": 0,
+      "longest_quiet_s": 260.0,
+      "unavailable_complete_reads": 9,
+      "unavailable_distinct": 3,
+      "last_complete_s": 5370.01,
+      "last_complete_members": {
+        "alive": 5,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "last_s": 5400.01,
+      "last_kind": "checkpoint",
+      "last_issue": "XGW_ASSEMBLY_IDLE_UNCONFIRMED"
+    },
+    "conclusions": {
+      "new_interval_exchange": "NONE: READ_CHANGES=0, ROSTER_CHANGES=0, swap_attempts=[], roster_transitions=[] over 90 minutes",
+      "past_interval": "full 4933 s: 81 starts/77 finishes/3 discards, 76 profile_apply + 1 rating_rebalance_apply, 0 rotation_committed; last 900 s: 1 proposal (196.123 s), 1 discard (210.293 s), 14 profile_apply, 0 rating_rebalance_apply, 0 confirmed replacements, build open at end",
+      "source_of_roster_changes": "NOT_ESTABLISHED",
+      "scope": "new observation has no exchange and does not explain past changes; conclusions limited to observed intervals; 300 s quiet not achieved (max 260.0 s)"
+    }
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TREE": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "CONTRACTS": null,
+    "PRIOR_XML": null,
+    "PROFILE_HISTORY": null,
+    "HISTORY": null,
+    "TRACE": null,
+    "TRACE_JOURNAL": null
+  },
+  "blocked_reason": null,
+  "outcomes": {
+    "PIN": "PASS",
+    "TREE": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "NOT_AVAILABLE",
+    "PROFILE_HISTORY": "PASS",
+    "HISTORY": "PASS",
+    "TRACE": "PASS",
+    "TRACE_JOURNAL": "PASS",
+    "READINESS": "SKIPPED",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "OVERALL": "PASS",
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 19,
+      "first_error": null
+    },
+    "TREE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 8.86,
+      "tests": 391,
+      "passed": 391,
+      "failed": 0,
+      "skipped": 0,
+      "first_error": null
+    },
+    "PRIOR_XML": {
+      "status": "NOT_AVAILABLE",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "PROFILE_HISTORY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 3,
+      "window_seconds": 4933,
+      "records": 2753,
+      "reads_requests": 3,
+      "reads_slices": 2,
+      "first_error": null
+    },
+    "HISTORY": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 3,
+      "window_seconds": 900,
+      "records": 552,
+      "reads_requests": 1,
+      "reads_slices": 1,
+      "first_error": null
+    },
+    "TRACE": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 5400.01,
+      "samples": 541,
+      "completed": 172,
+      "checkpoints": 302,
+      "repeated": 67,
+      "roster_changes": 0,
+      "swap_attempts": 0,
+      "first_error": null
+    },
+    "TRACE_JOURNAL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "journal_status": "OBSERVED",
+      "records": 3363,
+      "first_error": null
+    },
+    "READINESS": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "APPLY": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "HOST_SUDO": {
+      "status": "SKIPPED",
+      "rc": null,
+      "seconds": null,
+      "first_error": null
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": null,
+      "first_error": null
+    }
+  },
+  "artifacts": {
+    "a_log": "69d530253a215eeb54d8e3b32a95dd3bf29975fd7245125ca5cbaa2be69426af",
+    "b_log": "2235bb541fb0355e018d9367cf3e8f5b725bc11df74eb152792e220395afaa1e",
+    "c1_log": "98ec789a576967b2cb8eed720c65d7b4440552cde1b55e67ed5fa7c86156d358",
+    "c2_log": "2b71c6706c4e12cc8926e197ee171276e57d4466f362c21cb1c08492831c3fcb",
+    "c3_log": "29e70a09d5a07b683547d3565d356e8000e128104ff0262b4d0b923b64b8eac1",
+    "identity": "4cf427a70df7b5b37418026b2e844de736aba5623b3d760854d0939922519f44",
+    "tree": "b7a8d7d481b1ce41468f8bd9096188fefdf2b6d2a7fdf0c639aaf44a65591e2c",
+    "heads": "28628bb93632a901615c16cc1a7add9a2b6691706be801b1823dbe66c45fb6b4",
+    "files": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "previous_json": "0329f2e8a35ffccc79383a594cd4a6c9ab46d3f37af3fb39a8ae45967f2f9b98",
+    "health_json": "483d3cfda493ff41da5b7c175cd14c5d52150851f264facebbae0b2641cb27d0",
+    "inputs_sources": "6341be0dd161ab4ff8c7010c4c9ddc5e1c6f12ae90b40fc58a0bf27bb9c302a4",
+    "contracts_xml": "1d1a9e67e8f3b6d8594a47b7410d2d1633a063cfa7c2cefafd2962cb3ee1c815",
+    "contracts_log": "55c7d1678a800ccf78689a994e48b383cde9bf90773fb55be6251e00e447df54",
+    "contract_check_log": "fe855560b3542fcc01963c29db57d2db661443ba21be8dba60f8739a09266d82",
+    "profile_result": "923690262894ba0da1d440a1d7780e73fdbff3c9eb9e1f2f1538ba52e32c91df",
+    "profile_check_log": "0df4b98ef80c2728ea3080209b5c5cc5ba18fe187c4b2a21c4346fb7dec64e10",
+    "history_result": "f5d107ba2dff23edf6caebe4d42450aa8f75c9e7b50c975e7e85443a9642e456",
+    "history_check_log": "e4b40ae8af702e05452213f21ca9f11218f9d9b2b2a79d9bda51f64c3d1d835d",
+    "trace_result": "cbdcee729b42e5b59f59e18b4c283740eb8a8214f0fb053f77fca9566d940386",
+    "trace_check_log": "9bac12d6ef68eb72a2cec852489e99d9b2ae26883e558aba8f5166d262b792f5"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "contracts_xml_private": true,
+    "profile_private": true,
+    "history_private": true,
+    "trace_private": true,
+    "old_reports_untouched": true,
+    "host_state_untouched": true,
+    "no_gateway_actions": true,
+    "published_raw_xml": false,
+    "published_raw_logs": false,
+    "published_samples": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
