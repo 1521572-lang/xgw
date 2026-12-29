@@ -30,7 +30,8 @@ def replay(monkeypatch):
 
     def run(rows, *, before=DAEMON, after=DAEMON, gap=False, wait_for_idle_start=False,
             wait_for_profile_quiet=False, profile_trace=False, wait_for_recovery=False,
-            wait_for_stable_roster=False, swap_trace=False, roster_quiet_s=None):
+            wait_for_stable_roster=False, swap_trace=False, roster_quiet_s=None,
+            restart_after_completion_gap=False):
         clock.t = 0
         inputs = iter(rows)
         limit = "IDLE_START_LIMIT" if wait_for_idle_start else "DURATION"
@@ -51,7 +52,8 @@ def replay(monkeypatch):
         data = watch.observe(journal=False, wait_for_idle_start=wait_for_idle_start,
                              wait_for_profile_quiet=wait_for_profile_quiet, profile_trace=profile_trace,
                              wait_for_recovery=wait_for_recovery, wait_for_stable_roster=wait_for_stable_roster,
-                             swap_trace=swap_trace, roster_quiet_s=roster_quiet_s)
+                             swap_trace=swap_trace, roster_quiet_s=roster_quiet_s,
+                             restart_after_completion_gap=restart_after_completion_gap)
         assert "private" not in json.dumps(data) and DAEMON.invocation not in json.dumps(data)
         assert data["journal"] == {"status": "SKIPPED"} and "ready" not in data
         return data
@@ -472,8 +474,9 @@ def test_stable_roster_requires_opt_in_even_for_confirmed_swap(replay):
 
 
 def test_stable_roster_cli_uses_only_passive_observation(monkeypatch, capsys):
-    def observe(*, journal, wait_for_stable_roster, roster_quiet_s):
+    def observe(*, journal, wait_for_stable_roster, roster_quiet_s, restart_after_completion_gap):
         assert journal and wait_for_stable_roster and roster_quiet_s is None
+        assert not restart_after_completion_gap
         return {"status": "BLOCKED", "start_fresh_check": False}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
@@ -526,8 +529,8 @@ def test_roster_quiet_keeps_requested_threshold_after_process_change(replay):
 
 
 def test_roster_quiet_cli_only_extends_stable_roster_wait(monkeypatch, capsys):
-    def observe(*, journal, wait_for_stable_roster, roster_quiet_s):
-        assert journal and wait_for_stable_roster
+    def observe(*, journal, wait_for_stable_roster, roster_quiet_s, restart_after_completion_gap):
+        assert journal and wait_for_stable_roster and not restart_after_completion_gap
         return {"status": "OBSERVED", "start_fresh_check": True, "required_s": roster_quiet_s}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
@@ -544,6 +547,78 @@ def test_roster_quiet_cli_only_extends_stable_roster_wait(monkeypatch, capsys):
         assert watch.main() == 0
         result = json.loads(capsys.readouterr().out)
         assert result["start_fresh_check"] and result["required_s"] == seconds
+
+
+def _completion_gap_rows(end, *, resume=340):
+    rows = [_profile_snapshot(t) for t in range(0, end + 1, 10)]
+    for row in rows[11:resume // 10]:
+        row["watchdog"]["phase"] = "checks"
+    return rows
+
+
+def test_completion_gap_does_not_count_checkpoints_as_quiet_time(replay):
+    rows = _completion_gap_rows(960)
+    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600)
+    assert result["reason"] == "XGW_HEALTH_OBSERVATION_GAP" and not result["start_fresh_check"]
+    assert result["events"]["completion_gaps"] == 1 and result["checkpoints"] == 23
+    assert result["completion_gaps"] == [
+        {"before_s": 100, "after_s": 340, "read_gap_s": 240, "measurement_gap_s": 240},
+    ]
+    assert result["last"]["elapsed_s"] == 950 and result["profile_activity"]["current_s"] == 600
+
+
+def test_completion_gap_restart_requires_fresh_interval_after_recovery(replay):
+    result = replay(_completion_gap_rows(960), wait_for_stable_roster=True, roster_quiet_s=600,
+                    restart_after_completion_gap=True)
+    assert result["status"] == "OBSERVED" and result["start_fresh_check"]
+    assert result["events"]["completion_gaps"] == 1 and result["profile_activity"]["resets"] == 1
+    assert result["last"]["elapsed_s"] == 950 and result["last"]["kind"] == "complete"
+    assert result["profile_activity"]["current_s"] == 600 and not result["roster_resets"]
+
+
+def test_completion_gap_restart_blocks_short_tail_and_stale_checkpoints(replay):
+    for end, expected in ((310, 0), (940, 590)):
+        result = replay(_completion_gap_rows(end), wait_for_stable_roster=True, roster_quiet_s=600,
+                        restart_after_completion_gap=True)
+        assert result["reason"] == "XGW_PROFILE_QUIET_TIMEOUT" and not result["start_fresh_check"]
+        assert result["profile_activity"]["current_s"] == expected
+
+
+def test_completion_gap_restart_discards_both_interrupted_intervals(replay):
+    rows = _completion_gap_rows(1340)
+    for row in rows[51:73]:
+        row["watchdog"]["phase"] = "checks"
+    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600,
+                    restart_after_completion_gap=True)
+    assert result["events"]["completion_gaps"] == 2 and result["profile_activity"]["resets"] == 2
+    assert [gap["after_s"] for gap in result["completion_gaps"]] == [340, 730]
+    assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 1340
+
+
+def test_completion_gap_boundary_and_untrusted_clock(replay):
+    result = replay(_completion_gap_rows(620, resume=280), wait_for_stable_roster=True,
+                    roster_quiet_s=600, restart_after_completion_gap=True)
+    assert result["start_fresh_check"] and not result["completion_gaps"]
+    assert result["last"]["elapsed_s"] == 610
+    blocked = replay(_completion_gap_rows(960), wait_for_stable_roster=True, roster_quiet_s=600,
+                     restart_after_completion_gap=True, gap=True)
+    assert blocked["reason"] == "OBSERVATION_CLOCK_GAP" and not blocked["start_fresh_check"]
+
+
+def test_completion_gap_restart_cli_only_for_stable_roster(monkeypatch, capsys):
+    def observe(*, journal, wait_for_stable_roster, roster_quiet_s, restart_after_completion_gap):
+        assert journal and wait_for_stable_roster and roster_quiet_s == 600 and restart_after_completion_gap
+        return {"status": "BLOCKED", "start_fresh_check": False}
+
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(watch, "observe", observe)
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--profile-trace", "--restart-after-completion-gap"])
+    with pytest.raises(SystemExit) as exc:
+        watch.main()
+    assert exc.value.code == 2
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster",
+                                      "--roster-quiet-seconds", "600", "--restart-after-completion-gap"])
+    assert watch.main() == 3 and not json.loads(capsys.readouterr().out)["start_fresh_check"]
 
 
 def test_recovery_wait_starts_after_healthy_state_transition(replay):

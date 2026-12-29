@@ -70,6 +70,9 @@ class Observation:
         self.last_seen = None
         self.last_update = None
         self.last_complete = None
+        self.last_complete_elapsed = None
+        self.completion_gap = False
+        self.completion_gaps = []
         self.last_complete_ok = False
         self.previous = {}
         self.recovered = set()
@@ -150,6 +153,12 @@ class Observation:
         summary = runtime.snapshot_summary(raw, wall, include_rotation=True)
         rotation = summary["rotation"]
         issues = summary["reasons"] + window._measured_health_reasons(raw, allow_checkpoint=True)
+        # A fresh checkpoint can carry a new health timestamp while the last
+        # completed cycle is already stale. Check both clocks as in preflight.
+        self.completion_gap = self.last_complete is not None and (
+            runtime.snapshot_time_state(self.last_complete, observed) != "fresh"
+            or runtime.snapshot_time_state(self.last_complete_elapsed, elapsed) != "fresh"
+        )
         if watchdog["phase"] == "checks":
             kind = "checkpoint"
             for member in members:
@@ -159,14 +168,19 @@ class Observation:
             kind = "repeat"
         else:
             kind = "complete"
-            if (self.last_complete is not None
-                    and runtime.snapshot_time_state(self.last_complete, observed) != "fresh"):
+            if self.completion_gap:
                 self.events["completion_gaps"] += 1
+                self.completion_gaps.append({
+                    "before_s": round(self.last_complete_elapsed, 3), "after_s": round(elapsed, 3),
+                    "read_gap_s": round(elapsed - self.last_complete_elapsed, 3),
+                    "measurement_gap_s": round(observed - self.last_complete, 3),
+                })
                 self.previous.clear()
                 self.recovered.clear()
                 self.checkpoint_outcomes["gap"] += len(self.checkpoint_dead)
                 self.checkpoint_dead.clear()
             self.last_complete = observed
+            self.last_complete_elapsed = elapsed
             self.last_complete_ok = not issues
             self.states[summary["state"]] += 1
             self.decisions[rotation["decision"] or "unknown"] += 1
@@ -183,11 +197,11 @@ class Observation:
         })
         return None
 
-    def report(self, reason: str | None) -> dict:
+    def report(self, reason: str | None, *, fresh_segment: bool = False) -> dict:
         counts = Counter(row["kind"] for row in self.timeline)
         if reason is None and not counts["complete"]:
             reason = "NO_COMPLETED_MEASUREMENTS"
-        if reason is None and self.events["completion_gaps"]:
+        if reason is None and self.events["completion_gaps"] and not fresh_segment:
             reason = "XGW_HEALTH_OBSERVATION_GAP"
         if (reason is None
                 and runtime.snapshot_time_state(self.last_complete, time.monotonic()) != "fresh"):
@@ -408,7 +422,8 @@ class ProfileActivity:
             self.unavailable_reads += bool(failed)
         if self.first_builds is None:
             self.first_builds = builds
-        interrupted = state_changed or builds != self.builds or changed or bool(series.timeline[-1]["issues"])
+        interrupted = (series.completion_gap or state_changed or builds != self.builds
+                       or changed or bool(series.timeline[-1]["issues"]))
         self.builds = builds
         if interrupted:
             if self.first_read is not None:
@@ -554,7 +569,10 @@ def _valid_roster_quiet(seconds: int) -> bool:
 def observe(*, journal: bool, wait_for_idle_start: bool = False,
             wait_for_profile_quiet: bool = False, profile_trace: bool = False,
             wait_for_recovery: bool = False, wait_for_stable_roster: bool = False,
-            swap_trace: bool = False, roster_quiet_s: int | None = None) -> dict:
+            swap_trace: bool = False, roster_quiet_s: int | None = None,
+            restart_after_completion_gap: bool = False) -> dict:
+    if restart_after_completion_gap and not wait_for_stable_roster:
+        raise ValueError("Completion gap restarts require stable roster observation")
     if roster_quiet_s is not None and (not wait_for_stable_roster or not _valid_roster_quiet(roster_quiet_s)):
         raise ValueError("Invalid quiet interval for stable roster observation")
     required_s = roster_quiet_s if roster_quiet_s is not None else window.HEALTH_WINDOW_S
@@ -655,10 +673,15 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
                 reason = "XGW_IDLE_START_TIMEOUT"
     end = time.time()
     restarted = daemon is not None and window.daemon_identity() != daemon
-    report = series.report(reason)
+    # Keep every gap in the evidence. Only a separate, fully measured interval
+    # after the last gap can start a new strict check, and only in this mode.
+    fresh_segment = (restart_after_completion_gap and activity.current >= activity.required_s
+                     and series.last_complete_ok and series.timeline[-1]["kind"] == "complete")
+    report = series.report(reason, fresh_segment=fresh_segment)
     report["journal"] = {"status": "SKIPPED"}
     if (journal and daemon is not None and not restarted
-            and (report["status"] == "OBSERVED" or report["reason"] == "XGW_PROFILE_QUIET_TIMEOUT")):
+            and (report["status"] == "OBSERVED" or report["reason"] in (
+                "XGW_PROFILE_QUIET_TIMEOUT", "XGW_HEALTH_OBSERVATION_GAP"))):
         report["journal"] = rotation_counts(daemon.invocation, wall, end, include_timeline=profile_trace)
         if profile_trace or wait_for_stable_roster:
             restarted = window.daemon_identity() != daemon
@@ -679,6 +702,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
     if wait_for_stable_roster:
         report["roster_resets"] = roster_resets
         report["last_roster_reset_s"] = last_roster_reset_s
+        report["completion_gaps"] = [] if restarted else series.completion_gaps
     if profile_trace:
         report["start_fresh_check"] = False
         report["profile_trace_limit_s"] = limit
@@ -696,6 +720,8 @@ def main() -> int:
                         help="Also count visible xgw.service events in this observation")
     parser.add_argument("--roster-quiet-seconds", type=int, metavar="SECONDS",
                         help="Extend the passive quiet interval for --wait-for-stable-roster only")
+    parser.add_argument("--restart-after-completion-gap", action="store_true",
+                        help="Require a new full quiet interval after a gap in completed measurements")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--wait-for-idle-start", action="store_true",
                        help="Wait up to ten minutes for a fresh idle completion before a separate preflight")
@@ -718,6 +744,8 @@ def main() -> int:
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for read-only observation")
+    if args.restart_after_completion_gap and not args.wait_for_stable_roster:
+        parser.error("--restart-after-completion-gap requires --wait-for-stable-roster")
     if args.roster_quiet_seconds is not None:
         if not args.wait_for_stable_roster or not _valid_roster_quiet(args.roster_quiet_seconds):
             parser.error(f"--roster-quiet-seconds requires --wait-for-stable-roster and a value "
@@ -733,7 +761,8 @@ def main() -> int:
         result = observe(journal=args.rotation_journal, swap_trace=True)
     elif args.wait_for_stable_roster:
         result = observe(journal=args.rotation_journal, wait_for_stable_roster=True,
-                         roster_quiet_s=args.roster_quiet_seconds)
+                         roster_quiet_s=args.roster_quiet_seconds,
+                         restart_after_completion_gap=args.restart_after_completion_gap)
     else:
         result = observe(journal=args.rotation_journal, wait_for_idle_start=args.wait_for_idle_start,
                          wait_for_profile_quiet=args.wait_for_profile_quiet, profile_trace=args.profile_trace,
