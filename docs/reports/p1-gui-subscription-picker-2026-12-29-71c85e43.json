@@ -1,0 +1,408 @@
+{
+  "schema": 1,
+  "job_id": "p1-gui-subscription-picker-2026-12-29-71c85e43",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "Qt GUI verification in disposable offline VM; working gateway and window untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "prior_directory_ref": {
+    "report_commit": "3cd394fe706e79030e67fa01e20842ef753aeca1",
+    "md_sha256": "89acbab825bbf077d5a8637988004ae22513380666592d8ead06a94fddb76815",
+    "json_sha256": "71a35197a2f82914bd36811b6a322d107fd7711877044996a0e2f89d7bc3f737",
+    "md_url": "https://github.com/1521572-lang/xgw/blob/3cd394fe706e79030e67fa01e20842ef753aeca1/docs/reports/p1-gui-subscription-visibility-2026-12-29-cbe58946.md",
+    "note": "counts were 2 active subscriptions and 1 removed config entry in management; not rechecked in this task"
+  },
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "gateway_window_touched": false,
+  "network_used_in_guest": false,
+  "task_sha": "555efb8a6e03071331b4f7de72666df3b8816e54",
+  "task_sha256": "54adaa05042f693d35231945ab815877cc4abd6b760b9d7834a006a538012b42",
+  "candidate": "71c85e435fd675504385b784789e14ffb08782b5",
+  "parent": "cbe58946a6cb4c5f5d86fe843351f182f97cb4d8",
+  "bundle_ref": "refs/heads/codex/gui-subscription-picker-20261229",
+  "bundle_sha256": "f3018410e3ee8ca96d6975a6a62e10a395f750b44e6979a22fac940c88115d75",
+  "candidate_tar_sha256": "6a53e7f94be9ff865b1f22036400ff2e9311b955c67d4a2ec49b02ab5914b8e0",
+  "parent_tar_sha256": "c1a30c1e0f143321ec2743b3c4184cb5fcdc972f6617cd164b7ed5253f41409f",
+  "files_sha256": "0e20a70d8a9606450834cd829fed84e20101b487bf33f33e8159fe9cebc904e0",
+  "files": [
+    "src/xgw/gui/listing.py",
+    "tests/test_vpn_ui_dashboard.py",
+    "vpn_ui/xgw/catalog.py",
+    "vpn_ui/xgw/sidebar.py"
+  ],
+  "gui_sha256": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+  "gui": [
+    "src/xgw/gui/listing.py",
+    "vpn_ui/xgw/catalog.py",
+    "vpn_ui/xgw/sidebar.py"
+  ],
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta": [
+    "src/xgw/gui/listing.py",
+    "src/xgw/gui/pages.py",
+    "src/xgw/watch/status.py",
+    "vpn_ui/xgw/backend.py",
+    "vpn_ui/xgw/catalog.py",
+    "vpn_ui/xgw/overview.py",
+    "vpn_ui/xgw/sidebar.py"
+  ],
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "names_count": 39,
+  "prior_report_sha": "3cd394fe706e79030e67fa01e20842ef753aeca1",
+  "prior_report_md_sha256": "89acbab825bbf077d5a8637988004ae22513380666592d8ead06a94fddb76815",
+  "prior_report_json_sha256": "71a35197a2f82914bd36811b6a322d107fd7711877044996a0e2f89d7bc3f737",
+  "started_at_utc": "2026-12-29T19:43:00Z",
+  "finished_at_utc": "2026-12-29T19:57:26Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "sqlite": "3.45.1",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 104,
+    "ahead_of_r2_base": 44
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "b5cb5fd589f641a2eb9b2e81200c4d24da734987947514f2d00015ce352f01b9",
+    "files": {
+      "candidate.tar": "6a53e7f94be9ff865b1f22036400ff2e9311b955c67d4a2ec49b02ab5914b8e0",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "gui": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "parent.tar": "c1a30c1e0f143321ec2743b3c4184cb5fcdc972f6617cd164b7ed5253f41409f",
+      "prior.xml": "f57080b573215cc6c5634c10712ee0af9d0b98305e43862f1def4a0fac95c077"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "BASELINE": "PASS",
+    "TARGET": "PASS",
+    "LISTING": "PASS",
+    "BUILTIN": "PASS",
+    "ACCESS": "PASS",
+    "DASHBOARD": "PASS",
+    "SIDEBAR": "PASS",
+    "WINDOW": "PASS",
+    "MAP": "PASS",
+    "X11": "PASS",
+    "PRIOR_XML": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "BASELINE",
+    "expected": true,
+    "detail": "2 expected failures on parent: picker first source lacks 1/2 pointer; window note is lowercase 'серверов нет' instead of 'Серверов нет'",
+    "parent_rc": 1,
+    "candidate_failures": 0
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "0e20a70d…",
+      "gui_sha256": "42f64410…",
+      "delta_sha256": "eee1e64b…",
+      "names_sha256": "5c363e68…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 104,
+      "ahead_r2_base": 44
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "b5cb5fd5…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "accepted_image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "overlay_created": true,
+      "accepted_image_unchanged": true,
+      "qemu_img_check_exit": 0
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "offline_guest": "PASS",
+      "packages": "PASS",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "environment_identical_to_accepted": true,
+      "discrepancies": []
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 1,
+      "expected_failures": 2,
+      "failed": 2,
+      "passed": 0,
+      "first_error": "expected: picker test fails (no 1/2 pointer) and window test fails (lowercase note); no import/fixture/environment/Qt errors",
+      "cases": [
+        {
+          "case": "tests.test_vpn_ui_dashboard::test_subscription_picker_shows_both_catalogs_with_one_reply",
+          "outcome": "failure",
+          "first_mismatch": "expected '1/2 · <name>  ·  отвечают 1', actual '<name>  ·  отвечают 1'",
+          "cause": "first source lacks the 1/2 position pointer; subscription picker/numbering is absent on parent"
+        },
+        {
+          "case": "tests.test_vpn_ui_window::test_sidebar_source_note_reserves_wrapped_height",
+          "outcome": "failure",
+          "first_mismatch": "expected 'Серверов нет', actual 'серверов нет'",
+          "cause": "empty catalog note starts with lowercase on parent"
+        }
+      ],
+      "xml_sha256": "2938fcfe38edb18fdd86d15182203af0d1837946c2e879d7ce13cfca946c0923"
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 15.41,
+      "xml_sha256": "df5556c8dd3d177ff8a82606f66e5d4277715cff02f3bb9bd5ee446c97dab6a2"
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 106,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 247.41,
+      "xml_sha256": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72"
+    },
+    "SIDEBAR": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 20.17,
+      "xml_sha256": "8e55d6a0d042dc15bcf301899edc9a95d489765c464ddaccb0e96504d9ee7dc6"
+    },
+    "WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 34.71,
+      "xml_sha256": "d9e1abfc7c4044e9fa97e625b722d0768f00386179cffff366f449fb601ffaef",
+      "note": "existing test_vpn_ui_window.py unchanged; note 'Серверов нет' restored; both themes and height 280->200->280 covered"
+    },
+    "MAP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 6.82,
+      "xml_sha256": "59ab9f1fc77c5dc7a49446e79a36a92fe567ad721506a39d0a88c4c7fe1aeeb4"
+    },
+    "LISTING": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 5.98,
+      "xml_sha256": "923f9e87c95da6dee9a5d43fb927b6ea2da4df5a7195154cd1c433a157cd69ff"
+    },
+    "BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 7.89,
+      "xml_sha256": "98292d7abd59966afa198c79bb5908dd0191c2b94b85915de9d895e6749f4f45"
+    },
+    "ACCESS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 10.01,
+      "xml_sha256": "9b7f34d4e6eb449124caaf22edf6da4da62950f0cb6a736c5688281a6fc079ec"
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 45.67,
+      "xml_sha256": "f31e2c932e089213ddf9de531e491312825f48dc5a993b46cd75f490c01f7b44",
+      "note": "Xvfb + dbus-run-session; 8 TARGET + window_case + 9 previous scenarios"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "f57080b573215cc6c5634c10712ee0af9d0b98305e43862f1def4a0fac95c077",
+      "previous_cases": 105,
+      "previous_passed": 105,
+      "equals_dashboard_minus_picker": true
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "findings": {
+    "unique_ids": 178,
+    "disjoint_base_suites": [
+      "DASHBOARD 106",
+      "SIDEBAR 44",
+      "WINDOW 9",
+      "MAP 1",
+      "LISTING 13",
+      "BUILTIN 3",
+      "ACCESS 2"
+    ],
+    "exact_intersections": {
+      "TARGET&DASHBOARD": 2,
+      "TARGET&LISTING": 5,
+      "TARGET&BUILTIN": 1,
+      "TARGET&X11": 8,
+      "DASHBOARD&X11": 10,
+      "WINDOW&X11": 2,
+      "LISTING&X11": 5,
+      "BUILTIN&X11": 1,
+      "BASELINE": 2
+    },
+    "x11_composition": "8 TARGET + window_case + 7 hidden_server + mobile_group + map_tracks = 18",
+    "prior": "105 = DASHBOARD 106 - picker",
+    "baseline": "picker + window_case",
+    "no_skips": true,
+    "fixes": {
+      "picker": "catalog.py adds position '1/2'/'2/2' for multiple subscriptions; sidebar shows position in label and tooltip about choosing another subscription",
+      "empty_note": "listing.py restores 'Серверов нет' (capitalized); existing test_vpn_ui_window.py unchanged",
+      "window": "WINDOW 9/9; both themes and height 280->200->280 checked"
+    },
+    "behavior_verified": [
+      "countries view shows 1/2 pointer and tooltip with two configured subscriptions and one replying",
+      "second source with 0 replies selectable; after fresh reply selection stays 2/2 and rows appear",
+      "Ctrl+3 subscriptions view shows both rows and selection",
+      "manual links, removed entry, shared mobile server and pool do not increase subscription count",
+      "shared mobile node counted once per subscription; ordinary rows exclude mobile nodes",
+      "removing first subscription leaves second selected; fraction and tooltip disappear",
+      "no POST and no real poll; only fixture snapshots"
+    ],
+    "narrow_window": "1/2 pointer, name and tooltip checked; note height 280->200->280 passed",
+    "gateway_actions": 0,
+    "vm": {
+      "kvm": true,
+      "vcpu": 4,
+      "memory_mb": 4096,
+      "network": "-nic none",
+      "input_disk": "read-only ext4",
+      "result_disk": "rw ext4",
+      "shared_dirs": false,
+      "qemu_rc": 0,
+      "guest_power_down": true,
+      "image_check": "no errors",
+      "accepted_image_unchanged": true,
+      "elapsed_s": 636
+    }
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "verification in disposable Qt VM only; working gateway and its open window were not touched; DIRECTORY not rechecked, prior DIRECTORY=TWO_CONFIGURED referenced",
+    "responses and roster changes modeled only by fixture snapshots; no real polling or POST",
+    "no live RustDesk/YouTube/field checks; those remain NOT_RUN"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "serial_log_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_names_or_links": false,
+    "published_guest_identifiers": false,
+    "saved_locally": [
+      "DASHBOARD.xml",
+      "WINDOW.xml"
+    ]
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "day_selective_detail": "NOT_RUN"
+}
