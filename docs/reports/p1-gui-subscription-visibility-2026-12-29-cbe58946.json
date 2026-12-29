@@ -1,0 +1,411 @@
+{
+  "schema": 1,
+  "job_id": "p1-gui-subscription-visibility-2026-12-29-cbe58946",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "GUI VM acceptance blocked at WINDOW 8/9; working gateway unchanged",
+  "DIRECTORY": "TWO_CONFIGURED",
+  "directory_counts": {
+    "active_subscriptions": 2,
+    "removed_config_subscriptions": 1,
+    "second_active_card_present": true,
+    "update_error": false,
+    "empty_catalog": false,
+    "single_links": false,
+    "main_source_list_sections": 1
+  },
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "gateway_changed": false,
+  "network_used_in_guest": false,
+  "task_sha": "86f331f35a07f609a637d314463ee66b1b79525f",
+  "task_sha256": "1d0070bbeb52a17d91b32881688e65558bdb434a7abb90f539782ac20328e3d3",
+  "candidate": "cbe58946a6cb4c5f5d86fe843351f182f97cb4d8",
+  "parent": "e5a56e9aca6ca595c17d51b4396129e364d6dfed",
+  "bundle_ref": "refs/heads/codex/gui-subscription-visibility-20261229",
+  "bundle_sha256": "898b35bcb07f0456b545b1b6f1bd0ad5c2ebf8257516dc877913d6cb22c3c45a",
+  "candidate_tar_sha256": "c1a30c1e0f143321ec2743b3c4184cb5fcdc972f6617cd164b7ed5253f41409f",
+  "parent_tar_sha256": "d7191e6a2c4efd4ea0aed0c39fbf06563326c147af7d27ccabfd1ee19872a78b",
+  "files_sha256": "ef64724d95559b677e2614ffef3999b20c178a196435d5830ef815c6becf7231",
+  "files": [
+    "src/xgw/gui/listing.py",
+    "src/xgw/gui/pages.py",
+    "tests/test_gui_listing.py",
+    "tests/test_gui_qt.py",
+    "tests/test_vpn_ui_dashboard.py",
+    "vpn_ui/xgw/catalog.py",
+    "vpn_ui/xgw/sidebar.py"
+  ],
+  "gui_sha256": "d0be885e3846f4e279f2e04d6b116b9ed7090e0a0d46728284227ffc15c64c09",
+  "gui": [
+    "src/xgw/gui/listing.py",
+    "src/xgw/gui/pages.py",
+    "vpn_ui/xgw/catalog.py",
+    "vpn_ui/xgw/sidebar.py"
+  ],
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta": [
+    "src/xgw/gui/listing.py",
+    "src/xgw/gui/pages.py",
+    "src/xgw/watch/status.py",
+    "vpn_ui/xgw/backend.py",
+    "vpn_ui/xgw/catalog.py",
+    "vpn_ui/xgw/overview.py",
+    "vpn_ui/xgw/sidebar.py"
+  ],
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "names_count": 39,
+  "prior_report_sha": "3da72489865ab4ecbd6f65a69eddac4c47206481",
+  "prior_report_md_sha256": "a43796373ea0d17738719238ea2d5e80396db0a9af9644c93d0d2ca3e114e84d",
+  "prior_report_json_sha256": "b35111f6c1d170e47fc69b6cb6316098209af74f8649e2932cd2801131cdd6de",
+  "started_at_utc": "2026-12-29T19:06:00Z",
+  "finished_at_utc": "2026-12-29T19:26:45Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "sqlite": "3.45.1",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 103,
+    "ahead_of_r2_base": 43
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "4ee27c367ac805af92d30e937e8de8b6d77894ed92e095d82e869ef078cd6e96",
+    "files": {
+      "candidate.tar": "c1a30c1e0f143321ec2743b3c4184cb5fcdc972f6617cd164b7ed5253f41409f",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "gui": "d0be885e3846f4e279f2e04d6b116b9ed7090e0a0d46728284227ffc15c64c09",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "parent.tar": "d7191e6a2c4efd4ea0aed0c39fbf06563326c147af7d27ccabfd1ee19872a78b",
+      "prior.xml": "db35007071d50a3bf50094d6feaeef6738c6cd1af529283fd48f8ce9ae815b5d"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "BASELINE": "PASS",
+    "TARGET": "PASS",
+    "LISTING": "PASS",
+    "BUILTIN": "PASS",
+    "ACCESS": "PASS",
+    "DASHBOARD": "PASS",
+    "SIDEBAR": "PASS",
+    "WINDOW": "BLOCKED",
+    "MAP": "PASS",
+    "X11": "PASS",
+    "PRIOR_XML": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "WINDOW",
+    "test": "tests/test_vpn_ui_window.py::test_sidebar_source_note_reserves_wrapped_height",
+    "expected": "Серверов нет",
+    "actual": "серверов нет",
+    "reason": "new configured-empty-subscription group uses lowercase count; existing WINDOW fallback text is capitalized",
+    "effect": "WINDOW RC=1 (8/9); contract-check stopped at WINDOW; UNIQUE=177 and PRIOR_XML=104/104 verified separately"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": "first runs failed card test expecting 5-file delta; actual R2->candidate delta is 7 files (includes backend.py and overview.py); pin hash matches actual 7-file delta; verified with actual list",
+      "files_sha256": "ef64724d…",
+      "gui_sha256": "d0be885e…",
+      "delta_sha256": "eee1e64b…",
+      "names_sha256": "5c363e68…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 103,
+      "ahead_r2_base": 43
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "4ee27c36…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "accepted_image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "overlay_created": true,
+      "accepted_image_unchanged": true,
+      "qemu_img_check_exit": 0
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "offline_guest": "PASS",
+      "packages": "PASS",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "environment_identical_to_accepted": true,
+      "discrepancies": []
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 1,
+      "expected_failures": 7,
+      "failed": 7,
+      "passed": 0,
+      "first_error": "expected: all 7 new scenarios fail on parent due to missing empty-source retention/counter API; no import, fixture, environment or Qt errors",
+      "cases": [
+        {
+          "case": "test_subscription_visibility_keeps_configured_sources[empty]",
+          "outcome": "failure",
+          "first_error": "ValueError: not enough values to unpack (expected 2, got 1)",
+          "cause": "parent does not return configured vs hidden/empty subscription sources separately"
+        },
+        {
+          "case": "test_subscription_visibility_keeps_configured_sources[no_reply]",
+          "outcome": "failure",
+          "first_error": "ValueError: not enough values to unpack (expected 2, got 1)",
+          "cause": "parent does not return configured vs hidden/empty subscription sources separately"
+        },
+        {
+          "case": "test_subscription_visibility_keeps_configured_sources[mobile]",
+          "outcome": "failure",
+          "first_error": "ValueError: not enough values to unpack (expected 2, got 1)",
+          "cause": "parent does not return configured vs hidden/empty subscription sources separately"
+        },
+        {
+          "case": "test_subscription_visibility_keeps_configured_sources[shared]",
+          "outcome": "failure",
+          "first_error": "ValueError: not enough values to unpack (expected 2, got 1)",
+          "cause": "parent does not return configured vs hidden/empty subscription sources separately"
+        },
+        {
+          "case": "test_subscription_visibility_keeps_configured_sources[error]",
+          "outcome": "failure",
+          "first_error": "ValueError: not enough values to unpack (expected 2, got 1)",
+          "cause": "parent does not return configured vs hidden/empty subscription sources separately"
+        },
+        {
+          "case": "test_builtin_keeps_empty_subscription_until_hidden",
+          "outcome": "failure",
+          "first_error": "KeyError: 'backup'",
+          "cause": "parent lacks retention of an empty subscription until hidden"
+        },
+        {
+          "case": "test_subscription_directory_distinguishes_mobile_only_from_hidden",
+          "outcome": "failure",
+          "first_error": "AttributeError: 'Sidebar' object has no attribute 'source_title'",
+          "cause": "parent lacks separate source title/subscription counter"
+        }
+      ],
+      "xml_sha256": "f0acc687189c22053d3c721d8d3d9000f8438c31b81993daec9ca1cae06991fa"
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 18.77,
+      "xml_sha256": "a6cec400ff64f1bbf925e4f8ecaf05965ef29d351aea48a913e24167810b4d81"
+    },
+    "LISTING": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 8.1,
+      "xml_sha256": "85aa63a41b9103547187dbfaaf8efd97587c5bbd12e81a43d34cfa5156045b02"
+    },
+    "BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 9.96,
+      "xml_sha256": "8eccaa99d5a14151640ce33924991fb6ecb439fc0f87bb286be6c489ecd2cd90"
+    },
+    "ACCESS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 7.71,
+      "xml_sha256": "4b09f21f9f6635bc378143c8196beeb6e895b9f9a6d2a808f7a28c79f9abcaed"
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 105,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 304.04,
+      "xml_sha256": "f57080b573215cc6c5634c10712ee0af9d0b98305e43862f1def4a0fac95c077"
+    },
+    "SIDEBAR": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 40.35,
+      "xml_sha256": "ba44a0d4cb9724222fa835ce909aa337b92f6fc3e6718301ed407bd476efeb20"
+    },
+    "WINDOW": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "tests.test_vpn_ui_window::test_sidebar_source_note_reserves_wrapped_height: expected 'Серверов нет', actual 'серверов нет'",
+      "passed": 8,
+      "failed": 1,
+      "skipped": 0,
+      "seconds": 49.9,
+      "xml_sha256": "42b99210d677a7d91f3f3369759b378f04176d5e0abc3d41a9e859100a03a8d1",
+      "cause": "new groups() keeps configured zero-server subscription and emits lowercase 'серверов нет'; existing WINDOW test expects capitalized fallback 'Серверов нет'",
+      "source": "src/xgw/gui/listing.py groups count",
+      "fix_suggested": "preserve 'Серверов нет' for empty configured subscription or update existing WINDOW test consistently; rerun WINDOW and contract-check"
+    },
+    "MAP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 7.54,
+      "xml_sha256": "e2023b1f0f035288bc2335e5f77fa0fb4febc594d3d5da75a7a905900a8c5e52"
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 50.89,
+      "xml_sha256": "10e6089454f51577cf14e079c177c2f25a87a04a5bcdd907be99998ae087a0be",
+      "note": "Xvfb + dbus-run-session; 7 new TARGET + 9 previous scenarios"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": null,
+      "first_error": null,
+      "prior_xml_sha256": "db350070…",
+      "previous_cases": 104,
+      "previous_passed": 104,
+      "equals_dashboard_minus_target": true,
+      "note": "verified separately; contract-check stopped at WINDOW"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "WINDOW 8/9: test_sidebar_source_note_reserves_wrapped_height capitalization mismatch"
+    }
+  },
+  "findings": {
+    "unique_ids": 177,
+    "unique_verified_separately": true,
+    "x11_repeats": 16,
+    "no_skips": true,
+    "narrow_window": "WINDOW height/wrapping assertions reached the text assert; final empty-source note availability in narrow window not confirmed because of case mismatch; other SIDEBAR/WINDOW width checks passed",
+    "directory": "open R2 GUI: management view shows 2 active subscription cards (both non-empty catalogs) and 1 removed config subscription; no update error, no empty catalog, no standalone single links; main source list showed one section",
+    "restoration": "candidate TARGET 7/7; mobile-only vs hidden distinguished; shared mobile node counted once per subscription; ordinary output excludes unavailable/mobile rows; return row, reappearance on snapshot change and search filter covered by LISTING/DASHBOARD",
+    "gateway_actions": 0,
+    "vm": {
+      "kvm": true,
+      "vcpu": 4,
+      "memory_mb": 4096,
+      "network": "-nic none",
+      "input_disk": "read-only ext4",
+      "result_disk": "rw ext4",
+      "shared_dirs": false,
+      "qemu_rc": 0,
+      "guest_power_down": true,
+      "image_check": "no errors",
+      "accepted_image_unchanged": true,
+      "elapsed_s": 793
+    }
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "WINDOW blocked on one capitalization mismatch; contract-check did not finish; UNIQUE and PRIOR_XML verified separately",
+    "PIN test had wrong expected 5-file delta list in card; actual 7-file delta matches pinned hash; verified with actual list",
+    "visual R2 check counted cards only; no names, links, addresses, screenshots or raw data published",
+    "no live RustDesk/YouTube/field checks; those remain NOT_RUN"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "serial_log_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_names_or_links": false,
+    "published_guest_identifiers": false
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "day_selective_detail": "NOT_RUN"
+}
