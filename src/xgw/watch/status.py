@@ -690,6 +690,11 @@ def collect_status(
                 }
             )
 
+    # Исключённые маршруты могут исчезнуть до очередной сборки подписок.
+    # Статистику разбора берём из БД, состав — из того же снимка, что и списки.
+    if summary:
+        summary.update(members=len(members), spares=len(spares))
+
     plan = scan_plan(cfg, members, spares)
     servers = set(cfg.managed.routes.values())
     devices = sum(1 for entry in spares if entry.get("fingerprint") in servers)

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from xgw.config import Config, Subscription
-from xgw.generator.builder import NodeInfo
+from xgw.generator.builder import NodeInfo, applied_nodes
 from xgw.paths import Paths, atomic_write_bytes
 from xgw.store import Store
 from xgw.watch import status
@@ -695,6 +695,43 @@ def test_collect_status_and_freshness(tmp_path, monkeypatch):
     text = status.render_status(snapshot)
     assert "Состояние: HEALTHY" in text and "жив, 123 мс" in text and "нет данных" in text
     assert "FROZEN, 16384 Б" in text
+
+
+def test_status_summary_uses_applied_roles_after_mobile_retirement(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    previous = {"members": 5, "spares": 2, "dropped": 6, "duplicates": 4, "excluded": 222}
+    with contextlib.closing(Store(paths.db_file)) as store:
+        store.set_meta("nodes_summary", json.dumps(previous))
+
+    applied = {"outbounds": [
+        {"tag": "proxy-nl-aaaa", "protocol": "vless"},
+        {"tag": "proxy-de-bbbb", "protocol": "blackhole"},
+        {"tag": "proxy-fr-cccc", "protocol": "vless"},
+        {"tag": "proxy-fi-dddd", "protocol": "blackhole"},
+        {"tag": "proxy-se-eeee", "protocol": "vless"},
+        {"tag": "spare-pl-ffff", "protocol": "vless"},
+        {"tag": "spare-at-1234", "protocol": "blackhole"},
+    ]}
+    snapshot = status.collect_status(
+        Config(), paths, applied_nodes(applied), observatory=None, xray_ok=True,
+    )
+    assert len(snapshot["members"]) == 3 and len(snapshot["spares"]) == 1
+    assert snapshot["nodes"] == {**previous, "members": 3, "spares": 1}
+    assert "Узлов: 3 активных, 1 запасных" in status.render_status(snapshot)
+    with contextlib.closing(Store(paths.db_file, read_only=True)) as store:
+        assert json.loads(store.get_meta("nodes_summary")) == previous
+
+
+def test_status_summary_handles_empty_view_and_missing_history(tmp_path):
+    paths = Paths(root=tmp_path)
+    paths.ensure()
+    with contextlib.closing(Store(paths.db_file)) as store:
+        snapshot = status.collect_status(Config(), paths, [], observatory=None, xray_ok=False)
+        assert snapshot["nodes"] == {}
+        store.set_meta("nodes_summary", json.dumps({"members": 5, "spares": 58, "dropped": 6}))
+    snapshot = status.collect_status(Config(), paths, [], observatory=None, xray_ok=False)
+    assert snapshot["nodes"] == {"members": 0, "spares": 0, "dropped": 6}
 
 
 @pytest.mark.parametrize("payload", [
