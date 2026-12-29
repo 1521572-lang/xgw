@@ -1,0 +1,529 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-r3-dns-trace-2026-12-29-29b405d2",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "PASS only means diagnostic completeness",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "gateway_access": "read_only",
+  "task_sha": "7bc043e7d948824e3da5323c563ed0638743e7be",
+  "task_sha256": "ef096b0fab0d1cc128727396c5f7f55deec8c0b292d5e728f84aac34b706b66a",
+  "candidate": "29b405d27219d566e52e91b0a01519ff2f60d0ef",
+  "parent": "58dd987f128c10b22d4bed8d336724ab2349d412",
+  "bundle_ref": "refs/heads/codex/mobile-r3-dns-trace-20261229",
+  "bundle_sha256": "9916981891b8f7bbd2428cf5226ecdd53e6ef2d0ecc7326ad1a197e39a28bbaf",
+  "candidate_tar_sha256": "b7af218b9e5bb7f703358d185b9bd23b17d6e0404661c8b6d15db04673ce234e",
+  "parent_tar_sha256": "5bb7f7cf034dc32af2ef46348b093254f2ce86a2eafa8e9f629ab57e295f7afe",
+  "files_sha256": "cbeb6e109cb3f9383c5c19e4aad7e9418b44351b33e08a47c51ad12be5934f3b",
+  "files": [
+    "docs/helpers/rotation_journal.py",
+    "tests/test_release_health_watch.py",
+    "tests/test_rotation_journal.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "1eaccffc3ac13e3a36cd281ef46d6ffe2a1afcf9",
+  "prior_report_md_sha256": "e17e8dd93810f94eb4b2c07844673b1fb2a85fc78ddbcc2d432ba33cc36c4f94",
+  "prior_report_json_sha256": "2231aa63dbab64477b3ca4fe4d3382014e2e581cf7c04eaecc1050c3b4218ba5",
+  "started_at_utc": "2026-12-29T09:01:20Z",
+  "finished_at_utc": "2026-12-29T09:23:24Z",
+  "model": "deepseek-v4.1-flash",
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 87,
+    "ahead_of_r2_base": 27
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 6,
+    "sources_sha256": "566a13e37821ba7390d5b86d61e56cbf18374f49c9bf103896dbac61bb8f1415",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "b7af218b9e5bb7f703358d185b9bd23b17d6e0404661c8b6d15db04673ce234e",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "prior.xml": "5ed4089e60bbc0d6b1e3329d6109776094394e66f634ea61ed8eeaee276be965"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "LIVE_COUNTS": "OBSERVED",
+    "HISTORY": "PASS",
+    "TRACE": "PASS",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "OVERALL": "PASS"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "cbeb6e10…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 87,
+      "ahead_r2_base": 27
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 6,
+      "sources_sha256": "566a13e3…"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 431,
+      "passed": 431,
+      "skipped": 0,
+      "seconds": 8.8,
+      "groups": {
+        "test_release_health_watch": 142,
+        "test_release_stable_health": 92,
+        "test_release_measured_health": 38,
+        "test_release_systemd_recheck": 18,
+        "test_release_archive_window_readiness": 53,
+        "test_rotation_journal": 37,
+        "test_release_window_archives": 33,
+        "test_release_backup_window": 18
+      },
+      "new_failure_timeline": 3,
+      "member_history_test": true,
+      "old_timeline_format_kept": true,
+      "xml_sha256": "05ecd69a5bbaf6cad589d32ef341991357adefc36115f9ed26f2aaee9b235b79",
+      "log_sha256": "3b85372ff1e70a581614799b340fbf434bcf6f07a4f96d7120f3bd457d76f830",
+      "check_log_sha256": "41997bb710ea73503f067f076ff8406f23fe283aeb05e4e5a5e8139cb84067cf"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "previous_cases": 428,
+      "previous_all_passed": true,
+      "keys_equal_new_minus_3_failure_timeline": true,
+      "sha256": "5ed4089e…"
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "LIVE_COUNTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "state": "HEALTHY",
+      "json_sha256": "c76fe426…"
+    },
+    "HISTORY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "window_start": "2026-12-29T08:05:45Z",
+      "window_end": "2026-12-29T08:42:41Z",
+      "window_s": 2216,
+      "read_start": "2026-12-29T09:02:03Z",
+      "read_end": "2026-12-29T09:02:04Z",
+      "journal_status": "OBSERVED",
+      "records": 295,
+      "outside_records": 0,
+      "records_without_timestamp": 0,
+      "invalid_json": 0,
+      "record_span_s": 2187.6,
+      "first_1060s": {
+        "prior_records": 215,
+        "prior_failures": 8,
+        "failure_offsets_us": [
+          213132175,
+          425816509,
+          453253008,
+          520921375,
+          585748652,
+          614968260,
+          654229831,
+          676489918
+        ],
+        "all_8_failures_within_first_1060s": true,
+        "timeline_events_within_677s": 19,
+        "note": "exact non-event record split not exposed by helper; all 8 failures and 19 timeline events fall in first 677 s; prior observation reported 215 records/8 failures over 1062 s"
+      },
+      "strict_window": {
+        "start_us": 1062000000,
+        "end_us": 1316000000,
+        "degraded_us": 1309612664,
+        "recovered_us": 1331057855,
+        "recovery_interval_s": 21.445,
+        "degraded_inside_strict_window": true,
+        "seconds_before_window_end": 6.387,
+        "recovered_after_window_end_s": 15.058
+      },
+      "nearest_prepare": {
+        "previous": {
+          "build_started_us": 671404085,
+          "prepare_failed_us": 676489918,
+          "reason": "xray_restart_required",
+          "sections": [
+            "dns"
+          ],
+          "delta_to_degraded_s": 633.123
+        },
+        "following": null,
+        "following_until_end_s": 1564.51,
+        "generation_changed": 0,
+        "rotation_committed": 0
+      },
+      "events": {
+        "build_started": 8,
+        "generation_prepare_failed": 8,
+        "build_discarded": 3,
+        "build_finished": 0,
+        "generation_changed": 0,
+        "rotation_committed": 0,
+        "rotation_build_error": 0,
+        "watchdog_error": 0
+      },
+      "generation_prepare_failures": {
+        "xray_restart_required": 8,
+        "other": 0
+      },
+      "xray_restart_required_sections": {
+        "dns": 8
+      },
+      "unclassified_records": 0,
+      "failure_timeline": {
+        "total": 10,
+        "prepare_failed": 8,
+        "health_transitions": 2,
+        "fields": [
+          "event",
+          "offset_us",
+          "reason",
+          "sections",
+          "unclassified_section",
+          "previous",
+          "current"
+        ],
+        "raw_text_published": false
+      },
+      "related_changes": {
+        "profile_apply": 0,
+        "rating_rebalance_apply": 0,
+        "rating_rebalance_proposals": 0
+      },
+      "rotation_apply": {
+        "api": 0,
+        "failed": 0,
+        "rejected": 0,
+        "restart": 0,
+        "restart_deferred": 0,
+        "rollback": 0
+      },
+      "result_sha256": "ac6af79abbdbf82674aab749ae6dd78f30e6ed404800fbf6c3c2d1dd273fbf50",
+      "evidence_sha256": "637140fcb2ac1c4fb751fca29f3110f3aa8fc01461014e17c6e442e17161da2a"
+    },
+    "TRACE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "window_start": "2026-12-29T09:02:04Z",
+      "window_end": "2026-12-29T09:22:06Z",
+      "elapsed_s": 1202,
+      "profile_trace_limit_s": 1200,
+      "journal_status": "OBSERVED",
+      "completed": 56,
+      "checkpoints": 25,
+      "repeated": 40,
+      "samples": 121,
+      "completed_states": {
+        "HEALTHY": 53,
+        "DEGRADED": 3
+      },
+      "completed_decisions": {
+        "state_not_eligible": 53,
+        "no_plan": 3
+      },
+      "events": {
+        "alive_to_dead": 2,
+        "dead_to_alive": 2,
+        "failed_again_after_recovery": 1
+      },
+      "roster_transitions": [],
+      "swap_attempts": null,
+      "profile_activity": {
+        "builds": 0,
+        "changes": {},
+        "distinct": {
+          "members": 0,
+          "spares": 0
+        },
+        "current_s": 79.999,
+        "longest_s": 549.999,
+        "required_s": 300,
+        "resets": 2,
+        "samples": 121,
+        "unavailable_complete_reads": 3,
+        "unavailable_distinct": 1,
+        "unavailable_with_profile_changes": 0
+      },
+      "checkpoint_failures": {
+        "pending": 0
+      },
+      "degraded_episodes": [
+        {
+          "degraded_us": 474347406,
+          "recovered_us": 492775337,
+          "recovery_interval_s": 18.428,
+          "nearest_prepare_before": null,
+          "nearest_prepare_after": null,
+          "generation_change": 0
+        },
+        {
+          "degraded_us": 1070369241,
+          "recovered_us": 1110786921,
+          "recovery_interval_s": 40.418,
+          "nearest_prepare_before": null,
+          "nearest_prepare_after": null,
+          "generation_change": 0
+        }
+      ],
+      "state_timeline": [
+        {
+          "elapsed_s": 0,
+          "kind": "checkpoint",
+          "state": "HEALTHY",
+          "members": {
+            "alive": 3,
+            "dead": 0,
+            "unmeasured": 0
+          }
+        },
+        {
+          "elapsed_s": 480,
+          "kind": "complete",
+          "state": "DEGRADED",
+          "members": {
+            "alive": 2,
+            "dead": 1,
+            "unmeasured": 0
+          }
+        },
+        {
+          "elapsed_s": 500,
+          "kind": "checkpoint",
+          "state": "HEALTHY",
+          "members": {
+            "alive": 3,
+            "dead": 0,
+            "unmeasured": 0
+          }
+        },
+        {
+          "elapsed_s": 1080,
+          "kind": "complete",
+          "state": "DEGRADED",
+          "members": {
+            "alive": 2,
+            "dead": 1,
+            "unmeasured": 0
+          }
+        },
+        {
+          "elapsed_s": 1120,
+          "kind": "complete",
+          "state": "HEALTHY",
+          "members": {
+            "alive": 3,
+            "dead": 0,
+            "unmeasured": 0
+          }
+        }
+      ],
+      "last": {
+        "kind": "complete",
+        "state": "HEALTHY",
+        "members": {
+          "alive": 3,
+          "dead": 0,
+          "unmeasured": 0
+        },
+        "spares": {
+          "last_scan_ok_or_slow": 50,
+          "total": 58
+        },
+        "elapsed_s": 1200
+      },
+      "journal": {
+        "records": 121,
+        "window_s": 1200,
+        "outside_records": 0,
+        "records_without_timestamp": 0,
+        "build_started": 0,
+        "generation_prepare_failed": 0,
+        "build_discarded": 0,
+        "generation_changed": 0,
+        "rotation_committed": 0,
+        "rotation_build_error": 0,
+        "watchdog_error": 0,
+        "related_changes": {
+          "profile_apply": 0,
+          "rating_rebalance_apply": 0,
+          "rating_rebalance_proposals": 0
+        },
+        "rotation_apply": {
+          "api": 0,
+          "failed": 0,
+          "rejected": 0,
+          "restart": 0,
+          "restart_deferred": 0,
+          "rollback": 0
+        }
+      },
+      "failure_timeline": {
+        "total": 4,
+        "health_transitions": 4,
+        "prepare_failed": 0,
+        "fields": [
+          "event",
+          "offset_us",
+          "previous",
+          "current"
+        ]
+      },
+      "result_sha256": "83e46a371443c76a141f87b6bf9012c43ec699bf1a865b8cabbc54a3c77a90fa",
+      "evidence_sha256": "908e3b0c55494bc5596d4196770ee2c4a0c559c88b0bf48e6e70fe8a3d75f5ea"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "note": "diagnostic completeness only"
+    }
+  },
+  "findings": {
+    "dns_prepare_failures": {
+      "count": 8,
+      "all_reason": "xray_restart_required",
+      "all_section": "dns",
+      "first_offset_s": 213.132,
+      "last_offset_s": 676.49,
+      "window_relative": "08:09:18–08:17:02 UTC",
+      "after_last_failure_no_prepare_events": true,
+      "generation_changed": 0
+    },
+    "strict_window_degraded": {
+      "offset_us": 1309612664,
+      "utc": "2026-12-29T08:27:34.6Z",
+      "recovery_interval_s": 21.445,
+      "nearest_prepare_before_s": 633.123,
+      "nearest_prepare_after_s": null,
+      "generation_changed": 0,
+      "causal_link_to_dns_prepare": "not established"
+    },
+    "new_trace": {
+      "degraded_episodes": 2,
+      "intervals_s": [
+        18.428,
+        40.418
+      ],
+      "same_participant_recovered_twice": true,
+      "failed_again_after_recovery": 1,
+      "roster_replacements": 0,
+      "generation_changes": 0,
+      "prepare_attempts": 0,
+      "profile_changes": 0,
+      "unavailable_distinct": 1
+    },
+    "interpretation": "preparation/DNS failures cluster early; later DEGRADED episodes recur without any prepare attempts or generation changes and with the same participant recovering, consistent with member/network unavailability rather than Xray restart preparation; causality not proven"
+  },
+  "artifact_hashes": {
+    "A.log": "5428045e…",
+    "B1.log": "4afa8ed7…",
+    "B2.log": "5624448d…",
+    "C.log": "27d79f98…",
+    "C-host.log": "56d14517…",
+    "contracts.xml": "05ecd69a…",
+    "contracts.log": "3b85372f…",
+    "contract-check.log": "41997bb7…",
+    "DELTA-R2-R3.log": "848dd8d5…",
+    "live-counts.json": "c76fe426…",
+    "history/result.json": "ac6af79a…",
+    "history/evidence.sha256": "637140fc…",
+    "history/read.log": "e3b0c442…",
+    "history/rc.log": "4e20cb96…",
+    "trace/result.json": "83e46a37…",
+    "trace/evidence.sha256": "908e3b0c…",
+    "trace/read.log": "e3b0c442…",
+    "trace/rc.log": "c1d5ee13…",
+    "sources.sha256": "566a13e3…"
+  },
+  "limitations": [
+    "PASS means diagnostic completeness only; READINESS=NOT_RUN and HOST_READY=BLOCKED; no preflight repeated",
+    "participant identifiers, raw log text, snapshot contents and addresses are not published; unavailable participant is anonymized as one distinct member",
+    "causal link between early DNS prepare failures and later member DEGRADED is not established; post-676s DEGRADED episodes had zero prepare attempts/generation changes",
+    "exact count of non-event records within the first 1060 s is not exposed by the history helper; prior 215 records/8 failures are consistent with all 8 failures and 19 timeline events falling in the first 677 s"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "readiness_repeated": false,
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
