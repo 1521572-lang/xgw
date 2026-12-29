@@ -367,6 +367,95 @@ def test_journal_cli_related_changes_opt_in(monkeypatch, capsys, enabled):
         assert "related_changes" not in result
 
 
+def _preparation_rows(*messages):
+    rows = [_row(message, __REALTIME_TIMESTAMP=str(4_000_000 + i))
+            for i, message in enumerate(messages)]
+    return check.summarize(rows, INVOCATION, window=(4_000_000, 5_000_000),
+                           include_preparation_history=True, include_timeline=True,
+                           include_restart_sections=True)
+
+
+def test_preparation_history_pairs_terminal_reason_instead_of_rating_proposal():
+    result = _preparation_rows(
+        "rotation: в работу — private",
+        check.EVENTS["build_started"],
+        check.PREPARE_WARNING + check.XRAY_RESTART_REQUIRED + ": секция dns",
+        "config: профиль обхода: " + check.PREPARE_ABORT,
+        check.EVENTS["build_started"],
+        check.PREPARE_WARNING + check.XRAY_RESTART_REQUIRED + ": секция dns",
+        "config: перестановка по рейтингу: " + check.PREPARE_ABORT,
+    )
+    assert result["preparation_history"] == {
+        "status": "OBSERVED", "by_source": {"profile_apply": 1, "rating_rebalance_apply": 1},
+        "attempts": [
+            {"start_us": 1, "failed_us": 2, "terminal_us": 3, "source": "profile_apply",
+             "outcome": "aborted"},
+            {"start_us": 4, "failed_us": 5, "terminal_us": 6, "source": "rating_rebalance_apply",
+             "outcome": "aborted"},
+        ],
+    }
+    assert "private" not in json.dumps(result)
+    assert result["generation_prepare_failures"]["xray_restart_required"] == 2
+
+
+def test_preparation_history_rejects_unknown_labels_and_missing_boundaries():
+    warning = check.PREPARE_WARNING + "private"
+    started = check.EVENTS["build_started"]
+    abort = "config: замена участника: " + check.PREPARE_ABORT
+    result = _preparation_rows(
+        warning, abort, started, warning, "config: private: " + check.PREPARE_ABORT,
+        started, warning, started, abort, started, warning,
+    )
+    history = result["preparation_history"]
+    assert not history["by_source"]
+    assert [item["outcome"] for item in history["attempts"]] == ["unconfirmed"] * 4
+    assert [item["terminal_us"] for item in history["attempts"]] == [None, 4, None, None]
+    assert "private" not in json.dumps(result)
+
+
+def test_preparation_history_keeps_discarded_and_finished_builds_distinct():
+    warning = check.PREPARE_WARNING + "private"
+    started = check.EVENTS["build_started"]
+    result = _preparation_rows(
+        started, warning, check.EVENTS["build_discarded"], started, warning,
+        "apply: замена участника: применено через API без перезапуска",
+        check.EVENTS["build_finished"],
+    )
+    history = result["preparation_history"]
+    assert [item["outcome"] for item in history["attempts"]] == ["discarded", "finished"]
+    assert history["by_source"] == {}
+    assert result["rotation_apply"]["api"] == 1
+
+
+def test_preparation_history_does_not_assign_overlapping_failures_or_mixed_outcomes():
+    warning = check.PREPARE_WARNING + "private"
+    started = check.EVENTS["build_started"]
+    abort = "config: замена участника: " + check.PREPARE_ABORT
+    history = _preparation_rows(
+        started, warning, warning, abort, started, warning, "apply: private", abort,
+    )["preparation_history"]
+    assert not history["by_source"]
+    assert [item["source"] for item in history["attempts"]] == [None, None, None]
+
+
+def test_preparation_history_rejects_regressing_clock():
+    rows = [_row(check.EVENTS["build_started"], __REALTIME_TIMESTAMP="4000001"),
+            _row(check.PREPARE_WARNING + "private")]
+    result = check.summarize(rows, INVOCATION, window=(4_000_000, 5_000_000),
+                             include_preparation_history=True)
+    assert result["preparation_history"] == {
+        "status": "CLOCK_REGRESSION", "attempts": [], "by_source": {},
+    }
+
+
+def test_preparation_history_is_opt_in_and_requires_a_window():
+    rows = [_row("config: замена участника: " + check.PREPARE_ABORT)]
+    with pytest.raises(ValueError):
+        check.summarize(rows, INVOCATION, include_preparation_history=True)
+    result = check.summarize(rows, INVOCATION, window=(0, 5_000_000), include_timeline=True)
+    assert "preparation_history" not in result and result["timeline"] == []
+
+
 def test_prepare_failures_report_fixed_categories_without_details():
     rows = [
         _row(check.PREPARE_WARNING + "новое поколение не прошло настоящий запрос через мост: "

@@ -322,7 +322,7 @@ def _journal_lines(invocation: str, start: int, end: int, reads: Counter) -> Ite
 
 def rotation_counts(invocation: str, start: float, end: float, *,
                     assembly_history: bool = False, profile_history: bool = False,
-                    include_timeline: bool = False) -> dict:
+                    include_timeline: bool = False, preparation_history: bool = False) -> dict:
     """Return no partial counters if any page is missing, invalid or over budget."""
     reads = Counter()
     try:
@@ -333,6 +333,7 @@ def rotation_counts(invocation: str, start: float, end: float, *,
             include_event_ages=True, include_related_changes=True, include_restart_sections=True,
             include_apply_sources=True, include_assembly_intervals=assembly_history,
             include_profile_history=profile_history, include_timeline=include_timeline,
+            include_preparation_history=preparation_history,
         )
     except _JournalLimit:
         return {"status": "TRUNCATED"}
@@ -340,7 +341,8 @@ def rotation_counts(invocation: str, start: float, end: float, *,
         return {"status": "UNAVAILABLE"}
     except (ValueError, RecursionError):
         return {"status": "INCOMPLETE"}
-    if evidence["invalid_json"] or evidence["window"]["records_without_timestamp"]:
+    if (evidence["invalid_json"] or evidence["window"]["records_without_timestamp"]
+            or evidence.get("preparation_history", {}).get("status") == "CLOCK_REGRESSION"):
         return {"status": "INCOMPLETE"}
     if not evidence["records"]:
         return {"status": "NO_VISIBLE_RECORDS"}
@@ -348,15 +350,16 @@ def rotation_counts(invocation: str, start: float, end: float, *,
 
 
 def assembly_history(start: int, end: int, *, profile_history: bool = False,
-                     include_timeline: bool = False) -> dict:
+                     include_timeline: bool = False, preparation_history: bool = False) -> dict:
     """Read an earlier interval only when the current invocation spans it."""
     daemon = window.daemon_identity()
-    limit = RECOVERY_LIMIT + INTERVAL if profile_history else 3600
+    limit = RECOVERY_LIMIT + INTERVAL if profile_history or preparation_history else 3600
     if (not 0 < start < end <= start + limit or daemon is None
             or daemon.started > start or end > time.time()):
         return {"status": "BLOCKED", "reason": "XGW_JOURNAL_WINDOW_UNCONFIRMED"}
     report = rotation_counts(daemon.invocation, start, end, assembly_history=True,
-                             profile_history=profile_history, include_timeline=include_timeline)
+                             profile_history=profile_history, include_timeline=include_timeline,
+                             preparation_history=preparation_history)
     if window.daemon_identity() != daemon:
         return {"status": "BLOCKED", "reason": "SYSTEMD_DAEMON_CHANGED_DURING_READ"}
     return report
@@ -786,6 +789,8 @@ def main() -> int:
                        help="Count profile notices and paired build durations over one recovery observation")
     modes.add_argument("--member-history", nargs=2, type=int, metavar=("START", "END"),
                        help="Report relative times of classified events in a past interval up to one hour")
+    modes.add_argument("--preparation-history", nargs=2, type=int, metavar=("START", "END"),
+                       help="Match sing-box preparation failures to completed build notices in a past interval")
     args = parser.parse_args()
     if os.geteuid() == 0:
         parser.error("Use an ordinary user for read-only observation")
@@ -795,13 +800,18 @@ def main() -> int:
         if not args.wait_for_stable_roster or not _valid_roster_quiet(args.roster_quiet_seconds):
             parser.error(f"--roster-quiet-seconds requires --wait-for-stable-roster and a value "
                          f"from {window.HEALTH_WINDOW_S} to {MAX_ROSTER_QUIET_S}")
-    if args.assembly_history or args.profile_history or args.member_history:
-        start, end = args.assembly_history or args.profile_history or args.member_history
-        limit = RECOVERY_LIMIT + INTERVAL if args.profile_history else 3600
+    history = args.assembly_history or args.profile_history or args.member_history or args.preparation_history
+    if history:
+        start, end = history
+        limit = RECOVERY_LIMIT + INTERVAL if args.profile_history or args.preparation_history else 3600
         if args.rotation_journal or not (0 < start < end <= start + limit):
             parser.error(f"History requires a separate interval of at most {limit} seconds")
-        result = assembly_history(start, end, profile_history=bool(args.profile_history),
-                                  include_timeline=bool(args.member_history))
+        if args.preparation_history:
+            result = assembly_history(start, end, profile_history=True, include_timeline=True,
+                                      preparation_history=True)
+        else:
+            result = assembly_history(start, end, profile_history=bool(args.profile_history),
+                                      include_timeline=bool(args.member_history))
     elif args.swap_trace:
         result = observe(journal=args.rotation_journal, swap_trace=True)
     elif args.wait_for_stable_roster:

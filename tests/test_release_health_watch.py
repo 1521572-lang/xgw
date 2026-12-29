@@ -1305,6 +1305,56 @@ def test_cli_profile_history_only_reads_past_events(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED"}
 
 
+def test_preparation_history_reads_full_window_without_live_observation(monkeypatch, capsys):
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(watch.window, "daemon_identity", lambda: DAEMON)
+    monkeypatch.setattr(watch.time, "time", lambda: 8000)
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--preparation-history", "1600", "7000"])
+    monkeypatch.setattr(watch, "observe", lambda **kw: pytest.fail("unexpected live observation"))
+
+    def read(cmd, **kwargs):
+        assert "--since=@1600" in cmd and "--until=@7000" in cmd
+        rows = [
+            _entry(1_600_000_000, "сборка конфига начата — private"),
+            _entry(1_600_000_001, "подготовка поколения sing-box не выполнена: "
+                   "смена поколения потребовала бы перезапуска Xray: секция dns"),
+            _entry(1_600_000_002, "config: замена участника: "
+                   "поколение sing-box не подготовлено; прежнее сохранено"),
+            _entry(7_000_000_000, "сборка конфига начата — private"),
+        ]
+        return SimpleNamespace(stdout=b"\n".join(rows))
+
+    monkeypatch.setattr(watch.subprocess, "run", read)
+    assert watch.main() == 0
+    output = capsys.readouterr().out
+    assert "private" not in output and DAEMON.invocation not in output
+    result = json.loads(output)
+    assert result["status"] == "OBSERVED"
+    counts = result["counts"]
+    assert counts["records"] == 3 and counts["window"]["duration_s"] == 5400
+    assert counts["preparation_history"]["by_source"] == {"rotation": 1}
+    assert counts["failure_timeline"][0]["sections"] == ["dns"]
+
+
+def test_preparation_history_rejects_oversized_interval(monkeypatch):
+    monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(sys, "argv", ["health-watch", "--preparation-history", "1600", "7011"])
+    monkeypatch.setattr(watch, "assembly_history", lambda *_a, **_kw: pytest.fail("unexpected read"))
+    with pytest.raises(SystemExit) as exc:
+        watch.main()
+    assert exc.value.code == 2
+
+
+def test_preparation_history_discards_data_after_daemon_change(monkeypatch):
+    monkeypatch.setattr(watch.window, "daemon_identity", iter([DAEMON, None]).__next__)
+    monkeypatch.setattr(watch.time, "time", lambda: 8000)
+    monkeypatch.setattr(watch.subprocess, "run",
+                        lambda *a, **kw: SimpleNamespace(stdout=_entry(1_600_000_000)))
+    assert watch.assembly_history(1600, 7000, preparation_history=True) == {
+        "status": "BLOCKED", "reason": "SYSTEMD_DAEMON_CHANGED_DURING_READ",
+    }
+
+
 def test_member_history_reads_one_past_window(monkeypatch, capsys):
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
     monkeypatch.setattr(watch.window, "daemon_identity", lambda: DAEMON)

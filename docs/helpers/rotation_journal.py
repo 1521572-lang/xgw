@@ -62,6 +62,11 @@ APPLY_SOURCES = {
     "apply: YouTube: выход для видео: ": "youtube_route",
 }
 PREPARE_WARNING = EVENTS["generation_prepare_failed"] + " "
+PREPARE_ABORT = "поколение sing-box не подготовлено; прежнее сохранено"
+PREPARE_SOURCES = {
+    f"config: {prefix.removeprefix('apply: ')}{PREPARE_ABORT}": source
+    for prefix, source in APPLY_SOURCES.items()
+}
 XRAY_RESTART_REQUIRED = "смена поколения потребовала бы перезапуска Xray"
 XRAY_RESTART_SECTION_LABELS = {
     **{f"секция {name}": name for name in (*RESTART_SECTIONS, "dns")},
@@ -245,17 +250,61 @@ def _apply_mode(value: str, descriptions: dict[str, str]) -> str | None:
                  if value == text or value.startswith((text + ":", text + " ("))), None)
 
 
+def _preparation_history(timeline: list[dict]) -> dict:
+    """Attribute a refusal only to a visible, unambiguous build with a terminal notice.
+
+    A rating proposal alone is insufficient. A newer request can replace it before
+    preparation, and a failed resume can still be followed by a normal apply.
+    """
+    attempts = []
+    started = None
+    pending = []
+    applied = False
+    previous = None
+    for row in timeline:
+        stamp = row["offset_us"]
+        if previous is not None and stamp < previous:
+            return {"status": "CLOCK_REGRESSION", "attempts": [], "by_source": {}}
+        previous = stamp
+        event = row["event"]
+        if event == "build_started":
+            started, pending, applied = stamp, [], False
+        elif event == "generation_prepare_failed":
+            attempt = {"start_us": started, "failed_us": stamp, "terminal_us": None,
+                       "source": None, "outcome": "unconfirmed"}
+            attempts.append(attempt)
+            if started is not None:
+                pending.append(attempt)
+        elif event == "apply" and started is not None:
+            applied = True
+        elif event in ("build_finished", "build_discarded", "preparation_aborted"):
+            for attempt in pending:
+                attempt["terminal_us"] = stamp
+                if event == "build_discarded":
+                    attempt["outcome"] = "discarded"
+                elif event == "build_finished":
+                    attempt["outcome"] = "finished"
+                elif len(pending) == 1 and not applied and row["source"] != "other":
+                    attempt.update(outcome="aborted", source=row["source"])
+            started, pending, applied = None, [], False
+    return {
+        "status": "OBSERVED", "attempts": attempts,
+        "by_source": dict(Counter(item["source"] for item in attempts if item["source"])),
+    }
+
+
 def summarize(
     lines: Iterable[str], invocation: str, *, window: tuple[int, int] | None = None,
     include_spacing: bool = False, include_event_ages: bool = False,
     include_restart_sections: bool = False, include_related_changes: bool = False,
     include_apply_sources: bool = False, include_assembly_intervals: bool = False,
     include_profile_history: bool = False, include_timeline: bool = False,
+    include_preparation_history: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     if include_event_ages and window is None:
         raise ValueError("event ages require a fixed window")
-    if include_timeline and window is None:
+    if (include_timeline or include_preparation_history) and window is None:
         raise ValueError("timeline requires a fixed window")
     if (include_assembly_intervals or include_profile_history) and window is None:
         raise ValueError("assembly intervals require a fixed window")
@@ -279,7 +328,8 @@ def summarize(
     )
     rating_proposals = 0
     sources: dict[str, dict[str, int]] = {}
-    classify_applies = include_apply_sources or include_timeline or intervals is not None
+    classify_applies = (include_apply_sources or include_timeline or include_preparation_history
+                        or intervals is not None)
     timeline = []
     failure_timeline = [] if include_timeline and include_restart_sections else None
     for line in lines:
@@ -329,9 +379,12 @@ def summarize(
             bucket = sources.setdefault(source, {})
             bucket[outcome] = bucket.get(outcome, 0) + 1
         event = next((name for name, prefix in EVENTS.items() if body.startswith(prefix)), None)
-        if include_timeline:
+        if include_timeline or include_preparation_history:
             # Only relative times and classified labels leave the journal reader.
-            if source is not None:
+            if include_preparation_history and body.startswith("config: ") and body.endswith(PREPARE_ABORT):
+                timeline.append({"offset_us": timestamp - window[0], "event": "preparation_aborted",
+                                 "source": PREPARE_SOURCES.get(body, "other")})
+            elif source is not None:
                 timeline.append({"offset_us": timestamp - window[0], "event": "apply",
                                  "source": source, "outcome": outcome})
             elif event is not None or body.startswith(RATING_PROPOSAL):
@@ -418,6 +471,8 @@ def summarize(
         result["apply_sources"] = sources
     if include_timeline:
         result["timeline"] = timeline
+    if include_preparation_history:
+        result["preparation_history"] = _preparation_history(timeline)
     if failure_timeline is not None:
         result["failure_timeline"] = failure_timeline
     if intervals is not None:
