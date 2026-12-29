@@ -1,0 +1,449 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-r3-readiness-2026-12-29-58dd987f",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "host_ready": "BLOCKED",
+  "full_pass": false,
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "gateway_access": "read_only",
+  "task_sha": "23d0cb88cb9e8b7019a4bc05e7cca822e83dec0e",
+  "task_sha256": "b7bfe0a9962b032c013f5cf6032ca78a8eb719bd469ccf8e973770b023657d76",
+  "candidate": "58dd987f128c10b22d4bed8d336724ab2349d412",
+  "parent": "b327a27104b40ab50faac62314daa622adbece75",
+  "bundle_ref": "refs/heads/codex/mobile-r3-readiness-20261229",
+  "bundle_sha256": "7fc7b26290b62266e25d2ba3f8015a661d4c8c2a0a4237bf6bd0dfa830f11209",
+  "candidate_tar_sha256": "5bb7f7cf034dc32af2ef46348b093254f2ce86a2eafa8e9f629ab57e295f7afe",
+  "parent_tar_sha256": "2d566299582f35f29f48bc4dc1bafc9ca0050e9b8974e678aeb75ff49428ac56",
+  "prior_report_sha": "0f44e7c6309ffb70f2e41d6353583dce3488a8f9",
+  "prior_report_md_sha256": "9d73c86d7ceacb824a63e3318455726995c4ca63699ce4b6ab6c3c9280c46bbe",
+  "prior_report_json_sha256": "9d024567966514a72cadf6e6d7617f342e2f7909d75de70ec58e0d7e8e709e36",
+  "started_at_utc": "2026-12-29T08:02:30Z",
+  "finished_at_utc": "2026-12-29T08:34:26Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "installed_r2": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "proposed_r3": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+    "status_r2_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "status_r3_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb",
+    "xray": "26.11.9",
+    "sing_box": "1.14.10",
+    "release_bundle": "1.0.9"
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "NOT_AVAILABLE",
+    "DELTA_R2": "PASS",
+    "LIVE_COUNTS": "OBSERVED",
+    "OBSERVATION": "OBSERVED",
+    "READINESS": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "READINESS",
+    "reason": "XGW_MEMBERS_UNAVAILABLE",
+    "blocked_by": [
+      "XGW_GATEWAY_NOT_HEALTHY",
+      "XGW_MEMBERS_UNAVAILABLE"
+    ],
+    "window_observed_s": 240.083,
+    "window_required_s": 300,
+    "snapshot": {
+      "state": "DEGRADED",
+      "alive": 2,
+      "dead": 1,
+      "unmeasured": 0
+    },
+    "retry": "not repeated per card instruction"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files": [
+        "docs/helpers/release_archive_window_readiness.py",
+        "docs/helpers/release_backup_window.py",
+        "tests/test_release_backup_window.py",
+        "tests/test_release_window_archives.py"
+      ],
+      "files_sha256": "16656033…",
+      "delta": [
+        "src/xgw/watch/status.py"
+      ],
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…",
+      "names_count": 38,
+      "ahead_target": 86,
+      "ahead_r2_base": 26
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+      "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "sources_sha256": "ec73c1c3263fdc4d00ba342bdea362913b2de7d6d4181ac5d62148b5b85af6bc",
+      "baseline": "2adffdd9…",
+      "candidate_archive": "9a4f7fac…",
+      "candidate_tar": "5bb7f7cf…",
+      "prior_xml": "NOT_AVAILABLE"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 428,
+      "passed": 428,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 7.01,
+      "groups": {
+        "test_release_health_watch": 142,
+        "test_release_stable_health": 92,
+        "test_release_measured_health": 38,
+        "test_release_systemd_recheck": 18,
+        "test_release_archive_window_readiness": 53,
+        "test_rotation_journal": 34,
+        "test_release_window_archives": 33,
+        "test_release_backup_window": 18
+      },
+      "new_cases": 15,
+      "mobile_status_cases": 11,
+      "backup_count_cases": 4,
+      "cli_regression": "PASS tests.test_release_stable_health::test_cli_passes_wait_for_members",
+      "r2_old_mode_five_members_required": true,
+      "xml_sha256": "5ed4089e60bbc0d6b1e3329d6109776094394e66f634ea61ed8eeaee276be965",
+      "log_sha256": "dcf14130bb0c613ac6179260c3be977b86af400d67bf3fc7f480d2baaa51947c",
+      "check_log_sha256": "de929343665f0a260ac16e35997caa7685aa41787ff7ed34f7b487c931bb882a"
+    },
+    "PRIOR_XML": {
+      "status": "NOT_AVAILABLE",
+      "rc": null,
+      "first_error": "prior R15 JUnit not retained; known hash 63c742e7… not available for compare; 428 contracts passed independently"
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19"
+    },
+    "LIVE_COUNTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "state": "HEALTHY",
+      "json_sha256": "c76fe42605b5ce1ff99469ab9d47118c7f5648719599706802ceeaf1697fccd9"
+    },
+    "OBSERVATION": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "window_start": "2026-12-29T08:05:45Z",
+      "window_end": "2026-12-29T08:23:27Z",
+      "wall_s": 1062,
+      "completed": 35,
+      "checkpoints": 52,
+      "repeated": 20,
+      "samples": 107,
+      "events": {},
+      "swap_attempts": [],
+      "roster_resets": 0,
+      "last_roster_reset_s": null,
+      "profile_activity": {
+        "samples": 107,
+        "builds": 8,
+        "changes": {},
+        "distinct": {
+          "members": 0,
+          "spares": 0
+        },
+        "current_s": 309.998,
+        "longest_s": 309.998,
+        "required_s": 300,
+        "resets": 3,
+        "unavailable_complete_reads": 0,
+        "unavailable_distinct": 0,
+        "unavailable_with_profile_changes": 0
+      },
+      "last": {
+        "kind": "complete",
+        "state": "HEALTHY",
+        "issues": [],
+        "members": {
+          "alive": 3,
+          "dead": 0,
+          "unmeasured": 0
+        },
+        "spares": 58,
+        "elapsed_s": 1060.0
+      },
+      "last_complete": {
+        "kind": "complete",
+        "state": "HEALTHY",
+        "issues": [],
+        "members": {
+          "alive": 3,
+          "dead": 0,
+          "unmeasured": 0
+        }
+      },
+      "start_fresh_check": true,
+      "profile_quiet_limit_s": 5400,
+      "journal": {
+        "status": "OBSERVED",
+        "records": 215,
+        "window_s": 1060,
+        "build_started": 8,
+        "generation_prepare_failed": 8,
+        "xray_restart_required": {
+          "dns": 8
+        },
+        "build_discarded": 3,
+        "generation_changed": 0,
+        "rotation_committed": 0,
+        "related_changes": {
+          "profile_apply": 0,
+          "rating_rebalance_apply": 0,
+          "rating_rebalance_proposals": 0
+        }
+      },
+      "blockers": {
+        "checkpoint": {
+          "readings": 52,
+          "without_issues": 33,
+          "assembly_not_idle": 19,
+          "assembly_only": 19,
+          "healthy_with_issues": 19
+        },
+        "complete": {
+          "readings": 35,
+          "without_issues": 32,
+          "assembly_not_idle": 3,
+          "assembly_only": 3,
+          "healthy_with_issues": 3
+        },
+        "repeat": {
+          "readings": 20,
+          "without_issues": 20
+        }
+      },
+      "result_sha256": "210355051705c853f36d45bc710192b72b176f75dccb48addefd04e5c08536ce"
+    },
+    "READINESS": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "seconds": 254,
+      "first_error": "XGW_MEMBERS_UNAVAILABLE",
+      "window_start": "2026-12-29T08:23:27Z",
+      "window_end": "2026-12-29T08:27:41Z",
+      "transition_s": 0,
+      "window_check": {
+        "state": "BLOCKED",
+        "missing_checks": [],
+        "reload_pending_only": false
+      },
+      "blocked_by": [
+        "XGW_GATEWAY_NOT_HEALTHY",
+        "XGW_MEMBERS_UNAVAILABLE"
+      ],
+      "health_window": {
+        "required_s": 300,
+        "observed_s": 240.083,
+        "measurement_span_s": 243.381,
+        "longest_idle_s": 240.083,
+        "stable": false,
+        "reason": "XGW_GATEWAY_NOT_HEALTHY",
+        "completed": 13,
+        "checkpoints": 1,
+        "repeated": 11,
+        "busy_reads": 0,
+        "idle_resets": 0,
+        "measurement_resets": 0,
+        "unmeasured_reads": 0
+      },
+      "snapshot": {
+        "state": "DEGRADED",
+        "ready": false,
+        "reasons": [
+          "XGW_GATEWAY_NOT_HEALTHY",
+          "XGW_MEMBERS_UNAVAILABLE"
+        ],
+        "members": {
+          "alive": 2,
+          "dead": 1,
+          "unmeasured": 0
+        },
+        "spares": {
+          "last_scan_ok_or_slow": 40,
+          "total": 58
+        },
+        "rotation": {
+          "assembly_state": "idle",
+          "assembly_outcome": null,
+          "watchdog_phase": "complete",
+          "decision": "no_plan",
+          "dead_member_ages_known": 1,
+          "newest_dead_s": 2.1,
+          "oldest_dead_s": 2.1,
+          "eligible_spares": 40,
+          "eligible_paths": 29,
+          "other_eligible_paths": 28,
+          "last_rotation_age_s": null
+        },
+        "measured_health_required": true,
+        "snapshot_age_s": 4.6,
+        "snapshot_time_state": "fresh"
+      },
+      "daemon_snapshot": "current",
+      "systemd": {
+        "checked": 5,
+        "confirmed": 5,
+        "drop_ins": [],
+        "fragment_mismatch": [],
+        "reload_pending": [],
+        "unconfirmed": []
+      },
+      "systemd_recheck": {
+        "state": "STABLE",
+        "changed_units": [],
+        "pending_before": 0,
+        "pending_after": 0,
+        "second": {
+          "checked": 5,
+          "confirmed": 5,
+          "drop_ins": [],
+          "fragment_mismatch": [],
+          "reload_pending": [],
+          "unconfirmed": []
+        }
+      },
+      "installed": {
+        "state": "BASELINE",
+        "expected": 636,
+        "matched_baseline": 636,
+        "matched_candidate": 635,
+        "changed": 1,
+        "code_only": true,
+        "missing": 0,
+        "extra": 0,
+        "drift": 0
+      },
+      "registered_units": {
+        "expected": 10,
+        "matched": 10,
+        "missing": [],
+        "modified": [],
+        "differences": {
+          "baseline_unavailable": [],
+          "differs_from_both": [],
+          "installed_unreadable": [],
+          "matches_baseline": []
+        }
+      },
+      "release_bundle": {
+        "source": "VALID",
+        "target": "MATCH",
+        "version": "1.0.9"
+      },
+      "desktop_entrypoints": {
+        "desktop_file": "MATCH",
+        "launcher": "MATCH"
+      },
+      "session_desktop_entrypoint": {
+        "source": "system",
+        "state": "MATCH"
+      },
+      "unit_directives": {},
+      "archives": {
+        "baseline_sha256": "2adffdd9…",
+        "upgrade_sha256": "9a4f7fac…"
+      },
+      "member_followup": null,
+      "result_sha256": "2cdcbdbabb236918dd05bad8f3e6e051f595b011470976dcb37d46e449c10ca5",
+      "log_sha256": "100ce398e2a99e60df7710ccf1d75aacf433aec16adaf678ef60cf78e049645a"
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "strict window blocked: XGW_MEMBERS_UNAVAILABLE",
+      "install_possible": false,
+      "install_authorization": "separate owner approval required"
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "READINESS BLOCKED by member unavailability during strict window"
+    }
+  },
+  "artifact_hashes": {
+    "A.log": "2d7395a7…",
+    "B1.log": "7d71c2f6…",
+    "B2.log": "67fef1b9…",
+    "C.log": "3b6e5876…",
+    "C-host.log": "98ce8051…",
+    "contracts.xml": "5ed4089e…",
+    "contracts.log": "dcf14130…",
+    "contract-check.log": "de929343…",
+    "DELTA-R2-R3.log": "848dd8d5…",
+    "live-counts.json": "c76fe426…",
+    "observe-result.json": "21035505…",
+    "ready-result.json": "2cdcbdba…",
+    "observe.sha256": "852aec49…",
+    "ready.sha256": "86e770b2…",
+    "transition.log": "100ce398…",
+    "sources.sha256": "ec73c1c3…",
+    "C.log_ws": "3b6e5876…"
+  },
+  "limitations": [
+    "PRIOR_XML=NOT_AVAILABLE: R15 pre-admission JUnit was not retained, so 413-case prior comparison could not be run; 428 contracts passed independently",
+    "READINESS blocked by a real member failure during the strict window; no waiting retry was performed per card instruction",
+    "HOST_READY=BLOCKED; R3 installation not started and requires separate owner approval",
+    "Working gateway was read-only; no sudo, no GUI/panel requests, no configs/subscriptions/DB/backups read"
+  ],
+  "environment_context": {
+    "prior_prepared_vm_note": "Prior status-rollback report documented prepared-overlay environment difference: sealed Qt manifest cac36309… vs prep overlay b24d6f10… after installing 16 stand packages; strict cmp failed there and was documented; no VM used in this task"
+  },
+  "gateway_untouched": true,
+  "read_only": true,
+  "configs_read": false,
+  "db_read": false,
+  "sudo_used": false,
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
