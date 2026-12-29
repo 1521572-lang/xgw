@@ -14,6 +14,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from docs.helpers.headless_playback import complete_range, probe, read_format
+from docs.helpers.selective_media_evidence import number
+from xgw.desync.experiment import private_path
 from xgw.desync.schema import youtube_cdn_expiry
 
 RANGE_BYTES = 65536
@@ -128,21 +130,26 @@ def range_verified(record):
             and bool(record.get("peer")) and record.get("actual_peer") == record["peer"])
 
 
-def redirect_candidate(location):
+def _cdn_deadline(location):
     if (not isinstance(location, str) or not 0 < len(location) <= 32768
             or "#" in location or "\\" in location
             or any(ord(char) < 33 or ord(char) > 126 for char in location)):
         return None
     expires = youtube_cdn_expiry(location)
-    if expires is None or expires <= time.time():
+    if expires is None:
         return None
     parts = urlsplit(location)
     if parts.username is not None or parts.password is not None:
         return None
     try:
-        return location if parts.port in (None, 443) else None
+        return expires if parts.port in (None, 443) else None
     except ValueError:
         return None
+
+
+def redirect_candidate(location):
+    expires = _cdn_deadline(location)
+    return location if expires is not None and expires > time.time() else None
 
 
 def prepare_pair(source, output):
@@ -201,7 +208,41 @@ def compare(direct, vpn, origin):
             "standalone": public_sample(direct), "vpn": control}
 
 
-def evaluate_pair(direct, vpn, direct_route, vpn_route, *, queue_snapshots=None, retry=None):
+def _pair_window(target, attempts):
+    """Bind the saved target to the recorded requests, including redirects.
+
+    An offline review may take place after expiry. Only the time of each
+    transfer matters here, and the final byte must precede the deadline.
+    """
+    url = target.get("url")
+    deadline = _cdn_deadline(url)
+    if deadline is None:
+        return "deadline_unconfirmed"
+    peer = target.get("peer")
+    digest = hashlib.sha256(url.encode()).hexdigest()
+    if not isinstance(peer, str) or target.get("url_sha256") != digest:
+        return "target_unconfirmed"
+    try:
+        if public_ipv4(peer) != peer:
+            return "target_unconfirmed"
+    except ValueError:
+        return "target_unconfirmed"
+    previous = 0
+    for record in attempts:
+        if not same_target(target, record) or record.get("actual_peer") != peer:
+            return "target_unconfirmed"
+        start, end = record.get("started"), record.get("finished")
+        if not number(start) or not number(end) or not 0 < start < end or start < previous:
+            return "window_unconfirmed"
+        if end >= deadline:
+            return "expired_during_pair"
+        previous = end
+    return "verified"
+
+
+def evaluate_pair(direct, vpn, direct_route, vpn_route, *, queue_snapshots=None, retry=None,
+                  target=None):
+    first_direct = direct
     attempts = None
     direct_attempt = "first"
     if retry is not None:
@@ -236,6 +277,16 @@ def evaluate_pair(direct, vpn, direct_route, vpn_route, *, queue_snapshots=None,
               "vpn_route_verified": vpn_group in ("xray", "sing-box"),
               "vpn_range_verified": vpn_ok,
               "vpn_attempt": "retry" if control is not vpn else "first"}
+    if target is not None and state == "pair_verified":
+        transfers = [first_direct]
+        if direct_attempt == "retry":
+            transfers.append(direct)
+        transfers.append(vpn)
+        if control is not vpn:
+            transfers.append(control)
+        report["window"] = _pair_window(target, transfers)
+        if report["window"] != "verified":
+            report["state"] = report["window"]
     if attempts is not None:
         report.update(direct_attempt=direct_attempt, direct_attempts=attempts)
     return {**report, **direct_evidence(direct, direct_group == "zapret2", queue_snapshots)}
@@ -331,13 +382,13 @@ def route_match(record, journal, before, after):
     return result
 
 
-def read_sample(path):
+def read_sample(path, *, limit=4096):
     if path is None:
         return {}
     try:
         with path.open("rb") as stream:
-            raw = stream.read(4097)
-        record = json.loads(raw) if len(raw) <= 4096 else None
+            raw = stream.read(limit + 1)
+        record = json.loads(raw) if len(raw) <= limit else None
     except (OSError, ValueError):
         return {}
     return record if isinstance(record, dict) else {}
@@ -359,6 +410,8 @@ def main():
     seed.add_argument("source", type=Path)
     seed.add_argument("output", type=Path)
     decision = commands.add_parser("evaluate")
+    decision.add_argument("--target", type=Path,
+                          help="Private pair-format.json from prepare, for offline expiry checks")
     for name in ("direct", "vpn", "direct_route", "vpn_route"):
         decision.add_argument(name, type=Path)
     for name in ("direct-retry", "direct-retry-route", "direct-retry-queue-before",
@@ -398,22 +451,32 @@ def main():
     elif args.action in ("evaluate", "evaluate-direct"):
         if bool(args.queue_before) != bool(args.queue_after):
             parser.error("--queue-before and --queue-after must be supplied together")
-        snapshots = ((read_sample(args.queue_before), read_sample(args.queue_after))
-                     if args.queue_before is not None else None)
         try:
+            if args.action == "evaluate" and args.target is not None:
+                for path in (args.target, args.direct, args.vpn, args.direct_route, args.vpn_route,
+                             args.direct_retry, args.direct_retry_route, args.queue_before,
+                             args.queue_after, args.direct_retry_queue_before,
+                             args.direct_retry_queue_after):
+                    if path is not None:
+                        private_path(path)
+            snapshots = ((read_sample(args.queue_before), read_sample(args.queue_after))
+                         if args.queue_before is not None else None)
             direct_record, direct_route = read_sample(args.direct), read_sample(args.direct_route)
             if args.action == "evaluate-direct":
                 record = evaluate_direct(direct_record, direct_route, queue_snapshots=snapshots)
             else:
                 retry = None
+                target = None
+                if args.target is not None:
+                    target = read_sample(args.target, limit=65536)
                 if args.direct_retry is not None:
                     retry = (read_sample(args.direct_retry), read_sample(args.direct_retry_route),
                              (read_sample(args.direct_retry_queue_before),
                               read_sample(args.direct_retry_queue_after)))
                 record = evaluate_pair(direct_record, read_sample(args.vpn), direct_route,
                                        read_sample(args.vpn_route), queue_snapshots=snapshots,
-                                       retry=retry)
-        except (TypeError, AttributeError):
+                                       retry=retry, target=target)
+        except (OSError, ValueError, TypeError, AttributeError, OverflowError):
             record = {"state": "invalid_evidence"}
         ok = record["state"] in ("pair_verified", "direct_observed")
     elif args.action == "page":

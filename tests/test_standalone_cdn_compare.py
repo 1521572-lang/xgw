@@ -1,6 +1,8 @@
+import hashlib
 import json
 import os
 import stat
+import sys
 import time
 from types import SimpleNamespace
 
@@ -194,6 +196,117 @@ def test_pair_evaluation_requires_exact_range_peer_and_matching_routes(change, e
     result = cdn.evaluate_pair(direct, vpn, direct_route, vpn_route)
     assert result["state"] == expected and result["vpn_attempt"] == "retry"
     assert "private" not in repr(result) and "1.1.1.1" not in repr(result)
+
+
+@pytest.mark.parametrize(("case", "expected"), [
+    ("historical", "pair_verified"), ("long_url", "pair_verified"),
+    ("same_boundary", "pair_verified"), ("vpn_retry", "pair_verified"),
+    ("direct_retry", "pair_verified"), ("missing_expiry", "deadline_unconfirmed"),
+    ("duplicate_expiry", "deadline_unconfirmed"), ("invalid_host", "deadline_unconfirmed"),
+    ("wrong_digest", "target_unconfirmed"), ("other_url", "target_unconfirmed"),
+    ("other_peer", "target_unconfirmed"), ("missing_time", "window_unconfirmed"),
+    ("reversed", "window_unconfirmed"), ("overlap", "window_unconfirmed"),
+    ("invalid_time", "window_unconfirmed"), ("expiry_equal", "expired_during_pair"),
+    ("expiry_during_vpn", "expired_during_pair"), ("expiry_during_retry", "expired_during_pair"),
+    ("retry_rewind", "window_unconfirmed"), ("public", "invalid_evidence"),
+    ("symlink", "invalid_evidence"), ("oversize", "deadline_unconfirmed"),
+    ("public_record", "invalid_evidence"), ("private_peer", "target_unconfirmed"),
+])
+def test_pair_window_replays_private_target_without_network(tmp_path, monkeypatch, capsys,
+                                                            case, expected):
+    url = "https://r1.googlevideo.com/videoplayback?sig=private&expire=150"
+    if case == "missing_expiry":
+        url = url.split("&")[0]
+    elif case == "duplicate_expiry":
+        url += "&expire=160"
+    elif case == "invalid_host":
+        url = url.replace("googlevideo.com", "example.org")
+    elif case == "long_url":
+        url += "&extra=" + "a" * 5000
+
+    peer = "1.1.1.1"
+    digest = hashlib.sha256(url.encode()).hexdigest()
+    target = {"url": url, "url_sha256": digest, "peer": peer}
+    direct = {"url_sha256": digest, "peer": peer, "actual_peer": peer, "started": 100,
+              "finished": 110, "outcome": "range_complete", "status": 206, "bytes": 65536,
+              "curl_rc": 0, "content_range_ok": True}
+    vpn = {**direct, "started": 120, "finished": 130}
+    direct_route = {"state": "observed", "group": "zapret2"}
+    vpn_route = {"state": "observed", "group": "sing-box"}
+    redirect = {"status": 302, "outcome": "http_redirect", "content_range_ok": False}
+    retry = None
+    if case == "wrong_digest":
+        target["url_sha256"] = "0" * 64
+    elif case == "other_url":
+        direct["url_sha256"] = vpn["url_sha256"] = "0" * 64
+    elif case == "other_peer":
+        target["peer"] = "8.8.8.8"
+    elif case == "private_peer":
+        target["peer"] = "127.0.0.1"
+    elif case == "missing_time":
+        del vpn["started"]
+    elif case == "reversed":
+        vpn["finished"] = 119
+    elif case == "overlap":
+        vpn["started"] = 109
+    elif case == "invalid_time":
+        direct["started"] = True
+    elif case == "same_boundary":
+        vpn["started"] = direct["finished"]
+    elif case == "expiry_equal":
+        vpn["finished"] = 150
+    elif case == "expiry_during_vpn":
+        vpn["finished"] = 151
+    elif case in ("vpn_retry", "expiry_during_retry", "retry_rewind"):
+        retry = {**vpn, "started": 135, "finished": 145}
+        if case == "expiry_during_retry":
+            retry["finished"] = 151
+        elif case == "retry_rewind":
+            retry["started"] = 125
+        vpn.update(redirect, retry=retry)
+        vpn_route["retry"] = dict(vpn_route)
+    elif case == "direct_retry":
+        retry = {**direct, "started": 111, "finished": 119}
+        direct.update(redirect)
+
+    def save(name, value):
+        path = tmp_path / name
+        path.write_text(json.dumps(value))
+        path.chmod(0o600)
+        return str(path)
+
+    path = tmp_path / "target"
+    save("target", target)
+    if case == "public":
+        path.chmod(0o644)
+    elif case == "symlink":
+        path.rename(tmp_path / "original")
+        path.symlink_to(tmp_path / "original")
+    elif case == "oversize":
+        path.write_text(path.read_text() + " " * 65536)
+    argv = ["cdn", "evaluate", save("direct", direct), save("vpn", vpn),
+            save("direct-route", direct_route), save("vpn-route", vpn_route),
+            "--target", str(path)]
+    if case == "public_record":
+        (tmp_path / "vpn").chmod(0o644)
+    if case == "direct_retry":
+        argv.extend(["--direct-retry", save("retry", retry), "--direct-retry-route",
+                     save("retry-route", direct_route)])
+
+    def no_network(*args, **kwargs):
+        pytest.fail("offline evaluation must not send requests")
+
+    monkeypatch.setattr(cdn, "probe", no_network)
+    monkeypatch.setattr(cdn, "ipv4_peer", no_network)
+    monkeypatch.setattr(sys, "argv", argv)
+    assert cdn.main() == (0 if expected == "pair_verified" else 2)
+    raw = capsys.readouterr().out
+    private = (peer, "private", "googlevideo", digest, str(tmp_path))
+    assert all(value not in raw for value in private)
+    result = json.loads(raw)
+    assert result["state"] == expected
+    if expected == "pair_verified":
+        assert result["window"] == "verified"
 
 
 @pytest.mark.parametrize("route", ["observed", "ambiguous"])
