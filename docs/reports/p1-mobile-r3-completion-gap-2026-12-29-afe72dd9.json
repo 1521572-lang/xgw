@@ -1,0 +1,706 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-r3-completion-gap-2026-12-29-afe72dd9",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "gateway_access": "read_only",
+  "task_sha": "632211f1c7457f26528e9bba2529acbdc70e9721",
+  "task_sha256": "7169d6db61a1404eaa49eb21cabda240a5dea5bbc10b6033ad670474ec06f63a",
+  "candidate": "afe72dd976323b3af7afce1d8150b27ab8b27701",
+  "parent": "473af9a025bf6ce675dc7c88438aa652ee6b12bf",
+  "bundle_ref": "refs/heads/codex/mobile-r3-completion-gap-20261229",
+  "bundle_sha256": "5a3d55742797aafacde2b84c880d61291f5d8749d79f47bf6db151ad5b71f916",
+  "candidate_tar_sha256": "6fca615356bd2d1685a1285f9414f172598e24251856d4178315d69ee56655b3",
+  "parent_tar_sha256": "3076f22eb0c6251c49362e847c56afb1e91cff57564e34bbec84c0a13e1a9e83",
+  "files_sha256": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+  "files": [
+    "docs/helpers/release_health_watch.py",
+    "tests/test_release_health_watch.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "31903b64f6581f2f5cca42ae04f4c03883a80b50",
+  "prior_report_md_sha256": "5242f1d9ed9ffdfc3ed8275af63d909b38cde9c83ebb017021687173493fdbfd",
+  "prior_report_json_sha256": "4a32e5a855a70cf9b97b985e5485ee568ca61c83e624d4875560ccae19985029",
+  "started_at_utc": "2026-12-29T10:21:20Z",
+  "finished_at_utc": "2026-12-29T11:01:18Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 90,
+    "ahead_of_r2_base": 30
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 6,
+    "sources_sha256": "3949d2222098cac60e2bf103f582cd4dabfd8788fb70eb8322e39c91e3325d31",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "6fca615356bd2d1685a1285f9414f172598e24251856d4178315d69ee56655b3",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "prior.xml": "495967b5a30a16ced422ac4a66edf2d3060351941321c8d8ca2a0758efc885bd"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "COMPLETION_GAP": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "LIVE_COUNTS": "OBSERVED",
+    "HISTORY": "PASS",
+    "OBSERVATION": "OBSERVED",
+    "READINESS": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "READINESS",
+    "reason": "XGW_MEMBERS_UNAVAILABLE",
+    "blocked_by": [
+      "XGW_GATEWAY_NOT_HEALTHY",
+      "XGW_MEMBERS_UNAVAILABLE",
+      "XGW_WATCHDOG_INCOMPLETE"
+    ],
+    "window_check": "BLOCKED",
+    "reload_pending_only": false,
+    "health_window_observed_s": 300.097,
+    "longest_idle_s": 298.178,
+    "snapshot": {
+      "state": "DEGRADED",
+      "members": {
+        "alive": 2,
+        "dead": 1,
+        "unmeasured": 0
+      },
+      "watchdog_phase": "checks"
+    },
+    "member_followup": {
+      "status": "OBSERVED",
+      "at_s": 20.0,
+      "state": "DEGRADED",
+      "members": {
+        "alive": 2,
+        "dead": 1,
+        "unmeasured": 0
+      }
+    },
+    "retry": "not repeated per card"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "a9503015…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 90,
+      "ahead_r2_base": 30
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 6,
+      "sources_sha256": "3949d222…"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 442,
+      "passed": 442,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 7.34,
+      "groups": {
+        "test_release_health_watch": 153,
+        "test_release_stable_health": 92,
+        "test_release_measured_health": 38,
+        "test_release_systemd_recheck": 18,
+        "test_release_archive_window_readiness": 53,
+        "test_rotation_journal": 37,
+        "test_release_window_archives": 33,
+        "test_release_backup_window": 18
+      },
+      "completion_gap_cases": 6,
+      "xml_sha256": "bdf8997f1911ffab33f71b84225d86beb6f7f13e60e61cbf5ad6d8cbd746b95f",
+      "log_sha256": "67587a82a7ea06736e223ef9e28e399f43e18fd0b11aeb60bf751825673d1a4c",
+      "check_log_sha256": "66d898b6f816f07184de2b1792bcf8d7be317093b1ac2ce6edf49336f7cbb6ef"
+    },
+    "COMPLETION_GAP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "new_cases": [
+        "test_completion_gap_boundary_and_untrusted_clock",
+        "test_completion_gap_does_not_count_checkpoints_as_quiet_time",
+        "test_completion_gap_restart_blocks_short_tail_and_stale_checkpoints",
+        "test_completion_gap_restart_cli_only_for_stable_roster",
+        "test_completion_gap_restart_discards_both_interrupted_intervals",
+        "test_completion_gap_restart_requires_fresh_interval_after_recovery"
+      ]
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "495967b5…",
+      "previous_cases": 436,
+      "all_passed": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "LIVE_COUNTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "state": "HEALTHY",
+      "json_sha256": "c76fe426…"
+    },
+    "HISTORY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "window_start": "2026-12-29T09:42:10Z",
+      "window_end": "2026-12-29T10:12:11Z",
+      "window_s": 1801,
+      "records": 230,
+      "outside_records": 0,
+      "records_without_timestamp": 0,
+      "events": {
+        "build_started": 6,
+        "generation_prepare_failed": 6,
+        "build_discarded": 1,
+        "generation_changed": 0,
+        "rotation_committed": 0,
+        "rotation_build_error": 0,
+        "watchdog_error": 0
+      },
+      "generation_prepare_failures": {
+        "xray_restart_required": 6
+      },
+      "sections_dns": 6,
+      "unclassified_records": 0,
+      "gap_interval": {
+        "start_us": 920000000,
+        "end_us": 1160000000,
+        "start_utc": "2026-12-29T09:57:30Z",
+        "end_utc": "2026-12-29T10:01:30Z",
+        "events": [
+          {
+            "event": "generation_prepare_failed",
+            "offset_us": 921587000,
+            "utc": "09:57:31.587",
+            "reason": "xray_restart_required",
+            "sections": [
+              "dns"
+            ]
+          },
+          {
+            "event": "build_started",
+            "offset_us": 993198919,
+            "utc": "09:58:43.198"
+          },
+          {
+            "event": "generation_prepare_failed",
+            "offset_us": 995477393,
+            "utc": "09:58:45.477",
+            "reason": "xray_restart_required",
+            "sections": [
+              "dns"
+            ]
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1064177256,
+            "utc": "09:59:54.177"
+          },
+          {
+            "event": "generation_prepare_failed",
+            "offset_us": 1066389694,
+            "utc": "09:59:56.389",
+            "reason": "xray_restart_required",
+            "sections": [
+              "dns"
+            ]
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1096107866,
+            "utc": "10:00:26.107"
+          },
+          {
+            "event": "generation_prepare_failed",
+            "offset_us": 1098184583,
+            "utc": "10:00:28.184",
+            "reason": "xray_restart_required",
+            "sections": [
+              "dns"
+            ]
+          },
+          {
+            "event": "build_discarded",
+            "offset_us": 1117146068,
+            "utc": "10:00:47.146"
+          },
+          {
+            "event": "build_started",
+            "offset_us": 1117330383,
+            "utc": "10:00:47.330"
+          },
+          {
+            "event": "generation_prepare_failed",
+            "offset_us": 1128126007,
+            "utc": "10:00:58.126",
+            "reason": "xray_restart_required",
+            "sections": [
+              "dns"
+            ]
+          }
+        ]
+      },
+      "builds": [
+        {
+          "started_us": 604416422,
+          "utc": "09:52:14.416",
+          "result": "failed",
+          "failed_us": 615835208
+        },
+        {
+          "started_us": 919001807,
+          "utc": "09:57:29.001",
+          "result": "failed",
+          "failed_us": 921587000,
+          "note": "~1 s before nominal gap start; rounded boundary"
+        },
+        {
+          "started_us": 993198919,
+          "utc": "09:58:43.198",
+          "result": "failed",
+          "failed_us": 995477393
+        },
+        {
+          "started_us": 1064177256,
+          "utc": "09:59:54.177",
+          "result": "failed",
+          "failed_us": 1066389694
+        },
+        {
+          "started_us": 1096107866,
+          "utc": "10:00:26.107",
+          "result": "failed",
+          "failed_us": 1098184583
+        },
+        {
+          "started_us": 1117330383,
+          "utc": "10:00:47.330",
+          "result": "failed",
+          "failed_us": 1128126007
+        }
+      ],
+      "next_complete_after_gap_s": 1160.0,
+      "gap_s": 240.0,
+      "causal_link": "temporal match only; no proof of causal link; generation unchanged",
+      "history_json_sha256": "ce1ce81f6e0113150a83889e3ab973973d4f859d1c53425a52159022c2e3ef9a"
+    },
+    "OBSERVATION": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "window_start": "2026-12-29T10:22:15Z",
+      "window_end": "2026-12-29T10:47:17Z",
+      "wall_s": 1502,
+      "completed": 75,
+      "checkpoints": 20,
+      "repeated": 56,
+      "samples": 151,
+      "start_fresh_check": true,
+      "events": {
+        "alive_to_dead": 3,
+        "dead_to_alive": 3,
+        "failed_again_after_recovery": 2
+      },
+      "roster_resets": 0,
+      "last_roster_reset_s": null,
+      "swap_attempts": [],
+      "checkpoint_failures": {
+        "dead": 7,
+        "pending": 0
+      },
+      "profile_activity": {
+        "samples": 151,
+        "builds": 0,
+        "changes": {},
+        "distinct": {
+          "members": 0,
+          "spares": 0
+        },
+        "current_s": 609.997,
+        "longest_s": 609.997,
+        "required_s": 600,
+        "resets": 3,
+        "unavailable_complete_reads": 17,
+        "unavailable_distinct": 1,
+        "unavailable_with_profile_changes": 0
+      },
+      "degraded_episodes": [
+        {
+          "detected_s": 280.0,
+          "recovered_s": 400.0,
+          "duration_s": 120.0,
+          "utc": "10:26:55–10:28:55",
+          "members": {
+            "alive": 2,
+            "dead": 1,
+            "unmeasured": 0
+          }
+        },
+        {
+          "detected_s": 540.0,
+          "recovered_s": 720.0,
+          "duration_s": 180.0,
+          "utc": "10:31:15–10:34:15",
+          "members": {
+            "alive": 2,
+            "dead": 1,
+            "unmeasured": 0
+          }
+        },
+        {
+          "detected_s": 800.0,
+          "recovered_s": 870.0,
+          "duration_s": 70.0,
+          "utc": "10:35:35–10:36:45",
+          "members": {
+            "alive": 2,
+            "dead": 1,
+            "unmeasured": 0
+          }
+        }
+      ],
+      "same_participant_recoveries": 3,
+      "roster_replacements": 0,
+      "completion_gaps": {
+        "count": 0,
+        "threshold_s": 180,
+        "largest_complete_intervals_s": [
+          {
+            "from_s": 260.0,
+            "to_s": 300.0,
+            "gap_s": 40.0
+          },
+          {
+            "from_s": 780.0,
+            "to_s": 820.01,
+            "gap_s": 40.01
+          }
+        ]
+      },
+      "quiet_after_last_interference_s": 609.997,
+      "last": {
+        "kind": "complete",
+        "state": "HEALTHY",
+        "issues": [],
+        "members": {
+          "alive": 3,
+          "dead": 0,
+          "unmeasured": 0
+        },
+        "spares": {
+          "last_scan_ok_or_slow": 41,
+          "total": 58
+        },
+        "elapsed_s": 1500
+      },
+      "last_complete": {
+        "kind": "complete",
+        "state": "HEALTHY",
+        "issues": [],
+        "members": {
+          "alive": 3,
+          "dead": 0,
+          "unmeasured": 0
+        },
+        "spares": {
+          "last_scan_ok_or_slow": 41,
+          "total": 58
+        },
+        "elapsed_s": 1500
+      },
+      "journal": {
+        "status": "OBSERVED",
+        "records": 113,
+        "window_s": 1500,
+        "outside_records": 1,
+        "records_without_timestamp": 0,
+        "events": {
+          "build_started": 0,
+          "generation_prepare_failed": 0,
+          "build_discarded": 0,
+          "generation_changed": 0,
+          "rotation_committed": 0,
+          "watchdog_error": 0
+        },
+        "failure_timeline": []
+      },
+      "result_sha256": "14e9d00fce3bb3735cafa998ee57a7a3d03a662fea7b7e917a903cac08b3092d",
+      "evidence_sha256": "b47d4d76618804f4e025c56d3ccd5f0b0e48273c2d25cf453446dd84d8ef7f43"
+    },
+    "READINESS": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "seconds": 664,
+      "first_error": "XGW_MEMBERS_UNAVAILABLE",
+      "window_start": "2026-12-29T10:47:17Z",
+      "window_end": "2026-12-29T10:58:21Z",
+      "transition_s": 0,
+      "window_check": {
+        "state": "BLOCKED",
+        "missing_checks": [],
+        "reload_pending_only": false
+      },
+      "blocked_by": [
+        "XGW_GATEWAY_NOT_HEALTHY",
+        "XGW_MEMBERS_UNAVAILABLE",
+        "XGW_WATCHDOG_INCOMPLETE"
+      ],
+      "health_window": {
+        "required_s": 300,
+        "observed_s": 300.097,
+        "measurement_span_s": 298.178,
+        "longest_idle_s": 298.178,
+        "stable": false,
+        "reason": "XGW_GATEWAY_NOT_HEALTHY",
+        "completed": 16,
+        "checkpoints": 6,
+        "repeated": 25,
+        "busy_reads": 2,
+        "idle_resets": 1,
+        "measurement_resets": 0,
+        "unmeasured_reads": 0
+      },
+      "snapshot": {
+        "state": "DEGRADED",
+        "ready": false,
+        "reasons": [
+          "XGW_GATEWAY_NOT_HEALTHY",
+          "XGW_MEMBERS_UNAVAILABLE",
+          "XGW_WATCHDOG_INCOMPLETE"
+        ],
+        "members": {
+          "alive": 2,
+          "dead": 1,
+          "unmeasured": 0
+        },
+        "spares": {
+          "last_scan_ok_or_slow": 41,
+          "total": 58
+        },
+        "rotation": {
+          "assembly_state": "idle",
+          "assembly_outcome": null,
+          "watchdog_phase": "checks",
+          "decision": null,
+          "dead_member_ages_known": 1,
+          "newest_dead_s": 1.6,
+          "oldest_dead_s": 1.6,
+          "eligible_spares": 41,
+          "eligible_paths": 30,
+          "other_eligible_paths": 29,
+          "last_rotation_age_s": null
+        },
+        "measured_health_required": true,
+        "snapshot_age_s": 31.0,
+        "snapshot_time_state": "fresh"
+      },
+      "daemon_snapshot": "current",
+      "systemd": {
+        "checked": 5,
+        "confirmed": 5,
+        "drop_ins": [],
+        "fragment_mismatch": [],
+        "reload_pending": [],
+        "unconfirmed": []
+      },
+      "systemd_recheck": {
+        "state": "STABLE",
+        "changed_units": [],
+        "pending_before": 0,
+        "pending_after": 0,
+        "second": {
+          "checked": 5,
+          "confirmed": 5,
+          "drop_ins": [],
+          "fragment_mismatch": [],
+          "reload_pending": [],
+          "unconfirmed": []
+        }
+      },
+      "installed": {
+        "state": "BASELINE",
+        "expected": 636,
+        "matched_baseline": 636,
+        "matched_candidate": 635,
+        "changed": 1,
+        "code_only": true,
+        "missing": 0,
+        "extra": 0,
+        "drift": 0
+      },
+      "registered_units": {
+        "expected": 10,
+        "matched": 10,
+        "missing": [],
+        "modified": []
+      },
+      "release_bundle": {
+        "source": "VALID",
+        "target": "MATCH",
+        "version": "1.0.9"
+      },
+      "desktop_entrypoints": {
+        "desktop_file": "MATCH",
+        "launcher": "MATCH"
+      },
+      "session_desktop_entrypoint": {
+        "source": "system",
+        "state": "MATCH"
+      },
+      "member_followup": {
+        "status": "OBSERVED",
+        "measurement": "new",
+        "reads": 3,
+        "elapsed_s": 20.0,
+        "checkpoint_failures": {
+          "dead": 1
+        },
+        "completion": {
+          "kind": "complete",
+          "elapsed_s": 20.0,
+          "state": "DEGRADED",
+          "members": {
+            "alive": 2,
+            "dead": 1,
+            "unmeasured": 0
+          },
+          "watchdog_phase": "complete",
+          "dead_age_s": 25.5,
+          "rotation": {
+            "approved_spares": 41,
+            "paths": 30,
+            "decision": "no_plan"
+          }
+        }
+      },
+      "result_sha256": "281450b7c8fbff9ae2a01ee55cd197f0f24da76bdd28500b115f4b3fe80326a5",
+      "evidence_sha256": "c28e2f8b01852ed86f869199f75c6ad03a408f8dbea185d5dfe81955b08771e3"
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "strict window blocked by member unavailability; READINESS RC=3",
+      "install_possible": false
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "READINESS BLOCKED by XGW_MEMBERS_UNAVAILABLE / XGW_WATCHDOG_INCOMPLETE during strict window"
+    }
+  },
+  "artifact_hashes": {
+    "A.log": "34e87fb1…",
+    "B1.log": "89fec10b…",
+    "B2.log": "19e7aa9e…",
+    "C.log": "f12693a8…",
+    "C-host.log": "21f1bcce…",
+    "contracts.xml": "bdf8997f…",
+    "contracts.log": "67587a82…",
+    "contract-check.log": "66d898b6…",
+    "DELTA-R2-R3.log": "848dd8d5…",
+    "live-counts.json": "c76fe426…",
+    "history.json": "ce1ce81f…",
+    "history.log": "e3b0c442…",
+    "observe/result.json": "14e9d00f…",
+    "observe/observe.sha256": "b47d4d76…",
+    "ready/result.json": "281450b7…",
+    "ready/ready.sha256": "c28e2f8b…",
+    "transition.log": "100ce398…",
+    "sources.sha256": "3949d222…"
+  },
+  "limitations": [
+    "strict window blocked again by member unavailability; READINESS RC=3, HOST_READY=BLOCKED, no retry",
+    "same participant had 3 transient drop/recoveries during observation (no roster replacement, no profile change, no builds) and failed again during strict window; exact cause not established and identifiers not published",
+    "history shows temporal alignment of 240 s completion gap with five prepare failures 09:57:31–10:00:58 (plus one at 09:52:25), all xray_restart_required/dns, no generation change; causal link not proven",
+    "observation journal had outside_records=1 on 1500 s window; no journal events (prepare/build/rotation) during observation"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
