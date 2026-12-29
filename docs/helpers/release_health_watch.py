@@ -462,13 +462,49 @@ class RosterTrace:
         self.spares = set()
         self.pending = set()
         self.changes = []
+        self.episodes = {}
+        self.open_episodes = {}
 
     @staticmethod
     def _counts(members: dict, keys: set) -> dict:
         counts = Counter(members.get(key, "absent") for key in keys)
         return dict(counts)
 
-    def add(self, raw: dict) -> None:
+    def _record_episodes(self, current: dict, sample: dict, *, gap: bool) -> None:
+        """Group completed observations by member in memory. Publish only episode data."""
+        elapsed = sample["elapsed_s"]
+        for key, episode in list(self.open_episodes.items()):
+            state = "gap" if gap else current.get(key, "absent")
+            if state == "dead":
+                continue
+            episode["outcome"] = "recovered" if state == "alive" else state
+            episode["end_s"] = elapsed
+            if state == "alive":
+                episode["duration_s"] = round(elapsed - episode["first_dead_s"], 2)
+            del self.open_episodes[key]
+
+        rotation = sample["rotation"]
+        for key, state in current.items():
+            if state != "dead":
+                continue
+            if key not in self.open_episodes:
+                episode = {
+                    "previous": "gap" if gap else self.members.get(key, "absent"),
+                    "first_dead_s": elapsed, "outcome": "open", "end_s": None,
+                    "duration_s": None, "dead_reads": 0, "decisions": Counter(),
+                }
+                self.episodes.setdefault(key, []).append(episode)
+                self.open_episodes[key] = episode
+            episode = self.open_episodes[key]
+            episode["last_dead_s"] = elapsed
+            episode["dead_reads"] += 1
+            episode["decisions"][rotation["decision"] or "unknown"] += 1
+            episode["last_dead_age_s"] = (rotation["oldest_dead_s"]
+                                          if sample["members"]["dead"] == 1 else None)
+            episode["eligible_spares"] = rotation["eligible_spares"]
+            episode["eligible_paths"] = rotation["eligible_paths"]
+
+    def add(self, raw: dict, sample: dict, *, gap: bool) -> None:
         # ProfileActivity has already checked that fingerprints are present and unique.
         current = {}
         for member in raw["members"]:
@@ -479,6 +515,7 @@ class RosterTrace:
             elif "alive" in member and value is None:
                 state = "unmeasured"
             current[member["fingerprint"]] = state
+        self._record_episodes(current, sample, gap=gap)
         spares = {row["fingerprint"] for row in raw["spares"]}
         stamp = int(raw["updated"] * 1_000_000) - self.origin_us
         if self.pending:
@@ -619,7 +656,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
                 if reason:
                     break
                 if series.timeline[-1]["kind"] == "complete":
-                    trace.add(raw)
+                    trace.add(raw, series.timeline[-1], gap=series.completion_gap)
                 if swaps is not None and swaps.add(raw, series.timeline[-1], previous, activity.previous):
                     break
                 continue
@@ -682,7 +719,8 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
     if (journal and daemon is not None and not restarted
             and (report["status"] == "OBSERVED" or report["reason"] in (
                 "XGW_PROFILE_QUIET_TIMEOUT", "XGW_HEALTH_OBSERVATION_GAP"))):
-        report["journal"] = rotation_counts(daemon.invocation, wall, end, include_timeline=profile_trace)
+        report["journal"] = rotation_counts(daemon.invocation, wall, end,
+                                            include_timeline=profile_trace or wait_for_stable_roster)
         if profile_trace or wait_for_stable_roster:
             restarted = window.daemon_identity() != daemon
     if restarted:
@@ -707,6 +745,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
         report["start_fresh_check"] = False
         report["profile_trace_limit_s"] = limit
         report["roster_transitions"] = trace.changes if report["status"] == "OBSERVED" else []
+        report["member_episodes"] = list(trace.episodes.values()) if report["status"] == "OBSERVED" else []
     if wait_for_stable_roster:
         report["swap_attempts"] = swaps.changes if swaps is not None else []
     elif swap_trace:

@@ -192,6 +192,7 @@ def test_profile_trace_keeps_checkpoint_failures_separate(replay):
     result = replay(rows, profile_trace=True)
     assert result["checkpoint_failures"] == {"alive": 1, "pending": 0}
     assert result["profile_activity"]["unavailable_complete_reads"] == 0
+    assert result["member_episodes"] == []
     assert not result["start_fresh_check"]
 
 
@@ -210,6 +211,86 @@ def test_profile_trace_discards_evidence_across_daemon_change(replay):
     assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
     assert result["profile_activity"]["samples"] == result["profile_activity"]["unavailable_distinct"] == 0
     assert result["roster_transitions"] == []
+    assert result["member_episodes"] == []
+
+
+def test_member_episodes_group_repeated_failures_and_keep_rotation_evidence(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 61, 10)]
+    for index in (1, 2, 4):
+        row = rows[index]
+        row["state"] = "DEGRADED"
+        row["members"][0].update(alive=False, dead_since=2010 if index < 3 else 2040)
+        row["selection"] = {"spares_ok": 1, "paths": 1, "rotation_decision": "no_plan"}
+    rows[2]["members"].reverse()
+    rows[5]["watchdog"]["phase"] = "checks"
+    result = replay(rows, profile_trace=True)
+    first, second = result["member_episodes"][0]
+    assert len(result["member_episodes"]) == 1 and not result["start_fresh_check"]
+    assert first == {
+        "previous": "alive", "first_dead_s": 10, "last_dead_s": 20, "end_s": 30,
+        "duration_s": 20, "dead_reads": 2, "outcome": "recovered", "decisions": {"no_plan": 2},
+        "last_dead_age_s": 10, "eligible_spares": 1, "eligible_paths": 1,
+    }
+    assert second["duration_s"] == 20 and second["dead_reads"] == 1
+    assert second["last_dead_age_s"] == 0 and second["outcome"] == "recovered"
+
+
+def test_member_episodes_exclude_checkpoints_and_republished_measurements(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 41, 10)]
+    for row in rows[1:4]:
+        row["state"] = "DEGRADED"
+        row["members"][0]["alive"] = False
+    rows[1]["watchdog"]["phase"] = "checks"
+    rows[3]["watchdog"]["health_observed"] = rows[2]["watchdog"]["health_observed"]
+    result = replay(rows, profile_trace=True)
+    episode, = result["member_episodes"][0]
+    assert episode["first_dead_s"] == episode["last_dead_s"] == 20
+    assert episode["duration_s"] == 20 and episode["dead_reads"] == 1
+    assert result["checkpoint_failures"] == {"dead": 1, "pending": 0}
+    assert result["repeated"] == 1
+
+
+def test_member_episodes_distinguish_replacement_unknown_and_open_episodes(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 51, 10)]
+    for row in rows[1:]:
+        row["members"][0]["fingerprint"] = "private-replacement"
+    for row in rows[::2]:
+        row["state"] = "DEGRADED"
+        row["members"][0]["alive"] = False
+    rows[3]["members"][0]["alive"] = None
+    rows[5]["members"][0]["alive"] = False
+    result = replay(rows, profile_trace=True)
+    removed, replacement = result["member_episodes"]
+    assert removed[0]["outcome"] == "absent" and removed[0]["duration_s"] is None
+    assert [episode["outcome"] for episode in replacement] == ["unmeasured", "open"]
+    assert replacement[-1]["end_s"] is None and replacement[-1]["duration_s"] is None
+    assert replacement[-1]["dead_reads"] == 2
+    assert not result["events"].get("dead_to_alive")
+
+
+def test_member_episodes_do_not_assign_one_age_to_multiple_failures(replay):
+    rows = [_profile_snapshot(t) for t in (0, 10, 20)]
+    rows[1]["state"] = "DEGRADED"
+    for member in rows[1]["members"]:
+        member.update(alive=False, dead_since=2000)
+    result = replay(rows, profile_trace=True)
+    assert len(result["member_episodes"]) == 2
+    for group in result["member_episodes"]:
+        episode, = group
+        assert episode["last_dead_age_s"] is None and episode["outcome"] == "recovered"
+        assert episode["decisions"] == {"unknown": 1}
+
+
+def test_member_episodes_discard_unconfirmed_recovery_across_gap(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 201, 10)]
+    rows[0]["state"] = "DEGRADED"
+    rows[0]["members"][0]["alive"] = False
+    for row in rows[1:-1]:
+        row["watchdog"]["phase"] = "checks"
+    result = replay(rows, profile_trace=True)
+    assert result["reason"] == "XGW_HEALTH_OBSERVATION_GAP"
+    assert result["member_episodes"] == [] and not result["events"].get("dead_to_alive")
+    assert not result["start_fresh_check"]
 
 
 def test_profile_trace_stops_on_missing_assembly_data(replay):
@@ -376,6 +457,20 @@ def test_wait_evidence_is_empty_for_an_unchanged_roster(replay):
     result = replay(rows, wait_for_stable_roster=True)
     assert result["swap_attempts"] == [] and result["roster_resets"] == 0
     assert result["last"]["elapsed_s"] == 310 and result["start_fresh_check"]
+
+
+def test_member_episodes_stable_roster_requests_health_transition_timeline(replay, monkeypatch):
+    rows = iter([_profile_snapshot(t) for t in range(0, 311, 10)])
+    monkeypatch.setattr(watch, "RECOVERY_LIMIT", 310)
+    monkeypatch.setattr(watch.window, "_read_snapshot", lambda root: next(rows))
+    monkeypatch.setattr(watch.window, "daemon_identity", lambda: DAEMON)
+    entry = _entry(2_005_000_000, "HEALTHY: DEGRADED → HEALTHY: private")
+    monkeypatch.setattr(watch.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=entry))
+    result = watch.observe(journal=True, wait_for_stable_roster=True)
+    assert result["start_fresh_check"] and "private" not in json.dumps(result)
+    assert result["journal"]["counts"]["failure_timeline"] == [
+        {"offset_us": 5_000_000, "event": "health_transition", "previous": "DEGRADED", "current": "HEALTHY"},
+    ]
 
 
 def test_wait_evidence_discards_swap_after_journal_restart(replay, monkeypatch):
