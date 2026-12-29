@@ -1,0 +1,628 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-live-archive-2026-12-29-e5eff151",
+  "task_sha": "aceb54f995540ef37c1caf81a525fc5a5656a9f8",
+  "task_sha256": "ef4ca4cd16eb15650984a32ff8d202eb519e921291921485aa60e0b4cf7aee3c",
+  "candidate": "e5eff1514539483285310849b5f8f01f40e1cbde",
+  "parent": "9290d8911fec2ec980c533c20ce78b14cbc8f17f",
+  "bundle_ref": "refs/heads/codex/mobile-live-archive-20261229",
+  "bundle_sha256": "c926dca11e9cc74f561f60668dd21ba5265cc15015f4392142cad8926e39e46d",
+  "candidate_tar_sha256": "f413da0dfcb17426ed41dcca1a9427d5ee7f1c40e0ac5c279e476fbf4a977ff7",
+  "parent_tar_sha256": "8173e5c743b24ac7e07da4700534765b939352ff0d73ce443b143850b8d9ae48",
+  "prior_report_sha": "4bb197f5b2227e7b4c3d1167cdc37a521429edb5",
+  "prior_report_md_sha256": "14d9a678aeb5451390086abfbaa21b8189b5ea67b7d28f587e2527b35cdc449e",
+  "prior_report_json_sha256": "aa2631c895ccf37110222f55a58fa26039949d935a87d7c007917cac44510bed",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "APPLY": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "started_at_utc": "2026-12-29T05:16:30Z",
+  "finished_at_utc": "2026-12-29T06:57:56Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "guest_os": "Ubuntu 24.04.5 LTS x86_64",
+    "guest_kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r3_label": "R3",
+    "package_version_in_r3": "0.2.0",
+    "native_bundle": "1.0.9",
+    "qemu_utils_retry": "1:8.2.2+ds-0ubuntu1.20"
+  },
+  "r15_bindings": {
+    "pre_admission": {
+      "task_sha": "6ae180d775bc12a781b2e054f657c325ceb8b1e4",
+      "report_sha": "88ce3a55572c92d27548352baf4ac9191e796dcf",
+      "report_md_sha256": "1f69d477e8395bcad03f7c28d1d08d75e19d518077cbf011c24b9c072addb2e3",
+      "report_json_sha256": "d14601b24ea183efff8d28f206542ecc9a89ffb84fac30fb20dacd4a442bab4d"
+    },
+    "apply": {
+      "task_sha": "46941787a6e40eac1b5b39e6c545de0e0b947021",
+      "report_sha": "b24eb7be6c017abb104a6c5dc82431c687bab46b",
+      "report_md_sha256": "aafe3467d0a198b70a6fec67a1a424baef673e91cb2c515ab7f83119b48bd7f7",
+      "report_json_sha256": "6a8f58dddd8a87bbcbba24c7113802417735831eb83838dc7003aff39410b2e2"
+    }
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ref": "refs/heads/codex/mobile-live-archive-20261229",
+    "candidate": "e5eff1514539483285310849b5f8f01f40e1cbde",
+    "ahead_of_target": 84,
+    "ahead_of_r2_base": 24,
+    "first_error": null
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "files": {
+      "candidate.tar": "f413da0dfcb17426ed41dcca1a9427d5ee7f1c40e0ac5c279e476fbf4a977ff7",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "r2.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "r2.xml": "3fb1295de7e1360b25d9c4b10b3a10d734c05fe4b28d4628dacbfa2e4312f791",
+      "unit-qt-environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "sources_sha256": "81af56fd13be84e2013d681161042750b357c983b69922d7ea2b7caa1771e0f3",
+    "cache": {
+      "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "record_sha256": "db7ddd3ea7621ec81230405f88ba978b2344ae64507b63c5379684fa87e9be8c",
+      "accepted_sha256": "b87f0ac5606a603e676aeb821a3df5a70746e3d5476f4bca6287d6ac0cc4d747"
+    },
+    "first_error": null
+  },
+  "pin": {
+    "status": "PASS",
+    "task_sha": "aceb54f995540ef37c1caf81a525fc5a5656a9f8",
+    "candidate": "e5eff1514539483285310849b5f8f01f40e1cbde",
+    "parent": "9290d8911fec2ec980c533c20ce78b14cbc8f17f",
+    "bundle_sha256": "c926dca11e9cc74f561f60668dd21ba5265cc15015f4392142cad8926e39e46d",
+    "files": [
+      "tests/test_panel.py"
+    ],
+    "delta": [
+      "src/xgw/watch/status.py"
+    ],
+    "names_count": 38,
+    "files_sha256": "40509c50784cd03d17231c5cac08a3ca82b423331757596a5ea27e1717da4234",
+    "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+    "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "first_error": null
+  },
+  "r3": {
+    "archive": "xgw-0.2.0-linux-x86_64-zapret2.tar.gz",
+    "size": 2231833,
+    "sha256": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+    "sidecar_sha256": "b3f87f62bf65abe263a8d8a96d3df1f5272dec9e9524d3b031094cba741ff741",
+    "differs_from_r2": true,
+    "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+    "r2_size": 2231692,
+    "package_version": "0.2.0",
+    "native_bundle": "1.0.9"
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "REPACK_1": "PASS",
+    "REPACK_2": "PASS",
+    "REPRODUCIBLE": "PASS",
+    "DELTA_BASE": "PASS",
+    "DELTA_R2": "PASS",
+    "R2_REPLAY": "PASS",
+    "R3_REPLAY": "PASS",
+    "UNIT_QT": "PASS",
+    "UNIT_SUMMARY": "PASS",
+    "COMPARE": "PASS",
+    "RETRY": "PASS",
+    "CLEANUP": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "APPLY": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files": [
+        "tests/test_panel.py"
+      ],
+      "delta": [
+        "src/xgw/watch/status.py"
+      ],
+      "names_count": 38,
+      "files_sha256": "40509c50…",
+      "delta_sha256": "b5961d74…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "main": "30bff0ad…",
+      "integration": "30bff0ad…",
+      "ahead_target": 84,
+      "ahead_r2_base": 24
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "81af56fd…"
+    },
+    "REPACK_1": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "vm": "vm1",
+      "size": 2231833,
+      "sha256": "9a4f7fac…",
+      "sidecar_sha256": "b3f87f62…",
+      "build_log_sha256": "d8817d45…"
+    },
+    "REPACK_2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "vm": "vm1",
+      "size": 2231833,
+      "sha256": "9a4f7fac…",
+      "sidecar_sha256": "b3f87f62…",
+      "build_log_sha256": "8692f0db…"
+    },
+    "REPRODUCIBLE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "identical": true,
+      "method": "cmp dist1/dist2 archives and sidecars"
+    },
+    "DELTA_BASE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=38",
+      "log_sha256": "6ed074ed…"
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "1e4a7581…"
+    },
+    "R2_REPLAY": {
+      "status": "PASS",
+      "rc": 0,
+      "replay_rc": 0,
+      "pytest_rc": 1,
+      "cases": 1,
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "expected_failure": {
+        "test": "tests.test_panel::test_state_counts_applied_servers_after_mobile_retirement",
+        "line": "tests/test_panel.py:3504",
+        "assertion": "state['nodes'] == {**previous, 'members': 3, 'spares': 58}",
+        "observed": "nodes members=5, spares=243 while lists have 3/58",
+        "message": "{'members': 5} != {'members': 3}; {'spares': 243} != {'spares': 58}"
+      },
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "manifest": "MATCH FILES=636",
+      "xml_sha256": "8ef50957…",
+      "log_sha256": "1e4a7581…",
+      "first_error": null
+    },
+    "R3_REPLAY": {
+      "status": "PASS",
+      "rc": 0,
+      "replay_rc": 0,
+      "pytest_rc": 0,
+      "cases": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb",
+      "manifest": "MATCH FILES=636",
+      "confirmations": [
+        "lists members=3, spares=58",
+        "nodes members=3, spares=58",
+        "CLI 'Узлов: 3 активных, 58 запасных'",
+        "LAN/status page same line",
+        "parsing statistics preserved",
+        "mobile group selection blocked"
+      ],
+      "xml_sha256": "5bf7a80e…",
+      "log_sha256": "670212b7…",
+      "first_error": null
+    },
+    "UNIT_QT": {
+      "status": "PASS",
+      "rc": 0,
+      "seconds": 4629,
+      "vm": "vm2",
+      "groups": {
+        "unit": {
+          "passed": 6552,
+          "skipped": 100,
+          "failure": 0,
+          "error": 0
+        },
+        "test_gui_poll": {
+          "passed": 12,
+          "skipped": 0
+        },
+        "test_gui_pool_replies": {
+          "passed": 53,
+          "skipped": 0
+        },
+        "test_gui_qt": {
+          "passed": 61,
+          "skipped": 0
+        },
+        "test_vpn_ui_dashboard": {
+          "passed": 97,
+          "skipped": 0
+        },
+        "test_vpn_ui_map_visibility": {
+          "passed": 1,
+          "skipped": 0
+        },
+        "test_vpn_ui_sidebar": {
+          "passed": 44,
+          "skipped": 0
+        },
+        "test_vpn_ui_window": {
+          "passed": 9,
+          "skipped": 0
+        }
+      },
+      "total": 6929,
+      "passed": 6829,
+      "skipped": 100,
+      "failure": 0,
+      "error": 0,
+      "gui_total": 277,
+      "coverage": {
+        "lines": [
+          45468,
+          51129
+        ],
+        "line_percent": 88.93,
+        "branches": [
+          14721,
+          17638
+        ],
+        "branch_percent": 83.46
+      },
+      "combined_junit_sha256": "aafb94d50f8214c7429da689639136abd4da66d12dccadff81e3220cbaa33144",
+      "coverage_xml_sha256": "6641bec78ed98a8876e595c7e6d283190a3e671d7c353cd9a946e83f24e48f0c",
+      "unit_qt_log_sha256": "37927efbb3949e917700738920959597c328981f3bbf79cace156cc7599b3087",
+      "first_error": null
+    },
+    "UNIT_SUMMARY": {
+      "status": "PASS",
+      "rc": 0,
+      "ok": true,
+      "required_checks": 9,
+      "required_passed": 9,
+      "total": {
+        "passed": 6829,
+        "skipped": 100,
+        "failure": 0,
+        "error": 0
+      },
+      "coverage": {
+        "branches": [
+          14721,
+          17638
+        ],
+        "lines": [
+          45468,
+          51129
+        ]
+      },
+      "summary_sha256": "d518bd6ec56bd62fa430def2dfaf58a48c754fa45e2f4d8d4d6fe162c6700bf2",
+      "environment_match": "PASS",
+      "offline_guest": "PASS",
+      "first_error": null
+    },
+    "COMPARE": {
+      "status": "PASS",
+      "rc": 0,
+      "old": 6751,
+      "old_skips": 100,
+      "new": 6929,
+      "new_skips_count": 100,
+      "added": 178,
+      "missing": 0,
+      "new_skips": 0,
+      "restored": 0,
+      "added_all_passed": true,
+      "skip_reasons_identical_to_r2": true,
+      "skip_reason_diffs": 0,
+      "three_count_tests_present": [
+        "test_state_counts_applied_servers_after_mobile_retirement",
+        "test_status_summary_uses_applied_roles_after_mobile_retirement",
+        "test_status_summary_handles_empty_view_and_missing_history"
+      ],
+      "added_by_module": {
+        "tests.test_release_health_watch": 94,
+        "tests.test_release_stable_health": 34,
+        "tests.test_release_backup_window": 14,
+        "tests.test_rotation_journal": 14,
+        "tests.test_release_window_archives": 10,
+        "tests.test_release_mobile_regression": 8,
+        "tests.test_runtime": 2,
+        "tests.test_panel": 1,
+        "tests.test_release_native_audit": 1
+      },
+      "compare_sha256": "73107f71c10eea7235645aea43ab485bc7d3873c475be955dffde2f3c512c536",
+      "first_error": null
+    },
+    "RETRY": {
+      "status": "PASS",
+      "rc": 0,
+      "reason": "qemu-img absent in Qt image; 14 qemu-img-dependent tests skipped in full run; prior qemu-img skip repeated",
+      "prep": {
+        "qemu_utils": "1:8.2.2+ds-0ubuntu1.20",
+        "qemu_img_version": "8.2.2",
+        "apt_update_rc": 0,
+        "apt_install_rc": 0,
+        "elapsed_s": 219,
+        "shutdown": "PASS"
+      },
+      "tests": 14,
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 16.02,
+      "qemu_img_txt_sha256": "6765c47f805f6772db527c64a59610c5e720c4433116842e4ca92b3a68929551",
+      "retry_xml_sha256": "67c175a15592fa00324111b1347b93bc40b80277d3ebf3ac9dafec1840a1c3ee",
+      "retry_log_sha256": "e1f68616ec5d3e7284863fe04ccfe203ec28ca93fe7f9882f6dfd0696f5afd5b",
+      "rc_log_sha256": "81435da4928793f606204cc26017df42e1997f735808d097e6ae298b53aceb5a",
+      "first_result_preserved": true,
+      "first_error": null
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_processes": 0,
+      "netns": 0,
+      "host_guest_tmp": 0,
+      "pin_removed": true,
+      "large_vm_disks_removed_after_extract": true,
+      "artifacts_private": true,
+      "first_error": null
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "vm1": {
+        "qemu_rc": 0,
+        "elapsed_s": 170,
+        "guest_power_down": true,
+        "io_errors_before": 0,
+        "io_errors_after": 0,
+        "image_check_rc": 0
+      },
+      "vm2": {
+        "qemu_rc": 0,
+        "elapsed_s": 4691,
+        "guest_power_down": true,
+        "io_errors_before": 0,
+        "io_errors_after": 0,
+        "image_check_rc": 0
+      },
+      "retry": {
+        "qemu_rc": 0,
+        "elapsed_s": 73,
+        "guest_power_down": true,
+        "io_errors_before": 0,
+        "io_errors_after": 0,
+        "image_check_rc": 0
+      },
+      "prep": {
+        "qemu_rc": 0,
+        "guest_power_down": true,
+        "elapsed_s": 219
+      },
+      "shutdown_json_sha256": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+      "first_error": null
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "timeline_utc": {
+    "start": "2026-12-29T05:16:30Z",
+    "vm1_start": "2026-12-29T05:18:19Z",
+    "vm1_guest_start": "2026-12-29T05:18:57Z",
+    "vm1_guest_end": "2026-12-29T05:20:59Z",
+    "vm1_end": "2026-12-29T05:21:09Z",
+    "vm2_start": "2026-12-29T05:23:22Z",
+    "vm2_guest_start": "2026-12-29T05:24:08Z",
+    "vm2_guest_end": "2026-12-29T06:41:24Z",
+    "vm2_end": "2026-12-29T06:41:33Z",
+    "qaprep": "2026-12-29T06:46:32Z-2026-12-29T06:50:11Z",
+    "retry_guest_start": "2026-12-29T06:53:54Z",
+    "retry_guest_end": "2026-12-29T06:54:13Z",
+    "retry_end": "2026-12-29T06:55:35Z",
+    "finished": "2026-12-29T06:57:56Z"
+  },
+  "sections": {
+    "r2_replay_expected_failure": {
+      "test": "test_state_counts_applied_servers_after_mobile_retirement",
+      "lists": {
+        "members": 3,
+        "spares": 58
+      },
+      "nodes_reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "review": "exactly one failure; compare to state['nodes']; all other checks absent"
+    },
+    "r3_replay": {
+      "tests_passed": 5,
+      "confirmed": [
+        "lists 3/58",
+        "summary nodes 3/58",
+        "CLI line 3 active / 58 spares",
+        "LAN status page line",
+        "parsing stats preserved (dropped/duplicates/excluded) and DB summary untouched",
+        "mobile group selection blocked / aliases consistent"
+      ]
+    },
+    "unit_qt": {
+      "groups": 8,
+      "total": 6929,
+      "passed": 6829,
+      "skipped": 100,
+      "failed": 0,
+      "errors": 0,
+      "coverage_lines": "45468/51129 (88.93%)",
+      "coverage_branches": "14721/17638 (83.46%)"
+    },
+    "skips": {
+      "total": 100,
+      "identical_to_r2": true,
+      "new_skips": 0,
+      "restored": 0,
+      "qemu_img_skips": 14,
+      "qemu_img_skips_closed_by_retry": 14,
+      "categories": {
+        "no_xgw_xray_bin_api": 24,
+        "need_nft_and_root": 17,
+        "qemu_img": 14,
+        "need_xray_singbox_and_root": 9,
+        "no_xray_live_apply": 7,
+        "isolated_systemd_recovery": 4,
+        "isolated_xray_transition": 4,
+        "isolated_root_preflight": 4,
+        "no_xray_live_check": 2,
+        "need_xray": 2,
+        "two_pinned_xray_binaries": 2,
+        "other_single_reasons": 11
+      }
+    },
+    "compare": {
+      "old": 6751,
+      "new": 6929,
+      "added": 178,
+      "missing": 0,
+      "new_skips": 0,
+      "restored": 0,
+      "added_all_passed": true
+    },
+    "failing_environment_claims": 0
+  },
+  "first_error": null,
+  "first_error_by_phase": {
+    "PIN": null,
+    "TARGET_HEADS": null,
+    "INPUTS": null,
+    "REPACK_1": null,
+    "REPACK_2": null,
+    "REPRODUCIBLE": null,
+    "DELTA_BASE": null,
+    "DELTA_R2": null,
+    "R2_REPLAY": null,
+    "R3_REPLAY": null,
+    "UNIT_QT": null,
+    "UNIT_SUMMARY": null,
+    "COMPARE": null,
+    "RETRY": null,
+    "CLEANUP": null,
+    "SHUTDOWN": null,
+    "OVERALL": null
+  },
+  "artifacts": {
+    "a_log": "70a1147eb8c2185296cf4a9314bb165d834c4edb02c81d32dd07d2c1786cd43e",
+    "b1_log": "c7e5c87dc357033ea2ec941ebbdc17d275b77ed3f3160bc082b185dc3348c66d",
+    "files": "40509c50784cd03d17231c5cac08a3ca82b423331757596a5ea27e1717da4234",
+    "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+    "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+    "sources_sha256": "81af56fd13be84e2013d681161042750b357c983b69922d7ea2b7caa1771e0f3",
+    "candidate_tar": "f413da0dfcb17426ed41dcca1a9427d5ee7f1c40e0ac5c279e476fbf4a977ff7",
+    "parent_tar": "8173e5c743b24ac7e07da4700534765b939352ff0d73ce443b143850b8d9ae48",
+    "code_bundle": "c926dca11e9cc74f561f60668dd21ba5265cc15015f4392142cad8926e39e46d",
+    "r3_archive": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+    "r3_sidecar": "b3f87f62bf65abe263a8d8a96d3df1f5272dec9e9524d3b031094cba741ff741",
+    "r3_size": "2231833",
+    "build1_log": "d8817d459665a01b5eab204808b6124ad9dbf3201a37f44e80621c3845cbb75a",
+    "build2_log": "8692f0dbd5d6fd90ab10d4b12dd142d43045091c8bede4af8b189080b6bcc5bf",
+    "base_log": "6ed074ed2cbefb70129a3da0f0d72b63e7cb96ab15cd0e6a7ce1a1d9e7f23f20",
+    "r2_delta_log": "1e4a758184e6728956457264d5ac164e9e70c2ec6aa40d177ccdb58f501e14b2",
+    "r2_xml": "8ef509571dd7d6066d16d029f1726a54c92ac21ae165940c73c319ffff7453c9",
+    "r3_xml": "5bf7a80e4a227ecc67c5407fea9d67c56129f818d4f1b9dfb6e0d34e4e7c96df",
+    "r2_replay_log": "1e4a758184e6728956457264d5ac164e9e70c2ec6aa40d177ccdb58f501e14b2",
+    "r3_replay_log": "670212b725460a9c3bead34111a32a7cb03521b633a041c57075dfd8c775f186",
+    "vm1_serial": "8f9cbaa4b21eaf017b53575ad1355e8291f1c3a41e665c2d09624925c5d91cca",
+    "vm1_host": "e27712d13c0d817502f27410c9fc2fba56c4f16a58f35a7c28ccb625e234c97b",
+    "unit_qt_log": "37927efbb3949e917700738920959597c328981f3bbf79cace156cc7599b3087",
+    "summary_json": "d518bd6ec56bd62fa430def2dfaf58a48c754fa45e2f4d8d4d6fe162c6700bf2",
+    "compare_json": "73107f71c10eea7235645aea43ab485bc7d3873c475be955dffde2f3c512c536",
+    "unit_qt_rc_log": "5090fa6fdb75a9fe6399e797de444dad351dc95ec7f41e3dd5941feadc829b05",
+    "environment_txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "prepare_log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4",
+    "junit_combined": "aafb94d50f8214c7429da689639136abd4da66d12dccadff81e3220cbaa33144",
+    "junit_unit": "c6cc9fec7195d30c7dd44f2b2342cc1080e541e327d02131f8ff8798a7a803ef",
+    "junit_group_hashes": {
+      "test_gui_poll": "38409db653e1f5e938759913a6f31d10b4cfb4915429954edffcdb0f0e595c99",
+      "test_gui_pool_replies": "95b958cc246edc29ddb04cd28c1818eefd8de02b334d236aec7c4c6f239a187c",
+      "test_gui_qt": "b932c5ece3e97386500ed1a363d10ee677aeee4df9e4d5bfa02aefcca6d4f773",
+      "test_vpn_ui_dashboard": "c74620a5802ea56b7233525abe1ee465a8b0138e7259172ed12b9adf92e22a76",
+      "test_vpn_ui_map_visibility": "4884eee8c13d0c81d2da3542fe16e360527bcd6f97daeec2875c272d2047c773",
+      "test_vpn_ui_sidebar": "8ef84e380196e40e290c9786de1916ca5d0743494deffdb739166bba306f9faf",
+      "test_vpn_ui_window": "d1d98cb78a2e9d2cb5dc6811c68c0ccaac878c0c56a8d84f23c3a53576aa6218"
+    },
+    "coverage_xml": "6641bec78ed98a8876e595c7e6d283190a3e671d7c353cd9a946e83f24e48f0c",
+    "vm2_serial": "6ed67e88d870fd39b2ea4a551b6a07e1d27d38c5af851abc6044eb24abad79af",
+    "vm2_host": "01954665672f93bf99779728aba19ab042b4c383734ea164aa2d72ebc448a526",
+    "retry_xml": "67c175a15592fa00324111b1347b93bc40b80277d3ebf3ac9dafec1840a1c3ee",
+    "retry_log": "e1f68616ec5d3e7284863fe04ccfe203ec28ca93fe7f9882f6dfd0696f5afd5b",
+    "retry_qemu_img_txt": "6765c47f805f6772db527c64a59610c5e720c4433116842e4ca92b3a68929551",
+    "retry_rc_log": "81435da4928793f606204cc26017df42e1997f735808d097e6ae298b53aceb5a",
+    "retry_serial": "4b10b2678425069092fb15a9342afd9e1af206fd4136cf0fa86a45bb5bd5c600",
+    "qaprep_serial": "49b30f78f1ba995cec7d9460c8023e6f8e0299cebaf745490bee9974d447e482",
+    "shutdown_json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "guest_instance_digest": "f8697058a7fbb02e5dcb61adc5c9cb2514ae6462197c9a2114e997a3fc5286d8"
+  },
+  "preservation": {
+    "inputs_private": true,
+    "r2_archive_private": true,
+    "r3_archive_private": true,
+    "junit_private": true,
+    "logs_private": true,
+    "coverage_private": true,
+    "artifacts_private": true,
+    "old_reports_untouched": true,
+    "gateway_untouched": true,
+    "published_raw_xml": false,
+    "published_raw_logs": false,
+    "published_paths": false,
+    "published_configs": false
+  },
+  "limitations": [
+    "full CI ran in the prepared Qt environment without qemu-img; 14 qemu-img-dependent skips repeated and were closed by a separate fresh retry (14/14) on the same candidate.tar in a disposable overlay with qemu-utils 8.2.2 installed during a prep session",
+    "R3 is a candidate archive built for acceptance; it is not installed on the working gateway; R3 label keeps package version 0.2.0 and native bundle 1.0.9"
+  ],
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
