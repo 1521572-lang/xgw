@@ -1,0 +1,248 @@
+{
+  "schema": 1,
+  "job_id": "p1-selective-socket-sampling-2026-12-29-6eddcf76",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "synthetic T04 checks incomplete; live acceptance remains open",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "task_sha": "8a222b5e1c784f7b1cf61f88b32ba6e77ebf509e",
+  "task_sha256": "8ad0acb35bfada4074f0a51a2d577e8386271b7e6b2ce9dcbbe2f834a087f6c4",
+  "candidate": "6eddcf76a3ff61a7cf49caa956e48ce3b6ca42ab",
+  "parent": "d10bf71179ccad6abd127c710e5d7790131684b7",
+  "bundle_ref": "refs/heads/codex/selective-socket-sampling-20261229",
+  "bundle_sha256": "ebef4db1da62016c6f60efa9c8b4025acc75eaaf6337fed3744676fe39143517",
+  "candidate_tar_sha256": "9df7b42f78bfe7de1d5320380b155ec166e1d2e7d040a94c9e170fd1abda86a4",
+  "parent_tar_sha256": "e97575727ddfd940e239d532e38b1e515a32cb28413d75126587ce9a18eb19a8",
+  "files_sha256": "764b7e4e0804ad5bcf81fc9b754ff6cbeac44dd3a3a7e1b15989df4d73ac4eb4",
+  "files": [
+    "docs/helpers/headless_playback.py",
+    "docs/helpers/selective_flow_evidence.py",
+    "tests/test_playback_seek_flow.py",
+    "tests/test_playback_seek_replay.py",
+    "tests/test_selective_fallback_evidence.py",
+    "tests/test_selective_split_evidence.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "79957d682acd41ca5344298a6d7d96760190f5af",
+  "prior_report_md_sha256": "6d13044162265d6758b354b01b2631dc7bb66848930e59bae87de3638af05774",
+  "prior_report_json_sha256": "80748d35866cd23b8cfc370d13c8e431d9fae1c41fafe89887e7c6546f304d27",
+  "started_at_utc": "2026-12-29T16:01:30Z",
+  "finished_at_utc": "2026-12-29T16:03:02Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 99,
+    "ahead_of_r2_base": 39
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "6af602619e48f2d80225753877178868644dda401388f3d47a115fde6308d0c6",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "9df7b42f78bfe7de1d5320380b155ec166e1d2e7d040a94c9e170fd1abda86a4",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "parent.tar": "e97575727ddfd940e239d532e38b1e515a32cb28413d75126587ce9a18eb19a8",
+      "prior.xml": "545a087d6c0145a8051b90a97e5698c24f1a708d35d307074ea7df3507340646"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "BLOCKED",
+    "FAST_PEERS": "PARTIAL",
+    "CAPTURE_REPLAY": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "NOT_RUN",
+    "OVERALL": "BLOCKED",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "CONTRACTS",
+    "tests": [
+      "tests.test_selective_split_evidence::test_media_alone_does_not_check_ordinary_https[fast_gap]",
+      "tests.test_selective_split_evidence::test_control_rejects_false_split[fast_gap]"
+    ],
+    "observed": "media-alone: result['ok'] is False; control: reason='playback_or_route_unconfirmed' instead of 'media_overlap_unconfirmed'",
+    "cause": "fast_gap has an intermediate fast socket read with empty sockets between two valid reads; new _capture_rows/_consistent_sockets path accepts it into the window but playback/route calculation then becomes unconfirmed instead of preserving playback/route while leaving media overlap unconfirmed",
+    "deterministic": true,
+    "environment_related": false
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "764b7e4e…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 99,
+      "ahead_r2_base": 39
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "6af60261…"
+    },
+    "CONTRACTS": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "tests.test_selective_split_evidence::test_media_alone_does_not_check_ordinary_https[fast_gap]: result['ok'] is False; second failure test_control_rejects_false_split[fast_gap] got playback_or_route_unconfirmed instead of media_overlap_unconfirmed",
+      "tests": 301,
+      "passed": 299,
+      "failed": 2,
+      "skipped": 0,
+      "seconds": 8.11,
+      "groups": {
+        "test_playback_seek_flow": 65,
+        "test_playback_seek_replay": 52,
+        "test_selective_split_evidence": 88,
+        "test_selective_fallback_evidence": 96
+      },
+      "contracts_pass_created": false,
+      "contract_check_run": false,
+      "xml_sha256": "810a49198615bdc2554abd90d11ede28c37ce9314805befefc891f3237948a08",
+      "log_sha256": "1acea45cc1ad936066b0ac09edae3e6fe47f201282421fc16cc0cd7b40984f6f"
+    },
+    "FAST_PEERS": {
+      "status": "PARTIAL",
+      "total": 18,
+      "passed": 16,
+      "failed": 2,
+      "passed_cases": [
+        "test_fast_peers_reject_incoherent_reads[wrong_phase]",
+        "test_fast_peers_reject_incoherent_reads[bad_list]",
+        "test_fast_peers_reject_incoherent_reads[too_many]",
+        "test_fast_peers_reject_incoherent_reads[overlap]",
+        "test_fast_peers_reject_incoherent_reads[rewind]",
+        "test_fast_peers_reject_incoherent_reads[different_peer]",
+        "test_fast_peers_reject_incoherent_reads[duplicate]",
+        "test_fast_peers_reject_incoherent_reads[next_tick]",
+        "test_fast_peers_requires_both_options[flags0]",
+        "test_fast_peers_requires_both_options[flags1]",
+        "test_fast_peers_requires_both_options[flags2]",
+        "test_fast_peers_skips_late_reads",
+        "test_media_alone_does_not_check_ordinary_https[fast_single]",
+        "test_control_rejects_false_split[fast_single]",
+        "test_split_requires_media_and_one_subscription[fast_peers]",
+        "test_worker_return[fast_peers]"
+      ],
+      "failed_cases": [
+        "test_media_alone_does_not_check_ordinary_https[fast_gap]",
+        "test_control_rejects_false_split[fast_gap]"
+      ],
+      "reason": "fast_gap intermediate fast read with empty sockets between two valid reads causes playback_or_route_unconfirmed instead of media_overlap_unconfirmed with preserved playback/route"
+    },
+    "CAPTURE_REPLAY": {
+      "status": "PASS",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "cases": [
+        "test_capture_to_replay_without_player[6.5-485.25-flags0]",
+        "test_capture_to_replay_without_player[600-605-flags1]",
+        "test_capture_to_replay_without_player[6.5-485.25-flags2]",
+        "test_capture_to_replay_without_player[6.5-485.25-flags3]"
+      ],
+      "note": "replay without mpv and preserved counters/quality; replay CLI offline/privacy tests passed"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": null,
+      "first_error": null,
+      "prior_xml_sha256": "545a087d…",
+      "previous_cases": 178,
+      "present": 178,
+      "all_passed": true,
+      "added": 123,
+      "removed": 0,
+      "note": "verified separately against prior.xml; formal contract-check not executed because contracts failed"
+    },
+    "DELTA_R2": {
+      "status": "NOT_RUN",
+      "rc": null,
+      "first_error": "B2 gate requires CONTRACTS=PASS"
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "CONTRACTS 299/301: fast_gap failures"
+    }
+  },
+  "findings": {
+    "fast_gap_reproduction": "HTTPS 104.2-104.9 s; fast reads 104.25-104.26 (valid), 104.50-104.51 (sockets: []), 104.75-104.76 (valid); expected playback/route confirmed and media_overlap_unconfirmed; actual playback_or_route_unconfirmed",
+    "counterparts_passed": "fast_single, fast_peers, requires_both_options, skips_late_reads, 8 incoherent-read cases, worker_return[fast_peers]",
+    "replay": "capture-to-replay without player 4/4 passed; replay CLI offline/privacy passed",
+    "prior_coverage": "178 prior identifiers all present and passed; 123 added; no removals"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "CONTRACTS blocked at 299/301; contract-check and archive delta not run",
+    "both failures concern the same fast_gap synthetic case; other 16 fast-peer scenarios passed",
+    "PASS of CAPTURE_REPLAY and PRIOR_XML does not complete T04; live acceptance remains open",
+    "no gateway access; no live RustDesk/YouTube checks"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_private_materials": false
+  },
+  "live_rustdesk_detail": "NOT_RUN",
+  "live_youtube_detail": "NOT_RUN",
+  "day_selective_detail": "NOT_RUN"
+}
