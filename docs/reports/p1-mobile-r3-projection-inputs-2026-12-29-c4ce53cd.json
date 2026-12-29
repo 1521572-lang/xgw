@@ -1,0 +1,393 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-r3-projection-inputs-2026-12-29-c4ce53cd",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "PASS only relates to the comparison; HOST_PROJECTION blocked",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "gateway_access": "read_only",
+  "task_sha": "5345c917d7cac1e81683a7de4c83bdda16e7b787",
+  "task_sha256": "d3138ad0ebedc2e8512d26d018a6ba489f1bfc64580334fd7c46d7414ec851a7",
+  "candidate": "c4ce53cd0d967feda7626bb744f495c429bf9d0f",
+  "parent": "12cdc51423719a9c9632a669af03dd3b267cdbe2",
+  "bundle_ref": "refs/heads/codex/mobile-r3-projection-inputs-20261229",
+  "bundle_sha256": "bc82de1bc5e3cc7760d57fd8ebf3bb21b2fc78e1c62b4bf465b35bfa6c5a4b14",
+  "candidate_tar_sha256": "4549add995e2d4d30f85dcdb602575f71a9ae1009d0dd7f2fd8a7da6f1c28fd9",
+  "parent_tar_sha256": "3fb0827fcafd0d6c8043903311fb129b7fba2e26a2f0ad04566fd5cdd0beea3c",
+  "files_sha256": "307a531f851a63aa7cc38c05d7a5130cd294ee2e443e8e5afb84a04651feda5d",
+  "files": [
+    "docs/helpers/xray_restart_sections.py",
+    "tests/test_xray_restart_sections.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "c2e94d161459d79554bda32f575b0b25fdfb296a",
+  "prior_report_md_sha256": "6409c3ae7ce42290aadad1ae0c08f614f1ed8051d494a59e586ae0afb3434b26",
+  "prior_report_json_sha256": "6d7b53037712b2fafdf8b307fca8cf62408f48c8b35781a0d41581ca26ecdd83",
+  "started_at_utc": "2026-12-29T14:51:30Z",
+  "finished_at_utc": "2026-12-29T14:54:59Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 96,
+    "ahead_of_r2_base": 36
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "f56e5de2d1f1e088dca6ec391348cb842b7cbc78ab7ea7957e8df0fb06ff6bfb",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "4549add995e2d4d30f85dcdb602575f71a9ae1009d0dd7f2fd8a7da6f1c28fd9",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "prior.xml": "c0f24ac06e5dca95ee18255eefd0915f26ac758306e39d9466426f53df0c4374"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "DNS_PROJECTION": "PASS",
+    "DNS_INPUTS": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "LIVE_COUNTS": "OBSERVED",
+    "HISTORY": "PASS",
+    "HOST_INPUTS": "OBSERVED",
+    "HOST_PROJECTION": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "HOST_PROJECTION",
+    "reason": "INPUTS_UNAVAILABLE",
+    "eligible": false,
+    "inputs": {
+      "settings": "denied",
+      "panel": "denied",
+      "xray": "denied",
+      "probe_fallback": "denied"
+    },
+    "invoked": false,
+    "effect": "applied vs projected DNS section not compared; source of current difference not established",
+    "retry": "not performed"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "307a531f…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 96,
+      "ahead_r2_base": 36
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "f56e5de2…"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 53,
+      "passed": 53,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 3.32,
+      "deselected": 61,
+      "groups": {
+        "test_xray_restart_sections": 35,
+        "test_diff": 12,
+        "test_singbox_generations": 3,
+        "test_generator": 3
+      },
+      "dns_projection_cases": 9,
+      "dns_inputs_cases": 9,
+      "xml_sha256": "9f0c17ccabe50da7b9c161ab82465579d0606151ff9265d0272639c049d4f85a",
+      "log_sha256": "52eb594bb32d9042da7ee5956207df091bea0f4efffa9f8a9df8bf04b8ef7d86",
+      "check_log_sha256": "c142d7caa2f5e0e814edd04e1ea9fdb0872dfa97053ea4cbb559b0d0baa7dca7"
+    },
+    "DNS_PROJECTION": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 9
+    },
+    "DNS_INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 9,
+      "new_cases": [
+        "test_dns_input_projection_reports_build_failure_without_details",
+        "test_dns_input_projection_reports_invalid_settings_without_details",
+        "test_dns_input_projection_reports_settings_denied_without_details",
+        "test_dns_input_status_blocks_denied_optional_file",
+        "test_dns_input_status_blocks_missing_required_files",
+        "test_dns_input_status_blocks_nonregular_inputs",
+        "test_dns_input_status_distinguishes_denied_metadata_and_unknown",
+        "test_dns_input_status_rejects_mixed_actions",
+        "test_dns_input_status_uses_metadata_only_and_hides_paths"
+      ]
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "c0f24ac0…",
+      "previous_cases": 44,
+      "keys_equal_new_minus_9_dns_input": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "LIVE_COUNTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "state": "HEALTHY",
+      "snapshot_age_s": 14.3,
+      "snapshot_time_state": "fresh",
+      "ready": true,
+      "reasons": [],
+      "members": {
+        "alive": 3,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "spares": {
+        "total": 58,
+        "last_scan_ok_or_slow": 48
+      },
+      "eligible_spares": 48,
+      "paths": 36,
+      "other_paths": 35,
+      "decision": "state_not_eligible",
+      "watchdog_phase": "complete",
+      "assembly_state": "idle",
+      "replacement_unavailable": false,
+      "json_sha256": "d7c83df9f471bbf7b6bd326d9d8619783a462fff90dec5cb4de97d8628ca8b7a"
+    },
+    "HISTORY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "window_start": "2026-12-29T14:20:00Z",
+      "window_end": "2026-12-29T14:40:00Z",
+      "window_s": 1200,
+      "records": 110,
+      "outside_records": 0,
+      "records_without_timestamp": 0,
+      "events": {
+        "build_started": 1,
+        "generation_prepare_failed": 2,
+        "build_discarded": 0,
+        "generation_changed": 0,
+        "rotation_committed": 0,
+        "rotation_build_error": 0
+      },
+      "generation_prepare_failures": {
+        "xray_restart_required": 2
+      },
+      "sections_dns": 2,
+      "build": {
+        "start_us": 136639116,
+        "utc": "14:22:16.639"
+      },
+      "prepare_failures_us": [
+        1111281,
+        142563015
+      ],
+      "preparation_history": {
+        "attempts": [
+          {
+            "failed_us": 1111281,
+            "outcome": "unconfirmed",
+            "source": null,
+            "start_us": null,
+            "terminal_us": null
+          },
+          {
+            "failed_us": 142563015,
+            "outcome": "aborted",
+            "source": "profile_apply",
+            "start_us": 136639116,
+            "terminal_us": 159590828
+          }
+        ],
+        "by_source": {
+          "profile_apply": 1
+        }
+      },
+      "confirmed_operations": 1,
+      "unconfirmed_operations": 1,
+      "transitions": [
+        {
+          "from": "HEALTHY",
+          "to": "DEGRADED",
+          "offset_us": 92918330,
+          "utc": "14:21:32.918"
+        },
+        {
+          "from": "DEGRADED",
+          "to": "HEALTHY",
+          "offset_us": 395424970,
+          "utc": "14:26:35.424",
+          "previous_episode_duration_s": 302.506
+        },
+        {
+          "from": "HEALTHY",
+          "to": "DEGRADED",
+          "offset_us": 442088656,
+          "utc": "14:27:22.088"
+        },
+        {
+          "from": "DEGRADED",
+          "to": "HEALTHY",
+          "offset_us": 594866661,
+          "utc": "14:29:54.866",
+          "previous_episode_duration_s": 152.778
+        }
+      ],
+      "prior_check_interval": {
+        "start": "14:23:00",
+        "end": "14:24:25",
+        "inside_first_degraded_episode": true,
+        "episode_start": "14:21:32.918",
+        "episode_end": "14:26:35.424",
+        "recovery_at": "14:26:35.424"
+      },
+      "replacements": false,
+      "generation_changes": 0,
+      "roster_changes_observed": false,
+      "apply_sources": {},
+      "related_changes_all_zero": true,
+      "rotation_apply_all_zero": true,
+      "history_json_sha256": "6593aef8a4c61761a0151fd86e2b9744c12bfade96d0d4638d621d43336a749a",
+      "history_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "HOST_INPUTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "eligible": false,
+      "inputs": {
+        "settings": "denied",
+        "panel": "denied",
+        "xray": "denied",
+        "probe_fallback": "denied"
+      },
+      "unavailable_inputs": [
+        "settings",
+        "panel",
+        "xray",
+        "probe_fallback"
+      ],
+      "metadata_only": true,
+      "json_sha256": "65e3f083ed5ef6282900e976508edff640c9d4fa8b524f4ae56c75afae29dac7",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "HOST_PROJECTION": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "INPUTS_UNAVAILABLE",
+      "eligible": false,
+      "invoked": false,
+      "safe_code": null,
+      "config_difference_source": "not established",
+      "retry_with_other_rights": "not performed"
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "HOST_PROJECTION blocked: INPUTS_UNAVAILABLE (all four projection inputs denied)"
+    }
+  },
+  "findings": {
+    "prior_interval_explained": "14:23:00–14:24:25 was entirely inside first DEGRADED episode 14:21:32.918–14:26:35.424 (302.506 s); recovery 14:26:35.424; second episode 14:27:22.088–14:29:54.866 (152.778 s)",
+    "preparation": "2 DNS restart-required failures; 1 confirmed profile_apply aborted; 1 unconfirmed; no replacements/generation changes",
+    "inputs": "all four projection inputs denied (settings, panel, xray, probe_fallback); eligible=false; metadata only",
+    "current_snapshot": "HEALTHY 3/0/0, 3/58 lists vs 5/243 nodes, match=false, fresh 14.3 s, 48/58 spares OK/SLOW, eligible 48 spares on 36 paths"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "limitations": [
+    "HOST_PROJECTION blocked because all four projection inputs are denied; source of the current applied-vs-projected DNS difference not established",
+    "first preparation failure unconfirmed (no visible build start in window); second confirmed profile_apply aborted",
+    "availability now does not prove the cause of the earlier XRAY_PROJECTION_UNAVAILABLE; no retry with other rights",
+    "participants not linked across runs; history shows state recovery only, no replacement operations"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_config_values": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
