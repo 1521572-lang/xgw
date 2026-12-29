@@ -1282,7 +1282,13 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     pool_replies = os.environ.get("XGW_TEST_RELEASE_POOL_REPLIES") == "1"
     mobile_group = os.environ.get("XGW_TEST_RELEASE_MOBILE_GROUP") == "1"
     status_only = os.environ.get("XGW_TEST_RELEASE_STATUS_ONLY") == "1"
-    if status_only:
+    subscription_picker = os.environ.get("XGW_TEST_RELEASE_SUBSCRIPTION_PICKER") == "1"
+    assert not (status_only and subscription_picker)
+    status_pair = status_only or subscription_picker
+    if subscription_picker:
+        picker_probe = (REPO / "docs/helpers/release_subscription_probe.py").read_text(
+            encoding="utf-8")
+    if status_pair:
         assert mobile_group and gui_assets
     if mobile_group:
         assert pool_replies and panel_snapshot
@@ -1315,15 +1321,21 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     previous_bundle = previous_source / zapret2_bundle.RELATIVE
     if previous_bundle.is_dir():
         shutil.copytree(previous_bundle, previous / zapret2_bundle.RELATIVE)
-    if status_only:
+    if status_pair:
         from docs.helpers import install_code_readiness as readiness
 
         old = readiness.manifest(previous)
         new = readiness.manifest(release)
         assert old.keys() == new.keys() and len(old) == 636
-        assert {name for name in old if old[name] != new[name]} == {
-            readiness.PACKAGE / "watch/status.py"
-        }
+        changed = {readiness.PACKAGE / "watch/status.py"}
+        if subscription_picker:
+            from docs.helpers import release_web_rollback as audit
+
+            changed.update(readiness.PACKAGE / name for name in ("gui/listing.py", "gui/pages.py"))
+            desktop = readiness.PACKAGE / "_desktop"
+            changed.update(desktop / path for path in audit.PICKER_FILES.values())
+            changed.update(desktop / "vpn_ui/xgw" / name for name in ("sidebar.py", "catalog.py"))
+        assert {name for name in old if old[name] != new[name]} == changed
 
     def put_cores():
         accepted = {}
@@ -1502,13 +1514,13 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             panel_state = _panel_state(gw)
             card = panel_state["zapret2"]
             assert card["mode"] == "off" and card["without_vpn"] is False, phase
-            if source == release or status_only:
+            if source == release or status_pair:
                 assert card["youtube_scope"] is True, phase
             else:
                 assert "youtube_scope" not in card, phase
-            scope = "TRUE" if source == release or status_only else "ABSENT"
+            scope = "TRUE" if source == release or status_pair else "ABSENT"
             print(f"RELEASE_YOUTUBE_SCOPE {phase} SCOPE={scope} MODE=off", flush=True)
-            if status_only:
+            if status_pair:
                 nodes = panel_state["nodes"]
                 counts = {key: len(panel_state[key]) for key in ("members", "spares")}
                 matched = all(nodes.get(key) == value for key, value in counts.items())
@@ -1555,7 +1567,10 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         if panel_snapshot:
             files["PANEL_CODE"] = ("src/xgw/watch/panel.py", "watch/panel.py")
             files["PANEL_NETCHECK"] = ("src/xgw/watch/panel_netcheck.py", "watch/panel_netcheck.py")
-        if status_only:
+        if subscription_picker:
+            for label, path in audit.PICKER_FILES.items():
+                files[label] = (path, "_desktop/" + path)
+        if status_pair:
             files["STATUS"] = ("src/xgw/watch/status.py", "watch/status.py")
         if selective_routes:
             files["ROUTE_BUILDER"] = ("src/xgw/generator/builder.py", "generator/builder.py")
@@ -1607,6 +1622,8 @@ observed = {
 for label, module in (
     ("SIDEBAR", "vpn_ui.xgw.sidebar"),
     ("GUI_CATALOG", "vpn_ui.xgw.catalog"),
+    ("GUI_BACKEND", "vpn_ui.xgw.backend"),
+    ("GUI_OVERVIEW", "vpn_ui.xgw.overview"),
     ("GUI_LISTING", "xgw.gui.listing"),
     ("GUI_PAGES", "xgw.gui.pages"),
     ("GUI_WINDOW", "vpn_ui.xgw.window"),
@@ -1651,21 +1668,25 @@ print(json.dumps(observed))
         assert observed == expected, phase
         if selective_routes:
             policy = box.run("python3", "-I", "-B", "-c", route_probe, timeout=30).stdout.strip()
-            assert policy == ("R2" if source == release or status_only else "V020"), phase
+            assert policy == ("R2" if source == release or status_pair else "V020"), phase
             print(f"RELEASE_ROUTE_POLICY {phase} {policy}", flush=True)
         if pool_replies:
             replies = box.run("python3", "-I", "-B", "-c", pool_probe, timeout=30).stdout.strip()
-            assert replies == ("FRESH_ONLY" if source == release or status_only else "V020"), phase
+            assert replies == ("FRESH_ONLY" if source == release or status_pair else "V020"), phase
             print(f"RELEASE_POOL_REPLIES {phase} {replies}", flush=True)
         if mobile_group:
             policy = box.run("python3", "-I", "-B", "-c", mobile_probe, timeout=30).stdout.strip()
-            if source == release or status_only:
+            if source == release or status_pair:
                 assert policy == "LOCKED" and panel_state["mobile_lists"] is False, phase
                 assert panel_state["mobile_servers"] == [], phase
             else:
                 assert policy == "V020" and "mobile_lists" not in panel_state, phase
                 assert "mobile_servers" not in panel_state, phase
             print(f"RELEASE_MOBILE_GROUP {phase} {policy}", flush=True)
+        if subscription_picker:
+            result = box.run("python3", "-I", "-B", "-c", picker_probe, timeout=30).stdout.strip()
+            assert result == ("NUMBERED" if source == release else "LEGACY"), phase
+            print(f"RELEASE_SUBSCRIPTION_PICKER {phase} {result}", flush=True)
         for label, checksum in observed.items():
             state = "ABSENT" if checksum is None else f"SHA256={checksum}"
             print(f"RELEASE_{label} {phase} {state}", flush=True)

@@ -33,6 +33,13 @@ FILES = {
     "ZAPRET2_CONTROL": "src/xgw/watch/zapret2_control.py",
     "ZAPRET2_MANAGEMENT": "src/xgw/watch/zapret2_management.py",
 }
+PICKER_FILES = {
+    "GUI_BACKEND": "vpn_ui/xgw/backend.py",
+    "GUI_OVERVIEW": "vpn_ui/xgw/overview.py",
+}
+PICKER_DELTA = frozenset({
+    "STATUS", "GUI_LISTING", "GUI_PAGES", "GUI_CATALOG", "SIDEBAR", *PICKER_FILES,
+})
 ROUTES = {
     "ROUTE_BUILDER": "src/xgw/generator/builder.py",
     "ROUTE_SELECTIVE": "src/xgw/zapret2.py",
@@ -84,14 +91,17 @@ ARCHIVE_QT = {
 
 
 def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False,
-                 mobile: bool = False, status_only: bool = False) -> None:
+                 mobile: bool = False, status_only: bool = False,
+                 picker: bool = False) -> None:
     target = TARGET | ROUTE_TARGET if routes else TARGET
     if replies:
         target = target | POOL_TARGET
     if mobile:
         target = target | MOBILE_TARGET
-    if status_only:
+    if status_only or picker:
         target = target | {"test_release_status_rollback": 6}
+    if picker:
+        target = target | {"test_release_subscription_rollback": 12}
     suites = ("TARGET", "SYSTEM", "ARCHIVE_QT") if replies else ("TARGET", "SYSTEM")
     for suite in suites:
         cases = read(directory / f"{suite}.xml", Path.cwd())
@@ -112,13 +122,16 @@ def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False
 
 
 def hashes(path: Path, expected: str, *, routes: bool = False,
-           replies: bool = False, status_only: bool = False) -> dict[str, str]:
+           replies: bool = False, status_only: bool = False,
+           picker: bool = False) -> dict[str, str]:
     if digest(path) != expected:
         raise ValueError("archive_digest")
     result = {}
     with tarfile.open(path, "r:gz") as archive:
         files = WEB | FILES | (ROUTES if routes else {}) | (POOL if replies else {})
-        if status_only:
+        if picker:
+            files.update(PICKER_FILES)
+        if status_only or picker:
             files["STATUS"] = "src/xgw/watch/status.py"
         for key, name in files.items():
             member = archive.getmember("xgw/" + name)
@@ -131,7 +144,8 @@ def hashes(path: Path, expected: str, *, routes: bool = False,
 
 def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
            base_stamp: str, new_stamp: str, *, routes: bool = False,
-           replies: bool = False, mobile: bool = False, status_only: bool = False) -> Counter:
+           replies: bool = False, mobile: bool = False, status_only: bool = False,
+           picker: bool = False) -> Counter:
     if base_stamp == new_stamp:
         raise ValueError("same_stamp")
     route_files = ROUTES if routes else {}
@@ -145,7 +159,16 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         raise ValueError("pool_replies_required")
     if not routes and (replies or any(line.startswith("RELEASE_ROUTE_") for line in lines)):
         raise ValueError("selective_routes_required")
-    if status_only:
+    if picker:
+        required = {*WEB, *FILES, *ROUTES, *POOL, *PICKER_FILES, "STATUS"}
+        if status_only or not mobile or base.keys() != required or new.keys() != required:
+            raise ValueError("picker_inputs")
+        if {key for key in base if base[key] != new[key]} != PICKER_DELTA:
+            raise ValueError("picker_delta")
+    elif any(line.startswith(("RELEASE_SUBSCRIPTION_PICKER", "RELEASE_GUI_BACKEND ",
+                              "RELEASE_GUI_OVERVIEW ")) for line in lines):
+        raise ValueError("picker_required")
+    elif status_only:
         if not mobile or "STATUS" not in base or base.keys() != new.keys():
             raise ValueError("status_only_inputs")
         if {key for key in base if base[key] != new[key]} != {"STATUS"}:
@@ -177,8 +200,10 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         keys += (*POOL, "POOL_REPLIES")
     if mobile:
         keys += ("MOBILE_GROUP",)
-    if status_only:
+    if status_only or picker:
         keys += ("STATUS", "STATUS_COUNTS")
+    if picker:
+        keys += (*PICKER_FILES, "SUBSCRIPTION_PICKER")
     records = {key: series(key) for key in keys}
     for key, rows in records.items():
         if len(rows) != len(PHASES):
@@ -187,7 +212,7 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
     for i, phase in enumerate(PHASES):
         upgraded = phase in ("FRESH", "UPGRADE")
         expected = new if upgraded else base
-        modern = upgraded or status_only
+        modern = upgraded or status_only or picker
         scope = "TRUE" if modern else "ABSENT"
         checks = {key: f"SHA256={expected[key]}" for key in
                   (*WEB, *FILES, *route_files, *pool_files)}
@@ -197,7 +222,11 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
             checks["POOL_REPLIES"] = "FRESH_ONLY" if modern else "V020"
         if mobile:
             checks["MOBILE_GROUP"] = "LOCKED" if modern else "V020"
-        if status_only:
+        if picker:
+            for label in PICKER_FILES:
+                checks[label] = f"SHA256={expected[label]}"
+            checks["SUBSCRIPTION_PICKER"] = "NUMBERED" if upgraded else "LEGACY"
+        if status_only or picker:
             checks["STATUS"] = f"SHA256={expected['STATUS']}"
             allowed_counts = ("MATCH",) if upgraded else ("MATCH", "STALE")
             if records["STATUS_COUNTS"][i] not in {f"{phase} {value}" for value in allowed_counts}:
@@ -225,18 +254,21 @@ def main(argv=None) -> int:
     parser.add_argument("--selective-routes", action="store_true")
     parser.add_argument("--pool-replies", action="store_true")
     parser.add_argument("--mobile-group", action="store_true")
-    parser.add_argument("--status-only", action="store_true",
-                        help="require the R2 to R3 status.py change and both mobile policies")
+    delta = parser.add_mutually_exclusive_group()
+    delta.add_argument("--subscription-picker", action="store_true",
+                       help="require the exact R2 to R4 GUI and status delta")
+    delta.add_argument("--status-only", action="store_true",
+                       help="require the R2 to R3 status.py change and both mobile policies")
     for label in ("baseline", "upgrade"):
         parser.add_argument(f"--{label}-sha256", required=True)
         parser.add_argument(f"--{label}-stamp", required=True)
     args = parser.parse_args(argv)
-    mobile = args.mobile_group or args.status_only
+    mobile = args.mobile_group or args.status_only or args.subscription_picker
     replies = args.pool_replies or mobile
     routes = args.selective_routes or replies
     options = {"routes": routes, "replies": replies}
     try:
-        options["status_only"] = args.status_only
+        options.update(status_only=args.status_only, picker=args.subscription_picker)
         verify_junit(args.log.parent, mobile=mobile, **options)
         base = hashes(args.inputs / "baseline.tar.gz", args.baseline_sha256, **options)
         new = hashes(args.inputs / "upgrade.tar.gz", args.upgrade_sha256, **options)
@@ -255,7 +287,10 @@ def main(argv=None) -> int:
         extra += f" POOL_REPLIES={size} ARCHIVE_QT={sum(ARCHIVE_QT.values())}"
     if mobile:
         extra += f" MOBILE_GROUP={size}"
-    if args.status_only:
+    if args.subscription_picker:
+        files += len(PICKER_FILES)
+        extra += f" SUBSCRIPTION_PICKER={size}"
+    if args.status_only or args.subscription_picker:
         files += 1
         extra += f" STATUS_COUNTS={size}"
     print(f"AUDIT=PASS PHASES={size} REJECTED={len(REJECTIONS)} HTTP={size * len(WEB)} "
