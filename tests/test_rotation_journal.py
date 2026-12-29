@@ -449,11 +449,24 @@ def test_preparation_history_rejects_regressing_clock():
 
 
 def test_preparation_history_is_opt_in_and_requires_a_window():
-    rows = [_row("config: замена участника: " + check.PREPARE_ABORT)]
+    rows = [
+        _row("config: замена участника: " + check.PREPARE_ABORT),
+        _row("config: профиль обхода: " + check.PREPARE_ABORT, __REALTIME_TIMESTAMP="4000001"),
+    ]
     with pytest.raises(ValueError):
         check.summarize(rows, INVOCATION, include_preparation_history=True)
-    result = check.summarize(rows, INVOCATION, window=(0, 5_000_000), include_timeline=True)
-    assert "preparation_history" not in result and result["timeline"] == []
+    options = {"window": (0, 5_000_000), "include_timeline": True}
+    result = check.summarize(rows, INVOCATION, **options)
+    assert "preparation_history" not in result
+    assert result["timeline"] == [{"offset_us": 4_000_000, "event": "rotation_build_error"}]
+    extended = check.summarize(rows, INVOCATION, include_preparation_history=True, **options)
+    assert extended["timeline"] == [
+        {"offset_us": 4_000_000, "event": "preparation_aborted", "source": "rotation"},
+        {"offset_us": 4_000_001, "event": "preparation_aborted", "source": "profile_apply"},
+    ]
+    assert extended["preparation_history"]["attempts"] == []
+    assert result["events"] == extended["events"]
+    assert result["events"]["rotation_build_error"] == 1
 
 
 def test_prepare_failures_report_fixed_categories_without_details():
