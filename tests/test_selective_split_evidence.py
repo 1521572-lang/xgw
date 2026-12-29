@@ -10,6 +10,7 @@ from test_playback_seek_flow import BOOT, _snapshot, _trace
 from test_playback_seek_replay import _write
 
 from docs.helpers import selective_flow_evidence as flows
+from docs.helpers.selective_media_evidence import MIN_MEDIA_BYTES
 
 CONTROL_CASES = {
     "pool": "subscription_unconfirmed", "direct": "subscription_unconfirmed",
@@ -21,6 +22,9 @@ CONTROL_CASES = {
     "wrong_boot": "subscription_unconfirmed", "out_of_time": "subscription_unconfirmed",
     "limit": "subscription_unconfirmed", "outside": "media_overlap_unconfirmed",
     "thin_overlap": "media_overlap_unconfirmed",
+    "short_control": "media_overlap_unconfirmed",
+    "late_start": "media_overlap_unconfirmed",
+    "early_end": "media_overlap_unconfirmed",
     "idle_tag": "subscription_counters_unconfirmed",
     "no_tag_stats": "subscription_counters_unconfirmed",
     "idle_media": "selective_counters_unconfirmed",
@@ -39,7 +43,7 @@ def _case(case):
     summary, player, journal, before, after = _trace([media], rule=True)
     first, last = _snapshot(103, True), _snapshot(107, True)
     record = {"source": ["127.0.0.1", 45000], "host": "example.org", "http": 200,
-              "bytes": 1024, "complete": True, "start_us": 104200000, "end_us": 104900000}
+              "bytes": 1024, "complete": True, "start_us": 104010000, "end_us": 105100000}
     for snap in (before, first, last, after):
         for extra in ("pool-de-abcd", "spare-de-abcd", "proxy-other"):
             snap["tags"][extra] = snap["tags"]["proxy-private"].copy()
@@ -69,13 +73,23 @@ def _case(case):
     elif case == "wrong_boot":
         event["_BOOT_ID"] = "0" * 32
     elif case == "out_of_time":
-        event["__REALTIME_TIMESTAMP"] = "104900001"
+        event["__REALTIME_TIMESTAMP"] = str(record["end_us"] + 1)
     elif case in ("limit", "background"):
         when = "104400000" if case == "limit" else "150000000"
         journal.extend([dict(event, MESSAGE="background", __REALTIME_TIMESTAMP=when)] * 511)
     elif case == "outside":
         record.update(start_us=105200000, end_us=105900000)
         event["__REALTIME_TIMESTAMP"] = "105300000"
+    elif case == "short_control":
+        record.update(start_us=104200000, end_us=104900000)
+    elif case == "late_start":
+        record["start_us"] += 1
+    elif case == "early_end":
+        record["end_us"] -= 1
+    elif case == "two_intervals":
+        record["end_us"] = 106100000
+        player[5]["sockets"].append(player[4]["sockets"][0].copy())
+        player[4]["sockets"][0]["bytes_received"] -= MIN_MEDIA_BYTES // 2
     elif case == "thin_overlap":
         player[5]["sockets"].append(player[4]["sockets"][0].copy())
         player[4]["sockets"][0]["bytes_received"] = player[3]["sockets"][0]["bytes_received"] + 1
@@ -169,7 +183,7 @@ def test_control_rejects_false_split(tmp_path, case, monkeypatch, capsys, split)
         assert result["control_route"]["state"] == "journal_limit"
 
 
-@pytest.mark.parametrize("case", ["native", "bridge", "spare", "background"])
+@pytest.mark.parametrize("case", ["native", "bridge", "spare", "background", "two_intervals"])
 def test_split_requires_media_and_one_subscription(tmp_path, case, monkeypatch, capsys, split):
     result = _verify(tmp_path, case, monkeypatch, capsys, split)
     assert result["ok"] and result["https_complete"] and result["media_overlap"]

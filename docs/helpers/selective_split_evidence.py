@@ -79,19 +79,19 @@ def _comparable(snapshots, *, selective):
     return True
 
 
-def _overlap_observed_at(window, first, last, connection):
-    # Count only a qualified player socket. A burst on a different small connection
-    # or background growth on the same outbound is insufficient.
-    intervals = read_intervals(window, first["unix"], last["unix"])
+def _overlap_observed_at(window, connection):
+    # A counter delta can occur anywhere between the two reads. Both reads
+    # must fit inside the HTTPS request before any of its bytes can be credited.
+    # _match_control has already checked that the request fits the counter window.
+    intervals = read_intervals(window, connection.start / US, connection.end / US)
     observed = []
     for spans in intervals.values():
         received = 0
-        for start, end, count in spans:
-            if start * US < connection.end and end * US > connection.start:
-                received += count
-                if received >= MIN_MEDIA_BYTES:
-                    observed.append(end)
-                    break
+        for _, end, count in spans:
+            received += count
+            if received >= MIN_MEDIA_BYTES:
+                observed.append(end)
+                break
     return min(observed, default=None)
 
 
@@ -148,7 +148,7 @@ def verify(summary, player, journal, before, first, last, after, control, *, tra
             return {**result, "reason": "selective_counters_unconfirmed"}
     elif not _subscription_confirmed(window, journal, before, after, counter_pair=(first, last)):
         return {**result, "reason": "media_counters_unconfirmed"}
-    observed = _overlap_observed_at(window, first, last, connection)
+    observed = _overlap_observed_at(window, connection)
     if observed is None:
         return {**result, "reason": "media_overlap_unconfirmed"}
     if not selective:
