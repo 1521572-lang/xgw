@@ -1,0 +1,341 @@
+{
+  "schema": 1,
+  "job_id": "p1-mobile-r3-roster-window-fix-2026-12-29-473af9a0",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "gateway_access": "read_only",
+  "task_sha": "06f8fb46b0079117b50c9b972b03a9a42f69da87",
+  "task_sha256": "002bc9f03ff55cf63074d33fcb848faa838ab511f57839e90c610467ecb5a375",
+  "candidate": "473af9a025bf6ce675dc7c88438aa652ee6b12bf",
+  "parent": "63d5af0724a13cf497812ea4313e0fc9ff906a1c",
+  "bundle_ref": "refs/heads/codex/mobile-r3-roster-window-fix-20261229",
+  "bundle_sha256": "bda8c34d819040b0e8953f58b12282f4a536565ba816d36f0d1c1e0fb8acf2f9",
+  "candidate_tar_sha256": "3076f22eb0c6251c49362e847c56afb1e91cff57564e34bbec84c0a13e1a9e83",
+  "parent_tar_sha256": "36035a13bc13890d0c9ce1d4e14845d189ad9216accce66b05929604279f0cda",
+  "files_sha256": "a9503015c86661e8b5e7e6ee76068b24ba1bf43310f6f56202f3962f7ed80117",
+  "files": [
+    "docs/helpers/release_health_watch.py",
+    "tests/test_release_health_watch.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "199c1f163630fc7fca5df8cc7b12653f8c70958c",
+  "prior_report_md_sha256": "239b96ba698758ae8d78fdefeba8275a0738ef6b36a531e91b2d53de989c1ca4",
+  "prior_report_json_sha256": "0de9aaa70077e18fc305c2057ad8a13ea42934b260d90767caa7ad5a34aea4d0",
+  "started_at_utc": "2026-12-29T09:41:30Z",
+  "finished_at_utc": "2026-12-29T10:13:14Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 89,
+    "ahead_of_r2_base": 29
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "0ad5a3f7c530c929d9fe463adf235c97929849a07b9683e93acf7760b5737e8c",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "3076f22eb0c6251c49362e847c56afb1e91cff57564e34bbec84c0a13e1a9e83",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "prior.xml": "05ecd69a5bbaf6cad589d32ef341991357adefc36115f9ed26f2aaee9b235b79",
+      "failed.xml": "ba088303e4c0bd9eb45d2b649576488c628a6c872bda289e3a64618a83936ea5"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "SHORT_SERIES": "PASS",
+    "FAILED_XML": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "LIVE_COUNTS": "OBSERVED",
+    "OBSERVATION": "BLOCKED",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "OBSERVATION",
+    "reason": "XGW_HEALTH_OBSERVATION_GAP",
+    "events": {
+      "completion_gaps": 1
+    },
+    "gap": {
+      "complete_before_s": 920.0,
+      "complete_after_s": 1160.0,
+      "gap_s": 240.0,
+      "between": "23 checkpoint readings 930–1150 s with watchdog phase checks, assembly ready/idle/queued, per-read measurement_age 3.5–19.3 s",
+      "effect": "no complete measurement for 240 s; helper invalidated series and set start_fresh_check=false"
+    },
+    "readiness_started": false,
+    "retry": "not repeated per card instruction"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "a9503015…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 89,
+      "ahead_r2_base": 29
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "0ad5a3f7…"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 436,
+      "passed": 436,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 7.29,
+      "groups": {
+        "test_release_health_watch": 147,
+        "test_release_stable_health": 92,
+        "test_release_measured_health": 38,
+        "test_release_systemd_recheck": 18,
+        "test_release_archive_window_readiness": 53,
+        "test_rotation_journal": 37,
+        "test_release_window_archives": 33,
+        "test_release_backup_window": 18
+      },
+      "roster_quiet_cases": 5,
+      "short_series_test": "tests.test_release_health_watch::test_roster_quiet_does_not_open_preflight_on_short_series",
+      "xml_sha256": "495967b5a30a16ced422ac4a66edf2d3060351941321c8d8ca2a0758efc885bd",
+      "log_sha256": "ede0b66253ab8a1aa948f7792abe1ec7f4bdc7f3a5e553a9afeb619828220dad",
+      "check_log_sha256": "c4fa86a114338ed6b8a72541b668b24e059a519b77717fe60e6eb2ef4582b2d2"
+    },
+    "SHORT_SERIES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "checked": "61 complete in short series; 590 s quiet of 600 -> XGW_PROFILE_QUIET_TIMEOUT, start_fresh_check=false; CLI accepts 300/600/5390, rejects 299/5391/5400; default 300 s; strict threshold 300 s"
+    },
+    "FAILED_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "failed_xml_sha256": "ba088303…",
+      "previous": "435/436 with exactly the short-series test failed",
+      "corrected": "1/1 now passed; new set 436/436"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "05ecd69a…",
+      "previous_cases": 431,
+      "keys_equal_new_minus_5_roster_quiet": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "LIVE_COUNTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "state": "HEALTHY",
+      "json_sha256": "c76fe426…"
+    },
+    "OBSERVATION": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "first_error": "XGW_HEALTH_OBSERVATION_GAP",
+      "window_start": "2026-12-29T09:42:10Z",
+      "window_end": "2026-12-29T10:12:11Z",
+      "wall_s": 1801,
+      "completed": 74,
+      "checkpoints": 58,
+      "repeated": 49,
+      "samples": 181,
+      "events": {
+        "completion_gaps": 1
+      },
+      "roster_resets": 0,
+      "last_roster_reset_s": null,
+      "swap_attempts": [],
+      "start_fresh_check": false,
+      "profile_activity": {
+        "samples": 181,
+        "builds": 6,
+        "changes": {},
+        "distinct": {
+          "members": 0,
+          "spares": 0
+        },
+        "current_s": 610.002,
+        "longest_s": 610.002,
+        "required_s": 600,
+        "resets": 2,
+        "unavailable_complete_reads": 0,
+        "unavailable_distinct": 0,
+        "unavailable_with_profile_changes": 0
+      },
+      "checkpoint_failures": {
+        "gap": 0,
+        "pending": 0
+      },
+      "last": {
+        "kind": "complete",
+        "state": "HEALTHY",
+        "issues": [],
+        "members": {
+          "alive": 3,
+          "dead": 0,
+          "unmeasured": 0
+        },
+        "spares": {
+          "last_scan_ok_or_slow": 41,
+          "total": 58
+        },
+        "elapsed_s": 1800
+      },
+      "last_complete": {
+        "kind": "complete",
+        "state": "HEALTHY",
+        "issues": [],
+        "members": {
+          "alive": 3,
+          "dead": 0,
+          "unmeasured": 0
+        },
+        "spares": {
+          "last_scan_ok_or_slow": 41,
+          "total": 58
+        },
+        "elapsed_s": 1800
+      },
+      "states_observed": {
+        "HEALTHY": 181
+      },
+      "degraded_episodes": 0,
+      "member_losses": 0,
+      "recoveries": 0,
+      "journal": {
+        "status": "SKIPPED",
+        "reason": "report reason XGW_HEALTH_OBSERVATION_GAP; journal collected only for OBSERVED or XGW_PROFILE_QUIET_TIMEOUT"
+      },
+      "completion_gap": {
+        "before_s": 920.0,
+        "after_s": 1160.0,
+        "gap_s": 240.0,
+        "between": "checkpoint phase checks 930–1150 s; no complete measurement"
+      },
+      "result_sha256": "ac7f39410dbdb25faf137576f5318ea15acb2a904433e88eb99ab26fbbbccb15",
+      "evidence_sha256": "7632dcca28ba22fd680153c242169bf532d3df6373bdcfcc0d6b70f78e5d268e"
+    },
+    "READINESS": {
+      "status": "NOT_RUN",
+      "rc": null,
+      "first_error": "observation blocked (start_fresh_check=false); strict window not opened"
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "no successful observation; strict preflight not run",
+      "install_possible": false
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "OBSERVATION XGW_HEALTH_OBSERVATION_GAP"
+    }
+  },
+  "artifact_hashes": {
+    "A.log": "87f4478f…",
+    "B1.log": "3dae06ec…",
+    "B2.log": "268b1fbb…",
+    "C.log": "fffd4e99…",
+    "C-host.log": "2e9607cb…",
+    "contracts.xml": "495967b5…",
+    "contracts.log": "ede0b662…",
+    "contract-check.log": "c4fa86a1…",
+    "DELTA-R2-R3.log": "848dd8d5…",
+    "live-counts.json": "c76fe426…",
+    "observe/result.json": "ac7f3941…",
+    "observe/observe.sha256": "7632dcca…",
+    "sources.sha256": "0ad5a3f7…"
+  },
+  "limitations": [
+    "observation blocked by XGW_HEALTH_OBSERVATION_GAP (completion gap 240 s); strict preflight not run; HOST_READY=BLOCKED",
+    "journal unavailable in observation because helper skips journal on gap reason; DNS events/prepare attempts/state transitions from journal cannot be checked in this run",
+    "all 181 samples HEALTHY 3/0/0 with no member loss, no swap, no profile change; actual continuous quiet reached 610.002 s, above 600 s threshold, but no complete measurement for 240 s",
+    "no waiting retry performed"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "live_rustdesk": "NOT_RUN",
+  "live_youtube": "NOT_RUN",
+  "day_selective": "NOT_RUN"
+}
