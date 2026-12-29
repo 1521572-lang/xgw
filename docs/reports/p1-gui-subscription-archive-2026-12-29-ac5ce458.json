@@ -1,0 +1,597 @@
+{
+  "schema": 1,
+  "job_id": "p1-gui-subscription-archive-2026-12-29-ac5ce458",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "R4 archive built twice, reproducible, verified in offline VM; no gateway access; installation requires separate owner decision",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "gateway_window_touched": false,
+  "network_used_in_guest": false,
+  "task_sha": "dc81c79ad66f71202f291575f4f9d70c490d79c3",
+  "task_sha256": "b8b6cff16dbd75799353b580939b0d272069cf6bc282227b09e1ed475cbb3248",
+  "candidate": "ac5ce458bd8874253071b2667b869bfea3d17c68",
+  "parent": "71c85e435fd675504385b784789e14ffb08782b5",
+  "bundle_ref": "refs/heads/codex/gui-subscription-archive-20261229",
+  "bundle_sha256": "002fff6b3748cf56f610ed7358e457fe723baf79c76948df1fc6f627aee9b4db",
+  "candidate_tar_sha256": "44d0653255481a10235207cbf2bc7f6b7916e6e02d5c547a503b36e77bdea7d2",
+  "parent_tar_sha256": "6a53e7f94be9ff865b1f22036400ff2e9311b955c67d4a2ec49b02ab5914b8e0",
+  "files_sha256": "1cfe9f84834a827f01fabdeea0270915f6b6f5383412bea326d6f3d231da11cb",
+  "files": [
+    "docs/helpers/release_subscription_prefix.py"
+  ],
+  "gui_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "gui": [],
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta": [
+    "src/xgw/gui/listing.py",
+    "src/xgw/gui/pages.py",
+    "src/xgw/watch/status.py",
+    "vpn_ui/xgw/backend.py",
+    "vpn_ui/xgw/catalog.py",
+    "vpn_ui/xgw/overview.py",
+    "vpn_ui/xgw/sidebar.py"
+  ],
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "names_count": 39,
+  "qt_sha256": "ca19f63c7b5ef207fd6c891fc553e23f2b445d3364c4d61b305926b60a8f3ac2",
+  "qt": [
+    "src/xgw/gui/listing.py",
+    "src/xgw/gui/pages.py",
+    "vpn_ui/xgw/backend.py",
+    "vpn_ui/xgw/catalog.py",
+    "vpn_ui/xgw/overview.py",
+    "vpn_ui/xgw/sidebar.py"
+  ],
+  "prior_report_sha": "53f65afc2fe198f08a465b9722555dec61cabc9e",
+  "prior_report_md_sha256": "550ca569ceb267b6e238c9a33aaf55435b25d9ea8767c973ce6648c81a110990",
+  "prior_report_json_sha256": "265b6d991c311040f70c85d2691ccde47a3a66dbe13dfdaffce8dce295bf8534",
+  "source_r3": "e5eff1514539483285310849b5f8f01f40e1cbde",
+  "source_r3_tar_sha256": "f413da0dfcb17426ed41dcca1a9427d5ee7f1c40e0ac5c279e476fbf4a977ff7",
+  "r3_sha256": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+  "r3_sidecar_sha256": "b3f87f62bf65abe263a8d8a96d3df1f5272dec9e9524d3b031094cba741ff741",
+  "r3_bytes": 2231833,
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+  "r4_bytes": 2232428,
+  "started_at_utc": "2026-12-29T23:23:00Z",
+  "finished_at_utc": "2026-12-29T23:42:34Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "sqlite": "3.45.1",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 105,
+    "ahead_of_r2_base": 45
+  },
+  "inputs": {
+    "status": "PASS",
+    "count_without_sources": 11,
+    "sources_sha256": "73f08bbf8f6ab8a3f8ab559ad09cd4c10036e16917f74d336afabfbcfc25653f",
+    "files": {
+      "candidate.tar": "44d0653255481a10235207cbf2bc7f6b7916e6e02d5c547a503b36e77bdea7d2",
+      "parent.tar": "6a53e7f94be9ff865b1f22036400ff2e9311b955c67d4a2ec49b02ab5914b8e0",
+      "source-r3.tar": "f413da0dfcb17426ed41dcca1a9427d5ee7f1c40e0ac5c279e476fbf4a977ff7",
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "r2.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "DASHBOARD.xml": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72",
+      "WINDOW.xml": "d9e1abfc7c4044e9fa97e625b722d0768f00386179cffff366f449fb601ffaef",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "qt": "ca19f63c7b5ef207fd6c891fc553e23f2b445d3364c4d61b305926b60a8f3ac2",
+      "gui": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "REPACK_R3": "PASS",
+    "BUILD1": "PASS",
+    "BUILD2": "PASS",
+    "REPRODUCIBLE": "PASS",
+    "DELTA_BASE": "PASS",
+    "DELTA_R2": "PASS",
+    "DELTA_R3": "PASS",
+    "PREFIX_R3": "PASS",
+    "PREFIX_R4": "PASS",
+    "R3_COMPARE": "PASS",
+    "TARGET": "PASS",
+    "LISTING": "PASS",
+    "BUILTIN": "PASS",
+    "ACCESS": "PASS",
+    "DASHBOARD": "PASS",
+    "SIDEBAR": "PASS",
+    "WINDOW": "PASS",
+    "MAP": "PASS",
+    "X11": "PASS",
+    "STATUS": "PASS",
+    "PRIOR_DASHBOARD": "PASS",
+    "PRIOR_WINDOW": "PASS",
+    "CONTRACT_CHECK": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "R3_COMPARE",
+    "expected": true,
+    "detail": "2 expected failures on R3 prefix: picker lacks 1/2 pointer ('<name> · отвечают 1' vs '1/2 · <name> · отвечают 1'); builtin empty subscription hidden (KeyError 'backup'); WINDOW note test passed; R4 passes both",
+    "parent_rc": 1,
+    "r4_failures": 0
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "1cfe9f84…",
+      "gui_sha256": "e3b0c442…",
+      "delta_sha256": "eee1e64b…",
+      "names_sha256": "5c363e68…",
+      "qt_sha256": "ca19f63c…",
+      "source_r3_tar_sha256": "f413da0d…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 105,
+      "ahead_r2_base": 45,
+      "ahead_source_r3": 21
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count_without_sources": 11,
+      "sources_sha256": "73f08bbf…",
+      "files": {
+        "candidate.tar": "44d06532…",
+        "parent.tar": "6a53e7f9…",
+        "source-r3.tar": "f413da0d…",
+        "baseline.tar.gz": "ae5c6b30…",
+        "r2.tar.gz": "2adffdd9…",
+        "DASHBOARD.xml": "464254bf…",
+        "WINDOW.xml": "d9e1abfc…",
+        "delta": "eee1e64b…",
+        "names": "5c363e68…",
+        "qt": "ca19f63c…",
+        "gui": "e3b0c442… (empty)"
+      }
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "accepted_image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+      "overlay_created": true,
+      "accepted_image_unchanged": true,
+      "qemu_img_check_exit": 0
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "offline_guest": "PASS",
+      "packages": "PASS",
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "environment_identical_to_accepted": true,
+      "discrepancies": []
+    },
+    "REPACK_R3": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "r3_archive_sha256": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "r3_bytes": 2231833,
+      "r3_sidecar_sha256": "b3f87f62bf65abe263a8d8a96d3df1f5272dec9e9524d3b031094cba741ff741",
+      "matches_accepted": true
+    },
+    "BUILD1": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "r4_bytes": 2232428,
+      "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599"
+    },
+    "BUILD2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "identical_to_build1": true,
+      "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599"
+    },
+    "REPRODUCIBLE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "REPRODUCIBLE=PASS",
+      "archive": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "bytes": 2232428
+    },
+    "DELTA_BASE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "changed": 39,
+      "members": 766,
+      "log_sha256": "5c28db742c2d7e803d3c4cf69f23459d4b7279246631be28f49f8f58152ab9b1"
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "changed": 7,
+      "members": 766,
+      "log_sha256": "c596dc4f95710a34741890f009c4d1800c18bd9aaffab7331678536176076c9d"
+    },
+    "DELTA_R3": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "changed": 6,
+      "members": 766,
+      "log_sha256": "4768470f2420d60ecd142dc47b4bb105ee668856a374221708b7ba7e99e2d1fd"
+    },
+    "PREFIX_R3": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "manifest": "MANIFEST=MATCH FILES=636",
+      "prefix": "PREFIX=PASS",
+      "archive": "ARCHIVE=PASS",
+      "stage_log_sha256": "a1f1c216eb3e5f5174a7d63d42458518ad88cbf1fd51b93d222031f0a701594a",
+      "modules_before_after_sha256": "6c57e9bc187398785325e390b9950d25e789943b7b01007c3f3bccc6af6d8018"
+    },
+    "PREFIX_R4": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "manifest": "MANIFEST=MATCH FILES=636",
+      "prefix": "PREFIX=PASS",
+      "archive": "ARCHIVE=PASS",
+      "stage_log_sha256": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+      "modules_before_after_sha256": "71cb52f9e05357adb2a51457d42d63b17af1a2142be0db5984a8d5cbac495632",
+      "modules": {
+        "gui/listing.py": "df40dc030503caa566f58224a031f2d76a7f254c4f63d70b86d32e6b63d85451",
+        "gui/pages.py": "d7cd319b8f4e5414c5966a7efbe11ac1bb24f90a633673b931d890a81c089e8f",
+        "watch/status.py": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb",
+        "backend.py": "203c79437b1ff052aa89f3924f6197cc95b79dc1e6870a835c38761579941937",
+        "catalog.py": "c87938a3214057c57acbefef13a0d155e411124328ff71d74041f6e8d2aff832",
+        "overview.py": "81e544967db84a974b237addac0b9578be76783cb0bd43d3611d1628748c44b4",
+        "sidebar.py": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16"
+      }
+    },
+    "R3_COMPARE": {
+      "status": "PASS",
+      "rc": 1,
+      "expected_failures": 2,
+      "passed": 1,
+      "failed": 2,
+      "first_error": "expected: picker test fails (no 1/2 pointer: got '<name> · отвечают 1' instead of '1/2 · <name> · отвечают 1'); builtin test fails with KeyError 'backup' (empty subscription hidden); WINDOW note test passed; no import/dependency/fixture/Qt errors",
+      "cases": {
+        "picker": "failure",
+        "builtin": "failure",
+        "window": "passed"
+      }
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 13.14,
+      "xml_sha256": "bef3b05a3bcf4f52e23d1a964c1b4339309fe926c746636d056232793d9f0bb6"
+    },
+    "LISTING": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 1.44,
+      "xml_sha256": "2d4130c5770f00dc5bdf176c2ae67208c6751e49de0352ba4210ebc03fd61e0d"
+    },
+    "BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 3.57,
+      "xml_sha256": "4aebe42731b4d6c8601d89531c043fe9fe005281df4ded2e145150417fd1a42e"
+    },
+    "ACCESS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 1.66,
+      "xml_sha256": "4c9b6d6f0a983c83e148c98ba407ccd0dba04f71ed7c4ef1c8ff6978fac6b8d5"
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 106,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 220.46,
+      "xml_sha256": "dc2c1cbf6ba8e4f222e0ed4b9d6b3b1c00e4a048ac4fe40452d03507f01e4176"
+    },
+    "SIDEBAR": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 15.08,
+      "xml_sha256": "df24a826d4a53cccdbf26c02e61aae740eda1625ab3a026fe3831d5b29ed1077"
+    },
+    "WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 36.57,
+      "xml_sha256": "64b589688e35f7aaf8dc47d928fc1839fde81b17610db5c353813e11f08fa23d"
+    },
+    "MAP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 1.16,
+      "xml_sha256": "51c6b7b7ae27f3bcdba4a13a73268a94bd19837d700848b5e5e2cad9214fc7b2"
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 38.38,
+      "xml_sha256": "470b65475d46da07160498564e66080d4f461d04b7c0436c9d055410f90d4dba",
+      "repeats": 18
+    },
+    "STATUS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 16.07,
+      "xml_sha256": "97ae69c15f44eb173edeea981e9e1cc8674fe9d3629a4475f9ad2bcdc82b1e20",
+      "cases": [
+        "test_state_counts_applied_servers_after_mobile_retirement",
+        "test_status_summary_uses_applied_roles_after_mobile_retirement",
+        "test_status_summary_handles_empty_view_and_missing_history",
+        "test_state_carries_the_probe_budget_the_node_summary_and_the_probe_url_warning",
+        "test_mobile_group_consent_and_aliases_across_subscriptions"
+      ],
+      "note": "applied rows 3/58 vs node summary 5/243 in fixture"
+    },
+    "PRIOR_DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 106,
+      "xml_sha256": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72"
+    },
+    "PRIOR_WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 9,
+      "xml_sha256": "d9e1abfc7c4044e9fa97e625b722d0768f00386179cffff366f449fb601ffaef"
+    },
+    "CONTRACT_CHECK": {
+      "status": 5,
+      "rc": 0,
+      "first_error": null,
+      "marker": "CONTRACT_CHECK=PASS",
+      "unique": 183,
+      "qt_unique": 178,
+      "x11": 18,
+      "log_sha256": "6ed03bdf5f4df06331dacaa5b7c534df6b3a5879085ec21ec41ee12d3a0a7a47"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "findings": {
+    "r4": {
+      "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "bytes": 2232428,
+      "sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "builds_identical": true
+    },
+    "r3": {
+      "archive_sha256": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "bytes": 2231833,
+      "sidecar_sha256": "b3f87f62bf65abe263a8d8a96d3df1f5272dec9e9524d3b031094cba741ff741",
+      "matches_accepted": true
+    },
+    "delta": {
+      "base": 39,
+      "r2": 7,
+      "r3": 6,
+      "members": 766
+    },
+    "manifest": {
+      "r3": "MATCH FILES=636",
+      "r4": "MATCH FILES=636"
+    },
+    "unique": {
+      "total": 183,
+      "qt": 178,
+      "status": 5,
+      "x11_repeats": 18
+    },
+    "intersections": {
+      "DASHBOARD&TARGET": 2,
+      "LISTING&TARGET": 5,
+      "BUILTIN&TARGET": 1,
+      "X11&WINDOW": 2
+    },
+    "prior": {
+      "DASHBOARD": 106,
+      "WINDOW": 9
+    },
+    "status": "5 local panel/summary checks passed, including applied rows 3/58 vs summary 5/243; map excluded old node not active (MAP/X11 passed)",
+    "fixture_actions": "no manual actions outside automated fixture scenarios; no control/network requests; guest network only lo",
+    "r4_modules_before_after_identical": true,
+    "r3_modules_before_after_identical": true,
+    "module_hashes_before_after_files": {
+      "r4": "71cb52f9e05357adb2a51457d42d63b17af1a2142be0db5984a8d5cbac495632",
+      "r3": "6c57e9bc187398785325e390b9950d25e789943b7b01007c3f3bccc6af6d8018"
+    },
+    "vm": {
+      "kvm": true,
+      "vcpu": 4,
+      "memory_mb": 4096,
+      "network": "-nic none",
+      "input_disk": "read-only ext4",
+      "result_disk": "rw ext4",
+      "shared_dirs": false,
+      "qemu_rc": 0,
+      "guest_power_down": true,
+      "image_check": "no errors",
+      "accepted_image_unchanged": true,
+      "elapsed_s": 803
+    }
+  },
+  "artifact_hashes": {
+    "A.log": "16e51b0c178ce383d7f39e1977afd2df43e24deb79a7cb93abb85360dfe06178",
+    "B1.log": "647bcd431f750e76de394a3acbea0086dd5344761b4f2e379c38a729c2704f42",
+    "serial": "67199b05c1829a7fd74b5c37342721a1b130d47e6de63cafe07937e3ca7f0828",
+    "IMAGE-CHECK.log": "da96cd73cf3e1c14d5af83272ee5b5b58951ba895ce34a9497cb2b9b00511da9",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "steps.log": "9e40d6da5129aa9ebf839dc974182f75b6975964e1f5b7396db8f3a5fd5b921a",
+    "contract-check.log": "6ed03bdf5f4df06331dacaa5b7c534df6b3a5879085ec21ec41ee12d3a0a7a47",
+    "archives.sha256": "6c47440b491a5d4c063824d4c6f4fbc08830cfbe6fe98abaff01aa4a0be078c0",
+    "r4.size": "48c154c139bf7dddaed0d7baba7ef2a02b2eb77f079beaf0544e97c0dc6a7e96",
+    "r3-stage.log": "a1f1c216eb3e5f5174a7d63d42458518ad88cbf1fd51b93d222031f0a701594a",
+    "r4-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "source-r3-build.log": "16a8ec4460f75e0888735d6ee71450f992e1541119921ac96e781317d767625d",
+    "candidate-build.log": "2872cce507c6d08770334b36f41802abc1ddc927f875950c7293db7d7a4a9563",
+    "second-build.log": "ba2dc0624a1da352498a61a7cf7d50e350a4630cf32cba1593099edad6d4aa01",
+    "DELTA_BASE.log": "5c28db742c2d7e803d3c4cf69f23459d4b7279246631be28f49f8f58152ab9b1",
+    "DELTA_R2.log": "c596dc4f95710a34741890f009c4d1800c18bd9aaffab7331678536176076c9d",
+    "DELTA_R3.log": "4768470f2420d60ecd142dc47b4bb105ee668856a374221708b7ba7e99e2d1fd",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4"
+  },
+  "xml_hashes": {
+    "R3_COMPARE.xml": "83ace5e8287e6718dc03b230d91a3834e0aabcee025101c68f38a1d9f7302e6a",
+    "TARGET.xml": "bef3b05a3bcf4f52e23d1a964c1b4339309fe926c746636d056232793d9f0bb6",
+    "LISTING.xml": "2d4130c5770f00dc5bdf176c2ae67208c6751e49de0352ba4210ebc03fd61e0d",
+    "BUILTIN.xml": "4aebe42731b4d6c8601d89531c043fe9fe005281df4ded2e145150417fd1a42e",
+    "ACCESS.xml": "4c9b6d6f0a983c83e148c98ba407ccd0dba04f71ed7c4ef1c8ff6978fac6b8d5",
+    "DASHBOARD.xml": "dc2c1cbf6ba8e4f222e0ed4b9d6b3b1c00e4a048ac4fe40452d03507f01e4176",
+    "SIDEBAR.xml": "df24a826d4a53cccdbf26c02e61aae740eda1625ab3a026fe3831d5b29ed1077",
+    "WINDOW.xml": "64b589688e35f7aaf8dc47d928fc1839fde81b17610db5c353813e11f08fa23d",
+    "MAP.xml": "51c6b7b7ae27f3bcdba4a13a73268a94bd19837d700848b5e5e2cad9214fc7b2",
+    "X11.xml": "470b65475d46da07160498564e66080d4f461d04b7c0436c9d055410f90d4dba",
+    "STATUS.xml": "97ae69c15f44eb173edeea981e9e1cc8674fe9d3629a4475f9ad2bcdc82b1e20"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "separate manual GUI actions outside automated fixture scenarios were not performed; all listed checks are covered by passed fixture tests",
+    "R4 archive is local acceptance artifact; publication/install/rollback are not performed and require separate owner decision",
+    "no gateway or network access; guest network only lo; responses and roster changes modeled by fixture snapshots",
+    "DIRECTORY not rechecked in this task; prior_directory=TWO_CONFIGURED referenced from earlier report"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "archives_private": true,
+    "sidecars_private": true,
+    "xml_private": true,
+    "serial_log_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_config_values": false,
+    "published_private_materials": false,
+    "saved_private": [
+      "r3 archive+sidecar",
+      "r4 archive+sidecar",
+      "XMLs",
+      "logs",
+      "module hashes"
+    ]
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "day_selective_detail": "NOT_RUN"
+}
