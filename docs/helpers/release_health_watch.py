@@ -361,20 +361,8 @@ class ProfileActivity:
         self.longest = self.current = 0.0
         self.samples = 0
 
-    def is_spare_swap(self, raw: dict, before: set, after: set) -> bool:
-        """Only a one-for-one exchange with a previously observed spare can restart the wait."""
-        added, removed = after - before, before - after
-        if len(added) != 1 or len(removed) != 1 or not isinstance(raw.get("spares"), list):
-            return False
-        (new_field, new_key), = added
-        (old_field, old_key), = removed
-        if new_field != "fingerprint" or old_field != "fingerprint":
-            return False
-        return (self.previous.get(new_key, (None,))[0] == "spares"
-                and any(isinstance(row, dict) and row.get("fingerprint") == old_key
-                        for row in raw["spares"]))
-
-    def add(self, raw: dict, series: Observation, elapsed: float, *, state_changed: bool = False) -> str | None:
+    def add(self, raw: dict, series: Observation, elapsed: float, *,
+            state_changed: bool = False, wait_swaps: SwapTrace | None = None) -> str | None:
         assembly = raw.get("assembly")
         builds = assembly.get("builds") if isinstance(assembly, dict) else None
         if type(builds) is not int or builds < 0 or (self.builds is not None and builds < self.builds):
@@ -393,6 +381,12 @@ class ProfileActivity:
                 if not isinstance(profile, str) or not profile:
                     return "XGW_PROFILE_UNCONFIRMED"
                 current[key] = (role, profile)
+
+        if wait_swaps is not None:
+            # Keep the rejecting read as evidence, without advancing the quiet interval.
+            wait_swaps.add(raw, series.timeline[-1], self.previous, current)
+            if wait_swaps.unpaired:
+                return "XGW_MEMBERS_CHANGED"
 
         changed = False
         for key in self.previous.keys() & current.keys():
@@ -564,7 +558,7 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
     initial_time = initial_since = initial_roster = None
     activity = ProfileActivity() if wait_for_profile_quiet or profile_trace or wait_for_recovery else None
     trace = RosterTrace(wall) if profile_trace else None
-    swaps = SwapTrace(wall) if swap_trace else None
+    swaps = SwapTrace(wall) if swap_trace or wait_for_stable_roster else None
     limit = IDLE_START_LIMIT if wait_for_idle_start else DURATION
     if wait_for_profile_quiet:
         limit = PROFILE_QUIET_LIMIT
@@ -617,10 +611,9 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
                 initial_time = max(start, series.last_seen)
                 initial_since, initial_roster = since, roster
             swapped = roster != initial_roster
-            if swapped:
-                if not wait_for_stable_roster or not activity.is_spare_swap(raw, initial_roster, roster):
-                    reason = "XGW_MEMBERS_CHANGED"
-                    break
+            if swapped and not wait_for_stable_roster:
+                reason = "XGW_MEMBERS_CHANGED"
+                break
             state_changed = since != initial_since
             if state_changed and (not wait_for_recovery or since < initial_since):
                 reason = "XGW_HEALTH_STATE_CHANGED"
@@ -631,7 +624,8 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
                 break
             if activity is not None:
                 # The swap itself and any repeat of its measurement must not start a new window.
-                reason = activity.add(raw, series, elapsed, state_changed=state_changed or swapped)
+                reason = activity.add(raw, series, elapsed, state_changed=state_changed or swapped,
+                                      wait_swaps=swaps)
                 if reason:
                     break
                 if swapped:
@@ -649,14 +643,22 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
             elif wait_for_idle_start:
                 reason = "XGW_IDLE_START_TIMEOUT"
     end = time.time()
-    if daemon is not None and window.daemon_identity() != daemon:
-        # Never correlate identities or failures across a daemon restart.
-        series = Observation()
+    restarted = daemon is not None and window.daemon_identity() != daemon
+    report = series.report(reason)
+    report["journal"] = {"status": "SKIPPED"}
+    if (journal and daemon is not None and not restarted
+            and (report["status"] == "OBSERVED" or report["reason"] == "XGW_PROFILE_QUIET_TIMEOUT")):
+        report["journal"] = rotation_counts(daemon.invocation, wall, end, include_timeline=profile_trace)
+        if profile_trace or wait_for_stable_roster:
+            restarted = window.daemon_identity() != daemon
+    if restarted:
+        # A restart during either the observation or journal pagination invalidates the association.
+        report = Observation().report("SYSTEMD_DAEMON_CHANGED_DURING_READ")
+        report["journal"] = {"status": "SKIPPED"}
         if activity is not None:
             activity = ProfileActivity()
+        swaps = None
         roster_resets, last_roster_reset_s = 0, None
-        reason = "SYSTEMD_DAEMON_CHANGED_DURING_READ"
-    report = series.report(reason)
     if wait_for_idle_start:
         report["idle_start_limit_s"] = limit
     if activity is not None:
@@ -670,17 +672,10 @@ def observe(*, journal: bool, wait_for_idle_start: bool = False,
         report["start_fresh_check"] = False
         report["profile_trace_limit_s"] = limit
         report["roster_transitions"] = trace.changes if report["status"] == "OBSERVED" else []
-    report["journal"] = {"status": "SKIPPED"}
-    if journal and daemon is not None and (report["status"] == "OBSERVED"
-                                           or report["reason"] == "XGW_PROFILE_QUIET_TIMEOUT"):
-        report["journal"] = rotation_counts(daemon.invocation, wall, end, include_timeline=profile_trace)
-        if profile_trace and window.daemon_identity() != daemon:
-            # A restart during journal pagination invalidates the association.
-            report = Observation().report("SYSTEMD_DAEMON_CHANGED_DURING_READ")
-            report.update(profile_activity=ProfileActivity().summary(), profile_trace_limit_s=limit,
-                          roster_transitions=[], journal={"status": "SKIPPED"})
-    if swaps is not None:
-        report["swap_attempts"] = swaps.changes if report["status"] == "OBSERVED" else []
+    if wait_for_stable_roster:
+        report["swap_attempts"] = swaps.changes if swaps is not None else []
+    elif swap_trace:
+        report["swap_attempts"] = swaps.changes if swaps is not None and report["status"] == "OBSERVED" else []
     return report
 
 

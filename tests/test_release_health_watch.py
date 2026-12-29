@@ -308,6 +308,89 @@ def test_swap_trace_cli_is_diagnostic_only(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED", "start_fresh_check": False}
 
 
+@pytest.mark.parametrize("role", ["new_member", "missing_spare", "multiple"])
+def test_wait_evidence_retains_rejected_checkpoint(replay, role):
+    first, changed = _profile_snapshot(0), _profile_snapshot(10)
+    _swap_spare(changed)
+    changed["watchdog"]["phase"] = "checks"
+    changed["assembly"]["state"] = "building"
+    if role == "new_member":
+        changed["members"][0]["fingerprint"] = "private-unseen"
+    elif role == "missing_spare":
+        changed["spares"].clear()
+    else:
+        changed["members"][1]["fingerprint"] = "private-second-new"
+    result = replay([first, changed, _profile_snapshot(20)], wait_for_stable_roster=True)
+    assert result["reason"] == "XGW_MEMBERS_CHANGED" and not result["start_fresh_check"]
+    assert result["last"]["elapsed_s"] == 10 and result["roster_resets"] == 0
+    assert result["profile_activity"]["samples"] == 1
+    assert result["events"].get("roster_changes", 0) == 0
+    change, = result["swap_attempts"]
+    assert change["kind"] == "checkpoint" and change["assembly_state"] == "building"
+    assert change["from_spares"] == int(role != "new_member")
+    assert change["to_spares"] == int(role != "missing_spare")
+    assert change["added"] == change["removed"] == (2 if role == "multiple" else 1)
+    assert not change["paired"] and change["next_complete"] is None
+
+
+def test_wait_evidence_distinguishes_accepted_and_rejected_reads(replay):
+    rows = [_profile_snapshot(t) for t in (0, 10, 20, 30)]
+    for row in rows[1:]:
+        _swap_spare(row)
+    rows[1]["watchdog"]["phase"] = "checks"
+    rows[3]["watchdog"]["health_observed"] = rows[2]["watchdog"]["health_observed"]
+    rows[3]["members"][0]["fingerprint"] = "private-new"
+    result = replay(rows, wait_for_stable_roster=True)
+    accepted, rejected = result["swap_attempts"]
+    assert accepted["paired"] and accepted["next_complete"]["same_roster"]
+    assert rejected["kind"] == "repeat" and not rejected["paired"]
+    assert result["roster_resets"] == 1 and result["last_roster_reset_s"] == 10
+    assert result["reason"] == "XGW_MEMBERS_CHANGED" and not result["start_fresh_check"]
+
+
+def test_wait_evidence_does_not_credit_swap_or_repeat(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 341, 10)]
+    for row in rows[1:]:
+        _swap_spare(row)
+    rows[2]["watchdog"]["health_observed"] = rows[1]["watchdog"]["health_observed"]
+    result = replay(rows, wait_for_stable_roster=True)
+    change, = result["swap_attempts"]
+    assert change["paired"] and change["next_complete"]["offset_us"] == 30_000_000
+    assert result["last"]["elapsed_s"] == 330 and result["start_fresh_check"]
+    assert result["profile_activity"]["current_s"] == 300
+
+
+def test_wait_evidence_does_not_infer_roles_from_malformed_spares(replay):
+    first, changed = _profile_snapshot(0), _profile_snapshot(10)
+    _swap_spare(changed)
+    changed["spares"].append(changed["spares"][0])
+    result = replay([first, changed], wait_for_stable_roster=True)
+    assert result["reason"] == "XGW_PROFILE_ROSTER_UNCONFIRMED"
+    assert result["swap_attempts"] == [] and not result["start_fresh_check"]
+
+
+def test_wait_evidence_is_empty_for_an_unchanged_roster(replay):
+    rows = [_profile_snapshot(t) for t in range(0, 311, 10)]
+    result = replay(rows, wait_for_stable_roster=True)
+    assert result["swap_attempts"] == [] and result["roster_resets"] == 0
+    assert result["last"]["elapsed_s"] == 310 and result["start_fresh_check"]
+
+
+def test_wait_evidence_discards_swap_after_journal_restart(replay, monkeypatch):
+    first, changed = _profile_snapshot(0), _profile_snapshot(10)
+    _swap_spare(changed)
+    rows = iter([first, changed])
+    monkeypatch.setattr(watch, "RECOVERY_LIMIT", 10)
+    monkeypatch.setattr(watch.window, "_read_snapshot", lambda root: next(rows))
+    monkeypatch.setattr(watch.window, "daemon_identity", iter([DAEMON, DAEMON, None]).__next__)
+    monkeypatch.setattr(watch, "rotation_counts", lambda *_a, **_kw: {"status": "OBSERVED"})
+    result = watch.observe(journal=True, wait_for_stable_roster=True)
+    assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
+    assert result["journal"] == {"status": "SKIPPED"} and not result["start_fresh_check"]
+    assert result["swap_attempts"] == [] and result["roster_resets"] == 0
+    assert result["last_roster_reset_s"] is None and result["profile_activity"]["samples"] == 0
+
+
 def test_stable_roster_waits_for_two_unmeasured_completions_then_full_window(replay):
     rows = [_profile_snapshot(t) for t in range(0, 431, 10)]
     for row in rows[10:]:
@@ -376,6 +459,7 @@ def test_stable_roster_discards_swap_after_daemon_restart(replay):
     result = replay([first, changed], wait_for_stable_roster=True, after=DAEMON._replace(pid=124))
     assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
     assert result["roster_resets"] == 0 and result["last_roster_reset_s"] is None
+    assert result["swap_attempts"] == []
     assert not result["start_fresh_check"]
 
 
