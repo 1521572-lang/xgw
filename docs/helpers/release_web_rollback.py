@@ -84,12 +84,14 @@ ARCHIVE_QT = {
 
 
 def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False,
-                 mobile: bool = False) -> None:
+                 mobile: bool = False, status_only: bool = False) -> None:
     target = TARGET | ROUTE_TARGET if routes else TARGET
     if replies:
         target = target | POOL_TARGET
     if mobile:
         target = target | MOBILE_TARGET
+    if status_only:
+        target = target | {"test_release_status_rollback": 6}
     suites = ("TARGET", "SYSTEM", "ARCHIVE_QT") if replies else ("TARGET", "SYSTEM")
     for suite in suites:
         cases = read(directory / f"{suite}.xml", Path.cwd())
@@ -110,12 +112,14 @@ def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False
 
 
 def hashes(path: Path, expected: str, *, routes: bool = False,
-           replies: bool = False) -> dict[str, str]:
+           replies: bool = False, status_only: bool = False) -> dict[str, str]:
     if digest(path) != expected:
         raise ValueError("archive_digest")
     result = {}
     with tarfile.open(path, "r:gz") as archive:
         files = WEB | FILES | (ROUTES if routes else {}) | (POOL if replies else {})
+        if status_only:
+            files["STATUS"] = "src/xgw/watch/status.py"
         for key, name in files.items():
             member = archive.getmember("xgw/" + name)
             if not member.isfile() or not member.size:
@@ -127,7 +131,7 @@ def hashes(path: Path, expected: str, *, routes: bool = False,
 
 def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
            base_stamp: str, new_stamp: str, *, routes: bool = False,
-           replies: bool = False, mobile: bool = False) -> Counter:
+           replies: bool = False, mobile: bool = False, status_only: bool = False) -> Counter:
     if base_stamp == new_stamp:
         raise ValueError("same_stamp")
     route_files = ROUTES if routes else {}
@@ -141,12 +145,19 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         raise ValueError("pool_replies_required")
     if not routes and (replies or any(line.startswith("RELEASE_ROUTE_") for line in lines)):
         raise ValueError("selective_routes_required")
-    changed = ("PANEL_HTML", "PANEL_JS", "PANEL_CSS", "PANEL_CODE", "PANEL_NETCHECK", *route_files)
-    if replies:
-        changed += (*POOL, "GUI_CATALOG")
-    for key in changed:
-        if base[key] == new[key]:
-            raise ValueError(f"unchanged_{key}")
+    if status_only:
+        if not mobile or "STATUS" not in base or base.keys() != new.keys():
+            raise ValueError("status_only_inputs")
+        if {key for key in base if base[key] != new[key]} != {"STATUS"}:
+            raise ValueError("status_only_delta")
+    else:
+        changed = ("PANEL_HTML", "PANEL_JS", "PANEL_CSS", "PANEL_CODE", "PANEL_NETCHECK",
+                   *route_files)
+        if replies:
+            changed += (*POOL, "GUI_CATALOG")
+        for key in changed:
+            if base[key] == new[key]:
+                raise ValueError(f"unchanged_{key}")
 
     def series(key):
         prefix = f"RELEASE_{key} "
@@ -166,6 +177,8 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         keys += (*POOL, "POOL_REPLIES")
     if mobile:
         keys += ("MOBILE_GROUP",)
+    if status_only:
+        keys += ("STATUS", "STATUS_COUNTS")
     records = {key: series(key) for key in keys}
     for key, rows in records.items():
         if len(rows) != len(PHASES):
@@ -174,15 +187,21 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
     for i, phase in enumerate(PHASES):
         upgraded = phase in ("FRESH", "UPGRADE")
         expected = new if upgraded else base
-        scope = "TRUE" if upgraded else "ABSENT"
+        modern = upgraded or status_only
+        scope = "TRUE" if modern else "ABSENT"
         checks = {key: f"SHA256={expected[key]}" for key in
                   (*WEB, *FILES, *route_files, *pool_files)}
         if routes:
-            checks["ROUTE_POLICY"] = "R2" if upgraded else "V020"
+            checks["ROUTE_POLICY"] = "R2" if modern else "V020"
         if replies:
-            checks["POOL_REPLIES"] = "FRESH_ONLY" if upgraded else "V020"
+            checks["POOL_REPLIES"] = "FRESH_ONLY" if modern else "V020"
         if mobile:
-            checks["MOBILE_GROUP"] = "LOCKED" if upgraded else "V020"
+            checks["MOBILE_GROUP"] = "LOCKED" if modern else "V020"
+        if status_only:
+            checks["STATUS"] = f"SHA256={expected['STATUS']}"
+            allowed_counts = ("MATCH",) if upgraded else ("MATCH", "STALE")
+            if records["STATUS_COUNTS"][i] not in {f"{phase} {value}" for value in allowed_counts}:
+                raise ValueError(f"{phase}_STATUS_COUNTS")
         checks["FILES"] = "MATCH=636 BUNDLE=MATCH DB=OK"
         checks["GUI_STAMP"] = new_stamp if upgraded else base_stamp
         checks["YOUTUBE_SCOPE"] = f"SCOPE={scope} MODE=off"
@@ -206,19 +225,23 @@ def main(argv=None) -> int:
     parser.add_argument("--selective-routes", action="store_true")
     parser.add_argument("--pool-replies", action="store_true")
     parser.add_argument("--mobile-group", action="store_true")
+    parser.add_argument("--status-only", action="store_true",
+                        help="require the R2 to R3 status.py change and both mobile policies")
     for label in ("baseline", "upgrade"):
         parser.add_argument(f"--{label}-sha256", required=True)
         parser.add_argument(f"--{label}-stamp", required=True)
     args = parser.parse_args(argv)
-    replies = args.pool_replies or args.mobile_group
+    mobile = args.mobile_group or args.status_only
+    replies = args.pool_replies or mobile
     routes = args.selective_routes or replies
     options = {"routes": routes, "replies": replies}
     try:
-        verify_junit(args.log.parent, mobile=args.mobile_group, **options)
+        options["status_only"] = args.status_only
+        verify_junit(args.log.parent, mobile=mobile, **options)
         base = hashes(args.inputs / "baseline.tar.gz", args.baseline_sha256, **options)
         new = hashes(args.inputs / "upgrade.tar.gz", args.upgrade_sha256, **options)
         result = verify(args.log.read_text(encoding="utf-8").splitlines(), base, new,
-                        args.baseline_stamp, args.upgrade_stamp, mobile=args.mobile_group, **options)
+                        args.baseline_stamp, args.upgrade_stamp, mobile=mobile, **options)
     except (OSError, KeyError, ValueError, EOFError, tarfile.TarError, ParseError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) and str(exc).isidentifier() else (
             type(exc).__name__
@@ -230,8 +253,11 @@ def main(argv=None) -> int:
     extra = f" ROUTE_POLICY={size}" if routes else ""
     if replies:
         extra += f" POOL_REPLIES={size} ARCHIVE_QT={sum(ARCHIVE_QT.values())}"
-    if args.mobile_group:
+    if mobile:
         extra += f" MOBILE_GROUP={size}"
+    if args.status_only:
+        files += 1
+        extra += f" STATUS_COUNTS={size}"
     print(f"AUDIT=PASS PHASES={size} REJECTED={len(REJECTIONS)} HTTP={size * len(WEB)} "
           f"FILE_HASHES={size * files} PANEL_STATE={sum(result.values())} "
           f"EMPTY={result['EMPTY']} PRESERVED={result['PRESERVED']} NEXT_DAY={result['NEXT_DAY']}"

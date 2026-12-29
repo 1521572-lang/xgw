@@ -1281,6 +1281,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         route_probe = (REPO / "docs/helpers/release_selective_probe.py").read_text(encoding="utf-8")
     pool_replies = os.environ.get("XGW_TEST_RELEASE_POOL_REPLIES") == "1"
     mobile_group = os.environ.get("XGW_TEST_RELEASE_MOBILE_GROUP") == "1"
+    status_only = os.environ.get("XGW_TEST_RELEASE_STATUS_ONLY") == "1"
+    if status_only:
+        assert mobile_group and gui_assets
     if mobile_group:
         assert pool_replies and panel_snapshot
         mobile_probe = (REPO / "docs/helpers/release_mobile_probe.py").read_text(encoding="utf-8")
@@ -1312,6 +1315,15 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     previous_bundle = previous_source / zapret2_bundle.RELATIVE
     if previous_bundle.is_dir():
         shutil.copytree(previous_bundle, previous / zapret2_bundle.RELATIVE)
+    if status_only:
+        from docs.helpers import install_code_readiness as readiness
+
+        old = readiness.manifest(previous)
+        new = readiness.manifest(release)
+        assert old.keys() == new.keys() and len(old) == 636
+        assert {name for name in old if old[name] != new[name]} == {
+            readiness.PACKAGE / "watch/status.py"
+        }
 
     def put_cores():
         accepted = {}
@@ -1490,12 +1502,20 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             panel_state = _panel_state(gw)
             card = panel_state["zapret2"]
             assert card["mode"] == "off" and card["without_vpn"] is False, phase
-            if source == release:
+            if source == release or status_only:
                 assert card["youtube_scope"] is True, phase
             else:
                 assert "youtube_scope" not in card, phase
-            scope = "TRUE" if source == release else "ABSENT"
+            scope = "TRUE" if source == release or status_only else "ABSENT"
             print(f"RELEASE_YOUTUBE_SCOPE {phase} SCOPE={scope} MODE=off", flush=True)
+            if status_only:
+                nodes = panel_state["nodes"]
+                counts = {key: len(panel_state[key]) for key in ("members", "spares")}
+                matched = all(nodes.get(key) == value for key, value in counts.items())
+                if source == release:
+                    assert matched and counts["members"] > 0, phase
+                print(f"RELEASE_STATUS_COUNTS {phase} {'MATCH' if matched else 'STALE'}",
+                      flush=True)
         if gui_catalog:
             from docs.helpers import install_code_readiness as readiness
 
@@ -1535,6 +1555,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         if panel_snapshot:
             files["PANEL_CODE"] = ("src/xgw/watch/panel.py", "watch/panel.py")
             files["PANEL_NETCHECK"] = ("src/xgw/watch/panel_netcheck.py", "watch/panel_netcheck.py")
+        if status_only:
+            files["STATUS"] = ("src/xgw/watch/status.py", "watch/status.py")
         if selective_routes:
             files["ROUTE_BUILDER"] = ("src/xgw/generator/builder.py", "generator/builder.py")
             files["ROUTE_SELECTIVE"] = ("src/xgw/zapret2.py", "zapret2.py")
@@ -1595,6 +1617,7 @@ for label, module in (
     ("ZAPRET2_MANAGEMENT", "xgw.watch.zapret2_management"),
     ("PANEL_CODE", "xgw.watch.panel"),
     ("PANEL_NETCHECK", "xgw.watch.panel_netcheck"),
+    ("STATUS", "xgw.watch.status"),
 ):
     if label not in paths:
         continue
@@ -1628,15 +1651,15 @@ print(json.dumps(observed))
         assert observed == expected, phase
         if selective_routes:
             policy = box.run("python3", "-I", "-B", "-c", route_probe, timeout=30).stdout.strip()
-            assert policy == ("R2" if source == release else "V020"), phase
+            assert policy == ("R2" if source == release or status_only else "V020"), phase
             print(f"RELEASE_ROUTE_POLICY {phase} {policy}", flush=True)
         if pool_replies:
             replies = box.run("python3", "-I", "-B", "-c", pool_probe, timeout=30).stdout.strip()
-            assert replies == ("FRESH_ONLY" if source == release else "V020"), phase
+            assert replies == ("FRESH_ONLY" if source == release or status_only else "V020"), phase
             print(f"RELEASE_POOL_REPLIES {phase} {replies}", flush=True)
         if mobile_group:
             policy = box.run("python3", "-I", "-B", "-c", mobile_probe, timeout=30).stdout.strip()
-            if source == release:
+            if source == release or status_only:
                 assert policy == "LOCKED" and panel_state["mobile_lists"] is False, phase
                 assert panel_state["mobile_servers"] == [], phase
             else:
