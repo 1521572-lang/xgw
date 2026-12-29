@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "job_id": "p1-selective-split-window-2026-12-29-d10bf711",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "PASS only for synthetic T04 checks; live T04 acceptance remains open",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "task_sha": "f012c6f3c0eb34cf2737df1920ee0765f40953c4",
+  "task_sha256": "d96d059ab4f33913e01864b80d920bf3f74bd1434450746e389ecd11968a0e9f",
+  "candidate": "d10bf71179ccad6abd127c710e5d7790131684b7",
+  "parent": "ea2198df6bbeb535940746db28ffd9ac1755cfa0",
+  "bundle_ref": "refs/heads/codex/selective-split-window-20261229",
+  "bundle_sha256": "9882f6a6d645f510abd8f57233ad870cc7ad1207889a07be543a2320ef7e460d",
+  "candidate_tar_sha256": "e97575727ddfd940e239d532e38b1e515a32cb28413d75126587ce9a18eb19a8",
+  "parent_tar_sha256": "5db5419a65bcb0fc1bcdddc5d88e83394324d1ebe6c4a2b87b9eeef6151ae74f",
+  "files_sha256": "50c525c88c22a30c4ea0ef738c03832c91880cfcae5503309acb62ce448c9ef8",
+  "files": [
+    "docs/helpers/selective_split_evidence.py",
+    "tests/test_selective_fallback_evidence.py",
+    "tests/test_selective_split_evidence.py"
+  ],
+  "delta_sha256": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+  "delta": [
+    "src/xgw/watch/status.py"
+  ],
+  "names_sha256": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+  "names_count": 38,
+  "prior_report_sha": "684ee3554a032736c49344d11e89939af76a6d17",
+  "prior_report_md_sha256": "245c4ef8bd8e9e403a4d0b28736844b5aa90a0fcc2d5543ad56f2ca9f1b26cc1",
+  "prior_report_json_sha256": "cb4ef0181b330841d119666fe410d2723abe2ad0a5e4a4cc89abd42146a1c96f",
+  "started_at_utc": "2026-12-29T15:41:35Z",
+  "finished_at_utc": "2026-12-29T15:43:23Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r3_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 98,
+    "ahead_of_r2_base": 38
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 7,
+    "sources_sha256": "22a9119456a979375cb7b65545b8aadfb8ed9c2560cfd35fee3569d5136d755c",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "e97575727ddfd940e239d532e38b1e515a32cb28413d75126587ce9a18eb19a8",
+      "candidate.tar.gz": "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b",
+      "delta": "b5961d74ca1255ae4a2eff7b1c381f497447b35f0d9765f0bac3ecfcd00acd2e",
+      "names": "3ece6640f77f8e7511e14abaf49a6fc85cbb1faf65ad9d9bbdaef24df6f5fda8",
+      "parent.tar": "5db5419a65bcb0fc1bcdddc5d88e83394324d1ebe6c4a2b87b9eeef6151ae74f",
+      "prior.xml": "339a9d21b8f6a951a141261edc75f70051ccbba6e51611d87bd2a0c9e276eeb8"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "PARENT": "PASS",
+    "CONTRACTS": "PASS",
+    "BOUNDARY": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "OVERALL": "PASS",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": {
+    "phase": "CONTRACTS_VERIFICATION",
+    "reason": "card verification checked outcome == 'failed' while acceptance_test_gate.read returns 'failure'",
+    "resolution": "local verification re-run with actual label 'failure'; all substantive checks matched; no candidate/card files changed",
+    "parent_rc": 1,
+    "parent_expected_failures": 6,
+    "candidate_failed": 0
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "50c525c8…",
+      "delta_sha256": "b5961d74…",
+      "names_sha256": "3ece6640…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 98,
+      "ahead_r2_base": 38
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 7,
+      "sources_sha256": "22a91194…"
+    },
+    "PARENT": {
+      "status": "PASS",
+      "rc": 1,
+      "expected_failures": 6,
+      "first_error": "expected: 6 boundary tests fail on parent because false overlap is confirmed (assert True is False / assert not True); no import or fixture errors",
+      "boundary_cases": [
+        "tests.test_selective_split_evidence::test_control_rejects_false_split[short_control]",
+        "tests.test_selective_fallback_evidence::test_bad_post_failure_evidence[short_control]",
+        "tests.test_selective_split_evidence::test_control_rejects_false_split[late_start]",
+        "tests.test_selective_fallback_evidence::test_bad_post_failure_evidence[late_start]",
+        "tests.test_selective_split_evidence::test_control_rejects_false_split[early_end]",
+        "tests.test_selective_fallback_evidence::test_bad_post_failure_evidence[early_end]"
+      ],
+      "xml_sha256": "d2bae7bd5e3705aeeb3df284850e547f0c48ba782042d01eaf214de604c32f52",
+      "log_sha256": "68be0efdc819b01f1c924e1b16b03c98351d7605ae705d65685862711b4387d8"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": "first verification run used card label 'failed' while acceptance_test_gate.read returns 'failure'; verified with actual label 'failure'; all substantive checks passed",
+      "tests": 178,
+      "passed": 178,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 6.03,
+      "groups": {
+        "test_selective_split_evidence": 83,
+        "test_selective_fallback_evidence": 95
+      },
+      "xml_sha256": "545a087d6c0145a8051b90a97e5698c24f1a708d35d307074ea7df3507340646",
+      "log_sha256": "cd8cc3dedca82f2b96fd18a3aa88baaf4e41999f729ab2f040302c6c5aadc85a",
+      "check_log_sha256": "5d226c0a9bb1e3b2a31bc35526c42ab069cc13d0ca43f0013c665b4c58b882f2"
+    },
+    "BOUNDARY": {
+      "status": "PASS",
+      "negative_cases": [
+        "tests.test_selective_split_evidence::test_control_rejects_false_split[short_control]",
+        "tests.test_selective_fallback_evidence::test_bad_post_failure_evidence[short_control]",
+        "tests.test_selective_split_evidence::test_control_rejects_false_split[late_start]",
+        "tests.test_selective_fallback_evidence::test_bad_post_failure_evidence[late_start]",
+        "tests.test_selective_split_evidence::test_control_rejects_false_split[early_end]",
+        "tests.test_selective_fallback_evidence::test_bad_post_failure_evidence[early_end]"
+      ],
+      "positive_cases": [
+        "tests.test_selective_split_evidence::test_split_requires_media_and_one_subscription[two_intervals]",
+        "tests.test_selective_fallback_evidence::test_worker_return[two_intervals]"
+      ],
+      "negative_expected": "parent fails, candidate passes with media_overlap_unconfirmed and worker_fallback_verified absent while playback and subscription route preserved",
+      "positive_expected": "two full 16 KiB intervals on same socket confirm 32 KiB by 106.1 s; VPN control-to-media overlap 8.1 and 9.1 s"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "339a9d21…",
+      "previous_cases": 27,
+      "disjoint_keys": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "src/xgw/watch/status.py"
+      ],
+      "log_sha256": "848dd8d5…"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "note": "synthetic T04 checks only; live acceptance open"
+    }
+  },
+  "findings": {
+    "t04_criteria": {
+      "interval_rule": "only intervals between two counter readings of the same socket within the HTTPS request count",
+      "short_control": "HTTPS 104.2-104.9 s vs counter 104.01-105.1 s -> media_overlap_unconfirmed on candidate, false confirm on parent",
+      "late_start": "start 1 us after first read -> candidate rejects, parent falsely confirms",
+      "early_end": "end 1 us before second read -> candidate rejects, parent falsely confirms",
+      "positive_two_intervals": "two complete 16 KiB intervals on same socket confirm 32 KiB by 106.1 s; VPN control-to-media overlap 8.1 and 9.1 s",
+      "thin_overlap": "1 byte inside window insufficient; remains future field-collection criterion"
+    },
+    "live_acceptance": "open: real media range, playback, seek, plain HTTPS over VPN, post-failure return and two same-socket counter readings inside HTTPS are not performed"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "PASS covers synthetic T04 checks only; live T04 acceptance remains open",
+    "parent expected 6 failures verified; card verification snippet used wrong outcome label 'failed' vs actual 'failure' and was corrected locally",
+    "thin_overlap and short-window criteria remain open for future field collection; no live gateway access",
+    "first B2 wrapper run lacked pin variable in local harness; rerun succeeded; no product impact"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_private_materials": false
+  },
+  "live_rustdesk_detail": "NOT_RUN",
+  "live_youtube_detail": "NOT_RUN",
+  "day_selective_detail": "NOT_RUN"
+}
