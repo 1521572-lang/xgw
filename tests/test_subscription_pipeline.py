@@ -108,3 +108,77 @@ def test_panel_state_reaches_second_subscription(directory, dashboard, qapp, met
     assert picker.currentData() == "sub:backup" and pane.sources.currentItem().text() == "backup"
     assert pane.servers.topLevelItemCount() == (0 if mobile else 1)
     assert selected == [1]
+
+
+@pytest.mark.parametrize("view", ["countries", "subscriptions"])
+@pytest.mark.parametrize("initial", ["stale", "waiting"])
+def test_second_subscription_survives_filter_and_refresh(directory, dashboard, qapp, view, initial):
+    """Distinguish no fresh replies from a missing subscription through successive panel polls."""
+    window, _ = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group(view)
+    pane.filter.setCurrentIndex(1)
+    bridge.on_state(_panel_state(directory, initial))
+    qapp.processEvents()
+    picker = pane.source_picker
+    assert picker.currentData() == "sub:main"
+    assert picker.itemText(0).endswith("отвечают 15")
+    assert picker.itemText(1).endswith("отвечают 0")
+    assert picker.findData("sub:hidden") == -1
+    selector = pane.sources if view == "subscriptions" else picker
+    assert selector.isVisible() and selector.isEnabled()
+    pane.search.edit.setText("NL")
+    selector.setFocus()
+    QTest.keyClick(selector, Qt.Key.Key_Down)
+    qapp.processEvents()
+    assert not pane.search.edit.text()
+
+    def check_catalog(mode, visible):
+        qapp.processEvents()
+        assert picker.currentData() == "sub:backup"
+        assert picker.currentText().startswith("2/2 · backup")
+        assert pane.sources.currentItem().text() == "backup"
+        assert pane.filter.tabData(pane.filter.currentIndex()) == mode
+        if view == "subscriptions":
+            assert pane.servers.topLevelItemCount() == int(visible)
+            if visible:
+                assert pane.servers.topLevelItem(0).text(0).splitlines()[0] == "FI"
+        else:
+            assert len(pane.locations.rows) == int(visible)
+            if visible:
+                backup = [row for row in bridge.entries if row.source == "sub:backup"]
+                assert len(backup) == 1 and set(pane.locations.rows) == {backup[0].id}
+        assert pane.empty.isVisible() == (not visible)
+
+    def click_tab(index):
+        tab = pane.filter.tabRect(index)
+        assert pane.filter.isVisible() and pane.filter.rect().contains(tab.center())
+        QTest.mouseClick(pane.filter, Qt.MouseButton.LeftButton, pos=tab.center())
+
+    check_catalog("responding", False)
+    assert "«Все»" in pane.empty.text() and "в каталоге 1" in pane.source_note.text()
+    click_tab(0)
+    check_catalog("all", True)
+    assert picker.currentText().endswith("отвечают 0")
+    click_tab(1)
+    check_catalog("responding", False)
+
+    for reply in ("live", "stale", "waiting", "live"):
+        bridge.on_state(_panel_state(directory, reply))
+        check_catalog("responding", reply == "live")
+        assert picker.currentText().endswith(f"отвечают {int(reply == 'live')}")
+
+    # A mobile-only refresh must also remove the previous live row from All.
+    click_tab(0)
+    check_catalog("all", True)
+    mobile = _panel_state(directory, "mobile")
+    assert mobile["mobile_lists"] is False and len(mobile["mobile_servers"]) == 1
+    bridge.on_state(mobile)
+    check_catalog("all", False)
+    assert "Мобильный интернет: 1" in pane.source_note.text()
+    assert picker.findData("sub:hidden") == -1
+    bridge.on_state(_panel_state(directory, "live"))
+    check_catalog("all", True)
+    click_tab(1)
+    check_catalog("responding", True)
+    assert picker.currentText().endswith("отвечают 1")
