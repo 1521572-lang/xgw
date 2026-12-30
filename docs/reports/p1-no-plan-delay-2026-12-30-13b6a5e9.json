@@ -1,0 +1,429 @@
+{
+  "schema": 1,
+  "job_id": "p1-no-plan-delay-2026-12-30-13b6a5e9",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "reference interval comparison and planner synthetic tests passed; actual gateway setting unknown; working gateway untouched; R4 readiness remains blocked",
+  "actual_delay": "UNKNOWN",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "gateway_touched": false,
+  "gateway_queries": 0,
+  "task_sha": "9aa1557c4faca9337a63209169dfd4aeb85b7856",
+  "task_sha256": "a9534232b2e62f00a3570f2d90093fcb5bc01bd38f07bdefb3dda53d73b57c07",
+  "candidate": "13b6a5e90b50823d39b3284970c9270735dec92f",
+  "parent": "f41ca174342a0e533ef09ec7cc06c4d6ee4fb2e9",
+  "bundle_ref": "refs/heads/codex/no-plan-delay-20261230",
+  "bundle_sha256": "7deccf2c2113871f5058be5dca313b5413a39189c43a1bc0bc516d1b2f27f3c5",
+  "candidate_tar_sha256": "c79345815883c9e1b5e0610e1ddc7c645620883671e13fc821423b76832b0047",
+  "parent_tar_sha256": "11d67191c108a38c54a8d12df7c328eb78311cb9f1b71174b0f66975c559a075",
+  "prior_report_sha": "719c5c170f9464e17b5e807c8c63b9261ae9a5c5",
+  "prior_report_md_sha256": "a71b964dfecffbb976554b3105af9cd49b6722720985d2182288033a083b394b",
+  "prior_report_json_sha256": "784bb25dfa0addb6de8649f03b07f279ec15a3ad718e72c519cb9978abda33a5",
+  "started_at_utc": "2026-12-30T02:42:30Z",
+  "finished_at_utc": "2026-12-30T02:49:38Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 109,
+    "ahead_of_r2_base": 49
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 5,
+    "sources_sha256": "10ad83d38123d174437db0e4ee137b6500286025cdd2f509d78fc3d95e508455",
+    "files": {
+      "candidate.tar": "c79345815883c9e1b5e0610e1ddc7c645620883671e13fc821423b76832b0047",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "observation.json": "58a09aa1eba6f0492193193ec7e4a6d33308e907a8d86fcd9d73251484e3ff57",
+      "prior.xml": "f264a47ef414a46705479b920833abebf836ec084ec67a3adcf7cd2e664b4b28"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "CLI_REGRESSION": "PASS",
+    "NO_PLAN_EVIDENCE": "PASS",
+    "REFERENCE": "PASS",
+    "PLANNER": "PASS",
+    "PRIOR_XML": "PASS",
+    "SOURCE_DEFAULT": "PASS",
+    "FIXTURE": "PASS",
+    "RECORDED": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "f8b8a65d…",
+      "delta_sha256": "eee1e64b…",
+      "names_sha256": "5c363e68…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 109,
+      "ahead_r2_base": 49
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 5,
+      "sources_sha256": "10ad83d3…"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 534,
+      "passed": 534,
+      "failed": 0,
+      "skipped": 0,
+      "groups": {
+        "test_release_health_watch": 200,
+        "test_release_stable_health": 92,
+        "test_release_measured_health": 38,
+        "test_release_systemd_recheck": 18,
+        "test_release_archive_window_readiness": 53,
+        "test_rotation_journal": 43,
+        "test_release_window_archives": 51,
+        "test_release_backup_window": 18,
+        "test_rotation": 21
+      },
+      "new_reference_cases": 15,
+      "planer_new_cases": 8,
+      "planer_base_cases": 13,
+      "xml_sha256": "b8e20111350af17607ce4f4d9cd582aa3aa7653a0ec9af154aa625b435535330",
+      "log_sha256": "25596a3d1888a25cc303c6c0984e1bf40de4fb04a547ce4fdddcfeafc6a6fc7e",
+      "check_log_sha256": "5cf00842f2f512e06ba984496b6560ddab9f0287a2983fc282f6e67893efa53c"
+    },
+    "CLI_REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    },
+    "NO_PLAN_EVIDENCE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 18,
+      "preserved": true
+    },
+    "REFERENCE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "new": 15,
+      "original": 18
+    },
+    "PLANNER": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "base": 13,
+      "new": 8,
+      "scenarios": [
+        {
+          "n": 1,
+          "age_s": 287,
+          "delay_s": 900,
+          "urgent": false,
+          "verdict": "OK",
+          "replacement": false,
+          "note": "below default"
+        },
+        {
+          "n": 2,
+          "age_s": 899.9,
+          "delay_s": 900,
+          "urgent": false,
+          "verdict": "OK",
+          "replacement": false,
+          "note": "below inclusive boundary"
+        },
+        {
+          "n": 3,
+          "age_s": 900,
+          "delay_s": 900,
+          "urgent": false,
+          "verdict": "OK",
+          "replacement": true,
+          "note": "inclusive boundary"
+        },
+        {
+          "n": 4,
+          "age_s": 900.1,
+          "delay_s": 900,
+          "urgent": false,
+          "verdict": "SLOW",
+          "replacement": true,
+          "note": "above threshold"
+        },
+        {
+          "n": 5,
+          "age_s": 287,
+          "delay_s": 240,
+          "urgent": false,
+          "verdict": "OK",
+          "replacement": true,
+          "note": "model 4 min"
+        },
+        {
+          "n": 6,
+          "age_s": 287,
+          "delay_s": 300,
+          "urgent": false,
+          "verdict": "OK",
+          "replacement": false,
+          "note": "model 5 min"
+        },
+        {
+          "n": 7,
+          "age_s": 6.9,
+          "delay_s": 900,
+          "urgent": true,
+          "verdict": "OK",
+          "replacement": true,
+          "note": "urgent swap"
+        },
+        {
+          "n": 8,
+          "age_s": 900,
+          "delay_s": 900,
+          "urgent": false,
+          "verdict": "FROZEN",
+          "replacement": false,
+          "note": "unsuitable spare"
+        }
+      ]
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "f264a47e…",
+      "previous_cases": 498,
+      "previous_passed": 498,
+      "keys_old_equal_new_minus_15_and_rotation": true
+    },
+    "SOURCE_DEFAULT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "interval_s": 900,
+      "rotate_after_min": 15,
+      "plan_rotation_file": "src/xgw/apply/rotation.py"
+    },
+    "FIXTURE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "result": {
+        "completions": 16,
+        "dead_member_readings": 17,
+        "fully_aged_completions": 16,
+        "max_fully_measured_age_s": 899.9,
+        "multi_dead_completions": 1,
+        "reserve": {
+          "different_path": 16
+        }
+      },
+      "delay": {
+        "240": {
+          "below": 10,
+          "boundary": 1,
+          "reached": 5
+        },
+        "300": {
+          "below": 13,
+          "boundary": 1,
+          "reached": 2
+        },
+        "900": {
+          "below": 16
+        }
+      },
+      "max_age_s": 899.9
+    },
+    "RECORDED": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "observation_sha256": "58a09aa1eba6f0492193193ec7e4a6d33308e907a8d86fcd9d73251484e3ff57",
+      "result": {
+        "completions": 16,
+        "dead_member_readings": 17,
+        "fully_aged_completions": 16,
+        "max_fully_measured_age_s": 287.0,
+        "multi_dead_completions": 1,
+        "reserve": {
+          "different_path": 16
+        }
+      },
+      "delay": {
+        "240": {
+          "below": 14,
+          "reached": 2
+        },
+        "300": {
+          "below": 16
+        },
+        "900": {
+          "below": 16
+        }
+      },
+      "different_path_by_delay": {
+        "240": {
+          "below": 14,
+          "reached": 2
+        },
+        "300": {
+          "below": 16
+        },
+        "900": {
+          "below": 16
+        }
+      },
+      "timing_note": "episode duration 320.01 s includes pre-recovery reading gap; comparison uses ages from completions; 6.9 s control reading excluded"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "findings": {
+    "default_interval_s": 900,
+    "recorded": {
+      "completions": 16,
+      "dead_readings": 17,
+      "multi_dead": 1,
+      "max_age_s": 287.0,
+      "reserve": {
+        "different_path": 16
+      },
+      "delay_900": {
+        "below": 16,
+        "boundary": 0,
+        "reached": 0
+      },
+      "delay_300_model": {
+        "below": 16
+      },
+      "delay_240_model": {
+        "below": 14,
+        "reached": 2
+      }
+    },
+    "interpretation": "all 16 no_plan completions have age below 900 s, so at the default interval none reached replacement threshold; different_path=16 means a path exists in the snapshot, not that replacement was permitted",
+    "fixture": {
+      "max_age_s": 899.9,
+      "delay_240": {
+        "below": 10,
+        "boundary": 1,
+        "reached": 5
+      },
+      "delay_300": {
+        "below": 13,
+        "boundary": 1,
+        "reached": 2
+      },
+      "delay_900": {
+        "below": 16
+      }
+    },
+    "planner": {
+      "threshold_inclusive": true,
+      "boundary_899_9": false,
+      "boundary_900": true,
+      "boundary_900_1": true,
+      "age_287_delay_240": true,
+      "age_287_delay_300": false,
+      "urgent_6_9": true,
+      "frozen_spare": false
+    },
+    "limits": "240/300 comparisons are model-only; no transfer to actual setting, urgent, hold-on-check, reserve mode or full roster loss; actual gateway setting unknown; 6.9 s control reading excluded; episode duration 320.01 includes pre-recovery reading gap",
+    "current_block_preserved": "R4 readiness remains BLOCKED: strict window 40.033/300 s, followup=OBSERVED measurement=same, blocked_by includes member unavailable and unhealthy gateway; two windows not merged"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline VM only; no gateway, observation, readiness, timer change, network or CI",
+    "actual gateway rotate_after_min unknown; 900 s is source default only",
+    "240/300 s comparisons are synthetic; urgent/frozen cases are synthetic planner checks",
+    "recorded series analyzed only; first R4 block remains unchanged"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "41c924d0bfb4aef7a7cb6271214eb65da2f8a217a29f6e12b52ff53a4411e9b5",
+    "vm-serial.log": "70f0e2b6c5477578a6a167aaa7a8b01db631c4271bcb702cd82741937e883927",
+    "IMAGE-CHECK.log": "cbe99a30be733ee6652a3bacd25846033bf7f30762702097f503668016c18e80",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "contracts.xml": "b8e20111350af17607ce4f4d9cd582aa3aa7653a0ec9af154aa625b435535330",
+    "contracts.log": "25596a3d1888a25cc303c6c0984e1bf40de4fb04a547ce4fdddcfeafc6a6fc7e",
+    "contract-check.log": "5cf00842f2f512e06ba984496b6560ddab9f0287a2983fc282f6e67893efa53c",
+    "evidence.log": "ed611a7da69e9be3c1f59cdd30bb014c34d44d5b2a4826415258a9c83a2e0486",
+    "sources.sha256": "10ad83d38123d174437db0e4ee137b6500286025cdd2f509d78fc3d95e508455",
+    "rc.log": "247172c14d449c4c0450990b1ac794f02ca683d577250cf27b700d01538bc761",
+    "B.log": "ff9a352cae6fedf697ee1cf51259379c6c7c3a89e7589a3e1993b91e02714046"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)"
+}
