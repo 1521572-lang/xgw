@@ -1,0 +1,519 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-r5-window-2026-12-30-9ba0abea",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "R5 strict health-window admission with three members and 58 spares passes 10 new cases (4 success, 6 blocks) inside 586/586 contracts; prior 576 keys match; pair and staged R2 layouts pass; prior pair report sidecar typo reviewed and corrected here; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "8dd3df0b1e142d5e6f6149ee5505e14da8d0c517",
+  "task_sha256": "46a551bb3d919b0beffd006be6f95b15efe7ae4feb337edc828f53568557bb11",
+  "candidate": "9ba0abea33a1797769f4beb09840fb03ce104977",
+  "candidate_sha": "9ba0abea33a1797769f4beb09840fb03ce104977",
+  "parent": "370418b0ece3185c90b64be255482cd414a59511",
+  "bundle_ref": "refs/heads/codex/subscription-r5-window-20261230",
+  "bundle_sha256": "98591fdc77103c17d8133c05a7771fdddb344d5d3a3b8aa20f3da777b8e8c24e",
+  "candidate_tar_sha256": "56d249e01911a450be72710894e760b2d9d12a2b90d816e1abd94be3600b1f3b",
+  "parent_tar_sha256": "7cc000ce4aecf08ec71c7faee2c1619adeb339e9c2c76f3348a89e70ec8b2a76",
+  "files_sha256": "aa6dd680195fdc03220d2a800494402ad473ff9ab6521dc8e02c7924237b78d3",
+  "helper_sha256": "7353560ae3aaad8beae2b14306110a53a7b44ff0574c341569ece737208bfc6a",
+  "window_tests_sha256": "e1d82b965792e114ca9e25ea829a108d33911e3f3b363c5172f6b84fe85ee6ce",
+  "tests_sha256": "396ca08077524e9fdbac2fdb46f6449fa1c3572db02b98dceb2f926019bc53e6",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+  "r5_archive_sha256": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+  "r5_sidecar_sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+  "baseline_sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+  "reference_sidebar_sha256": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+  "upgrade_sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+  "prior_report_sha": "be892f8545822825edf80e9cfa947cab8157519f",
+  "prior_report_md_sha256": "06234464ff3b36141d50419947d01dd27659204f5d8c3c2f48bfbb1204698893",
+  "prior_report_json_sha256": "3f9856287c801f7ce2b0f2c29c699adcf181fc0c2ee188066fda81d01a2bc785",
+  "prior_contracts_report_sha": "be892f8545822825edf80e9cfa947cab8157519f",
+  "prior_contracts_xml_sha256": "02cd085e07fa7bfdaa874045749adc925d8577ff152a2b85153e925e2d3b8852",
+  "started_at_utc": "2026-12-30T23:02:30Z",
+  "finished_at_utc": "2026-12-30T23:20:45Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 11,
+    "sources_sha256": "13df0a592b5533262408a4e30ef8a27008fff04ce74f401a16c2be885be283e3",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar.gz": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "candidate.sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "reference.tar.gz": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "reference.sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "candidate.tar": "56d249e01911a450be72710894e760b2d9d12a2b90d816e1abd94be3600b1f3b",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "02cd085e07fa7bfdaa874045749adc925d8577ff152a2b85153e925e2d3b8852"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "SIDECAR_REVIEW": "PASS",
+    "ENVIRONMENT": "PASS",
+    "CONTRACTS": "PASS",
+    "WINDOW": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "DELTA_R4": "PASS",
+    "PAIR_LAYOUT": "PASS",
+    "R4_AS_R5": "REJECTED",
+    "STAGED_LAYOUT": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "aa6dd680…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 11,
+      "sources_sha256": "13df0a59…"
+    },
+    "SIDECAR_REVIEW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "verdict": "typo only in prior pair JSON field r4_sidecar_sha256; actual reference.sha256 and all other locations use cc11330e...1599; sources reconstructed exactly; count=11 includes sources.sha256"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 586,
+      "failed": 0,
+      "seconds": 58.37,
+      "groups": 10,
+      "unique_cases": 586
+    },
+    "WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 10,
+      "failed": 0,
+      "cases": [
+        {
+          "scenario": "healthy",
+          "expected_blocker": null,
+          "last_read_s": 300,
+          "outcome": "CHECKS_PASSED; 3 members + 58 spares; stable window 300 s"
+        },
+        {
+          "scenario": "checking",
+          "expected_blocker": null,
+          "last_read_s": 310,
+          "outcome": "CHECKS_PASSED; checkpoint at 300 s, completion at 310 s"
+        },
+        {
+          "scenario": "new_member",
+          "expected_blocker": "XGW_MEMBERS_CHANGED",
+          "last_read_s": 150,
+          "outcome": "BLOCKED; third member fingerprint replaced at 150 s"
+        },
+        {
+          "scenario": "unavailable",
+          "expected_blocker": "XGW_MEMBERS_UNAVAILABLE",
+          "last_read_s": 40,
+          "outcome": "BLOCKED; third member not alive at 40 s"
+        },
+        {
+          "scenario": "unmeasured",
+          "expected_blocker": null,
+          "last_read_s": 460,
+          "outcome": "CHECKS_PASSED; measurement reset at 150 s (alive None), completion at 460 s"
+        },
+        {
+          "scenario": "assembly",
+          "expected_blocker": null,
+          "last_read_s": 460,
+          "outcome": "CHECKS_PASSED; idle reset at 150 s (assembly building), completion at 460 s"
+        },
+        {
+          "scenario": "daemon",
+          "expected_blocker": "SYSTEMD_DAEMON_CHANGED_DURING_READ",
+          "last_read_s": 300,
+          "outcome": "BLOCKED; daemon identity changed during read"
+        },
+        {
+          "scenario": "mixed_files",
+          "expected_blocker": "SUBSCRIPTION_PICKER_BASELINE_MISMATCH",
+          "last_read_s": 300,
+          "outcome": "BLOCKED; mixed install 635 baseline / 630 candidate"
+        },
+        {
+          "scenario": "missing_unit",
+          "expected_blocker": "MOBILE_REGISTERED_UNITS_MISMATCH",
+          "last_read_s": 300,
+          "outcome": "BLOCKED; 9 of 10 units, xgw.service missing"
+        },
+        {
+          "scenario": "bundle",
+          "expected_blocker": "MOBILE_RELEASE_BUNDLE_NOT_MATCHED",
+          "last_read_s": 300,
+          "outcome": "BLOCKED; release bundle absent"
+        }
+      ]
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "02cd085e07fa7bfdaa874045749adc925d8577ff152a2b85153e925e2d3b8852",
+      "previous_cases": 576,
+      "previous_passed": 576,
+      "keys_equal_cases_minus_window": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=7"
+    },
+    "DELTA_R4": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1"
+    },
+    "PAIR_LAYOUT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "PAIR_LAYOUT=PASS FILES=636 UNCHANGED=629 CHANGED=7 R4_TO_R5=1"
+    },
+    "R4_AS_R5": {
+      "status": "REJECTED",
+      "rc": 0,
+      "first_error": null,
+      "expected": true
+    },
+    "STAGED_LAYOUT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "STAGED_LAYOUT=PASS BASELINE=636 MIXED=635 RESTORED=636",
+      "baseline": 636,
+      "mixed": 635,
+      "restored": 636
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "sidecar_review": {
+    "wrong_value_in_prior_json": "cc11330ea72ee73e259946a778bc526474d53a478a45f3d6c9b0c5b5a50d7a1b2",
+    "correct_value": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+    "prior_json_field": "r4_sidecar_sha256",
+    "correct_locations": [
+      "prior_json.inputs.files['reference.sha256']",
+      "prior_md",
+      "task_card",
+      "prior_sources.sha256"
+    ],
+    "actual_reference_sha256_file_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+    "reference_sha256_content": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee  xgw-0.2.0-linux-x86_64-zapret2.tar.gz",
+    "r4_archive_actual_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+    "reference_sha256_size": 104,
+    "r4_archive_size": 2232428,
+    "prior_sources_sha256": "2897a8f050575f440c44550af8f3c3738fb0170944c523f72e826a239fa39629",
+    "prior_sources_entries": 10,
+    "prior_sources_reconstructed_matches": true,
+    "prior_count": 11,
+    "prior_count_explanation": "inputs.files listed 10 transferred files; sources.sha256 itself makes 11 files in input/; count=11 is correct",
+    "prior_sha256sums_sha256": "afdbc715f77f7a19ea6a626ad56fa16233e75a9e7d84e893178c9d9e51f3f597",
+    "prior_sha256sums_verified": true,
+    "cause": "hand-entered typo in the derived JSON field r4_sidecar_sha256 in the prior pair report; authoritative file and all other fields had the correct value; no source file ever had ...d7a1b2",
+    "prior_report_edited": false,
+    "new_check_uses": "correct cc11330e...1599"
+  },
+  "window_cases": [
+    {
+      "scenario": "healthy",
+      "expected_blocker": null,
+      "blocker_reason": "none",
+      "last_read_s": 300,
+      "outcome": "CHECKS_PASSED; 3 members + 58 spares; stable window 300 s"
+    },
+    {
+      "scenario": "checking",
+      "expected_blocker": null,
+      "blocker_reason": "none",
+      "last_read_s": 310,
+      "outcome": "CHECKS_PASSED; checkpoint at 300 s, completion at 310 s"
+    },
+    {
+      "scenario": "new_member",
+      "expected_blocker": "XGW_MEMBERS_CHANGED",
+      "blocker_reason": "XGW_MEMBERS_CHANGED",
+      "last_read_s": 150,
+      "outcome": "BLOCKED; third member fingerprint replaced at 150 s"
+    },
+    {
+      "scenario": "unavailable",
+      "expected_blocker": "XGW_MEMBERS_UNAVAILABLE",
+      "blocker_reason": "XGW_MEMBERS_UNAVAILABLE",
+      "last_read_s": 40,
+      "outcome": "BLOCKED; third member not alive at 40 s"
+    },
+    {
+      "scenario": "unmeasured",
+      "expected_blocker": null,
+      "blocker_reason": "none",
+      "last_read_s": 460,
+      "outcome": "CHECKS_PASSED; measurement reset at 150 s (alive None), completion at 460 s"
+    },
+    {
+      "scenario": "assembly",
+      "expected_blocker": null,
+      "blocker_reason": "none",
+      "last_read_s": 460,
+      "outcome": "CHECKS_PASSED; idle reset at 150 s (assembly building), completion at 460 s"
+    },
+    {
+      "scenario": "daemon",
+      "expected_blocker": "SYSTEMD_DAEMON_CHANGED_DURING_READ",
+      "blocker_reason": "SYSTEMD_DAEMON_CHANGED_DURING_READ",
+      "last_read_s": 300,
+      "outcome": "BLOCKED; daemon identity changed during read"
+    },
+    {
+      "scenario": "mixed_files",
+      "expected_blocker": "SUBSCRIPTION_PICKER_BASELINE_MISMATCH",
+      "blocker_reason": "SUBSCRIPTION_PICKER_BASELINE_MISMATCH",
+      "last_read_s": 300,
+      "outcome": "BLOCKED; mixed install 635 baseline / 630 candidate"
+    },
+    {
+      "scenario": "missing_unit",
+      "expected_blocker": "MOBILE_REGISTERED_UNITS_MISMATCH",
+      "blocker_reason": "MOBILE_REGISTERED_UNITS_MISMATCH",
+      "last_read_s": 300,
+      "outcome": "BLOCKED; 9 of 10 units, xgw.service missing"
+    },
+    {
+      "scenario": "bundle",
+      "expected_blocker": "MOBILE_RELEASE_BUNDLE_NOT_MATCHED",
+      "blocker_reason": "MOBILE_RELEASE_BUNDLE_NOT_MATCHED",
+      "last_read_s": 300,
+      "outcome": "BLOCKED; release bundle absent"
+    }
+  ],
+  "window_summary": {
+    "success": [
+      "healthy",
+      "checking",
+      "unmeasured",
+      "assembly"
+    ],
+    "blocked": [
+      "new_member",
+      "unavailable",
+      "daemon",
+      "mixed_files",
+      "missing_unit",
+      "bundle"
+    ],
+    "three_members": 3,
+    "spares": 58,
+    "healthy_window_s": 300,
+    "checkpoint_at_s": 300,
+    "checking_finish_s": 310,
+    "reset_at_s": 150,
+    "unmeasured_finish_s": 460,
+    "assembly_finish_s": 460,
+    "daemon_blocker": "SYSTEMD_DAEMON_CHANGED_DURING_READ",
+    "check_files_consistency": true
+  },
+  "contracts": {
+    "total": 586,
+    "passed": 586,
+    "seconds": 58.37,
+    "groups": {
+      "test_release_health_watch": 214,
+      "test_release_stable_health": 102,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 43,
+      "test_release_window_archives": 75,
+      "test_release_backup_window": 18,
+      "test_rotation": 21,
+      "test_daemon": 4
+    },
+    "cli_regression": "PASS tests.test_release_stable_health::test_cli_passes_wait_for_members",
+    "subscription_picker_r4": 18,
+    "subscription_picker_r5": 24,
+    "mobile_cases": 21,
+    "window_cases": 10,
+    "prior_xml": {
+      "present": true,
+      "sha256": "02cd085e07fa7bfdaa874045749adc925d8577ff152a2b85153e925e2d3b8852",
+      "cases": 576,
+      "passed": 576,
+      "all_keys_match": true
+    },
+    "contract_check": "CONTRACTS=PASS (586)"
+  },
+  "pair": {
+    "deltas": {
+      "r2_r5": {
+        "members": 766,
+        "changed": 7
+      },
+      "r4_r5": {
+        "members": 766,
+        "changed": 1
+      }
+    },
+    "layout": {
+      "files": 636,
+      "unchanged": 629,
+      "changed": 7,
+      "r4_to_r5": 1
+    },
+    "r4_as_r5": "REJECTED",
+    "staged_layout": {
+      "baseline": 636,
+      "mixed": 635,
+      "restored": 636,
+      "mixed_matched_baseline": 635,
+      "mixed_matched_candidate": 630,
+      "note": "temporary R2 copy (636 files), one sidebar.py replaced with R5 -> MIXED 635, restored -> 636"
+    }
+  },
+  "local_notes": [
+    "C block did not create environment.txt although D copies it; local added noble_qt_environment.sh capture and pinned hash check before D; tests/pins/archives unchanged",
+    "first local attempt accidentally retained a fence line in the concatenated script; removed before final run; not a card defect in content"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "read-only archive/contract verification in offline VM; no gateway access, no CI, no install or approval",
+    "prior pair report JSON contains a single typo in r4_sidecar_sha256; report MD and inputs are correct and were not edited",
+    "R5 installation on working gateway still requires separate owner decision"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "8f8282b3bd56469c073a3c76da85b99fe5e98941ecc28b075d25043d488c74ff",
+    "B.log": "b6c1e5eb1862d1d1ca481f9b4be61de910ddffb84beb84143795660fc973b155",
+    "vm-serial.log": "40c58c05b2cca19ec3a0e1a906f36b3a5051e35553f7a6dd45e2718299f92f02",
+    "IMAGE-CHECK.log": "be8370d2bdcdee79128d3d8e12f396745a0f79acd97b63a5be27eb490cc0245e",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "vm-serial-run1.log": "2ececfede370455757769f0f07992d7f01216b006fee2490d12b2a337fd62fe2",
+    "vm-serial-run2.log": "f1445ded8296259ea78486f8aaaab48222bc677757ca170ca8161d6706a78e8e",
+    "contracts.xml": "d8e3528dc30fda0edb27bd05875918521ad6307690cf4923f2c44b7c81a57b08",
+    "contracts.log": "c4fb0d373fee3e7a2de8cf8776836e275d1a6fe44c4afb36d515b3fd270477ac",
+    "contract-check.log": "edcea0a2b794ba3357c0499c6a4f6b5d839851afedcc30c371c0fe083f5c12c3",
+    "pair.log": "2a1d4b1160a5dbc1ba3a6a1d7a8469171760835c85a9e3bec9df8302ebc364e7",
+    "DELTA-R2-R5.log": "c596dc4f95710a34741890f009c4d1800c18bd9aaffab7331678536176076c9d",
+    "DELTA-R4-R5.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "SHA256SUMS": "750723962293fc850029bb76a25770fb8e8012e5ce8f18ceb790b22e5d106352",
+    "sources.sha256": "13df0a592b5533262408a4e30ef8a27008fff04ce74f401a16c2be885be283e3",
+    "prior-pair-MD": "06234464ff3b36141d50419947d01dd27659204f5d8c3c2f48bfbb1204698893",
+    "prior-pair-JSON": "3f9856287c801f7ce2b0f2c29c699adcf181fc0c2ee188066fda81d01a2bc785",
+    "prior-pair-SHA256SUMS": "afdbc715f77f7a19ea6a626ad56fa16233e75a9e7d84e893178c9d9e51f3f597",
+    "prior-pair-sources-reconstructed": "2897a8f050575f440c44550af8f3c3738fb0170944c523f72e826a239fa39629"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "contracts.xml",
+    "contracts.log",
+    "contract-check.log",
+    "pair.log",
+    "DELTA logs",
+    "environment.txt",
+    "SHA256SUMS",
+    "logs"
+  ]
+}
