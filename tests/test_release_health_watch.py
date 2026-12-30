@@ -1093,6 +1093,62 @@ def test_no_plan_evidence_discards_data_after_daemon_change(replay):
     assert report["no_plan_evidence"]["max_fully_measured_age_s"] is None
 
 
+@pytest.mark.parametrize(("age", "band"), [
+    (0, "below"), (6.9, "below"), (287, "below"), (899.9, "below"),
+    (900, "boundary"), (900.1, "reached"), (1800, "reached"),
+])
+def test_no_plan_delay_reference_uses_rounded_status_age(replay, age, band):
+    row = _dead(10, since=2010 - age)
+    row["selection"]["other_paths"] = 1
+    result = replay([snapshot(0), row])
+    assert result["no_plan_default_delay"] == {
+        "reference_s": 900, "completions": {band: 1}, "different_path": {band: 1},
+    }
+    assert not result["start_fresh_check"]
+
+
+@pytest.mark.parametrize("delay", [-1, None, True, 900.5])
+def test_no_plan_delay_reference_rejects_non_integer_or_negative_delay(delay):
+    with pytest.raises(ValueError, match="invalid reference delay"):
+        watch.compare_no_plan_delay([], delay)
+
+
+def test_no_plan_delay_reference_zero_delay_includes_zero_age(replay):
+    report = replay([_dead(0)])
+    assert watch.compare_no_plan_delay(report["samples"], 0)["completions"] == {"reached": 1}
+    assert report["no_plan_default_delay"]["completions"] == {"below": 1}
+
+
+def test_no_plan_delay_reference_does_not_infer_member_age_from_another(replay):
+    row = _dead(10, since=1000)
+    row["members"][1].update(alive=False, dead_since=None)
+    row["selection"]["other_paths"] = 1
+    report = replay([_dead(0), row])
+    assert report["no_plan_default_delay"] == {
+        "reference_s": 900, "completions": {"below": 1, "unknown": 1},
+        "different_path": {"unknown": 1},
+    }
+    assert report["no_plan_evidence"]["dead_member_readings"] == 3
+
+
+def test_no_plan_delay_reference_keeps_path_evidence_in_the_same_read(replay):
+    early, late = _dead(0), _dead(10, since=1000)
+    early["selection"]["other_paths"] = 1
+    late["selection"]["other_paths"] = 0
+    report = replay([early, late])
+    assert report["no_plan_default_delay"] == {
+        "reference_s": 900, "completions": {"below": 1, "reached": 1},
+        "different_path": {"below": 1},
+    }
+    assert not report["start_fresh_check"]
+
+
+def test_no_plan_delay_reference_skips_incomplete_and_duplicate_reads(replay):
+    report = replay([_dead(0, checkpoint=True), _dead(10), _dead(10), snapshot(30)])
+    assert report["no_plan_default_delay"]["completions"] == {"below": 1}
+    assert report["start_fresh_check"] and report["completed"] == 2
+
+
 def test_observation_counts_natural_recovery_and_recurrence(replay):
     rows = [snapshot(0), _dead(10, checkpoint=True), _dead(10), _dead(10), snapshot(40),
             _dead(50, since=2049.5), snapshot(60)]

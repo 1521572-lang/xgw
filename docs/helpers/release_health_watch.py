@@ -85,6 +85,25 @@ def _reserve_evidence(rotation: dict, total: int) -> str:
     return "different_path" if other else "shared_paths_only"
 
 
+def _no_plan_readings(samples: list[dict]) -> Iterator[tuple[int, str, float | None]]:
+    """One result per completed decision, with an age only for full coverage."""
+    for row in samples:
+        if row["kind"] != "complete" or row["rotation"].get("decision") != "no_plan":
+            continue
+        dead = row["members"]["dead"]
+        if not dead:
+            continue
+        rotation = row["rotation"]
+        reserve = _reserve_evidence(rotation, row["spares"]["total"])
+        known = rotation.get("dead_member_ages_known")
+        age = rotation.get("oldest_dead_s")
+        if (type(known) is int and known == dead and type(age) in (float, int)
+                and math.isfinite(age) and age >= 0):
+            yield dead, reserve, age
+        else:
+            yield dead, reserve, None
+
+
 def summarize_no_plan(samples: list[dict]) -> dict:
     """Count complete decisions once, including simultaneous member failures.
 
@@ -94,20 +113,11 @@ def summarize_no_plan(samples: list[dict]) -> dict:
     reserve = Counter()
     dead_reads = overlap = complete_ages = 0
     oldest = None
-    for row in samples:
-        if row["kind"] != "complete" or row["rotation"].get("decision") != "no_plan":
-            continue
-        dead = row["members"]["dead"]
-        if not dead:
-            continue
-        rotation = row["rotation"]
-        reserve[_reserve_evidence(rotation, row["spares"]["total"])] += 1
+    for dead, category, age in _no_plan_readings(samples):
+        reserve[category] += 1
         dead_reads += dead
         overlap += dead > 1
-        known = rotation.get("dead_member_ages_known")
-        age = rotation.get("oldest_dead_s")
-        if (type(known) is int and known == dead and type(age) in (float, int)
-                and math.isfinite(age) and age >= 0):
+        if age is not None:
             complete_ages += 1
             oldest = max(oldest, age) if oldest is not None else age
     return {
@@ -115,6 +125,33 @@ def summarize_no_plan(samples: list[dict]) -> dict:
         "multi_dead_completions": overlap, "reserve": dict(reserve),
         "fully_aged_completions": complete_ages, "max_fully_measured_age_s": oldest,
     }
+
+
+def compare_no_plan_delay(samples: list[dict], delay_s: int) -> dict:
+    """Compare published ages with a reference delay, never an inferred host setting.
+
+    Ages are rounded to tenths of a second. A reading on the boundary cannot
+    distinguish the two sides of the planner's inclusive comparison. Even above
+    it, urgency, excluded members and planner inputs are not in these samples.
+    """
+    if type(delay_s) is not int or delay_s < 0:
+        raise ValueError("invalid reference delay")
+    counts = Counter()
+    alternate = Counter()
+    for _dead, category, age in _no_plan_readings(samples):
+        if age is None:
+            band = "unknown"
+        elif age < delay_s:
+            band = "below"
+        elif age == delay_s and delay_s:
+            band = "boundary"
+        else:
+            band = "reached"
+        counts[band] += 1
+        if category == "different_path":
+            alternate[band] += 1
+    return {"reference_s": delay_s, "completions": dict(counts),
+            "different_path": dict(alternate)}
 
 
 class Observation:
@@ -252,6 +289,8 @@ class Observation:
         return None
 
     def report(self, reason: str | None, *, fresh_segment: bool = False) -> dict:
+        from xgw.config import Filters
+
         counts = Counter(row["kind"] for row in self.timeline)
         if reason is None and not counts["complete"]:
             reason = "NO_COMPLETED_MEASUREMENTS"
@@ -276,6 +315,7 @@ class Observation:
             },
             "last": latest, "last_complete": completed, "start_fresh_check": can_recheck,
             "no_plan_evidence": summarize_no_plan(self.timeline),
+            "no_plan_default_delay": compare_no_plan_delay(self.timeline, Filters().rotate_after_min * 60),
             "samples": self.timeline, "blockers": summarize_blockers(self.timeline),
         }
 
