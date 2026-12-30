@@ -1,0 +1,621 @@
+{
+  "schema": 1,
+  "job_id": "p1-gui-subscription-readiness-2026-12-30-aae69cd1",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "contracts, archives, pair layout and passive observation passed; strict readiness blocked by member unavailability; working gateway unchanged; R4 install requires separate owner decision",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "OBSERVATION": "PASS",
+  "READINESS": "BLOCKED",
+  "HOST_READY": "BLOCKED",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "gateway_changed": false,
+  "gateway_reads": "read-only observation and readiness helper; no snapshot/config/db/panel access",
+  "task_sha": "eb13e8133cd4f8a14d5a2f23d065edca2afb03c1",
+  "task_sha256": "0c8c3b811d940ec11cf041451e3891ca1633e96bdf857f83c2fe49fdaf817304",
+  "candidate": "aae69cd148c6dd0e71151812dfbb5b9e71209e9d",
+  "parent": "bd7db5096bd5e89d73625d618e2bc06cd36da648",
+  "bundle_ref": "refs/heads/codex/gui-subscription-readiness-20261230",
+  "bundle_sha256": "777a48545ed24c791b8ea3400983d8e122396e7ef38ec46d20b378e789fcf819",
+  "candidate_tar_sha256": "d1fc6c9f69221ea4c77bc493f2a135de03cff25b343692727d5a99d0eef872d4",
+  "parent_tar_sha256": "54bc7f71b33dcc5d1afce94c2ff0f91b6f2f92eaeca35a5033b37cb77fa35dd3",
+  "prior_report_sha": "a82f35739424fd4d6124d263b64513a6af682696",
+  "prior_report_md_sha256": "5a49036d43e45b85d267d190e41568908c51972518c356842e796ddf88acd6ef",
+  "prior_report_json_sha256": "f166a1f45ecbb721fe2ebb6a256fd3603e01bee30f43eae9aa2681dba7057382",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "started_at_utc": "2026-12-30T01:23:00Z",
+  "finished_at_utc": "2026-12-30T01:47:08Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "host_os": "Ubuntu 24.04.5 LTS",
+    "kernel": "6.8.0-155-generic",
+    "python": "3.12.3",
+    "pytest": "7.4.4",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "r4_status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 107,
+    "ahead_of_r2_base": 47
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 6,
+    "sources_sha256": "ddb6b57822284ee7ef34c52c5ad41855f989a59f53db6a43bf7d35a2c6987af7",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar.gz": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "candidate.tar": "d1fc6c9f69221ea4c77bc493f2a135de03cff25b343692727d5a99d0eef872d4",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "e3c9967aa013f01da3012291601759c2e84ee738e8d9810604928aca484738b2"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "PAIR_LAYOUT": "PASS",
+    "LIVE_COUNTS": "OBSERVED",
+    "OBSERVATION": "PASS",
+    "READINESS": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "OVERALL": "BLOCKED",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "READINESS",
+    "rc": 3,
+    "reason": "member unavailable during strict window; health_window stable=false, reason=XGW_GATEWAY_NOT_HEALTHY",
+    "observed_s": 40.033,
+    "required_s": 300,
+    "blocked_by": [
+      "XGW_GATEWAY_NOT_HEALTHY",
+      "XGW_MEMBERS_UNAVAILABLE",
+      "XGW_WATCHDOG_INCOMPLETE"
+    ],
+    "reload_pending_only": false,
+    "followup": "same member dead=1, reads=2, elapsed=10.0, DEGRADED 2/1/0"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 107,
+      "ahead_r2_base": 47
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 6,
+      "sources_sha256": "ddb6b578…"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 480,
+      "passed": 480,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 13.11,
+      "groups": {
+        "test_release_health_watch": 167,
+        "test_release_stable_health": 92,
+        "test_release_measured_health": 38,
+        "test_release_systemd_recheck": 18,
+        "test_release_archive_window_readiness": 53,
+        "test_rotation_journal": 43,
+        "test_release_window_archives": 51,
+        "test_release_backup_window": 18
+      },
+      "new_cases": 18,
+      "xml_sha256": "aba0c79cc555a1526aa3d110c6a55bb968d57a9a0d56f5b4bb673af940da3c88",
+      "log_sha256": "bbfcb20151c4ff14e0fc232866e195cdb8f026f034e6e8f768b82ddf1ba91039",
+      "check_log_sha256": "743d5b2055fcb02f13459a5be410c8228e9705dc04ad9e5587ac9070bf6d7097"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "e3c9967a…",
+      "previous_cases": 462,
+      "previous_passed": 462,
+      "new_cases": 18,
+      "keys_old_equal_new_minus_18_added": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "marker": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=7",
+      "changed": 7,
+      "members": 766,
+      "files": [
+        "src/xgw/gui/listing.py",
+        "src/xgw/gui/pages.py",
+        "src/xgw/watch/status.py",
+        "vpn_ui/xgw/backend.py",
+        "vpn_ui/xgw/catalog.py",
+        "vpn_ui/xgw/overview.py",
+        "vpn_ui/xgw/sidebar.py"
+      ],
+      "log_sha256": "c596dc4f95710a34741890f009c4d1800c18bd9aaffab7331678536176076c9d"
+    },
+    "PAIR_LAYOUT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files": 636,
+      "unchanged": 629,
+      "changed": 7,
+      "log_sha256": "1c4bf9d118bdb93b751f3c11430ace6e87155c63f41e59e4472268a88bbbc3b5"
+    },
+    "LIVE_COUNTS": {
+      "status": "OBSERVED",
+      "rc": 0,
+      "first_error": null,
+      "actual": {
+        "members": 3,
+        "spares": 58
+      },
+      "reported": {
+        "members": 5,
+        "spares": 243
+      },
+      "match": false,
+      "state": "HEALTHY",
+      "json_sha256": "c76fe42605b5ce1ff99469ab9d47118c7f5648719599706802ceeaf1697fccd9"
+    },
+    "OBSERVATION": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "observed": "OBSERVED",
+      "start_fresh_check": true,
+      "start_utc": "2026-12-30T01:24:45Z",
+      "end_utc": "2026-12-30T01:42:47Z",
+      "duration_s": 1082,
+      "last_elapsed_s": 1080.01,
+      "samples": 109,
+      "completed": 45,
+      "checkpoints": 13,
+      "repeated": 51,
+      "checkpoint_failures": {
+        "alive": 1,
+        "dead": 6,
+        "pending": 0
+      },
+      "roster_resets": 0,
+      "swap_attempts": [],
+      "last_roster_reset_s": null,
+      "events": {
+        "alive_to_dead": 2,
+        "dead_to_alive": 2
+      },
+      "completion_gaps": [],
+      "profile_activity": {
+        "builds": 2,
+        "changes": {},
+        "current_s": 306.605,
+        "distinct": {
+          "members": 0,
+          "spares": 0
+        },
+        "longest_s": 306.605,
+        "required_s": 300,
+        "resets": 3,
+        "samples": 109,
+        "unavailable_complete_reads": 16,
+        "unavailable_distinct": 2,
+        "unavailable_with_profile_changes": 0
+      },
+      "completed_states": {
+        "HEALTHY": 29,
+        "DEGRADED": 16
+      },
+      "completed_decisions": {
+        "state_not_eligible": 29,
+        "no_plan": 16
+      },
+      "blockers": {
+        "complete": {
+          "readings": 45,
+          "unavailable": 16,
+          "without_issues": 29
+        },
+        "checkpoint": {
+          "readings": 13,
+          "unavailable": 6,
+          "without_issues": 5,
+          "assembly_not_idle": 2,
+          "assembly_only": 2,
+          "healthy_with_issues": 2
+        },
+        "repeat": {
+          "readings": 51,
+          "unavailable": 18,
+          "without_issues": 33
+        }
+      },
+      "episodes": [
+        {
+          "duration_s": 80.0,
+          "first_dead_s": 300.0,
+          "last_dead_s": 370.0,
+          "dead_reads": 4,
+          "decisions": {
+            "no_plan": 4
+          },
+          "end_s": 380.0,
+          "eligible_spares": 40,
+          "eligible_paths": 32,
+          "outcome": "recovered"
+        },
+        {
+          "duration_s": 320.01,
+          "first_dead_s": 370.0,
+          "last_dead_s": 640.0,
+          "dead_reads": 13,
+          "decisions": {
+            "no_plan": 13
+          },
+          "end_s": 690.01,
+          "eligible_spares": 40,
+          "eligible_paths": 32,
+          "outcome": "recovered"
+        }
+      ],
+      "min_alive": 1,
+      "max_dead": 2,
+      "max_unmeasured": 0,
+      "last": {
+        "elapsed_s": 1080.01,
+        "kind": "complete",
+        "state": "HEALTHY",
+        "members": {
+          "alive": 3,
+          "dead": 0,
+          "unmeasured": 0
+        },
+        "rotation": {
+          "assembly_state": "idle",
+          "decision": "state_not_eligible",
+          "eligible_spares": 40,
+          "eligible_paths": 32,
+          "other_eligible_paths": 31,
+          "watchdog_phase": "complete"
+        },
+        "spares": {
+          "total": 58,
+          "last_scan_ok_or_slow": 41
+        },
+        "issues": []
+      },
+      "last_equals_last_complete": true,
+      "journal": {
+        "records": 111,
+        "span_s": 1070.3,
+        "build_started": 2,
+        "generation_prepare_failed": 2,
+        "xray_restart_required": 2,
+        "sections_dns": 2,
+        "failure_offsets_us": [
+          225191624,
+          759843226
+        ],
+        "health_transitions": [
+          {
+            "to": "DEGRADED",
+            "offset_us": 287853717
+          },
+          {
+            "to": "HEALTHY",
+            "offset_us": 683635546
+          }
+        ],
+        "degraded_duration_s": 395.782,
+        "rating_proposals": 1,
+        "rotation_committed": 0,
+        "generation_changed": 0,
+        "replacements": 0
+      },
+      "result_sha256": "58a09aa1eba6f0492193193ec7e4a6d33308e907a8d86fcd9d73251484e3ff57",
+      "start_sha256": "84912cf1ebaf0d108580ed0d6a03ab3837ed191ca898e765cb6873da813049c0",
+      "end_sha256": "c5cf7cb4964f5ef253f413fee72b007fd2a40a9b2fa917ddd8a36f34fb831f8d"
+    },
+    "READINESS": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "first_error": "member unavailable/DEGRADED during strict window: health_window stable=false reason=XGW_GATEWAY_NOT_HEALTHY; observed_s=40.033/300",
+      "seconds": 67,
+      "start_utc": "2026-12-30T01:42:48Z",
+      "end_utc": "2026-12-30T01:43:55Z",
+      "transition_s": 1,
+      "blocked_by": [
+        "XGW_GATEWAY_NOT_HEALTHY",
+        "XGW_MEMBERS_UNAVAILABLE",
+        "XGW_WATCHDOG_INCOMPLETE"
+      ],
+      "reload_pending_only": false,
+      "health_window": {
+        "required_s": 300,
+        "observed_s": 40.033,
+        "measurement_span_s": 43.837,
+        "longest_idle_s": 40.033,
+        "stable": false,
+        "reason": "XGW_GATEWAY_NOT_HEALTHY",
+        "completed": 2,
+        "checkpoints": 1,
+        "repeated": 2,
+        "busy_reads": 0,
+        "idle_resets": 0,
+        "measurement_resets": 0,
+        "unmeasured_reads": 0
+      },
+      "window_check": {
+        "state": "BLOCKED",
+        "missing_checks": [],
+        "reload_pending_only": false
+      },
+      "member_followup": {
+        "status": "OBSERVED",
+        "measurement": "same",
+        "reads": 2,
+        "elapsed_s": 10.0,
+        "checkpoint_failures": {
+          "dead": 1
+        },
+        "completion": {
+          "kind": "complete",
+          "state": "DEGRADED",
+          "members": {
+            "alive": 2,
+            "dead": 1,
+            "unmeasured": 0
+          },
+          "issues": [
+            "XGW_GATEWAY_NOT_HEALTHY",
+            "XGW_MEMBERS_UNAVAILABLE"
+          ],
+          "rotation": {
+            "assembly_state": "idle",
+            "decision": "no_plan",
+            "eligible_spares": 40,
+            "eligible_paths": 32,
+            "newest_dead_s": 6.9,
+            "oldest_dead_s": 6.9
+          },
+          "spares": {
+            "total": 58,
+            "last_scan_ok_or_slow": 41
+          }
+        }
+      },
+      "systemd_recheck": {
+        "state": "STABLE",
+        "changed_units": [],
+        "pending_before": 0,
+        "pending_after": 0,
+        "second": {
+          "checked": 5,
+          "confirmed": 5
+        }
+      },
+      "installed": {
+        "state": "BASELINE",
+        "expected": 636,
+        "matched_baseline": 636,
+        "matched_candidate": 629,
+        "changed": 7,
+        "code_only": false,
+        "missing": 0,
+        "extra": 0,
+        "drift": 0
+      },
+      "registered_units": {
+        "expected": 10,
+        "matched": 10,
+        "differences": []
+      },
+      "desktop_entrypoints": {
+        "desktop_file": "MATCH",
+        "launcher": "MATCH"
+      },
+      "session_desktop_entrypoint": {
+        "state": "MATCH"
+      },
+      "release_bundle": {
+        "source": "VALID",
+        "target": "MATCH",
+        "version": "1.0.9"
+      },
+      "daemon_snapshot": "current",
+      "snapshot": {
+        "state": "DEGRADED",
+        "members": {
+          "alive": 2,
+          "dead": 1,
+          "unmeasured": 0
+        },
+        "ready": false,
+        "reasons": [
+          "XGW_GATEWAY_NOT_HEALTHY",
+          "XGW_MEMBERS_UNAVAILABLE",
+          "XGW_WATCHDOG_INCOMPLETE"
+        ],
+        "dead_age_s": 0.4,
+        "snapshot_age_s": 17.2,
+        "snapshot_time_state": "fresh",
+        "watchdog_phase": "checks",
+        "assembly_state": "idle",
+        "spares": {
+          "total": 58,
+          "last_scan_ok_or_slow": 41
+        },
+        "eligible_spares": 40,
+        "eligible_paths": 32
+      },
+      "result_sha256": "7b2a44660308aba7085d54b4d8d862a618dcdca89628dddb32c7e3e97edb070e",
+      "read_log_sha256": "c2924d6103db677b0a7b8540614698af52b6d8677a215921e711886388da7ff1",
+      "rc_log_sha256": "7f2ac9e085addef228974f4836a8b6a2ca85b36ea98f78dc5345a3043ede6442"
+    },
+    "HOST_READY": {
+      "status": "BLOCKED",
+      "rc": null,
+      "first_error": "strict window blocked by member unavailability and unhealthy gateway; installed tree 636/636, units 10/10, systemd 5/5 STABLE"
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": 3,
+      "first_error": "READINESS RC=3; strict window 40.033/300 s, blocked_by includes member unavailable"
+    }
+  },
+  "findings": {
+    "observation": {
+      "duration_s": 1082,
+      "samples": 109,
+      "completed": 45,
+      "checkpoints": 13,
+      "repeated": 51,
+      "episodes": 2,
+      "episode_durations_s": [
+        80.0,
+        320.01
+      ],
+      "max_dead": 2,
+      "min_alive": 1,
+      "max_unmeasured": 0,
+      "roster_resets": 0,
+      "swaps": 0,
+      "events": {
+        "alive_to_dead": 2,
+        "dead_to_alive": 2
+      },
+      "profile_quiet_current_s": 306.605,
+      "profile_quiet_longest_s": 306.605,
+      "profile_resets": 3,
+      "last_state": "HEALTHY",
+      "last_members": {
+        "alive": 3,
+        "dead": 0,
+        "unmeasured": 0
+      },
+      "last_rotation": {
+        "assembly_state": "idle",
+        "decision": "state_not_eligible",
+        "eligible_spares": 40,
+        "eligible_paths": 32
+      },
+      "journal": {
+        "records": 111,
+        "span_s": 1070.3,
+        "build_started": 2,
+        "prepare_failed_dns": 2,
+        "degraded_transition_s": 287.854,
+        "healthy_transition_s": 683.636,
+        "degraded_duration_s": 395.782,
+        "rating_proposals": 1,
+        "replacements": 0
+      }
+    },
+    "readiness": {
+      "rc": 3,
+      "seconds": 67,
+      "health_window": {
+        "observed_s": 40.033,
+        "measurement_span_s": 43.837,
+        "longest_idle_s": 40.033,
+        "required_s": 300,
+        "stable": false,
+        "completed": 2,
+        "checkpoints": 1,
+        "repeated": 2
+      },
+      "installed": {
+        "state": "BASELINE",
+        "expected": 636,
+        "matched_baseline": 636,
+        "matched_candidate": 629,
+        "changed": 7,
+        "code_only": false,
+        "missing": 0,
+        "extra": 0,
+        "drift": 0
+      },
+      "units": {
+        "expected": 10,
+        "matched": 10
+      },
+      "systemd": {
+        "checked": 5,
+        "confirmed": 5,
+        "recheck_second_checked": 5,
+        "recheck_second_confirmed": 5,
+        "state": "STABLE"
+      },
+      "release_bundle": {
+        "source": "VALID",
+        "target": "MATCH",
+        "version": "1.0.9"
+      },
+      "entrypoints": "MATCH"
+    },
+    "counts_note": "lists 3/58 at live snapshot and 3/0/0 at observation end vs nodes 5/243; nodes stale, match=false; 3/58 and 5/243 reported separately",
+    "transition_s": 1,
+    "composition_change": "observation ended HEALTHY 3/0/0; strict window began with 2/1/0 DEGRADED; HOST_READY=BLOCKED"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "strict window blocked by member unavailability; no retry; HOST_READY=BLOCKED",
+    "observation and strict check are one attempt; no waiting repeated",
+    "member identities not published; only counts and anonymized durations",
+    "no live RustDesk/YouTube/field checks; those remain NOT_RUN"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "day_selective_detail": "NOT_RUN"
+}
