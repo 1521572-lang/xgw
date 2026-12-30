@@ -1,0 +1,502 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-quick-switch-2026-12-30-63ca7ddb",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "R5 built reproducibly and quick-switch button works in available tests; one new test is internally inconsistent (drops manual source then expects sub:manual); shipped R4 tree and gateway untouched",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "f77dc0a03d967eebeadd57e55e09eed239e4257d",
+  "task_sha256": "a97e7225f1bd3c96dd8bc4e55e33f1a43caecd7ea39f2ebcf18a0e6576ba9acf",
+  "candidate": "63ca7ddb5991f9d0aa42f66666d434e8b9617068",
+  "candidate_sha": "63ca7ddb5991f9d0aa42f66666d434e8b9617068",
+  "parent": "d922e198b1f341eff357be49e0a46b0bc986be4d",
+  "bundle_ref": "refs/heads/codex/subscription-quick-switch-20261230",
+  "bundle_sha256": "fea8754b96239d6569b0ff95b0ff48474bb2407d586068f4ec327c0875fe1517",
+  "candidate_tar_sha256": "f107277ae928d4a5830511f6f69a177b3eaf7b03e851a476fd196cdc28b52aa9",
+  "parent_tar_sha256": "c651806641b399761b26593bc1b4b0929f4d964b095ad43b94a0353483b8e0fc",
+  "files_sha256": "5ae934afbc4952617a6422ac686b362ca0b3a24ae68013653dbc337964d8e8d4",
+  "gui_sha256": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+  "control_tar_sha256": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+  "dashboard_py_sha256": "459e19a1b95e1f0b9557b994d06f3160df5b48b59d38e19b38a1497a5c9f0ddb",
+  "old_dashboard_sha256": "5a3223e26388e92cdcd67de2f07ca9f24015fcfae03801b1897367fe4f4d61a6",
+  "pipeline_sha256": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+  "old_pipeline_sha256": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+  "driver_sha256": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+  "sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+  "old_sidebar_sha256": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+  "archive_delta_py_sha256": "4d9c61cddc2ec144dd66301a19348a69d7f98a87e71aaa749e38893687b2a867",
+  "gate_py_sha256": "d1d42efb4758c2aa1f2531bc99a958d79495860d466595f80a0397f7b139a26f",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "a3d7596e15423231978f919d00198f7e937b4f4a",
+  "prior_report_md_sha256": "f9618b1ef3991cced286d5a2ab838900474983ed2c6adcc713f63e9103e4d407",
+  "prior_report_json_sha256": "3acbe385d4aab0847de6f2e74836995cda012136551bd811fd2361b21b8ab225",
+  "started_at_utc": "2026-12-30T14:02:30Z",
+  "finished_at_utc": "2026-12-30T14:33:00Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 19,
+    "sources_sha256": "94be964b4d0bce49392425e77b161f3fda82783980eb91f0a56caed039d62e33",
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "f107277ae928d4a5830511f6f69a177b3eaf7b03e851a476fd196cdc28b52aa9",
+      "parent.tar": "c651806641b399761b26593bc1b4b0929f4d964b095ad43b94a0353483b8e0fc",
+      "control.tar": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+      "dashboard.py": "459e19a1b95e1f0b9557b994d06f3160df5b48b59d38e19b38a1497a5c9f0ddb",
+      "old-dashboard.py": "5a3223e26388e92cdcd67de2f07ca9f24015fcfae03801b1897367fe4f4d61a6",
+      "prefix.py": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+      "pipeline.py": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+      "old-pipeline.py": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+      "gui": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+      "old-sidebar.py": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+      "sidebar.py": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+      "archive-delta.py": "4d9c61cddc2ec144dd66301a19348a69d7f98a87e71aaa749e38893687b2a867",
+      "gate.py": "d1d42efb4758c2aa1f2531bc99a958d79495860d466595f80a0397f7b139a26f",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "9d632707905cdbba532a43616b71c69101f5dbc317f6e844ef4a379df6c2ee7d",
+      "prior-PANEL_STATE.xml": "52678d65fc51af46b1c98209df80b9d82ceb1f0ef48b2000d8b2ee2c28c0288e",
+      "prior-X11.xml": "8bcd7b39802771f4e75098f2ee79138be02e3c281a7f315040dc9663d0e863b8"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "REPACK": "PASS",
+    "PREFIX": "PASS",
+    "IMPORTS": "PASS",
+    "ARCHIVE_DELTA": "PASS",
+    "REPEAT": "PASS",
+    "BASELINE": "PASS",
+    "BASELINE_STATE": "PASS",
+    "BASELINE_X11": "PASS",
+    "CONTROL": "PASS",
+    "PANEL_STATE": "PASS",
+    "X11": "FAIL",
+    "DASHBOARD": "FAIL",
+    "SIDEBAR": "PASS",
+    "WINDOW": "PASS",
+    "PANEL": "PASS",
+    "PRIOR_XML": "PASS",
+    "PRIOR_PANEL_STATE": "PASS",
+    "PRIOR_X11": "PASS",
+    "CONTRACT": "FAIL",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "DASHBOARD/X11",
+    "test": "test_other_subscription_tracks_identity_across_refresh",
+    "line": "tests/test_vpn_ui_dashboard.py:519",
+    "message": "assert not switch.isVisible() and picker.currentData() == 'sub:manual' -> switch visible, picker.currentData() None",
+    "cause": "reordered state sets sources=['backup','primary'], dropping manual; later picker.findData('sub:manual') returns -1, setCurrentRow(-1) clears selection; switch stays visible",
+    "scope": "same failure in offscreen (DASHBOARD 115/116) and xcb (X11 21/22)"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "5ae934af…",
+      "note": "card A ordering typo: cd $pin before git show/diff; executed with cd after git checks; pins unchanged"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 19,
+      "sources_sha256": "94be964b…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "packages_log_sha256": "4079db5b…"
+    },
+    "REPACK": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "r4_archive": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "r4_sidecar": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "r4_bytes": 2232428,
+      "r5_archive": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "r5_sidecar": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "r5_bytes": 2233002,
+      "repeat_identical": true,
+      "manifest": "MANIFEST=MATCH FILES=636"
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "labels": [
+        "reference",
+        "r5"
+      ],
+      "prefix_pass_both": true,
+      "modules_identical_before_after": true,
+      "reference_modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+      "r5_modules_sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+      "only_difference": "_desktop/vpn_ui/xgw/sidebar.py 9714079c… -> a835b2d5…"
+    },
+    "IMPORTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "value": "IMPORTS=PREFIX in all phases"
+    },
+    "ARCHIVE_DELTA": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "changed": [
+        "vpn_ui/xgw/sidebar.py"
+      ]
+    },
+    "REPEAT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "note": "independent R5 build byte-identical to first R5 build (archive and sidecar)"
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 112,
+      "failed": 0,
+      "seconds": 248.95
+    },
+    "BASELINE_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 12,
+      "failed": 0,
+      "seconds": 82.46
+    },
+    "BASELINE_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 18,
+      "failed": 0,
+      "seconds": 118.2
+    },
+    "CONTROL": {
+      "status": "PASS",
+      "rc": 1,
+      "first_error": null,
+      "failed": 4,
+      "deselected": 112,
+      "seconds": 13.78,
+      "note": "all 4 failures are 'missing second subscription button' in the 4 new tests; expected on R4"
+    },
+    "PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 12,
+      "failed": 0,
+      "seconds": 100.31
+    },
+    "X11": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "1 failed, 21 passed: test_other_subscription_tracks_identity_across_refresh at line 519 (sub:manual removed from reordered sources)",
+      "passed": 21,
+      "failed": 1,
+      "seconds": 122.18
+    },
+    "DASHBOARD": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "1 failed, 115 passed: test_other_subscription_tracks_identity_across_refresh at line 519 (sub:manual removed from reordered sources)",
+      "passed": 115,
+      "failed": 1,
+      "seconds": 272.99
+    },
+    "SIDEBAR": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 44,
+      "failed": 0,
+      "seconds": 21.34
+    },
+    "WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 2,
+      "failed": 0,
+      "seconds": 10.8
+    },
+    "PANEL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 4,
+      "failed": 0,
+      "seconds": 12.33
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "9d632707905cdbba532a43616b71c69101f5dbc317f6e844ef4a379df6c2ee7d",
+      "previous_cases": 112,
+      "keys_equal_baseline": true
+    },
+    "PRIOR_PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "52678d65fc51af46b1c98209df80b9d82ceb1f0ef48b2000d8b2ee2c28c0288e",
+      "previous_cases": 12,
+      "keys_equal_baseline_state": true
+    },
+    "PRIOR_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "8bcd7b39802771f4e75098f2ee79138be02e3c281a7f315040dc9663d0e863b8",
+      "previous_cases": 18,
+      "keys_equal_baseline_x11": true
+    },
+    "CONTRACT": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "contract-check aborted at steps assertion (X11 RC=1, DASHBOARD RC=1); contract-check.log empty; all other structural assertions verified manually and hold"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "new test test_other_subscription_tracks_identity_across_refresh removes manual source then selects sub:manual; DASHBOARD 115/116, X11 21/22"
+    }
+  },
+  "builds": {
+    "r4": {
+      "archive": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "bytes": 2232428,
+      "sidecar": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599"
+    },
+    "r5": {
+      "archive": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "bytes": 2233002,
+      "sidecar": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581"
+    },
+    "repeat": {
+      "archive": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "sidecar": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "identical_to_r5": true
+    },
+    "delta": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+    "changed_files": [
+      "vpn_ui/xgw/sidebar.py"
+    ],
+    "manifest": "MANIFEST=MATCH FILES=636"
+  },
+  "prefix": {
+    "labels": [
+      "reference",
+      "r5"
+    ],
+    "reference_modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r5_modules_sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "modules_unchanged_before_after": true,
+    "sidebar": {
+      "reference": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+      "r5": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd"
+    }
+  },
+  "sets": {
+    "dashboard": 116,
+    "panel": 4,
+    "panel_state": 12,
+    "sidebar": 44,
+    "window": 2,
+    "x11": 22,
+    "baseline": 112,
+    "baseline_state": 12,
+    "baseline_x11": 18,
+    "control": 4,
+    "unique": 178,
+    "x11_subset_unique": true,
+    "unique_without_added": 128,
+    "added": 4,
+    "added_names": [
+      "test_other_subscription_switches_without_opening_popup[mouse]",
+      "test_other_subscription_switches_without_opening_popup[keyboard]",
+      "test_other_subscription_tracks_identity_across_refresh",
+      "test_other_subscription_fits_and_keeps_literal_name"
+    ],
+    "control_equals_added_all_failed": true,
+    "panel_state_equals_baseline_state": true,
+    "x11_equals_baseline_x11_union_added": true,
+    "x11_minus_panel_state": 10,
+    "x11_minus_panel_state_all_in_dashboard": true,
+    "baseline_x11_minus_baseline": 6,
+    "baseline_union_panel_union_baseline_state": 128,
+    "prior_xml_equals_baseline": true,
+    "prior_panel_state_equals_baseline_state": true,
+    "prior_x11_equals_baseline_x11": true
+  },
+  "new_tests": {
+    "passed": 3,
+    "failed": 1,
+    "failed_test": "test_other_subscription_tracks_identity_across_refresh",
+    "passed_tests": [
+      "test_other_subscription_switches_without_opening_popup[mouse]",
+      "test_other_subscription_switches_without_opening_popup[keyboard]",
+      "test_other_subscription_fits_and_keeps_literal_name"
+    ],
+    "behavior": "button shows other configured subscription when picker closed; mouse/space selects catalog even at zero replies; clears search; switch text flips to 1/2; refresh keeps selected identity; hidden in subscriptions, manual source or !=2 subscriptions; narrow widths 280/200/280 and long literal name with & elided; compact mode hides; 0 POST"
+  },
+  "post_requests": 0,
+  "control_requests": 0,
+  "http_server": "not started; synthetic fixture, fake kernel and tmp directory only",
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "one new test is internally inconsistent and fails; DASHBOARD 116/116 and X11 22/22 not achieved; contract-check did not complete",
+    "shipped R4 tree unchanged; R5 archive built only in VM; no install or approval performed",
+    "XML/logs saved privately; only anonymized counts and hashes published"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "658b438598c1318c23b9d6d62c4a6d22cbc7fd964ffb2f28107147b78bbf72c6",
+    "vm-serial.log": "7f7792000e20e0ee3246a7047b7da2c764dc233499db7a2131b55f2da40b7bdf",
+    "IMAGE-CHECK.log": "f8c8dbd58156b1f3aab26c38e1734250b18fc130e0e502a1574ea3a110e4db6f",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "BASELINE.xml": "78a700771b2009757f0a9163bda4897f26ba9682086a53ed3e1770b840e89c99",
+    "BASELINE_STATE.xml": "dad8a5f2100058b1826e904d83979329fe78ab41667571132eb8a9812c438192",
+    "BASELINE_X11.xml": "aed7e738f5e62301e8b8f0f7fa4aea28500ba4918c6b9e8e822d799461f1ee5c",
+    "CONTROL.xml": "0971cef3f950d678cb5741414ae6b1e5330963a1b4f6487b258f9d1bd7bf8d46",
+    "PANEL_STATE.xml": "c211a9107a2557d0a355f0a5c4868e6fe51e2351f6157690b9c9efa6083b1d4c",
+    "X11.xml": "08f522868abe1c33e7d49bbc513c923312c690fdba4051059de1717afba7660f",
+    "DASHBOARD.xml": "e2646ce98e48424e7d8bc83d2e2aeab0348a3660afc24df7016e7f4f8c462d2d",
+    "SIDEBAR.xml": "d672b34acdc3be8c2ad6ca2d1f2bd4668850b501096cd55905c6c5923a7837e1",
+    "WINDOW.xml": "94c616be91d65d7a112a8ec8e9b2fd283f839a33a3835cf1e33e2ad0cdd5cc8d",
+    "PANEL.xml": "73a6d01f848e29e38057ea48f5d3b9417625990a2abc9c0c112fef2e9c29231c",
+    "BASELINE.log": "face01d631e902ed29a0baf204f7954f7392dbd4a185d7a47ee5799e59f9b160",
+    "BASELINE_STATE.log": "252dff4c4d8a84182024a4ba2d3685ff951b79235dca3d307be1e3d5aea74031",
+    "BASELINE_X11.log": "c8ae2fa21503ac144123bd20a5d10307502833d8d00cbd8115fddd53b2533799",
+    "CONTROL.log": "1a928ff728e30a278f17448584991a000e88f17e09e708b66d6ee609fd473333",
+    "PANEL_STATE.log": "6928cec6f45f54137725a177affe16755f2cb40c973e8dd93333d20a47dfbd09",
+    "X11.log": "abc368082e06108b41d2bdb532b9d22fa4da86c2ee4d5e02e61f79eae9dfb32b",
+    "DASHBOARD.log": "b6ebf2e6e42ce6c8a1ccb7240a8c0fe39010208c9346abaed7ce2c0f36d95120",
+    "SIDEBAR.log": "d61934db99ee9971f98223355dddeb98baec36ada8f50bf73c047f12b9ee93e8",
+    "WINDOW.log": "5e2518a4dfa35d633b039f69653bc29e6086e9e3d6281e98024b3040aabb19da",
+    "PANEL.log": "51380953a2d20167c67f3aa1c2ae8f81e8be08358539cee95020802fe989fa19",
+    "r5-modules-before.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "r5-modules-after.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "reference-modules-before.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "reference-modules-after.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r5-stage.log": "c4f8389a246253415b258e5fc01d23e5d82d4e1e67174abafd79c4de517b7df6",
+    "reference-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "REPACK-parent.log": "5a98b6e68ab6fbf869cf5b590a84b8a96f566595f468366e5c90a1cc7535fdf7",
+    "REPACK-candidate.log": "a687e85b82be2a9cae5669ba4763308b6a40d9222e92dec1b598b07b54164b64",
+    "REPACK-repeat.log": "c9f5cc16496710efc4d1b365555fe60c46a57cef8c9bfefc8815805562777a6e",
+    "archives.sha256": "82abb81ed0d88082146090d54341761d83567a00eedaa14c13988207981ca168",
+    "delta.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "steps.log": "05cffbe19ec1300d21bd626d47cb6a72d354cae7f393944169fcd795a78d65ee",
+    "contract-check.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "C.log": "08d5a796411d0ec7716e2333119af9e8a10f66eef5c1fdb42f7221cf045a486e",
+    "sources.sha256": "94be964b4d0bce49392425e77b161f3fda82783980eb91f0a56caed039d62e33",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "DASHBOARD.xml",
+    "PANEL.xml",
+    "PANEL_STATE.xml",
+    "X11.xml",
+    "SIDEBAR.xml",
+    "WINDOW.xml",
+    "BASELINE XMLs",
+    "CONTROL.xml",
+    "logs"
+  ]
+}
