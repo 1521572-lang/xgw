@@ -1,0 +1,448 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-popup-2026-12-30-3f1c8f23",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "popup fix passes all offscreen phases and control numbering, but X11 hover currentIndex assertion fails in VM; shipped tree unchanged; R4 install still requires separate owner decision",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "1ab4e5da3c42c9810f2e89fdd7a01e612b51640b",
+  "task_sha256": "fd6759d25ac86e39eccb489c054eac4cff9d3a42f70bc705476e1039d88e8d21",
+  "candidate": "3f1c8f23009a95062307f16fa3f922c6378cdfa5",
+  "parent": "726aacf22873ac3bb37dec2e710a86e194de6268",
+  "bundle_ref": "refs/heads/codex/subscription-popup-20261230",
+  "bundle_sha256": "79c40f990d826b3185cda65acf7554e92f1b11d4d769b24070324ae8994b10a5",
+  "candidate_tar_sha256": "a1267e7a1c9fba09a7655ade1e71fde26f891e7747b4a3e42b5a1084f4ba976b",
+  "parent_tar_sha256": "d17980bf101f7379c6a61bdc1c80caa29f5f3d844dfe78d2996013776525708c",
+  "files_sha256": "8961e68805f4e3085499c20a4f4ee4a85dc796bac369bd9b2ea9bd043f5439e0",
+  "gui_sha256": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+  "control_tar_sha256": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+  "dashboard_py_sha256": "64d62f4339acdb03452de22be31ee79b71e6fdabd7ac37b50f28398e748fadfc",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "d13efbf4db55995e9434e15f312333bb6a00df1d",
+  "prior_report_md_sha256": "be7422335c5f1da3cd07d3c61e590196e29105e5af3f52ef80a6d71c1dbc7f5b",
+  "prior_report_json_sha256": "79fb6ed40f3cb89ea8b96464fe97e46fdea4b37bbf2bfc331c4576168d831a90",
+  "prior_dashboard_xml_sha256": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72",
+  "started_at_utc": "2026-12-30T07:12:30Z",
+  "finished_at_utc": "2026-12-30T07:41:09Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 8,
+    "sources_sha256": "1f85ff5ae4d74c02515ecc6b78e1744255031c6b28f9236c4389466021bdd810",
+    "files": {
+      "candidate.tar": "a1267e7a1c9fba09a7655ade1e71fde26f891e7747b4a3e42b5a1084f4ba976b",
+      "parent.tar": "d17980bf101f7379c6a61bdc1c80caa29f5f3d844dfe78d2996013776525708c",
+      "control.tar": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+      "dashboard.py": "64d62f4339acdb03452de22be31ee79b71e6fdabd7ac37b50f28398e748fadfc",
+      "gui": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "BASELINE": "PASS",
+    "PARENT": "PASS",
+    "INPUT": "PASS",
+    "REVERSE": "PASS",
+    "REPEAT": "PASS",
+    "X11_REVERSE": "FAIL",
+    "TARGET": "PASS",
+    "LISTING": "PASS",
+    "BUILTIN": "PASS",
+    "ACCESS": "PASS",
+    "DASHBOARD": "PASS",
+    "SIDEBAR": "PASS",
+    "WINDOW": "PASS",
+    "MAP": "PASS",
+    "X11": "FAIL",
+    "PRIOR_XML": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "X11/X11_REVERSE",
+    "test": "test_subscription_input_reaches_second_catalog[mouse cases]",
+    "line": "tests/test_vpn_ui_dashboard.py:344",
+    "message": "assert view.currentIndex() == target (hover for row 1 did not set current index before click)",
+    "x11": "3 failed, 21 passed",
+    "x11_reverse_run2": "3 failed, 3 passed (unmeasured-mouse, stale-mouse, live-mouse)",
+    "x11_reverse_run1": "1 failed, 5 passed (live-mouse)"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "note": "gui pin 42f64410 and dashboard.py 64d62f43 match; card A block fence typo (missing closing fence) handled by extracting lines 30-116"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 8,
+      "sources_sha256": "1f85ff5a…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "packages_log_sha256": "4079db5b…"
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 1,
+      "first_error": null,
+      "failed": 6,
+      "passed": 0,
+      "all_failures_numbering": true,
+      "line": 402,
+      "message": "initial.startswith('1/2 · primary') false on 'primary  ·  отвечают 15'"
+    },
+    "PARENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 20.42
+    },
+    "INPUT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 16.26
+    },
+    "REVERSE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 17.76
+    },
+    "REPEAT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 16.95
+    },
+    "X11_REVERSE": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "3 failed, 3 passed: unmeasured-mouse, stale-mouse, live-mouse fail at tests/test_vpn_ui_dashboard.py:344 assert view.currentIndex() == target after hover",
+      "passed": 3,
+      "failed": 3,
+      "seconds": 20.56
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 8,
+      "failed": 0,
+      "seconds": 9.59
+    },
+    "LISTING": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 13,
+      "failed": 0,
+      "seconds": 3.47
+    },
+    "BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 3,
+      "failed": 0,
+      "seconds": 5.56
+    },
+    "ACCESS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 2,
+      "failed": 0,
+      "seconds": 2.83
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 112,
+      "failed": 0,
+      "seconds": 164.63
+    },
+    "SIDEBAR": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 44,
+      "failed": 0,
+      "seconds": 8.86
+    },
+    "WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 9,
+      "failed": 0,
+      "seconds": 23.87
+    },
+    "MAP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 1,
+      "failed": 0,
+      "seconds": 3.47
+    },
+    "X11": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "3 failed, 21 passed: live-mouse, stale-mouse, unmeasured-mouse fail at tests/test_vpn_ui_dashboard.py:344 assert view.currentIndex() == target after hover",
+      "passed": 21,
+      "failed": 3,
+      "seconds": 51.17
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72",
+      "previous_cases": 106,
+      "previous_passed": 106
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "X11 and X11_REVERSE mouse hover assertions fail in VM xcb; contract-check stops at X11"
+    }
+  },
+  "runs": {
+    "run1": {
+      "window": "07:15:36–07:23:55Z",
+      "steps": [
+        "BASELINE RC=1",
+        "PARENT RC=0",
+        "INPUT RC=0",
+        "REVERSE RC=0",
+        "REPEAT RC=0",
+        "X11_REVERSE RC=1",
+        "TARGET RC=0",
+        "LISTING RC=0",
+        "BUILTIN RC=0",
+        "ACCESS RC=0",
+        "DASHBOARD RC=0",
+        "SIDEBAR RC=0",
+        "WINDOW RC=0",
+        "MAP RC=0",
+        "X11 RC=1"
+      ],
+      "x11": "3 failed, 21 passed",
+      "x11_reverse": "1 failed, 5 passed (live-mouse)"
+    },
+    "run2": {
+      "window": "07:31:00–07:38:52Z",
+      "steps": [
+        "BASELINE RC=1",
+        "PARENT RC=0",
+        "INPUT RC=0",
+        "REVERSE RC=0",
+        "REPEAT RC=0",
+        "X11_REVERSE RC=1",
+        "TARGET RC=0",
+        "LISTING RC=0",
+        "BUILTIN RC=0",
+        "ACCESS RC=0",
+        "DASHBOARD RC=0",
+        "SIDEBAR RC=0",
+        "WINDOW RC=0",
+        "MAP RC=0",
+        "X11 RC=1"
+      ],
+      "x11": "3 failed, 21 passed",
+      "x11_reverse": "3 failed, 3 passed (all mouse)",
+      "contract_check": "FAIL after ACCESS 2 PASS at X11"
+    }
+  },
+  "baseline": {
+    "failed": 6,
+    "passed": 0,
+    "numbering_failures": 6,
+    "all_failures_numbering": true,
+    "line": 402,
+    "message": "initial.startswith('1/2 · primary') false on 'primary  ·  отвечают 15'",
+    "note": "all six control failures are due to missing 1/2 numerator"
+  },
+  "sets": {
+    "unique": 184,
+    "components": {
+      "DASHBOARD": 112,
+      "SIDEBAR": 44,
+      "WINDOW": 9,
+      "MAP": 1,
+      "LISTING": 13,
+      "BUILTIN": 3,
+      "ACCESS": 2
+    },
+    "components_pairwise_disjoint": true,
+    "target": 8,
+    "target_subset_x11": true,
+    "x11": 24,
+    "x11_subset_unique": true,
+    "x11_minus_target": 16,
+    "intersections": {
+      "TARGET_DASHBOARD": 2,
+      "TARGET_LISTING": 5,
+      "TARGET_BUILTIN": 1,
+      "TARGET_X11": 8,
+      "X11_DASHBOARD": 16,
+      "X11_WINDOW": 2,
+      "X11_LISTING": 5,
+      "X11_BUILTIN": 1,
+      "PRIOR_XML_DASHBOARD": 106,
+      "PRIOR_XML_NEW": 0
+    },
+    "prior_equals_dashboard_minus_new": true,
+    "input_order": [
+      "live-keyboard",
+      "live-mouse",
+      "stale-keyboard",
+      "stale-mouse",
+      "unmeasured-keyboard",
+      "unmeasured-mouse"
+    ],
+    "reverse_is_exact_reverse": true,
+    "repeat_equals_input_order": true,
+    "parent_equals_input_order": true,
+    "baseline_equals_input_order": true,
+    "new_order_in_dashboard_x11_forward": true,
+    "no_gaps": true
+  },
+  "diagnosis": {
+    "offscreen_fix": "new helper activates window, focuses picker, waits exposure, hovers row 0 then row 1, clicks, hides popup; works 6/6 in PARENT/INPUT/REVERSE/REPEAT and DASHBOARD",
+    "x11_issue": "in VM xcb, hover does not move view.currentIndex to row 1 before click; assertion at line 344 fails; host diagnostic with same candidate under xvfb-run/xcb passed 6/6 three times (not acceptance evidence)",
+    "post_requests": 0,
+    "product_change": false,
+    "install_performed": false
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "X11 and X11_REVERSE mouse scenarios fail in VM xcb; target 24/24 and 6/6 not met",
+    "contract-check did not complete; unique/order verified structurally from XML sets",
+    "host xcb diagnostic is not acceptance evidence",
+    "shipped R4 tree unchanged; no install/approval performed",
+    "DASHBOARD.xml and WINDOW.xml saved locally; raw XML/logs not public"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "44e5958297774fa3594f8062f1246ca93e6dbf821c1869faeaebaec78d927270",
+    "vm-serial.log": "733943d7b9b72ba9e9bc48efde16eef3894fba53c1da3a54054cbcb77fe7a518",
+    "IMAGE-CHECK.log": "a0cfa91922e71de19f375210266be07d351a17d9a81540274dcc974873c5b2a1",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "BASELINE.xml": "3db67613529fe4f976c84b31d3323f0ab85205303b71efd2814c2dc36fe9ab70",
+    "PARENT.xml": "b8cf53bcade76e8f9140003fb4d4197ddb0e37ee5e34afa292b2f5ab37c17a5b",
+    "INPUT.xml": "6bc042acd6a06e76acf9a483fdb9cf2c7aea601a3093c87425a1dbb7355051a6",
+    "REVERSE.xml": "c3e91b8ebb92d11eb55314642e9a899231a66f00df09a1b61ece29cfc2c651fd",
+    "REPEAT.xml": "2e0cbd2bf7981151de0cff33a5b2523729e0dd416ee1e608ac8758e0434e45c9",
+    "X11_REVERSE.xml": "dec8103bffc4a4aebe21ca106524a194b0ab4ff0776bf566d8896beb4b9fe477",
+    "X11.xml": "ffcf62c6925dc08ecebfc8bf32500d703a80b87a07e70e410fd3a7d398bc7bab",
+    "DASHBOARD.xml": "5cccf3b7266f8bc3cffb15f453ea0b16ed8338ff5f4dc14e253ee08c4d4b7a71",
+    "WINDOW.xml": "48cbeb76967b39ab83c7752fd6a635ce08c3b65e873f37819efe02deafa3ed45",
+    "steps.log": "8ea53d52342d7acfb6ef566547d8aeac1a0452642048fadfde5ad3264a2ccd68",
+    "contract-check.log": "a698351ac0fa34b2a1ecf9999cd83a551f35827e2d4524ca68eebcf625dca473",
+    "C.log": "492495aa5ca3cfdd93863206817241e9e95cd574c9ba6f25f3e28f5fd07d3928",
+    "sources.sha256": "1f85ff5ae4d74c02515ecc6b78e1744255031c6b28f9236c4389466021bdd810",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "DASHBOARD.xml",
+    "WINDOW.xml"
+  ]
+}
