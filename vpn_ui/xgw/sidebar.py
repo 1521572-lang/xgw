@@ -135,6 +135,43 @@ def rating_text(value):
     return "—" if value is None else f"{value:.2f}".replace(".", ",")
 
 
+class _OtherSubscription(QtWidgets.QPushButton):
+    """Keep the other configured subscription visible when the picker is closed."""
+
+    def __init__(self):
+        super().__init__()
+        self.source_id = ""
+        self._label = ""
+        self.setObjectName("SidebarLink")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
+        self.setAutoDefault(False)
+        self.hide()
+
+    def set_target(self, source: Source | None):
+        identifier = source.id if source else ""
+        if self.source_id != identifier:
+            # A refresh during a press must not redirect the click to a different source.
+            self.setDown(False)
+            self.source_id = identifier
+        label = f"{source.position} · {source.name}" if source else ""
+        if label != self._label:
+            self._label = label
+            self.setAccessibleName(f"Выбрать подписку {label}" if label else "")
+            self.setToolTip(self.accessibleName())
+            self._fit_label()
+        self.setVisible(source is not None)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_label()
+
+    def _fit_label(self):
+        text = self.fontMetrics().elidedText(
+            self._label, Qt.TextElideMode.ElideRight, max(0, self.width() - 32))
+        self.setText(text.replace("&", "&&"))
+
+
 class Sidebar(QtWidgets.QFrame):
     expand_requested = Signal()
     activated = Signal()
@@ -203,6 +240,9 @@ class Sidebar(QtWidgets.QFrame):
             QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.source_picker.activated.connect(lambda index: self.sources.setCurrentRow(index))
         column.addWidget(self.source_picker)
+        self.other_subscription = _OtherSubscription()
+        self.other_subscription.clicked.connect(self._select_other_subscription)
+        column.addWidget(self.other_subscription)
         self.source_header = QtWidgets.QWidget()
         head = QtWidgets.QHBoxLayout(self.source_header)
         head.setContentsMargins(0, 0, 0, 0)
@@ -530,6 +570,13 @@ class Sidebar(QtWidgets.QFrame):
                 and self.bridge.state.get("mobile_lists") is not on):
             self.bridge.send("mobile-lists", {"on": on, "confirmed": on})
 
+    def _select_other_subscription(self):
+        target = self.other_subscription.source_id
+        if target:
+            index = self.source_picker.findData(target)
+            if index >= 0:
+                self.sources.setCurrentRow(index)
+
     def source_changed(self, current, _previous=None):
         self.hide_details()
         self._source = current.data(Qt.ItemDataRole.UserRole) if current else ""
@@ -845,6 +892,12 @@ class Sidebar(QtWidgets.QFrame):
         source = next((item for item in sources if item.id == self._source), None)
         detail = source.detail if source else "Добавьте подписку или ссылку сервера"
         self.source_picker.setCurrentIndex(self.sources.currentRow())
+        other = None
+        if self.group != "subscriptions" and source and source.position:
+            alternatives = [item for item in sources if item.position and item.id != source.id]
+            if len(alternatives) == 1:
+                other = alternatives[0]
+        self.other_subscription.set_target(other)
         tooltip = detail
         if source and source.position:
             tooltip = "Откройте список, чтобы выбрать другую подписку.\n" + detail

@@ -446,6 +446,117 @@ def test_subscription_picker_shows_both_catalogs_with_one_reply(dashboard):
     assert "другую подписку" not in picker.toolTip()
 
 
+def _two_catalogs(dashboard):
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    rows = [dict(data["servers"][0], source="primary", status="member", alive=True,
+                 responding=True),
+            dict(data["servers"][1], source="backup", status="member", alive=False,
+                 responding=False)]
+    state = dict(data, sources=["primary", "backup", "manual"],
+                 subscriptions=[{"name": "primary", "servers": 1},
+                                {"name": "backup", "servers": 1}],
+                 servers=rows, members=[], spares=[], pin=None, main=None, removed=[])
+    bridge.on_state(state)
+    pane.sources.setCurrentRow(pane.source_picker.findData("sub:primary"))
+    assert getattr(pane, "other_subscription", None) is not None, (
+        "missing second subscription button"
+    )
+    return window, state
+
+
+@pytest.mark.parametrize("method", ["mouse", "keyboard"])
+def test_other_subscription_switches_without_opening_popup(dashboard, qapp, method):
+    window, _ = _two_catalogs(dashboard)
+    pane = window.sidebar
+    picker, switch = pane.source_picker, pane.other_subscription
+    qapp.processEvents()
+    assert picker.isVisible() and switch.isVisible() and switch.isEnabled()
+    assert picker.currentText().startswith("1/2 · primary")
+    assert switch.text() == "2/2 · backup" and "backup" in switch.accessibleName()
+    assert picker.geometry().bottom() < switch.geometry().top()
+    assert switch.geometry().bottom() < pane.filter.geometry().top()
+    assert not picker.view().isVisible()
+    changed = []
+    pane.sources.currentRowChanged.connect(changed.append)
+    pane.search.edit.setText("NL")
+    if method == "mouse":
+        QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    else:
+        switch.setFocus()
+        QTest.keyClick(switch, Qt.Key.Key_Space)
+    qapp.processEvents()
+    assert changed == [1] and not picker.view().isVisible()
+    assert picker.currentData() == "sub:backup" and not pane.search.edit.text()
+    assert picker.currentText().endswith("отвечают 0") and not pane.locations.rows
+    assert switch.text() == "1/2 · primary"
+    assert pane.filter.currentIndex() == 1
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    assert changed == [1, 0] and picker.currentData() == "sub:primary"
+    assert switch.text() == "2/2 · backup"
+
+
+def test_other_subscription_tracks_identity_across_refresh(dashboard, qapp):
+    window, state = _two_catalogs(dashboard)
+    pane, bridge = window.sidebar, window.bridge
+    picker, switch = pane.source_picker, pane.other_subscription
+    qapp.processEvents()
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    assert picker.currentData() == "sub:backup"
+    reordered = dict(state, subscriptions=state["subscriptions"][::-1],
+                     sources=["backup", "primary"])
+    bridge.on_state(reordered)
+    qapp.processEvents()
+    assert picker.currentData() == "sub:backup" and switch.text() == "2/2 · primary"
+    pane.set_group("subscriptions")
+    assert not switch.isVisible() and pane.sources.currentItem().text() == "backup"
+    pane.set_group("countries")
+    assert switch.isVisible() and picker.currentData() == "sub:backup"
+    pane.sources.setCurrentRow(picker.findData("sub:manual"))
+    assert not switch.isVisible() and picker.currentData() == "sub:manual"
+    pane.sources.setCurrentRow(picker.findData("sub:backup"))
+    assert switch.isVisible()
+    bridge.on_state(dict(state, subscriptions=state["subscriptions"][1:], sources=["backup"],
+                         servers=state["servers"][1:], hidden_subscriptions=[{"name": "primary"}]))
+    assert picker.currentData() == "sub:backup" and picker.findData("sub:primary") == -1
+    assert switch.isHidden() and not switch.accessibleName() and not switch.toolTip()
+    switch.click()
+    assert picker.currentData() == "sub:backup"
+    bridge.on_state(dict(state, subscriptions=[*state["subscriptions"], {"name": "third"}],
+                         sources=["backup", "primary", "third"]))
+    assert picker.findData("sub:third") >= 0 and not switch.isVisible()
+
+
+def test_other_subscription_fits_and_keeps_literal_name(dashboard, qapp):
+    window, state = _two_catalogs(dashboard)
+    pane, bridge = window.sidebar, window.bridge
+    switch = pane.other_subscription
+    name = "FI & NL " + "длинное название " * 12
+    bridge.on_state(dict(state, subscriptions=[state["subscriptions"][0], {"name": name}],
+                         servers=state["servers"][:1], sources=["primary", name]))
+    for width in (280, 200, 280):
+        window.sidebar_width = width
+        window._place()
+        qapp.processEvents()
+        assert switch.isVisible() and switch.geometry().right() < pane.width()
+        assert switch.text().startswith("2/2 · FI && NL")
+        assert switch.fontMetrics().horizontalAdvance(switch.text()) <= switch.width()
+        assert name in switch.accessibleName() and name in switch.toolTip()
+        assert switch.shortcut().isEmpty()
+        assert pane.locations.height() > 0
+    pane.set_compact(True)
+    assert not switch.isVisible()
+    pane.set_compact(False)
+    qapp.processEvents()
+    assert switch.isVisible()
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    assert pane.source_picker.currentData() == "sub:" + name
+    assert switch.text() == "1/2 · primary"
+
+
 def test_subscription_directory_distinguishes_mobile_only_from_hidden(dashboard):
     window, data = dashboard
     pane, bridge = window.sidebar, window.bridge
