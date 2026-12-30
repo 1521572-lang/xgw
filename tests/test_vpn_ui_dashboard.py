@@ -446,6 +446,12 @@ def test_subscription_picker_shows_both_catalogs_with_one_reply(dashboard):
     assert "другую подписку" not in picker.toolTip()
 
 
+def _select_catalog(pane, source):
+    row = pane.source_picker.findData(source)
+    assert row >= 0, f"missing catalog in fixture: {source}"
+    pane.sources.setCurrentRow(row)
+
+
 def _two_catalogs(dashboard):
     window, data = dashboard
     pane, bridge = window.sidebar, window.bridge
@@ -460,7 +466,7 @@ def _two_catalogs(dashboard):
                                 {"name": "backup", "servers": 1}],
                  servers=rows, members=[], spares=[], pin=None, main=None, removed=[])
     bridge.on_state(state)
-    pane.sources.setCurrentRow(pane.source_picker.findData("sub:primary"))
+    _select_catalog(pane, "sub:primary")
     assert getattr(pane, "other_subscription", None) is not None, (
         "missing second subscription button"
     )
@@ -506,8 +512,9 @@ def test_other_subscription_tracks_identity_across_refresh(dashboard, qapp):
     qapp.processEvents()
     QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
     assert picker.currentData() == "sub:backup"
+    # Reorder the subscriptions while keeping the separate manual source selectable.
     reordered = dict(state, subscriptions=state["subscriptions"][::-1],
-                     sources=["backup", "primary"])
+                     sources=["backup", "primary", "manual"])
     bridge.on_state(reordered)
     qapp.processEvents()
     assert picker.currentData() == "sub:backup" and switch.text() == "2/2 · primary"
@@ -515,10 +522,14 @@ def test_other_subscription_tracks_identity_across_refresh(dashboard, qapp):
     assert not switch.isVisible() and pane.sources.currentItem().text() == "backup"
     pane.set_group("countries")
     assert switch.isVisible() and picker.currentData() == "sub:backup"
-    pane.sources.setCurrentRow(picker.findData("sub:manual"))
+    _select_catalog(pane, "sub:manual")
     assert not switch.isVisible() and picker.currentData() == "sub:manual"
-    pane.sources.setCurrentRow(picker.findData("sub:backup"))
+    _select_catalog(pane, "sub:backup")
     assert switch.isVisible()
+    bridge.on_state(dict(reordered, sources=["backup", "primary"]))
+    qapp.processEvents()
+    assert picker.findData("sub:manual") == -1
+    assert picker.currentData() == "sub:backup" and switch.text() == "2/2 · primary"
     bridge.on_state(dict(state, subscriptions=state["subscriptions"][1:], sources=["backup"],
                          servers=state["servers"][1:], hidden_subscriptions=[{"name": "primary"}]))
     assert picker.currentData() == "sub:backup" and picker.findData("sub:primary") == -1
