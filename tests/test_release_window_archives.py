@@ -251,3 +251,104 @@ def test_mobile_status_requires_exact_r2_to_r3_transition(
     assert evidence["window_check"]["state"] == ("CHECKS_PASSED" if fault == "none" else "BLOCKED")
     assert evidence["archives"] == {"baseline_sha256": options["--baseline-sha256"],
                                     "upgrade_sha256": options["--sha256"]}
+
+
+@pytest.mark.parametrize("fault", [
+    "none", "wrong_base", "wrong_candidate", "non_strict", "mixed_modes",
+    "wrong_path", "status_only", "extra_change", "wrong_layout", "renamed",
+    "incomplete_install", "wrong_units", "bundle", "mixed_install", "code_only",
+    "incorrect_overlap", "wrong_delta", "prior_block",
+])
+def test_subscription_picker_requires_exact_r2_to_r4_transition(
+    monkeypatch, options, mobile_args, capsys, fault,
+):
+    from docs.helpers import release_native_audit as native
+
+    mobile_args[mobile_args.index("--mobile-group")] = "--subscription-picker"
+    if fault != "wrong_base":
+        monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--baseline-sha256"])
+    if fault != "wrong_candidate":
+        monkeypatch.setattr(check, "SUBSCRIPTION_PICKER_SHA256", options["--sha256"])
+    if fault == "non_strict":
+        mobile_args.remove("--strict-window")
+    if fault == "mixed_modes":
+        mobile_args.append("--mobile-status")
+    monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
+    if fault in ("wrong_base", "wrong_candidate", "non_strict", "mixed_modes"):
+        with pytest.raises(SystemExit) as exc:
+            check.main()
+        assert exc.value.code == 2
+        return
+
+    package = check.files.PACKAGE
+    paths = [package / name for name in (
+        "gui/listing.py",
+        "gui/pages.py",
+        "watch/status.py",
+        "_desktop/vpn_ui/xgw/backend.py",
+        "_desktop/vpn_ui/xgw/catalog.py",
+        "_desktop/vpn_ui/xgw/overview.py",
+        "_desktop/vpn_ui/xgw/sidebar.py",
+    )]
+    other = package / "watch/panel.py"
+    before = {package / f"part-{i}": "old" for i in range(628)}
+    before.update(dict.fromkeys([*paths, other], "old"))
+    after = {**before, **dict.fromkeys(paths, "new")}
+    if fault == "wrong_path":
+        after[paths[-1]] = "old"
+        after[other] = "new"
+    elif fault == "extra_change":
+        after[other] = "new"
+    elif fault == "status_only":
+        after = {**before, package / "watch/status.py": "new"}
+    elif fault == "wrong_layout":
+        del before[other], after[other]
+    elif fault == "renamed":
+        after[package / "renamed.py"] = after.pop(other)
+
+    def manifest(tree):
+        return before if tree.parent.name == "baseline" else after
+
+    monkeypatch.setattr(check.files, "manifest", manifest)
+    if fault in ("wrong_path", "status_only", "extra_change", "wrong_layout", "renamed"):
+        assert check.main() == 2
+        assert "READINESS=ERROR" in capsys.readouterr().err
+        return
+
+    result = {
+        "installed": {"state": "BASELINE", "code_only": False, "expected": 636, "changed": 7,
+                      "matched_baseline": 636, "matched_candidate": 629,
+                      "missing": 0, "extra": 0, "drift": 0},
+        "registered_units": {"expected": 10, "matched": 10},
+        "release_bundle": {"target": "MATCH"},
+        "blocked_by": [],
+        "window_check": {"state": "CHECKS_PASSED", "missing_checks": [], "reload_pending_only": False},
+    }
+    if fault == "incomplete_install":
+        result["installed"]["matched_baseline"] = 635
+    elif fault == "mixed_install":
+        result["installed"]["state"] = "MIXED"
+    elif fault == "code_only":
+        result["installed"]["code_only"] = True
+    elif fault == "incorrect_overlap":
+        result["installed"]["matched_candidate"] = 635
+    elif fault == "wrong_delta":
+        result["installed"]["changed"] = 1
+    elif fault == "wrong_units":
+        result["registered_units"]["matched"] = 9
+    elif fault == "bundle":
+        result["release_bundle"]["target"] = "ABSENT"
+    elif fault == "prior_block":
+        result["blocked_by"].append("XGW_MEMBERS_UNAVAILABLE")
+        result["window_check"]["state"] = "BLOCKED"
+
+    monkeypatch.setattr(check, "session_data_dirs", lambda: ())
+    monkeypatch.setattr(check, "assess", lambda *_a, **_kw: result)
+    assert check.main() == (0 if fault == "none" else 3)
+    evidence = json.loads(capsys.readouterr().out)
+    assert evidence["window_check"]["state"] == ("CHECKS_PASSED" if fault == "none" else "BLOCKED")
+    assert evidence["window_check"]["reload_pending_only"] is False
+    if fault == "prior_block":
+        assert evidence["blocked_by"] == ["XGW_MEMBERS_UNAVAILABLE"]
+    else:
+        assert bool(evidence["blocked_by"]) == (fault != "none")
