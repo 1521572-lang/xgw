@@ -1,0 +1,258 @@
+{
+  "schema": 1,
+  "job_id": "p1-no-plan-evidence-2026-12-30-f41ca174",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "no_plan evidence diagnosed from saved R2 observation in offline VM; working gateway untouched; R4 install still requires separate owner approval",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "gateway_touched": false,
+  "gateway_queries": 0,
+  "task_sha": "d2c0ed5bbf52182ff6ac0706da324e7fd5624510",
+  "task_sha256": "473f04e448528658a1ec8b163382ef521a318082a071de08fd1222c3ce38493b",
+  "candidate": "f41ca174342a0e533ef09ec7cc06c4d6ee4fb2e9",
+  "parent": "aae69cd148c6dd0e71151812dfbb5b9e71209e9d",
+  "bundle_ref": "refs/heads/codex/no-plan-evidence-20261230",
+  "bundle_sha256": "79fdf811814ea7dbd53a6907fb003968ee8e07973fbfdf8e7d0df405bb282bdc",
+  "candidate_tar_sha256": "11d67191c108a38c54a8d12df7c328eb78311cb9f1b71174b0f66975c559a075",
+  "parent_tar_sha256": "d1fc6c9f69221ea4c77bc493f2a135de03cff25b343692727d5a99d0eef872d4",
+  "prior_report_sha": "384df9185ad76326383ab38771785c26cea6ebd6",
+  "prior_report_md_sha256": "7eed875c6732eaa3c9d1f52073c9939b60f5ca886e3f2a5f9cae82a6ab69ef34",
+  "prior_report_json_sha256": "a7979594cf4983d95e305956dab25a2e1630881cd3216d41f3e9c9fc76f762f8",
+  "started_at_utc": "2026-12-30T02:12:30Z",
+  "finished_at_utc": "2026-12-30T02:23:09Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "r2_status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "ahead_of_target": 108,
+    "ahead_of_r2_base": 48
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 5,
+    "sources_sha256": "4fd8750ae40fea447ba9b4bf36f68de1c06c5633554b8cf39a91f9dcae7327b9",
+    "files": {
+      "candidate.tar": "11d67191c108a38c54a8d12df7c328eb78311cb9f1b71174b0f66975c559a075",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "observation.json": "58a09aa1eba6f0492193193ec7e4a6d33308e907a8d86fcd9d73251484e3ff57",
+      "prior.xml": "aba0c79cc555a1526aa3d110c6a55bb968d57a9a0d56f5b4bb673af940da3c88"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "CONTRACTS": "PASS",
+    "NO_PLAN_EVIDENCE": "PASS",
+    "PRIOR_XML": "PASS",
+    "FIXTURE": "PASS",
+    "RECORDED": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "a9503015…",
+      "delta_sha256": "eee1e64b…",
+      "names_sha256": "5c363e68…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null,
+      "ahead_target": 108,
+      "ahead_r2_base": 48
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 5,
+      "sources_sha256": "4fd8750a…",
+      "note": "candidate.tar, delta, names, observation.json, prior.xml; originals untouched"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "tests": 498,
+      "passed": 498,
+      "failed": 0,
+      "skipped": 0,
+      "groups": {
+        "test_release_health_watch": 185,
+        "test_release_stable_health": 92,
+        "test_release_measured_health": 38,
+        "test_release_systemd_recheck": 18,
+        "test_release_archive_window_readiness": 53,
+        "test_rotation_journal": 43,
+        "test_release_window_archives": 51,
+        "test_release_backup_window": 18
+      },
+      "no_plan_evidence_cases": 18,
+      "subscription_picker_previous": 18,
+      "xml_sha256": "f264a47ef414a46705479b920833abebf836ec084ec67a3adcf7cd2e664b4b28",
+      "log_sha256": "22ecc6c01b988c7624c83cd9743ca662a2bddde0f792d560559c743b73ce1c4b",
+      "check_log_sha256": "4b58362b70d2f394f00685b2b31b51a9c01843dfe73ffaf051c40cbfc2fc66ec"
+    },
+    "NO_PLAN_EVIDENCE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 18,
+      "fixture": "PASS",
+      "recorded": "PASS"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "prior_xml_sha256": "aba0c79c…",
+      "previous_cases": 480,
+      "previous_passed": 480,
+      "new_cases": 18,
+      "keys_old_equal_new_minus_18_added": true
+    },
+    "FIXTURE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "result": {
+        "completions": 16,
+        "dead_member_readings": 17,
+        "multi_dead_completions": 1,
+        "reserve": {
+          "different_path": 16
+        },
+        "fully_aged_completions": 16,
+        "max_fully_measured_age_s": 6.9
+      },
+      "log_sha256": "02d941e6c2d5f654206e1661aed9f00435ccfb140c46db7ac8331f5c1d10f5a5"
+    },
+    "RECORDED": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "observation_sha256": "58a09aa1eba6f0492193193ec7e4a6d33308e907a8d86fcd9d73251484e3ff57",
+      "status_field": "OBSERVED",
+      "completed": 45,
+      "checkpoints": 13,
+      "repeated": 51,
+      "samples": 109,
+      "episode_dead_reads": [
+        4,
+        13
+      ],
+      "result": {
+        "completions": 16,
+        "dead_member_readings": 17,
+        "multi_dead_completions": 1,
+        "reserve": {
+          "different_path": 16
+        },
+        "fully_aged_completions": 16,
+        "max_fully_measured_age_s": 287.0
+      },
+      "max_age_note": "287.0 s from fully measured observation readings; 6.9 s from separate readiness follow-up not added",
+      "log_sha256": "02d941e6c2d5f654206e1661aed9f00435ccfb140c46db7ac8331f5c1d10f5a5"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "findings": {
+    "decisions_vs_readings": "16 no_plan completions; 17 dead member readings; 1 completion with two dead; 4+13 readings across two episodes",
+    "reserve": "all 16 no_plan completions had spares on a different path: different_path=16; shared_paths_only=0, no_spares=0, paths_only=0, unknown=0",
+    "age": {
+      "fully_aged_completions": 16,
+      "max_fully_measured_age_s": 287.0,
+      "excluded_separate_age_s": 6.9,
+      "note": "6.9 s belongs to separate readiness follow-up and was not added"
+    },
+    "fixture": {
+      "same_counts": true,
+      "max_age_s": 6.9
+    },
+    "current_block": "separate from these 16 readings: readiness followup=OBSERVED measurement=same, strict window BLOCKED 40.033/300 s, blocked_by includes XGW_GATEWAY_NOT_HEALTHY/XGW_MEMBERS_UNAVAILABLE/XGW_WATCHDOG_INCOMPLETE, reload_pending_only=false",
+    "boundaries": "reserve counters describe snapshot publication time; they do not establish cause of no_plan, timer parameters, specific server availability or readiness",
+    "privacy": "only aggregates published; no raw observation/Xml/identifiers/logs"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline VM only; no gateway access, observation, readiness, proxy, network or CI",
+    "no_plan evidence is limited to the saved observation's published counters; no causal conclusion about no_plan or specific spares",
+    "current R4 readiness remains blocked as in prior report; this task does not change it"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "030ae318fb2673602ba05598d6812c4c56b506b56b5b84f760115bf6ceb95379",
+    "vm-serial.log": "4c17cffd4f49ceff1f09ee5ff33aa47060a27b37907e634f68c13f16eb3cd395",
+    "IMAGE-CHECK.log": "e7fce286e5ab789a1fa707eb555b4e83001b80770d797d9c03a1b4ca2d6023ba",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "contracts.xml": "f264a47ef414a46705479b920833abebf836ec084ec67a3adcf7cd2e664b4b28",
+    "contracts.log": "22ecc6c01b988c7624c83cd9743ca662a2bddde0f792d560559c743b73ce1c4b",
+    "contract-check.log": "4b58362b70d2f394f00685b2b31b51a9c01843dfe73ffaf051c40cbfc2fc66ec",
+    "evidence.log": "02d941e6c2d5f654206e1661aed9f00435ccfb140c46db7ac8331f5c1d10f5a5",
+    "sources.sha256": "4fd8750ae40fea447ba9b4bf36f68de1c06c5633554b8cf39a91f9dcae7327b9",
+    "rc.log": "325e8e55eee17e87479d421bafee4c3f5ef7640867eba3e5db0735d9fc5df0c4",
+    "B.log": "c5c9091995cf64c62d4f0b480f3a265684f8c6ec1a53727805bf59c6cf50154a"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)"
+}
