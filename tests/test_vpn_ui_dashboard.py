@@ -312,6 +312,44 @@ def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
     assert not any(e.choosable for e in bridge.entries)
 
 
+def _click_second_subscription(picker, qapp):
+    # Repeated windows can place the popup under the previous click. Move the
+    # pointer to the opener first, then cross the first row before the second.
+    button = Qt.MouseButton.LeftButton
+    arrow = QtCore.QPoint(picker.width() - 9, picker.height() // 2)
+    picker.window().activateWindow()
+    picker.setFocus()
+    qapp.processEvents()
+    QTest.mouseMove(picker, arrow)
+    try:
+        QTest.mouseClick(picker, button, pos=arrow)
+        qapp.processEvents()
+        view = picker.view()
+        popup = view.window()
+        assert QTest.qWaitForWindowExposed(popup.windowHandle())
+        assert qapp.activePopupWidget() == popup and view.isVisible()
+        viewport = view.viewport()
+
+        def hover(row, source):
+            index = view.model().index(row, 0)
+            assert index.data(Qt.ItemDataRole.UserRole) == source
+            point = view.visualRect(index).center()
+            assert viewport.rect().contains(point)
+            QTest.mouseMove(viewport, point)
+            qapp.processEvents()
+            return index, point
+
+        hover(0, "sub:primary")
+        target, center = hover(1, "sub:backup")
+        assert view.currentIndex() == target
+        QTest.mouseClick(viewport, button, pos=center, delay=qapp.doubleClickInterval() + 50)
+        qapp.processEvents()
+        assert not popup.isVisible()
+    finally:
+        picker.hidePopup()
+        qapp.processEvents()
+
+
 @pytest.mark.parametrize("method", ["keyboard", "mouse"])
 @pytest.mark.parametrize("reply", ["live", "stale", "unmeasured"])
 def test_subscription_input_reaches_second_catalog(dashboard, qapp, method, reply):
@@ -347,18 +385,7 @@ def test_subscription_input_reaches_second_catalog(dashboard, qapp, method, repl
     if method == "keyboard":
         QTest.keyClick(picker, Qt.Key.Key_Down)
     else:
-        QTest.mouseClick(picker, Qt.MouseButton.LeftButton,
-                         pos=QtCore.QPoint(picker.width() - 9, picker.height() // 2))
-        qapp.processEvents()
-        view = picker.view()
-        assert view.isVisible()
-        index = view.model().index(1, 0)
-        assert index.data(Qt.ItemDataRole.UserRole) == "sub:backup"
-        rect = view.visualRect(index)
-        assert view.viewport().rect().contains(rect.center())
-        QTest.mouseMove(view.viewport(), rect.center())
-        QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=rect.center(),
-                         delay=qapp.doubleClickInterval() + 50)
+        _click_second_subscription(picker, qapp)
     qapp.processEvents()
     assert activated == [1] and picker.currentData() == "sub:backup"
     assert not picker.view().isVisible()
