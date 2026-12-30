@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import time
@@ -61,6 +62,59 @@ def summarize_blockers(samples: list[dict]) -> dict:
                     counts["degraded_changed_config"] += 1
         groups[kind] = dict(counts)
     return groups
+
+
+def _reserve_evidence(rotation: dict, total: int) -> str:
+    """Only consistent counts can distinguish absent spares from shared paths."""
+    spares = rotation.get("eligible_spares")
+    paths = rotation.get("eligible_paths")
+    other = rotation.get("other_eligible_paths")
+    if type(spares) is not int or not 0 <= spares <= total:
+        return "unknown"
+    if spares == 0:
+        # A partial snapshot with no spares may omit the two path counters.
+        if all(value is None or (type(value) is int and value == 0) for value in (paths, other)):
+            return "no_spares"
+        return "unknown"
+    if type(paths) is not int or not 0 < paths <= spares:
+        return "unknown"
+    if other is None:
+        return "paths_only"
+    if type(other) is not int or not 0 <= other <= paths:
+        return "unknown"
+    return "different_path" if other else "shared_paths_only"
+
+
+def summarize_no_plan(samples: list[dict]) -> dict:
+    """Count complete decisions once, including simultaneous member failures.
+
+    The counters describe the reserve at publication time. They cannot reveal
+    the configured replacement delay, urgency or which spare a planner would use.
+    """
+    reserve = Counter()
+    dead_reads = overlap = complete_ages = 0
+    oldest = None
+    for row in samples:
+        if row["kind"] != "complete" or row["rotation"].get("decision") != "no_plan":
+            continue
+        dead = row["members"]["dead"]
+        if not dead:
+            continue
+        rotation = row["rotation"]
+        reserve[_reserve_evidence(rotation, row["spares"]["total"])] += 1
+        dead_reads += dead
+        overlap += dead > 1
+        known = rotation.get("dead_member_ages_known")
+        age = rotation.get("oldest_dead_s")
+        if (type(known) is int and known == dead and type(age) in (float, int)
+                and math.isfinite(age) and age >= 0):
+            complete_ages += 1
+            oldest = max(oldest, age) if oldest is not None else age
+    return {
+        "completions": reserve.total(), "dead_member_readings": dead_reads,
+        "multi_dead_completions": overlap, "reserve": dict(reserve),
+        "fully_aged_completions": complete_ages, "max_fully_measured_age_s": oldest,
+    }
 
 
 class Observation:
@@ -221,6 +275,7 @@ class Observation:
                 **self.checkpoint_outcomes, "pending": len(self.checkpoint_dead),
             },
             "last": latest, "last_complete": completed, "start_fresh_check": can_recheck,
+            "no_plan_evidence": summarize_no_plan(self.timeline),
             "samples": self.timeline, "blockers": summarize_blockers(self.timeline),
         }
 

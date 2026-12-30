@@ -1017,6 +1017,82 @@ def _dead(t, *, checkpoint=False, since=2000):
     return row
 
 
+@pytest.mark.parametrize(("selection", "bucket"), [
+    ({}, "unknown"),
+    ({"spares_ok": 0}, "no_spares"),
+    ({"spares_ok": 0, "paths": 1}, "unknown"),
+    ({"spares_ok": True, "paths": 1}, "unknown"),
+    ({"spares_ok": 41, "paths": 32, "other_paths": 31}, "unknown"),
+    ({"spares_ok": 40, "paths": 0}, "unknown"),
+    ({"spares_ok": 40, "paths": 32}, "paths_only"),
+    ({"spares_ok": 40, "paths": 32, "other_paths": 33}, "unknown"),
+    ({"spares_ok": 40, "paths": 32, "other_paths": 0}, "shared_paths_only"),
+    ({"spares_ok": 40, "paths": 32, "other_paths": 31}, "different_path"),
+])
+def test_no_plan_evidence_distinguishes_reported_supply(replay, selection, bucket):
+    row = _dead(10, since=2003.1)
+    row["spares"] = [{"verdict": "OK", "name": "private-address"} for _ in range(40)]
+    row["selection"] = dict(selection, rotation_decision="no_plan", note="private-note")
+    report = replay([snapshot(0), row])
+    assert not report["start_fresh_check"]
+    assert report["no_plan_evidence"] == {
+        "completions": 1, "dead_member_readings": 1, "multi_dead_completions": 0,
+        "reserve": {bucket: 1}, "fully_aged_completions": 1, "max_fully_measured_age_s": 6.9,
+    }
+
+
+def test_no_plan_evidence_counts_shared_completion_once(replay):
+    rows = [_dead(t) for t in (0, 10, 20)]
+    rows[1]["members"][1].update(alive=False, dead_since=2007)
+    rows[1]["selection"]["other_paths"] = 0
+    rows[2]["members"][0]["alive"] = True
+    rows[2]["members"][1].update(alive=False, dead_since=2007)
+    report = replay(rows)
+    assert report["no_plan_evidence"] == {
+        "completions": 3, "dead_member_readings": 4, "multi_dead_completions": 1,
+        "reserve": {"paths_only": 2, "shared_paths_only": 1},
+        "fully_aged_completions": 3, "max_fully_measured_age_s": 13,
+    }
+
+
+def test_no_plan_evidence_uses_only_distinct_completions(replay):
+    repeat = _dead(10)
+    repeat["updated"] = 2020
+    repeat["selection"]["spares_ok"] = 0
+    report = replay([_dead(0, checkpoint=True), _dead(10), repeat, snapshot(30)])
+    evidence = report["no_plan_evidence"]
+    assert evidence["completions"] == 1 and evidence["reserve"] == {"paths_only": 1}
+    assert evidence["max_fully_measured_age_s"] == 10
+    assert report["start_fresh_check"] and report["checkpoint_failures"]["dead"] == 1
+
+
+@pytest.mark.parametrize("since", [None, 2011, True, "private-value"])
+def test_no_plan_evidence_separates_partial_age_coverage(replay, since):
+    row = _dead(10)
+    row["members"][1].update(alive=False, dead_since=since)
+    evidence = replay([snapshot(0), row])["no_plan_evidence"]
+    assert evidence["dead_member_readings"] == 2 and evidence["multi_dead_completions"] == 1
+    assert evidence["fully_aged_completions"] == 0 and evidence["max_fully_measured_age_s"] is None
+
+
+def test_no_plan_evidence_skips_other_decisions_and_live_members(replay):
+    healthy = snapshot(0)
+    healthy["selection"] = {"rotation_decision": "no_plan"}
+    row = _dead(10)
+    row["selection"]["rotation_decision"] = "rescan_requested"
+    report = replay([healthy, row])
+    assert report["completed_decisions"] == {"no_plan": 1, "rescan_requested": 1}
+    assert report["no_plan_evidence"]["completions"] == 0
+    assert not report["no_plan_evidence"]["reserve"] and not report["start_fresh_check"]
+
+
+def test_no_plan_evidence_discards_data_after_daemon_change(replay):
+    report = replay([_dead(0), _dead(10)], after=DAEMON._replace(pid=987))
+    assert report["status"] == "BLOCKED" and not report["start_fresh_check"]
+    assert report["no_plan_evidence"]["completions"] == 0
+    assert report["no_plan_evidence"]["max_fully_measured_age_s"] is None
+
+
 def test_observation_counts_natural_recovery_and_recurrence(replay):
     rows = [snapshot(0), _dead(10, checkpoint=True), _dead(10), _dead(10), snapshot(40),
             _dead(50, since=2049.5), snapshot(60)]
