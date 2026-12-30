@@ -1,0 +1,397 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-installed-2026-12-30-8291158c",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "R4 archive repacked from v0.2.0 and installed-module GUI selection verified in offline VM; working gateway and shipped R4 tree untouched; R4 install still requires separate owner decision",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "bc322befc04c42f73f3d04411e5436cbdfaec3f9",
+  "task_sha256": "d1c7ba057ca0e4d59cb85410de20cda122fcaf617147b0c491b1f83a24e55df4",
+  "candidate": "8291158c2c0127573a74254b724a433c3f3f93f4",
+  "parent": "8a352eee889b4424e62babbe6d7f9b185e602817",
+  "bundle_ref": "refs/heads/codex/subscription-installed-20261230",
+  "bundle_sha256": "35ec79b79441815332a364c965f8f8dfb1d180c1a0906d81253143997a8407ae",
+  "candidate_tar_sha256": "3bd1fcf9749ede6ffe637beee7a042847875c5c7bc09b42df27dc139ccdb68c1",
+  "parent_tar_sha256": "327e62d882660f0d562100db3889b249e46f9bc739edc6230fbc1258dbcbac83",
+  "files_sha256": "d396eb0edd8211db01cd50ad7c9f38a07380453bc66d434fc0101265b37a7b2a",
+  "gui_sha256": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+  "control_tar_sha256": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+  "dashboard_py_sha256": "d26e7164bdb3bdc5a3765542d8069ad18894d8ed01ade15ebb514185ae950cc4",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "113606bf87f664a3243b34549e3b94456ed551f3",
+  "prior_report_md_sha256": "ecc8c5808708c270f619e450f1c63479fba92d70502e98a353100ab35405a7e6",
+  "prior_report_json_sha256": "4b7a099ce784d9b760c3bb4ece1eb765711521f3e34acf9de45d207d828784be",
+  "started_at_utc": "2026-12-30T08:52:30Z",
+  "finished_at_utc": "2026-12-30T09:14:47Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 9,
+    "sources_sha256": "a448c96fa7626f4925e612005f44829e30eb03480b4ee9bcd2c6e0465d0899ff",
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "3bd1fcf9749ede6ffe637beee7a042847875c5c7bc09b42df27dc139ccdb68c1",
+      "parent.tar": "327e62d882660f0d562100db3889b249e46f9bc739edc6230fbc1258dbcbac83",
+      "control.tar": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+      "dashboard.py": "d26e7164bdb3bdc5a3765542d8069ad18894d8ed01ade15ebb514185ae950cc4",
+      "gui": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "424fa1dff3e87f9fdfa8fb09c8b76e0ce7a45c98a288e484a726d3a7bda19707"
+    },
+    "baseline_bytes": 2210773
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "REPACK": "PASS",
+    "PARENT": "PASS",
+    "HELPER": "PASS",
+    "DASHBOARD": "PASS",
+    "PRIOR_XML": "PASS",
+    "CONTROL": "PASS",
+    "INSTALLED": "PASS",
+    "CONTRACT": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "d396eb0e…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 9,
+      "sources_sha256": "a448c96f…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "packages_log_sha256": "4079db5b…"
+    },
+    "REPACK": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "archive_bytes": 2232428,
+      "sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "baseline_bytes": 2210773,
+      "matches_accepted_r4": true
+    },
+    "PARENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 73,
+      "failed": 0,
+      "seconds": 12.28
+    },
+    "HELPER": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 78,
+      "failed": 0,
+      "seconds": 10.6,
+      "extra_over_parent": 5,
+      "extra_tests": [
+        "test_gui_rehearsals_check_installed_modules[subscription-input-False-0-0]",
+        "test_gui_rehearsals_check_installed_modules[subscription-input-True-0-0]",
+        "test_gui_rehearsals_check_installed_modules[subscription-input-True-0-None]",
+        "test_gui_rehearsals_check_installed_modules[subscription-input-True-1-1]",
+        "test_gui_rehearsals_check_installed_modules[subscription-input-True-77-77]"
+      ]
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 112,
+      "failed": 0,
+      "seconds": 278.61
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "424fa1dff3e87f9fdfa8fb09c8b76e0ce7a45c98a288e484a726d3a7bda19707",
+      "previous_cases": 112,
+      "previous_passed": 112,
+      "keys_equal_dashboard": true
+    },
+    "CONTROL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 11,
+      "xml": 6,
+      "mode": "--subscription-choices",
+      "breakdown": {
+        "PACKED_DEGRADED": 4,
+        "PACKED_MOUSE_HANDOFF": 3,
+        "PACKED_SUBSCRIPTION_COUNT": 1,
+        "PACKED_SUBSCRIPTION_COUNT_X11": 1,
+        "PACKED_SUBSCRIPTION_MAP": 1,
+        "PACKED_SUBSCRIPTION_MAP_X11": 1
+      }
+    },
+    "INSTALLED": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "cases": 25,
+      "xml": 10,
+      "mode": "--subscription-input",
+      "offscreen": 13,
+      "x11": 12,
+      "breakdown": {
+        "PACKED_DEGRADED": 4,
+        "PACKED_MOUSE_HANDOFF": 3,
+        "PACKED_SUBSCRIPTION_COUNT": 1,
+        "PACKED_SUBSCRIPTION_COUNT_X11": 1,
+        "PACKED_SUBSCRIPTION_MAP": 1,
+        "PACKED_SUBSCRIPTION_MAP_X11": 1,
+        "PACKED_SUBSCRIPTION_PICKER": 1,
+        "PACKED_SUBSCRIPTION_PICKER_X11": 1,
+        "PACKED_SUBSCRIPTION_INPUT": 6,
+        "PACKED_SUBSCRIPTION_INPUT_X11": 6
+      },
+      "markers": [
+        "PACKED_SIDEBAR_BYTES=MATCH",
+        "PACKED_CATALOG_BYTES=MATCH",
+        "PACKED_SUBSCRIPTION_BYTES=MATCH",
+        "PACKED_GUI=PASS"
+      ],
+      "imports": "IMPORTS=INSTALLED_PREFIX"
+    },
+    "CONTRACT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "PRIOR_XML=PASS 112/112; CONTROL 11 PASS; INSTALLED 25 PASS; CONTRACT=PASS; steps all RC=0",
+      "log_sha256": "5dd3575b…"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "repack": {
+    "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "baseline_bytes": 2210773,
+    "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+    "archive_bytes": 2232428,
+    "sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+    "matches_accepted_r4": true
+  },
+  "installed": {
+    "control": {
+      "cases": 11,
+      "xml": 6,
+      "mode": "--subscription-choices",
+      "breakdown": {
+        "PACKED_DEGRADED": 4,
+        "PACKED_MOUSE_HANDOFF": 3,
+        "PACKED_SUBSCRIPTION_COUNT": 1,
+        "PACKED_SUBSCRIPTION_COUNT_X11": 1,
+        "PACKED_SUBSCRIPTION_MAP": 1,
+        "PACKED_SUBSCRIPTION_MAP_X11": 1
+      }
+    },
+    "installed": {
+      "cases": 25,
+      "xml": 10,
+      "mode": "--subscription-input",
+      "offscreen": 13,
+      "x11": 12,
+      "breakdown": {
+        "PACKED_DEGRADED": 4,
+        "PACKED_MOUSE_HANDOFF": 3,
+        "PACKED_SUBSCRIPTION_COUNT": 1,
+        "PACKED_SUBSCRIPTION_COUNT_X11": 1,
+        "PACKED_SUBSCRIPTION_MAP": 1,
+        "PACKED_SUBSCRIPTION_MAP_X11": 1,
+        "PACKED_SUBSCRIPTION_PICKER": 1,
+        "PACKED_SUBSCRIPTION_PICKER_X11": 1,
+        "PACKED_SUBSCRIPTION_INPUT": 6,
+        "PACKED_SUBSCRIPTION_INPUT_X11": 6
+      }
+    },
+    "shared_phases_equal_between_control_and_installed": true,
+    "groups_match_dashboard": true,
+    "imports": "INSTALLED_PREFIX",
+    "markers": [
+      "PACKED_SIDEBAR_BYTES=MATCH",
+      "PACKED_CATALOG_BYTES=MATCH",
+      "PACKED_SUBSCRIPTION_BYTES=MATCH",
+      "PACKED_GUI=PASS"
+    ],
+    "behavior": "125+1 servers; counters 1/2 and 2/2; second source available at zero replies; exactly one server after fresh reply; mouse and keyboard selection for live/stale/unmeasured; selection retained after fresh measurement and in subscriptions; 0 control requests",
+    "post_requests": 0,
+    "control_requests": 0
+  },
+  "helper": {
+    "passed": 78,
+    "parent": 73,
+    "extra": 5,
+    "extra_tests": [
+      "test_gui_rehearsals_check_installed_modules[subscription-input-False-0-0]",
+      "test_gui_rehearsals_check_installed_modules[subscription-input-True-0-0]",
+      "test_gui_rehearsals_check_installed_modules[subscription-input-True-0-None]",
+      "test_gui_rehearsals_check_installed_modules[subscription-input-True-1-1]",
+      "test_gui_rehearsals_check_installed_modules[subscription-input-True-77-77]"
+    ],
+    "note": "five subscription-input variants including exit code 77, refusal and mismatch of each of five files"
+  },
+  "prior_xml": {
+    "available": true,
+    "cases": 112,
+    "passed": 112,
+    "sha256": "424fa1dff3e87f9fdfa8fb09c8b76e0ce7a45c98a288e484a726d3a7bda19707",
+    "keys_equal_dashboard": true
+  },
+  "environment": {
+    "sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "packages_log_sha256": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4",
+    "same_as_prior": true,
+    "differences": []
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline Qt VM only; no gateway, real subscriptions, network, CI, install, approval or field checks",
+    "archive acceptance on working gateway still requires separate owner decision, fresh strict precheck, verified backup and R2 rollback path"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "90260155b384a9bd5559d428cce89565f714d65a8098954528863e3b5f1cfb2f",
+    "vm-serial.log": "3545d32ec04f0472c8b5f0b2037349733c42517d4ca729b1afc593408651b093",
+    "IMAGE-CHECK.log": "2b0462fb62db1afc6f2f75b7d21e73f6da53ebde3b9938271672823517a4fb99",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "PARENT.xml": "214a7ca0481f0afbfae956ac21d2e887ef6a757dfe8d73c5d2a4204d1e0bbf86",
+    "HELPER.xml": "d9941d37cbaef9245910a963272de424c4dca5dad32e91e6506b334a43e5c922",
+    "DASHBOARD.xml": "18aab4bad750d56e122133894b9a8da0b5e6db3e4a61b62b32d138c3c079686b",
+    "PARENT.log": "c9c08971207f3b52dcdada7938f164c1b2533c701ee1039b8fe585ec2114067d",
+    "HELPER.log": "91606aa10abd7d3450b844737f273707b85dd4370ec5b0ee678d3be061379cd4",
+    "DASHBOARD.log": "ca5df2edf4658e695dd1dde5995a3580fcd8eca497714ddab2afede519ac65b2",
+    "CONTROL.log": "e4646848b5d1fb55ab5d248ccd0d649542fcd3bc1ceb2342d027206aca2bb3d5",
+    "INSTALLED.log": "b20142e38ba293388cd443eabbef19ecba80f7493eb80efa357de971bf460c82",
+    "REPACK.log": "8917b94bbc25b1254da6536c123344df0e25c0f92c4cabf925d5f34ac855141b",
+    "contract-check.log": "5dd3575b27289e6626e89e33118c62c1ca1b29ebdda7f4391c7b9676197c6a77",
+    "steps.log": "1ea2ca4b6076c2a673a8fa29b4e5b390c9ed0fb53590e5ddde70bdb8c93992dc",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4",
+    "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+    "archive_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599"
+  },
+  "all_xml_hashes": {
+    "CONTROL/PACKED_DEGRADED.xml": "ca316aab93f08debd203d549532f995d284ddebd1bc4f17e0dddce6c072833c3",
+    "CONTROL/PACKED_MOUSE_HANDOFF.xml": "0d4896ff975a60ed637c534e5775049d204dbdc61f8fff5ea0f16f52eeda2720",
+    "CONTROL/PACKED_SUBSCRIPTION_COUNT.xml": "d3c8efd17a9543b774da0102964434b01613399c82018a0c9416f9b51ffa03dc",
+    "CONTROL/PACKED_SUBSCRIPTION_COUNT_X11.xml": "4e8a1f9fc4e1641b14d3abf86e88680cb5e47a9ef00a1aee9e530353df65005e",
+    "CONTROL/PACKED_SUBSCRIPTION_MAP.xml": "92a342735d5933683b4513753653c0d54fb30536cb6931637616f5bfccf86668",
+    "CONTROL/PACKED_SUBSCRIPTION_MAP_X11.xml": "0fcfe42af50194bf81baeee5e356306afeab561d8cf9ec115e1705ef21b74f54",
+    "INSTALLED/PACKED_DEGRADED.xml": "5eb275ab045ef2c2f769c7cf852d6f94565d064ecba8cb40042764e7b4dbd082",
+    "INSTALLED/PACKED_MOUSE_HANDOFF.xml": "f5261c9625dff471ad744a1bb302597e4f6057a3ddec8604f16c270ca9b4c152",
+    "INSTALLED/PACKED_SUBSCRIPTION_COUNT.xml": "f345923382b193bf737f30c119d8355768bce72a17005d5fee4c90fc8b463736",
+    "INSTALLED/PACKED_SUBSCRIPTION_COUNT_X11.xml": "93ab12028b9d715f276941d3531fcb8faa4cbbd0b9b196a951a8c33ff64f7776",
+    "INSTALLED/PACKED_SUBSCRIPTION_MAP.xml": "a178916c7fde5af1303b1e601ceaf67ebd5907c84b5f8d0eebb2798eb0f1ccdd",
+    "INSTALLED/PACKED_SUBSCRIPTION_MAP_X11.xml": "b9232994f531e79fff685de266b2a8a023ee7585c1f445fe0b693ad756d08022",
+    "INSTALLED/PACKED_SUBSCRIPTION_PICKER.xml": "930a54c116c6cdc70943ff607eecd47075eb67acd44968c2c410945f617d9814",
+    "INSTALLED/PACKED_SUBSCRIPTION_PICKER_X11.xml": "f42cc6b6d2a4f390a35eeb3b42696873a7f562a60ed3d7de43deb146d76851eb",
+    "INSTALLED/PACKED_SUBSCRIPTION_INPUT.xml": "a3b55bb25a2e21ae6a0abe1eab16eb50b2c8daf201cbd6ba10a1a7f802180270",
+    "INSTALLED/PACKED_SUBSCRIPTION_INPUT_X11.xml": "c9bdf3eafa2f20f963d93b086ac65573645066c796365541dd059280d9d90aec"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "DASHBOARD.xml",
+    "INSTALLED XMLs",
+    "CONTROL XMLs"
+  ]
+}
