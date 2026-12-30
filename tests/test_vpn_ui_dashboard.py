@@ -312,6 +312,72 @@ def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
     assert not any(e.choosable for e in bridge.entries)
 
 
+@pytest.mark.parametrize("method", ["keyboard", "mouse"])
+@pytest.mark.parametrize("reply", ["live", "stale", "unmeasured"])
+def test_subscription_input_reaches_second_catalog(dashboard, qapp, method, reply):
+    """Choose the smaller catalog with real Qt events, even without recent replies."""
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    picker = pane.source_picker
+    first = [
+        dict(source="primary", name=f"NL {i}", endpoint_country="NL",
+             tag=f"spare-nl-{i:04x}", fingerprint=f"{i:08x}", status="spare",
+             verdict="OK", scanned=data["now"] - (1 if i < 15 else 7200))
+        for i in range(125)
+    ]
+    second = dict(source="backup", name="FI", endpoint_country="FI", status="spare",
+                  tag="spare-fi-ffff", fingerprint="ffffffff")
+    if reply != "unmeasured":
+        second.update(verdict="OK", scanned=data["now"] - (1 if reply == "live" else 7200))
+    state = dict(data, sources=["primary", "backup", "manual"],
+                 subscriptions=[{"name": "primary", "servers": 125},
+                                {"name": "backup", "servers": 1}],
+                 servers=[*first, second], members=[], spares=[], pin=None, main=None, removed=[])
+    bridge.on_state(state)
+    qapp.processEvents()
+    assert picker.isVisible() and picker.isEnabled()
+    assert picker.currentData() == "sub:primary"
+    assert set(pane.locations.rows) == {row["tag"] for row in first[:15]}
+    initial = picker.currentText()
+    activated = []
+    picker.activated.connect(activated.append)
+    picker.setFocus()
+    if method == "keyboard":
+        QTest.keyClick(picker, Qt.Key.Key_Down)
+    else:
+        QTest.mouseClick(picker, Qt.MouseButton.LeftButton,
+                         pos=QtCore.QPoint(picker.width() - 9, picker.height() // 2))
+        qapp.processEvents()
+        view = picker.view()
+        assert view.isVisible()
+        index = view.model().index(1, 0)
+        assert index.data(Qt.ItemDataRole.UserRole) == "sub:backup"
+        rect = view.visualRect(index)
+        assert view.viewport().rect().contains(rect.center())
+        QTest.mouseMove(view.viewport(), rect.center())
+        QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=rect.center(),
+                         delay=qapp.doubleClickInterval() + 50)
+    qapp.processEvents()
+    assert activated == [1] and picker.currentData() == "sub:backup"
+    assert not picker.view().isVisible()
+    assert set(pane.locations.rows) == ({second["tag"]} if reply == "live" else set())
+    selected = picker.currentText()
+    fresh = dict(second, verdict="OK", scanned=data["now"])
+    bridge.on_state(dict(state, servers=[*first, fresh]))
+    qapp.processEvents()
+    assert picker.currentData() == "sub:backup" and set(pane.locations.rows) == {second["tag"]}
+    pane.set_group("subscriptions")
+    assert pane.sources.currentItem().text() == "backup"
+    assert pane.servers.topLevelItemCount() == 1
+    assert activated == [1]
+    assert initial.startswith("1/2 · primary") and initial.endswith("отвечают 15")
+    assert selected.startswith("2/2 · backup")
+    assert selected.endswith("отвечают 1" if reply == "live" else "отвечают 0")
+    assert picker.currentText().endswith("отвечают 1")
+
+
 def test_subscription_picker_shows_both_catalogs_with_one_reply(dashboard):
     window, data = dashboard
     pane, bridge = window.sidebar, window.bridge
