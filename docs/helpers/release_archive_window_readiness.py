@@ -51,6 +51,12 @@ HEALTH_TIMEOUT_S = 1800
 MOBILE_STATUS_SHA256 = "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5ebc9da29b"
 
 SUBSCRIPTION_PICKER_SHA256 = "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee"
+SUBSCRIPTION_PICKER_R5_SHA256 = "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634"
+SIDEBAR = files.PACKAGE / "_desktop/vpn_ui/xgw/sidebar.py"
+R5_SIDEBARS = (
+    "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+    "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+)
 SUBSCRIPTION_PICKER_CHANGES = frozenset({
     files.PACKAGE / "gui/listing.py",
     files.PACKAGE / "gui/pages.py",
@@ -58,7 +64,7 @@ SUBSCRIPTION_PICKER_CHANGES = frozenset({
     files.PACKAGE / "_desktop/vpn_ui/xgw/backend.py",
     files.PACKAGE / "_desktop/vpn_ui/xgw/catalog.py",
     files.PACKAGE / "_desktop/vpn_ui/xgw/overview.py",
-    files.PACKAGE / "_desktop/vpn_ui/xgw/sidebar.py",
+    SIDEBAR,
 })
 
 
@@ -633,7 +639,8 @@ def assess(
     return result
 
 
-def check_archive_changes(baseline: Path, candidate: Path, expected: Set[Path], label: str) -> None:
+def check_archive_changes(baseline: Path, candidate: Path, expected: Set[Path], label: str,
+                          *, sidebars: tuple[str, str] | None = None) -> None:
     """Reject partial desktop payloads and substitutions before observing the host."""
     before = files.manifest(baseline)
     after = files.manifest(candidate)
@@ -642,6 +649,9 @@ def check_archive_changes(baseline: Path, candidate: Path, expected: Set[Path], 
     changed = {path for path in before if before[path] != after[path]}
     if changed != expected:
         raise ValueError(f"unexpected {label} change")
+    # R4 and R5 change the same paths. Only R5 displays the other subscription.
+    if sidebars is not None and (before.get(SIDEBAR), after.get(SIDEBAR)) != sidebars:
+        raise ValueError(f"unexpected {label} sidebar")
 
 
 def check_mobile_installation(result: dict, *, status_only: bool = False,
@@ -710,6 +720,8 @@ def main() -> int:
                         help="Require the exact mobile R2 to R3 status.py update")
     mobile.add_argument("--subscription-picker", action="store_true",
                         help="Require the rehearsed R2 to R4 subscription picker and status update")
+    mobile.add_argument("--subscription-picker-r5", action="store_true",
+                        help="Require the R2 to R5 update with both subscription labels visible")
     parser.add_argument("--wait-for-idle-window", action="store_true",
                         help="Restart the strict idle interval after assembly work within the "
                              "original 30 minute limit.")
@@ -751,7 +763,8 @@ def main() -> int:
         parser.error("--wait-for-fresh-members requires --wait-for-idle-window")
     if args.follow_member_failure and not args.strict_window:
         parser.error("--follow-member-failure requires --strict-window")
-    mobile_check = args.mobile_group or args.mobile_status or args.subscription_picker
+    picker = args.subscription_picker or args.subscription_picker_r5
+    mobile_check = args.mobile_group or args.mobile_status or picker
     if mobile_check:
         from .release_native_audit import BASE_SHA256, MOBILE_REHEARSAL
 
@@ -764,6 +777,8 @@ def main() -> int:
             parser.error("--mobile-status requires the accepted mobile R2 and R3 archives")
         if args.subscription_picker and pair != (MOBILE_REHEARSAL, SUBSCRIPTION_PICKER_SHA256):
             parser.error("--subscription-picker requires the accepted R2 and R4 archives")
+        if args.subscription_picker_r5 and pair != (MOBILE_REHEARSAL, SUBSCRIPTION_PICKER_R5_SHA256):
+            parser.error("--subscription-picker-r5 requires the accepted R2 and R5 archives")
     try:
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
             dest = Path(work) / "upgrade"
@@ -776,9 +791,10 @@ def main() -> int:
                     prepare_archive(args.baseline_archive, args.baseline_sha256, old)
                     baseline = old / "xgw"
                 prepare_archive(args.archive, args.sha256, dest)
-            if args.subscription_picker:
+            if picker:
+                sidebars = R5_SIDEBARS if args.subscription_picker_r5 else None
                 check_archive_changes(baseline, dest / "xgw", SUBSCRIPTION_PICKER_CHANGES,
-                                      "subscription")
+                                      "subscription", sidebars=sidebars)
             elif args.mobile_status:
                 check_archive_changes(baseline, dest / "xgw", {files.PACKAGE / "watch/status.py"},
                                       "mobile status")
@@ -801,7 +817,7 @@ def main() -> int:
                 }
             if mobile_check:
                 check_mobile_installation(result, status_only=args.mobile_status,
-                                          subscription_picker=args.subscription_picker)
+                                          subscription_picker=picker)
     except (OSError, ValueError, EOFError, tarfile.TarError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2

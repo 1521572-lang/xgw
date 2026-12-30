@@ -253,28 +253,52 @@ def test_mobile_status_requires_exact_r2_to_r3_transition(
                                     "upgrade_sha256": options["--sha256"]}
 
 
-@pytest.mark.parametrize("fault", [
+PICKER_FAULTS = (
     "none", "wrong_base", "wrong_candidate", "non_strict", "mixed_modes",
     "wrong_path", "status_only", "extra_change", "wrong_layout", "renamed",
     "incomplete_install", "wrong_units", "bundle", "mixed_install", "code_only",
     "incorrect_overlap", "wrong_delta", "prior_block",
-])
+)
+
+
+@pytest.mark.parametrize("fault", PICKER_FAULTS)
 def test_subscription_picker_requires_exact_r2_to_r4_transition(
     monkeypatch, options, mobile_args, capsys, fault,
 ):
+    _check_picker(monkeypatch, options, mobile_args, capsys, fault, r5=False)
+
+
+@pytest.mark.parametrize("fault", (*PICKER_FAULTS, "r4_for_r5", "r5_for_r4", "both_pickers",
+                                   "base_sidebar", "r4_sidebar", "foreign_sidebar"))
+def test_subscription_picker_requires_exact_r2_to_r5_transition(
+    monkeypatch, options, mobile_args, capsys, fault,
+):
+    _check_picker(monkeypatch, options, mobile_args, capsys, fault, r5=True)
+
+
+def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, r5):
     from docs.helpers import release_native_audit as native
 
-    mobile_args[mobile_args.index("--mobile-group")] = "--subscription-picker"
+    mode = "--subscription-picker-r5" if r5 else "--subscription-picker"
+    mobile_args[mobile_args.index("--mobile-group")] = mode
     if fault != "wrong_base":
         monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--baseline-sha256"])
     if fault != "wrong_candidate":
-        monkeypatch.setattr(check, "SUBSCRIPTION_PICKER_SHA256", options["--sha256"])
+        pin = "SUBSCRIPTION_PICKER_R5_SHA256" if r5 else "SUBSCRIPTION_PICKER_SHA256"
+        monkeypatch.setattr(check, pin, options["--sha256"])
+    if fault == "r4_for_r5":
+        mobile_args[mobile_args.index("--sha256") + 1] = check.SUBSCRIPTION_PICKER_SHA256
+    elif fault == "r5_for_r4":
+        mobile_args[mobile_args.index(mode)] = "--subscription-picker"
+    elif fault == "both_pickers":
+        mobile_args.append("--subscription-picker")
     if fault == "non_strict":
         mobile_args.remove("--strict-window")
     if fault == "mixed_modes":
         mobile_args.append("--mobile-status")
     monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
-    if fault in ("wrong_base", "wrong_candidate", "non_strict", "mixed_modes"):
+    if fault in ("wrong_base", "wrong_candidate", "non_strict", "mixed_modes",
+                 "r4_for_r5", "r5_for_r4", "both_pickers"):
         with pytest.raises(SystemExit) as exc:
             check.main()
         assert exc.value.code == 2
@@ -294,6 +318,14 @@ def test_subscription_picker_requires_exact_r2_to_r4_transition(
     before = {package / f"part-{i}": "old" for i in range(628)}
     before.update(dict.fromkeys([*paths, other], "old"))
     after = {**before, **dict.fromkeys(paths, "new")}
+    if r5:
+        before[paths[-1]], after[paths[-1]] = check.R5_SIDEBARS
+    if fault == "base_sidebar":
+        before[paths[-1]] = "a" * 64
+    elif fault == "r4_sidebar":
+        after[paths[-1]] = "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16"
+    elif fault == "foreign_sidebar":
+        after[paths[-1]] = "b" * 64
     if fault == "wrong_path":
         after[paths[-1]] = "old"
         after[other] = "new"
@@ -310,9 +342,13 @@ def test_subscription_picker_requires_exact_r2_to_r4_transition(
         return before if tree.parent.name == "baseline" else after
 
     monkeypatch.setattr(check.files, "manifest", manifest)
-    if fault in ("wrong_path", "status_only", "extra_change", "wrong_layout", "renamed"):
+    if fault in ("wrong_path", "status_only", "extra_change", "wrong_layout", "renamed",
+                 "base_sidebar", "r4_sidebar", "foreign_sidebar"):
         assert check.main() == 2
-        assert "READINESS=ERROR" in capsys.readouterr().err
+        err = capsys.readouterr().err
+        assert "READINESS=ERROR" in err
+        if fault in ("base_sidebar", "r4_sidebar", "foreign_sidebar"):
+            assert "unexpected subscription sidebar" in err
         return
 
     result = {
