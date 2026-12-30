@@ -22,6 +22,7 @@ INPUTS = (
     "test_gui_listing.py", "test_gui_qt.py", "test_subscription_access.py",
     "test_vpn_ui_dashboard.py", "test_vpn_ui_sidebar.py", "test_vpn_ui_window.py",
     "test_vpn_ui_map_visibility.py", "test_panel.py", "test_runtime.py",
+    "test_subscription_pipeline.py",
 )
 SUPPORT = ("docs/helpers/gui_dashboard_demo.py", "docs/helpers/subscription_choices.py")
 
