@@ -1,4 +1,4 @@
-"""Contract for the isolated R2 to R4 install, rejection and restore trace."""
+"""Contract for the isolated subscription UI install, rejection and restore trace."""
 
 from pathlib import Path
 
@@ -31,6 +31,16 @@ def test_reject_foreign_catalog(tmp_path):
     ("missing", "SUBSCRIPTION_PICKER_count"),
     ("wrong_hash", "RESTORE_GUI_BACKEND"),
     ("stale", "UPGRADE_STATUS_COUNTS"),
+    ("pinned", ""),
+    ("wrong_base", "baseline_sidebar"),
+    ("numbered_only", "upgrade_sidebar"),
+    ("same_sidebar", "sidebar_inputs"),
+    ("no_picker", "sidebar_inputs"),
+    ("fresh_old", "FRESH_SIDEBAR"),
+    ("upgrade_old", "UPGRADE_SIDEBAR"),
+    ("restore_new", "RESTORE_SIDEBAR"),
+    ("local_new", "LOCAL_RESTORE_SIDEBAR"),
+    ("rejection_new", "REJECTED_SIDEBAR_SIDEBAR"),
 ])
 def test_subscription_release_trace(fault, reason):
     base = {key: "c" * 64 for key in audit.WEB | audit.FILES | audit.ROUTES | audit.POOL}
@@ -74,6 +84,25 @@ def test_subscription_release_trace(fault, reason):
         lines[index] = "RELEASE_STATUS_COUNTS UPGRADE STALE"
 
     options = dict(routes=True, replies=True, mobile=True, picker=True)
+    if fault in {"pinned", "wrong_base", "numbered_only", "same_sidebar", "no_picker"}:
+        before, after = base["SIDEBAR"], updated["SIDEBAR"]
+        if fault == "wrong_base":
+            before = "e" * 64
+        elif fault == "numbered_only":
+            # The journal agrees with the intermediate release, but R5 was requested.
+            after = "f" * 64
+        elif fault == "same_sidebar":
+            after = before
+        elif fault == "no_picker":
+            options["picker"] = False
+        options["sidebars"] = (before, after)
+    elif fault in {"fresh_old", "upgrade_old", "restore_new", "local_new", "rejection_new"}:
+        phase = {"fresh_old": "FRESH", "upgrade_old": "UPGRADE", "restore_new": "RESTORE",
+                 "local_new": "LOCAL_RESTORE", "rejection_new": "REJECTED_SIDEBAR"}[fault]
+        start = f"RELEASE_SIDEBAR {phase} SHA256="
+        index = next(i for i, line in enumerate(lines) if line.startswith(start))
+        lines[index] = start + (base if phase in audit.UPGRADED_PHASES else updated)["SIDEBAR"]
+        options["sidebars"] = (base["SIDEBAR"], updated["SIDEBAR"])
     if reason:
         with pytest.raises(ValueError, match=reason):
             audit.verify(lines, base, updated, OLD, NEW, **options)
