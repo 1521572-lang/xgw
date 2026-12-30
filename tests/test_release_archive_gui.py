@@ -54,6 +54,14 @@ SUBSCRIPTION_MODULES = (
     ("src/xgw/gui/listing.py", r"installed src/xgw/gui/listing\.py differs"),
     ("vpn_ui/xgw/backend.py", r"installed vpn_ui/xgw/backend\.py differs"),
 )
+SUBSCRIPTION_INPUT = SUBSCRIPTION_CHOICES + (
+    ("PACKED_SUBSCRIPTION_PICKER",
+     "test_subscription_picker_shows_both_catalogs_with_one_reply", (), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_INPUT",
+     "test_subscription_input_reaches_second_catalog",
+     ("live-keyboard", "live-mouse", "stale-keyboard",
+      "stale-mouse", "unmeasured-keyboard", "unmeasured-mouse"), release.TEST_FILE),
+)
 SUBSCRIPTION_CHOICES = (
     ("PACKED_SUBSCRIPTION_COUNT",
      "test_subscription_picker_never_counts_enabled_rows_as_live", (), release.TEST_FILE),
@@ -132,15 +140,26 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
     ),
     pytest.param(
         "subscription_input", SUBSCRIPTION_MODULES,
-        SUBSCRIPTION_CHOICES + (
-            ("PACKED_SUBSCRIPTION_PICKER",
-             "test_subscription_picker_shows_both_catalogs_with_one_reply", (), release.TEST_FILE),
-            ("PACKED_SUBSCRIPTION_INPUT",
-             "test_subscription_input_reaches_second_catalog",
-             ("live-keyboard", "live-mouse", "stale-keyboard",
-              "stale-mouse", "unmeasured-keyboard", "unmeasured-mouse"), release.TEST_FILE),
-        ),
+        SUBSCRIPTION_INPUT,
         id="subscription-input",
+    ),
+    pytest.param(
+        "subscription_switch", SUBSCRIPTION_MODULES,
+        SUBSCRIPTION_INPUT + (
+            ("PACKED_SUBSCRIPTION_SWITCH",
+             "test_other_subscription_switches_without_opening_popup",
+             ("mouse", "keyboard"), release.TEST_FILE),
+            ("PACKED_SUBSCRIPTION_IDENTITY",
+             "test_other_subscription_tracks_identity_across_refresh",
+             (), release.TEST_FILE),
+            ("PACKED_SUBSCRIPTION_NAME",
+             "test_other_subscription_fits_and_keeps_literal_name",
+             (), release.TEST_FILE),
+            ("PACKED_SUBSCRIPTION_DIRECTORY",
+             "test_subscription_directory_distinguishes_mobile_only_from_hidden",
+             (), release.TEST_FILE),
+        ),
+        id="subscription-switch",
     ),
     pytest.param(
         "source_refresh", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),

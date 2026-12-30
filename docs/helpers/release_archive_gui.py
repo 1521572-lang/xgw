@@ -141,6 +141,7 @@ def rehearse(
     search_results_focus: bool = False, search_return_focus: bool = False,
     freepool_reply_latency: bool = False, youtube_selective: bool = False,
     subscription_choices: bool = False, subscription_input: bool = False,
+    subscription_switch: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -168,7 +169,8 @@ def rehearse(
                     raise ValueError(f"the installed {name} differs from the release archive")
             print(f"PACKED_YOUTUBE_BYTES=MATCH FILES={len(YOUTUBE_FILES)}", flush=True)
         check_locations = country_refresh or country_search or location_scroll
-        check_subscriptions = subscription_choices or subscription_input
+        check_input = subscription_input or subscription_switch
+        check_subscriptions = subscription_choices or check_input
         if server_action_focus or source_refresh or check_locations or search_return_focus:
             inputs.append(SIDEBAR_TEST_FILE)
         if (server_action_focus or recent_map_markers or source_refresh
@@ -275,7 +277,7 @@ def rehearse(
                     "test_subscription_map_tracks_fresh_replies_and_label_changes", (),
                     prefix, checks, output, env,
                 ))
-                if subscription_input:
+                if check_input:
                     outcomes.append(check_gui(
                         f"PACKED_SUBSCRIPTION_PICKER{suffix}", platform,
                         "test_subscription_picker_shows_both_catalogs_with_one_reply", (),
@@ -286,6 +288,27 @@ def rehearse(
                         "test_subscription_input_reaches_second_catalog",
                         ("live-keyboard", "live-mouse", "stale-keyboard",
                          "stale-mouse", "unmeasured-keyboard", "unmeasured-mouse"),
+                        prefix, checks, output, env,
+                    ))
+                if subscription_switch:
+                    outcomes.append(check_gui(
+                        f"PACKED_SUBSCRIPTION_SWITCH{suffix}", platform,
+                        "test_other_subscription_switches_without_opening_popup", ("mouse", "keyboard"),
+                        prefix, checks, output, env,
+                    ))
+                    outcomes.append(check_gui(
+                        f"PACKED_SUBSCRIPTION_IDENTITY{suffix}", platform,
+                        "test_other_subscription_tracks_identity_across_refresh", (),
+                        prefix, checks, output, env,
+                    ))
+                    outcomes.append(check_gui(
+                        f"PACKED_SUBSCRIPTION_NAME{suffix}", platform,
+                        "test_other_subscription_fits_and_keeps_literal_name", (),
+                        prefix, checks, output, env,
+                    ))
+                    outcomes.append(check_gui(
+                        f"PACKED_SUBSCRIPTION_DIRECTORY{suffix}", platform,
+                        "test_subscription_directory_distinguishes_mobile_only_from_hidden", (),
                         prefix, checks, output, env,
                     ))
         if source_refresh:
@@ -429,6 +452,8 @@ def main() -> int:
                         help="Verify installed Qt counts and map as scans expire and labels change")
     parser.add_argument("--subscription-input", action="store_true",
                         help="Also verify the second subscription by mouse and keyboard in both Qt backends")
+    parser.add_argument("--subscription-switch", action="store_true",
+                        help="Include subscription input and the closed picker in both Qt backends")
     parser.add_argument("--source-refresh", action="store_true",
                         help="Also verify source selection during refresh in the installed Qt sidebar")
     parser.add_argument("--country-refresh", action="store_true",
@@ -458,6 +483,7 @@ def main() -> int:
                           recent_map_markers=args.recent_map_markers,
                           subscription_choices=args.subscription_choices,
                           subscription_input=args.subscription_input,
+                          subscription_switch=args.subscription_switch,
                           source_refresh=args.source_refresh,
                           country_refresh=args.country_refresh,
                           country_search=args.country_search,
