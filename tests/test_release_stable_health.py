@@ -132,6 +132,75 @@ def _arguments():
     ]
 
 
+@pytest.mark.parametrize(("scenario", "expected", "last_read"), [
+    ("healthy", None, 300),
+    ("checking", None, 310),
+    ("new_member", "XGW_MEMBERS_CHANGED", 150),
+    ("unavailable", "XGW_MEMBERS_UNAVAILABLE", 40),
+    ("unmeasured", None, 460),
+    ("assembly", None, 460),
+    ("daemon", CHANGED, 300),
+    ("mixed_files", "SUBSCRIPTION_PICKER_BASELINE_MISMATCH", 300),
+    ("missing_unit", "MOBILE_REGISTERED_UNITS_MISMATCH", 300),
+    ("bundle", "MOBILE_RELEASE_BUNDLE_NOT_MATCHED", 300),
+])
+def test_r5_strict_window_with_three_members(observe, monkeypatch, scenario, expected, last_read):
+    """Keep the R5 archive and installation checks coupled to the same health window."""
+    installed = {
+        "state": "BASELINE", "code_only": False, "expected": 636, "changed": 7,
+        "matched_baseline": 636, "matched_candidate": 629, "missing": 0, "extra": 0, "drift": 0,
+    }
+    units = {
+        "expected": 10, "matched": 10, "missing": [], "modified": [],
+        "differences": {"installed_unreadable": []},
+    }
+    bundle = {"source": "VALID", "target": "MATCH"}
+    if scenario == "mixed_files":
+        installed.update(state="MIXED", matched_baseline=635, matched_candidate=630)
+    if scenario == "missing_unit":
+        units.update(matched=9, missing=["xgw.service"])
+    if scenario == "bundle":
+        bundle["target"] = "ABSENT"
+    monkeypatch.setattr(check.files, "readiness", lambda *_: installed)
+    monkeypatch.setattr(check.files, "registered_units", lambda *_, **kw: units)
+    monkeypatch.setattr(check.files, "release_bundle_status", lambda *_: bundle)
+
+    def make(t):
+        row = snapshot(t)
+        third = {"fingerprint": "private-third", "alive": True}
+        row["members"].append(third)
+        row["spares"] = [{} for _ in range(58)]
+        if scenario == "checking" and t == 300:
+            row["watchdog"]["phase"] = "checks"
+        if scenario == "new_member" and t == 150:
+            third["fingerprint"] = "private-replacement"
+        if scenario == "unavailable" and t == 40:
+            third["alive"] = False
+        if scenario == "unmeasured" and t == 150:
+            third["alive"] = None
+        if scenario == "assembly" and t == 150:
+            row["assembly"]["state"] = "building"
+        return row
+
+    after = DAEMON._replace(pid=1234) if scenario == "daemon" else DAEMON
+    result, times = observe(make, after=after, strict=True, wait_for_idle=True, wait_for_members=True)
+    check.check_mobile_installation(result, subscription_picker=True)
+    assert times == list(range(0, last_read + 1, 10))
+    assert result["snapshot"]["spares"]["total"] == 58
+    assert sum(result["snapshot"]["members"].values()) == 3
+    if expected:
+        assert result["window_check"]["state"] == "BLOCKED"
+        assert expected in result["blocked_by"]
+        return
+    assert result["window_check"]["state"] == "CHECKS_PASSED"
+    assert not result["blocked_by"]
+    window = result["health_window"]
+    assert window["stable"] and window["observed_s"] >= 300 and window["measurement_span_s"] >= 300
+    assert window["idle_resets"] == int(scenario == "assembly")
+    assert window["measurement_resets"] == int(scenario == "unmeasured")
+    assert window["checkpoints"] == int(scenario == "checking")
+
+
 @pytest.mark.parametrize(("strict", "state", "rc"), [
     (True, "CHECKS_PASSED", 0), (True, "BLOCKED", 3), (True, "INCOMPLETE", 3),
     (False, "BLOCKED", 0),
