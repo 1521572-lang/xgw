@@ -337,13 +337,17 @@ def _click_second_subscription(picker, qapp):
             assert viewport.rect().contains(point)
             QTest.mouseMove(viewport, point)
             qapp.processEvents()
-            return index, point
+            assert view.indexAt(point) == index
+            return point
 
         hover(0, "sub:primary")
-        target, center = hover(1, "sub:backup")
-        assert view.currentIndex() == target
+        center = hover(1, "sub:backup")
+        # On X11 hovering need not change the selection. Check the actual click
+        # target here and let the caller check the activation and resulting catalog.
+        assert view.indexAt(center).data(Qt.ItemDataRole.UserRole) == "sub:backup"
         QTest.mouseClick(viewport, button, pos=center, delay=qapp.doubleClickInterval() + 50)
         qapp.processEvents()
+        assert picker.currentData() == "sub:backup"
         assert not popup.isVisible()
     finally:
         picker.hidePopup()
