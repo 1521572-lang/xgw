@@ -54,6 +54,12 @@ SUBSCRIPTION_MODULES = (
     ("src/xgw/gui/listing.py", r"installed src/xgw/gui/listing\.py differs"),
     ("vpn_ui/xgw/backend.py", r"installed vpn_ui/xgw/backend\.py differs"),
 )
+SUBSCRIPTION_CHOICES = (
+    ("PACKED_SUBSCRIPTION_COUNT",
+     "test_subscription_picker_never_counts_enabled_rows_as_live", (), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_MAP",
+     "test_subscription_map_tracks_fresh_replies_and_label_changes", (), release.TEST_FILE),
+)
 SUBSCRIPTION_INPUT = SUBSCRIPTION_CHOICES + (
     ("PACKED_SUBSCRIPTION_PICKER",
      "test_subscription_picker_shows_both_catalogs_with_one_reply", (), release.TEST_FILE),
@@ -61,12 +67,6 @@ SUBSCRIPTION_INPUT = SUBSCRIPTION_CHOICES + (
      "test_subscription_input_reaches_second_catalog",
      ("live-keyboard", "live-mouse", "stale-keyboard",
       "stale-mouse", "unmeasured-keyboard", "unmeasured-mouse"), release.TEST_FILE),
-)
-SUBSCRIPTION_CHOICES = (
-    ("PACKED_SUBSCRIPTION_COUNT",
-     "test_subscription_picker_never_counts_enabled_rows_as_live", (), release.TEST_FILE),
-    ("PACKED_SUBSCRIPTION_MAP",
-     "test_subscription_map_tracks_fresh_replies_and_label_changes", (), release.TEST_FILE),
 )
 
 
