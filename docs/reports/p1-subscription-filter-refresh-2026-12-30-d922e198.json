@@ -1,0 +1,431 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-filter-refresh-2026-12-30-d922e198",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "second subscription with no fresh replies distinguished from missing subscription; filter/refresh and mobile replacement verified in 4 new scenarios; shipped R4 tree and gateway untouched; R4 install still requires separate owner decision",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "22e39a9bcdaaa14b6a483d65b30b5a75dd2d1ee5",
+  "task_sha256": "40ed169983c810d8adfc9d438440b8a677dadaab3fecd06207a8c83af70d4b54",
+  "candidate": "d922e198b1f341eff357be49e0a46b0bc986be4d",
+  "candidate_sha": "d922e198b1f341eff357be49e0a46b0bc986be4d",
+  "parent": "148a9ce89c691594c3ed4e75352d3b4af235d04a",
+  "bundle_ref": "refs/heads/codex/subscription-filter-refresh-20261230",
+  "bundle_sha256": "8549fb4f06495925f20deb5d655f3b87428091de13a247eeaeb165154e5dc774",
+  "candidate_tar_sha256": "c651806641b399761b26593bc1b4b0929f4d964b095ad43b94a0353483b8e0fc",
+  "parent_tar_sha256": "19e1cb28d2ac8ea4155bbaf74520116624ba59cde3a9feffec6acc9ff5e6e131",
+  "files_sha256": "c52e6480922cb6a56cc60149a780c299048f2b18a30474d0cd497c88446a6f38",
+  "gui_sha256": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+  "control_tar_sha256": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+  "dashboard_py_sha256": "5a3223e26388e92cdcd67de2f07ca9f24015fcfae03801b1897367fe4f4d61a6",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "driver_sha256": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+  "pipeline_sha256": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+  "old_dashboard_sha256": "5a3223e26388e92cdcd67de2f07ca9f24015fcfae03801b1897367fe4f4d61a6",
+  "old_pipeline_sha256": "fee07b5520fbac37dc90604b3bd9dca3cdf0805beb940ede590f64aaaec00f9a",
+  "prior_report_sha": "1fee08790136d649c134cf5d7ad6d41c5fc7d393",
+  "prior_report_md_sha256": "658a4bb51fdd1229cc787ed8be8c77727826922c1b0092ee0db8f658fe847c76",
+  "prior_report_json_sha256": "2383f2fa34f3b0ea64b2b5e0d402f0313ca38e170830a5953fb40ac0d45b1b4d",
+  "started_at_utc": "2026-12-30T12:52:30Z",
+  "finished_at_utc": "2026-12-30T13:30:16Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 15,
+    "sources_sha256": "d1b7d1e30f88c4ff9609e8685a335cc62fb8014dd3e3a1191b372891df1884f6",
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "c651806641b399761b26593bc1b4b0929f4d964b095ad43b94a0353483b8e0fc",
+      "parent.tar": "19e1cb28d2ac8ea4155bbaf74520116624ba59cde3a9feffec6acc9ff5e6e131",
+      "control.tar": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+      "dashboard.py": "5a3223e26388e92cdcd67de2f07ca9f24015fcfae03801b1897367fe4f4d61a6",
+      "old-dashboard.py": "5a3223e26388e92cdcd67de2f07ca9f24015fcfae03801b1897367fe4f4d61a6",
+      "prefix.py": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+      "pipeline.py": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+      "old-pipeline.py": "fee07b5520fbac37dc90604b3bd9dca3cdf0805beb940ede590f64aaaec00f9a",
+      "gui": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "5f64b10922b52ee400d81ab92b30c3134c4be5e9806a9c1263ee9a48f8ed50a7",
+      "prior-PANEL_STATE.xml": "118ee1edf6c9a71d393e257be7db73b93157c35f4e02b75b9b96e4526b1b9686",
+      "prior-X11.xml": "f7b9611ca0130c32d099c0229f783f957c92dbe4e71c9c8b119127ffd74ecf02"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "REPACK": "PASS",
+    "PREFIX": "PASS",
+    "IMPORTS": "PASS",
+    "BASELINE": "PASS",
+    "BASELINE_X11": "PASS",
+    "PANEL_STATE": "PASS",
+    "X11": "PASS",
+    "DASHBOARD": "PASS",
+    "PANEL": "PASS",
+    "PRIOR_XML": "PASS",
+    "PRIOR_PANEL_STATE": "PASS",
+    "PRIOR_X11": "PASS",
+    "CONTRACT": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "c52e6480…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 15,
+      "sources_sha256": "d1b7d1e3…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "packages_log_sha256": "4079db5b…"
+    },
+    "REPACK": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "archive_bytes": 2232428,
+      "sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "manifest": "MANIFEST=MATCH FILES=636"
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "labels": [
+        "reference",
+        "r4"
+      ],
+      "manifest_files": 636,
+      "modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+      "before_after_equal": true,
+      "reference_equals_r4": true
+    },
+    "IMPORTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "value": "IMPORTS=PREFIX in all phases"
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 8,
+      "failed": 0,
+      "seconds": 55.71
+    },
+    "BASELINE_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 14,
+      "failed": 0,
+      "seconds": 77.44
+    },
+    "PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 12,
+      "failed": 0,
+      "seconds": 92.42
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 18,
+      "failed": 0,
+      "seconds": 120.4
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 112,
+      "failed": 0,
+      "seconds": 272.12
+    },
+    "PANEL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 4,
+      "failed": 0,
+      "seconds": 10.89
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "5f64b10922b52ee400d81ab92b30c3134c4be5e9806a9c1263ee9a48f8ed50a7",
+      "previous_cases": 112,
+      "previous_passed": 112,
+      "keys_equal_dashboard": true
+    },
+    "PRIOR_PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "118ee1edf6c9a71d393e257be7db73b93157c35f4e02b75b9b96e4526b1b9686",
+      "previous_cases": 8,
+      "keys_equal_baseline": true
+    },
+    "PRIOR_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "f7b9611ca0130c32d099c0229f783f957c92dbe4e71c9c8b119127ffd74ecf02",
+      "previous_cases": 14,
+      "keys_equal_baseline_x11": true
+    },
+    "CONTRACT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "PRIOR_PANEL_STATE=PASS 8; BASELINE PRESERVED 8 ADDED 4; PRIOR_X11=PASS 14; BASELINE_X11 PRESERVED 14 ADDED 4; PRIOR_XML=PASS 112/112; CONTRACT=PASS UNIQUE=128 PANEL_STATE=12 X11=18 PRESERVED=124 ADDED=4"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "card_note": "card C here-doc <<'PY' lacked closing PY before sha256sum; first run had all phases RC=0 but SyntaxError and empty contract-check.log; fixed locally by adding PY only, validated CONTRACT=PASS on run1 outputs, then reran full VM with C_RC=0 and populated contract-check.log; no tests/assertions/pins changed",
+  "runs": {
+    "run1": {
+      "note": "all phases passed; contract-check hit SyntaxError due missing PY; validated with PY added on captured outputs: CONTRACT=PASS"
+    },
+    "run2": {
+      "window": "13:12:35–13:28:36Z",
+      "guest": "13:14:42–13:28:22Z",
+      "c_rc": 0,
+      "contract": "PASS",
+      "steps": [
+        "BASELINE RC=0",
+        "BASELINE_X11 RC=0",
+        "PANEL_STATE RC=0",
+        "X11 RC=0",
+        "DASHBOARD RC=0",
+        "PANEL RC=0"
+      ]
+    }
+  },
+  "prefix": {
+    "labels": [
+      "reference",
+      "r4"
+    ],
+    "stage_log_sha256": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "modules": {
+      "watch/panel.py": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "gui/listing.py": "df40dc030503caa566f58224a031f2d76a7f254c4f63d70b86d32e6b63d85451",
+      "gui/pages.py": "d7cd319b8f4e5414c5966a7efbe11ac1bb24f90a633673b931d890a81c089e8f",
+      "watch/status.py": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb",
+      "_desktop/vpn_ui/xgw/backend.py": "203c79437b1ff052aa89f3924f6197cc95b79dc1e6870a835c38761579941937",
+      "_desktop/vpn_ui/xgw/catalog.py": "c87938a3214057c57acbefef13a0d155e411124328ff71d74041f6e8d2aff832",
+      "_desktop/vpn_ui/xgw/overview.py": "81e544967db84a974b237addac0b9578be76783cb0bd43d3611d1628748c44b4",
+      "_desktop/vpn_ui/xgw/sidebar.py": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16"
+    },
+    "reference_equals_r4": true,
+    "before_after_equal": true
+  },
+  "sets": {
+    "dashboard": 112,
+    "panel": 4,
+    "panel_state": 12,
+    "x11": 18,
+    "baseline": 8,
+    "baseline_x11": 14,
+    "unique": 128,
+    "unique_without_added": 124,
+    "added": 4,
+    "added_keys": [
+      "test_second_subscription_survives_filter_and_refresh[stale-countries]",
+      "test_second_subscription_survives_filter_and_refresh[stale-subscriptions]",
+      "test_second_subscription_survives_filter_and_refresh[waiting-countries]",
+      "test_second_subscription_survives_filter_and_refresh[waiting-subscriptions]"
+    ],
+    "panel_state_equals_baseline_plus_added": true,
+    "x11_equals_baseline_x11_plus_added": true,
+    "baseline_x11_minus_baseline_is_6_picker_in_dashboard": true,
+    "panel_state_subset_x11": true,
+    "baseline_subset_panel_state": true,
+    "baseline_x11_subset_x11": true
+  },
+  "prior_matching": {
+    "prior_xml": {
+      "available": true,
+      "cases": 112,
+      "passed": 112,
+      "keys_equal_dashboard": true,
+      "sha256": "5f64b10922b52ee400d81ab92b30c3134c4be5e9806a9c1263ee9a48f8ed50a7"
+    },
+    "prior_panel_state": {
+      "available": true,
+      "cases": 8,
+      "keys_equal_baseline": true,
+      "sha256": "118ee1edf6c9a71d393e257be7db73b93157c35f4e02b75b9b96e4526b1b9686"
+    },
+    "prior_x11": {
+      "available": true,
+      "cases": 14,
+      "keys_equal_baseline_x11": true,
+      "sha256": "f7b9611ca0130c32d099c0229f783f957c92dbe4e71c9c8b119127ffd74ecf02"
+    }
+  },
+  "behavior": {
+    "config": "three synthetic entries: two active in original order, one hidden only in separate list; first has 125 ordinary servers and 15 fresh replies; second has one server",
+    "search_clear": "search NL in first subscription; Down selects second source and clears old search",
+    "empty_vs_missing": "empty Responding tab shows hint about All; clicking All shows one ordinary server of second subscription with zero replies",
+    "counters": "1/0/0/1 rows for live/stale/waiting/live; then mobile replaces ordinary (0 rows, one mobile), back to live gives 1 row",
+    "retention": "second subscription selection preserved through filters, refreshes and subscriptions view",
+    "mobile": "mobile entry default: zero ordinary servers, one mobile server, empty map; no mobile address among ordinary servers; hidden entry stays hidden",
+    "post_requests": 0,
+    "control_requests": 0,
+    "http_server": "not started; synthetic fixture, fake kernel and tmp directory only"
+  },
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline Qt VM only; no gateway, real subscriptions, network, CI, install, approval or field checks",
+    "archive acceptance on working gateway still requires separate owner decision, fresh strict precheck, verified backup and R2 rollback path"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "8292925c6b7a81ce44fbc28388676e66720039fbbfd209c943491db1aaeba4f6",
+    "vm-serial.log": "0e092e9fc159110189f1d7ed9c2b13705a55e0cdaceb09f09b0c10481d3904fd",
+    "IMAGE-CHECK.log": "dbddc1febd48b92d87c0dcd62aa6894bdd65b61a32b9e84e098208d86fa81ba6",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "BASELINE.xml": "0b3e0fc66baa4dff84a3367caf6ee6fc425ca8a362160935d498314a0149d25b",
+    "BASELINE_X11.xml": "bb3cec86ac93d6bfcf93ef3d49704d598b2a3ad9de3701b0b7b9ca49a3278fc2",
+    "PANEL_STATE.xml": "52678d65fc51af46b1c98209df80b9d82ceb1f0ef48b2000d8b2ee2c28c0288e",
+    "X11.xml": "8bcd7b39802771f4e75098f2ee79138be02e3c281a7f315040dc9663d0e863b8",
+    "DASHBOARD.xml": "9d632707905cdbba532a43616b71c69101f5dbc317f6e844ef4a379df6c2ee7d",
+    "PANEL.xml": "e7f9617947ffb8b9fca1ad0aaab551f057ab0a97426b53fce343939d220b289c",
+    "BASELINE.log": "e5bc948dc2b53a83d76290c07c806834cfd3f30fb12c17bd9a90984f85f5d981",
+    "BASELINE_X11.log": "6604d017292b6252c358dfeb2e41d2a7c96625c86ad7b7b45dd276acb16e9e0b",
+    "PANEL_STATE.log": "943ec2159162f706778a8ca7e0b30a66d3d73c5a4eaadff1ab18ec3778e6ca9b",
+    "X11.log": "389435b4a5f0483828e760d87e25181bc0e9a33bc55b4a10868ebae836a70654",
+    "DASHBOARD.log": "b48271b207531c038784b6be8e6583fde2ee9a7585f34038407ae2735ae6a4d7",
+    "PANEL.log": "dd419416166b003b481c453b09397f00e28817e124bff1d63ed37d2d81032dc6",
+    "reference-modules-before.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "reference-modules-after.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r4-modules-before.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r4-modules-after.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "reference-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "r4-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "REPACK.log": "405617d763448b82941f55624d93807677b779ef7782536d45c8000d5908fd31",
+    "archives.sha256": "ff658089c08a9dceb1911e1c631d4f083f27f160b5fa39dd7381c580c4a4ee60",
+    "steps.log": "f27bb9009bf7b0882feaa98089db9fa1d3b4f2e73c13d801843bf1098f28a4a0",
+    "contract-check.log": "23bdf6a5151b27edaf32eab755ba4cd5de4fa0bd78c0f070b7d305c5df9908ec",
+    "C.log": "ee3b8149f82e2c9c9ab403e4dad30e4b9588796b6ef16bce823e503d006b0591",
+    "sources.sha256": "d1b7d1e30f88c4ff9609e8685a335cc62fb8014dd3e3a1191b372891df1884f6",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4",
+    "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+    "archive_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "DASHBOARD.xml",
+    "PANEL.xml",
+    "PANEL_STATE.xml",
+    "X11.xml",
+    "BASELINE XMLs",
+    "logs"
+  ]
+}
