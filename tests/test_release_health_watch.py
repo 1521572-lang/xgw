@@ -1149,6 +1149,56 @@ def test_no_plan_delay_reference_skips_incomplete_and_duplicate_reads(replay):
     assert report["start_fresh_check"] and report["completed"] == 2
 
 
+@pytest.mark.parametrize(("state", "band"), [
+    ("DEGRADED", "below"), ("ALL_DEAD", "emergency"), ("RESERVE", "emergency"),
+    ("HEALTHY", "exception"), ("LEAK", "exception"), ("WAN_DOWN", "unknown"),
+    ("XRAY_DOWN", "unknown"), ("PROBE_TARGET_UNREACHABLE", "unknown"),
+    ("fixture-private", "unknown"), (None, "unknown"),
+])
+def test_no_plan_context_classifies_only_ordinary_readings(replay, state, band):
+    report = replay([_dead(0)])
+    row, = report["samples"]
+    row["state"] = state
+    row["rotation"]["other_eligible_paths"] = 1
+    assert watch.compare_no_plan_delay([row], 900) == {
+        "reference_s": 900, "completions": {band: 1}, "different_path": {band: 1},
+    }
+
+
+@pytest.mark.parametrize("state", ["RESERVE", "ALL_DEAD"])
+def test_no_plan_context_emergency_does_not_depend_on_age(replay, state):
+    row = _dead(0, since=None)
+    row["state"] = state
+    report = replay([row])
+    assert report["no_plan_evidence"]["fully_aged_completions"] == 0
+    assert report["no_plan_default_delay"]["completions"] == {"emergency": 1}
+    assert not report["start_fresh_check"]
+
+
+def test_no_plan_context_does_not_transfer_another_states_path(replay):
+    first, second = _dead(0), _dead(10, since=1000)
+    first["state"] = "RESERVE"
+    first["selection"]["other_paths"] = 1
+    second["selection"]["other_paths"] = 0
+    report = replay([first, second])
+    assert report["no_plan_default_delay"] == {
+        "reference_s": 900, "completions": {"emergency": 1, "reached": 1},
+        "different_path": {"emergency": 1},
+    }
+    assert report["no_plan_evidence"]["completions"] == 2
+
+
+def test_no_plan_context_excludes_grace_and_incomplete_readings(replay):
+    grace = _dead(0)
+    grace["state"] = "RESERVE"
+    grace["selection"]["rotation_decision"] = "reserve_grace"
+    sample = _dead(20)
+    sample["state"] = "RESERVE"
+    report = replay([grace, _dead(10, checkpoint=True), sample, sample])
+    assert report["no_plan_default_delay"]["completions"] == {"emergency": 1}
+    assert not report["start_fresh_check"]
+
+
 def test_observation_counts_natural_recovery_and_recurrence(replay):
     rows = [snapshot(0), _dead(10, checkpoint=True), _dead(10), _dead(10), snapshot(40),
             _dead(50, since=2049.5), snapshot(60)]

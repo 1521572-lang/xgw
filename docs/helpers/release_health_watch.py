@@ -85,7 +85,7 @@ def _reserve_evidence(rotation: dict, total: int) -> str:
     return "different_path" if other else "shared_paths_only"
 
 
-def _no_plan_readings(samples: list[dict]) -> Iterator[tuple[int, str, float | None]]:
+def _no_plan_readings(samples: list[dict]) -> Iterator[tuple[str | None, int, str, float | None]]:
     """One result per completed decision, with an age only for full coverage."""
     for row in samples:
         if row["kind"] != "complete" or row["rotation"].get("decision") != "no_plan":
@@ -99,9 +99,9 @@ def _no_plan_readings(samples: list[dict]) -> Iterator[tuple[int, str, float | N
         age = rotation.get("oldest_dead_s")
         if (type(known) is int and known == dead and type(age) in (float, int)
                 and math.isfinite(age) and age >= 0):
-            yield dead, reserve, age
+            yield row.get("state"), dead, reserve, age
         else:
-            yield dead, reserve, None
+            yield row.get("state"), dead, reserve, None
 
 
 def summarize_no_plan(samples: list[dict]) -> dict:
@@ -113,7 +113,7 @@ def summarize_no_plan(samples: list[dict]) -> dict:
     reserve = Counter()
     dead_reads = overlap = complete_ages = 0
     oldest = None
-    for dead, category, age in _no_plan_readings(samples):
+    for _state, dead, category, age in _no_plan_readings(samples):
         reserve[category] += 1
         dead_reads += dead
         overlap += dead > 1
@@ -130,6 +130,11 @@ def summarize_no_plan(samples: list[dict]) -> dict:
 def compare_no_plan_delay(samples: list[dict], delay_s: int) -> dict:
     """Compare published ages with a reference delay, never an inferred host setting.
 
+    Only DEGRADED is comparable with an ordinary delay. ALL_DEAD and RESERVE
+    pass zero to the planner after any reserve grace period. HEALTHY and LEAK
+    enter rotation for exceptional targets. The state alone cannot establish
+    why a specific member stayed in the roster.
+
     Ages are rounded to tenths of a second. A reading on the boundary cannot
     distinguish the two sides of the planner's inclusive comparison. Even above
     it, urgency, excluded members and planner inputs are not in these samples.
@@ -138,8 +143,12 @@ def compare_no_plan_delay(samples: list[dict], delay_s: int) -> dict:
         raise ValueError("invalid reference delay")
     counts = Counter()
     alternate = Counter()
-    for _dead, category, age in _no_plan_readings(samples):
-        if age is None:
+    for state, _dead, category, age in _no_plan_readings(samples):
+        if state in ("ALL_DEAD", "RESERVE"):
+            band = "emergency"
+        elif state in ("HEALTHY", "LEAK"):
+            band = "exception"
+        elif state != "DEGRADED" or age is None:
             band = "unknown"
         elif age < delay_s:
             band = "below"

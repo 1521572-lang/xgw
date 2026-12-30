@@ -4250,6 +4250,32 @@ def test_high_spare_that_answers_again_returns_by_rating(daemon):
                for event in daemon.events())
 
 
+@pytest.mark.parametrize(("state", "grace_offset", "expected"), [
+    (State.DEGRADED, 0, 7), (State.ALL_DEAD, 0, 0),
+    (State.RESERVE, -1, None), (State.RESERVE, 0, 0),
+])
+def test_no_plan_context_planner_delay_by_state(daemon, monkeypatch, state, grace_offset, expected):
+    from xgw import daemon as daemon_module
+
+    _started(daemon)
+    daemon.cfg.filters.rotate_after_min = 7
+    daemon.state_since = daemon.wall() - (daemon_module.RESERVE_GRACE + grace_offset)
+    daemon.next_rescan = daemon.t + 3600
+    for tag in daemon.tags("proxy"):
+        daemon.dead_since[tag] = daemon.wall() - 10
+    delays = []
+
+    def capture(alive, dead_since, verdicts, seconds, members, pairs, cfg, now, **options):
+        delays.append(cfg.filters.rotate_after_min)
+        return None
+
+    monkeypatch.setattr(daemon_module, "plan_rotation", capture)
+    assert not daemon._rotate(daemon.view(), {}, state, daemon.t)
+    assert delays == ([] if expected is None else [expected])
+    assert daemon._rotation_decision == ("reserve_grace" if expected is None else "no_plan")
+    assert daemon.cfg.filters.rotate_after_min == 7
+
+
 def test_brief_reserve_does_not_bring_in_new_members(daemon):
     """RESERVE короче RESERVE_GRACE — участников не меняют: ядро само вернёт им трафик."""
     from xgw import daemon as daemon_module
