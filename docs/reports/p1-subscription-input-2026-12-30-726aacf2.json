@@ -1,0 +1,428 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-input-2026-12-30-726aacf2",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "subscription input candidate test fails order-dependently on mouse activation; shipped R4 tree unchanged; working gateway untouched; R4 install still requires separate owner decision",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "0b57647d6428aca7e368c46c2939c167a699f6d8",
+  "task_sha256": "2dfdf95457b1e83ad92403d42027b13161dcee631d867b0c1786138d393396e2",
+  "candidate": "726aacf22873ac3bb37dec2e710a86e194de6268",
+  "parent": "dc1b982a278afc482a0b6ea4a52686a7e8d42138",
+  "bundle_ref": "refs/heads/codex/subscription-input-20261230",
+  "bundle_sha256": "2e9606e378ec86b8075e5e5381b2e026a3241a195f1243e9aefb7ca1b4bd4728",
+  "candidate_tar_sha256": "d17980bf101f7379c6a61bdc1c80caa29f5f3d844dfe78d2996013776525708c",
+  "parent_tar_sha256": "221994fd8f1f16094ef62628313b80bc78179562d1d5fd940304d2317b20f1d1",
+  "files_sha256": "8961e68805f4e3085499c20a4f4ee4a85dc796bac369bd9b2ea9bd043f5439e0",
+  "gui_sha256": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+  "control_tar_sha256": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+  "dashboard_py_sha256": "d5765da7d597581bb374af6cb7ce385051006e7743d132f740bc81522d44b31a",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "df7906be3035554028eb40f20d522dffa0cff06d",
+  "prior_report_md_sha256": "57825eb07167762305a07de74b2eb38eb4a505df25138bd593c446ae9c43a9e7",
+  "prior_report_json_sha256": "5cbd86cedeee6057dc32b565076fbc811e5242a3f930c8e47354c53387ccbaf7",
+  "prior_dashboard_xml_sha256": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72",
+  "started_at_utc": "2026-12-30T03:52:30Z",
+  "finished_at_utc": "2026-12-30T04:34:20Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "target_heads": {
+    "status": "MATCH",
+    "main": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "integration/proton-ui-20261211": "30bff0adb238e87b833bdc267fc7cb5741235d5e"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 8,
+    "sources_sha256": "1762598c4864dc4397d4ea0a6e5b0fa61399f6051a5061809f359d91610d9160",
+    "files": {
+      "candidate.tar": "d17980bf101f7379c6a61bdc1c80caa29f5f3d844dfe78d2996013776525708c",
+      "parent.tar": "221994fd8f1f16094ef62628313b80bc78179562d1d5fd940304d2317b20f1d1",
+      "control.tar": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+      "dashboard.py": "d5765da7d597581bb374af6cb7ce385051006e7743d132f740bc81522d44b31a",
+      "gui": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72"
+    },
+    "note": "card pin for gui listed empty hash; actual 3-line file sha256 42f64410 matches A computation and content; documented deviation"
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "BASELINE": "BLOCKED",
+    "PARENT": "FAIL",
+    "INPUT": "FAIL",
+    "TARGET": "PASS",
+    "LISTING": "PASS",
+    "BUILTIN": "PASS",
+    "ACCESS": "PASS",
+    "DASHBOARD": "FAIL",
+    "SIDEBAR": "PASS",
+    "WINDOW": "PASS",
+    "MAP": "PASS",
+    "X11": "FAIL",
+    "PRIOR_XML": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "BLOCKED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "PARENT/INPUT/DASHBOARD/X11",
+    "test": "test_subscription_input_reaches_second_catalog[stale-mouse] and [unmeasured-mouse]",
+    "line": "tests/test_vpn_ui_dashboard.py:363",
+    "message": "assert activated == [1] and picker.currentData() == \"sub:backup\" -> activated == []",
+    "context": "mouse click on second popup row did not confirm selection; popup stayed open; primary remained current; keyboard and live-mouse passed"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "note": "card pin for gui listed empty hash while A computes 3-file content; actual gui sha256 42f64410 matched content/pin; other pins unchanged"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 8,
+      "sources_sha256": "1762598c…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "packages_log_sha256": "4079db5b…",
+      "note": "same as prior picker acceptance; no differences"
+    },
+    "BASELINE": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "6/6 fail as expected, but only 4 fail by missing 1/2 numbering; stale-mouse and unmeasured-mouse fail earlier at line 363 activated==[] (mouse activation)"
+    },
+    "PARENT": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "4/6 pass; stale-mouse and unmeasured-mouse fail at line 363 activated==[]; expected 6/6; run1 parent passed 6/6"
+    },
+    "INPUT": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "4/6 pass; stale-mouse and unmeasured-mouse fail at line 363 activated==[]; run1 had 5/6"
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 8,
+      "failed": 0,
+      "seconds": 16.23
+    },
+    "LISTING": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 13,
+      "failed": 0,
+      "seconds": 5.9
+    },
+    "BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 3,
+      "failed": 0,
+      "seconds": 7.99
+    },
+    "ACCESS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 2,
+      "failed": 0,
+      "seconds": 5.73
+    },
+    "DASHBOARD": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "2 failed, 110 passed: stale-mouse and unmeasured-mouse at line 363 activated==[]"
+    },
+    "SIDEBAR": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 44,
+      "failed": 0,
+      "seconds": 18.47
+    },
+    "WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 9,
+      "failed": 0,
+      "seconds": 40.4
+    },
+    "MAP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 1,
+      "failed": 0,
+      "seconds": 4.71
+    },
+    "X11": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "1 failed, 23 passed: stale-mouse at line 363 activated==[]; run1 had 2 failures (stale-mouse, unmeasured-mouse)"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72",
+      "previous_cases": 106,
+      "previous_passed": 106
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "candidate tests fail for stale-mouse/unmeasured-mouse; contract-check stops at DASHBOARD; parent also fails 4/6 in run2"
+    }
+  },
+  "runs": {
+    "run1": {
+      "window": "03:58:16–04:12:15Z",
+      "steps": [
+        "BASELINE RC=1",
+        "PARENT RC=0",
+        "INPUT RC=1",
+        "TARGET RC=0",
+        "LISTING RC=0",
+        "BUILTIN RC=0",
+        "ACCESS RC=0",
+        "DASHBOARD RC=1",
+        "SIDEBAR RC=0",
+        "WINDOW RC=0",
+        "MAP RC=0",
+        "X11 RC=1"
+      ],
+      "baseline_failed": 6,
+      "parent": "6/6 passed",
+      "input": "5/6 (stale-mouse)",
+      "dashboard": "111/112 (unmeasured-mouse)",
+      "x11": "22/24 (stale-mouse, unmeasured-mouse)"
+    },
+    "run2": {
+      "window": "04:17:01–04:26:49Z",
+      "steps": [
+        "BASELINE RC=1",
+        "PARENT RC=1",
+        "INPUT RC=1",
+        "TARGET RC=0",
+        "LISTING RC=0",
+        "BUILTIN RC=0",
+        "ACCESS RC=0",
+        "DASHBOARD RC=1",
+        "SIDEBAR RC=0",
+        "WINDOW RC=0",
+        "MAP RC=0",
+        "X11 RC=1"
+      ],
+      "baseline_failed": 6,
+      "parent": "4/6 (stale-mouse, unmeasured-mouse)",
+      "input": "4/6 (stale-mouse, unmeasured-mouse)",
+      "dashboard": "110/112 (stale-mouse, unmeasured-mouse)",
+      "x11": "23/24 (stale-mouse)",
+      "contract_check": "FAIL after TARGET 8 PASS at DASHBOARD"
+    }
+  },
+  "baseline": {
+    "failed": 6,
+    "passed": 0,
+    "numbering_failures": [
+      "live-keyboard",
+      "live-mouse",
+      "stale-keyboard",
+      "unmeasured-keyboard"
+    ],
+    "activation_failures": [
+      "stale-mouse",
+      "unmeasured-mouse"
+    ],
+    "first_mismatch_by_case": {
+      "live-keyboard": "line 375: label 'primary  ·  отвечают 15' does not start with '1/2 · primary'",
+      "live-mouse": "line 375: same missing numerator",
+      "stale-keyboard": "line 375: same missing numerator",
+      "stale-mouse": "line 363: activated == [] (mouse activation; numbering line not reached)",
+      "unmeasured-keyboard": "line 375: same missing numerator",
+      "unmeasured-mouse": "line 363: activated == [] (mouse activation; numbering line not reached)"
+    },
+    "note": "4 of 6 caused by missing numbering; 2 by mouse activation; control failures do not establish cause on working screen"
+  },
+  "sets": {
+    "unique": 184,
+    "components": {
+      "DASHBOARD": 112,
+      "SIDEBAR": 44,
+      "WINDOW": 9,
+      "MAP": 1,
+      "LISTING": 13,
+      "BUILTIN": 3,
+      "ACCESS": 2
+    },
+    "components_pairwise_disjoint": true,
+    "target": 8,
+    "target_subset_x11": true,
+    "x11": 24,
+    "x11_subset_unique": true,
+    "x11_minus_target": 16,
+    "intersections": {
+      "TARGET_DASHBOARD": 2,
+      "TARGET_LISTING": 5,
+      "TARGET_BUILTIN": 1,
+      "TARGET_X11": 8,
+      "X11_DASHBOARD": 16,
+      "X11_WINDOW": 2,
+      "X11_LISTING": 5,
+      "X11_BUILTIN": 1,
+      "BASELINE_INPUT_PARENT": 6,
+      "PRIOR_XML_DASHBOARD": 106,
+      "PRIOR_XML_NEW": 0
+    },
+    "prior_equals_dashboard_minus_new": true,
+    "baseline_keys": "six new selection scenarios",
+    "no_gaps": true
+  },
+  "new_scenarios": {
+    "count": 6,
+    "methods": [
+      "keyboard",
+      "mouse"
+    ],
+    "replies": [
+      "live",
+      "stale",
+      "unmeasured"
+    ],
+    "candidate_run2_passed": 4,
+    "candidate_run2_failed": [
+      "stale-mouse",
+      "unmeasured-mouse"
+    ],
+    "parent_run2_passed": 4,
+    "parent_run1_passed": 6,
+    "isolated_each_passes": true,
+    "order_dependent": true,
+    "diagnosis": "each mouse scenario passes alone; second/third mouse scenario in one pytest process fails with activated==[] while view current changes to 1 and popup remains open; keyboard and live-mouse pass; parent with identical product code also fails; indicates popup activation/order issue in test/offscreen-Xvfb, not shipped code difference"
+  },
+  "post_requests": 0,
+  "mobile_nodes_in_plain_rows": 0,
+  "control_requests": 0,
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "new mouse scenarios are order-dependent; target 6/6 and 184 all-pass not achieved",
+    "contract-check did not complete; unique count verified structurally from XML sets",
+    "control baseline has two non-numbering failures; 'every one of six by missing numbering' not met",
+    "shipped R4 tree unchanged; no installation/approval performed",
+    "DASHBOARD.xml and WINDOW.xml saved locally for next comparison; raw XML/logs not public"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "09836af9fce2b5162926862652c70c2c292b27ec19832ff87ae1fea456d66008",
+    "vm-serial.log": "df987a3b07f0c7f53f541837a8e1d7afa0b5d6c008fa85a10a38055b333321e9",
+    "IMAGE-CHECK.log": "04e9244a19c8ca99947a95fbfb1eb643d7f0e226e53d2ff1cd0d28b55fd1aa94",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "BASELINE.xml": "fdcb03d71389753193e6a67f3cdd73f27241f008be26c6e76af21e2bc15b2b52",
+    "BASELINE.log": "25c6caa4a90f0202cdae821ce223a7f001ee1cfbe7e2ce1397da5a936f1d3a34",
+    "PARENT.xml": "6e4a326701ac8cfc8adf6bf6c73c5611581e2a07901808b4c59ea7248db56f3c",
+    "INPUT.xml": "73ab9f4f055216c5d721dafd74555fa194294ef4eec86cb274fe5e9a13e3581d",
+    "DASHBOARD.xml": "cafad0e0eeff8529f7b5fd5aa9a22899e1c188509b2513abf598ab25c97aba0c",
+    "WINDOW.xml": "453a5034d101c9bcde78a0ca44bd6c1a85a3ee087b651b56280d426c9e3f861e",
+    "X11.xml": "3e1ce1f1dd911cc3d03ef903cb79aa2368e76e764c1a80966a731fd86b0e89bb",
+    "steps.log": "3d9bfa92102ebf37da6a51aa9bfe04178f77b40b3b93e92328a282bf71343b25",
+    "contract-check.log": "ef3a429129760c04150d7c8311808894e6e0f8107ac45a8d5433acee4f146275",
+    "C.log": "b9bcd3151d7890380ef0ffe16941d601253fe603c0066322f97a2f749c05b0de",
+    "sources.sha256": "1762598c4864dc4397d4ea0a6e5b0fa61399f6051a5061809f359d91610d9160",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "DASHBOARD.xml",
+    "WINDOW.xml"
+  ]
+}
