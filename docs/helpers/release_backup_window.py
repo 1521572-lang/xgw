@@ -2,11 +2,51 @@
 
 from __future__ import annotations
 
+import math
 import time
 from pathlib import Path
 
 from . import install_code_runtime as runtime
 from . import release_archive_window_readiness as window
+from .release_native_audit import MOBILE_REHEARSAL
+
+
+def sample_after_r5_window(
+    root: Path, opening: dict, readiness: dict, *, previous: dict | None = None,
+) -> dict:
+    """Use the current strict R2/R5 result at both boundaries of a rollback copy.
+
+    The caller supplies the result of its immediately preceding check. The public
+    result contains counts only. The private opening still pins each member.
+    """
+    if readiness.get("archives") != {
+        "baseline_sha256": MOBILE_REHEARSAL,
+        "upgrade_sha256": window.SUBSCRIPTION_PICKER_R5_SHA256,
+    }:
+        raise runtime.StateError("R5_BACKUP_ARCHIVE_MISMATCH")
+
+    gate = readiness.get("window_check")
+    health = readiness.get("health_window")
+    snapshot = readiness.get("snapshot")
+    if not all(isinstance(value, dict) for value in (gate, health, snapshot)):
+        raise runtime.StateError("R5_BACKUP_WINDOW_UNCONFIRMED")
+    if (gate.get("state") != "CHECKS_PASSED" or gate.get("missing_checks") != []
+            or readiness.get("blocked_by") != [] or readiness.get("daemon_snapshot") != "current"
+            or health.get("stable") is not True or health.get("reason") is not None
+            or health.get("required_s") != window.HEALTH_WINDOW_S
+            or not all(type(health.get(key)) in (int, float) and math.isfinite(health[key])
+                       and health[key] >= window.HEALTH_WINDOW_S
+                       for key in ("observed_s", "measurement_span_s"))
+            or snapshot.get("ready") is not True or snapshot.get("snapshot_time_state") != "fresh"
+            or snapshot.get("measured_health_required") is not True):
+        raise runtime.StateError("R5_BACKUP_WINDOW_UNCONFIRMED")
+
+    members = snapshot.get("members")
+    if (not isinstance(members, dict) or type(members.get("alive")) is not int
+            or members["alive"] < 1 or any(type(members.get(key)) is not int or members[key] != 0
+                                          for key in ("dead", "unmeasured"))):
+        raise runtime.StateError("R5_BACKUP_MEMBERS_UNCONFIRMED")
+    return sample(root, opening, previous=previous, expected_members=members["alive"])
 
 
 def sample(
