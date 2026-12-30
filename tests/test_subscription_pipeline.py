@@ -85,7 +85,9 @@ def test_panel_state_reaches_second_subscription(directory, dashboard, qapp, met
     picker.activated.connect(selected.append)
     picker.setFocus()
     if method == "mouse":
-        _click_second_subscription(picker, qapp)
+        _click_second_subscription(
+            picker, qapp, first_source="sub:main", second_source="sub:backup",
+        )
     else:
         QTest.keyClick(picker, Qt.Key.Key_Down)
     qapp.processEvents()

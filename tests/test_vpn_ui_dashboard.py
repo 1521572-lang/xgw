@@ -312,7 +312,7 @@ def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
     assert not any(e.choosable for e in bridge.entries)
 
 
-def _click_second_subscription(picker, qapp):
+def _click_second_subscription(picker, qapp, *, first_source, second_source):
     # Repeated windows can place the popup under the previous click. Move the
     # pointer to the opener first, then cross the first row before the second.
     button = Qt.MouseButton.LeftButton
@@ -340,14 +340,14 @@ def _click_second_subscription(picker, qapp):
             assert view.indexAt(point) == index
             return point
 
-        hover(0, "sub:primary")
-        center = hover(1, "sub:backup")
+        hover(0, first_source)
+        center = hover(1, second_source)
         # On X11 hovering need not change the selection. Check the actual click
         # target here and let the caller check the activation and resulting catalog.
-        assert view.indexAt(center).data(Qt.ItemDataRole.UserRole) == "sub:backup"
+        assert view.indexAt(center).data(Qt.ItemDataRole.UserRole) == second_source
         QTest.mouseClick(viewport, button, pos=center, delay=qapp.doubleClickInterval() + 50)
         qapp.processEvents()
-        assert picker.currentData() == "sub:backup"
+        assert picker.currentData() == second_source
         assert not popup.isVisible()
     finally:
         picker.hidePopup()
@@ -389,7 +389,9 @@ def test_subscription_input_reaches_second_catalog(dashboard, qapp, method, repl
     if method == "keyboard":
         QTest.keyClick(picker, Qt.Key.Key_Down)
     else:
-        _click_second_subscription(picker, qapp)
+        _click_second_subscription(
+            picker, qapp, first_source="sub:primary", second_source="sub:backup",
+        )
     qapp.processEvents()
     assert activated == [1] and picker.currentData() == "sub:backup"
     assert not picker.view().isVisible()
