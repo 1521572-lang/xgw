@@ -1,0 +1,407 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-click-2026-12-30-8a352eee",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "second-subscription selection by click/keyboard verified in offscreen and X11; all 16 phases and contract-check pass; working gateway and shipped R4 tree untouched; R4 install still requires separate owner decision",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "33926cfa3256fe26c3d79382d0d0be309d3d3150",
+  "task_sha256": "b70dc1b94e9d3b1d8a90c01f8f4266d5240a14d55c8ec3545c08fa2db7b4820a",
+  "candidate": "8a352eee889b4424e62babbe6d7f9b185e602817",
+  "parent": "3f1c8f23009a95062307f16fa3f922c6378cdfa5",
+  "bundle_ref": "refs/heads/codex/subscription-click-20261230",
+  "bundle_sha256": "dc6ec1171969caccf89b3bac7e09d497250cfd67a7196235fab361e1211476c0",
+  "candidate_tar_sha256": "327e62d882660f0d562100db3889b249e46f9bc739edc6230fbc1258dbcbac83",
+  "parent_tar_sha256": "a1267e7a1c9fba09a7655ade1e71fde26f891e7747b4a3e42b5a1084f4ba976b",
+  "files_sha256": "8961e68805f4e3085499c20a4f4ee4a85dc796bac369bd9b2ea9bd043f5439e0",
+  "gui_sha256": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+  "control_tar_sha256": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+  "dashboard_py_sha256": "d26e7164bdb3bdc5a3765542d8069ad18894d8ed01ade15ebb514185ae950cc4",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "2089e0c71227b25237bfb541cdfc1d04d0cefe81",
+  "prior_report_md_sha256": "503e646529df6b6b3decf78378ee4037e52c724fdc63632296c629266f187552",
+  "prior_report_json_sha256": "f20717c18d84f95242c58f5eb2417d9c9be05f8c3f505b1643088fa7ff443dea",
+  "prior_dashboard_xml_sha256": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72",
+  "started_at_utc": "2026-12-30T08:02:30Z",
+  "finished_at_utc": "2026-12-30T08:21:39Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 8,
+    "sources_sha256": "3634ace7cb54a551241a30e196f4ad77018b9ee1f3950f9071c5d8490de33401",
+    "files": {
+      "candidate.tar": "327e62d882660f0d562100db3889b249e46f9bc739edc6230fbc1258dbcbac83",
+      "parent.tar": "a1267e7a1c9fba09a7655ade1e71fde26f891e7747b4a3e42b5a1084f4ba976b",
+      "control.tar": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+      "dashboard.py": "d26e7164bdb3bdc5a3765542d8069ad18894d8ed01ade15ebb514185ae950cc4",
+      "gui": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "BASELINE": "PASS",
+    "PARENT": "PASS",
+    "INPUT": "PASS",
+    "REVERSE": "PASS",
+    "REPEAT": "PASS",
+    "X11_REVERSE": "PASS",
+    "X11_REPEAT": "PASS",
+    "TARGET": "PASS",
+    "LISTING": "PASS",
+    "BUILTIN": "PASS",
+    "ACCESS": "PASS",
+    "DASHBOARD": "PASS",
+    "SIDEBAR": "PASS",
+    "WINDOW": "PASS",
+    "MAP": "PASS",
+    "X11": "PASS",
+    "PRIOR_XML": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 8,
+      "sources_sha256": "3634ace7…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "packages_log_sha256": "4079db5b…"
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 1,
+      "first_error": null,
+      "failed": 6,
+      "passed": 0,
+      "numbering_failures": 6,
+      "all_failures_numbering": true,
+      "line": 402,
+      "message": "initial.startswith('1/2 · primary') false on 'primary  ·  отвечают 15'"
+    },
+    "PARENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 24.64
+    },
+    "INPUT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 31.6
+    },
+    "REVERSE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 21.85
+    },
+    "REPEAT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 26.75
+    },
+    "X11_REVERSE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 34.74
+    },
+    "X11_REPEAT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 6,
+      "failed": 0,
+      "seconds": 28.84
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 8,
+      "failed": 0,
+      "seconds": 18.24
+    },
+    "LISTING": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 13,
+      "failed": 0,
+      "seconds": 5.75
+    },
+    "BUILTIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 3,
+      "failed": 0,
+      "seconds": 8.84
+    },
+    "ACCESS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 2,
+      "failed": 0,
+      "seconds": 7.45
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 112,
+      "failed": 0,
+      "seconds": 281.93
+    },
+    "SIDEBAR": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 44,
+      "failed": 0,
+      "seconds": 19.96
+    },
+    "WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 9,
+      "failed": 0,
+      "seconds": 33.47
+    },
+    "MAP": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 1,
+      "failed": 0,
+      "seconds": 9.24
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 24,
+      "failed": 0,
+      "seconds": 67.2
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "464254bf2d3f46ee1db65aca7822a3f0b6c011fd9db838c1a12ce7e54ceb5e72",
+      "previous_cases": 106,
+      "previous_passed": 106
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "contract_check": {
+    "status": "PASS",
+    "line": "TARGET 8 PASS; DASHBOARD 112 PASS; SIDEBAR 44 PASS; WINDOW 9 PASS; MAP 1 PASS; LISTING 13 PASS; BUILTIN 3 PASS; ACCESS 2 PASS; X11 24 PASS; INPUT 6 PASS; PARENT 6 PASS; REVERSE 6 PASS; REPEAT 6 PASS; X11_REVERSE 6 PASS; X11_REPEAT 6 PASS; BASELINE NUMBERING=6/6; ORDER=PASS FORWARD=6 REVERSE=6 REPEAT=6 X11_REVERSE=6 X11_REPEAT=6; UNIQUE 184; PRIOR_XML=PASS PREVIOUS=106/106"
+  },
+  "baseline": {
+    "failed": 6,
+    "passed": 0,
+    "numbering_failures": 6,
+    "line": 402,
+    "message": "initial.startswith('1/2 · primary') false on 'primary  ·  отвечают 15'",
+    "note": "all six control failures due to missing 1/2 numerator; no premature coordinate/activation failure"
+  },
+  "sets": {
+    "unique": 184,
+    "components": {
+      "DASHBOARD": 112,
+      "SIDEBAR": 44,
+      "WINDOW": 9,
+      "MAP": 1,
+      "LISTING": 13,
+      "BUILTIN": 3,
+      "ACCESS": 2
+    },
+    "components_pairwise_disjoint": true,
+    "target": 8,
+    "target_subset_x11": true,
+    "x11": 24,
+    "x11_subset_unique": true,
+    "x11_minus_target": 16,
+    "intersections": {
+      "TARGET_DASHBOARD": 2,
+      "TARGET_LISTING": 5,
+      "TARGET_BUILTIN": 1,
+      "TARGET_X11": 8,
+      "X11_DASHBOARD": 16,
+      "X11_WINDOW": 2,
+      "X11_LISTING": 5,
+      "X11_BUILTIN": 1,
+      "PRIOR_XML_DASHBOARD": 106,
+      "PRIOR_XML_NEW": 0
+    },
+    "prior_equals_dashboard_minus_new": true,
+    "input_order": [
+      "live-keyboard",
+      "live-mouse",
+      "stale-keyboard",
+      "stale-mouse",
+      "unmeasured-keyboard",
+      "unmeasured-mouse"
+    ],
+    "reverse_is_exact_reverse": true,
+    "repeat_equals_input_order": true,
+    "parent_equals_input_order": true,
+    "baseline_equals_input_order": true,
+    "x11_repeat_equals_input_order": true,
+    "new_order_in_dashboard_x11_forward": true,
+    "no_gaps": true
+  },
+  "scenario": {
+    "fix": "helper checks geometry (visualRect), viewport containment and model data at input point; single mouse click on second row; requires picker.currentData()==sub:backup and popup closed; no requirement that hover already moved currentIndex",
+    "coverage": "six selections (keyboard/mouse x live/stale/unmeasured), single activation index 1, popup closes, second subscription rows, filter update, selection kept in subscriptions, 0 POST",
+    "phases_with_six": "PARENT, INPUT, REVERSE, REPEAT, X11_REVERSE, X11_REPEAT; also included in DASHBOARD 112 and X11 24",
+    "x11_result": "X11 24/24, X11_REVERSE 6/6, X11_REPEAT 6/6"
+  },
+  "post_requests": 0,
+  "control_requests": 0,
+  "product_change": false,
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "only offline Qt VM; no gateway, real subscriptions, network, CI, install, approval or field checks",
+    "control failures under R2 only demonstrate missing numbering; they do not establish cause of owner symptom on working screen",
+    "R4 install still requires separate owner decision, fresh strict precheck, verified backup and R2 rollback path"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "b34bb53d216b070b9e6f2aa002d83c4c5f38a83a224c37bb28a9b4ac2951131a",
+    "vm-serial.log": "ba9205afc77eadb2be5080f0c06a138a924dc4cfc5ec3f30ad1999b8b1a06f41",
+    "IMAGE-CHECK.log": "be7b88bfabed1cb27b12730cc527cf61cc2e6580f0abc9fde987bb2a83eee19d",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "BASELINE.xml": "b1f36a35d523751be066122c71c349a411f05d6cb0e1d569d1503ea73a2ba5b5",
+    "PARENT.xml": "b11cc97187aa320863359439091ba886f59c3dbda1b8d97dba2f7b5208d84ea8",
+    "INPUT.xml": "49d38db82ea801619eb91e8381b0cbad1864297caff5c53b6dac9a03a157f667",
+    "REVERSE.xml": "60635b1767844d681f30c41965fc202987da3357a9351842efcd1d2387fcc15f",
+    "REPEAT.xml": "b95c173234d36a69eea826417afc475c1651a98a413aceb3885395030539c1f1",
+    "X11_REVERSE.xml": "d9c3af87cd047e4af7676439f34fac3e11f6c119b17ab122db6b959c9c5331f5",
+    "X11_REPEAT.xml": "8f8650f7aee282fa620fbed110aec8c070c527292f2e9dbf5f89c81e93cc7103",
+    "X11.xml": "5b710887b5ec579afacc3acb5e8f13a736c47308a588a8be1aa263e4bdc5d9c5",
+    "DASHBOARD.xml": "424fa1dff3e87f9fdfa8fb09c8b76e0ce7a45c98a288e484a726d3a7bda19707",
+    "WINDOW.xml": "f53c46f5345dbe11356f45d6991834692b2b66dfcd684bbf148c3b804ef8254a",
+    "steps.log": "7154fe17129aeb5fb08a4383834bafefa135151bb75e1e1e2a2c360dcdef3ffc",
+    "contract-check.log": "9b59345c28be86fc19ce48020663dfd8ede721192c7a421b31d37c4bc375b29d",
+    "C.log": "689704d130c22df991b99e3c3e3054d77f485b3c0ff56909b9308941408aa436",
+    "sources.sha256": "3634ace7cb54a551241a30e196f4ad77018b9ee1f3950f9071c5d8490de33401",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "DASHBOARD.xml",
+    "WINDOW.xml"
+  ]
+}
