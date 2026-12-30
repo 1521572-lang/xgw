@@ -1,0 +1,406 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-click-ids-2026-12-30-148a9ce8",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "second-subscription click/keyboard verified for both source-id sets (sub:main and sub:primary); parent 4 mouse mismatches per mode reproduced and fixed in candidate; shipped R4 tree and gateway untouched; R4 install still requires separate owner decision",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "19f28637587f93c05ced386dc3a7a3989c9ee9d6",
+  "task_sha256": "a5c392f042b6649b2ff827a2fcc3bde77ee0a897af410d818f9b5442f5492fe1",
+  "candidate": {
+    "PANEL_STATE": 8,
+    "X11": 14,
+    "DASHBOARD": 112,
+    "PANEL": 4,
+    "names": "both source-id sets handled: panel sub:main and demo sub:primary",
+    "behavior": "both rows geometry, second row center, real click, one activation index 1, popup closes, 1/2 -> 2/2 at zero replies, selection kept after fresh reply and in subscriptions, separate mobile group, 0 POST"
+  },
+  "parent": "d8f685889c97872b7f3563e0e6a33a440b173518",
+  "bundle_ref": "refs/heads/codex/subscription-click-ids-20261230",
+  "bundle_sha256": "82e17c7b4702df40d3850e6a83972f54d48b34a214e7d311e6431533dbaddaf3",
+  "candidate_tar_sha256": "19e1cb28d2ac8ea4155bbaf74520116624ba59cde3a9feffec6acc9ff5e6e131",
+  "parent_tar_sha256": "c4a1173d15684b35238964e446af9300ae930d9c0a8406f3415e53126ecae273",
+  "files_sha256": "3bf5cd2097117359e772070a41ba73f50904616e7f872944f08a330c1dbe1802",
+  "gui_sha256": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+  "control_tar_sha256": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+  "dashboard_py_sha256": "5a3223e26388e92cdcd67de2f07ca9f24015fcfae03801b1897367fe4f4d61a6",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "driver_sha256": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+  "pipeline_sha256": "fee07b5520fbac37dc90604b3bd9dca3cdf0805beb940ede590f64aaaec00f9a",
+  "old_dashboard_sha256": "d26e7164bdb3bdc5a3765542d8069ad18894d8ed01ade15ebb514185ae950cc4",
+  "old_pipeline_sha256": "8a2bbe77992a41b0c12b1551eafcf7cfed0fbd7c88ad4a9ce9e9d2de22bcab62",
+  "prior_report_sha": "268e1fc0069840016bf36148d72808892d83c4f1",
+  "prior_report_md_sha256": "a96f54ef9d71182288398ee8e6759defe1b33ec90e117dc9e6b608f83f7108e0",
+  "prior_report_json_sha256": "a3390df9ab4ef9d068dacf0ac836ca8a468ee2e0b4b0cc453239066b9bf3c1d9",
+  "started_at_utc": "2026-12-30T12:12:30Z",
+  "finished_at_utc": "2026-12-30T12:31:20Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 13,
+    "sources_sha256": "ecf4d4376e6860b2ebd1be2e3126f2086feb53ebfc71a1d78289553ef96c83d0",
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "19e1cb28d2ac8ea4155bbaf74520116624ba59cde3a9feffec6acc9ff5e6e131",
+      "parent.tar": "c4a1173d15684b35238964e446af9300ae930d9c0a8406f3415e53126ecae273",
+      "control.tar": "fc95fc4d324df1491d500e28c87dcfaba9b364328f4d38f7214b21ed7ad3298c",
+      "dashboard.py": "5a3223e26388e92cdcd67de2f07ca9f24015fcfae03801b1897367fe4f4d61a6",
+      "old-dashboard.py": "d26e7164bdb3bdc5a3765542d8069ad18894d8ed01ade15ebb514185ae950cc4",
+      "prefix.py": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+      "pipeline.py": "fee07b5520fbac37dc90604b3bd9dca3cdf0805beb940ede590f64aaaec00f9a",
+      "old-pipeline.py": "8a2bbe77992a41b0c12b1551eafcf7cfed0fbd7c88ad4a9ce9e9d2de22bcab62",
+      "gui": "42f64410f676fa982d25b715b574fcb3d735a6525fed5821df87a8f6cfe4a4e2",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "f0bd50e823b8f06b4a74eeba923de2e5b3bf24cff4e4aedbae0b7afde9f268e9"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "IMAGE": "PASS",
+    "PACKAGES": "PASS",
+    "REPACK": "PASS",
+    "PREFIX": "PASS",
+    "IMPORTS": "PASS",
+    "BASELINE": "PASS",
+    "BASELINE_X11": "PASS",
+    "PANEL_STATE": "PASS",
+    "X11": "PASS",
+    "DASHBOARD": "PASS",
+    "PANEL": "PASS",
+    "PRIOR_XML": "PASS",
+    "CONTRACT": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "3bf5cd20…",
+      "note": "card A ordering typo: cd $pin before git show/diff; executed with cd moved after git checks; pins unchanged"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 13,
+      "sources_sha256": "ecf4d437…"
+    },
+    "IMAGE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+    },
+    "PACKAGES": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "packages_log_sha256": "4079db5b…"
+    },
+    "REPACK": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "archive_bytes": 2232428,
+      "sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "manifest": "MANIFEST=MATCH FILES=636"
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "labels": [
+        "reference",
+        "r4"
+      ],
+      "manifest_files": 636,
+      "modules_before_after_equal": true,
+      "reference_equals_r4": true,
+      "modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac"
+    },
+    "IMPORTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "value": "IMPORTS=PREFIX in all phases"
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 1,
+      "first_error": null,
+      "failed": 4,
+      "passed": 4,
+      "expected_mouse_mismatch": 4,
+      "fixed": 4,
+      "preserved": 4,
+      "note": "parent old tests: 4 mouse fail before click with sub:main != sub:primary; 4 keyboard pass"
+    },
+    "BASELINE_X11": {
+      "status": "PASS",
+      "rc": 1,
+      "first_error": null,
+      "failed": 4,
+      "passed": 10,
+      "expected_mouse_mismatch": 4,
+      "fixed": 4,
+      "preserved": 10,
+      "note": "parent old tests xcb: same 4 mouse fail; 4 keyboard + 6 picker pass"
+    },
+    "PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 8,
+      "failed": 0,
+      "seconds": 48.94
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 14,
+      "failed": 0,
+      "seconds": 77.23
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 112,
+      "failed": 0,
+      "seconds": 230.37
+    },
+    "PANEL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "passed": 4,
+      "failed": 0,
+      "seconds": 10.93
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "f0bd50e823b8f06b4a74eeba923de2e5b3bf24cff4e4aedbae0b7afde9f268e9",
+      "previous_cases": 112,
+      "previous_passed": 112,
+      "keys_equal_dashboard": true
+    },
+    "CONTRACT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "BASELINE EXPECTED_MISMATCH=4 FIXED=4 PRESERVED=4; BASELINE_X11 EXPECTED_MISMATCH=4 FIXED=4 PRESERVED=10; PRIOR_XML=PASS 112/112; CONTRACT=PASS UNIQUE=124 PANEL_STATE=8 X11=14"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "repack": {
+    "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+    "archive_bytes": 2232428,
+    "sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+    "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+    "manifest": "MANIFEST=MATCH FILES=636"
+  },
+  "prefix": {
+    "labels": [
+      "reference",
+      "r4"
+    ],
+    "stage_log_sha256": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "modules": {
+      "watch/panel.py": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "gui/listing.py": "df40dc030503caa566f58224a031f2d76a7f254c4f63d70b86d32e6b63d85451",
+      "gui/pages.py": "d7cd319b8f4e5414c5966a7efbe11ac1bb24f90a633673b931d890a81c089e8f",
+      "watch/status.py": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb",
+      "_desktop/vpn_ui/xgw/backend.py": "203c79437b1ff052aa89f3924f6197cc95b79dc1e6870a835c38761579941937",
+      "_desktop/vpn_ui/xgw/catalog.py": "c87938a3214057c57acbefef13a0d155e411124328ff71d74041f6e8d2aff832",
+      "_desktop/vpn_ui/xgw/overview.py": "81e544967db84a974b237addac0b9578be76783cb0bd43d3611d1628748c44b4",
+      "_desktop/vpn_ui/xgw/sidebar.py": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16"
+    },
+    "reference_equals_r4": true,
+    "before_after_equal": true
+  },
+  "baseline": {
+    "parent": "d8f68588",
+    "old_tests": "old dashboard/pipeline",
+    "BASELINE": {
+      "failed": 4,
+      "passed": 4,
+      "failed_names": [
+        "live-mouse",
+        "stale-mouse",
+        "waiting-mouse",
+        "mobile-mouse"
+      ],
+      "error": "assert index.data(UserRole) == source: sub:main != sub:primary",
+      "contract": "EXPECTED_MISMATCH=4 FIXED=4 PRESERVED=4"
+    },
+    "BASELINE_X11": {
+      "failed": 4,
+      "passed": 10,
+      "failed_names": [
+        "live-mouse",
+        "stale-mouse",
+        "waiting-mouse",
+        "mobile-mouse"
+      ],
+      "contract": "EXPECTED_MISMATCH=4 FIXED=4 PRESERVED=10"
+    },
+    "note": "4 mouse mismatches before click reproduced in both modes; keyboard cases pass; error bodies contain sub:main, sub:primary, index.data, UserRole"
+  },
+  "sets": {
+    "dashboard": 112,
+    "panel": 4,
+    "panel_state": 8,
+    "x11": 14,
+    "unique": 124,
+    "panel_state_subset_x11": true,
+    "x11_minus_panel_state": 6,
+    "x11_minus_panel_state_in_dashboard": true,
+    "prior_xml_keys_equal_dashboard": true,
+    "new_names": [
+      "test_panel_state_reaches_second_subscription[live-keyboard]",
+      "test_panel_state_reaches_second_subscription[live-mouse]",
+      "test_panel_state_reaches_second_subscription[stale-keyboard]",
+      "test_panel_state_reaches_second_subscription[stale-mouse]",
+      "test_panel_state_reaches_second_subscription[waiting-keyboard]",
+      "test_panel_state_reaches_second_subscription[waiting-mouse]",
+      "test_panel_state_reaches_second_subscription[mobile-keyboard]",
+      "test_panel_state_reaches_second_subscription[mobile-mouse]"
+    ]
+  },
+  "post_requests": 0,
+  "control_requests": 0,
+  "http_server": "not started; synthetic fixture, fake kernel and tmp directory only",
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "new_sessions": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline Qt VM only; no gateway, real subscriptions, network, CI, install, approval or field checks",
+    "archive acceptance on working gateway still requires separate owner decision, fresh strict precheck, verified backup and R2 rollback path"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "ce5e1dada988cc5254a6fd7fc2534600e322762bf20ec68622a7c7dba234906b",
+    "vm-serial.log": "d8013175c408b599b76fc1f764e0fab24b1145c8d71aebeccffc73b3fdfcdbbb",
+    "IMAGE-CHECK.log": "72962319e9afaf77ff6cd35e470a219b9512c9e3d28b910f6b95ca58f0e1c737",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "BASELINE.xml": "53bbc2c0aaf80127af962e25f4c5b8d1cb023f509e78753ecfa8dba4fcd7b9a6",
+    "BASELINE_X11.xml": "bc19086f5780fcf4a381412917302650e5e08e4bc06302203882515d470836a2",
+    "PANEL_STATE.xml": "118ee1edf6c9a71d393e257be7db73b93157c35f4e02b75b9b96e4526b1b9686",
+    "X11.xml": "f7b9611ca0130c32d099c0229f783f957c92dbe4e71c9c8b119127ffd74ecf02",
+    "DASHBOARD.xml": "5f64b10922b52ee400d81ab92b30c3134c4be5e9806a9c1263ee9a48f8ed50a7",
+    "PANEL.xml": "bda99e5178fc770b4af3240f0fa1d0061fb94a060b7fe9528a8866d4e7b6d601",
+    "BASELINE.log": "d045710b0cdd948b581b9d44c7c81fe21e9347d8bf2bbe68925b0cb01be5d3f8",
+    "BASELINE_X11.log": "12217e6820023041100cafcf76f5918e7ac18d4f76ea8d0905de77f3e724467e",
+    "PANEL_STATE.log": "b4a7b5e989f650b24e2ce94dd0bf40c253f6314ce6043c41a92b8cc69cf11959",
+    "X11.log": "c46d123f11ad7d0ad8f44cc7f189228b2f633ca866b07253556ed9bb121cd09f",
+    "DASHBOARD.log": "bd86572b2b5cee5cb85f20078ef2765613a4b18323bd84a1b812dffb6a1da8e8",
+    "PANEL.log": "b257f5e083045b4b9d146fe88b8f421aa1c2bdc1aabddca957ad6f34cdc23cef",
+    "reference-modules-before.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "reference-modules-after.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r4-modules-before.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r4-modules-after.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "reference-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "r4-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "REPACK.log": "a2807d8cfddae9e83a732c12155a85ec4819645a07230d364faf59a492831c0e",
+    "archives.sha256": "71e54020add9589710bc44f6545aee3cf547134670de24ee75190c1b1610e60e",
+    "steps.log": "b06b538398c6e05a2763ebb34b9c995f29d31ae2483958831632fd6127ba4d6a",
+    "contract-check.log": "99c36d47e0ba35c382327e2f0fbf1e0d7eae232b2e6a1d59bda6160dc811062b",
+    "C.log": "2c339a157516512966db2067941418fba6de879648894385ec8c1e5b5d997ac3",
+    "sources.sha256": "ecf4d4376e6860b2ebd1be2e3126f2086feb53ebfc71a1d78289553ef96c83d0",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4",
+    "archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+    "archive_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "DASHBOARD.xml",
+    "PANEL.xml",
+    "PANEL_STATE.xml",
+    "X11.xml",
+    "BASELINE XMLs",
+    "logs"
+  ]
+}
