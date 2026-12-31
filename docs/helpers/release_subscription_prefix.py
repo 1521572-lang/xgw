@@ -38,11 +38,24 @@ def prepare(archive: Path, checksum: str, work: Path) -> None:
     require_guest()
     work = work.resolve()
     work.mkdir(mode=0o700)
-    unpacked, prefix, checks = (work / name for name in ("unpacked", "prefix", "checks"))
-    for directory in (unpacked, prefix, checks):
-        directory.mkdir()
+    unpacked = work / "unpacked"
+    unpacked.mkdir()
     prepare_archive(archive, checksum, unpacked)
-    source = unpacked / "xgw"
+    _stage_checks(unpacked / "xgw", work)
+
+
+def prepare_source(source: Path, work: Path) -> None:
+    """Stage an already verified source tree in a separate disposable VM prefix."""
+    require_guest()
+    work = work.resolve()
+    work.mkdir(mode=0o700)
+    _stage_checks(source.resolve(), work)
+
+
+def _stage_checks(source: Path, work: Path) -> None:
+    prefix, checks = work / "prefix", work / "checks"
+    for directory in (prefix, checks):
+        directory.mkdir()
     stage(source, prefix, {**os.environ, "XGW_ROOT": str(prefix)})
     tests = checks / "tests"
     tests.mkdir()

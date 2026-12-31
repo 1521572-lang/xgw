@@ -593,6 +593,10 @@ class Panel:
         seen: set[tuple[str, str]] = set()
         for item in listing:
             fingerprint, source = item.get("fingerprint"), item.get("source") or ""
+            # A hide is effective before the daemon refreshes its inventory. Apply it
+            # per source, after classifying shared endpoints and merging old core rows.
+            if source in cfg.managed.hidden:
+                continue
             if (not isinstance(fingerprint, str) or not fingerprint
                     or (source, fingerprint) in seen or item.get("skip") == "retained"):
                 continue

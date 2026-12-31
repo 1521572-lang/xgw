@@ -278,3 +278,79 @@ def test_panel_switch_keeps_both_subscriptions(
         "changes": changes,
         "source": picker.currentData(),
     }))
+
+
+@pytest.mark.parametrize("complete", [True, False], ids=["complete", "partial"])
+@pytest.mark.parametrize("kind", ["live", "mobile", "withdrawn", "shared"])
+def test_hidden_subscription_stays_out_of_old_inventory(
+    directory, dashboard, qapp, kind, complete, record_property,
+):
+    """A settings change can reach the panel before the inventory and the core catch up."""
+    window, _ = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    picker, switch = pane.source_picker, pane.other_subscription
+    _panel_state(directory, "mobile" if kind == "shared" else kind)
+    rows = engine.load_inventory(directory.paths)
+    if kind == "shared":
+        # A normal-looking alias in the remaining subscription must still be locked.
+        rows.append(dict(rows[-1], source="main", name="FI"))
+    path = engine.inventory_file(directory.paths)
+    atomic_write_json(path, {"complete": complete, "servers": rows})
+    before = path.read_bytes()
+
+    def show(hidden):
+        assert managed.hide_subscription(directory.store_path, "backup", hidden)
+        cfg, _warnings = config.load(directory.config_path)
+        directory.panel.configure(cfg, directory.daemon)
+        state = json.loads(json.dumps(directory.panel.state(), allow_nan=False))
+        bridge.on_state(state)
+        qapp.processEvents()
+        assert path.read_bytes() == before
+        return state
+
+    bridge.on_state(directory.panel.state())
+    qapp.processEvents()
+    assert picker.currentData() == "sub:main" and switch.isVisible()
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    assert picker.currentData() == "sub:backup"
+    hidden = show(True)
+    record_property("hidden_inventory", json.dumps({
+        "backup_rows": sum(row["source"] == "backup" for row in hidden["servers"]),
+        "mobile_refs": sum("backup" in row["sources"] for row in hidden["mobile_servers"]),
+        "in_picker": picker.findData("sub:backup") >= 0,
+        "selected": picker.currentData() == "sub:backup",
+    }))
+    assert [sub["name"] for sub in hidden["subscriptions"]] == ["main"]
+    assert {sub["name"] for sub in hidden["hidden_subscriptions"]} == {"hidden", "backup"}
+    assert [sub["servers"] for sub in hidden["subscriptions"]] == [125]
+    assert "backup" not in hidden["sources"]
+    assert not any(row["source"] == "backup" for row in hidden["servers"])
+    assert [row["sources"] for row in hidden["mobile_servers"]] == (
+        [["main"]] if kind == "shared" else []
+    )
+    assert picker.findData("sub:backup") == -1 and not switch.isVisible()
+    assert picker.currentData() == "sub:main" and picker.currentText().startswith("main")
+    assert len(pane.locations.rows) == 15
+    assert (picker.findData(MOBILE) >= 0) == (kind == "shared")
+    assert not any(entry.choosable for entry in bridge.entries if entry.source == MOBILE)
+
+    restored = show(False)
+    assert [sub["name"] for sub in restored["subscriptions"]] == ["main", "backup"]
+    assert [sub["name"] for sub in restored["hidden_subscriptions"]] == ["hidden"]
+    assert picker.currentData() == "sub:main" and switch.text() == "2/2 · backup"
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    assert picker.currentData() == "sub:backup"
+    visible = kind == "live" or (kind == "withdrawn" and not complete)
+    assert set(pane.locations.rows) == ({"spare-fi-ffff"} if visible else set())
+    assert len(restored["mobile_servers"]) == int(kind in ("mobile", "shared"))
+    record_property("hidden_transition", json.dumps({
+        "hidden_sources": len(hidden["subscriptions"]),
+        "hidden_mobile": len(hidden["mobile_servers"]),
+        "restored_sources": len(restored["subscriptions"]),
+        "restored_mobile": len(restored["mobile_servers"]),
+        "restored_visible": len(pane.locations.rows),
+    }))
