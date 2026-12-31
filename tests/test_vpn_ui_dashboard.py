@@ -520,8 +520,12 @@ def test_other_subscription_refresh_during_press(dashboard, qapp, method, refres
     qapp.processEvents()
     assert switch.isVisible() and switch.source_id == "sub:backup"
     assert picker.currentData() == "sub:primary"
+    # clicked carries only the checked flag. The selection handler has already
+    # updated the button to point back to the other subscription by this time.
     clicks = []
-    switch.clicked.connect(lambda: clicks.append(switch.source_id))
+    selections = []
+    switch.clicked.connect(clicks.append)
+    pane.sources.currentRowChanged.connect(lambda index: selections.append(picker.itemData(index)))
     if method == "mouse":
         QTest.mousePress(switch, Qt.MouseButton.LeftButton)
     else:
@@ -549,8 +553,11 @@ def test_other_subscription_refresh_during_press(dashboard, qapp, method, refres
     selected = "sub:manual" if refresh == "manual" else "sub:primary"
     assert picker.currentData() == selected
     assert not clicks
+    assert selections == (["sub:manual"] if refresh == "manual" else [])
     same_target = refresh in ("details", "reorder")
     assert switch.isDown() == same_target
+    if same_target:
+        assert switch.source_id == "sub:backup"
     if method == "mouse":
         QTest.mouseRelease(switch, Qt.MouseButton.LeftButton)
     else:
@@ -559,16 +566,19 @@ def test_other_subscription_refresh_during_press(dashboard, qapp, method, refres
     assert not switch.isDown() and not picker.view().isVisible()
     assert pane.filter.currentIndex() == 1
     if same_target:
-        assert clicks == ["sub:backup"]
+        assert len(clicks) == 1 and selections == ["sub:backup"]
         assert picker.currentData() == "sub:backup" and not pane.search.edit.text()
         assert switch.source_id == "sub:primary"
     else:
         assert not clicks and picker.currentData() == selected
+        assert selections == (["sub:manual"] if refresh == "manual" else [])
         assert pane.search.edit.text() == ("" if refresh == "manual" else "NL")
         if refresh == "replacement":
             assert switch.isVisible() and switch.source_id == "sub:new"
             QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
-            assert clicks == ["sub:new"] and picker.currentData() == "sub:new"
+            assert len(clicks) == 1 and selections == ["sub:new"]
+            assert picker.currentData() == "sub:new" and not pane.search.edit.text()
+            assert switch.source_id == "sub:primary"
         else:
             assert switch.isHidden() and not switch.source_id
     assert pane.sources.currentRow() == picker.currentIndex()
