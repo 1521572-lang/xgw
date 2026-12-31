@@ -1,0 +1,598 @@
+{
+  "schema": 1,
+  "job_id": "p2-subscription-r5-popup-retry-2026-12-31-dcdaabed",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "DASHBOARD passes 136/136 including 8 popup_choice and 6 popup_retry (all retries succeed), but candidate refactor breaks tests/test_subscription_pipeline.py import, so PANEL_STATE and X11 fail collection (0 tests run); contract stops; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "6c0be8684cbb74b25d4e635b8b6e0959503376a8",
+  "task_sha256": "4d3ecba1d4326826f710b1ee05e1da68955414e6cbdd4482a326105f8846cf73",
+  "candidate": "dcdaabedfb40fcbdb655c62d82115b24345db772",
+  "candidate_sha": "dcdaabedfb40fcbdb655c62d82115b24345db772",
+  "parent": "195e57042d0b0854621b6ef70abe3a60ce831642",
+  "bundle_ref": "refs/heads/codex/subscription-r5-popup-retry-20261231",
+  "bundle_sha256": "3cd6606dd2058954e8dc29abcef777a1638f6ee71fc2bc80a8d908fcc3278133",
+  "candidate_tar_sha256": "9b76dfea242455803e59cf8457bb84711b88040901d5c114240bc7c791d291b8",
+  "parent_tar_sha256": "51d87430caa82208c717ea7a48b366cb5dea732e9b9aa474719ccbf6dbc98f59",
+  "files_sha256": "8961e68805f4e3085499c20a4f4ee4a85dc796bac369bd9b2ea9bd043f5439e0",
+  "dashboard_py_sha256": "fbdf80674ea14e675ec6afedb59c52ca89ceb821e8c86d2c076884700d81d62b",
+  "parent_dashboard_sha256": "e9c057a857f62c20e7a7d8c07d9fb6e8b43dcedf2a3391f6acece00a6b0c177b",
+  "pipeline_sha256": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+  "driver_sha256": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+  "exporter_sha256": "644126c0e30c5d7eb91d5ff395ff505bf8c4d483da60d6703e9589feb9267613",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "036f9cd496d48dbbd1b8eb9b600fe91b08763cb2",
+  "prior_report_md_sha256": "0b67864f1b5ec8f23bbe38fbf0726b66ab49dbfd9109b23345fff573864ae970",
+  "prior_report_json_sha256": "27c28f300ff21dc684a1ea90224c3e7010be7ee75f96c63371b08e6b195f1c0c",
+  "prior_dashboard_sha256": "59c0da841c37776ede559e5f39444e868f68f42ac2264c95373c637144fde426",
+  "prior_x11_sha256": "918649b9b579464911869ab46af8a181d781d1d20fd15aec8dfe716360211bed",
+  "prior_panel_state_sha256": "8dce81210042daa41b0ef9b2dea20ac0469e4b4c718d223998230b89eb63a24a",
+  "current_dashboard_sha256": "38cb19349f892a76a2830a3b8d743b76250bd5291d54ae5124543102f949543e",
+  "current_x11_sha256": "b150cbfe37fde49f0fef4c8bdd6cacd8f337ce8f3dc7bb526d9ab9075c2a9c3d",
+  "current_panel_state_sha256": "3c5872bad65dfa6863802b4a1bce80139c184aef14998fd76b34fc8b824520e1",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+  "r5_archive_sha256": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+  "r5_sidecar_sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+  "reference_sidebar_sha256": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+  "upgrade_sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+  "started_at_utc": "2026-12-31T07:22:30Z",
+  "finished_at_utc": "2026-12-31T07:38:34Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "sources_lines": 12,
+    "total_files_with_sources": 13,
+    "sources_sha256": "b3f4346b8e819b24453afab4eb85b7644d0b94cfe735ba0d7ba2ec0a2527e879",
+    "files": {
+      "candidate.tar": "9b76dfea242455803e59cf8457bb84711b88040901d5c114240bc7c791d291b8",
+      "parent.tar": "51d87430caa82208c717ea7a48b366cb5dea732e9b9aa474719ccbf6dbc98f59",
+      "candidate.tar.gz": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "candidate.sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "reference.tar.gz": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "reference.sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior-DASHBOARD.xml": "59c0da841c37776ede559e5f39444e868f68f42ac2264c95373c637144fde426",
+      "prior-X11.xml": "918649b9b579464911869ab46af8a181d781d1d20fd15aec8dfe716360211bed",
+      "prior-PANEL_STATE.xml": "8dce81210042daa41b0ef9b2dea20ac0469e4b4c718d223998230b89eb63a24a"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "ANCESTRY": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "DELTA_R4": "PASS",
+    "PREFIX": "PASS",
+    "CONTROL": "PASS",
+    "PANEL_STATE": "FAIL",
+    "DASHBOARD": "PASS",
+    "X11": "FAIL",
+    "PRESS": "PARTIAL",
+    "POPUP": "PARTIAL",
+    "RETRY": "PARTIAL",
+    "PRIOR_DASHBOARD": "PASS",
+    "PRIOR_X11": "FAIL",
+    "PRIOR_PANEL_STATE": "FAIL",
+    "CONTRACT": "FAIL",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "BLOCKED",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "PANEL_STATE",
+    "platform": "offscreen",
+    "line": "tests/test_subscription_pipeline.py:8",
+    "message": "ImportError: cannot import name '_click_second_subscription' from 'test_vpn_ui_dashboard'",
+    "cause": "candidate renamed helper _click_second_subscription to _click_subscription in tests/test_vpn_ui_dashboard.py, but tests/test_subscription_pipeline.py:8 still imports old name and line 88 still calls it",
+    "reproduced_in": "X11 (same ImportError; 30 collected / 1 error)",
+    "evidence": "PANEL_STATE.log, X11.log, PANEL_STATE.xml, X11.xml, serial"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "8961e688…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "bundle_sha256": "3cd6606d…",
+      "single_head": true
+    },
+    "ANCESTRY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "rows": [
+        "fix 68d8086216b5bf0b09a3b722775c17f8d34b81b3 128 68",
+        "popup 195e57042d0b0854621b6ef70abe3a60ce831642 129 69",
+        "retry dcdaabedfb40fcbdb655c62d82115b24345db772 130 70"
+      ],
+      "sha256": "42626140ae4cf6c4a7534d85bb2273eb7f799ee998598e20cac2ad9ef43f211c"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 13,
+      "sources_lines": 12,
+      "sources_sha256": "b3f4346b…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "DELTA_R4": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1"
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "labels": [
+        "r4",
+        "r5"
+      ],
+      "r4_modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+      "r5_modules_sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+      "imports": "IMPORTS=PREFIX in all phases"
+    },
+    "CONTROL": {
+      "status": "PASS",
+      "rc": 1,
+      "failed": 12,
+      "expected": true,
+      "seconds": 43.45
+    },
+    "PANEL_STATE": {
+      "status": "FAIL",
+      "rc": 2,
+      "passed": 0,
+      "failed": 0,
+      "first_error": "collection ImportError: cannot import name '_click_second_subscription' from test_vpn_ui_dashboard (tests/test_subscription_pipeline.py:8)",
+      "trace": "tests/test_subscription_pipeline.py:8 imports old helper; candidate renaming to _click_subscription only in test_vpn_ui_dashboard.py; also call at line 88"
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 136,
+      "failed": 0,
+      "seconds": 325.8
+    },
+    "X11": {
+      "status": "FAIL",
+      "rc": 2,
+      "passed": 0,
+      "failed": 0,
+      "first_error": "collection ImportError: cannot import name '_click_second_subscription' (tests/test_subscription_pipeline.py:8); 30 collected / 1 error, 0 executed",
+      "trace": "same pipeline import; X11 includes pipeline + 30 dashboard tests"
+    },
+    "PRESS": {
+      "status": "PARTIAL",
+      "rc": 0,
+      "dashboard": "12/12 passed",
+      "x11": "NOT_RUN (collection error)",
+      "line": "DASHBOARD contains 12 press keys passed; X11 0 executed"
+    },
+    "POPUP": {
+      "status": "PARTIAL",
+      "rc": 0,
+      "dashboard": "8/8 passed with popup_choice; 6 popup_retry present",
+      "x11": "NOT_RUN"
+    },
+    "RETRY": {
+      "status": "PARTIAL",
+      "rc": 0,
+      "dashboard": {
+        "choices": 8,
+        "cancelled": 6,
+        "repeated": 6,
+        "all_success": true,
+        "scenarios": {
+          "reorder": 2,
+          "replacement": 2,
+          "hidden": 2
+        }
+      },
+      "x11": "NOT_RUN"
+    },
+    "PRIOR_DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 136,
+      "keys_equal": true
+    },
+    "PRIOR_X11": {
+      "status": "FAIL",
+      "rc": 0,
+      "cases": 42,
+      "keys_equal": false,
+      "note": "current X11.xml has 1 collection error testcase, 0 real cases; cannot compare"
+    },
+    "PRIOR_PANEL_STATE": {
+      "status": "FAIL",
+      "rc": 0,
+      "cases": 12,
+      "keys_equal": false,
+      "note": "current PANEL_STATE.xml has 1 collection error testcase, 0 real cases; cannot compare"
+    },
+    "CONTRACT": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "D stopped at read() ValueError junit_identity (line 9) on PANEL_STATE/X11 error XML; steps.log PANEL_STATE RC=2, X11 RC=2; contract-check.log contains traceback"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "candidate refactor renamed helper _click_second_subscription to _click_subscription only in test_vpn_ui_dashboard.py; tests/test_subscription_pipeline.py:8 import (and line 88 call) broke, so PANEL_STATE and X11 collected 1 error and ran 0 tests"
+    }
+  },
+  "ancestry": {
+    "rows": [
+      "fix 68d8086216b5bf0b09a3b722775c17f8d34b81b3 128 68",
+      "popup 195e57042d0b0854621b6ef70abe3a60ce831642 129 69",
+      "retry dcdaabedfb40fcbdb655c62d82115b24345db772 130 70"
+    ],
+    "sha256": "42626140ae4cf6c4a7534d85bb2273eb7f799ee998598e20cac2ad9ef43f211c"
+  },
+  "popup_choice": {
+    "DASHBOARD": {
+      "details": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "reorder": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      }
+    },
+    "X11": "NOT_AVAILABLE (collection error; 0 popup cases executed)"
+  },
+  "popup_retry": {
+    "DASHBOARD": {
+      "reorder": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      }
+    },
+    "X11": "NOT_AVAILABLE (collection error)",
+    "DASHBOARD_count": 6,
+    "scenarios": {
+      "reorder": 2,
+      "replacement": 2,
+      "hidden": 2
+    },
+    "all_activated_expected": true,
+    "details_no_retry": true
+  },
+  "popup_dashboard": {
+    "choices": 8,
+    "cancelled": 6,
+    "retried": 6,
+    "details": "confirms sub:backup; no retry",
+    "reorder": "cancelled, retry selects sub:backup at index 0",
+    "replacement": "cancelled, retry selects sub:new at index 1",
+    "hidden": "cancelled, state restored, retry selects sub:backup at index 1",
+    "post": 0
+  },
+  "dashboard_summary": {
+    "total": 136,
+    "passed": 136,
+    "failed": 0,
+    "popup_records": 8,
+    "retry_records": 6,
+    "press_keys": 12,
+    "popup_keys": 8,
+    "prior_keys_equal": true,
+    "prior_cases": 136
+  },
+  "x11_summary": {
+    "expected": 42,
+    "collected": 30,
+    "errors": 1,
+    "executed": 0,
+    "passed": 0,
+    "failed": 0,
+    "cause": "tests/test_subscription_pipeline.py import error",
+    "prior_cases": 42
+  },
+  "panel_state_summary": {
+    "expected": 12,
+    "collected": 0,
+    "errors": 1,
+    "executed": 0,
+    "cause": "tests/test_subscription_pipeline.py import error",
+    "prior_cases": 12
+  },
+  "contract_summary": {
+    "status": "FAIL",
+    "rc": 1,
+    "reason": "read() raised ValueError junit_identity on error XMLs before steps comparison; steps PANEL_STATE=2, X11=2 vs expected 0; contract-check.log 1627 bytes traceback",
+    "unique_expected": 148,
+    "unique_verified": "136 DASHBOARD only; PANEL_STATE/X11 not executed"
+  },
+  "prior_comparison": {
+    "DASHBOARD": "PASS 136/136 keys equal, all passed",
+    "X11": "not comparable: current XML has 1 error testcase vs prior 42",
+    "PANEL_STATE": "not comparable: current XML has 1 error testcase vs prior 12",
+    "prior_hashes": [
+      "DASHBOARD 59c0da84…",
+      "X11 918649b9…",
+      "PANEL_STATE 8dce8121…"
+    ],
+    "current_hashes": [
+      "DASHBOARD 38cb1934…",
+      "X11 b150cbfe…",
+      "PANEL_STATE 3c5872ba…"
+    ]
+  },
+  "local_notes": [
+    "A/B/C/D executed as written; no card fixes; D captured evidence and exited RC=1",
+    "JUnit popup tables are taken from guest DASHBOARD.xml; X11 has no popup properties because collection stopped before tests ran"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "candidate refactor breaks test_subscription_pipeline.py; PANEL_STATE and X11 do not run; 148 unique and X11 press/popup/retry unverified",
+    "DASHBOARD popup retry behavior is confirmed; X11 not executed",
+    "R5 installation on working gateway still requires separate owner decision, fresh strict precheck and verified copy"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "e023a6d83b891f20d8bcda919ebe094a7429ff5b824deb4612c5b1c71381b077",
+    "B.log": "a30a73a664f74c0e6b68c08166550574f178cfcc13d0441449638e7c89ca0e4a",
+    "vm-serial.log": "ae375fbad7f5f3006b9ca869138c0bb3e15ea8ff7596debc922412749f44cf2d",
+    "IMAGE-CHECK.log": "99bdc3e49e294f951741d76e84857a055e7af9c7c678fdae771975771ad8b72f",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "CONTROL.xml": "f5c75a48abbcf2ebf534ffb3aa5a43d8b7c5741ab54aa2ea79d6f4b0fc77b41f",
+    "CONTROL.log": "a3d4ae0e671b02c8cd10b979bb34d7b04cbd715dedba4a0aed71868a0316a19c",
+    "PANEL_STATE.xml": "3c5872bad65dfa6863802b4a1bce80139c184aef14998fd76b34fc8b824520e1",
+    "PANEL_STATE.log": "e7198cbf7919943c3188548d842fb893db8bd21dcafc4a7daad4cae8ee17b891",
+    "DASHBOARD.xml": "38cb19349f892a76a2830a3b8d743b76250bd5291d54ae5124543102f949543e",
+    "DASHBOARD.log": "936c887574027db8e01f489d4c7be7601bdad5ac82be5ca16ef1f71c8d86a3f4",
+    "X11.xml": "b150cbfe37fde49f0fef4c8bdd6cacd8f337ce8f3dc7bb526d9ab9075c2a9c3d",
+    "X11.log": "fd0513107c2d35eead8f8f9dc9f11a2ae29f285d864759accdcf6be0a71610a3",
+    "contract-check.log": "2d32f6cf04f5f9ae24a2a0250556f9f823fb1fd4347dfe0bf8f4a2459ddb1fb5",
+    "delta.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "r4-modules-before.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r4-modules-after.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r5-modules-before.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "r5-modules-after.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "r4-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "r5-stage.log": "c4f8389a246253415b258e5fc01d23e5d82d4e1e67174abafd79c4de517b7df6",
+    "steps.log": "6ab463cd88b17f52c5c41b453d347e1ceac5a85c3e82de7fffb1f6aa0a8bbc6b",
+    "SHA256SUMS": "ca529203730a20b769af7821047218a624ed64a02d52635b55773ffaa3128a64",
+    "sources.sha256": "b3f4346b8e819b24453afab4eb85b7644d0b94cfe735ba0d7ba2ec0a2527e879"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "18 outputs",
+    "SHA256SUMS",
+    "logs"
+  ]
+}
