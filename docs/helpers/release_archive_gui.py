@@ -75,9 +75,13 @@ if sys.argv[6].startswith("PACKED_YOUTUBE_"):
     sys.path[2:2] = [str(checks), str(checks / "tests")]
 
 print("IMPORTS=INSTALLED_PREFIX", flush=True)
+options = []
+if sys.argv[6].startswith("PACKED_SUBSCRIPTION_POPUP"):
+    # Keep the choice and retry properties in the private JUnit report.
+    options = ["-o", "junit_family=xunit1"]
 raise SystemExit(pytest.main([
     "-c", "/dev/null", "--rootdir", str(checks), "--import-mode=importlib",
-    "-p", "no:cacheprovider", "--junitxml", str(junit), f"{tests}::{sys.argv[5]}",
+    "-p", "no:cacheprovider", "--junitxml", str(junit), *options, f"{tests}::{sys.argv[5]}",
 ]))
 """
 
@@ -141,7 +145,7 @@ def rehearse(
     search_results_focus: bool = False, search_return_focus: bool = False,
     freepool_reply_latency: bool = False, youtube_selective: bool = False,
     subscription_choices: bool = False, subscription_input: bool = False,
-    subscription_switch: bool = False,
+    subscription_switch: bool = False, subscription_refresh: bool = False,
 ) -> int:
     output.mkdir(mode=0o700)
     with TemporaryDirectory(prefix="prefix-", dir=output) as temp:
@@ -169,7 +173,8 @@ def rehearse(
                     raise ValueError(f"the installed {name} differs from the release archive")
             print(f"PACKED_YOUTUBE_BYTES=MATCH FILES={len(YOUTUBE_FILES)}", flush=True)
         check_locations = country_refresh or country_search or location_scroll
-        check_input = subscription_input or subscription_switch
+        check_switch = subscription_switch or subscription_refresh
+        check_input = subscription_input or check_switch
         check_subscriptions = subscription_choices or check_input
         if server_action_focus or source_refresh or check_locations or search_return_focus:
             inputs.append(SIDEBAR_TEST_FILE)
@@ -290,7 +295,7 @@ def rehearse(
                          "stale-mouse", "unmeasured-keyboard", "unmeasured-mouse"),
                         prefix, checks, output, env,
                     ))
-                if subscription_switch:
+                if check_switch:
                     outcomes.append(check_gui(
                         f"PACKED_SUBSCRIPTION_SWITCH{suffix}", platform,
                         "test_other_subscription_switches_without_opening_popup", ("mouse", "keyboard"),
@@ -309,6 +314,22 @@ def rehearse(
                     outcomes.append(check_gui(
                         f"PACKED_SUBSCRIPTION_DIRECTORY{suffix}", platform,
                         "test_subscription_directory_distinguishes_mobile_only_from_hidden", (),
+                        prefix, checks, output, env,
+                    ))
+                if subscription_refresh:
+                    outcomes.append(check_gui(
+                        f"PACKED_SUBSCRIPTION_PRESS{suffix}", platform,
+                        "test_other_subscription_refresh_during_press",
+                        ("details-mouse", "details-keyboard", "reorder-mouse", "reorder-keyboard",
+                         "replacement-mouse", "replacement-keyboard", "hidden-mouse", "hidden-keyboard",
+                         "third-mouse", "third-keyboard", "manual-mouse", "manual-keyboard"),
+                        prefix, checks, output, env,
+                    ))
+                    outcomes.append(check_gui(
+                        f"PACKED_SUBSCRIPTION_POPUP{suffix}", platform,
+                        "test_subscription_popup_refresh_during_choice",
+                        ("details-mouse", "details-keyboard", "reorder-mouse", "reorder-keyboard",
+                         "replacement-mouse", "replacement-keyboard", "hidden-mouse", "hidden-keyboard"),
                         prefix, checks, output, env,
                     ))
         if source_refresh:
@@ -454,6 +475,8 @@ def main() -> int:
                         help="Also verify the second subscription by mouse and keyboard in both Qt backends")
     parser.add_argument("--subscription-switch", action="store_true",
                         help="Include subscription input and the closed picker in both Qt backends")
+    parser.add_argument("--subscription-refresh", action="store_true",
+                        help="Include subscription switching, pending choices and retries during refresh")
     parser.add_argument("--source-refresh", action="store_true",
                         help="Also verify source selection during refresh in the installed Qt sidebar")
     parser.add_argument("--country-refresh", action="store_true",
@@ -484,6 +507,7 @@ def main() -> int:
                           subscription_choices=args.subscription_choices,
                           subscription_input=args.subscription_input,
                           subscription_switch=args.subscription_switch,
+                          subscription_refresh=args.subscription_refresh,
                           source_refresh=args.source_refresh,
                           country_refresh=args.country_refresh,
                           country_search=args.country_search,

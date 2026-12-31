@@ -68,6 +68,20 @@ SUBSCRIPTION_INPUT = SUBSCRIPTION_CHOICES + (
      ("live-keyboard", "live-mouse", "stale-keyboard",
       "stale-mouse", "unmeasured-keyboard", "unmeasured-mouse"), release.TEST_FILE),
 )
+SUBSCRIPTION_SWITCH = SUBSCRIPTION_INPUT + (
+    ("PACKED_SUBSCRIPTION_SWITCH",
+     "test_other_subscription_switches_without_opening_popup",
+     ("mouse", "keyboard"), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_IDENTITY",
+     "test_other_subscription_tracks_identity_across_refresh",
+     (), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_NAME",
+     "test_other_subscription_fits_and_keeps_literal_name",
+     (), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_DIRECTORY",
+     "test_subscription_directory_distinguishes_mobile_only_from_hidden",
+     (), release.TEST_FILE),
+)
 
 
 @pytest.mark.parametrize(("enabled", "xcb_rc", "expected"), [
@@ -144,22 +158,21 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         id="subscription-input",
     ),
     pytest.param(
-        "subscription_switch", SUBSCRIPTION_MODULES,
-        SUBSCRIPTION_INPUT + (
-            ("PACKED_SUBSCRIPTION_SWITCH",
-             "test_other_subscription_switches_without_opening_popup",
-             ("mouse", "keyboard"), release.TEST_FILE),
-            ("PACKED_SUBSCRIPTION_IDENTITY",
-             "test_other_subscription_tracks_identity_across_refresh",
-             (), release.TEST_FILE),
-            ("PACKED_SUBSCRIPTION_NAME",
-             "test_other_subscription_fits_and_keeps_literal_name",
-             (), release.TEST_FILE),
-            ("PACKED_SUBSCRIPTION_DIRECTORY",
-             "test_subscription_directory_distinguishes_mobile_only_from_hidden",
-             (), release.TEST_FILE),
-        ),
+        "subscription_switch", SUBSCRIPTION_MODULES, SUBSCRIPTION_SWITCH,
         id="subscription-switch",
+    ),
+    pytest.param(
+        "subscription_refresh", SUBSCRIPTION_MODULES,
+        SUBSCRIPTION_SWITCH + (
+            ("PACKED_SUBSCRIPTION_PRESS", "test_other_subscription_refresh_during_press",
+             tuple(f"{change}-{method}" for change in
+                   ("details", "reorder", "replacement", "hidden", "third", "manual")
+                   for method in ("mouse", "keyboard")), release.TEST_FILE),
+            ("PACKED_SUBSCRIPTION_POPUP", "test_subscription_popup_refresh_during_choice",
+             tuple(f"{change}-{method}" for change in ("details", "reorder", "replacement", "hidden")
+                   for method in ("mouse", "keyboard")), release.TEST_FILE),
+        ),
+        id="subscription-refresh",
     ),
     pytest.param(
         "source_refresh", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
