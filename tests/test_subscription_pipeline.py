@@ -9,6 +9,7 @@ from test_vpn_ui_dashboard import Qt, QTest, _click_subscription
 from test_vpn_ui_dashboard import dashboard as dashboard
 from test_vpn_ui_dashboard import gateway_state as gateway_state
 
+from vpn_ui.xgw.catalog import MOBILE
 from xgw import config, engine, managed
 from xgw.paths import atomic_write_json
 from xgw.watch import status
@@ -34,15 +35,19 @@ def directory(tmp_path, monkeypatch):
         rig.panel.stop()
 
 
-def _panel_state(rig, reply):
+def _panel_state(rig, reply, *, main_mobile=0):
     snapshot = _snapshot()
     snapshot["members"] = []
     snapshot["spares"] = []
     rows = []
+    labels = ("Белые списки", "БЕЛ. списки", "Списки для мобильного интернета")
     for i in range(125):
         item = dict(source="main", name=f"NL {i}", fingerprint=f"{i:08x}", protocol="vless")
+        is_mobile = i >= 125 - main_mobile
+        if is_mobile:
+            item["name"] = f"{labels[i % len(labels)]} {i}"
         rows.append(item)
-        if i < 15:
+        if i < 15 and not is_mobile:
             snapshot["members"].append(dict(item, tag=f"proxy-nl-{i:04x}", alive=True))
     backup = dict(source="backup", name="FI", fingerprint="ffffffff", protocol="vless")
     if reply == "mobile":
@@ -51,9 +56,10 @@ def _panel_state(rig, reply):
         age = 7200 if reply == "stale" else 1
         snapshot["spares"].append(dict(backup, tag="spare-fi-ffff", verdict="OK",
                                        scanned=time.time() - age))
-    atomic_write_json(engine.inventory_file(rig.paths), {
-        "complete": True, "servers": [*rows, backup],
-    })
+    # A complete refresh can withdraw the last server before the core drops its spare.
+    if reply != "withdrawn":
+        rows.append(backup)
+    atomic_write_json(engine.inventory_file(rig.paths), {"complete": True, "servers": rows})
     status.write_status(rig.paths, snapshot)
     return json.loads(json.dumps(rig.panel.state(), allow_nan=False))
 
@@ -181,3 +187,94 @@ def test_second_subscription_survives_filter_and_refresh(directory, dashboard, q
     click_tab(1)
     check_catalog("responding", True)
     assert picker.currentText().endswith("отвечают 1")
+
+
+@pytest.mark.parametrize("method", ["mouse", "keyboard"])
+@pytest.mark.parametrize("reply", ["live", "mobile", "withdrawn"])
+@pytest.mark.parametrize("main_mobile", [0, 110, 125])
+def test_panel_switch_keeps_both_subscriptions(
+    directory, dashboard, qapp, method, reply, main_mobile, record_property,
+):
+    """The closed picker must still offer both subscriptions when one has no VPN rows."""
+    window, _ = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    picker, switch = pane.source_picker, pane.other_subscription
+    state = _panel_state(directory, reply, main_mobile=main_mobile)
+    normal = 125 - main_mobile
+    mobile = main_mobile + int(reply == "mobile")
+    assert [(sub["name"], sub["servers"]) for sub in state["subscriptions"]] == [
+        ("main", normal), ("backup", int(reply == "live")),
+    ]
+    assert len(state["servers"]) == normal + int(reply == "live")
+    assert len(state["mobile_servers"]) == mobile and state["mobile_lists"] is False
+    if reply == "withdrawn":
+        assert any(row["tag"] == "spare-fi-ffff" for row in state["spares"])
+    bridge.on_state(state)
+    qapp.processEvents()
+    assert picker.itemData(0) == "sub:main" and picker.itemData(1) == "sub:backup"
+    assert picker.findData("sub:hidden") == -1
+    assert (picker.findData(MOBILE) >= 0) == bool(mobile)
+    blocked = [entry for entry in bridge.entries if entry.source == MOBILE]
+    assert len(blocked) == mobile
+    assert not any(entry.responding or entry.choosable for entry in blocked)
+    assert picker.currentData() == "sub:main"
+    assert len(pane.locations.rows) == min(normal, 15)
+    if normal:
+        assert picker.currentText().endswith("отвечают 15")
+    else:
+        assert "обычных серверов нет" in pane.source_note.text()
+    if main_mobile:
+        assert f"Мобильный интернет: {main_mobile}" in pane.source_note.text()
+    main_rows = len(pane.locations.rows)
+
+    changes = []
+    pane.sources.currentRowChanged.connect(changes.append)
+
+    def choose_other(label, target):
+        assert picker.isVisible() and not picker.view().isVisible()
+        assert switch.isVisible() and switch.isEnabled() and switch.text() == label
+        assert switch.source_id == target and label in switch.accessibleName()
+        if method == "mouse":
+            QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+        else:
+            switch.setFocus()
+            QTest.keyClick(switch, Qt.Key.Key_Space)
+        qapp.processEvents()
+        assert picker.currentData() == target and not picker.view().isVisible()
+        assert picker.currentIndex() == pane.sources.currentRow()
+        assert pane.filter.tabData(pane.filter.currentIndex()) == "responding"
+        assert not pane.search.edit.text()
+
+    pane.search.edit.setText("NL")
+    choose_other("2/2 · backup", "sub:backup")
+    assert changes == [1]
+    assert set(pane.locations.rows) == ({"spare-fi-ffff"} if reply == "live" else set())
+    backup_rows = len(pane.locations.rows)
+    if reply != "live":
+        assert pane.source_note.isVisible()
+        expected = "Мобильный интернет: 1" if reply == "mobile" else "Серверов нет"
+        assert expected in pane.source_note.text()
+        pane.filter.setCurrentIndex(0)
+        assert not pane.locations.rows and not pane.choose.isEnabled()
+        pane.filter.setCurrentIndex(1)
+
+    # A later panel poll must neither switch the source nor leave a withdrawn row behind.
+    next_reply = "withdrawn" if reply == "live" else "live"
+    bridge.on_state(_panel_state(directory, next_reply, main_mobile=main_mobile))
+    qapp.processEvents()
+    assert picker.currentData() == "sub:backup" and changes == [1]
+    assert set(pane.locations.rows) == ({"spare-fi-ffff"} if next_reply == "live" else set())
+    refreshed_rows = len(pane.locations.rows)
+    assert switch.text() == "1/2 · main"
+    choose_other("1/2 · main", "sub:main")
+    assert changes == [1, 0] and len(pane.locations.rows) == min(normal, 15)
+    assert switch.text() == "2/2 · backup"
+    record_property("panel_switch", json.dumps({
+        "vpn": [sub["servers"] for sub in state["subscriptions"]],
+        "mobile": len(blocked),
+        "visible": [main_rows, backup_rows, refreshed_rows, len(pane.locations.rows)],
+        "changes": changes,
+        "source": picker.currentData(),
+    }))
