@@ -1,0 +1,1592 @@
+{
+  "schema": 1,
+  "job_id": "p2-subscription-r5-mobile-mix-2026-12-31-64192ac2",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "Qt R5 shows both subscriptions at 0/110/125 mobile rows: main has 125/15/0 normal servers, second live/mobile/withdrawn behaves as expected; 18 new panel_switch cases pass in both modes, closed-picker switch both ways works, withdrawn row disappears while subscription persists; 136 DASHBOARD/30 PANEL_STATE/60 X11 and 166 unique; R4 control 18 expected AttributeError; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "13a4f73ceefaf56bc38ab9151f434ba0bd58cbb0",
+  "task_sha256": "2f51574ced92505807a5e60221ab9304a3e9c7e8c3929b144bfd98a7b1414ccf",
+  "candidate": "64192ac2ea8c403872dfead09a3b854fb23ca4f9",
+  "candidate_sha": "64192ac2ea8c403872dfead09a3b854fb23ca4f9",
+  "parent": "580d2c91702bb183476f72d3f76bd6e6aa898004",
+  "bundle_ref": "refs/heads/codex/subscription-r5-mobile-mix-20261231",
+  "bundle_sha256": "88cacdbe6d0853e97a53bb4ee7e365de5c897072ba5411a9a85ad57838a42fc4",
+  "candidate_tar_sha256": "a4e7a90e1a28dd232050af8abc17876b3c088c23badd3894430587670cba1adc",
+  "parent_tar_sha256": "88e815477585015b68e14274177d79cf87ef36bdb7f9bab418a5b0b7664ab92b",
+  "files_sha256": "c52e6480922cb6a56cc60149a780c299048f2b18a30474d0cd497c88446a6f38",
+  "dashboard_py_sha256": "fbdf80674ea14e675ec6afedb59c52ca89ceb821e8c86d2c076884700d81d62b",
+  "parent_dashboard_sha256": "fbdf80674ea14e675ec6afedb59c52ca89ceb821e8c86d2c076884700d81d62b",
+  "panel_py_sha256": "f916265200adc9f0ca0c02c43687cf5ee4b777e81125962b55d4afddfc2c1ef3",
+  "pipeline_sha256": "b8bc31b91d9d0488642f210454cdc791d0a0cd6f3e2db11f7a06c13a83826a13",
+  "parent_pipeline_sha256": "8248057b6bf76055c1c4c48703e4c189d1f75717ec575ed7799e90bfc697b8ce",
+  "driver_sha256": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+  "exporter_sha256": "644126c0e30c5d7eb91d5ff395ff505bf8c4d483da60d6703e9589feb9267613",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "19b25cec7c9006b84f008d159ea03bbef4178eeb",
+  "prior_report_md_sha256": "6bb4e84e58b5cb0a0083f47774a571f2670911d79e815937b04917e141384922",
+  "prior_report_json_sha256": "0d33bb0a4c849abd29a40683731912c6f63209a6698cbe7eaa87a8b36eeb4eaf",
+  "prior_qt_report_sha": "71aed928d0405fd816f6ff19c0916f2026f22dd8",
+  "prior_qt_report_md_sha256": "bdf8085d07850a788d0354cc8aaaa050e57d3fff834e61fc2c0020beec21f79a",
+  "prior_qt_report_json_sha256": "073595b90e0c679e4f53eecf7ec28f7133f66767d1535dbdb7b0c4e56f129b3e",
+  "prior_dashboard_sha256": "bf1d2cb6c5854cb528440657e6c8d2c87c33b61b285d2b79a4ae53d316fd43da",
+  "prior_x11_sha256": "dcf75210c8817e917bb12998880c01f413963cbc0854ea21aec67c4be4bb62b2",
+  "prior_panel_state_sha256": "94b38bbc8ee5d4ab0f5ab645d38543ca64fe0768c643032a190669dde6183567",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+  "r5_archive_sha256": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+  "r5_sidecar_sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+  "reference_sidebar_sha256": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+  "upgrade_sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+  "started_at_utc": "2026-12-31T09:52:30Z",
+  "finished_at_utc": "2026-12-31T10:22:03Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "sources_lines": 12,
+    "total_files_with_sources": 13,
+    "sources_sha256": "855da7877232bcdb8a7dceeb3b09c2fd45797602848b4a53a820ca4d8e3deea3",
+    "files": {
+      "candidate.tar": "a4e7a90e1a28dd232050af8abc17876b3c088c23badd3894430587670cba1adc",
+      "parent.tar": "88e815477585015b68e14274177d79cf87ef36bdb7f9bab418a5b0b7664ab92b",
+      "candidate.tar.gz": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "candidate.sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "reference.tar.gz": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "reference.sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior-DASHBOARD.xml": "bf1d2cb6c5854cb528440657e6c8d2c87c33b61b285d2b79a4ae53d316fd43da",
+      "prior-X11.xml": "dcf75210c8817e917bb12998880c01f413963cbc0854ea21aec67c4be4bb62b2",
+      "prior-PANEL_STATE.xml": "94b38bbc8ee5d4ab0f5ab645d38543ca64fe0768c643032a190669dde6183567"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "ANCESTRY": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "DELTA_R4": "PASS",
+    "PREFIX": "PASS",
+    "CONTROL": "PASS",
+    "PARENT": "PASS",
+    "PANEL_STATE": "PASS",
+    "DASHBOARD": "PASS",
+    "X11": "PASS",
+    "PRESS": "PASS",
+    "POPUP": "PASS",
+    "RETRY": "PASS",
+    "PANEL_SWITCH": "PASS",
+    "PRIOR_DASHBOARD": "PASS",
+    "PRIOR_X11": "PASS",
+    "PRIOR_PANEL_STATE": "PASS",
+    "CONTRACT": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "c52e6480…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "bundle_sha256": "88cacdbe…",
+      "single_head": true
+    },
+    "ANCESTRY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "rows": [
+        "import 68413ab02fe1dd2b84887eb2c335c1ad3e37bbfc 131 71",
+        "packed 580d2c91702bb183476f72d3f76bd6e6aa898004 132 72",
+        "mobile 64192ac2ea8c403872dfead09a3b854fb23ca4f9 133 73"
+      ],
+      "sha256": "93a1b53f6486019131561c880c95b8ce486da66db8c4dcb8a3dfb0dd1bc47165"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 13,
+      "sources_lines": 12,
+      "sources_sha256": "855da787…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "DELTA_R4": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1"
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "labels": [
+        "r4",
+        "parent-r5",
+        "r5"
+      ],
+      "r4_modules_sha256": "bdfd38e5c4dc6a7dce793f60e0e90bc580e5d73a33a96902e22a219453b82797",
+      "parent_r5_modules_sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+      "r5_modules_sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+      "parent_r5_equals_r5": true,
+      "r4_vs_r5_only_sidebar": true,
+      "imports": "IMPORTS=PREFIX in all phases"
+    },
+    "CONTROL": {
+      "status": "PASS",
+      "rc": 1,
+      "failed": 18,
+      "expected": true,
+      "seconds": 71.47,
+      "reason": "AttributeError: 'Sidebar' object has no attribute 'other_subscription'",
+      "keys_equal_mix": true
+    },
+    "PARENT": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 12,
+      "seconds": 97.48,
+      "note": "parent R5 pipeline; 12 old panel cases"
+    },
+    "PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 30,
+      "seconds": 176.71,
+      "old": 12,
+      "new_mix": 18
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 136,
+      "seconds": 307.28
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 60,
+      "seconds": 314.45
+    },
+    "PRESS": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "PRESS=PASS MOUSE=6 KEYBOARD=6 X11=12"
+    },
+    "POPUP": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "POPUP=PASS MOUSE=4 KEYBOARD=4 X11=8"
+    },
+    "RETRY": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "RETRY=PASS PHASE=DASHBOARD CHOICES=8 CANCELLED=6 REPEATED=6; X11 same"
+    },
+    "PANEL_SWITCH": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "PANEL_SWITCH=PASS CASES=18 PER_BACKEND=18 CONTROL=18",
+      "cases": 18,
+      "per_backend": 18,
+      "control": 18,
+      "both_backends_identical": true
+    },
+    "PRIOR_DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 136,
+      "keys_equal": true
+    },
+    "PRIOR_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "prior_cases": 42,
+      "current_cases": 60,
+      "keys_equal_current_minus_mix": true
+    },
+    "PRIOR_PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "prior_cases": 12,
+      "current_cases": 30,
+      "keys_equal_current_minus_mix": true
+    },
+    "CONTRACT": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "PANEL_SWITCH=PASS CASES=18 PER_BACKEND=18 CONTROL=18; PRESS=PASS MOUSE=6 KEYBOARD=6 X11=12; POPUP=PASS MOUSE=4 KEYBOARD=4 X11=8; CONTRACT=PASS DASHBOARD=136 PANEL_STATE=30 X11=60 UNIQUE=166"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "ancestry": {
+    "rows": [
+      "import 68413ab02fe1dd2b84887eb2c335c1ad3e37bbfc 131 71",
+      "packed 580d2c91702bb183476f72d3f76bd6e6aa898004 132 72",
+      "mobile 64192ac2ea8c403872dfead09a3b854fb23ca4f9 133 73"
+    ],
+    "sha256": "93a1b53f6486019131561c880c95b8ce486da66db8c4dcb8a3dfb0dd1bc47165"
+  },
+  "panel_switch": {
+    "compositions": [
+      {
+        "main_mobile": "0",
+        "reply": "live",
+        "vpn": [
+          125,
+          1
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      {
+        "main_mobile": "0",
+        "reply": "mobile",
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 1,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      {
+        "main_mobile": "0",
+        "reply": "withdrawn",
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      {
+        "main_mobile": "110",
+        "reply": "live",
+        "vpn": [
+          15,
+          1
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      {
+        "main_mobile": "110",
+        "reply": "mobile",
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 111,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      {
+        "main_mobile": "110",
+        "reply": "withdrawn",
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      {
+        "main_mobile": "125",
+        "reply": "live",
+        "vpn": [
+          0,
+          1
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      {
+        "main_mobile": "125",
+        "reply": "mobile",
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 126,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      {
+        "main_mobile": "125",
+        "reply": "withdrawn",
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      }
+    ],
+    "keys": [
+      "0-live",
+      "0-mobile",
+      "0-withdrawn",
+      "110-live",
+      "110-mobile",
+      "110-withdrawn",
+      "125-live",
+      "125-mobile",
+      "125-withdrawn"
+    ],
+    "methods": [
+      "mouse",
+      "keyboard"
+    ],
+    "PANEL_STATE": {
+      "0-live-mouse": {
+        "vpn": [
+          125,
+          1
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-live-keyboard": {
+        "vpn": [
+          125,
+          1
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-mobile-mouse": {
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 1,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-mobile-keyboard": {
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 1,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-withdrawn-mouse": {
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-withdrawn-keyboard": {
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-live-mouse": {
+        "vpn": [
+          15,
+          1
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-live-keyboard": {
+        "vpn": [
+          15,
+          1
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-mobile-mouse": {
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 111,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-mobile-keyboard": {
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 111,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-withdrawn-mouse": {
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-withdrawn-keyboard": {
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-live-mouse": {
+        "vpn": [
+          0,
+          1
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-live-keyboard": {
+        "vpn": [
+          0,
+          1
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-mobile-mouse": {
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 126,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-mobile-keyboard": {
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 126,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-withdrawn-mouse": {
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-withdrawn-keyboard": {
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      }
+    },
+    "X11": {
+      "0-live-mouse": {
+        "vpn": [
+          125,
+          1
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-live-keyboard": {
+        "vpn": [
+          125,
+          1
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-mobile-mouse": {
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 1,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-mobile-keyboard": {
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 1,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-withdrawn-mouse": {
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "0-withdrawn-keyboard": {
+        "vpn": [
+          125,
+          0
+        ],
+        "mobile": 0,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-live-mouse": {
+        "vpn": [
+          15,
+          1
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-live-keyboard": {
+        "vpn": [
+          15,
+          1
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          1,
+          0,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-mobile-mouse": {
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 111,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-mobile-keyboard": {
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 111,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-withdrawn-mouse": {
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "110-withdrawn-keyboard": {
+        "vpn": [
+          15,
+          0
+        ],
+        "mobile": 110,
+        "visible": [
+          15,
+          0,
+          1,
+          15
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-live-mouse": {
+        "vpn": [
+          0,
+          1
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-live-keyboard": {
+        "vpn": [
+          0,
+          1
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-mobile-mouse": {
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 126,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-mobile-keyboard": {
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 126,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-withdrawn-mouse": {
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      },
+      "125-withdrawn-keyboard": {
+        "vpn": [
+          0,
+          0
+        ],
+        "mobile": 125,
+        "visible": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "changes": [
+          1,
+          0
+        ],
+        "source": "sub:main"
+      }
+    },
+    "both_backends_identical": true,
+    "notes": {
+      "vpn": "[normal, live] servers per subscription: 125/15/0 normal for 0/110/125 mobile rows; second has 1 only when reply=live",
+      "mobile": "count of mobile-tagged blocked rows in entries: main_mobile + (reply==mobile)",
+      "visible": "[initial main rows, after switching to backup, after refresh, after returning to main]; capped at 15",
+      "withdrawn": "row removed from both filters while subscription remains in picker and spare stays in core snapshot",
+      "post": 0
+    }
+  },
+  "popup_choice": {
+    "DASHBOARD": {
+      "details": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "reorder": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      }
+    },
+    "X11": {
+      "details": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "reorder": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      }
+    }
+  },
+  "popup_retry": {
+    "DASHBOARD": {
+      "reorder": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      }
+    },
+    "X11": {
+      "reorder": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      }
+    },
+    "counts": {
+      "DASHBOARD": {
+        "choices": 8,
+        "cancelled": 6,
+        "repeated": 6
+      },
+      "X11": {
+        "choices": 8,
+        "cancelled": 6,
+        "repeated": 6
+      }
+    },
+    "details_no_retry": true,
+    "all_repeats_success": true,
+    "post": 0
+  },
+  "sets": {
+    "control": 18,
+    "parent": 12,
+    "panel_state": 30,
+    "dashboard": 136,
+    "x11": 60,
+    "unique": 166,
+    "panel_mix": 18,
+    "prior_dashboard": 136,
+    "prior_x11": 42,
+    "prior_panel_state": 12,
+    "x11_minus_mix": 42,
+    "panel_state_minus_mix": 12
+  },
+  "prior_comparison": {
+    "DASHBOARD": "136/136 keys equal",
+    "X11": "42/42 equal current minus mix",
+    "PANEL_STATE": "12/12 equal current minus mix",
+    "popup_traces": "match prior XML for both modes"
+  },
+  "r2_unknown": [
+    "R2 working gateway still runs a single subscription per owner snapshot; this work verifies synthetic panel catalogs only",
+    "real R2 data with 125 servers, mobile rows or a second subscription was not produced or checked; no claim about live R2 behavior",
+    "R5 installation on working gateway still needs owner decision, strict precheck and verified copy"
+  ],
+  "local_notes": [
+    "A/B/C/D executed as written; no card fixes needed",
+    "all panel_switch and popup values taken from guest JUnit XML for both backends"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline VM only; no gateway access, no CI, no install or approval",
+    "synthetic catalogs only; see r2_unknown",
+    "R5 installation on working gateway still requires separate owner decision, fresh strict precheck and verified copy"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "26aa51cb9ae1d95bc319c90f45538684a0fd7b6835e350d30c4f936332d3e26b",
+    "B.log": "04c7b6551829641c5afbae4980ff92b4af40b9c6ee7ecc67615c8113556602b0",
+    "vm-serial.log": "39cbc3ac36f6691a10dfa30116ed52a888c339f4bdcf66b7adb3173d29d7b396",
+    "IMAGE-CHECK.log": "ab4148130e39a4ec578466a90dad63bbec670d28661b212b702960f6982b501c",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "CONTROL.xml": "b50dabbf1ee9794abf9cae4bcc7f7ec8e28b48e8c5f35c8237912c4590f42805",
+    "CONTROL.log": "3253e1e2135342f3b76e8e1ec355f0862089c4e442e36945aea1491ffadb1c2d",
+    "PARENT.xml": "318d5199a8d1c471d6bcb3ad842c85de1f73f29514a82808aa88cb8e503f7992",
+    "PARENT.log": "55bb9c4632c82b09a6c62cceacd7485243e3a9cbea9258025015aa5c645b0ac8",
+    "PANEL_STATE.xml": "0e715672675aef5507abbdf464581995f54241cd1b60d170972bb38e5b098e3a",
+    "PANEL_STATE.log": "dcb88ecff51b27b3a35450babe9d5dcb9d4ee3e2fc8fe4ad84afe337a1f7facb",
+    "DASHBOARD.xml": "e7ca80d52e90e4ece06cfe22bd69d1b6ea83597caf91af9968e7a1b7d559a310",
+    "DASHBOARD.log": "a73829383ffaa48a8cce429408ed167326b09edcec1b34fb005250c6b0238bc3",
+    "X11.xml": "508a87d2b91dbdc37321b0df3d3cfedc91af55b63ba510d1e6a169755cba3ec9",
+    "X11.log": "e813878b82b9df5e15dcdcd1030903b556509b98f10bf9e6d80b455b3659c4b0",
+    "contract-check.log": "de55e2e628fb6a054f2a4416f51b09fb448df3c46eebc18775365250868c8051",
+    "delta.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "r4-modules-before.sha256": "bdfd38e5c4dc6a7dce793f60e0e90bc580e5d73a33a96902e22a219453b82797",
+    "r4-modules-after.sha256": "bdfd38e5c4dc6a7dce793f60e0e90bc580e5d73a33a96902e22a219453b82797",
+    "parent-r5-modules-before.sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+    "parent-r5-modules-after.sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+    "r5-modules-before.sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+    "r5-modules-after.sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+    "r4-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "parent-r5-stage.log": "c4f8389a246253415b258e5fc01d23e5d82d4e1e67174abafd79c4de517b7df6",
+    "r5-stage.log": "c4f8389a246253415b258e5fc01d23e5d82d4e1e67174abafd79c4de517b7df6",
+    "steps.log": "8ca86737948792af8a05625a6f98a0e3fddfa6d8266833d4f660e5552e389477",
+    "SHA256SUMS": "189565062f03fd03fcca197e484cb621d1b3fb4dda290d3ed83dc061892215e4",
+    "sources.sha256": "855da7877232bcdb8a7dceeb3b09c2fd45797602848b4a53a820ca4d8e3deea3"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "23 outputs",
+    "SHA256SUMS",
+    "logs"
+  ]
+}
