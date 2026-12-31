@@ -1,0 +1,655 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-r6-transfer-2026-12-31-12befc2e",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "single R6 build in new VM matches accepted 4b76a9de (2233108 B) and sidecar 5d480635; OFFSCREEN and X11 each run 44 pipeline cases (38 prior + 6 new first-return); first hidden then restored while second stays selected until explicit click; export_archive moved verified pair to result disk; local copy re-verified; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "host_repack": false,
+  "task_sha": "fe1e1e72bee8b0c13628891ed0fefea42e396e24",
+  "task_sha256": "f8de3ee2298c83f333f2e270f0d27c6d17a5331ed91628a0d4fc8803ca4f17c8",
+  "candidate": "12befc2e273f3b82f8948e229f126dfdbf68a2a8",
+  "candidate_sha": "12befc2e273f3b82f8948e229f126dfdbf68a2a8",
+  "parent": "a403ef1c355bc9d479f0a18e4246342166754958",
+  "bundle_ref": "refs/heads/codex/subscription-r6-transfer-20261231",
+  "bundle_sha256": "76058e566dbdb57eae9bc3f92cc6933763eec4cdad9e1434c785a552c16c796b",
+  "candidate_tar_sha256": "5bea04fcac6ac5eb9d2476dbfc73ebb2c6f2925dcf1daad4b7fb9622f46e02f0",
+  "parent_tar_sha256": "24dfca6a507e244428705d0134ed66e05cfa48d01d6bc4f925d6e8c801cd611b",
+  "files_sha256": "2a44a7fccbb0f02fcb08f303394ba6c57c76a23fb6f81f122507c20d21528edb",
+  "dashboard_py_sha256": "fbdf80674ea14e675ec6afedb59c52ca89ceb821e8c86d2c076884700d81d62b",
+  "panel_py_sha256": "f916265200adc9f0ca0c02c43687cf5ee4b777e81125962b55d4afddfc2c1ef3",
+  "pipeline_sha256": "60ef2732bb5823a50922954c72b241a1bec892f77f3ba1858243c3bf383ba751",
+  "parent_pipeline_sha256": "4d493d439f04822da0973cae5b0b5b9f0b1fb63486af8babac096de7dd57f965",
+  "driver_sha256": "a82e82d6fafc4073599519345b60843a559b09fbf9e4556b59232038fefce52d",
+  "parent_driver_sha256": "5f067c743ba8a5c47cde7dbb9a538771ee90b3757ae2027d652e13b8a4e11a62",
+  "exporter_sha256": "644126c0e30c5d7eb91d5ff395ff505bf8c4d483da60d6703e9589feb9267613",
+  "delta_sha256": "f1fcd3e3b21359ee7e47cf871f453edffed86be0ebc1d840b94f8c3a81cd2f22",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "delta5_sha256": "5d86c257c93a22be492db7a33aa10f77c56193d799d0318b73dd89b0d10c541f",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "watch_panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+  "parent_watch_panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+  "repack_sha256": "84121f598037861f26e15310d7288f70a7522312a42bd127fb32e7ee3b0dd508",
+  "build_release_sha256": "0b700c892719e303d9bdef6a2eb2a430e7e5d9b23603ad6838171d7b9c0e4e26",
+  "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "r6_archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+  "r6_sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+  "r6_archive_bytes": 2233108,
+  "prior_report_sha": "1bcba30cb138dff07f58e70d55f0c236144e8f1a",
+  "prior_report_md_sha256": "cdd0b95e19a91062d5741134d9e682caa3c098881241792f6a3695b7da9cc749",
+  "prior_report_json_sha256": "64a2126346ed507682d93feb4be0225fcd31e773dfa2dbb1d8fb2cccba69f88b",
+  "prior_panel_state_sha256": "579d3950a5a92b2b6137d527885e31750da5e0b6e26557aa5692128cf6d29ec9",
+  "prior_x11_sha256": "da92b253d73011088240951108945903ad002221084418bbdefaef8d3cbd32b4",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "started_at_utc": "2026-12-31T15:02:30Z",
+  "finished_at_utc": "2026-12-31T15:35:48Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "sources_lines": 9,
+    "total_files_with_sources": 10,
+    "sources_sha256": "3fa7b2e0393a07c7b86af60f134e00ee5bf5dc1fe306c98c139f4eeadffa0de9",
+    "files": {
+      "baseline.tar.gz": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "candidate.tar": "5bea04fcac6ac5eb9d2476dbfc73ebb2c6f2925dcf1daad4b7fb9622f46e02f0",
+      "parent.tar": "24dfca6a507e244428705d0134ed66e05cfa48d01d6bc4f925d6e8c801cd611b",
+      "delta": "f1fcd3e3b21359ee7e47cf871f453edffed86be0ebc1d840b94f8c3a81cd2f22",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "delta5": "5d86c257c93a22be492db7a33aa10f77c56193d799d0318b73dd89b0d10c541f",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior-PANEL_STATE.xml": "579d3950a5a92b2b6137d527885e31750da5e0b6e26557aa5692128cf6d29ec9",
+      "prior-X11.xml": "da92b253d73011088240951108945903ad002221084418bbdefaef8d3cbd32b4"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "ANCESTRY": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "REPACK": "PASS",
+    "PREFIX": "PASS",
+    "PANEL_IMPORT": "PASS",
+    "OFFSCREEN": "PASS",
+    "X11": "PASS",
+    "FIRST_RETURN": "PASS",
+    "PRIOR_PANEL_STATE": "PASS",
+    "PRIOR_X11": "PASS",
+    "CONTRACT": "PASS",
+    "EXPORT": "PASS",
+    "SHUTDOWN": "PASS",
+    "TRANSFER": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "host_repack": false
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "2a44a7fc…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "bundle_sha256": "76058e56…",
+      "single_head": true
+    },
+    "ANCESTRY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "rows": [
+        "hidden 392c53c7b7a6f36992337d1a9aff0b190c01f23a 134 74",
+        "archive a403ef1c355bc9d479f0a18e4246342166754958 135 75",
+        "transfer 12befc2e273f3b82f8948e229f126dfdbf68a2a8 136 76"
+      ],
+      "sha256": "5a238ceabf0a30387271ead4968a50713281b750d667c3710de7e564281e21c4"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 10,
+      "sources_lines": 9,
+      "sources_sha256": "3fa7b2e0…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "REPACK": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "REPACK=PASS SHA256=4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48 BYTES=2233108",
+      "archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+      "bytes": 2233108,
+      "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+      "repack_sha256": "84121f598037861f26e15310d7288f70a7522312a42bd127fb32e7ee3b0dd508",
+      "build_release_sha256": "0b700c892719e303d9bdef6a2eb2a430e7e5d9b23603ad6838171d7b9c0e4e26",
+      "host_repack": false
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "files": 636,
+      "modules_sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+      "modules_before_equals_after": true,
+      "panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+      "line": "ARCHIVE=PASS SHA256=4b76a9de…; MANIFEST=MATCH FILES=636; PREFIX=PASS"
+    },
+    "PANEL_IMPORT": {
+      "status": "PASS",
+      "rc": 0,
+      "checks": 4,
+      "phases": {
+        "OFFSCREEN": [
+          "2c77c5a6…",
+          "2c77c5a6…"
+        ],
+        "X11": [
+          "2c77c5a6…",
+          "2c77c5a6…"
+        ]
+      },
+      "path_and_sha_before_after": true
+    },
+    "OFFSCREEN": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 44,
+      "seconds": 259.43,
+      "old": 38,
+      "new_first_return": 6
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 44,
+      "seconds": 276.86,
+      "old": 38,
+      "new_first_return": 6,
+      "prior_x11_total": 68
+    },
+    "FIRST_RETURN": {
+      "status": "PASS",
+      "rc": 0,
+      "keys": {
+        "live-0": {
+          "backup_rows": 1,
+          "main_rows": 15,
+          "mobile": [
+            0,
+            0
+          ],
+          "sources": [
+            1,
+            2
+          ],
+          "chosen": "sub:main"
+        },
+        "live-110": {
+          "backup_rows": 1,
+          "main_rows": 15,
+          "mobile": [
+            0,
+            110
+          ],
+          "sources": [
+            1,
+            2
+          ],
+          "chosen": "sub:main"
+        },
+        "live-125": {
+          "backup_rows": 1,
+          "main_rows": 0,
+          "mobile": [
+            0,
+            125
+          ],
+          "sources": [
+            1,
+            2
+          ],
+          "chosen": "sub:main"
+        },
+        "mobile-0": {
+          "backup_rows": 0,
+          "main_rows": 15,
+          "mobile": [
+            1,
+            1
+          ],
+          "sources": [
+            1,
+            2
+          ],
+          "chosen": "sub:main"
+        },
+        "mobile-110": {
+          "backup_rows": 0,
+          "main_rows": 15,
+          "mobile": [
+            1,
+            111
+          ],
+          "sources": [
+            1,
+            2
+          ],
+          "chosen": "sub:main"
+        },
+        "mobile-125": {
+          "backup_rows": 0,
+          "main_rows": 0,
+          "mobile": [
+            1,
+            126
+          ],
+          "sources": [
+            1,
+            2
+          ],
+          "chosen": "sub:main"
+        }
+      },
+      "both_modes_identical": true,
+      "post": 0
+    },
+    "PRIOR_PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "pipeline": 38,
+      "total": 38,
+      "keys_and_properties_equal": true
+    },
+    "PRIOR_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "pipeline": 38,
+      "total": 68,
+      "keys_and_properties_equal": true
+    },
+    "CONTRACT": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "CONTRACT=PASS UNIQUE=44 OLD=38 NEW=6 PANEL_SWITCH=18 HIDDEN=8 PAIRS=44",
+      "unique": 44,
+      "old": 38,
+      "new": 6,
+      "pairs": 44
+    },
+    "EXPORT": {
+      "status": "PASS",
+      "rc": 0,
+      "lines": [
+        "WRONG_DIGEST=REJECTED",
+        "EXPORT=PASS SHA256=4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+        "REUSE=REJECTED"
+      ],
+      "wrong_digest_rejected": true,
+      "reuse_rejected": true,
+      "exported_archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "exported_sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "TRANSFER": {
+      "status": "PASS",
+      "rc": 0,
+      "host_repack": false,
+      "vm_archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "result_disk_archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "copy_archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "bytes": 2233108,
+      "sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+      "sidecar_exact_line": true,
+      "sha256sums_lines": 14,
+      "sha256sums_verified": true,
+      "copy_identical": true,
+      "local_copy": "artifacts/release-copy/"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "ancestry": {
+    "rows": [
+      "hidden 392c53c7b7a6f36992337d1a9aff0b190c01f23a 134 74",
+      "archive a403ef1c355bc9d479f0a18e4246342166754958 135 75",
+      "transfer 12befc2e273f3b82f8948e229f126dfdbf68a2a8 136 76"
+    ],
+    "sha256": "5a238ceabf0a30387271ead4968a50713281b750d667c3710de7e564281e21c4"
+  },
+  "first_return": {
+    "OFFSCREEN": {
+      "live-0": {
+        "backup_rows": 1,
+        "main_rows": 15,
+        "mobile": [
+          0,
+          0
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "live-110": {
+        "backup_rows": 1,
+        "main_rows": 15,
+        "mobile": [
+          0,
+          110
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "live-125": {
+        "backup_rows": 1,
+        "main_rows": 0,
+        "mobile": [
+          0,
+          125
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "mobile-0": {
+        "backup_rows": 0,
+        "main_rows": 15,
+        "mobile": [
+          1,
+          1
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "mobile-110": {
+        "backup_rows": 0,
+        "main_rows": 15,
+        "mobile": [
+          1,
+          111
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "mobile-125": {
+        "backup_rows": 0,
+        "main_rows": 0,
+        "mobile": [
+          1,
+          126
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      }
+    },
+    "X11": {
+      "live-0": {
+        "backup_rows": 1,
+        "main_rows": 15,
+        "mobile": [
+          0,
+          0
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "live-110": {
+        "backup_rows": 1,
+        "main_rows": 15,
+        "mobile": [
+          0,
+          110
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "live-125": {
+        "backup_rows": 1,
+        "main_rows": 0,
+        "mobile": [
+          0,
+          125
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "mobile-0": {
+        "backup_rows": 0,
+        "main_rows": 15,
+        "mobile": [
+          1,
+          1
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "mobile-110": {
+        "backup_rows": 0,
+        "main_rows": 15,
+        "mobile": [
+          1,
+          111
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      },
+      "mobile-125": {
+        "backup_rows": 0,
+        "main_rows": 0,
+        "mobile": [
+          1,
+          126
+        ],
+        "sources": [
+          1,
+          2
+        ],
+        "chosen": "sub:main"
+      }
+    },
+    "note": "six keys: reply live/mobile x main_mobile 0/110/125; values identical in both modes",
+    "behaviour": "initially main selected; hiding main auto-selects backup (subsources [backup,manual], no main rows or mobile refs, rows = spare if live); restoring main keeps backup selected (index 1, 2/2 · backup, switch 1/2 · main) and rows unchanged; only explicit click selects main (index 0), main_rows 15/15/0; filter responding preserved; mobile entries remain blocked; 0 POST"
+  },
+  "transfer": {
+    "host_repack": false,
+    "vm_build": {
+      "archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+      "bytes": 2233108,
+      "destination": "pin/build"
+    },
+    "result_disk": {
+      "archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+      "bytes": 2233108,
+      "sha256sums_lines": 14,
+      "sha256sums_verified": true,
+      "read_only_inspection": true
+    },
+    "local_copy": {
+      "directory": "artifacts/release-copy",
+      "archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+      "bytes": 2233108,
+      "identical_to_result_disk": true,
+      "sidecar_exact_line": true
+    },
+    "export_checks": {
+      "wrong_digest_rejected": true,
+      "reuse_rejected": true
+    },
+    "note": "archive built only in VM (host_repack=false); host only checked SHA and copied files"
+  },
+  "prior_comparison": {
+    "PANEL_STATE": "38/38 pipeline keys and properties equal to prior XML",
+    "X11": "38/38 pipeline keys and props equal; total prior 68",
+    "panel_switch": "18 pairs match prior",
+    "hidden": "8 pairs hidden_inventory+hidden_transition match prior",
+    "popup": "not part of transfer suite; checked in previous reports",
+    "post": 0
+  },
+  "sets": {
+    "pipeline_offscreen": 44,
+    "pipeline_x11": 44,
+    "old": 38,
+    "new": 6,
+    "unique": 44,
+    "pairs": 44,
+    "panel_switch": 18,
+    "hidden": 8,
+    "prior_panel_state": 38,
+    "prior_x11": 68
+  },
+  "local_notes": [
+    "first run: contract prefix was 'test_subscription_pipeline::' while classnames are 'tests.test_subscription_pipeline::', so len(current)=0; both test suites already passed but contract stopped before export; locally fixed prefix to 'tests.test_subscription_pipeline::' and reran; run1 serial kept",
+    "tests, helper, panel and pins unchanged"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline VM only; synthetic catalogs; conclusions not applicable to working R2 gateway",
+    "R6 installation on working gateway still requires separate owner decision, fresh strict precheck and verified copy"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "5f7155cdd331e853bb26efc2fd36fea065fbe182225b5ae6be99e79ca2169bd9",
+    "B.log": "1c8a444a824cd39a77f40b4b7ea824a4bcc3bda32853e4a2e3aee3385f7c19c6",
+    "vm-serial.log": "40c7005b6412ddcfc6165ebf6e749bcba789692f27d2aa635b3041c6db28136f",
+    "vm-serial-run1.log": "ed0f45e3ce1e22f91caef3650a90321d10200395a660215778402b966c068985",
+    "IMAGE-CHECK.log": "26e4e7e683c4cf55bb8c8360fc151018b516866516bc3417af545e06342a68b2",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "OFFSCREEN.xml": "739b78d805a195854c2e1a2c6f80c25d7bd15d1102cbd251873a8e7b4b51c8eb",
+    "OFFSCREEN.log": "00d1bfd9546892243978dfc9def6892c3b5019bacbe2db864274f8462aea360a",
+    "X11.xml": "33acbb38bdc0507688f5f1d1a2b42e64027d9e6e296ffb9092533715625af44a",
+    "X11.log": "1233e4191666230c5769778b6500461c558d66fa8f0f9b448876c1146e8f0550",
+    "contract-check.log": "4240ee539373a991c36b977fbc86d9fe818965f3b0eed8f5ed9de0f5e2af4fce",
+    "export.log": "4792a4581e036a83a0be46593b3b125ffa2d43e37d18653b1bcaee2da2773ace",
+    "repack.log": "415f4a25039cbce552fde2de971e339da38fca4bbffb9db673c8ccf8d168739a",
+    "stage.log": "d36b149fb16ff37797f23f100a65ea84ac2b7e755e17a1f6a4dca0de044005f3",
+    "steps.log": "8d44f95b1d94c4f27821b08afce07e9da8c3ba4ed59dc76e574854af0e8be6a9",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "r6-modules-before.sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+    "r6-modules-after.sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+    "release_archive": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+    "release_sidecar": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+    "SHA256SUMS": "f4800d22977d4bd5cc2f5785455d1d48a76ffda92e35877cba8b8c603314b686",
+    "sources.sha256": "3fa7b2e0393a07c7b86af60f134e00ee5bf5dc1fe306c98c139f4eeadffa0de9"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "14 outputs",
+    "SHA256SUMS",
+    "release pair",
+    "local copy in artifacts/release-copy",
+    "logs"
+  ]
+}
