@@ -1,0 +1,618 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-visibility-2026-12-31-240581e5",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "meaning": "visibility comparison failed: all 6 new test_same_state_subscription_visibility cases fail in both versions and both Qt modes because after switching to \"Все\" the live UI contains an extra empty 'manual' group (main, backup, manual:0), while the new test expects exactly main+backup (2 groups). R2 control 0/6; R6 44 allowed old cases pass but 6 new fail; prior XML old 44 keys/properties match manually; contract stops at steps.log; shutdown clean",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "packages_installed": 0,
+  "post_requests": 0,
+  "task_sha": "c5fc20f1ae8c19e14112e9516522891d37f1d0fb",
+  "task_sha256": "7bc37e067eb5ad12fe15f6909b3cdea024a221b62fb0c9f2154eefc74f7f2ed0",
+  "candidate": "240581e5d97cb537fb58252047ce863539d0061a",
+  "candidate_sha": "240581e5d97cb537fb58252047ce863539d0061a",
+  "parent": "bbdcb44eb1d9b9739c7afba3952cd729aea89d83",
+  "bundle_ref": "refs/heads/codex/subscription-visibility-20261231",
+  "bundle_sha256": "960feadd7bdd80549f0d13abb222aeff7ec3781f08a2f65287dd4805f7cfc35e",
+  "candidate_tar_sha256": "2bef265fd1b2121f61b7af1ed7e2580371de5053da235f47335bd8b2ebc4601f",
+  "parent_tar_sha256": "a312ad9bbff51f41650c99b5e32afbf1847d2dd07dc1759d7689c025bc5ac8b8",
+  "files_sha256": "c52e6480922cb6a56cc60149a780c299048f2b18a30474d0cd497c88446a6f38",
+  "pipeline_sha256": "f435f001d78fce06aa06d59c28b9282a126b5839eba61633308ab735004eabb5",
+  "parent_pipeline_sha256": "60ef2732bb5823a50922954c72b241a1bec892f77f3ba1858243c3bf383ba751",
+  "prefix_sha256": "a82e82d6fafc4073599519345b60843a559b09fbf9e4556b59232038fefce52d",
+  "delta_sha256": "f1fcd3e3b21359ee7e47cf871f453edffed86be0ebc1d840b94f8c3a81cd2f22",
+  "delta5_sha256": "5d86c257c93a22be492db7a33aa10f77c56193d799d0318b73dd89b0d10c541f",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r6_archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+  "r6_sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+  "panel_sha256": {
+    "R2": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+    "R6": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d"
+  },
+  "sidebar_sha256": {
+    "R2": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+    "R6": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd"
+  },
+  "status_sha256": {
+    "R2": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "R6": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+  },
+  "module_lists": {
+    "R2_before": "16b564136bd3702506810c8f9029a3c2398954e405fd95318284414b9bdff608",
+    "R2_after": "16b564136bd3702506810c8f9029a3c2398954e405fd95318284414b9bdff608",
+    "R6_before": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+    "R6_after": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56"
+  },
+  "prior_report_sha": "94eb43fd2bfce5a5a57ab02dfb5994aea129e30a",
+  "prior_report_md_sha256": "0e48e7e2e8f6f5de80a55244fa63d9efbf63b53ac74bf886167d793009432237",
+  "prior_report_json_sha256": "fc9efad232a1b6e1eab98ad3b9cb468c4ef30f2c067df039833f7fda5d650a08",
+  "prior_qt_report_sha": "530c3f12c3231c290a79ac1d65f3bfdbffa5330a",
+  "prior_offscreen_sha256": "739b78d805a195854c2e1a2c6f80c25d7bd15d1102cbd251873a8e7b4b51c8eb",
+  "prior_x11_sha256": "33acbb38bdc0507688f5f1d1a2b42e64027d9e6e296ffb9092533715625af44a",
+  "control_report_sha": "3cd394fe706e79030e67fa01e20842ef753aeca1",
+  "control_report_md_sha256": "89acbab825bbf077d5a8637988004ae22513380666592d8ead06a94fddb76815",
+  "control_report_json_sha256": "71a35197a2f82914bd36811b6a322d107fd7711877044996a0e2f89d7bc3f737",
+  "started_at_utc": "2026-12-31T18:22:40Z",
+  "finished_at_utc": "2026-12-31T18:57:52Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "sources_lines": 10,
+    "total_files_with_sources": 11,
+    "sources_sha256": "12aa3026b84c2360c8ebab7809e4717476f28b66ff7ed5984c478beab70cfcc0",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar": "2bef265fd1b2121f61b7af1ed7e2580371de5053da235f47335bd8b2ebc4601f",
+      "delta": "f1fcd3e3b21359ee7e47cf871f453edffed86be0ebc1d840b94f8c3a81cd2f22",
+      "delta5": "5d86c257c93a22be492db7a33aa10f77c56193d799d0318b73dd89b0d10c541f",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "parent.tar": "a312ad9bbff51f41650c99b5e32afbf1847d2dd07dc1759d7689c025bc5ac8b8",
+      "prior-OFFSCREEN.xml": "739b78d805a195854c2e1a2c6f80c25d7bd15d1102cbd251873a8e7b4b51c8eb",
+      "prior-X11.xml": "33acbb38bdc0507688f5f1d1a2b42e64027d9e6e296ffb9092533715625af44a",
+      "r6.sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+      "r6.tar.gz": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "ANCESTRY": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "DELTA_R2": "PASS",
+    "PREFIX_R2": "PASS",
+    "PREFIX_R6": "PASS",
+    "R2-OFFSCREEN": "FAIL",
+    "R2-X11": "FAIL",
+    "R6-OFFSCREEN": "FAIL",
+    "R6-X11": "FAIL",
+    "PRIOR_OFFSCREEN": "MATCH_MANUAL",
+    "PRIOR_X11": "MATCH_MANUAL",
+    "CONTRACT": "FAIL",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "FAIL",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "ANCESTRY": {
+      "status": "PASS",
+      "rc": 0,
+      "rows": [
+        "rollback 7edb9312eaac94a3d4db1d19305714eceef94e13 137 77",
+        "window bbdcb44eb1d9b9739c7afba3952cd729aea89d83 138 78",
+        "visibility 240581e5d97cb537fb58252047ce863539d0061a 139 79"
+      ],
+      "sha256": "8ebf96736c33986828adb40212ffebc3aaa07040c013e199bbb2126c254d80cf"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "count": 11,
+      "sources_lines": 10,
+      "sources_sha256": "12aa3026…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "env_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=8"
+    },
+    "PREFIX_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "modules_sha256": "16b564136bd3702506810c8f9029a3c2398954e405fd95318284414b9bdff608",
+      "before_equals_after": true
+    },
+    "PREFIX_R6": {
+      "status": "PASS",
+      "rc": 0,
+      "modules_sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+      "before_equals_after": true
+    },
+    "R2-OFFSCREEN": {
+      "status": "FAIL",
+      "rc": 1,
+      "cases": 6,
+      "passed": 0,
+      "failed": 6,
+      "seconds": 27.78
+    },
+    "R2-X11": {
+      "status": "FAIL",
+      "rc": 1,
+      "cases": 6,
+      "passed": 0,
+      "failed": 6,
+      "seconds": 30.21
+    },
+    "R6-OFFSCREEN": {
+      "status": "FAIL",
+      "rc": 1,
+      "cases": 50,
+      "passed": 44,
+      "failed": 6,
+      "seconds": 202.04
+    },
+    "R6-X11": {
+      "status": "FAIL",
+      "rc": 1,
+      "cases": 50,
+      "passed": 44,
+      "failed": 6,
+      "seconds": 230.1
+    },
+    "PRIOR_OFFSCREEN": {
+      "status": "MATCH_MANUAL",
+      "previous": 44,
+      "old_passed": 44,
+      "keys_and_props_equal": true,
+      "contract_printed": false
+    },
+    "PRIOR_X11": {
+      "status": "MATCH_MANUAL",
+      "previous": 44,
+      "old_passed": 44,
+      "keys_and_props_equal": true,
+      "contract_printed": false
+    },
+    "CONTRACT": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "AssertionError at line 9: steps.log != [phase+\" RC=0\"] because all four phases RC=1",
+      "visibility_properties_emitted": 0
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "R2-OFFSCREEN first case: test_same_state_subscription_visibility[0-live] line 460: extra empty manual group in \"Все\""
+    }
+  },
+  "first_failure": {
+    "phase": "R2-OFFSCREEN",
+    "test": "tests/test_subscription_pipeline.py::test_same_state_subscription_visibility[0-live]",
+    "line": 460,
+    "assertion": "assert groups() == dict(zip(names, catalog, strict=True))",
+    "actual": {
+      "main": 125,
+      "backup": 1,
+      "manual": 0
+    },
+    "expected": {
+      "main": 125,
+      "backup": 1
+    },
+    "difference": "extra empty 'manual' group in \"Все\" (0 items)",
+    "same_in": [
+      "R2-X11",
+      "R6-OFFSCREEN",
+      "R6-X11",
+      "all six new cases"
+    ]
+  },
+  "visibility": {
+    "combos": [
+      {
+        "key": "0-live",
+        "mobile": 0,
+        "reply": "live",
+        "main_rows": 125,
+        "main_mobile": 0,
+        "second_catalog": 1,
+        "replies": [
+          15,
+          1
+        ],
+        "managed": 2,
+        "hidden": 1,
+        "responding_groups_R2": 2,
+        "responding_groups_R6": 2,
+        "all_groups_actual": 3,
+        "all_groups_expected": 2,
+        "all_groups_actual_map": {
+          "main": 125,
+          "backup": 1,
+          "manual": 0
+        },
+        "search_groups": null,
+        "closed_labels_R2_expected": 1,
+        "closed_labels_R6_expected": 2,
+        "popup_sources_expected": 2,
+        "list_sources_expected": 2,
+        "second_selected_rows_expected": 1,
+        "observed_through": "responding groups; \"Все\" assertion failed on extra manual:0"
+      },
+      {
+        "key": "0-stale",
+        "mobile": 0,
+        "reply": "stale",
+        "main_rows": 125,
+        "main_mobile": 0,
+        "second_catalog": 1,
+        "replies": [
+          15,
+          0
+        ],
+        "managed": 2,
+        "hidden": 1,
+        "responding_groups_R2": 1,
+        "responding_groups_R6": 2,
+        "all_groups_actual": 3,
+        "all_groups_expected": 2,
+        "all_groups_actual_map": {
+          "main": 125,
+          "backup": 1,
+          "manual": 0
+        },
+        "search_groups": null,
+        "closed_labels_R2_expected": 1,
+        "closed_labels_R6_expected": 2,
+        "popup_sources_expected": 2,
+        "list_sources_expected": 2,
+        "second_selected_rows_expected": 1,
+        "observed_through": "responding groups; \"Все\" assertion failed on extra manual:0"
+      },
+      {
+        "key": "0-waiting",
+        "mobile": 0,
+        "reply": "waiting",
+        "main_rows": 125,
+        "main_mobile": 0,
+        "second_catalog": 1,
+        "replies": [
+          15,
+          0
+        ],
+        "managed": 2,
+        "hidden": 1,
+        "responding_groups_R2": 1,
+        "responding_groups_R6": 2,
+        "all_groups_actual": 3,
+        "all_groups_expected": 2,
+        "all_groups_actual_map": {
+          "main": 125,
+          "backup": 1,
+          "manual": 0
+        },
+        "search_groups": null,
+        "closed_labels_R2_expected": 1,
+        "closed_labels_R6_expected": 2,
+        "popup_sources_expected": 2,
+        "list_sources_expected": 2,
+        "second_selected_rows_expected": 1,
+        "observed_through": "responding groups; \"Все\" assertion failed on extra manual:0"
+      },
+      {
+        "key": "110-live",
+        "mobile": 110,
+        "reply": "live",
+        "main_rows": 15,
+        "main_mobile": 110,
+        "second_catalog": 1,
+        "replies": [
+          15,
+          1
+        ],
+        "managed": 2,
+        "hidden": 1,
+        "responding_groups_R2": 2,
+        "responding_groups_R6": 2,
+        "all_groups_actual": 3,
+        "all_groups_expected": 2,
+        "all_groups_actual_map": {
+          "main": 15,
+          "backup": 1,
+          "manual": 0
+        },
+        "search_groups": null,
+        "closed_labels_R2_expected": 1,
+        "closed_labels_R6_expected": 2,
+        "popup_sources_expected": 2,
+        "list_sources_expected": 2,
+        "second_selected_rows_expected": 1,
+        "observed_through": "responding groups; \"Все\" assertion failed on extra manual:0"
+      },
+      {
+        "key": "110-stale",
+        "mobile": 110,
+        "reply": "stale",
+        "main_rows": 15,
+        "main_mobile": 110,
+        "second_catalog": 1,
+        "replies": [
+          15,
+          0
+        ],
+        "managed": 2,
+        "hidden": 1,
+        "responding_groups_R2": 1,
+        "responding_groups_R6": 2,
+        "all_groups_actual": 3,
+        "all_groups_expected": 2,
+        "all_groups_actual_map": {
+          "main": 15,
+          "backup": 1,
+          "manual": 0
+        },
+        "search_groups": null,
+        "closed_labels_R2_expected": 1,
+        "closed_labels_R6_expected": 2,
+        "popup_sources_expected": 2,
+        "list_sources_expected": 2,
+        "second_selected_rows_expected": 1,
+        "observed_through": "responding groups; \"Все\" assertion failed on extra manual:0"
+      },
+      {
+        "key": "110-waiting",
+        "mobile": 110,
+        "reply": "waiting",
+        "main_rows": 15,
+        "main_mobile": 110,
+        "second_catalog": 1,
+        "replies": [
+          15,
+          0
+        ],
+        "managed": 2,
+        "hidden": 1,
+        "responding_groups_R2": 1,
+        "responding_groups_R6": 2,
+        "all_groups_actual": 3,
+        "all_groups_expected": 2,
+        "all_groups_actual_map": {
+          "main": 15,
+          "backup": 1,
+          "manual": 0
+        },
+        "search_groups": null,
+        "closed_labels_R2_expected": 1,
+        "closed_labels_R6_expected": 2,
+        "popup_sources_expected": 2,
+        "list_sources_expected": 2,
+        "second_selected_rows_expected": 1,
+        "observed_through": "responding groups; \"Все\" assertion failed on extra manual:0"
+      }
+    ],
+    "actual_all_groups": 3,
+    "expected_all_groups": 2,
+    "extra_group": "manual:0",
+    "observed": {
+      "closed_switch": "not reached after line 460; expected R2=1 label (main), R6=2 labels (1/2 · main, 2/2 · backup)",
+      "search": "not reached",
+      "popup": "not reached",
+      "list_sources": "not reached",
+      "selection_second": "not reached",
+      "second_rows_after_select": "not reached (expected 1 in \"Все\" even with 0 fresh replies)",
+      "responding_groups": {
+        "R2": {
+          "live": 2,
+          "stale": 1,
+          "waiting": 1
+        },
+        "R6": {
+          "live": 2,
+          "stale": 2,
+          "waiting": 2
+        }
+      }
+    },
+    "one_label_conditions": "In R2 control with two configured subscriptions and one hidden, the closed desktop switch exposes one label ('main') instead of two; R6 exposes two labels. In the embedded 'Отвечают' list, R2 shows one section when the second subscription has no fresh reply (stale/waiting), while R6 keeps both sections. These label values were not reached in this failed run; they follow the control branch/expectations of the candidate test and the prior R2 observation.",
+    "all_groups_note": "Both R2 and R6 actually show three groups in 'Все': main, backup and an empty manual (0). This is the first observed mismatch; new test expects two. Whether this is an extra empty UI group or an incorrect test expectation requires a product/owner decision; tests were not edited."
+  },
+  "system": {
+    "status": "FAIL",
+    "r2": {
+      "OFFSCREEN": {
+        "rc": 1,
+        "total": 6,
+        "passed": 0,
+        "failed": 6,
+        "seconds": 27.78
+      },
+      "X11": {
+        "rc": 1,
+        "total": 6,
+        "passed": 0,
+        "failed": 6,
+        "seconds": 30.21
+      }
+    },
+    "r6": {
+      "OFFSCREEN": {
+        "rc": 1,
+        "total": 50,
+        "passed": 44,
+        "failed": 6,
+        "seconds": 202.04
+      },
+      "X11": {
+        "rc": 1,
+        "total": 50,
+        "passed": 44,
+        "failed": 6,
+        "seconds": 230.1
+      }
+    },
+    "unique_cases": {
+      "R2": 6,
+      "R6": 50,
+      "old_R6": 44,
+      "new": 6
+    },
+    "modules_before_after_equal": true,
+    "prefix_panel_check": true,
+    "prior": {
+      "OFFSCREEN": {
+        "previous": 44,
+        "old_passed": 44,
+        "props_equal": true,
+        "contract_printed": false
+      },
+      "X11": {
+        "previous": 44,
+        "old_passed": 44,
+        "props_equal": true,
+        "contract_printed": false
+      }
+    },
+    "contract": {
+      "rc": 1,
+      "first_error": "AssertionError at line 9 (steps.log expected all RC=0)",
+      "visibility_properties": 0
+    }
+  },
+  "sets": {
+    "r2_cases": 6,
+    "r6_cases": 50,
+    "r6_old": 44,
+    "r6_new": 6,
+    "unique_r6": 50,
+    "outputs": 18,
+    "sha256sums_lines": 18
+  },
+  "local_notes": [
+    "no local command corrections were required and no test expectations were modified",
+    "all four suites ran; first failure was R2-OFFSCREEN [0-live], then identical failures in all six new cases and both modes/versions",
+    "the failure occurs before record_property('visibility'), so VM XML contains zero visibility properties; the table and JSON mark post-failure fields as not measured",
+    "prior 44 keys and properties matched the prior XML manually; D contract did not print PRIOR_* because it stopped at steps.log",
+    "shutdown, image check and output transfer succeeded despite the test failures"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "network_probes": 0,
+  "limitations": [
+    "synthetic data and temporary prefixes only; no working gateway access",
+    "cause of the single-label/single-section R2 observation on the working gateway remains open; this run reproduces only synthetic state",
+    "post-failure visibility fields (closed switch, popup, selection, second rows, search) were not measured in this run"
+  ],
+  "preservation": {
+    "xml_private": true,
+    "outputs_private": true,
+    "logs_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false
+  },
+  "artifact_hashes": {
+    "DELTA-R2-R6.log": "49980a7430cb57a5dc08ab00829a146ff269f07f81a4ee8e2f9aa19d102c8b19",
+    "R2-OFFSCREEN.log": "0a405ab9fda4a16453d22605cd4e0fce2c5b7175d88c2203fd7a228d9288123c",
+    "R2-OFFSCREEN.xml": "7832f46336a07595560d6603c869a396c402a06c192e4650c1bd1d4c9520a8a5",
+    "R2-X11.log": "6900a32df9cc073609a4b62ad55f6bd71639b87c168886e6e3e4cf65cd116050",
+    "R2-X11.xml": "2513ec20f64257312a57b8300c9d105a788722cea6036d679f963872e1b9ef88",
+    "R2-modules-after.sha256": "16b564136bd3702506810c8f9029a3c2398954e405fd95318284414b9bdff608",
+    "R2-modules-before.sha256": "16b564136bd3702506810c8f9029a3c2398954e405fd95318284414b9bdff608",
+    "R6-OFFSCREEN.log": "6423a7ee7298b603246d2f42720472aba7d46e5fb868e4b24803f3d5351518b6",
+    "R6-OFFSCREEN.xml": "607bf91e1caf28fd11e86c535dc1ac3969a83c27ceadad6b89d5a1f24892e667",
+    "R6-X11.log": "89e9c8561a5f4a27fff730241f2c14cd7320b8e07615591f3f265dd44ceee0c7",
+    "R6-X11.xml": "9cefa4cfa5578558522fbe879bb70e1a62acdc7b8e58f879b657f355191b4901",
+    "R6-modules-after.sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+    "R6-modules-before.sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+    "contract-check.log": "4edafde90a7a0e1ad99aec27d4f038e551b88d7b08c85b3513d015f47f34479d",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "stage-R2.log": "d0b6426f7b4b7b4554523569b26c99049b24f912a51ce0ab21c1ec61602cb81c",
+    "stage-R6.log": "d36b149fb16ff37797f23f100a65ea84ac2b7e755e17a1f6a4dca0de044005f3",
+    "steps.log": "00d9527f7d11969c4e3e6147e0284b3b8531a35fc9bb6f91169939b416ea0cdd",
+    "SHA256SUMS": "d1beb0056ee38f57f24a2c4f98b66b33af5bfcbbbadafc4e63edc21cb12fe65b",
+    "A.log": "74d67499187b20cccf956b960b177658ea5ca44f261a1ef6095428db74c189a6",
+    "B.log": "a52ba1e6cd570dfca12e6f5ead55416425e1046b28dba7b692610aaba003a46e",
+    "vm-serial.log": "7257eb4b14b98018ebcb61ebe4d883f0b4cd16e3a8fd913feb2d2b3518c5a882",
+    "IMAGE-CHECK.log": "65c827d16de2d7b69a85dbd563d72e8bb5ccd23a61ce747c339d44ece5ad6c34",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "sources.sha256": "12aa3026b84c2360c8ebab7809e4717476f28b66ff7ed5984c478beab70cfcc0",
+    "ancestry.txt": "8ebf96736c33986828adb40212ffebc3aaa07040c013e199bbb2126c254d80cf"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "18 outputs",
+    "SHA256SUMS",
+    "XMLs",
+    "logs",
+    "VM overlay and result disk"
+  ]
+}
