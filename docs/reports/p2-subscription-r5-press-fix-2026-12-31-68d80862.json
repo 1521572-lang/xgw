@@ -1,0 +1,550 @@
+{
+  "schema": 1,
+  "job_id": "p2-subscription-r5-press-fix-2026-12-31-68d80862",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "corrected press test passes 128/128 DASHBOARD and 34/34 X11 in both modes; old test on same R5 reproduces 6 expected failures in REPLAY and REPLAY_X11; CONTROL on R4 expects 12 failures, PANEL_STATE 12; prior 116/22/12 keys match and 6 blocked failures are repaired; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "2c09333237d8cae1668b151e673abcab80120925",
+  "task_sha256": "c116ff10eee291e1389fbcfcbc4f1eea8c79e8bf016b103de76011ba2ab187bd",
+  "candidate": "68d8086216b5bf0b09a3b722775c17f8d34b81b3",
+  "candidate_sha": "68d8086216b5bf0b09a3b722775c17f8d34b81b3",
+  "parent": "dc1b703cf8a4aa1e23ebd0799011615630eefac0",
+  "bundle_ref": "refs/heads/codex/subscription-r5-press-fix-20261231",
+  "bundle_sha256": "aa30a08856d73b36ce539305f9376e462b86aeb8d2d155850c7af04b4ede9c53",
+  "candidate_tar_sha256": "107e158ed75bcbd9147b14c3929475c7aa1a322823423deb2d0e5c3e10785d41",
+  "parent_tar_sha256": "a3d5e678223b078c59ae3d828e419d2f0645610300e07a27d7b1fb151388d4d2",
+  "files_sha256": "8961e68805f4e3085499c20a4f4ee4a85dc796bac369bd9b2ea9bd043f5439e0",
+  "dashboard_py_sha256": "fc8c3ee271158f83fcd5aea1f9b11b43fbac26ccf2772b9945b577cb2c14ff77",
+  "parent_dashboard_sha256": "4767be6cfd9c6bcc4911b3f5a197c7065da80f981e8635150b4e9f64f2600a46",
+  "pipeline_sha256": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+  "driver_sha256": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+  "exporter_sha256": "644126c0e30c5d7eb91d5ff395ff505bf8c4d483da60d6703e9589feb9267613",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "59bf5b0cf8933b97b5694ff4d59c3f31cdc2bae7",
+  "prior_report_md_sha256": "c038216b2d8c003ff84dde6577bbd3171b481f98158c0aa65c252de687dc0c51",
+  "prior_report_json_sha256": "3488c08aa1197515420b4c819e27e73b4d79da6f1d01797872a6cd6b186a67f9",
+  "blocked_dashboard_sha256": "d52815a084e9e934335cee2becedbbb1c355351c0a3dad456c7601f46dd865c0",
+  "blocked_x11_sha256": "a610697c431816b475e36193521b4e83327833889f9633a5c979e3b709c47e9e",
+  "prior_qt_report_sha": "67477abbeb553bc166d58e08dad152ed45578ed8",
+  "prior_dashboard_sha256": "20f1a159b927f882291e89fec50f89682b2a528ab7656566829b8d741fad2218",
+  "prior_x11_sha256": "0daefa3145e3017bb522414c1e48e936c1e3cecf1a9bc4b063ccd1297e983b51",
+  "prior_panel_state_sha256": "80a4a6f6bf77fb5db8ce4f8fd4ff5da9c4556e59d4bc984859e2fd9621b17771",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+  "r5_archive_sha256": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+  "r5_sidecar_sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+  "reference_sidebar_sha256": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+  "upgrade_sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+  "started_at_utc": "2026-12-31T03:52:30Z",
+  "finished_at_utc": "2026-12-31T04:41:46Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 15,
+    "sources_sha256": "d543d98af111a450356913a2144e0b5b82e54cf66268daa29b2e79c65fdc2cf0",
+    "files": {
+      "candidate.tar": "107e158ed75bcbd9147b14c3929475c7aa1a322823423deb2d0e5c3e10785d41",
+      "parent.tar": "a3d5e678223b078c59ae3d828e419d2f0645610300e07a27d7b1fb151388d4d2",
+      "candidate.tar.gz": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "candidate.sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "reference.tar.gz": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "reference.sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior-DASHBOARD.xml": "20f1a159b927f882291e89fec50f89682b2a528ab7656566829b8d741fad2218",
+      "prior-X11.xml": "0daefa3145e3017bb522414c1e48e936c1e3cecf1a9bc4b063ccd1297e983b51",
+      "prior-PANEL_STATE.xml": "80a4a6f6bf77fb5db8ce4f8fd4ff5da9c4556e59d4bc984859e2fd9621b17771",
+      "blocked-DASHBOARD.xml": "d52815a084e9e934335cee2becedbbb1c355351c0a3dad456c7601f46dd865c0",
+      "blocked-X11.xml": "a610697c431816b475e36193521b4e83327833889f9633a5c979e3b709c47e9e"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "ANCESTRY": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "DELTA_R4": "PASS",
+    "PREFIX": "PASS",
+    "CONTROL": "PASS",
+    "REPLAY": "PASS",
+    "REPLAY_X11": "PASS",
+    "PANEL_STATE": "PASS",
+    "DASHBOARD": "PASS",
+    "X11": "PASS",
+    "PRESS": "PASS",
+    "PRIOR_DASHBOARD": "PASS",
+    "PRIOR_X11": "PASS",
+    "PRIOR_PANEL_STATE": "PASS",
+    "BLOCKED_XML": "PASS",
+    "CONTRACT": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "8961e688…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "bundle_sha256": "aa30a088…",
+      "single_head": true
+    },
+    "ANCESTRY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "rows": [
+        "handoff 5732051eb55abf13ee384f1b6a8ad763d9ce9c8e 126 66",
+        "press dc1b703cf8a4aa1e23ebd0799011615630eefac0 127 67",
+        "fix 68d8086216b5bf0b09a3b722775c17f8d34b81b3 128 68"
+      ],
+      "sha256": "1bc94cce473661d0131d68c67fac8671a1255c4f30af75fd004bca33a4dbafd9"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 15,
+      "sources_sha256": "d543d98a…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "DELTA_R4": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1"
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "labels": [
+        "r4",
+        "original",
+        "r5"
+      ],
+      "r4_modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+      "original_modules_sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+      "r5_modules_sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+      "original_equals_r5": true,
+      "imports": "IMPORTS=PREFIX in all phases"
+    },
+    "CONTROL": {
+      "status": "PASS",
+      "rc": 1,
+      "failed": 12,
+      "expected": true,
+      "seconds": 33.81,
+      "note": "R4: 12 expected failures missing second subscription button"
+    },
+    "REPLAY": {
+      "status": "PASS",
+      "rc": 1,
+      "failed": 6,
+      "passed": 6,
+      "seconds": 32.45,
+      "expected": true,
+      "failed_keys": [
+        "details-mouse",
+        "details-keyboard",
+        "reorder-mouse",
+        "reorder-keyboard",
+        "replacement-mouse",
+        "replacement-keyboard"
+      ],
+      "lines": [
+        "562",
+        "571"
+      ]
+    },
+    "REPLAY_X11": {
+      "status": "PASS",
+      "rc": 1,
+      "failed": 6,
+      "passed": 6,
+      "seconds": 44.01,
+      "expected": true,
+      "failed_keys": [
+        "details-mouse",
+        "details-keyboard",
+        "reorder-mouse",
+        "reorder-keyboard",
+        "replacement-mouse",
+        "replacement-keyboard"
+      ],
+      "lines": [
+        "562",
+        "571"
+      ]
+    },
+    "PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 12,
+      "failed": 0,
+      "seconds": 87.21
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 128,
+      "failed": 0,
+      "seconds": 290.69
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 34,
+      "failed": 0,
+      "seconds": 181.39
+    },
+    "PRESS": {
+      "status": "PASS",
+      "rc": 0,
+      "mouse": "6/6",
+      "keyboard": "6/6",
+      "x11": "12/12",
+      "control": "12/12",
+      "line": "PRESS=PASS MOUSE=6 KEYBOARD=6 X11=12 CONTROL=12"
+    },
+    "PRIOR_DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 116,
+      "keys_equal_dashboard_minus_press": true
+    },
+    "PRIOR_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 22,
+      "keys_equal_x11_minus_press": true
+    },
+    "PRIOR_PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 12,
+      "keys_equal_panel_state": true
+    },
+    "BLOCKED_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "dashboard_keys": 128,
+      "x11_keys": 34,
+      "failed_equal": 6,
+      "repaired": 6,
+      "line": "BLOCKED_DASHBOARD=MATCH KEYS=128 REPAIRED=6; BLOCKED_X11=MATCH KEYS=34 REPAIRED=6"
+    },
+    "CONTRACT": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "PRESS=PASS MOUSE=6 KEYBOARD=6 X11=12 CONTROL=12; CONTRACT=PASS DASHBOARD=128 PANEL_STATE=12 X11=34 UNIQUE=140"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "ancestry": {
+    "rows": [
+      "handoff 5732051eb55abf13ee384f1b6a8ad763d9ce9c8e 126 66",
+      "press dc1b703cf8a4aa1e23ebd0799011615630eefac0 127 67",
+      "fix 68d8086216b5bf0b09a3b722775c17f8d34b81b3 128 68"
+    ],
+    "sha256": "1bc94cce473661d0131d68c67fac8671a1255c4f30af75fd004bca33a4dbafd9"
+  },
+  "press_cases": [
+    {
+      "scenario": "details",
+      "mouse": "PASS",
+      "keyboard": "PASS",
+      "selected_after_release": "sub:backup",
+      "clicks": "1",
+      "selections": "[\"sub:backup\"]",
+      "switch_source_after": "sub:primary",
+      "note": "поиск очищен"
+    },
+    {
+      "scenario": "reorder",
+      "mouse": "PASS",
+      "keyboard": "PASS",
+      "selected_after_release": "sub:backup",
+      "clicks": "1",
+      "selections": "[\"sub:backup\"]",
+      "switch_source_after": "sub:primary",
+      "note": "поиск очищен"
+    },
+    {
+      "scenario": "replacement",
+      "mouse": "PASS",
+      "keyboard": "PASS",
+      "selected_after_release": "sub:new после нового щелчка",
+      "clicks": "0 до нового щелчка; 1 после",
+      "selections": "[\"sub:new\"]",
+      "switch_source_after": "sub:primary",
+      "note": "до щелчка выбор не менялся; после — new"
+    },
+    {
+      "scenario": "hidden",
+      "mouse": "PASS",
+      "keyboard": "PASS",
+      "selected_after_release": "sub:primary (нажатие отменено)",
+      "clicks": "0",
+      "selections": "[]",
+      "switch_source_after": "пусто/скрыта",
+      "note": "поиск NL сохранён"
+    },
+    {
+      "scenario": "third",
+      "mouse": "PASS",
+      "keyboard": "PASS",
+      "selected_after_release": "sub:primary (нажатие отменено)",
+      "clicks": "0",
+      "selections": "[]",
+      "switch_source_after": "пусто/скрыта",
+      "note": "поиск NL сохранён"
+    },
+    {
+      "scenario": "manual",
+      "mouse": "PASS",
+      "keyboard": "PASS",
+      "selected_after_release": "sub:manual",
+      "clicks": "0",
+      "selections": "[\"sub:manual\"]",
+      "switch_source_after": "пусто/скрыта",
+      "note": "поиск очищен"
+    }
+  ],
+  "press_summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "mouse": "6/6",
+    "keyboard": "6/6",
+    "x11": "12/12",
+    "control_r4": "12/12 expected failures",
+    "post": 0,
+    "two_success": {
+      "details": "backup selected; one click; row change backup",
+      "reorder": "backup selected; one click; row change backup"
+    },
+    "four_cancels": {
+      "replacement": "press cancelled, no clicks/selections; separate click selects new with one click",
+      "hidden": "press cancelled; no clicks; source hidden",
+      "third": "press cancelled; no clicks; source hidden",
+      "manual": "press cancelled; no clicks; row change manual"
+    }
+  },
+  "replay": {
+    "REPLAY": {
+      "failed": 6,
+      "passed": 6,
+      "failed_keys": [
+        "details-mouse",
+        "details-keyboard",
+        "reorder-mouse",
+        "reorder-keyboard",
+        "replacement-mouse",
+        "replacement-keyboard"
+      ],
+      "lines": [
+        "562",
+        "571"
+      ],
+      "evidence": [
+        "sub:primary",
+        "sub:backup",
+        "sub:new",
+        "clicks",
+        "562",
+        "571"
+      ]
+    },
+    "REPLAY_X11": {
+      "failed": 6,
+      "passed": 6,
+      "failed_keys": [
+        "details-mouse",
+        "details-keyboard",
+        "reorder-mouse",
+        "reorder-keyboard",
+        "replacement-mouse",
+        "replacement-keyboard"
+      ],
+      "lines": [
+        "562",
+        "571"
+      ],
+      "evidence": [
+        "sub:primary",
+        "sub:backup",
+        "sub:new",
+        "clicks",
+        "562",
+        "571"
+      ]
+    }
+  },
+  "blocked_xml": {
+    "DASHBOARD": {
+      "keys": 128,
+      "failed_equal": 6,
+      "repaired": 6
+    },
+    "X11": {
+      "keys": 34,
+      "failed_equal": 6,
+      "repaired": 6
+    }
+  },
+  "sets": {
+    "dashboard": 128,
+    "panel_state": 12,
+    "x11": 34,
+    "control": 12,
+    "press": 12,
+    "unique": 140,
+    "x11_minus_panel_state": 22,
+    "x11_minus_panel_state_minus_press": 10,
+    "prior_dashboard": 116,
+    "prior_x11": 22,
+    "prior_panel_state": 12,
+    "panel_state_disjoint_dashboard": true
+  },
+  "local_notes": [
+    "card D compared outcome with string 'failed' in three places, while acceptance_test_gate returns 'failure'; run1 suites matched expectations but contract stopped at line 15; locally replaced three comparisons with 'failure', validated on run1 outputs, then full run2 gave C_RC=0 with populated contract-check.log; tests/candidate/pins unchanged",
+    "run1 outputs kept under artifacts/guest-run1; run2 is the reported evidence"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline VM only; no gateway access, no CI, no install or approval",
+    "R5 installation on working gateway still requires separate owner decision, fresh strict precheck and verified copy"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "9e274dc3c0b72f2f52a936715b33038697ff03ead5563b78d42fc8b0425bcbac",
+    "B.log": "ca09b639834c34d1ac2f832c1e903270d5dfeba48d5fbc5ee9d719780e2e31e1",
+    "vm-serial.log": "8c1ffb2f8cc2855d308a0a73c25dced9aafaacd7b57b73a18a43881063019ba9",
+    "vm-serial-run1.log": "658c71cd52676ec84fb24559433850ee6525c4399ae72b27e85b7024c150399b",
+    "IMAGE-CHECK.log": "83fe3842181ce0666b8113ff6f42b4c273745986e401856c32ce01c829cb37db",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "CONTROL.xml": "6404750afade82195fb384c33d15035e13645158aedd88e8b1d5482feb202ce2",
+    "CONTROL.log": "e64afde3f1f560a57d213f639d0da0f6f03851b65bcb8b33bc392cbbda9d5f3d",
+    "REPLAY.xml": "1100f08568782615d9e6d41c3867d1b9f7b6cbb8e31badf36696999fb9ba0d2c",
+    "REPLAY.log": "4cf7f6583d3f75313b2fd17cf169e6fbe18118c13ed40589072c0e5c71a462b5",
+    "REPLAY_X11.xml": "6bcf5dadac2208759bbde4754ecf461631fa01116bf957302620d10aae3da9cf",
+    "REPLAY_X11.log": "2c88efd5c5df49795103c5f25d931678193a4c715d80fc831122e07d5b7ebf0b",
+    "PANEL_STATE.xml": "62e7eb604eaa4b8a07c4278feddd98594945fcf3205ae28f84b2088b63faf361",
+    "PANEL_STATE.log": "e257dfa6fbe4c413ce0ed5ed9cbbe746cf003a4f0c88064fdcecf11d78f5673c",
+    "DASHBOARD.xml": "f90ed277b1bbdd6ab1404e1472d7297860361b2d1f69fce3b8400655cd7b1ae8",
+    "DASHBOARD.log": "786a5b6e3525c4baf1b13031561249b0713c194ce4b2d0d99467fafe43b1eea1",
+    "X11.xml": "c44082fc002b457dc1273dccc7821dd4633a03e634df193f44c27bc6bad66150",
+    "X11.log": "2c1548f1f3d94774572decd38d7cd2c412b010a2fb55fee511c0e98a9ce0de22",
+    "contract-check.log": "85899632ba060a63dc4b2f59600abb48344d50ee7f0ea2de6de05ecf42f3dda3",
+    "delta.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "r4-modules-before.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r4-modules-after.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "original-modules-before.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "original-modules-after.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "r5-modules-before.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "r5-modules-after.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "r4-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "original-stage.log": "c4f8389a246253415b258e5fc01d23e5d82d4e1e67174abafd79c4de517b7df6",
+    "r5-stage.log": "c4f8389a246253415b258e5fc01d23e5d82d4e1e67174abafd79c4de517b7df6",
+    "steps.log": "0424616e0c7e7e6d8de4cc4e6c99fb29af679e525ff62356658bd92f0dd24c1c",
+    "SHA256SUMS": "52b4c273e83f2526026a41b1e6b3ba9e34dc7e3d44709177bfdae4f2d1c41e6b",
+    "sources.sha256": "d543d98af111a450356913a2144e0b5b82e54cf66268daa29b2e79c65fdc2cf0"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "25 outputs",
+    "SHA256SUMS",
+    "logs"
+  ]
+}
