@@ -5,7 +5,7 @@ import time
 
 import pytest
 from test_panel import Panel, Rig, _snapshot
-from test_vpn_ui_dashboard import Qt, QTest, _click_second_subscription
+from test_vpn_ui_dashboard import Qt, QTest, _click_subscription
 from test_vpn_ui_dashboard import dashboard as dashboard
 from test_vpn_ui_dashboard import gateway_state as gateway_state
 
@@ -80,14 +80,13 @@ def test_panel_state_reaches_second_subscription(directory, dashboard, qapp, met
     assert picker.currentData() == "sub:main"
     assert picker.currentText().startswith("1/2 · main")
     assert picker.currentText().endswith("отвечают 15")
-    assert picker.itemData(1) == "sub:backup" and picker.findData("sub:hidden") == -1
+    assert picker.itemData(0) == "sub:main" and picker.itemData(1) == "sub:backup"
+    assert picker.findData("sub:hidden") == -1
     selected = []
     picker.activated.connect(selected.append)
     picker.setFocus()
     if method == "mouse":
-        _click_second_subscription(
-            picker, qapp, first_source="sub:main", second_source="sub:backup",
-        )
+        _click_subscription(picker, qapp, source="sub:backup")
     else:
         QTest.keyClick(picker, Qt.Key.Key_Down)
     qapp.processEvents()
