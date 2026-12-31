@@ -2,6 +2,8 @@
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 
 def observe(package: Path, desktop: Path) -> str:
@@ -41,8 +43,40 @@ def observe(package: Path, desktop: Path) -> str:
     return "NUMBERED" if numbered else "LEGACY"
 
 
+def observe_hidden(package: Path) -> str:
+    """Distinguish the old panel from the fix without reading a live inventory."""
+    from xgw import config, engine
+    from xgw.watch import panel
+
+    assert Path(panel.__file__).resolve() == package / "watch/panel.py"
+    assert panel.engine is engine
+    cfg = config.Config()
+    cfg.subscriptions = [config.Subscription(name="A", url="https://a.example.org/feed")]
+    cfg.managed.hidden = {"B": "https://b.example.org/feed"}
+    visible = dict(source="A", name="NL", fingerprint="11111111")
+    mobile = dict(source="B", name="Белые списки", fingerprint="11111111")
+    old_spare = dict(source="B", name="FI", fingerprint="22222222", tag="spare-fi-2222")
+    # B is absent from the current settings but present in both the stale feed and core.
+    with patch.object(engine, "load_inventory_snapshot", return_value=([visible, mobile], False)):
+        rows, removed = panel.Panel._servers(
+            SimpleNamespace(paths=None), [], [old_spare], cfg=cfg, include_mobile=True,
+        )
+    assert not removed
+    current, = (row for row in rows if row["source"] == "A")
+    assert current["mobile"] and current["skip"] == "label" and not current.get("tag")
+    if len(rows) == 1:
+        return "FILTERED"
+    assert {(row["source"], row["fingerprint"], row["status"]) for row in rows} == {
+        ("A", "11111111", "skipped"), ("B", "11111111", "skipped"), ("B", "22222222", "spare"),
+    }
+    return "LEGACY"
+
+
 if __name__ == "__main__":
     root = Path("/opt/xgw/lib")
     desktop = root / "xgw/_desktop"
     sys.path[:0] = [str(root), str(desktop)]
-    print(observe(root / "xgw", desktop))
+    if sys.argv[1:] == ["--hidden"]:
+        print(observe_hidden(root / "xgw"))
+    else:
+        print(observe(root / "xgw", desktop))

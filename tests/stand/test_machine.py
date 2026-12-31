@@ -1283,6 +1283,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     mobile_group = os.environ.get("XGW_TEST_RELEASE_MOBILE_GROUP") == "1"
     status_only = os.environ.get("XGW_TEST_RELEASE_STATUS_ONLY") == "1"
     subscription_picker = os.environ.get("XGW_TEST_RELEASE_SUBSCRIPTION_PICKER") == "1"
+    hidden_subscription = os.environ.get("XGW_TEST_RELEASE_SUBSCRIPTION_HIDDEN") == "1"
+    assert not hidden_subscription or subscription_picker
     assert not (status_only and subscription_picker)
     status_pair = status_only or subscription_picker
     if subscription_picker:
@@ -1335,6 +1337,8 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             desktop = readiness.PACKAGE / "_desktop"
             changed.update(desktop / path for path in audit.PICKER_FILES.values())
             changed.update(desktop / "vpn_ui/xgw" / name for name in ("sidebar.py", "catalog.py"))
+        if hidden_subscription:
+            changed.add(readiness.PACKAGE / "watch/panel.py")
         assert {name for name in old if old[name] != new[name]} == changed
 
     def put_cores():
@@ -1687,6 +1691,11 @@ print(json.dumps(observed))
             result = box.run("python3", "-I", "-B", "-c", picker_probe, timeout=30).stdout.strip()
             assert result == ("NUMBERED" if source == release else "LEGACY"), phase
             print(f"RELEASE_SUBSCRIPTION_PICKER {phase} {result}", flush=True)
+        if hidden_subscription:
+            result = box.run("python3", "-I", "-B", "-c", picker_probe, "--hidden",
+                             timeout=30).stdout.strip()
+            assert result == ("FILTERED" if source == release else "LEGACY"), phase
+            print(f"RELEASE_HIDDEN_SUBSCRIPTION {phase} {result}", flush=True)
         for label, checksum in observed.items():
             state = "ABSENT" if checksum is None else f"SHA256={checksum}"
             print(f"RELEASE_{label} {phase} {state}", flush=True)

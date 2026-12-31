@@ -93,7 +93,8 @@ ARCHIVE_QT = {
 
 def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False,
                  mobile: bool = False, status_only: bool = False,
-                 picker: bool = False, pinned_sidebars: bool = False) -> None:
+                 picker: bool = False, pinned_sidebars: bool = False,
+                 pinned_panels: bool = False) -> None:
     target = TARGET | ROUTE_TARGET if routes else TARGET
     if replies:
         target = target | POOL_TARGET
@@ -102,7 +103,7 @@ def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False
     if status_only or picker:
         target = target | {"test_release_status_rollback": 6}
     if picker:
-        target = target | {"test_release_subscription_rollback": 22}
+        target = target | {"test_release_subscription_rollback": 34 if pinned_panels else 22}
     suites = ("TARGET", "SYSTEM", "ARCHIVE_QT") if replies else ("TARGET", "SYSTEM")
     for suite in suites:
         cases = read(directory / f"{suite}.xml", Path.cwd())
@@ -120,7 +121,7 @@ def verify_junit(directory: Path, *, routes: bool = False, replies: bool = False
         else:
             actual = Counter(name.partition("::")[0] for name in names)
             # The original picker audit also reads retained R4 reports.
-            legacy = picker and not pinned_sidebars and actual == (
+            legacy = picker and not pinned_panels and not pinned_sidebars and actual == (
                 target | {"test_release_subscription_rollback": 12})
             if len(set(names)) != len(names) or (actual != target and not legacy):
                 raise ValueError("target_cases")
@@ -150,18 +151,23 @@ def hashes(path: Path, expected: str, *, routes: bool = False,
 def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
            base_stamp: str, new_stamp: str, *, routes: bool = False,
            replies: bool = False, mobile: bool = False, status_only: bool = False,
-           picker: bool = False, sidebars: tuple[str, str] | None = None) -> Counter:
+           picker: bool = False, sidebars: tuple[str, str] | None = None,
+           panels: tuple[str, str] | None = None) -> Counter:
     if base_stamp == new_stamp:
         raise ValueError("same_stamp")
     # R4 and R5 share the NUMBERED catalog and the same seven changed paths.
     # Check the closed-picker implementation independently of the archive labels.
-    if sidebars is not None:
-        if not picker or sidebars[0] == sidebars[1]:
-            raise ValueError("sidebar_inputs")
-        for label, files, expected_hash in zip(("baseline", "upgrade"), (base, new), sidebars,
+    if panels is not None and sidebars is None:
+        raise ValueError("panel_inputs")
+    for key, name, pins in (("SIDEBAR", "sidebar", sidebars), ("PANEL_CODE", "panel", panels)):
+        if pins is None:
+            continue
+        if not picker or pins[0] == pins[1]:
+            raise ValueError(f"{name}_inputs")
+        for label, files, expected_hash in zip(("baseline", "upgrade"), (base, new), pins,
                                                strict=True):
-            if files.get("SIDEBAR") != expected_hash:
-                raise ValueError(f"{label}_sidebar")
+            if files.get(key) != expected_hash:
+                raise ValueError(f"{label}_{name}")
     route_files = ROUTES if routes else {}
     pool_files = POOL if replies else {}
     if not mobile and any(line.startswith("RELEASE_MOBILE_GROUP") for line in lines):
@@ -177,7 +183,8 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         required = {*WEB, *FILES, *ROUTES, *POOL, *PICKER_FILES, "STATUS"}
         if status_only or not mobile or base.keys() != required or new.keys() != required:
             raise ValueError("picker_inputs")
-        if {key for key in base if base[key] != new[key]} != PICKER_DELTA:
+        expected_delta = PICKER_DELTA | {"PANEL_CODE"} if panels is not None else PICKER_DELTA
+        if {key for key in base if base[key] != new[key]} != expected_delta:
             raise ValueError("picker_delta")
     elif any(line.startswith(("RELEASE_SUBSCRIPTION_PICKER", "RELEASE_GUI_BACKEND ",
                               "RELEASE_GUI_OVERVIEW ")) for line in lines):
@@ -218,6 +225,10 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
         keys += ("STATUS", "STATUS_COUNTS")
     if picker:
         keys += (*PICKER_FILES, "SUBSCRIPTION_PICKER")
+    if panels is not None:
+        keys += ("HIDDEN_SUBSCRIPTION",)
+    elif any(line.startswith("RELEASE_HIDDEN_SUBSCRIPTION ") for line in lines):
+        raise ValueError("panel_inputs")
     records = {key: series(key) for key in keys}
     for key, rows in records.items():
         if len(rows) != len(PHASES):
@@ -240,6 +251,8 @@ def verify(lines: list[str], base: dict[str, str], new: dict[str, str],
             for label in PICKER_FILES:
                 checks[label] = f"SHA256={expected[label]}"
             checks["SUBSCRIPTION_PICKER"] = "NUMBERED" if upgraded else "LEGACY"
+        if panels is not None:
+            checks["HIDDEN_SUBSCRIPTION"] = "FILTERED" if upgraded else "LEGACY"
         if status_only or picker:
             checks["STATUS"] = f"SHA256={expected['STATUS']}"
             allowed_counts = ("MATCH",) if upgraded else ("MATCH", "STALE")
@@ -270,9 +283,11 @@ def main(argv=None) -> int:
     parser.add_argument("--mobile-group", action="store_true")
     delta = parser.add_mutually_exclusive_group()
     delta.add_argument("--subscription-picker", action="store_true",
-                       help="require the seven GUI and status changes from R2")
+                       help="check the subscription picker and status changes from R2")
     parser.add_argument("--subscription-sidebars", nargs=2, metavar=("OLD_SHA256", "NEW_SHA256"),
                         help="pin the two sidebar files for --subscription-picker")
+    parser.add_argument("--subscription-panels", nargs=2, metavar=("OLD_SHA256", "NEW_SHA256"),
+                        help="also require the hidden subscription fix and pin both panel files")
     delta.add_argument("--status-only", action="store_true",
                        help="require the R2 to R3 status.py change and both mobile policies")
     for label in ("baseline", "upgrade"):
@@ -286,13 +301,14 @@ def main(argv=None) -> int:
     try:
         options.update(status_only=args.status_only, picker=args.subscription_picker)
         verify_junit(args.log.parent, mobile=mobile, pinned_sidebars=bool(args.subscription_sidebars),
-                     **options)
+                     pinned_panels=bool(args.subscription_panels), **options)
         base = hashes(args.inputs / "baseline.tar.gz", args.baseline_sha256, **options)
         new = hashes(args.inputs / "upgrade.tar.gz", args.upgrade_sha256, **options)
         sidebars = tuple(args.subscription_sidebars) if args.subscription_sidebars else None
+        panels = tuple(args.subscription_panels) if args.subscription_panels else None
         result = verify(args.log.read_text(encoding="utf-8").splitlines(), base, new,
                         args.baseline_stamp, args.upgrade_stamp, mobile=mobile,
-                        sidebars=sidebars, **options)
+                        sidebars=sidebars, panels=panels, **options)
     except (OSError, KeyError, ValueError, EOFError, tarfile.TarError, ParseError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) and str(exc).isidentifier() else (
             type(exc).__name__
@@ -312,6 +328,8 @@ def main(argv=None) -> int:
         if sidebars:
             upgraded = len(UPGRADED_PHASES)
             extra += f" SIDEBAR_BASE={size - upgraded} SIDEBAR_UPGRADE={upgraded}"
+        if panels:
+            extra += f" HIDDEN_SUBSCRIPTION={size} PANEL_BASE={size - upgraded} PANEL_UPGRADE={upgraded}"
     if args.status_only or args.subscription_picker:
         files += 1
         extra += f" STATUS_COUNTS={size}"
