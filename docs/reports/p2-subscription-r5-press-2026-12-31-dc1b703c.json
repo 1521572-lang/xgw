@@ -1,0 +1,457 @@
+{
+  "schema": 1,
+  "job_id": "p2-subscription-r5-press-2026-12-31-dc1b703c",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "new press/release tests select the intended subscription (backup for details/reorder, new for replacement), but 6/12 scenarios fail in both modes because the test records switch.source_id after the product slot already refreshed it to the other subscription (primary); hidden/third/manual pass and 6 click assertions fail; shipped R5 tree and gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "ee8cb0b90fb6b30c8b6bad0a7747fde8151c8fde",
+  "task_sha256": "136d1543faf49258ab94c735c86a6c637fc88d399f6e487a3989662932364c9b",
+  "candidate": "dc1b703cf8a4aa1e23ebd0799011615630eefac0",
+  "candidate_sha": "dc1b703cf8a4aa1e23ebd0799011615630eefac0",
+  "parent": "5732051eb55abf13ee384f1b6a8ad763d9ce9c8e",
+  "bundle_ref": "refs/heads/codex/subscription-r5-press-20261231",
+  "bundle_sha256": "a5a48505e23ef30b1d80fbf6e6df1bc84831cd0133d0ec0746373dc6efba0030",
+  "candidate_tar_sha256": "a3d5e678223b078c59ae3d828e419d2f0645610300e07a27d7b1fb151388d4d2",
+  "parent_tar_sha256": "55ce602c781c67856f365698748edea505cc4810b4f883972c0a2a8be36ae103",
+  "files_sha256": "8961e68805f4e3085499c20a4f4ee4a85dc796bac369bd9b2ea9bd043f5439e0",
+  "dashboard_py_sha256": "4767be6cfd9c6bcc4911b3f5a197c7065da80f981e8635150b4e9f64f2600a46",
+  "parent_dashboard_sha256": "326c07a357b5ddbd0e220b738c4f8d54aa4860b70545f9c005a01127dfbc571f",
+  "pipeline_sha256": "5b49c59cb5950b7133d43d546c58d52107d757a19e99d573ebd4bd3a6945e21c",
+  "driver_sha256": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+  "exporter_sha256": "644126c0e30c5d7eb91d5ff395ff505bf8c4d483da60d6703e9589feb9267613",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "d107958b8779ecd5f9c20ed35b5b2420b8aa24c1",
+  "prior_report_md_sha256": "81877b0f609dbb21eda10a0884c055aba2e69f56810d00a330f28dc5d85bad8d",
+  "prior_report_json_sha256": "bd1685cee01becd681a0d9cef996bae1a7f088d5ea2c36902931d24ba5bdb9f2",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+  "r5_archive_sha256": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+  "r5_sidecar_sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+  "reference_sidebar_sha256": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+  "upgrade_sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+  "started_at_utc": "2026-12-31T03:02:30Z",
+  "finished_at_utc": "2026-12-31T03:39:02Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 12,
+    "sources_sha256": "4267f8505e9fb5036be72d1a1714dec31c2549950890cdae9e3cfbecc6cf42cd",
+    "files": {
+      "candidate.tar": "a3d5e678223b078c59ae3d828e419d2f0645610300e07a27d7b1fb151388d4d2",
+      "candidate.tar.gz": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "candidate.sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "reference.tar.gz": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "reference.sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "prior-DASHBOARD.xml": "20f1a159b927f882291e89fec50f89682b2a528ab7656566829b8d741fad2218",
+      "prior-X11.xml": "0daefa3145e3017bb522414c1e48e936c1e3cecf1a9bc4b063ccd1297e983b51",
+      "prior-PANEL_STATE.xml": "80a4a6f6bf77fb5db8ce4f8fd4ff5da9c4556e59d4bc984859e2fd9621b17771"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "ANCESTRY": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "DELTA_R4": "PASS",
+    "PREFIX": "PASS",
+    "CONTROL": "PASS",
+    "PANEL_STATE": "PASS",
+    "DASHBOARD": "FAIL",
+    "X11": "FAIL",
+    "PRESS": "FAIL",
+    "PRIOR_DASHBOARD": "PASS",
+    "PRIOR_X11": "PASS",
+    "PRIOR_PANEL_STATE": "PASS",
+    "CONTRACT": "FAIL",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "BLOCKED",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": {
+    "phase": "DASHBOARD",
+    "test": "test_other_subscription_refresh_during_press[details-mouse]",
+    "line": "tests/test_vpn_ui_dashboard.py:562",
+    "message": "assert clicks == ['sub:backup'] -> ['sub:primary']",
+    "cause": "clicked has no payload; product slot _select_other_subscription runs before test lambda, selects backup and refreshes other_subscription to primary; test lambda then reads switch.source_id=primary",
+    "scope": "6 cases in DASHBOARD and X11: details/reorder/replacement x mouse/keyboard; replacement fails at line 571 on separate click recording primary instead of new"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "8961e688…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "bundle_sha256": "a5a48505…",
+      "single_head": true
+    },
+    "ANCESTRY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "rows": [
+        "backup c2ad93b47e97ed41ddbcc0f5d1f66a4e15a6a57a 125 65",
+        "handoff 5732051eb55abf13ee384f1b6a8ad763d9ce9c8e 126 66",
+        "press dc1b703cf8a4aa1e23ebd0799011615630eefac0 127 67"
+      ],
+      "sha256": "cc1f973b4aedf261fe150de2dd99206156be522ae34cb876f0428add12c7964e",
+      "discrepancy_62_65": "saved handoff A.log contains no parent ancestry command; parent was not asserted there; 62 in prior report was a prose error; actual 65"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 12,
+      "sources_sha256": "4267f850…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "DELTA_R4": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1"
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "labels": [
+        "r4",
+        "r5"
+      ],
+      "r4_modules_sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+      "r5_modules_sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+      "imports": "IMPORTS=PREFIX in all phases"
+    },
+    "CONTROL": {
+      "status": "PASS",
+      "rc": 1,
+      "failed": 12,
+      "expected": true,
+      "note": "R4: all 12 new cases fail with missing second subscription button; expected"
+    },
+    "PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 12,
+      "failed": 0,
+      "seconds": 94.66
+    },
+    "DASHBOARD": {
+      "status": "FAIL",
+      "rc": 1,
+      "passed": 122,
+      "failed": 6,
+      "seconds": 290.9,
+      "first_error": "line 562 assert clicks == backup -> primary (details/reorder); line 571 assert clicks == new -> primary (replacement)"
+    },
+    "X11": {
+      "status": "FAIL",
+      "rc": 1,
+      "passed": 28,
+      "failed": 6,
+      "seconds": 182.79,
+      "first_error": "same 6 press cases in xcb"
+    },
+    "PRESS": {
+      "status": "FAIL",
+      "rc": 1,
+      "total": 12,
+      "passed": [
+        "hidden-mouse",
+        "hidden-keyboard",
+        "third-mouse",
+        "third-keyboard",
+        "manual-mouse",
+        "manual-keyboard"
+      ],
+      "failed": [
+        "details-mouse",
+        "details-keyboard",
+        "reorder-mouse",
+        "reorder-keyboard",
+        "replacement-mouse",
+        "replacement-keyboard"
+      ],
+      "per_method": {
+        "mouse": "3 fail, 3 pass",
+        "keyboard": "3 fail, 3 pass"
+      }
+    },
+    "PRIOR_DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 116,
+      "keys_equal_dashboard_minus_press": true,
+      "note": "verified manually; contract did not reach this assertion"
+    },
+    "PRIOR_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 22,
+      "keys_equal_x11_minus_press": true,
+      "note": "verified manually"
+    },
+    "PRIOR_PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 12,
+      "keys_equal_panel_state": true,
+      "note": "verified manually"
+    },
+    "CONTRACT": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "contract-check stopped at steps assertion (DASHBOARD RC=1, X11 RC=1); contract-check.log 0 bytes; all other structural assertions verified manually"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": 1,
+      "first_error": "6 new press cases fail in both offscreen and X11: test observes clicked source_id after product handler changed it to the other subscription (primary); actual picker selection is correct"
+    }
+  },
+  "press_cases": [
+    [
+      "details",
+      "mouse",
+      "FAIL line 562: clicks=['sub:primary'], expected ['sub:backup']",
+      "FAIL line 562: clicks=['sub:primary'], expected ['sub:backup']",
+      "sub:backup",
+      "1 (recorded primary)"
+    ],
+    [
+      "reorder",
+      "mouse",
+      "FAIL line 562: clicks=['sub:primary'], expected ['sub:backup']",
+      "FAIL line 562: clicks=['sub:primary'], expected ['sub:backup']",
+      "sub:backup",
+      "1 (recorded primary)"
+    ],
+    [
+      "replacement",
+      "mouse",
+      "FAIL line 571: clicks=['sub:primary'], expected ['sub:new']",
+      "FAIL line 571: clicks=['sub:primary'], expected ['sub:new']",
+      "sub:new after separate click",
+      "0 before new click; 1 (recorded primary) after"
+    ],
+    [
+      "hidden",
+      "mouse",
+      "PASS; press cancelled, clicks=0",
+      "PASS; press cancelled, clicks=0",
+      "sub:primary",
+      "0"
+    ],
+    [
+      "third",
+      "mouse",
+      "PASS; press cancelled, clicks=0",
+      "PASS; press cancelled, clicks=0",
+      "sub:primary",
+      "0"
+    ],
+    [
+      "manual",
+      "mouse",
+      "PASS; press cancelled, clicks=0",
+      "PASS; press cancelled, clicks=0",
+      "sub:manual",
+      "0"
+    ]
+  ],
+  "press_analysis": {
+    "selected_after_release_diagnostic": {
+      "details": "sub:backup",
+      "reorder": "sub:backup",
+      "replacement": "sub:primary (press cancelled); sub:new after separate click",
+      "hidden": "sub:primary",
+      "third": "sub:primary",
+      "manual": "sub:manual"
+    },
+    "clicks_observed": {
+      "details": [
+        "sub:primary"
+      ],
+      "reorder": [
+        "sub:primary"
+      ],
+      "replacement": "[] before new click; ['sub:primary'] after separate click",
+      "hidden": [],
+      "third": [],
+      "manual": []
+    },
+    "expected": {
+      "details": [
+        "sub:backup"
+      ],
+      "reorder": [
+        "sub:backup"
+      ],
+      "replacement": [
+        "sub:new"
+      ]
+    },
+    "note": "selection by picker matches intent; the clicked-list assertion reads mutable switch.source_id after the product's selection handler already updated it; diagnostic run on host with same candidate tree, offscreen, not part of VM contract",
+    "post_requests": 0
+  },
+  "ancestry": {
+    "rows": [
+      "backup c2ad93b47e97ed41ddbcc0f5d1f66a4e15a6a57a 125 65",
+      "handoff 5732051eb55abf13ee384f1b6a8ad763d9ce9c8e 126 66",
+      "press dc1b703cf8a4aa1e23ebd0799011615630eefac0 127 67"
+    ],
+    "sha256": "cc1f973b4aedf261fe150de2dd99206156be522ae34cb876f0428add12c7964e",
+    "discrepancy": "handoff A.log has no parent rev-list command; prior report's 62 was prose error; actual 65; previous report not edited"
+  },
+  "sets": {
+    "dashboard": 128,
+    "panel_state": 12,
+    "x11": 34,
+    "control": 12,
+    "press": 12,
+    "press_failed": 6,
+    "unique": 140,
+    "prior_dashboard": 116,
+    "prior_x11": 22,
+    "prior_panel_state": 12,
+    "prior_keys_match": true,
+    "control_equals_press": true,
+    "x11_subset_union": true,
+    "x11_minus_panel_state": 22
+  },
+  "local_notes": [
+    "D was locally patched to copy artifacts and compute SHA256SUMS before the contract assertion so failure evidence is preserved; test content, candidate and card expectations unchanged; contract-check.log remains 0 bytes because contract stops at the steps assertion",
+    "run1 and run2 reproduced identical failures; run1 serial saved; host-only diagnostic used to inspect actual picker selection (not a card phase)"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "6 of 12 new press cases fail in offscreen and X11; DASHBOARD 122/128, X11 28/34; contract-check did not complete",
+    "product picker selection appears correct; the test observes clicked source after the product slot changed the button target; candidate changes only the test file so fix belongs in test (capture target before handler) or a product signal payload",
+    "R5 installation on working gateway still requires separate owner decision, fresh strict precheck and verified copy"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "b2a2348126360970c28f1c2297d8f60e0f5f5982a6db8ae583258df68ff2c653",
+    "B.log": "37b050bdf22b63d9f02d06eb002de731b00e602dfd5ca63fc0a29f529d7227e1",
+    "vm-serial.log": "f572a638eb40ee5bf9a532a6de5bad6fb0e0780e75e9c134fe372954f93a154a",
+    "vm-serial-run1.log": "2cb05af6475dfc2402b04c1b099d880dc73e3c4e9cfc1a876264260ebcca237e",
+    "IMAGE-CHECK.log": "383e7cf76ea529756b3d6eb81a637a6331cee9c006a648394ce7bcbe56593d26",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "CONTROL.xml": "a494b90aba7a796f0cb6154b0958c0492e74e34e45156dd70376f96cdc7ca92b",
+    "CONTROL.log": "3a2f72fe129fdb97b4e6364c003a02ef1f5523e5e2eda6d20b18c40e522d57b1",
+    "DASHBOARD.xml": "d52815a084e9e934335cee2becedbbb1c355351c0a3dad456c7601f46dd865c0",
+    "DASHBOARD.log": "0944b4f10ec7946ad1dce66a5e1dc35d6a49836c883706f940f3ca82972561a4",
+    "PANEL_STATE.xml": "d154fb1c2add03d87e46e13e77eabd9c1904fd8d0dc815e57d4f482f51e5ba51",
+    "PANEL_STATE.log": "a1d37beb7ee814d87cfa499408686bb45ad11482bb428ff1389be3c034444d1b",
+    "X11.xml": "a610697c431816b475e36193521b4e83327833889f9633a5c979e3b709c47e9e",
+    "X11.log": "0dfde2611b1e50681a141107f8e29a3ea81eb7eba623fa229a3c46b10989d0c0",
+    "contract-check.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "delta.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "r4-modules-before.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r4-modules-after.sha256": "56561630b02363f3fdf5a42ac00c8cbc8cca1b0ead03c22026e59a83c2deceac",
+    "r4-stage.log": "9946d163640e6dfce22475064db419a00f095f0d58f6d1c286417b605d789787",
+    "r5-modules-before.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "r5-modules-after.sha256": "2a8c3c4d2d7e188d9dbbda98d9bb482608a913b54050d7c44130ca212a85f47d",
+    "r5-stage.log": "c4f8389a246253415b258e5fc01d23e5d82d4e1e67174abafd79c4de517b7df6",
+    "steps.log": "0bfc9c0df87c0559c1b098c22d1820b705787256e4035fd0f6693e7ebc7afb86",
+    "SHA256SUMS": "8aa63cd45c576b47dd72c791ff88bed1e182738475e92c0b1f365cbebf5f7428",
+    "sources.sha256": "4267f8505e9fb5036be72d1a1714dec31c2549950890cdae9e3cfbecc6cf42cd"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "CONTROL/DASHBOARD/PANEL_STATE/X11 XML+logs",
+    "modules",
+    "delta",
+    "r4/r5 stage logs",
+    "contract-check.log",
+    "environment.txt",
+    "SHA256SUMS",
+    "logs"
+  ]
+}
