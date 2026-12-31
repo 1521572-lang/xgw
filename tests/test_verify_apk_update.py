@@ -1,11 +1,45 @@
 """Validate the offline XGW APK update gate with deterministic SDK tool outputs."""
 
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from android import verify_apk_update as check
+
+ANDROID_DIR = Path(__file__).resolve().parents[1] / "android"
+
+
+def test_release_defaults_advance_beyond_historical_apk():
+    build = (ANDROID_DIR / "app/build.gradle.kts").read_text(encoding="utf-8")
+    match = re.search(r'gradleProperty\("xgw.versionCode"\)\.getOrElse\("(\d+)"\)', build)
+    assert match and int(match[1]) > 8
+    assert 'versionCode = xgwVersionCode' in build
+    assert 'versionName = "0.2.0"' in build
+
+
+def test_wrapper_uses_reviewed_distribution():
+    wrapper = ANDROID_DIR / "gradle/wrapper/gradle-wrapper.properties"
+    properties = dict(line.split("=", 1) for line in wrapper.read_text().splitlines() if "=" in line)
+    assert properties["distributionUrl"].replace("\\:", ":") == (
+        "https://services.gradle.org/distributions/gradle-9.6.1-bin.zip"
+    )
+    assert properties["distributionSha256Sum"] == (
+        "9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14"
+    )
+
+
+def test_android_panel_bridge_contract():
+    assets = ANDROID_DIR / "app/src/main/assets"
+    page = (assets / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r'<script\b[^>]*\bsrc="([^"]+)"', page) == ["app.js"]
+    assert re.findall(r'<link\b[^>]*\bhref="([^"]+)"', page) == ["app.css"]
+    assert "default-src 'none'" in page and "script-src 'self'" in page
+    assert "frame-src 'none'" in page
+    script = (assets / "app.js").read_text(encoding="utf-8")
+    calls = re.findall(r'\bcall\("([^"]+)",\s*"([^"]+)"', script)
+    assert set(calls) == {("GET", "/api/state"), ("POST", "/api/act")}
 
 
 @pytest.mark.parametrize(("fault", "status", "result"), [

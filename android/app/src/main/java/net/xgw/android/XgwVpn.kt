@@ -8,9 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.VpnService
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
 /**
  * VPN телефона (А3): интерфейс VpnService, весь трафик телефона — в Xray, запущенный
@@ -32,6 +35,8 @@ class XgwVpn : VpnService() {
         private const val DNS = "10.233.233.2"
         private const val ADDRESS6 = "fd00:7867:7767::1"
         private const val RESTARTS = 3
+        // Очередь общая даже при пересоздании службы между STOP и START.
+        private val lifecycle = VpnLifecycle(Executors.newSingleThreadExecutor { Thread(it, "vpn-lifecycle") })
         const val REVOKED = "Android отдал VPN другому приложению (например, Tailscale) или его " +
             "выключили в настройках Android"
 
@@ -58,11 +63,8 @@ class XgwVpn : VpnService() {
     }
 
     private lateinit var xray: PhoneXray
-    private var tun: ParcelFileDescriptor? = null
-    private var runner: Thread? = null
-    @Volatile private var pid = 0
-    @Volatile private var stopping = false
-    @Volatile private var reloading = false
+    private val ui = Handler(Looper.getMainLooper())
+    @Volatile private var active: VpnSession? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -76,47 +78,61 @@ class XgwVpn : VpnService() {
                 return START_NOT_STICKY
             }
             RELOAD -> {
-                reload()
+                active?.reload()
                 return START_STICKY
             }
         }
         // START из приложения или запуск системой («VPN всегда», после перезагрузки).
+        if (active != null) return START_STICKY
         foreground("Включаю VPN…")
         clearError()
-        if (runner?.isAlive == true) return START_STICKY
-        if (xray.info() == null) {
-            shutdown("error", "Нет списка серверов: откройте приложение, пока есть связь со шлюзом")
-            return START_NOT_STICKY
-        }
-        val problem = try {
-            xray.prepare()
-            establish()
-        } catch (exc: Exception) {
-            exc.message ?: exc.javaClass.simpleName
-        }
-        if (problem.isNotEmpty()) {
-            shutdown("error", problem)
-            return START_NOT_STICKY
-        }
-        stopping = false
         mark("starting", "Запускаю Xray…")
-        runner = Thread({ loop() }, "xray").apply { start() }
+        val session = VpnSession(lifecycle, { Native.stop(it) }, { android.os.Process.killProcess(it) })
+        active = session
+        session.start(
+            busy = { fail(session, "Предыдущий VPN ещё останавливается. Повторите включение позже") },
+            work = { runSession(it) },
+        )
         return START_STICKY
     }
 
     override fun onRevoke() {
         // Android держит один VPN: его забрало другое приложение (чаще всего Tailscale — он сам
         // переподключается при смене сети) или VPN выключили в настройках Android.
-        shutdown("off", REVOKED)
-        notifyError(REVOKED)
+        val revoked = active
+        ui.post {
+            if (revoked != null && active === revoked) {
+                shutdown("off", REVOKED)
+                notifyError(REVOKED)
+            }
+        }
     }
 
     override fun onDestroy() {
-        if (state == "on" || state == "starting") shutdown("off", "")
+        if (active != null) shutdown("off", "")
         super.onDestroy()
     }
 
-    private fun establish(): String {
+    private fun runSession(session: VpnSession) {
+        try {
+            if (xray.info() == null) {
+                fail(session, "Нет списка серверов: откройте приложение, пока есть связь со шлюзом")
+                return
+            }
+            xray.prepare()
+            if (session.stopping) return
+            val tun = establish()
+            if (tun == null) {
+                fail(session, "Android не дал разрешения на VPN: включите VPN в приложении ещё раз")
+                return
+            }
+            tun.use { loop(session, it.fd) }
+        } catch (exc: Exception) {
+            fail(session, exc.message ?: exc.javaClass.simpleName)
+        }
+    }
+
+    private fun establish(): ParcelFileDescriptor? {
         val builder = Builder()
             .setSession("XGW")
             .setMtu(1500)
@@ -128,31 +144,31 @@ class XgwVpn : VpnService() {
             .addDisallowedApplication(packageName)
             .setConfigureIntent(screen())
         builder.setUnderlyingNetworks(null)
-        tun = builder.establish() ?: return "Android не дал разрешения на VPN: включите VPN в приложении ещё раз"
-        return ""
+        return builder.establish()
     }
 
     /** Поток Xray: запуск, ожидание, перезапуск. PR_SET_PDEATHSIG в xgwrun.c — к этому потоку. */
-    private fun loop() {
+    private fun loop(session: VpnSession, fd: Int) {
         var failures = 0
-        while (!stopping) {
-            val fd = tun?.fd ?: break
+        while (!session.stopping) {
             val started = SystemClock.elapsedRealtime()
+            val servers = xray.info()?.optInt("servers") ?: 0
             val argv = arrayOf(xray.exe, "run", "-config", xray.config.path)
             val child = Native.start(argv, xray.env(), fd, xray.log.path)
             if (child < 0) {
-                fail("Xray не запустился (ошибка ${-child})")
+                fail(session, "Xray не запустился (ошибка ${-child})")
                 return
             }
-            pid = child
-            mark("on", "")
-            notifyOn()
-            val code = Native.waitFor(child)
-            pid = 0
-            if (stopping) break
-            if (reloading) {
-                reloading = false
-                mark("starting", "Новый список серверов — перезапускаю Xray…")
+            session.started(child)
+            publish(session, "on", "", servers)
+            val code = try {
+                Native.waitFor(child)
+            } finally {
+                session.exited()
+            }
+            if (session.stopping) break
+            if (session.wasReloaded()) {
+                publish(session, "starting", "Новый список серверов — перезапускаю Xray…")
                 continue
             }
             if (SystemClock.elapsedRealtime() - started > 60_000) failures = 0
@@ -160,44 +176,32 @@ class XgwVpn : VpnService() {
             val why = if (code > 128) "остановлен (сигнал ${code - 128})" else "завершился (код $code)"
             if (failures > RESTARTS) {
                 val errors = xray.errors()
-                fail("Xray $why ${RESTARTS + 1} раза подряд — VPN выключен, чтобы телефон не остался " +
+                fail(session, "Xray $why ${RESTARTS + 1} раза подряд — VPN выключен, чтобы телефон не остался " +
                     "без интернета" + if (errors.isNotEmpty()) ". Xray: $errors" else "")
                 return
             }
-            mark("starting", "Xray $why — перезапускаю…")
-            SystemClock.sleep(2_000L * failures)
+            publish(session, "starting", "Xray $why — перезапускаю…")
+            session.pause(2_000L * failures)
         }
     }
 
-    /** Новый конфиг сохранён: перезапустить Xray на нём (интерфейс VPN остаётся). */
-    private fun reload() {
-        val current = pid
-        if (current <= 0 || stopping) return
-        reloading = true
-        Native.stop(current)
+    private fun publish(session: VpnSession, value: String, text: String, servers: Int = 0) {
+        ui.post {
+            if (active === session) {
+                mark(value, text)
+                if (value == "on") channel().notify(NOTE, note("Включён: серверов $servers", true))
+            }
+        }
     }
 
-    private fun fail(text: String) {
-        android.os.Handler(mainLooper).post { shutdown("error", text) }
+    private fun fail(session: VpnSession, text: String) {
+        ui.post { if (active === session) shutdown("error", text) }
     }
 
     private fun shutdown(value: String, text: String) {
-        stopping = true
-        val current = pid
-        if (current > 0) Native.stop(current)
-        runner?.let { thread ->
-            if (thread !== Thread.currentThread()) {
-                thread.join(3_000)
-                if (thread.isAlive && pid > 0) android.os.Process.killProcess(pid)
-            }
-        }
-        runner = null
-        try {
-            tun?.close()
-        } catch (exc: Exception) {
-            // интерфейс уже закрыт
-        }
-        tun = null
+        val session = active
+        active = null
+        session?.shutdown()
         mark(value, text)
         stopForeground(STOP_FOREGROUND_REMOVE)
         if (value == "error") notifyError(text)
@@ -237,11 +241,6 @@ class XgwVpn : VpnService() {
 
     private fun foreground(text: String) {
         startForeground(NOTE, note(text, true), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-    }
-
-    private fun notifyOn() {
-        val servers = xray.info()?.optInt("servers") ?: 0
-        channel().notify(NOTE, note("Включён: серверов $servers", true))
     }
 
     private fun notifyError(text: String) {

@@ -3,7 +3,6 @@ package net.xgw.android
 import android.content.Context
 import org.json.JSONObject
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /**
  * Файлы Xray телефона в каталоге приложения: конфиг со шлюза (`/api/phone-config`), его
@@ -62,14 +61,15 @@ class PhoneXray(private val context: Context) {
     fun save(body: JSONObject): String {
         prepare()
         val text = body.optJSONObject("config")?.toString() ?: return "шлюз не прислал конфиг"
-        val part = File(dir, "config.new.json")
-        part.writeText(text)
-        val problem = test(part)
-        if (problem.isNotEmpty()) {
+        val part = File.createTempFile("config-", ".json", dir)
+        try {
+            part.writeText(text)
+            val problem = test(part)
+            if (problem.isNotEmpty()) return problem
+            if (!part.renameTo(config)) return "конфиг не сохранён"
+        } finally {
             part.delete()
-            return problem
         }
-        if (!part.renameTo(config)) return "конфиг не сохранён"
         val servers = body.optJSONArray("servers")?.length() ?: 0
         meta.writeText(JSONObject().put("time", System.currentTimeMillis()).put("servers", servers)
             .put("gateway", body.optString("version")).put("pult", hasPult(text)).toString())
@@ -90,14 +90,7 @@ class PhoneXray(private val context: Context) {
             .redirectErrorStream(true)
             .also { builder -> env().forEach { item -> item.split("=", limit = 2).let { builder.environment()[it[0]] = it[1] } } }
             .start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            return "Xray не проверил конфиг за 30 с"
-        }
-        if (process.exitValue() == 0) return ""
-        val line = output.lines().lastOrNull { it.isNotBlank() } ?: "код ${process.exitValue()}"
-        return "Xray не принял конфиг шлюза: ${line.take(300)}"
+        return checkConfigProcess(process)
     }
 
     /** Последние ошибки из журнала Xray (без времени) — для сообщения человеку; пусто — ошибок нет. */

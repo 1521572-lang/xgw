@@ -140,9 +140,9 @@ val verifyXgwReleaseSigning = tasks.register<VerifyXgwReleaseSigning>("verifyXgw
 tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle", "validateSigningRelease") }
     .configureEach { dependsOn(verifyXgwReleaseSigning) }
 
-val xgwVersionCode = providers.gradleProperty("xgw.versionCode").getOrElse("8").let {
-    it.toIntOrNull()?.takeIf { code -> code in 1..2_100_000_000 }
-        ?: throw GradleException("xgw.versionCode должен быть целым числом от 1 до 2100000000")
+val xgwVersionCode = providers.gradleProperty("xgw.versionCode").getOrElse("9").let {
+    it.toIntOrNull()?.takeIf { code -> code in 9..2_100_000_000 }
+        ?: throw GradleException("xgw.versionCode должен быть целым числом от 9 до 2100000000")
 }
 
 android {
@@ -154,7 +154,7 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = xgwVersionCode
-        versionName = "0.1.18"
+        versionName = "0.2.0"
     }
     signingConfigs {
         create("xgwRelease") {
@@ -212,6 +212,8 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.webkit:webkit:1.15.0")
+    testImplementation("junit:junit:4.13.2")
     // Сканер QR из Google Play services: окно камеры даёт система, разрешения на камеру
     // приложению не нужно (решение заказчика 20.10.2026).
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")

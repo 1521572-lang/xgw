@@ -20,14 +20,18 @@ import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.window.OnBackInvokedDispatcher
+import androidx.webkit.WebViewAssetLoader
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 import java.util.Base64
 import java.util.concurrent.Executors
 
@@ -53,6 +57,7 @@ class MainActivity : Activity() {
         val RECORD = Regex("[0-9a-f]{12}-[0-9]{8}-[0-9]{6}[.]pcap")
     }
 
+    @Suppress("DEPRECATION")
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,13 +68,30 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             allowFileAccess = false
             allowContentAccess = false
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            blockNetworkLoads = true
             setSupportZoom(false)
         }
+        val assets = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                if (PanelPolicy.allowsAsset(request.method, request.url.toString(), request.isForMainFrame)) {
+                    assets.shouldInterceptRequest(request.url)?.let { return it }
+                }
+                // null передал бы запрос сетевому загрузчику WebView.
+                return WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden",
+                    emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            }
+
             // Переходов нет: страница одна, ссылки наружу не открываются.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
             override fun onPageFinished(view: WebView, url: String) {
+                if (url != PanelPolicy.PAGE) return
                 loaded = true
                 if (pendingLink.isNotEmpty()) view.evaluateJavascript("window.xgwLink && xgwLink()", null)
             }
@@ -89,7 +111,7 @@ class MainActivity : Activity() {
         window.setDecorFitsSystemWindows(false)
         lightBars()
         takeLink(intent)
-        web.loadUrl("file:///android_asset/index.html")
+        web.loadUrl(PanelPolicy.PAGE)
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         }
@@ -125,6 +147,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         worker.shutdownNow()
+        web.removeJavascriptInterface("XGW")
         web.destroy()
         super.onDestroy()
     }
@@ -323,7 +346,11 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun call(method: String, path: String, body: String, id: Int) {
+        fun call(method: String?, path: String?, body: String?, id: Int) {
+            if (method == null || path == null || body == null || !PanelPolicy.allowsCall(method, path, body)) {
+                done(id, JSONObject().put("status", 403).put("error", "запрос запрещён"))
+                return
+            }
             worker.execute {
                 val binding = keys.binding()
                 val result = if (binding == null) {
