@@ -505,6 +505,75 @@ def test_other_subscription_switches_without_opening_popup(dashboard, qapp, meth
     assert switch.text() == "2/2 · backup"
 
 
+@pytest.mark.parametrize("method", ["mouse", "keyboard"])
+@pytest.mark.parametrize("refresh", [
+    "details", "reorder", "replacement", "hidden", "third", "manual",
+])
+def test_other_subscription_refresh_during_press(dashboard, qapp, method, refresh):
+    """A refresh between press and release must not redirect a subscription choice."""
+    window, state = _two_catalogs(dashboard)
+    pane, bridge = window.sidebar, window.bridge
+    picker, switch = pane.source_picker, pane.other_subscription
+    pane.search.edit.setText("NL")
+    window.activateWindow()
+    switch.setFocus()
+    qapp.processEvents()
+    assert switch.isVisible() and switch.source_id == "sub:backup"
+    assert picker.currentData() == "sub:primary"
+    clicks = []
+    switch.clicked.connect(lambda: clicks.append(switch.source_id))
+    if method == "mouse":
+        QTest.mousePress(switch, Qt.MouseButton.LeftButton)
+    else:
+        QTest.keyPress(switch, Qt.Key.Key_Space)
+    assert switch.isDown()
+
+    primary, backup = state["subscriptions"]
+    if refresh == "details":
+        bridge.on_state(dict(state, subscriptions=[primary, dict(backup, error="refresh")]))
+    elif refresh == "reorder":
+        bridge.on_state(dict(state, subscriptions=[backup, primary],
+                             sources=["backup", "primary", "manual"]))
+    elif refresh == "replacement":
+        bridge.on_state(dict(state, subscriptions=[primary, {"name": "new"}],
+                             sources=["primary", "new", "manual"], servers=state["servers"][:1]))
+    elif refresh == "hidden":
+        bridge.on_state(dict(state, subscriptions=[primary], sources=["primary", "manual"],
+                             servers=state["servers"][:1], hidden_subscriptions=[backup]))
+    elif refresh == "third":
+        bridge.on_state(dict(state, subscriptions=[primary, backup, {"name": "third"}],
+                             sources=["primary", "backup", "third", "manual"]))
+    else:
+        _select_catalog(pane, "sub:manual")
+    qapp.processEvents()
+    selected = "sub:manual" if refresh == "manual" else "sub:primary"
+    assert picker.currentData() == selected
+    assert not clicks
+    same_target = refresh in ("details", "reorder")
+    assert switch.isDown() == same_target
+    if method == "mouse":
+        QTest.mouseRelease(switch, Qt.MouseButton.LeftButton)
+    else:
+        QTest.keyRelease(switch, Qt.Key.Key_Space)
+    qapp.processEvents()
+    assert not switch.isDown() and not picker.view().isVisible()
+    assert pane.filter.currentIndex() == 1
+    if same_target:
+        assert clicks == ["sub:backup"]
+        assert picker.currentData() == "sub:backup" and not pane.search.edit.text()
+        assert switch.source_id == "sub:primary"
+    else:
+        assert not clicks and picker.currentData() == selected
+        assert pane.search.edit.text() == ("" if refresh == "manual" else "NL")
+        if refresh == "replacement":
+            assert switch.isVisible() and switch.source_id == "sub:new"
+            QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+            assert clicks == ["sub:new"] and picker.currentData() == "sub:new"
+        else:
+            assert switch.isHidden() and not switch.source_id
+    assert pane.sources.currentRow() == picker.currentIndex()
+
+
 def test_other_subscription_tracks_identity_across_refresh(dashboard, qapp):
     window, state = _two_catalogs(dashboard)
     pane, bridge = window.sidebar, window.bridge
