@@ -505,6 +505,93 @@ def test_other_subscription_switches_without_opening_popup(dashboard, qapp, meth
     assert switch.text() == "2/2 · backup"
 
 
+def _refresh_catalogs(bridge, state, refresh):
+    primary, backup = state["subscriptions"]
+    if refresh == "details":
+        bridge.on_state(dict(state, subscriptions=[primary, dict(backup, error="refresh")]))
+    elif refresh == "reorder":
+        bridge.on_state(dict(state, subscriptions=[backup, primary],
+                             sources=["backup", "primary", "manual"]))
+    elif refresh == "replacement":
+        bridge.on_state(dict(state, subscriptions=[primary, {"name": "new"}],
+                             sources=["primary", "new", "manual"], servers=state["servers"][:1]))
+    elif refresh == "hidden":
+        bridge.on_state(dict(state, subscriptions=[primary], sources=["primary", "manual"],
+                             servers=state["servers"][:1], hidden_subscriptions=[backup]))
+    elif refresh == "third":
+        bridge.on_state(dict(state, subscriptions=[primary, backup, {"name": "third"}],
+                             sources=["primary", "backup", "third", "manual"]))
+    else:
+        raise ValueError(refresh)
+
+
+@pytest.mark.parametrize("method", ["mouse", "keyboard"])
+@pytest.mark.parametrize("refresh", ["details", "reorder", "replacement", "hidden"])
+def test_subscription_popup_refresh_during_choice(dashboard, qapp, method, refresh):
+    """A pending choice in the open list must never activate a different source."""
+    window, state = _two_catalogs(dashboard)
+    pane, bridge = window.sidebar, window.bridge
+    picker = pane.source_picker
+    pane.search.edit.setText("NL")
+    window.activateWindow()
+    picker.setFocus()
+    qapp.processEvents()
+    assert picker.currentData() == "sub:primary"
+    activated = []
+    picker.activated.connect(lambda row: activated.append(picker.itemData(row)))
+    button = Qt.MouseButton.LeftButton
+    QTest.mouseMove(picker, picker.rect().center())
+    try:
+        picker.showPopup()
+        qapp.processEvents()
+        view = picker.view()
+        popup = view.window()
+        assert QTest.qWaitForWindowExposed(popup.windowHandle())
+        assert qapp.activePopupWidget() == popup and view.isVisible()
+        viewport = view.viewport()
+        target = view.model().index(1, 0)
+        assert target.data(Qt.ItemDataRole.UserRole) == "sub:backup"
+        if method == "mouse":
+            point = view.visualRect(target).center()
+            QTest.mouseMove(viewport, view.visualRect(view.model().index(0, 0)).center())
+            QTest.mouseMove(viewport, point)
+            qapp.processEvents()
+            assert view.indexAt(point) == target
+            QTest.mousePress(viewport, button, pos=point, delay=qapp.doubleClickInterval() + 50)
+        else:
+            QTest.keyClick(view, Qt.Key.Key_Down)
+            assert view.currentIndex() == target
+        assert popup.isVisible() and not activated
+
+        _refresh_catalogs(bridge, state, refresh)
+        qapp.processEvents()
+        assert picker.currentData() == "sub:primary" and not activated
+        assert pane.search.edit.text() == "NL"
+        if refresh == "details":
+            assert popup.isVisible()
+        if popup.isVisible():
+            if method == "mouse":
+                QTest.mouseRelease(viewport, button, pos=point)
+            else:
+                QTest.keyClick(view, Qt.Key.Key_Return)
+            qapp.processEvents()
+        if refresh == "details":
+            assert activated == ["sub:backup"]
+        elif refresh == "reorder":
+            # A rebuilt list may cancel the pending choice or preserve it by id.
+            assert activated in ([], ["sub:backup"])
+        else:
+            assert not activated
+            assert picker.findData("sub:backup") == -1
+        assert picker.currentData() == ("sub:backup" if activated else "sub:primary")
+        assert pane.sources.currentRow() == picker.currentIndex()
+        assert pane.search.edit.text() == ("" if activated else "NL")
+        assert pane.filter.currentIndex() == 1
+    finally:
+        picker.hidePopup()
+        qapp.processEvents()
+
+
 @pytest.mark.parametrize("method", ["mouse", "keyboard"])
 @pytest.mark.parametrize("refresh", [
     "details", "reorder", "replacement", "hidden", "third", "manual",
@@ -532,23 +619,10 @@ def test_other_subscription_refresh_during_press(dashboard, qapp, method, refres
         QTest.keyPress(switch, Qt.Key.Key_Space)
     assert switch.isDown()
 
-    primary, backup = state["subscriptions"]
-    if refresh == "details":
-        bridge.on_state(dict(state, subscriptions=[primary, dict(backup, error="refresh")]))
-    elif refresh == "reorder":
-        bridge.on_state(dict(state, subscriptions=[backup, primary],
-                             sources=["backup", "primary", "manual"]))
-    elif refresh == "replacement":
-        bridge.on_state(dict(state, subscriptions=[primary, {"name": "new"}],
-                             sources=["primary", "new", "manual"], servers=state["servers"][:1]))
-    elif refresh == "hidden":
-        bridge.on_state(dict(state, subscriptions=[primary], sources=["primary", "manual"],
-                             servers=state["servers"][:1], hidden_subscriptions=[backup]))
-    elif refresh == "third":
-        bridge.on_state(dict(state, subscriptions=[primary, backup, {"name": "third"}],
-                             sources=["primary", "backup", "third", "manual"]))
-    else:
+    if refresh == "manual":
         _select_catalog(pane, "sub:manual")
+    else:
+        _refresh_catalogs(bridge, state, refresh)
     qapp.processEvents()
     selected = "sub:manual" if refresh == "manual" else "sub:primary"
     assert picker.currentData() == selected
