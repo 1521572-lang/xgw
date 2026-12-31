@@ -25,9 +25,9 @@ def boundary(monkeypatch, tmp_path, request):
     monkeypatch.setattr(backup.time, "time", lambda: 2010)
     monkeypatch.setattr(backup.time, "monotonic", lambda: 510)
 
-    def read(previous=None, *, readiness=None, **options):
+    def read(previous=None, *, readiness=None, sampler=backup.sample_after_r5_window, **options):
         if readiness is not None:
-            return backup.sample_after_r5_window(tmp_path, opening, readiness, previous=previous)
+            return sampler(tmp_path, opening, readiness, previous=previous)
         return backup.sample(tmp_path, opening, previous=previous, **options)
 
     return read, row, settings
@@ -144,22 +144,42 @@ def r5_readiness():
     }
 
 
+@pytest.fixture
+def r6_readiness(r5_readiness):
+    r5_readiness["archives"]["upgrade_sha256"] = backup.window.SUBSCRIPTION_PICKER_R6_SHA256
+    r5_readiness["installed"] = {
+        "state": "BASELINE", "code_only": False, "expected": 636, "changed": 8,
+        "matched_baseline": 636, "matched_candidate": 628, "missing": 0, "extra": 0, "drift": 0,
+    }
+    r5_readiness["registered_units"] = {"expected": 10, "matched": 10}
+    r5_readiness["release_bundle"] = {"source": "VALID", "target": "MATCH"}
+    return r5_readiness
+
+
 @pytest.mark.parametrize("boundary", [3], indirect=True)
 def test_r5_backup_handoff_reordered(boundary, r5_readiness):
+    _check_reordered(boundary, r5_readiness, backup.sample_after_r5_window)
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+def test_r6_backup_handoff_reordered(boundary, r6_readiness):
+    _check_reordered(boundary, r6_readiness, backup.sample_after_r6_window)
+
+
+def _check_reordered(boundary, readiness, sampler):
     read, row, settings = boundary
     with pytest.raises(backup.runtime.StateError, match="XGW_MEMBERS_CHANGED"):
         read()  # The R2 call without a strict result still requires five members.
-    anchor = read(readiness=r5_readiness)
+    anchor = read(readiness=readiness, sampler=sampler)
     row["members"].reverse()
     row["updated"] += 10
     row["watchdog"]["health_observed"] += 10
-    end = read(anchor, readiness=r5_readiness)
+    end = read(anchor, readiness=readiness, sampler=sampler)
     assert end["settings"] == anchor["settings"] == settings
     assert end["builds"] == anchor["builds"] == 10
 
 
-@pytest.mark.parametrize("boundary", [3], indirect=True)
-@pytest.mark.parametrize("fault,reason", [
+GATE_FAULTS = [
     ("wrong_pair", "R5_BACKUP_ARCHIVE_MISMATCH"),
     ("blocked", "R5_BACKUP_WINDOW_UNCONFIRMED"),
     ("unstable", "R5_BACKUP_WINDOW_UNCONFIRMED"),
@@ -169,12 +189,30 @@ def test_r5_backup_handoff_reordered(boundary, r5_readiness):
     ("empty", "R5_BACKUP_MEMBERS_UNCONFIRMED"),
     ("missing", "R5_BACKUP_WINDOW_UNCONFIRMED"),
     ("incomplete", "R5_BACKUP_WINDOW_UNCONFIRMED"),
-])
+]
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault,reason", GATE_FAULTS)
 def test_r5_backup_handoff_rejects_gate(boundary, r5_readiness, monkeypatch, fault, reason):
+    _check_gate(boundary, r5_readiness, monkeypatch, fault, reason, backup.sample_after_r5_window)
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault,reason", [
+    (fault, reason.replace("R5_", "R6_")) for fault, reason in GATE_FAULTS
+])
+def test_r6_backup_handoff_rejects_gate(boundary, r6_readiness, monkeypatch, fault, reason):
+    _check_gate(boundary, r6_readiness, monkeypatch, fault, reason, backup.sample_after_r6_window)
+
+
+def _check_gate(boundary, gate, monkeypatch, fault, reason, sampler):
     read, _, _ = boundary
-    gate = r5_readiness
     if fault == "wrong_pair":
-        gate["archives"]["upgrade_sha256"] = backup.window.SUBSCRIPTION_PICKER_SHA256
+        gate["archives"]["upgrade_sha256"] = (
+            backup.window.SUBSCRIPTION_PICKER_R5_SHA256 if sampler is backup.sample_after_r6_window
+            else backup.window.SUBSCRIPTION_PICKER_SHA256
+        )
     elif fault == "blocked":
         gate["blocked_by"].append("MOBILE_REGISTERED_UNITS_MISMATCH")
     elif fault == "unstable":
@@ -193,23 +231,60 @@ def test_r5_backup_handoff_rejects_gate(boundary, r5_readiness, monkeypatch, fau
         gate["window_check"]["missing_checks"].append("desktop_entrypoints")
     monkeypatch.setattr(backup.window, "daemon_identity", lambda: pytest.fail("unexpected read"))
     with pytest.raises(backup.runtime.StateError, match=reason):
-        read(readiness=gate)
+        read(readiness=gate, sampler=sampler)
 
 
-@pytest.mark.parametrize("boundary", [3], indirect=True)
-@pytest.mark.parametrize("fault,reason", [
+@pytest.mark.parametrize("fault", ["wrong_base", "r6_for_r5", "missing_layout", "overlap", "units", "bundle"])
+def test_r6_backup_handoff_rejects_layout(boundary, r6_readiness, monkeypatch, fault):
+    read, _, _ = boundary
+    sampler = backup.sample_after_r6_window
+    reason = "R6_BACKUP_LAYOUT_MISMATCH"
+    if fault == "wrong_base":
+        r6_readiness["archives"]["baseline_sha256"] = backup.window.SUBSCRIPTION_PICKER_R5_SHA256
+        reason = "R6_BACKUP_ARCHIVE_MISMATCH"
+    elif fault == "r6_for_r5":
+        sampler = backup.sample_after_r5_window
+        reason = "R5_BACKUP_ARCHIVE_MISMATCH"
+    elif fault == "missing_layout":
+        del r6_readiness["installed"]
+    elif fault == "overlap":
+        r6_readiness["installed"]["matched_candidate"] = 629
+    elif fault == "units":
+        r6_readiness["registered_units"]["matched"] = 9
+    elif fault == "bundle":
+        r6_readiness["release_bundle"]["target"] = "ABSENT"
+    monkeypatch.setattr(backup.window, "daemon_identity", lambda: pytest.fail("unexpected read"))
+    with pytest.raises(backup.runtime.StateError, match=reason):
+        read(readiness=r6_readiness, sampler=sampler)
+
+
+DRIFT_FAULTS = [
     ("count", "XGW_MEMBERS_CHANGED"),
     ("replacement", "XGW_MEMBERS_CHANGED"),
     ("build", "XGW_ASSEMBLY_CHANGED_DURING_BACKUP"),
     ("settings", "XGW_SETTINGS_CHANGED"),
     ("daemon", "SYSTEMD_DAEMON_CHANGED_DURING_BACKUP"),
     ("gap", "XGW_BACKUP_OBSERVATION_GAP"),
-])
+]
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault,reason", DRIFT_FAULTS)
 def test_r5_backup_handoff_rejects_drift(boundary, r5_readiness, monkeypatch, fault, reason):
+    _check_drift(boundary, r5_readiness, monkeypatch, fault, reason, backup.sample_after_r5_window)
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault,reason", DRIFT_FAULTS)
+def test_r6_backup_handoff_rejects_drift(boundary, r6_readiness, monkeypatch, fault, reason):
+    _check_drift(boundary, r6_readiness, monkeypatch, fault, reason, backup.sample_after_r6_window)
+
+
+def _check_drift(boundary, readiness, monkeypatch, fault, reason, sampler):
     read, row, settings = boundary
-    anchor = read(readiness=r5_readiness)
+    anchor = read(readiness=readiness, sampler=sampler)
     if fault == "count":
-        r5_readiness["snapshot"]["members"]["alive"] = 2
+        readiness["snapshot"]["members"]["alive"] = 2
     elif fault == "replacement":
         row["members"][-1]["fingerprint"] = "private-replacement"
     elif fault == "build":
@@ -222,4 +297,4 @@ def test_r5_backup_handoff_rejects_drift(boundary, r5_readiness, monkeypatch, fa
     elif fault == "gap":
         row["watchdog"]["health_observed"] -= 1
     with pytest.raises(backup.runtime.StateError, match=reason):
-        read(anchor, readiness=r5_readiness)
+        read(anchor, readiness=readiness, sampler=sampler)

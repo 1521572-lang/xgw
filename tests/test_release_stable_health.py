@@ -132,7 +132,7 @@ def _arguments():
     ]
 
 
-@pytest.mark.parametrize(("scenario", "expected", "last_read"), [
+PICKER_WINDOWS = [
     ("healthy", None, 300),
     ("checking", None, 310),
     ("new_member", "XGW_MEMBERS_CHANGED", 150),
@@ -143,12 +143,25 @@ def _arguments():
     ("mixed_files", "SUBSCRIPTION_PICKER_BASELINE_MISMATCH", 300),
     ("missing_unit", "MOBILE_REGISTERED_UNITS_MISMATCH", 300),
     ("bundle", "MOBILE_RELEASE_BUNDLE_NOT_MATCHED", 300),
-])
+]
+
+
+@pytest.mark.parametrize(("scenario", "expected", "last_read"), PICKER_WINDOWS)
 def test_r5_strict_window_with_three_members(observe, monkeypatch, scenario, expected, last_read):
-    """Keep the R5 archive and installation checks coupled to the same health window."""
+    _check_picker_window(observe, monkeypatch, scenario, expected, last_read, r6=False)
+
+
+@pytest.mark.parametrize(("scenario", "expected", "last_read"), PICKER_WINDOWS)
+def test_r6_strict_window_with_three_members(observe, monkeypatch, scenario, expected, last_read):
+    _check_picker_window(observe, monkeypatch, scenario, expected, last_read, r6=True)
+
+
+def _check_picker_window(observe, monkeypatch, scenario, expected, last_read, *, r6):
+    """Keep the archive and installation checks coupled to the same health window."""
+    changed = 8 if r6 else 7
     installed = {
-        "state": "BASELINE", "code_only": False, "expected": 636, "changed": 7,
-        "matched_baseline": 636, "matched_candidate": 629, "missing": 0, "extra": 0, "drift": 0,
+        "state": "BASELINE", "code_only": False, "expected": 636, "changed": changed,
+        "matched_baseline": 636, "matched_candidate": 636 - changed, "missing": 0, "extra": 0, "drift": 0,
     }
     units = {
         "expected": 10, "matched": 10, "missing": [], "modified": [],
@@ -156,7 +169,7 @@ def test_r5_strict_window_with_three_members(observe, monkeypatch, scenario, exp
     }
     bundle = {"source": "VALID", "target": "MATCH"}
     if scenario == "mixed_files":
-        installed.update(state="MIXED", matched_baseline=635, matched_candidate=630)
+        installed.update(state="MIXED", matched_baseline=635, matched_candidate=637 - changed)
     if scenario == "missing_unit":
         units.update(matched=9, missing=["xgw.service"])
     if scenario == "bundle":
@@ -184,7 +197,7 @@ def test_r5_strict_window_with_three_members(observe, monkeypatch, scenario, exp
 
     after = DAEMON._replace(pid=1234) if scenario == "daemon" else DAEMON
     result, times = observe(make, after=after, strict=True, wait_for_idle=True, wait_for_members=True)
-    check.check_mobile_installation(result, subscription_picker=True)
+    check.check_mobile_installation(result, subscription_picker=True, subscription_picker_r6=r6)
     assert times == list(range(0, last_read + 1, 10))
     assert result["snapshot"]["spares"]["total"] == 58
     assert sum(result["snapshot"]["members"].values()) == 3

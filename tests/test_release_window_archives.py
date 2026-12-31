@@ -265,7 +265,7 @@ PICKER_FAULTS = (
 def test_subscription_picker_requires_exact_r2_to_r4_transition(
     monkeypatch, options, mobile_args, capsys, fault,
 ):
-    _check_picker(monkeypatch, options, mobile_args, capsys, fault, r5=False)
+    _check_picker(monkeypatch, options, mobile_args, capsys, fault, version=4)
 
 
 @pytest.mark.parametrize("fault", (*PICKER_FAULTS, "r4_for_r5", "r5_for_r4", "both_pickers",
@@ -273,23 +273,36 @@ def test_subscription_picker_requires_exact_r2_to_r4_transition(
 def test_subscription_picker_requires_exact_r2_to_r5_transition(
     monkeypatch, options, mobile_args, capsys, fault,
 ):
-    _check_picker(monkeypatch, options, mobile_args, capsys, fault, r5=True)
+    _check_picker(monkeypatch, options, mobile_args, capsys, fault, version=5)
 
 
-def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, r5):
+@pytest.mark.parametrize("fault", (*PICKER_FAULTS, "r5_for_r6", "r6_for_r5", "both_pickers",
+                                   "base_sidebar", "r4_sidebar", "foreign_sidebar",
+                                   "base_panel", "foreign_panel", "foreign_status"))
+def test_subscription_picker_requires_exact_r2_to_r6_transition(
+    monkeypatch, options, mobile_args, capsys, fault,
+):
+    _check_picker(monkeypatch, options, mobile_args, capsys, fault, version=6)
+
+
+def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, version):
     from docs.helpers import release_native_audit as native
 
-    mode = "--subscription-picker-r5" if r5 else "--subscription-picker"
+    mode = "--subscription-picker" if version == 4 else f"--subscription-picker-r{version}"
     mobile_args[mobile_args.index("--mobile-group")] = mode
     if fault != "wrong_base":
         monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--baseline-sha256"])
     if fault != "wrong_candidate":
-        pin = "SUBSCRIPTION_PICKER_R5_SHA256" if r5 else "SUBSCRIPTION_PICKER_SHA256"
+        pin = "SUBSCRIPTION_PICKER_SHA256" if version == 4 else f"SUBSCRIPTION_PICKER_R{version}_SHA256"
         monkeypatch.setattr(check, pin, options["--sha256"])
     if fault == "r4_for_r5":
         mobile_args[mobile_args.index("--sha256") + 1] = check.SUBSCRIPTION_PICKER_SHA256
     elif fault == "r5_for_r4":
         mobile_args[mobile_args.index(mode)] = "--subscription-picker"
+    elif fault == "r5_for_r6":
+        mobile_args[mobile_args.index("--sha256") + 1] = check.SUBSCRIPTION_PICKER_R5_SHA256
+    elif fault == "r6_for_r5":
+        mobile_args[mobile_args.index(mode)] = "--subscription-picker-r5"
     elif fault == "both_pickers":
         mobile_args.append("--subscription-picker")
     if fault == "non_strict":
@@ -298,7 +311,7 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, r5):
         mobile_args.append("--mobile-status")
     monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
     if fault in ("wrong_base", "wrong_candidate", "non_strict", "mixed_modes",
-                 "r4_for_r5", "r5_for_r4", "both_pickers"):
+                 "r4_for_r5", "r5_for_r4", "r5_for_r6", "r6_for_r5", "both_pickers"):
         with pytest.raises(SystemExit) as exc:
             check.main()
         assert exc.value.code == 2
@@ -318,19 +331,29 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, r5):
     before = {package / f"part-{i}": "old" for i in range(628)}
     before.update(dict.fromkeys([*paths, other], "old"))
     after = {**before, **dict.fromkeys(paths, "new")}
-    if r5:
+    if version >= 5:
         before[paths[-1]], after[paths[-1]] = check.R5_SIDEBARS
+    if version == 6:
+        before[other], after[other] = check.R6_PANELS
+        before[package / "watch/status.py"], after[package / "watch/status.py"] = check.R6_STATUS
+        if fault == "base_panel":
+            before[other] = "a" * 64
+        elif fault == "foreign_panel":
+            after[other] = "b" * 64
+        elif fault == "foreign_status":
+            after[package / "watch/status.py"] = "c" * 64
     if fault == "base_sidebar":
         before[paths[-1]] = "a" * 64
     elif fault == "r4_sidebar":
         after[paths[-1]] = "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16"
     elif fault == "foreign_sidebar":
         after[paths[-1]] = "b" * 64
+    extra = package / "part-0" if version == 6 else other
     if fault == "wrong_path":
-        after[paths[-1]] = "old"
-        after[other] = "new"
+        after[paths[-1]] = before[paths[-1]]
+        after[extra] = "new"
     elif fault == "extra_change":
-        after[other] = "new"
+        after[extra] = "new"
     elif fault == "status_only":
         after = {**before, package / "watch/status.py": "new"}
     elif fault == "wrong_layout":
@@ -343,17 +366,23 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, r5):
 
     monkeypatch.setattr(check.files, "manifest", manifest)
     if fault in ("wrong_path", "status_only", "extra_change", "wrong_layout", "renamed",
-                 "base_sidebar", "r4_sidebar", "foreign_sidebar"):
+                 "base_sidebar", "r4_sidebar", "foreign_sidebar",
+                 "base_panel", "foreign_panel", "foreign_status"):
         assert check.main() == 2
         err = capsys.readouterr().err
         assert "READINESS=ERROR" in err
         if fault in ("base_sidebar", "r4_sidebar", "foreign_sidebar"):
             assert "unexpected subscription sidebar" in err
+        if fault in ("base_panel", "foreign_panel"):
+            assert "unexpected subscription panel" in err
+        if fault == "foreign_status":
+            assert "unexpected subscription status" in err
         return
 
+    changed = 8 if version == 6 else 7
     result = {
-        "installed": {"state": "BASELINE", "code_only": False, "expected": 636, "changed": 7,
-                      "matched_baseline": 636, "matched_candidate": 629,
+        "installed": {"state": "BASELINE", "code_only": False, "expected": 636, "changed": changed,
+                      "matched_baseline": 636, "matched_candidate": 636 - changed,
                       "missing": 0, "extra": 0, "drift": 0},
         "registered_units": {"expected": 10, "matched": 10},
         "release_bundle": {"target": "MATCH"},
@@ -367,7 +396,7 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, r5):
     elif fault == "code_only":
         result["installed"]["code_only"] = True
     elif fault == "incorrect_overlap":
-        result["installed"]["matched_candidate"] = 635
+        result["installed"]["matched_candidate"] = 629 if version == 6 else 635
     elif fault == "wrong_delta":
         result["installed"]["changed"] = 1
     elif fault == "wrong_units":

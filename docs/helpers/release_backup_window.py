@@ -14,22 +14,44 @@ from .release_native_audit import MOBILE_REHEARSAL
 def sample_after_r5_window(
     root: Path, opening: dict, readiness: dict, *, previous: dict | None = None,
 ) -> dict:
-    """Use the current strict R2/R5 result at both boundaries of a rollback copy.
+    """Use the current strict R2/R5 result at both boundaries of a rollback copy."""
+    return _sample_after_window(root, opening, readiness, previous=previous, r6=False)
 
-    The caller supplies the result of its immediately preceding check. The public
-    result contains counts only. The private opening still pins each member.
-    """
+
+def sample_after_r6_window(
+    root: Path, opening: dict, readiness: dict, *, previous: dict | None = None,
+) -> dict:
+    """Require the R2/R6 archive pair and the complete R2 layout before reading runtime state."""
+    return _sample_after_window(root, opening, readiness, previous=previous, r6=True)
+
+
+def _sample_after_window(
+    root: Path, opening: dict, readiness: dict, *, previous: dict | None, r6: bool,
+) -> dict:
+    """Use the caller's immediately preceding strict check and pin each private member."""
+    version = "R6" if r6 else "R5"
+    upgrade = window.SUBSCRIPTION_PICKER_R6_SHA256 if r6 else window.SUBSCRIPTION_PICKER_R5_SHA256
     if readiness.get("archives") != {
         "baseline_sha256": MOBILE_REHEARSAL,
-        "upgrade_sha256": window.SUBSCRIPTION_PICKER_R5_SHA256,
+        "upgrade_sha256": upgrade,
     }:
-        raise runtime.StateError("R5_BACKUP_ARCHIVE_MISMATCH")
+        raise runtime.StateError(f"{version}_BACKUP_ARCHIVE_MISMATCH")
+
+    if r6:
+        installed = readiness.get("installed")
+        units = readiness.get("registered_units")
+        bundle = readiness.get("release_bundle")
+        if (not isinstance(installed, dict)
+                or not window.subscription_baseline_matches(installed, len(window.R6_CHANGES))
+                or not isinstance(units, dict) or (units.get("expected"), units.get("matched")) != (10, 10)
+                or not isinstance(bundle, dict) or (bundle.get("source"), bundle.get("target")) != ("VALID", "MATCH")):
+            raise runtime.StateError("R6_BACKUP_LAYOUT_MISMATCH")
 
     gate = readiness.get("window_check")
     health = readiness.get("health_window")
     snapshot = readiness.get("snapshot")
     if not all(isinstance(value, dict) for value in (gate, health, snapshot)):
-        raise runtime.StateError("R5_BACKUP_WINDOW_UNCONFIRMED")
+        raise runtime.StateError(f"{version}_BACKUP_WINDOW_UNCONFIRMED")
     if (gate.get("state") != "CHECKS_PASSED" or gate.get("missing_checks") != []
             or readiness.get("blocked_by") != [] or readiness.get("daemon_snapshot") != "current"
             or health.get("stable") is not True or health.get("reason") is not None
@@ -39,13 +61,13 @@ def sample_after_r5_window(
                        for key in ("observed_s", "measurement_span_s"))
             or snapshot.get("ready") is not True or snapshot.get("snapshot_time_state") != "fresh"
             or snapshot.get("measured_health_required") is not True):
-        raise runtime.StateError("R5_BACKUP_WINDOW_UNCONFIRMED")
+        raise runtime.StateError(f"{version}_BACKUP_WINDOW_UNCONFIRMED")
 
     members = snapshot.get("members")
     if (not isinstance(members, dict) or type(members.get("alive")) is not int
             or members["alive"] < 1 or any(type(members.get(key)) is not int or members[key] != 0
                                           for key in ("dead", "unmeasured"))):
-        raise runtime.StateError("R5_BACKUP_MEMBERS_UNCONFIRMED")
+        raise runtime.StateError(f"{version}_BACKUP_MEMBERS_UNCONFIRMED")
     return sample(root, opening, previous=previous, expected_members=members["alive"])
 
 

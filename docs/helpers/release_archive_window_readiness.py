@@ -52,7 +52,10 @@ MOBILE_STATUS_SHA256 = "9a4f7fac26325616fd57599dad9a22d2e4e1a20d6dea68004e30ce5e
 
 SUBSCRIPTION_PICKER_SHA256 = "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee"
 SUBSCRIPTION_PICKER_R5_SHA256 = "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634"
+SUBSCRIPTION_PICKER_R6_SHA256 = "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48"
 SIDEBAR = files.PACKAGE / "_desktop/vpn_ui/xgw/sidebar.py"
+PANEL = files.PACKAGE / "watch/panel.py"
+STATUS = files.PACKAGE / "watch/status.py"
 R5_SIDEBARS = (
     "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
     "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
@@ -60,12 +63,21 @@ R5_SIDEBARS = (
 SUBSCRIPTION_PICKER_CHANGES = frozenset({
     files.PACKAGE / "gui/listing.py",
     files.PACKAGE / "gui/pages.py",
-    files.PACKAGE / "watch/status.py",
+    STATUS,
     files.PACKAGE / "_desktop/vpn_ui/xgw/backend.py",
     files.PACKAGE / "_desktop/vpn_ui/xgw/catalog.py",
     files.PACKAGE / "_desktop/vpn_ui/xgw/overview.py",
     SIDEBAR,
 })
+R6_CHANGES = SUBSCRIPTION_PICKER_CHANGES | {PANEL}
+R6_PANELS = (
+    "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+    "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+)
+R6_STATUS = (
+    "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+    "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb",
+)
 
 
 class DaemonIdentity(NamedTuple):
@@ -649,24 +661,37 @@ def check_archive_changes(baseline: Path, candidate: Path, expected: Set[Path], 
     changed = {path for path in before if before[path] != after[path]}
     if changed != expected:
         raise ValueError(f"unexpected {label} change")
-    # R4 and R5 change the same paths. Only R5 displays the other subscription.
+    # R6 keeps the R5 picker and adds filtering in the web panel.
+    if expected == R6_CHANGES:
+        sidebars = R5_SIDEBARS
+        if (before[PANEL], after[PANEL]) != R6_PANELS:
+            raise ValueError(f"unexpected {label} panel")
+        if (before[STATUS], after[STATUS]) != R6_STATUS:
+            raise ValueError(f"unexpected {label} status")
     if sidebars is not None and (before.get(SIDEBAR), after.get(SIDEBAR)) != sidebars:
         raise ValueError(f"unexpected {label} sidebar")
 
 
+def subscription_baseline_matches(installed: dict, expected_changes: int) -> bool:
+    return (
+        installed.get("state") == "BASELINE" and installed.get("code_only") is False
+        and installed.get("expected") == installed.get("matched_baseline") == 636
+        and installed.get("changed") == expected_changes
+        and installed.get("matched_candidate") == 636 - expected_changes
+        and all(installed.get(field) == 0 for field in ("missing", "extra", "drift"))
+    )
+
+
 def check_mobile_installation(result: dict, *, status_only: bool = False,
-                              subscription_picker: bool = False) -> None:
+                              subscription_picker: bool = False, subscription_picker_r6: bool = False) -> None:
     """Require the exact installed layout rehearsed for the mobile subscription release."""
     installed = result["installed"]
     units = result["registered_units"]
     reasons = []
     expected_changes = 1 if status_only else 37
-    if subscription_picker:
-        expected_changes = len(SUBSCRIPTION_PICKER_CHANGES)
-        if (installed["state"] != "BASELINE" or installed["code_only"]
-                or installed["matched_baseline"] != 636
-                or installed["matched_candidate"] != 636 - expected_changes
-                or any(installed[field] != 0 for field in ("missing", "extra", "drift"))):
+    if subscription_picker or subscription_picker_r6:
+        expected_changes = len(R6_CHANGES if subscription_picker_r6 else SUBSCRIPTION_PICKER_CHANGES)
+        if not subscription_baseline_matches(installed, expected_changes):
             reasons.append("SUBSCRIPTION_PICKER_BASELINE_MISMATCH")
     if (installed["expected"], installed["changed"]) != (636, expected_changes):
         reasons.append("MOBILE_INSTALL_LAYOUT_MISMATCH")
@@ -722,6 +747,8 @@ def main() -> int:
                         help="Require the rehearsed R2 to R4 subscription picker and status update")
     mobile.add_argument("--subscription-picker-r5", action="store_true",
                         help="Require the R2 to R5 update with both subscription labels visible")
+    mobile.add_argument("--subscription-picker-r6", action="store_true",
+                        help="Require R2 to R6 with both labels and hidden subscriptions filtered")
     parser.add_argument("--wait-for-idle-window", action="store_true",
                         help="Restart the strict idle interval after assembly work within the "
                              "original 30 minute limit.")
@@ -763,7 +790,7 @@ def main() -> int:
         parser.error("--wait-for-fresh-members requires --wait-for-idle-window")
     if args.follow_member_failure and not args.strict_window:
         parser.error("--follow-member-failure requires --strict-window")
-    picker = args.subscription_picker or args.subscription_picker_r5
+    picker = args.subscription_picker or args.subscription_picker_r5 or args.subscription_picker_r6
     mobile_check = args.mobile_group or args.mobile_status or picker
     if mobile_check:
         from .release_native_audit import BASE_SHA256, MOBILE_REHEARSAL
@@ -779,6 +806,8 @@ def main() -> int:
             parser.error("--subscription-picker requires the accepted R2 and R4 archives")
         if args.subscription_picker_r5 and pair != (MOBILE_REHEARSAL, SUBSCRIPTION_PICKER_R5_SHA256):
             parser.error("--subscription-picker-r5 requires the accepted R2 and R5 archives")
+        if args.subscription_picker_r6 and pair != (MOBILE_REHEARSAL, SUBSCRIPTION_PICKER_R6_SHA256):
+            parser.error("--subscription-picker-r6 requires the accepted R2 and R6 archives")
     try:
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
             dest = Path(work) / "upgrade"
@@ -793,8 +822,8 @@ def main() -> int:
                 prepare_archive(args.archive, args.sha256, dest)
             if picker:
                 sidebars = R5_SIDEBARS if args.subscription_picker_r5 else None
-                check_archive_changes(baseline, dest / "xgw", SUBSCRIPTION_PICKER_CHANGES,
-                                      "subscription", sidebars=sidebars)
+                changes = R6_CHANGES if args.subscription_picker_r6 else SUBSCRIPTION_PICKER_CHANGES
+                check_archive_changes(baseline, dest / "xgw", changes, "subscription", sidebars=sidebars)
             elif args.mobile_status:
                 check_archive_changes(baseline, dest / "xgw", {files.PACKAGE / "watch/status.py"},
                                       "mobile status")
@@ -817,7 +846,8 @@ def main() -> int:
                 }
             if mobile_check:
                 check_mobile_installation(result, status_only=args.mobile_status,
-                                          subscription_picker=picker)
+                                          subscription_picker=picker,
+                                          subscription_picker_r6=args.subscription_picker_r6)
     except (OSError, ValueError, EOFError, tarfile.TarError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2
