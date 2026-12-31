@@ -427,10 +427,13 @@ def test_same_state_subscription_visibility(
     """Compare the management list, built-in filters and the desktop picker on one snapshot."""
     # Only the isolated comparison with the pinned R2 archive uses the old expectations.
     control = os.environ.get("XGW_VISIBILITY_CONTROL") == "R2"
+    # Rig supplies a standalone link by default. This comparison has only subscriptions.
+    directory.panel.cfg.manual.links.clear()
     state = _panel_state(directory, reply, main_mobile=main_mobile)
     names = ["main", "backup"]
     catalog = [125 - main_mobile, 1]
     replies = [15, int(reply == "live")]
+    assert state["links"] == [] and state["sources"] == names
     assert [sub["name"] for sub in state["subscriptions"]] == names
     assert [sub["servers"] for sub in state["subscriptions"]] == catalog
     assert [sub["name"] for sub in state["hidden_subscriptions"]] == ["hidden"]
@@ -457,11 +460,13 @@ def test_same_state_subscription_visibility(
             del expected["backup"]
         assert responding == expected
         page.subscription_filter.button(1).click()
-        assert groups() == dict(zip(names, catalog, strict=True))
+        all_groups = groups()
+        assert all_groups == dict(zip(names, catalog, strict=True))
         page.search.setText("NL")
-        assert groups() == {"main": catalog[0]}
+        search_groups = groups()
+        assert search_groups == {"main": catalog[0]}
         page.search.clear()
-        assert groups() == dict(zip(names, catalog, strict=True))
+        assert groups() == all_groups
         page.subscription_filter.button(0).click()
         assert groups() == responding
     finally:
@@ -476,6 +481,7 @@ def test_same_state_subscription_visibility(
     picker = pane.source_picker
     assert picker.isVisible() and picker.currentData() == "sub:main"
     assert picker.findData("sub:hidden") == -1
+    assert picker.findData("sub:manual") == -1
     assert [picker.itemData(i) for i in range(2)] == ["sub:main", "sub:backup"]
     assert not picker.view().isVisible()
     assert picker.currentText().startswith("main" if control else "1/2 · main")
@@ -512,7 +518,8 @@ def test_same_state_subscription_visibility(
     assert pane.sources.currentItem().text() == "backup"
     record_property("visibility", json.dumps({
         "catalog": catalog, "replies": replies, "managed": 2, "hidden": 1,
-        "responding_groups": len(responding), "all_groups": 2, "search_groups": 1,
+        "responding_groups": len(responding), "all_groups": len(all_groups),
+        "search_groups": len(search_groups),
         "closed_labels": 1 if control else 2, "popup_sources": 2, "list_sources": 2,
         "selected_second": True, "second_replies": replies[1], "second_all": 1,
         "mobile": main_mobile,
