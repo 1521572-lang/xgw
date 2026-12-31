@@ -312,9 +312,9 @@ def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
     assert not any(e.choosable for e in bridge.entries)
 
 
-def _click_second_subscription(picker, qapp, *, first_source, second_source):
+def _click_subscription(picker, qapp, *, source):
     # Repeated windows can place the popup under the previous click. Move the
-    # pointer to the opener first, then cross the first row before the second.
+    # pointer to the opener first, then cross the other row before the target.
     button = Qt.MouseButton.LeftButton
     arrow = QtCore.QPoint(picker.width() - 9, picker.height() // 2)
     picker.window().activateWindow()
@@ -340,14 +340,17 @@ def _click_second_subscription(picker, qapp, *, first_source, second_source):
             assert view.indexAt(point) == index
             return point
 
-        hover(0, first_source)
-        center = hover(1, second_source)
+        row = picker.findData(source)
+        assert row in (0, 1)
+        other = 1 - row
+        hover(other, picker.itemData(other))
+        center = hover(row, source)
         # On X11 hovering need not change the selection. Check the actual click
         # target here and let the caller check the activation and resulting catalog.
-        assert view.indexAt(center).data(Qt.ItemDataRole.UserRole) == second_source
+        assert view.indexAt(center).data(Qt.ItemDataRole.UserRole) == source
         QTest.mouseClick(viewport, button, pos=center, delay=qapp.doubleClickInterval() + 50)
         qapp.processEvents()
-        assert picker.currentData() == second_source
+        assert picker.currentData() == source
         assert not popup.isVisible()
     finally:
         picker.hidePopup()
@@ -389,9 +392,7 @@ def test_subscription_input_reaches_second_catalog(dashboard, qapp, method, repl
     if method == "keyboard":
         QTest.keyClick(picker, Qt.Key.Key_Down)
     else:
-        _click_second_subscription(
-            picker, qapp, first_source="sub:primary", second_source="sub:backup",
-        )
+        _click_subscription(picker, qapp, source="sub:backup")
     qapp.processEvents()
     assert activated == [1] and picker.currentData() == "sub:backup"
     assert not picker.view().isVisible()
@@ -527,7 +528,7 @@ def _refresh_catalogs(bridge, state, refresh):
 
 @pytest.mark.parametrize("method", ["mouse", "keyboard"])
 @pytest.mark.parametrize("refresh", ["details", "reorder", "replacement", "hidden"])
-def test_subscription_popup_refresh_during_choice(dashboard, qapp, method, refresh):
+def test_subscription_popup_refresh_during_choice(dashboard, qapp, method, refresh, record_property):
     """A pending choice in the open list must never activate a different source."""
     window, state = _two_catalogs(dashboard)
     pane, bridge = window.sidebar, window.bridge
@@ -539,6 +540,18 @@ def test_subscription_popup_refresh_during_choice(dashboard, qapp, method, refre
     assert picker.currentData() == "sub:primary"
     activated = []
     picker.activated.connect(lambda row: activated.append(picker.itemData(row)))
+
+    def record_choice(name):
+        record_property(name, json.dumps({
+            "activated": activated,
+            "visible": picker.view().isVisible(),
+            "source": picker.currentData(),
+            "search": pane.search.edit.text(),
+            "row": pane.sources.currentRow(),
+            "index": picker.currentIndex(),
+            "filter": pane.filter.currentIndex(),
+        }))
+
     button = Qt.MouseButton.LeftButton
     QTest.mouseMove(picker, picker.rect().center())
     try:
@@ -575,8 +588,9 @@ def test_subscription_popup_refresh_during_choice(dashboard, qapp, method, refre
             else:
                 QTest.keyClick(view, Qt.Key.Key_Return)
             qapp.processEvents()
+        record_choice("popup_choice")
         if refresh == "details":
-            assert activated == ["sub:backup"]
+            assert activated == ["sub:backup"] and not popup.isVisible()
         elif refresh == "reorder":
             # A rebuilt list may cancel the pending choice or preserve it by id.
             assert activated in ([], ["sub:backup"])
@@ -590,6 +604,42 @@ def test_subscription_popup_refresh_during_choice(dashboard, qapp, method, refre
     finally:
         picker.hidePopup()
         qapp.processEvents()
+
+    if activated:
+        return
+
+    # A cancelled gesture must leave the refreshed catalog usable. Restore the
+    # hidden source before making a new choice, just as a later snapshot would.
+    if refresh == "hidden":
+        bridge.on_state(state)
+        qapp.processEvents()
+    source = "sub:new" if refresh == "replacement" else "sub:backup"
+    row = picker.findData(source)
+    assert row in (0, 1) and row != picker.currentIndex()
+    assert not activated and picker.currentData() == "sub:primary"
+    assert pane.search.edit.text() == "NL"
+    if method == "mouse":
+        _click_subscription(picker, qapp, source=source)
+    else:
+        picker.setFocus()
+        try:
+            picker.showPopup()
+            qapp.processEvents()
+            view = picker.view()
+            assert qapp.activePopupWidget() == view.window()
+            assert view.currentIndex().row() == picker.currentIndex()
+            QTest.keyClick(view, Qt.Key.Key_Up if row == 0 else Qt.Key.Key_Down)
+            assert view.currentIndex().data(Qt.ItemDataRole.UserRole) == source
+            QTest.keyClick(view, Qt.Key.Key_Return)
+            qapp.processEvents()
+            assert not view.isVisible()
+        finally:
+            picker.hidePopup()
+            qapp.processEvents()
+    record_choice("popup_retry")
+    assert activated == [source] and picker.currentData() == source
+    assert pane.sources.currentRow() == picker.currentIndex() == row
+    assert not pane.search.edit.text() and pane.filter.currentIndex() == 1
 
 
 @pytest.mark.parametrize("method", ["mouse", "keyboard"])
