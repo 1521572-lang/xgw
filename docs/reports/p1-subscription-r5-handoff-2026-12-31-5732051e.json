@@ -1,0 +1,334 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-r5-handoff-2026-12-31-5732051e",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "handoff exporter produces byte-identical bundles for current R5 handoff and three previous R5 handoffs, refuses duplicate overwrite and bad bindings, 12/12 VM contracts pass, prior 602 contracts keys match; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "c1533ac09c991b0b4d324801222c07d019d42afb",
+  "task_sha256": "6176aa20ad341bd8d9ce4407f1a3614c09e5051945249aee39e8b6e2f96ba834",
+  "candidate": "5732051eb55abf13ee384f1b6a8ad763d9ce9c8e",
+  "candidate_sha": "5732051eb55abf13ee384f1b6a8ad763d9ce9c8e",
+  "parent": "c2ad93b47e97ed41ddbcc0f5d1f66a4e15a6a57a",
+  "bundle_ref": "refs/heads/codex/subscription-r5-handoff-20261231",
+  "bundle_sha256": "02a7ef837362ee72db785829e0ae6ef3eedf6301def0855a3164bb1dc06bfe4e",
+  "candidate_tar_sha256": "55ce602c781c67856f365698748edea505cc4810b4f883972c0a2a8be36ae103",
+  "parent_tar_sha256": "8aee450beb77189d0f9588f1eccd8c23b8d4daa3a9ee96fc457b497d0a6c8b79",
+  "files_sha256": "dbb0b1510167fec4c4011f3262cc943c68233efe90dc8fc5a1e968bd34e1385f",
+  "exporter_sha256": "644126c0e30c5d7eb91d5ff395ff505bf8c4d483da60d6703e9589feb9267613",
+  "export_tests_sha256": "3b26972caf9a99414b8389d5956725a67b1d11e0cda9cfab9c65c655845f71dc",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "prior_report_sha": "bab871aaf1417af77c34c9e191457ca048699471",
+  "prior_report_md_sha256": "bd6debac14dbd0a6443dd81996de7a741b2c2070ded5a368ad8d2419ef4a5058",
+  "prior_report_json_sha256": "21fb1cc01d5658e4c20991f712e1eb122f5e74cc6399201638b3123e6ce69380",
+  "prior_contracts_report_sha": "bab871aaf1417af77c34c9e191457ca048699471",
+  "prior_contracts_xml_sha256": "9b0dfae542fd3e1287e8323c3f8f49a6298913bc37c311559dce9b8fe20b1856",
+  "started_at_utc": "2026-12-31T02:32:30Z",
+  "finished_at_utc": "2026-12-31T02:38:45Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "git": "2.43.0",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 6,
+    "sources_sha256": "4747b8b2977905fccbebcbd32830d29636cf12e1ae797246b8970eb60f49faf4",
+    "files": {
+      "candidate.tar": "55ce602c781c67856f365698748edea505cc4810b4f883972c0a2a8be36ae103",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "9b0dfae542fd3e1287e8323c3f8f49a6298913bc37c311559dce9b8fe20b1856"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "PREVIOUS_EXPORTS": "PASS",
+    "DUPLICATE": "REJECTED",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "CONTRACTS": "PASS",
+    "PRIOR_XML": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "dbb0b151…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "HANDOFF=PASS CANDIDATE=5732051e… BUNDLE_SHA256=02a7ef83…",
+      "export_bytes_match_git": true,
+      "bundle_verify": true,
+      "single_ref": true
+    },
+    "PREVIOUS_EXPORTS": {
+      "status": "PASS",
+      "rc": 0,
+      "count": 3,
+      "line": "PREVIOUS_EXPORTS=PASS COUNT=3",
+      "all_bytes_equal_git": true,
+      "all_single_ref_parent_checked": true
+    },
+    "DUPLICATE": {
+      "status": "REJECTED",
+      "rc": 2,
+      "line": "HANDOFF=BLOCKED FileExistsError",
+      "original_match": true
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 6,
+      "sources_sha256": "4747b8b2…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "git_version": "2.43.0"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 12,
+      "failed": 0,
+      "seconds": 15.09
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "9b0dfae542fd3e1287e8323c3f8f49a6298913bc37c311559dce9b8fe20b1856",
+      "previous_cases": 602,
+      "previous_passed": 602,
+      "backup_cases": 16,
+      "window_cases": 10,
+      "keys_disjoint": true
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "handoff": {
+    "current": {
+      "task": "c1533ac09c991b0b4d324801222c07d019d42afb",
+      "candidate": "5732051eb55abf13ee384f1b6a8ad763d9ce9c8e",
+      "bundle_sha256": "02a7ef837362ee72db785829e0ae6ef3eedf6301def0855a3164bb1dc06bfe4e",
+      "ref": "refs/heads/codex/subscription-r5-handoff-20261231",
+      "parent": "c2ad93b47e97ed41ddbcc0f5d1f66a4e15a6a57a",
+      "bytes_match_git": true,
+      "verify": true,
+      "single_head": true
+    },
+    "previous": [
+      {
+        "label": "backup",
+        "task": "1d71e3e6a21483c01136b27a0d57a9cc30204ec9",
+        "candidate": "c2ad93b47e97ed41ddbcc0f5d1f66a4e15a6a57a",
+        "bundle_sha256": "e610552dba7a1c83d38ff2983199d48f431fa902ce6456c48fee713dbf80f6f4",
+        "ref": "refs/heads/codex/subscription-r5-backup-20261230",
+        "bytes_equal_git": true,
+        "single_head": true,
+        "parent_checked": true
+      },
+      {
+        "label": "window",
+        "task": "8dd3df0b1e142d5e6f6149ee5505e14da8d0c517",
+        "candidate": "9ba0abea33a1797769f4beb09840fb03ce104977",
+        "bundle_sha256": "98591fdc77103c17d8133c05a7771fdddb344d5d3a3b8aa20f3da777b8e8c24e",
+        "ref": "refs/heads/codex/subscription-r5-window-20261230",
+        "bytes_equal_git": true,
+        "single_head": true,
+        "parent_checked": true
+      },
+      {
+        "label": "pair",
+        "task": "b3761657d3733bd9652a1c010da9df23c52cf469",
+        "candidate": "370418b0ece3185c90b64be255482cd414a59511",
+        "bundle_sha256": "bc9789fc647105340e151c28db189fcc6d0ae73e3e18cdebd7d569b8e7099579",
+        "ref": "refs/heads/codex/subscription-r5-pair-20261230",
+        "bytes_equal_git": true,
+        "single_head": true,
+        "parent_checked": true
+      }
+    ],
+    "previous_count": 3,
+    "duplicate": {
+      "rc": 2,
+      "line": "HANDOFF=BLOCKED FileExistsError",
+      "original_unchanged": true
+    }
+  },
+  "reasons": {
+    "bad_bindings": {
+      "task=HEAD": "COMMIT_PIN_INVALID",
+      "card traversal": "HANDOFF_PATH_INVALID",
+      "bundle absolute": "HANDOFF_PATH_INVALID",
+      "card_sha256=0*64": "CARD_SHA256_MISMATCH",
+      "bundle_sha256=0*64": "BUNDLE_SHA256_MISMATCH",
+      "bundle_sha256=short": "DIGEST_PIN_INVALID",
+      "candidate=0*40": "BUNDLE_HEAD_MISMATCH",
+      "ref other": "BUNDLE_HEAD_MISMATCH"
+    },
+    "missing_bundle": "CalledProcessError before verification; no output",
+    "invalid_bundle_matching_digest": "CalledProcessError from bundle verify; no output",
+    "existing_output": "FileExistsError; older bytes preserved"
+  },
+  "contracts": {
+    "total": 12,
+    "passed": 12,
+    "seconds": 15.09,
+    "breakdown": {
+      "test_export_reads_the_pinned_commit_even_when_checkout_differs": 1,
+      "test_export_rejects_bad_binding_without_publishing": 8,
+      "test_missing_bundle_stops_before_verification": 1,
+      "test_invalid_bundle_with_matching_digest_is_not_exported": 1,
+      "test_existing_export_is_never_overwritten": 1
+    },
+    "prior_xml": {
+      "present": true,
+      "sha256": "9b0dfae542fd3e1287e8323c3f8f49a6298913bc37c311559dce9b8fe20b1856",
+      "cases": 602,
+      "passed": 602,
+      "backup_cases": 16,
+      "window_cases": 10,
+      "disjoint": true,
+      "note": "previous 602 checks are accepted on the stand from prior report and were not rerun; only keys checked"
+    }
+  },
+  "git_binding": {
+    "sources_checked": 24,
+    "changed_files": [
+      "docs/helpers/release_handoff_bundle.py",
+      "tests/test_release_handoff_bundle.py"
+    ],
+    "shipped_tree_unchanged": true,
+    "delta_r2_r5_files": 7,
+    "delta4_r4_r5_files": 1,
+    "names_files": 39,
+    "counts": {
+      "parent_target": 125,
+      "parent_r2": 62,
+      "candidate_target": 126,
+      "candidate_r2": 66
+    },
+    "note": "card says parent 125/65 and candidate 126/66; measured parent 125/62 (R2 base cf36f302...). Card's 65 appears to count from another base; all earlier tasks measured parent R2 count 62 and candidate R2 count 66; parent from target 125 and candidate from target 126 matched"
+  },
+  "prior_r5_status": "previous R5 verification (backup report bab871aa, 602 passed) accepted on the stand; this task did not rerun 602 and only exported bundles and checked 12 new tests plus prior XML keys",
+  "local_notes": [
+    "B extraction retained fence lines on first attempt (127); stripped before clean rerun; inputs and hashes unchanged",
+    "A/C executed as written; no helper or test edits"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline VM only; no gateway access, no CI, no install or approval",
+    "prior 602 checks accepted from preserved stand evidence, not rerun",
+    "R5 installation on working gateway still requires separate owner decision, fresh strict precheck and verified copy"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "9ff8d32041af26bffdf668304bc34a4f3d72531956b28875d05287eb795b191b",
+    "B.log": "562e5aeed7d9d0b9b809ca743139d10cff1fbfc60c111057168e0b0a573946b8",
+    "vm-serial.log": "aa6637f1b4069a9e49e1ad19d62ad054f5d57644b66bc55c1148d7820dc81612",
+    "IMAGE-CHECK.log": "6c6be78a841de747950675c41b090ce2432c7a99efab9114cd7436674970a761",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "contracts.xml": "cdea1eda3b8128405b2eda1be233ac462a753dc2100699bc3f44cf739687b2f9",
+    "contracts.log": "c667c5443daf85298a03ca5ddd1b36804aa06fbdaede87c101350793756e7368",
+    "contract-check.log": "223b8636f08abb3c44036eda7859fdf5decf872abb53631a5ffb137f4ac11571",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "SHA256SUMS": "335d113013eada5d1c886f4aef0aa026279dfb2f4f541786a6901d0afc7ece65",
+    "sources.sha256": "4747b8b2977905fccbebcbd32830d29636cf12e1ae797246b8970eb60f49faf4",
+    "prior.xml": "9b0dfae542fd3e1287e8323c3f8f49a6298913bc37c311559dce9b8fe20b1856"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "contracts.xml",
+    "contracts.log",
+    "contract-check.log",
+    "environment.txt",
+    "SHA256SUMS",
+    "logs"
+  ]
+}
