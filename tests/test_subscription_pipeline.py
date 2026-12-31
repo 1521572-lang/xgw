@@ -1,7 +1,9 @@
 """Pass an offline panel's JSON through the same bridge and picker as the desktop."""
 
 import json
+import os
 import time
+from types import SimpleNamespace
 
 import pytest
 from test_panel import Panel, Rig, _snapshot
@@ -11,6 +13,7 @@ from test_vpn_ui_dashboard import gateway_state as gateway_state
 
 from vpn_ui.xgw.catalog import MOBILE
 from xgw import config, engine, managed
+from xgw.gui.pages import ServersPage, SubscriptionsPage
 from xgw.paths import atomic_write_json
 from xgw.watch import status
 
@@ -414,3 +417,103 @@ def test_hidden_subscription_stays_out_of_old_inventory(
         "restored_mobile": len(restored["mobile_servers"]),
         "restored_visible": len(pane.locations.rows),
     }))
+
+
+@pytest.mark.parametrize("reply", ["live", "stale", "waiting"])
+@pytest.mark.parametrize("main_mobile", [0, 110])
+def test_same_state_subscription_visibility(
+    directory, dashboard, qapp, close_qt, main_mobile, reply, record_property,
+):
+    """Compare the management list, built-in filters and the desktop picker on one snapshot."""
+    # Only the isolated comparison with the pinned R2 archive uses the old expectations.
+    control = os.environ.get("XGW_VISIBILITY_CONTROL") == "R2"
+    state = _panel_state(directory, reply, main_mobile=main_mobile)
+    names = ["main", "backup"]
+    catalog = [125 - main_mobile, 1]
+    replies = [15, int(reply == "live")]
+    assert [sub["name"] for sub in state["subscriptions"]] == names
+    assert [sub["servers"] for sub in state["subscriptions"]] == catalog
+    assert [sub["name"] for sub in state["hidden_subscriptions"]] == ["hidden"]
+    assert [sum(row["source"] == name and row.get("responding") is True
+                for row in state["servers"]) for name in names] == replies
+    assert len(state["mobile_servers"]) == main_mobile and not state["mobile_lists"]
+
+    client = SimpleNamespace(session=object(), actions=SimpleNamespace(busy=lambda _: False))
+    main = SimpleNamespace(client=client)
+    page, manage = ServersPage(main), SubscriptionsPage(main)
+    try:
+        page.show_state(state)
+        manage.show_state(state)
+        assert [parts["name"].text() for frame, parts in manage.cards if not frame.isHidden()] == names
+        assert page.subscription_filter.checkedId() == 0
+
+        def groups():
+            return {key: len(widget.group.items) for key, widget in page.groups.items()
+                    if not widget.isHidden()}
+
+        responding = groups()
+        expected = dict(zip(names, replies, strict=True))
+        if control and not replies[1]:
+            del expected["backup"]
+        assert responding == expected
+        page.subscription_filter.button(1).click()
+        assert groups() == dict(zip(names, catalog, strict=True))
+        page.search.setText("NL")
+        assert groups() == {"main": catalog[0]}
+        page.search.clear()
+        assert groups() == dict(zip(names, catalog, strict=True))
+        page.subscription_filter.button(0).click()
+        assert groups() == responding
+    finally:
+        close_qt(page, manage)
+
+    window, _ = dashboard
+    pane = window.sidebar
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    window.bridge.on_state(state)
+    qapp.processEvents()
+    picker = pane.source_picker
+    assert picker.isVisible() and picker.currentData() == "sub:main"
+    assert picker.findData("sub:hidden") == -1
+    assert [picker.itemData(i) for i in range(2)] == ["sub:main", "sub:backup"]
+    assert not picker.view().isVisible()
+    assert picker.currentText().startswith("main" if control else "1/2 · main")
+    other = getattr(pane, "other_subscription", None)
+    if control:
+        assert other is None
+    else:
+        assert other.isVisible() and other.source_id == "sub:backup"
+        assert other.text() == "2/2 · backup"
+    picker.setFocus()
+    try:
+        picker.showPopup()
+        qapp.processEvents()
+        view = picker.view()
+        assert view.isVisible() and qapp.activePopupWidget() == view.window()
+        assert picker.itemText(1).startswith("backup" if control else "2/2 · backup")
+        QTest.keyClick(view, Qt.Key.Key_Down)
+        assert view.currentIndex().data(Qt.ItemDataRole.UserRole) == "sub:backup"
+        QTest.keyClick(view, Qt.Key.Key_Return)
+        qapp.processEvents()
+        assert not view.isVisible()
+    finally:
+        picker.hidePopup()
+        qapp.processEvents()
+    assert picker.currentData() == "sub:backup"
+    assert len(pane.locations.rows) == replies[1]
+    pane.filter.setCurrentIndex(0)
+    qapp.processEvents()
+    assert len(pane.locations.rows) == 1
+    pane.set_group("subscriptions")
+    qapp.processEvents()
+    assert pane.sources.isVisible() and not picker.isVisible()
+    assert [pane.sources.item(i).text() for i in range(2)] == names
+    assert pane.sources.currentItem().text() == "backup"
+    record_property("visibility", json.dumps({
+        "catalog": catalog, "replies": replies, "managed": 2, "hidden": 1,
+        "responding_groups": len(responding), "all_groups": 2, "search_groups": 1,
+        "closed_labels": 1 if control else 2, "popup_sources": 2, "list_sources": 2,
+        "selected_second": True, "second_replies": replies[1], "second_all": 1,
+        "mobile": main_mobile,
+    }, sort_keys=True))
