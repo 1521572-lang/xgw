@@ -1,0 +1,479 @@
+{
+  "schema": 1,
+  "job_id": "p0-a31-android-2026-12-31-7e48111c",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "meaning": "A31 Android audit blocked on missing offline Android inputs and toolchain: checked inputs are 3 of 6 (candidate.tar, parent.tar, files); Xray-android-arm64-v8a.zip, Xray-android-amd64.zip and gradle-9.6.1-bin.zip are absent; ready Python/Qt image has no SDK, JDK, kotlinc, Gradle, aapt2, apksigner, apkanalyzer, JUnit4 or Hamcrest; ruff absent too. Independent phases pass: PYTHON 77 passed/1 skipped (18 update scenarios + 60 appapi), PANEL, WEB_READS 46/46. No defect found; JVM/APK criteria remain unverified.",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "packages_installed": 0,
+  "post_requests": 0,
+  "task_sha": "289b1e64080f4a9270e0cc942499e58f170c96c0",
+  "task_sha256": "921cbe9d9ca4660a8b3d45731761ef5f75ba2e7f96920d98f7ce68df6404369d",
+  "candidate_sha": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "candidate": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "parent": "c0c2a53cc964197d3ad1db2bad1719ec3de3b640",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "bundle_ref": "refs/heads/codex/a31-android-20261231",
+  "bundle_sha256": "34151bccdd8ef272c97417930eab13881dab2067c0598831040467618c257fdd",
+  "docs_head": "d5fd4102de8901d3f2193191e070f44cf7dc191a",
+  "previous_report": "9bb673288219f0464cc28e215b34b922f234cd67",
+  "previous_report_md_sha256": "0da53ef5cb75e2927647bae251e1e4f8bd824643a37b61b2619ab961fe032eb2",
+  "previous_report_json_sha256": "bb82e99908149fe9d1dd888fe677514ad0788c6f576d32039ef9999ff6ce13b0",
+  "started_at_utc": "2026-12-31T23:32:20Z",
+  "finished_at_utc": "2026-12-31T23:43:26Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "node": "18.19.1",
+    "openssl": "3.0.13",
+    "pytest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "ruff": null,
+    "sdk": null,
+    "jvm": null,
+    "gradle": null,
+    "kotlinc": null,
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "files": {
+      "candidate.tar": "f75d81cce535234c642aad53ba479189a6891120d7828eee4b6fc4d54e128daf",
+      "parent.tar": "ca6e77ae0cdda744b02b2635515ad951f7713413ab73740d1d8a63781f5473d3",
+      "files": "a9abbaf716bbc80066ce25ef20a9140ece93467360cc231e7e3045e0395b4d4a",
+      "Xray-android-arm64-v8a.zip": null,
+      "Xray-android-amd64.zip": null,
+      "gradle-9.6.1-bin.zip": null
+    },
+    "manifest_order": [
+      {
+        "name": "candidate.tar",
+        "sha256": "f75d81cce535234c642aad53ba479189a6891120d7828eee4b6fc4d54e128daf",
+        "present": true
+      },
+      {
+        "name": "parent.tar",
+        "sha256": "ca6e77ae0cdda744b02b2635515ad951f7713413ab73740d1d8a63781f5473d3",
+        "present": true
+      },
+      {
+        "name": "files",
+        "sha256": "a9abbaf716bbc80066ce25ef20a9140ece93467360cc231e7e3045e0395b4d4a",
+        "present": true
+      },
+      {
+        "name": "Xray-android-arm64-v8a.zip",
+        "sha256": null,
+        "present": false
+      },
+      {
+        "name": "Xray-android-amd64.zip",
+        "sha256": null,
+        "present": false
+      },
+      {
+        "name": "gradle-9.6.1-bin.zip",
+        "sha256": null,
+        "present": false
+      }
+    ],
+    "sources_sha256": "eb6e90e8566a1b1fead82df6ff951a842f9cd7e33599f026e9dfcd5ab3e1dc55",
+    "inputs_sha256": "53bfc8d95c2600a12df607dfd0296a497535fae17c782c3dd6a1684df6681b8b",
+    "sources_lines": 68,
+    "inputs_lines": 6,
+    "present": 3,
+    "missing": [
+      "Xray-android-arm64-v8a.zip",
+      "Xray-android-amd64.zip",
+      "gradle-9.6.1-bin.zip"
+    ],
+    "verified_present": true,
+    "missing_values": "null in inputs.files; original inputs.sha256 left unchanged"
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "BLOCKED",
+    "ENVIRONMENT": "BLOCKED",
+    "LINT_PARENT": "BLOCKED",
+    "LINT": "BLOCKED",
+    "PYTHON": "PASS",
+    "PANEL": "PASS",
+    "WEB_READS": "PASS",
+    "VERSION_8": "BLOCKED",
+    "JVM": "BLOCKED",
+    "JVM_LOCAL": "BLOCKED",
+    "UNSIGNED": "BLOCKED",
+    "APK": "BLOCKED",
+    "SIGNATURE": "BLOCKED",
+    "MANIFEST": "BLOCKED",
+    "UPDATE": "BLOCKED",
+    "HISTORICAL": "BLOCKED",
+    "EQUAL": "BLOCKED",
+    "PIN_MISMATCH": "BLOCKED",
+    "CONTRACT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "BLOCKED",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "rc": 0,
+      "lines": 68
+    },
+    "INPUTS": {
+      "status": "BLOCKED",
+      "present": 3,
+      "missing": 3,
+      "rc": null
+    },
+    "ENVIRONMENT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "note": "Python/Qt ready image used; Android SDK/JDK/Gradle cache absent"
+    },
+    "LINT_PARENT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "ruff check on parent",
+      "reason": "ruff absent"
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "ruff check on candidate",
+      "reason": "ruff absent"
+    },
+    "PYTHON": {
+      "status": "PASS",
+      "rc": 0,
+      "collected": 78,
+      "passed": 77,
+      "skipped": 1,
+      "failed": 0,
+      "error": 0,
+      "seconds": 79.14
+    },
+    "PANEL": {
+      "status": "PASS",
+      "rc": 0,
+      "expected": "node --check app.js"
+    },
+    "WEB_READS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 46,
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0
+    },
+    "VERSION_8": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "Gradle rejects versionCode 8"
+    },
+    "JVM": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "11 JVM cases (4+4+3)"
+    },
+    "JVM_LOCAL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "fallback kotlinc/JUnit4/Hamcrest run",
+      "reason": "kotlinc, JUnit 4.13.2 and Hamcrest absent"
+    },
+    "UNSIGNED": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "unsigned release refused"
+    },
+    "APK": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "assembleRelease"
+    },
+    "SIGNATURE": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "single temporary signer"
+    },
+    "MANIFEST": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "net.xgw.android, versionCode 9, versionName 0.2.0"
+    },
+    "UPDATE": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "rc 0, APK_UPDATE=PASS, versionCode 8->9, expected_cert=matched"
+    },
+    "HISTORICAL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "rc 1, APK_UPDATE=REFUSED CERTIFICATE"
+    },
+    "EQUAL": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "rc 1, APK_UPDATE=REFUSED VERSION_CODE"
+    },
+    "PIN_MISMATCH": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "rc 1, APK_UPDATE=REFUSED EXPECTED_CERTIFICATE"
+    },
+    "CONTRACT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "expected": "D 4 rows / 6 criteria"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": null
+    }
+  },
+  "criteria": [
+    {
+      "row": "A31-P0.6 · процесс",
+      "status": "BLOCKED",
+      "evidence": "ConfigCheckTest 4 and PhoneXray cleanup/replace tests require JVM; JVM blocked (no Gradle/ZIP, SDK/JDK). Static sources present (ConfigCheck.kt, PhoneXray.kt)."
+    },
+    {
+      "row": "A31-P0.6 · служба",
+      "status": "BLOCKED",
+      "evidence": "VpnSessionTest 4 and XgwVpn STOP/START/no-main-join/TUN/onRevoke checks require JVM; JVM blocked. Static sources present (VpnSession.kt, XgwVpn.kt)."
+    },
+    {
+      "row": "A31-P0.6 · панель",
+      "status": "BLOCKED",
+      "evidence": "PANEL rc=0 (node --check app.js), WEB_READS 46/46 pass, static bridge contract test in PYTHON passed (GET /api/state, POST /api/act, CSP, inline assets); PanelPolicyTest 3 not run because JVM blocked."
+    },
+    {
+      "row": "A31-P1.3 · Android",
+      "status": "BLOCKED",
+      "evidence": "Gradle wrapper JAR SHA 497c8c2a... and properties URL/SHA checked; PYTHON 18 update-gate scenarios pass with deterministic SDK stubs; real Gradle ZIP and both Xray ABI ZIPs absent, SDK/JDK absent; code 8 refusal, unsigned refusal, candidate APK build/sign and 4 real APK decisions not run."
+    }
+  ],
+  "changed_files": [
+    "android/RELEASE-SIGNING.md",
+    "android/app/build.gradle.kts",
+    "android/app/src/main/assets/index.html",
+    "android/app/src/main/java/net/xgw/android/ConfigCheck.kt",
+    "android/app/src/main/java/net/xgw/android/MainActivity.kt",
+    "android/app/src/main/java/net/xgw/android/PanelPolicy.kt",
+    "android/app/src/main/java/net/xgw/android/PhoneXray.kt",
+    "android/app/src/main/java/net/xgw/android/VpnSession.kt",
+    "android/app/src/main/java/net/xgw/android/XgwVpn.kt",
+    "android/app/src/test/java/net/xgw/android/ConfigCheckTest.kt",
+    "android/app/src/test/java/net/xgw/android/PanelPolicyTest.kt",
+    "android/app/src/test/java/net/xgw/android/VpnSessionTest.kt",
+    "android/gradle.properties",
+    "android/gradle/wrapper/gradle-wrapper.properties",
+    "tests/test_verify_apk_update.py"
+  ],
+  "ancestry": {
+    "content": "0\t1\n0\t2\n0\t3\n",
+    "sha256": "dd4312e930621bff5de1d040e8485e5e1522638e5c3d0976ff74224f4dde525e",
+    "parent_to_candidate": "0\t1",
+    "base_to_candidate": "0\t2",
+    "target_to_candidate": "0\t3",
+    "note": "kept separately from guest SHA256SUMS and anonymized"
+  },
+  "tooling": {
+    "present": {
+      "python": "3.12.3",
+      "node": "v18.19.1",
+      "openssl": "3.0.13"
+    },
+    "absent": [
+      "ruff",
+      "kotlinc",
+      "java",
+      "keytool",
+      "gradle",
+      "aapt2",
+      "apksigner",
+      "apkanalyzer",
+      "unzip"
+    ],
+    "android_home": "ABSENT",
+    "junit4": "ABSENT",
+    "hamcrest": "ABSENT",
+    "gradle_zip": "MISSING",
+    "xray_arm64_zip": "MISSING",
+    "xray_amd64_zip": "MISSING"
+  },
+  "python_phase": {
+    "status": "PASS",
+    "collected": 78,
+    "passed": 77,
+    "skipped": 1,
+    "failed": 0,
+    "error": 0,
+    "seconds": 79.14,
+    "files": {
+      "test_verify_apk_update": {
+        "total": 18,
+        "passed": 18,
+        "skipped": 0,
+        "failure": 0,
+        "error": 0
+      },
+      "test_appapi": {
+        "total": 60,
+        "passed": 59,
+        "skipped": 1,
+        "failure": 0,
+        "error": 0
+      }
+    },
+    "skip": "test_appapi::test_phone_config_passes_live_xray_test — no XGW_XRAY_BIN",
+    "update_scenarios": 18
+  },
+  "web_reads": {
+    "status": "PASS",
+    "cases": 46,
+    "passed": 46,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 5.67
+  },
+  "panel": {
+    "status": "PASS",
+    "rc": 0,
+    "command": "node --check android/app/src/main/assets/app.js"
+  },
+  "static_checks": {
+    "wrapper_jar_sha256": "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7",
+    "gradle_distribution_url": "https://services.gradle.org/distributions/gradle-9.6.1-bin.zip",
+    "gradle_distribution_sha256": "9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14",
+    "url_and_sha_in_properties": true,
+    "release_defaults_static_test": "passed (test_release_defaults_advance_beyond_historical_apk)",
+    "wrapper_distribution_test": "passed (test_wrapper_uses_reviewed_distribution)",
+    "bridge_contract_test": "passed (test_android_panel_bridge_contract)"
+  },
+  "contract": {
+    "status": "BLOCKED",
+    "rows": {
+      "process": "BLOCKED",
+      "service": "BLOCKED",
+      "panel": "BLOCKED (PANEL+WEB_READS+static bridge passed; PanelPolicyTest not run)",
+      "android": "BLOCKED (static wrapper/update-gate tests passed; real Gradle/APK checks not run)"
+    },
+    "note": "no confirmed defect; mandatory Android phases not executed due to missing inputs/toolchain"
+  },
+  "skips_and_gaps": [
+    "missing inputs: Xray-android-arm64-v8a.zip, Xray-android-amd64.zip, gradle-9.6.1-bin.zip",
+    "missing toolchain: Android SDK, JDK, Gradle, kotlinc, JUnit 4.13.2, Hamcrest, ruff",
+    "unverified D criteria: process/service JVM tests, PanelPolicyTest, Gradle VERSION_8/UNSIGNED, candidate APK build/sign, real APK update decisions"
+  ],
+  "local_notes": [
+    "guest script was adapted only to run available phases and record BLOCKED for unavailable Android/JVM/LINT phases; no source code, thresholds or tests were changed",
+    "no test failed; no defect was confirmed",
+    "fallback JVM_LOCAL and fixture APK checks not run because kotlinc/JUnit/Hamcrest and SDK/JDK are absent"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "network_probes": 0,
+  "limitations": [
+    "ready Qt image is a Python/Qt image, not an Android image; no SDK/JDK/Gradle cache",
+    "required offline archives are absent; host Android tools were not run",
+    "Android process/service/APK criteria remain unverified"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "junit_private": true,
+    "keys_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_junit": false,
+    "published_paths": false,
+    "published_cert_data": false
+  },
+  "artifact_hashes": {
+    "APK.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "EQUAL.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "HISTORICAL.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "JVM.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "JVM_LOCAL.log": "648e46753190a696e737477af7d46b1695c4c2b1b04e7d28d9d830e77babdb48",
+    "LINT.log": "3c141444bdccd1b98cdf9f2cd8a8f4073e648cec24c785de678cf2d1b56d0347",
+    "LINT_PARENT.log": "3c141444bdccd1b98cdf9f2cd8a8f4073e648cec24c785de678cf2d1b56d0347",
+    "MANIFEST.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "PANEL.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "PIN_MISMATCH.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "PYTHON.log": "1a914c24b17433a4f786b36013f0530cf64be18f2f25413a9c2e0cf0f8c90cec",
+    "SIGNATURE.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "UNSIGNED.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "UPDATE.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "VERSION_8.log": "135300bf27c70612137491388a578fb381213e379bed3c50d52dc14c74fa1a09",
+    "WEB_READS.log": "015758ccf1fd1eedbe39ae55add1f92e28248d122620cea8108e3789b164bfd2",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "phase-summary.txt": "9900e51b6ca90914c963e8efbc017ec33bc0256248f8585136853e3f59447f5d",
+    "phases": "4303f3942e90a25cad0905af8aea02366c5f67dcae10b429a7291650b83b9072",
+    "python.xml": "2cd7dab10ec264565548c6f3e98bd428cc9905bfe12b31d62e33e4612b3cd44e",
+    "tooling.txt": "90e8140100afdaef9dfb0a18f9fc302d16ebdc44f7f9480d38240d507c176f4b",
+    "SHA256SUMS": "b159e3904e1038839dd13188bea2364fcd348ab2e2caa7b8495f803bd9e8694c",
+    "sources.sha256": "eb6e90e8566a1b1fead82df6ff951a842f9cd7e33599f026e9dfcd5ab3e1dc55",
+    "inputs.sha256": "53bfc8d95c2600a12df607dfd0296a497535fae17c782c3dd6a1684df6681b8b",
+    "ancestry.txt": "dd4312e930621bff5de1d040e8485e5e1522638e5c3d0976ff74224f4dde525e",
+    "A.log": "19defd5a2cb941921d8207636537ee764ce39a8a24b15b122a9ea27b7c0ba893",
+    "vm-serial.log": "410680dac0c2a9dd8a0807f3252b38823350cf8853e5d081ecfd70af008d020f",
+    "IMAGE-CHECK.log": "ee99199b1fbaedcfa3e35e2e3f9208be83733249387bf5d77ea40b52891b368a",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "21 outputs plus SHA256SUMS",
+    "python.xml",
+    "tooling and phase summary",
+    "logs"
+  ]
+}
