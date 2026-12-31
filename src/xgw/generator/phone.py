@@ -126,6 +126,8 @@ def build(applied: Mapping | None) -> dict:
             rule["inboundTag"] = [TUN_TAG]
         if rule.get("outboundTag") and rule["outboundTag"] not in known:
             continue
+        if "balancerTag" in rule and rule["balancerTag"] != BALANCER_TAG:
+            continue
         if rule not in rules:
             rules.append(rule)
     balancer.update(tag=BALANCER_TAG, selector=["proxy-"], fallbackTag=fallback)

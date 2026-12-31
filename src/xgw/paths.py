@@ -140,6 +140,11 @@ class Paths:
         return self.run / "api-dirty"
 
     @property
+    def dns_hosts_pending_file(self) -> Path:
+        """Xray получил изменения через API, но ещё не перечитал dns.hosts с диска."""
+        return self.run / "dns-hosts-pending"
+
+    @property
     def xray_dir(self) -> Path:
         return self.opt / "xray"
 
@@ -339,7 +344,8 @@ def cleanup_apply_temps(paths: Paths) -> None:
     """После аварийного выхода убрать временные файлы известных конфигов применения."""
     targets: dict[Path, set[str]] = {}
     for path in (paths.xray_config_file, paths.pending_config_file, paths.last_good_file,
-                 paths.api_dirty_file, paths.singbox_config_file, paths.singbox_pending_file,
+                 paths.api_dirty_file, paths.dns_hosts_pending_file, paths.singbox_config_file,
+                 paths.singbox_pending_file,
                  paths.singbox_last_good_file):
         targets.setdefault(path.parent, set()).add(path.name)
     uid = os.geteuid()

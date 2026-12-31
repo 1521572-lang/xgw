@@ -328,7 +328,12 @@ class Uninstaller:
         ]
         if purge:
             targets.append((self.paths.etc, True))
-        targets.extend(((self.paths.var, True), (self.paths.opt, True), (self.paths.launcher, False)))
+        # В var хранится журнал установки, нужный для повтора после ошибки.
+        targets.extend([
+            (self.paths.opt, True),
+            (self.paths.launcher, False),
+            (self.paths.var, True),
+        ])
         for target, is_directory in targets:
             try:
                 if is_directory:

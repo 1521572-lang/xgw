@@ -240,6 +240,63 @@ def test_new_server_with_domain_goes_through_api(env):
     assert _on_disk(paths)["dns"]["hosts"]["new.example.com"] == ["203.0.113.98"]
 
 
+def test_nfqws2_dialer_is_applied_and_removed_via_api(env):
+    paths, current = env
+    api, service = StubApi(), StubService()
+    applier = _applier(paths, api, service)
+    new = copy.deepcopy(current)
+    new["outbounds"].append({"tag": "nfqws2-sample", "protocol": "freedom"})
+    assert applier.apply(new).mode == "api"
+    assert applier.apply(current).mode == "api"
+    assert api.calls == ["ado", "rmo"] and service.restarts == 0
+    assert _on_disk(paths) == current
+
+
+def test_deferred_hosts_use_latest_config_once_at_restart_window(env):
+    paths, current = env
+    api, service = StubApi(), StubService()
+    applier = _applier(paths, api, service)
+    new = copy.deepcopy(current)
+    new["dns"]["hosts"]["new.example.com"] = ["203.0.113.98"]
+    assert applier.apply_api_only(new, base=current).mode == "api"
+    assert paths.dns_hosts_pending_file.exists()
+    latest = _with_routing_change(new)
+    assert applier.apply(latest).mode == "api"
+    assert applier.apply(latest).mode == "unchanged"
+    assert applier.apply_deferred_hosts().mode == "unchanged"
+    assert paths.dns_hosts_pending_file.exists() and service.restarts == 0
+    applier.now_fn = lambda: datetime.time(3, 15)
+    assert applier.apply_deferred_hosts().mode == "restart"
+    assert not paths.dns_hosts_pending_file.exists()
+    assert applier.apply_deferred_hosts().mode == "unchanged"
+    assert service.restarts == 1 and _on_disk(paths) == latest
+    assert json.loads(paths.last_good_file.read_text(encoding="utf-8")) == new
+
+
+def test_deferred_hosts_never_overwrite_another_apply(env, monkeypatch):
+    paths, current = env
+    service = StubService()
+    applier = _applier(paths, StubApi(), service, now=datetime.time(3, 15))
+    paths.dns_hosts_pending_file.touch()
+    latest = _with_routing_change(current)
+
+    def concurrent_write(config):
+        paths.xray_config_file.write_text(json.dumps(latest), encoding="utf-8")
+        return True, ""
+
+    monkeypatch.setattr(applier, "validator", concurrent_write)
+    assert applier.apply_deferred_hosts().mode == "unchanged"
+    assert service.restarts == 0 and paths.dns_hosts_pending_file.exists()
+    assert _on_disk(paths) == latest
+    monkeypatch.setattr(applier, "validator", _valid)
+    paths.pending_config_file.touch()
+    assert applier.apply_deferred_hosts().mode == "unchanged"
+    paths.pending_config_file.unlink()
+    paths.api_dirty_file.touch()
+    assert applier.apply_deferred_hosts().mode == "unchanged"
+    assert service.restarts == 0 and paths.dns_hosts_pending_file.exists()
+
+
 def test_invalid_config_is_rejected(env):
     paths, current = env
     applier = _applier(paths, StubApi())

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import nfqws2, priority, rating, zapret2
+from .. import fetch, nfqws2, priority, rating, zapret2
 from ..config import Config, service_ports
 from ..model import ServerNode
 from ..net import sysctl
@@ -98,14 +98,16 @@ class BuildResult:
     pool: list[NodeInfo] = field(default_factory=list)
 
 
-def is_junk(address: str, port: int) -> bool:
+def is_junk(address: str, port: int, *, allow_private: bool = False) -> bool:
     if not 0 < port < 65536:
         return True
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
         return False
-    return ip.is_unspecified or ip.is_loopback
+    if ip.is_unspecified or ip.is_loopback:
+        return True
+    return not allow_private and fetch.disallowed_address(address)
 
 
 def _is_ipv6(address: str) -> bool:
@@ -139,7 +141,7 @@ def skip_reason(
         or (served is not None and node.fingerprint not in served)
     ):
         return "core"
-    if is_junk(node.address, node.port):
+    if is_junk(node.address, node.port, allow_private=node.source == "manual"):
         return "junk"
     if not cfg.network.ipv6_proxy and _is_ipv6(node.address):
         return "ipv6"

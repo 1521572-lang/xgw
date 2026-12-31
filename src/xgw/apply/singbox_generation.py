@@ -537,7 +537,13 @@ def recover(core):
         if pending["phase"] == "uncertain":
             actual = json.loads(core.paths.xray_config_file.read_text(encoding="utf-8"))
             if not core.paths.api_dirty_file.exists() and digest(actual) == pending["xray_sha"]:
-                config = json.loads(processes.config_path(core.paths, pending["slot"]).read_text())
+                slot = pending["slot"]
+                if processes.identity(core, slot):
+                    return
+                current = processes.generation_run(slot)
+                if current is None or list(current) != pending.get("checked_run"):
+                    return
+                config = json.loads(processes.config_path(core.paths, slot).read_text())
                 _promote(core, state, config)
             elif not core.paths.api_dirty_file.exists():
                 config = json.loads(processes.config_path(core.paths, pending["slot"]).read_text())

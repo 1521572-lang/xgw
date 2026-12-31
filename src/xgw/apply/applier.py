@@ -150,6 +150,25 @@ class Applier:
                 return ApplyOutcome("rejected", detail="конфиг изменился во время проверки")
             return self._apply_locked(new_config, restart_now=False, api_only=True, source=source)
 
+    def apply_deferred_hosts(self) -> ApplyOutcome:
+        """Перечитать текущий конфиг в окне, сохранив изменения последующих вызовов API."""
+        if not in_restart_window(self.cfg.apply.restart_window, self.now_fn()):
+            return ApplyOutcome("unchanged")
+        current = self._read_current()
+        if current is None:
+            return ApplyOutcome("rejected", detail="текущий конфиг недоступен")
+        ok, output = self.validator(current)
+        if not ok:
+            return ApplyOutcome("rejected", detail=output)
+        with self._lock():
+            if (not self.paths.dns_hosts_pending_file.exists()
+                    or self.paths.pending_config_file.exists()
+                    or self.paths.api_dirty_file.exists()
+                    or self._read_current() != current):
+                return ApplyOutcome("unchanged")
+            return self._restart(current, current=current, reason="dns.hosts",
+                                 source=ApplySource.DAEMON_PENDING)
+
     def recover_current(self, new_config: dict, *, base: dict) -> ApplyOutcome:
         """Replace uncertain live API state with a validated on-disk configuration."""
         ok, output = self.validator(new_config)
@@ -203,8 +222,7 @@ class Applier:
                         "failed", detail="исход API неизвестен; оба поколения сохранены")
                 self._clear_dirty()
                 return ApplyOutcome("rejected", detail="ошибка API; прежние мосты восстановлены")
-            self._promote(new_config, source=source, method="api")
-            self._clear_dirty()
+            self._promote_api(new_config, source, hosts_changed=bool(diff.deferred))
             return ApplyOutcome("api", ops=ops)
         if current is None:
             return self._restart(new_config, current=current, reason="первый запуск", source=source)
@@ -234,8 +252,7 @@ class Applier:
                 self.log.error("ошибка API (%s) — нужен полный перезапуск", exc)
                 reasons.append("ошибка API")
             else:
-                self._promote(new_config, source=source, method="api")
-                self._clear_dirty()
+                self._promote_api(new_config, source, hosts_changed=bool(diff.deferred))
                 return ApplyOutcome("api", ops=ops + diff.deferred)
 
         if restart_now:
@@ -347,6 +364,7 @@ class Applier:
                         return f"сокет метрик Xray не ответил за {self.wait_seconds:.0f} с"
                     time.sleep(0.5)
                     continue
+            self.paths.dns_hosts_pending_file.unlink(missing_ok=True)
             self._clear_dirty()
             return None
 
@@ -376,6 +394,13 @@ class Applier:
             self.log.error("текущий конфиг не читается (%s) — применяю как первый запуск", exc)
             return None
         return loaded if isinstance(loaded, dict) else None
+
+    def _promote_api(self, config: dict, source: ApplySource, *, hosts_changed: bool) -> None:
+        self._promote(config, source=source, method="api")
+        # Последующие изменения routing не должны потерять отложенные привязки.
+        if hosts_changed:
+            atomic_write_text(self.paths.dns_hosts_pending_file, "1\n", mode=0o644)
+        self._clear_dirty()
 
     def _promote(self, new_config: dict, *, source: ApplySource, method: str) -> None:
         """Новый конфиг становится текущим, предыдущий — last-good.

@@ -448,6 +448,40 @@ def test_subscription_with_bom():
     assert len(servers) == 1
 
 
+@pytest.mark.parametrize("bad", ["invalid-secret", [1], {"value": 2}])
+@pytest.mark.parametrize("core", ["xray", "singbox"])
+def test_bad_vmess_alter_id_skips_only_one_node(core, bad):
+    if core == "xray":
+        broken = {"tag": "bad", "protocol": "vmess", "settings": {
+            "address": "bad.example", "port": 443, "id": "test", "alterId": bad,
+        }}
+        good = _vless_json("good", "good.example")
+    else:
+        broken = {"tag": "bad", "type": "vmess", "server": "bad.example",
+                  "server_port": 443, "uuid": "test", "alter_id": bad}
+        good = {"tag": "good", "type": "trojan", "server": "good.example",
+                "server_port": 443, "password": "fake"}
+    servers, _, warnings = parse_body(json.dumps({"outbounds": [broken, good]}), "sub")
+    assert [item.name for item in servers] == ["good"]
+    assert any("bad" in warning for warning in warnings)
+    assert "invalid-secret" not in str(warnings)
+
+
+def test_excessive_json_depth_is_a_subscription_error():
+    body = "[" * 10000 + "{}" + "]" * 10000
+    with pytest.raises(ParseError, match="JSON"):
+        parse_body(body, "sub")
+
+
+def test_json_array_preserves_valid_configs_after_bad_items():
+    valid = {"outbounds": [_vless_json("good", "good.example")]}
+    servers, _, warnings = parse_body(json.dumps([None, {}, valid]), "sub")
+    assert [item.name for item in servers] == ["good"]
+    assert len(warnings) == 2
+    with pytest.raises(ParseError, match="JSON"):
+        parse_body("[null, 1]", "sub")
+
+
 def test_xray_json_array_of_configs():
     one = {"outbounds": [
         {"tag": "a", "protocol": "trojan",

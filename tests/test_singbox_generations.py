@@ -713,8 +713,13 @@ def test_api_failure_restores_old_or_keeps_both_when_uncertain(gateway, failures
         assert w.alive == {p.LEGACY} and not p.state_path(w.paths).exists()
 
 
-@pytest.mark.parametrize("replacement", [None, (4243, "778")])
-def test_crash_after_api_commit_is_finished_on_next_step(gateway, monkeypatch, replacement):
+@pytest.mark.parametrize(("replacement", "problem"), [
+    ((4242, "777"), ""), ((4243, "778"), ""), ((4242, "778"), ""), (None, ""),
+    ((4242, "777"), "identity mismatch"),
+])
+def test_crash_after_api_commit_is_finished_on_next_step(
+    gateway, monkeypatch, replacement, problem,
+):
     w = gateway
     prepared = g.prepare(w.core, w.old, w.xray)
     with monkeypatch.context() as patch:
@@ -722,12 +727,19 @@ def test_crash_after_api_commit_is_finished_on_next_step(gateway, monkeypatch, r
         with pytest.raises(OSError):
             g.finish(w.core, w.applier, prepared)
     assert not w.paths.api_dirty_file.exists()
-    if replacement is not None:
-        monkeypatch.setattr(p, "generation_run", lambda slot: replacement)
+    monkeypatch.setattr(p, "generation_run", lambda slot: replacement)
+    monkeypatch.setattr(p, "identity", lambda core, slot: problem)
     g.recover(w.core)
+    state = p.read(w.paths)
+    assert len(w.alive) == 2
+    if replacement != prepared.run or problem:
+        assert state["active"] == "legacy" and state["pending"]["phase"] == "uncertain"
+        assert state["pending"]["checked_run"] == list(prepared.run)
+        assert w.core.read() == w.old
+        return
     assert w.core.read() == prepared.config
-    assert p.read(w.paths)["active"] == prepared.slot and len(w.alive) == 2
-    assert p.summary(w.paths)["identity_ok"] is (True if replacement is None else None)
+    assert state["active"] == prepared.slot and state["pending"] is None
+    assert p.summary(w.paths)["identity_ok"] is True
 
 
 @pytest.mark.parametrize("removal", ["removed", "present", "unreadable"])

@@ -82,6 +82,8 @@ def parse_config(config: dict, source: str) -> tuple[list[RawServer], list[str]]
             servers.append(_server(item, by_tag, source, warnings))
         except ParseError as exc:
             warnings.append(f"{source}: «{tag or kind}» пропущен ({exc})")
+        except (ValueError, TypeError, RecursionError, OverflowError):
+            warnings.append(f"{source}: «{tag or kind}» пропущен (некорректные поля)")
     return servers, warnings
 
 

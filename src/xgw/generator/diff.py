@@ -24,7 +24,7 @@ RESTART_SECTIONS = ("log", "api", "metrics", "stats", "policy", "burstObservator
 # добавляется (ado) раньше, чем на него сошлются заменённые серверы, а снимается (rmo)
 # после них — порядок apply_plan. Серверы бесплатного пула (pool-*, веха М2б.1) — так же:
 # смена их состава не должна перезапускать Xray и рвать соединения всего дома.
-API_OUTBOUND_PREFIXES = ("proxy-", "spare-", "chain-", "fragment", "pool-")
+API_OUTBOUND_PREFIXES = ("proxy-", "spare-", "chain-", "fragment", "pool-", "nfqws2-")
 API_INBOUND_PREFIX = "probe-"
 
 
@@ -104,13 +104,13 @@ def diff_configs(old: dict, new: dict) -> DiffResult:
     routing_changed = old.get("routing") != new.get("routing")
     added_tags = [tag for tag in new_outbounds if tag not in old_outbounds]
     removed_tags = [tag for tag in old_outbounds if tag not in new_outbounds]
-    # Register the shared dialer before its clients and remove it after them.
-    if FINALMASK_TAG in added_tags:
-        added_tags.remove(FINALMASK_TAG)
-        added_tags.insert(0, FINALMASK_TAG)
-    if FINALMASK_TAG in removed_tags:
-        removed_tags.remove(FINALMASK_TAG)
-        removed_tags.append(FINALMASK_TAG)
+
+    # Сначала зарегистрировать общие dialer, снять их только после клиентов.
+    def is_dialer(tag: str) -> bool:
+        return tag == FINALMASK_TAG or tag.startswith("nfqws2-")
+
+    added_tags.sort(key=is_dialer, reverse=True)
+    removed_tags.sort(key=is_dialer)
     plan = ApiPlan(
         add_outbounds=[new_outbounds[tag] for tag in added_tags],
         remove_outbound_tags=removed_tags,
@@ -128,6 +128,7 @@ def diff_configs(old: dict, new: dict) -> DiffResult:
             if tag in old_inbounds and old_inbounds[tag] != item
         ],
     )
+    plan.replace_outbounds.sort(key=lambda outbound: is_dialer(outbound["tag"]), reverse=True)
     deferred: list[str] = []
     if _dns_hosts(old) != _dns_hosts(new):
         deferred.append("dns.hosts — вступит в силу при следующем перезапуске Xray")

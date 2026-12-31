@@ -2016,6 +2016,10 @@ class Daemon:
             changed = self._rebuild(None, urgent=False, reason="конфиг sing-box (окно перезапуска)")
         if not changed and self.paths.pending_config_file.exists():
             changed = self._apply_pending(urgent)
+        elif (not changed and not self.core_job and signals.xray_ok
+              and self.paths.dns_hosts_pending_file.exists()
+              and in_restart_window(self.cfg.apply.restart_window, self.now_time())):
+            changed = self._report(self.applier.apply_deferred_hosts(), "отложенное dns.hosts")
         self._containers_appeared(applied)
         at = self._spent("перехват и конфиг", at)
         if changed:
@@ -2710,8 +2714,10 @@ class Daemon:
                 # шаге их состояние не известно (ядро сейчас перейдёт на другой хост), и ни
                 # ALL_DEAD, ни отсчёта rotate_after_min из-за адреса проверки быть не должно.
                 self.dead_since.clear()
+                self.e2e_streak = 0
                 return dataclasses.replace(
                     signals, alive_members=0, unknown_members=signals.total_members,
+                    e2e_ok=True, e2e_fail_streak=0,
                 )
             if diagnosis.down and diagnosis.text != self.probe_target:
                 self.log.warning("%s", diagnosis.text)
@@ -3257,7 +3263,12 @@ class Daemon:
             if wake:
                 self.poke.set()  # итог — в работу сразу, не дожидаясь очередного шага
 
-        threading.Thread(target=work, name="xgw-subscriptions", daemon=True).start()
+        try:
+            threading.Thread(target=work, name="xgw-subscriptions", daemon=True).start()
+        except RuntimeError:
+            self._fetch = None
+            self.next_refresh = now + jitter(SUBSCRIPTION_RETRY)
+            raise
         return job
 
     def _refresh_done(self, now: float, urgent: bool) -> bool:
@@ -3457,7 +3468,7 @@ class Daemon:
                                    self._assembly_stamp(), reload, self.poke, engine.quarantined(),
                                    dns_revision)
         self.log.info("сборка конфига начата — идёт в фоне, шаги демона не ждут")
-        self._build_count += 1
+
         def work():
             try:
                 job.assembly = self._assemble(request.prefer, request.reserve, request.profiles,
@@ -3468,7 +3479,13 @@ class Daemon:
                 job.spent = time.monotonic() - job.began
                 job.done.set()
                 job.wake.set()
-        threading.Thread(target=work, name="xgw-config-build", daemon=True).start()
+        try:
+            threading.Thread(target=work, name="xgw-config-build", daemon=True).start()
+        except RuntimeError:
+            self._build = None
+            self._build_next = request
+            raise
+        self._build_count += 1
         return job
 
     def _finish_build(self) -> bool:
@@ -3567,8 +3584,13 @@ class Daemon:
                     job.spent = time.monotonic() - job.began
                     job.done.set()
                     job.wake.set()
-            threading.Thread(
-                target=prepare_generation, name="xgw-singbox-prepare", daemon=True).start()
+            try:
+                threading.Thread(
+                    target=prepare_generation, name="xgw-singbox-prepare", daemon=True).start()
+            except RuntimeError:
+                job.preparation_started = False
+                job.done.set()
+                raise
             return False
         began = time.monotonic()
         if job.resume_attempt and job.generation is None:
@@ -3576,7 +3598,16 @@ class Daemon:
             if job.request.resume_singbox:
                 return False
         if job.generation is not None:
-            outcome = generations.finish(self.singbox, self.applier, job.generation)
+            try:
+                outcome = generations.finish(self.singbox, self.applier, job.generation)
+            except Exception:
+                # Не повторять применение API вслепую: сначала сверить журнал поколения.
+                self._build_next = job.request
+                self._singbox_resume_at = 0.0
+                # Снять только своего кандидата до начала переключения. Для uncertain
+                # abort ничего не меняет, следующий шаг вызовет recover.
+                generations.abort(job.generation_core, job.generation)
+                raise
             if job.resume_attempt:
                 self._note_singbox_resume("applied" if outcome.mode in ("api", "unchanged")
                                           else "apply_rejected", confirmed=True)

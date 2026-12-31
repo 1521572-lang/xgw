@@ -546,6 +546,28 @@ def test_subscription_with_junk_and_real_servers_keeps_only_real(tmp_path, monke
     assert [raw.address for raw in raws] == ["alive.example.net"] and error == ""
 
 
+def test_subscription_drops_chain_with_private_hop_but_keeps_freedom(tmp_path, monkeypatch):
+    def outbound(tag, address, dialer=None):
+        item = {"tag": tag, "protocol": "trojan", "settings": {
+            "address": address, "port": 443, "password": "fake",
+        }}
+        if dialer:
+            item["streamSettings"] = {"sockopt": {"dialerProxy": dialer}}
+        return item
+
+    body = json.dumps({"outbounds": [
+        outbound("bad", "bad.example", "hop"),
+        outbound("hop", "10.0.0.1"),
+        outbound("ok", "good.example", "fragment"),
+        {"tag": "fragment", "protocol": "freedom", "settings": {}},
+    ]}).encode()
+    _stub_fetch(monkeypatch, body)
+    raws, error = _load_subscription(SubscriptionCache(tmp_path / "cache"))
+    assert not error
+    assert [raw.name for raw in raws] == ["ok", "fragment"]
+    assert raws[1].keep_tag
+
+
 def test_junk_only_cache_is_a_plain_failure(tmp_path, monkeypatch):
     """Старый кэш из одной заглушки серверами не считается: честный сбой."""
     cache = SubscriptionCache(tmp_path / "cache")

@@ -765,7 +765,8 @@ def collect_status(
         # Контроль скорости участников (ТЗ R5–R8, watch/guard.py): подозрения, идущий поиск
         # замены, пауза после «глобальной просадки», трафик поисков за сутки.
         "guard": guard or {},
-        "pending_restart": paths.pending_config_file.exists(),
+        "pending_restart": (paths.pending_config_file.exists()
+                            or paths.dns_hosts_pending_file.exists()),
         # Второе ядро: режим [core], установлен ли sing-box, отвечает ли, сколько серверов он
         # ведёт; singbox_pending — его конфиг ждёт окна перезапуска (перечитывание рвёт
         # соединения через него).

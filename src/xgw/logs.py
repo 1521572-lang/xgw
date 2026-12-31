@@ -244,7 +244,7 @@ def export(
             (config_path or paths.config_file).read_text(encoding="utf-8", errors="replace")
         )
     except OSError as exc:
-        members["config.toml"] = f"# не прочитан: {exc}\n"
+        members["config.toml"] = clean(f"# не прочитан: {exc}\n")
     for name, path in (
         ("status.json", paths.status_file),
         # Обновление ядер из панели: принятые версии, итог задания, что нашлось на GitHub.
@@ -265,13 +265,13 @@ def export(
         members["singbox-config.json"] = json.dumps(masked, ensure_ascii=False, indent=2) + "\n"
     if paths.db_file.exists():
         try:
-            store = Store(paths.db_file)
+            store = Store(paths.db_file, read_only=True)
             try:
                 members["state.json"] = clean(store.dump_state()) + "\n"
             finally:
                 store.close()
         except Exception as exc:
-            members["state.json"] = f"# состояние не прочитано: {exc}\n"
+            members["state.json"] = clean(f"# состояние не прочитано: {exc}\n")
     members["network.txt"] = clean("".join(
         f"$ {' '.join(argv)}\n{command(argv)}\n"
         for argv in (
@@ -286,7 +286,7 @@ def export(
         try:
             members["diag.txt"] = clean(diag_text()) + "\n"
         except Exception as exc:
-            members["diag.txt"] = f"# diag не выполнен: {exc}\n"
+            members["diag.txt"] = clean(f"# diag не выполнен: {exc}\n")
 
     write_archive(out_path, members.items(), owner=owner)
     return sorted(members)

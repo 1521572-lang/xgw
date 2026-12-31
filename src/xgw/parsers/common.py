@@ -413,30 +413,44 @@ def _parse_json_body(text: str, source: str) -> tuple[list[RawServer], dict, lis
         data = json.loads(text)
     except json.JSONDecodeError as exc:
         raise ParseError(f"{source}: битый JSON ({exc})") from exc
+    except (ValueError, TypeError, RecursionError) as exc:
+        raise ParseError(f"{source}: недопустимое число или вложенность JSON") from exc
     configs = data if isinstance(data, list) else [data]
-    if not all(isinstance(item, dict) for item in configs):
-        raise ParseError(f"{source}: неожиданная структура JSON-подписки")
     servers: list[RawServer] = []
     warnings: list[str] = []
-    for config in configs:
-        from . import sbjson, xray_json
-
-        if sbjson.looks_like_singbox(config) or (
-            "outbounds" not in config and sbjson.is_singbox_item(config)
-        ):
-            got, got_warnings = sbjson.parse_config(config, source)
-            servers.extend(got)
-            warnings.extend(got_warnings)
+    parsed = 0
+    for index, config in enumerate(configs, 1):
+        try:
+            if not isinstance(config, dict):
+                raise ParseError(f"{source}: неожиданная структура JSON-подписки")
+            got, got_warnings = _parse_json_config(config, source)
+        except (ParseError, ValueError, TypeError, RecursionError, OverflowError) as exc:
+            message = f"{source}: некорректные поля JSON, конфиг №{index} пропущен"
+            if len(configs) == 1:
+                if isinstance(exc, ParseError):
+                    raise
+                raise ParseError(message) from exc
+            warnings.append(message)
             continue
-        outbounds = config.get("outbounds")
-        if not isinstance(outbounds, list):
-            raise ParseError(
-                f"{source}: JSON без outbounds — не похоже на конфиг Xray или sing-box"
-            )
-        remarks = config.get("remarks")
-        got, got_warnings = xray_json.parse_outbounds(
-            outbounds, source, remarks=remarks if isinstance(remarks, str) else ""
-        )
         servers.extend(got)
         warnings.extend(got_warnings)
+        parsed += 1
+    if configs and not parsed:
+        raise ParseError(f"{source}: неожиданная структура JSON-подписки")
     return servers, {}, warnings
+
+
+def _parse_json_config(config: dict, source: str) -> tuple[list[RawServer], list[str]]:
+    from . import sbjson, xray_json
+
+    if sbjson.looks_like_singbox(config) or (
+        "outbounds" not in config and sbjson.is_singbox_item(config)
+    ):
+        return sbjson.parse_config(config, source)
+    outbounds = config.get("outbounds")
+    if not isinstance(outbounds, list):
+        raise ParseError(f"{source}: JSON без outbounds — не похоже на конфиг Xray или sing-box")
+    remarks = config.get("remarks")
+    return xray_json.parse_outbounds(
+        outbounds, source, remarks=remarks if isinstance(remarks, str) else ""
+    )

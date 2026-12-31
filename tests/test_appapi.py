@@ -199,6 +199,27 @@ def test_phone_config_is_the_gateway_set_for_a_tun_inbound():
     assert "api" not in config_ and "stats" not in config_
 
 
+def _phone_gateway_with_extra_balancers():
+    applied = json.loads(json.dumps(GOLDEN))
+    routing = applied["routing"]
+    for tag in ("youtube", "pool"):
+        routing["balancers"].append({"tag": tag, "selector": ["proxy-"]})
+        routing["rules"].insert(0, {
+            "type": "field", "domain": [f"domain:{tag}.example"], "balancerTag": tag,
+        })
+    return applied
+
+
+def test_phone_config_filters_gateway_only_balancers():
+    applied = _phone_gateway_with_extra_balancers()
+    before = json.dumps(applied)
+    phone = phoning.build(applied)
+    assert phone == phoning.build(GOLDEN)
+    assert json.dumps(applied) == before
+    assert [item["tag"] for item in phone["routing"]["balancers"]] == ["auto"]
+    assert all(rule.get("balancerTag", "auto") == "auto" for rule in phone["routing"]["rules"])
+
+
 def test_phone_config_drops_sing_box_bridges_and_keeps_chains():
     applied = json.loads(json.dumps(GOLDEN))
     bridge = {"tag": "proxy-sb-0001", "protocol": "socks", "settings": {
@@ -223,8 +244,9 @@ def test_phone_config_passes_live_xray_test():
     """Конфиг телефона принимает Xray той же версии, что в приложении (А3; на Linux вход tun
     в режиме -test интерфейс не открывает). Приложение проверяет его так же перед сохранением."""
     xray = Path(os.environ["XGW_XRAY_BIN"])
-    verdict, output = validate.validate_config(phoning.build(GOLDEN), xray)
-    assert verdict is True, output
+    for applied in (GOLDEN, _phone_gateway_with_extra_balancers()):
+        verdict, output = validate.validate_config(phoning.build(applied), xray)
+        assert verdict is True, output
 
 
 def test_demo_phone_server_for_the_emulator():

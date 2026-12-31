@@ -4,6 +4,7 @@ import io
 import json
 import logging
 import os
+import sqlite3
 import subprocess
 import tarfile
 import threading
@@ -103,6 +104,33 @@ def test_log_export_contains_no_secrets(tmp_path):
     assert '"password": "***"' in members["xgw-logs/xray-config.json"]
     assert "вывод ip -br addr" in members["xgw-logs/network.txt"]
     assert out_path.stat().st_mode & 0o777 == 0o600
+
+
+def test_log_export_masks_errors_and_opens_state_read_only(tmp_path, monkeypatch):
+    paths = Paths(root=tmp_path / "root")
+    paths.ensure()
+    paths.db_file.touch()
+    cfg = config.Config()
+    cfg.status.token = "secret-export-token"
+    secret = cfg.status.token
+    opened = []
+
+    def broken_store(path, *, read_only=False):
+        opened.append((path, read_only))
+        raise sqlite3.OperationalError(secret)
+
+    def broken_diag():
+        raise RuntimeError(secret)
+
+    monkeypatch.setattr(logs, "Store", broken_store)
+    out = tmp_path / "logs.tar.gz"
+    logs.export(cfg, paths, out, config_path=tmp_path / secret, diag_text=broken_diag,
+                runner=lambda *args, **kwargs: "")
+    assert opened == [(paths.db_file, True)]
+    members = _members(out)
+    for name in ("config.toml", "state.json", "diag.txt"):
+        entry = members[f"xgw-logs/{name}"]
+        assert entry.startswith("# ") and secret not in entry
 
 
 def test_log_export_survives_missing_pieces(tmp_path):

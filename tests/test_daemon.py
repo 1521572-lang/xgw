@@ -26,7 +26,8 @@ from xgw.store import SERVER_HOST_CACHE_TTL, ServerHostCache, Store
 from xgw.watch import standalone
 from xgw.watch.scan import ScanResult
 from xgw.watch.speed import MB, SpeedResult
-from xgw.watch.states import State
+from xgw.watch.states import Signals, State
+from xgw.watch.target import Diagnosis
 from xgw.watch.youtube import CHECK_MAX_BYTES, OK, Verdict
 from xgw.xraycore import metrics
 from xgw.xraycore.api import ApiError, BalancerInfo
@@ -749,6 +750,22 @@ def test_pending_restart_waits_for_window(daemon):
     daemon.tick()
     assert [config for config, _urgent in daemon.applied] == [pending]
     assert not daemon.paths.pending_config_file.exists()
+
+
+def test_deferred_dns_waits_for_window_and_core_update(daemon, monkeypatch):
+    _started(daemon)
+    daemon.paths.dns_hosts_pending_file.touch()
+    apply_hosts = Mock(return_value=ApplyOutcome("unchanged"))
+    monkeypatch.setattr(daemon.applier, "apply_deferred_hosts", apply_hosts, raising=False)
+    daemon.tick()
+    assert daemon.status()["pending_restart"] is True
+    daemon.now_time = lambda: datetime.time(4, 30)
+    monkeypatch.setattr("xgw.daemon.cores.job_active", lambda *_: True)
+    daemon.tick()
+    apply_hosts.assert_not_called()
+    monkeypatch.setattr("xgw.daemon.cores.job_active", lambda *_: False)
+    daemon.tick()
+    apply_hosts.assert_called_once_with()
 
 
 def test_pending_restart_is_urgent_when_all_dead(daemon):
@@ -3222,6 +3239,23 @@ def test_home_exit_member_is_replaced_after_leak_clears(tmp_path, monkeypatch):
         daemon.store.close()
 
 
+def test_alternate_host_resets_failure_streak_at_threshold(daemon, monkeypatch):
+    _started(daemon)
+    threshold = daemon.cfg.watchdog.fail_threshold
+    daemon.e2e_streak = threshold
+    daemon.dead_since["proxy-test"] = daemon.wall()
+    monkeypatch.setattr(daemon, "_diagnose_target", lambda *_: Diagnosis(True, "HTTP 403"))
+    monkeypatch.setattr(daemon, "_alternate_host", lambda *_: "https://other.example/probe")
+    monkeypatch.setattr(daemon, "_observatory_fallback", Mock())
+    signals = Signals(total_members=2, e2e_ok=False, e2e_fail_streak=threshold)
+    checked = daemon._probe_target(daemon.view(), {}, signals, daemon.clock())
+    assert checked.e2e_ok and checked.e2e_fail_streak == daemon.e2e_streak == 0
+    assert checked.alive_members == 0 and checked.unknown_members == 2
+    assert not daemon.dead_since
+    assert daemon.machine.update(checked).state is State.HEALTHY
+    daemon._observatory_fallback.assert_called_once_with(True, "https://other.example/probe")
+
+
 def test_probe_url_check_waits_for_the_threshold_while_the_core_sees_members_alive(daemon):
     """Ядро ещё считает участников живыми (его пробы реже): один сбой сквозной
     проверки — не повод, ждём fail_threshold шагов подряд."""
@@ -4276,6 +4310,38 @@ def _blocked_build(daemon):
     return gate, entered, calls
 
 
+def test_fetch_can_start_again_after_thread_failure(daemon, monkeypatch):
+    _started(daemon)
+    now = daemon.clock()
+    with monkeypatch.context() as patch:
+        patch.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError("thread")))
+        with pytest.raises(RuntimeError, match="thread"):
+            daemon._start_fetch(now, False)
+    assert daemon._fetch is None and daemon.next_refresh > now
+    job = daemon._start_fetch(now, False)
+    assert job.done.wait(5) and job.error is None
+    assert daemon.collected == [False]
+
+
+def test_build_keeps_request_after_thread_failure(daemon, monkeypatch):
+    _started(daemon)
+    daemon._build_applied = False
+    before = daemon._build_count
+    with monkeypatch.context() as patch:
+        patch.setattr(threading.Thread, "start", Mock(side_effect=RuntimeError("thread")))
+        with pytest.raises(RuntimeError, match="thread"):
+            daemon._rebuild(None, urgent=True, reason="retry")
+    assert daemon._build is None and daemon._build_count == before
+    request = daemon._build_next
+    assert request is not None and request.urgent
+    assert not daemon._finish_build()
+    job = daemon._build
+    assert job is not None and job.request is request and job.done.wait(5)
+    assert job.error is None and daemon._build_count == before + 1
+    daemon._finish_build()
+    assert daemon._build is None and daemon._build_next is None
+
+
 def test_background_build_keeps_status_and_applies_in_main(daemon):
     _started(daemon)
     gate, entered, calls = _blocked_build(daemon)
@@ -4707,6 +4773,40 @@ def test_generation_prepares_in_background_and_only_fresh_result_switches(
         gate.set()
         if daemon._build is not None:
             daemon._build.done.wait(5)
+
+
+def test_failed_generation_finish_requeues_request_once(daemon, monkeypatch):
+    from xgw.apply import singbox_generation as generations
+
+    _started(daemon)
+    daemon._build_applied = False
+    daemon.refresh_wait = None
+    callback = Mock()
+    prepared = SimpleNamespace(xray=engine.read_json(daemon.paths.xray_config_file),
+                               parts=(), fields=(), old={}, config={})
+    monkeypatch.setattr(generations, "needed", lambda *_: True)
+    monkeypatch.setattr(generations, "available", lambda *_: True)
+    monkeypatch.setattr(generations, "prepare", lambda *args, **kwargs: prepared)
+    finish = Mock(side_effect=[OSError("finish"), ApplyOutcome("unchanged")])
+    abort = Mock()
+    monkeypatch.setattr(generations, "finish", finish)
+    monkeypatch.setattr(generations, "abort", abort)
+    daemon._rebuild(None, urgent=True, reason="retry", complete={"done": callback})
+    job = daemon._build
+    assert job is not None and job.done.wait(5)
+    with pytest.raises(OSError, match="finish"):
+        daemon._finish_build()
+    assert daemon._build is None and daemon._build_next is job.request
+    abort.assert_called_once_with(daemon.singbox, prepared)
+    callback.assert_not_called()
+    assert not daemon._finish_build()
+    retry = daemon._build
+    assert retry is not None and retry.done.wait(5)
+    assert not daemon._finish_build()
+    assert retry.done.wait(5)
+    assert not daemon._finish_build()
+    assert finish.call_count == 2 and daemon._build is None and daemon._build_next is None
+    callback.assert_called_once_with(False)
 
 
 def test_generation_prepare_failure_delays_degraded_rotation_but_not_emergency(daemon, monkeypatch):

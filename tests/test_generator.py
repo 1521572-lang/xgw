@@ -4,6 +4,7 @@ import json
 import re
 
 import links
+import pytest
 from conftest import golden
 
 from xgw import rating
@@ -19,12 +20,14 @@ from xgw.generator.builder import (
     applied_nodes,
     assign_suffixes,
     build,
+    is_junk,
     media_problems,
     member_fingerprints,
     probe_state,
     reserve_fingerprint,
     reserve_tag,
     select_nodes,
+    skip_reason,
     with_media,
 )
 from xgw.model import ServerNode, raw_to_node
@@ -294,7 +297,7 @@ def test_reserve_is_the_fallback_tag_and_stays_out_of_the_observatory():
 def test_ipv6_server_dropped_when_ipv6_off():
     cfg = Config()
     node = _node("aaaa0000", "v6")
-    node.address = "2001:db8::1"
+    node.address = "2606:4700::1"
     selection = select_nodes([node, _node("bbbb0000", "v4")], cfg)
     assert [n.name for n in selection.members] == ["v4"]
     assert any("IPv6" in warning for warning in selection.warnings)
@@ -304,7 +307,7 @@ def test_ipv6_server_kept_when_ipv6_is_proxied():
     cfg = Config()
     cfg.network.ipv6 = "proxy"
     node = _node("aaaa0000", "v6")
-    node.address = "2001:db8::1"
+    node.address = "2606:4700::1"
     selection = select_nodes([node, _node("bbbb0000", "v4")], cfg)
     assert sorted(n.name for n in selection.members) == ["v4", "v6"]
     cfg.network.ipv6 = "что-то"  # непонятное слово — это «off», а не «proxy»
@@ -445,6 +448,27 @@ def test_no_ipv6_inbound_by_default_or_without_local_capture(monkeypatch):
     assert "tproxy-in6" in [i["tag"] for i in _v6_build(cfg)["inbounds"]]
 
 
+@pytest.mark.parametrize("address", [
+    "10.0.0.1", "172.31.255.255", "192.168.1.1", "100.64.0.1", "169.254.1.1",
+    "fc00::1", "fe80::1", "::ffff:192.168.1.1",
+])
+def test_subscription_rejects_nonpublic_service_addresses(address):
+    assert is_junk(address, 443)
+    node = _build()[2].members[0]
+    node.address = address
+    assert skip_reason(node, Config()) == "junk"
+
+
+def test_private_manual_server_and_public_subscription():
+    node = _build()[2].members[0]
+    node.address = "192.168.1.1"
+    node.source = "manual"
+    assert not skip_reason(node, Config())
+    assert is_junk("127.0.0.1", 443, allow_private=True)
+    for address in ("172.32.0.1", "100.128.0.1", "server.example", "203.0.113.1"):
+        assert not is_junk(address, 443)
+
+
 def test_select_filters_and_junk():
     cfg = Config()
     raws, _, _ = parse_links_text(
@@ -473,8 +497,6 @@ def test_select_filters_and_junk():
 
 
 def test_build_requires_members():
-    import pytest
-
     from xgw.generator.builder import BuildError, Selection
 
     with pytest.raises(BuildError):

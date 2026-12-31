@@ -92,7 +92,15 @@ def parse_outbounds(
                 "hysteria версии 2, ссылки hy2:// обрабатывает sing-box"
             )
             continue
-        address, port, credential = _endpoint(item)
+        try:
+            address, port, credential = _endpoint(item)
+            singbox = convert.to_singbox(item)
+            outbound = _strip_tag(item)
+            dialer = _dialer_tag(item)
+            chain_tag = resolve_chain(dialer, (tag,)) if dialer else None
+        except (ValueError, TypeError, RecursionError, OverflowError):
+            warnings.append(f"{source}: outbound «{tag}» пропущен (некорректные поля)")
+            continue
         if not address or not port:
             warnings.append(f"{source}: outbound «{tag}» без адреса/порта пропущен")
             continue
@@ -100,10 +108,7 @@ def parse_outbounds(
         if not isinstance(stream, dict):
             stream = {}
         transport = f"{stream.get('network', 'tcp')}/{stream.get('security', 'none')}"
-        outbound = _strip_tag(item)
-        dialer = _dialer_tag(item)
         if dialer:
-            chain_tag = resolve_chain(dialer, (tag,))
             if chain_tag is None:
                 warnings.append(f"{source}: outbound «{tag}» пропущен: его цепочка недоступна")
                 continue
@@ -121,7 +126,7 @@ def parse_outbounds(
                     transport=transport,
                     outbound=outbound,
                     # Цепочка dialerProxy в sing-box не переводится (convert.to_singbox → None).
-                    singbox=convert.to_singbox(item),
+                    singbox=singbox,
                 ),
             )
         )
@@ -132,6 +137,23 @@ def parse_outbounds(
 
     used = _reachable_chains([server for _tag, server in mains], chains)
     return [server for _tag, server in mains] + used, warnings
+
+
+def complete_chains(servers: list[RawServer]) -> list[RawServer]:
+    """После фильтрации адресов сохранить только целые цепочки и используемые звенья."""
+    chains = {server.keep_tag: server for server in servers if server.keep_tag}
+    mains = []
+    for server in servers:
+        if server.keep_tag:
+            continue
+        seen = set()
+        tag = _dialer_tag(server.outbound)
+        while tag in chains and tag not in seen:
+            seen.add(tag)
+            tag = _dialer_tag(chains[tag].outbound)
+        if not tag:
+            mains.append(server)
+    return mains + _reachable_chains(mains, chains)
 
 
 def _reachable_chains(mains: list[RawServer], chains: dict[str, RawServer]) -> list[RawServer]:

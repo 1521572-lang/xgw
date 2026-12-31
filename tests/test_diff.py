@@ -3,6 +3,7 @@
 from test_generator import _build
 
 from xgw.generator.diff import apply_plan, diff_configs
+from xgw.generator.fragment import FINALMASK_TAG
 
 
 def _current():
@@ -110,6 +111,31 @@ def test_changed_outbound_and_probe_are_replaced():
     apply_plan(client, diff.plan)
     probe_tag, proxy_tag = new["inbounds"][3]["tag"], new["outbounds"][0]["tag"]
     assert client.calls == [f"rmi:{probe_tag}", "adi", f"rmo:{proxy_tag}", "ado"]
+
+
+def test_shared_dialers_are_added_before_clients_and_removed_last():
+    old = _current()
+    new = json_copy(old)
+    dialers = ["nfqws2-sample", FINALMASK_TAG]
+    clients = ["proxy-first", "proxy-second"]
+    for tag, dialer in zip(clients, dialers, strict=True):
+        extra = json_copy(old["outbounds"][0])
+        extra["tag"] = tag
+        extra["streamSettings"].setdefault("sockopt", {})["dialerProxy"] = dialer
+        new["outbounds"].append(extra)
+    new["outbounds"].extend({"tag": tag, "protocol": "freedom"} for tag in dialers)
+    added = diff_configs(old, new)
+    removed = diff_configs(new, old)
+    assert added.plan is not None and not added.restart_reasons
+    assert removed.plan is not None and not removed.restart_reasons
+    assert [item["tag"] for item in added.plan.add_outbounds] == dialers + clients
+    assert removed.plan.remove_outbound_tags == clients + dialers
+    changed = json_copy(new)
+    for item in changed["outbounds"][-4:]:
+        item["settings"] = {"changed": True}
+    plan = diff_configs(new, changed).plan
+    assert plan is not None
+    assert [item["tag"] for item in plan.replace_outbounds] == dialers + clients
 
 
 def test_static_outbound_change_requires_restart():

@@ -1188,7 +1188,9 @@ def test_uninstall_reports_a_failed_step_and_keeps_the_journal(box):
     assert box.system.profile("Wired connection 2")["connection.autoconnect"] == "yes"
 
 
-@pytest.mark.parametrize(("directory", "purge"), [("run", False), ("etc", True), ("var", False)])
+@pytest.mark.parametrize(("directory", "purge"), [
+    ("run", False), ("etc", True), ("opt", True), ("var", False),
+])
 def test_uninstall_reports_directory_removal_failure_and_allows_retry(
         box, monkeypatch, directory, purge):
     assert box.install() == 0
@@ -1210,7 +1212,9 @@ def test_uninstall_reports_directory_removal_failure_and_allows_retry(
     assert str(blocked) in box.text() and "permission denied" in box.text()
     assert "XGW удалён" not in box.text() and "файлы XGW удалены" not in box.text()
     assert f"повторите sudo xgw uninstall{' --purge' if purge else ''}." in box.text()
-    assert blocked.exists() and paths.opt.exists() and paths.launcher.exists()
+    assert blocked.exists()
+    assert paths.opt.exists() == (directory != "var")
+    assert paths.launcher.exists() == (directory != "var")
     assert paths.journal_file.exists()
 
     assert box.uninstall(purge=purge) == 0, box.text()
@@ -1236,7 +1240,9 @@ def test_uninstall_reports_launcher_removal_failure_after_code_cleanup(box, monk
     assert str(paths.launcher) in box.text() and "XGW удалён" not in box.text()
     assert "из сохранённой копии" in box.text()
     assert paths.launcher.exists() and not paths.opt.exists()
+    assert paths.journal_file.exists()
     assert box.uninstall() == 0 and not paths.launcher.exists()
+    assert not paths.var.exists()
 
 
 def test_uninstall_without_readable_config_uses_marks_from_the_journal(box):

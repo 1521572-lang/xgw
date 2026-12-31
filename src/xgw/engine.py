@@ -558,11 +558,18 @@ def body_problem(body: bytes) -> str:
 
 
 def _drop_junk(raws: list[RawServer]) -> list[RawServer]:
-    """Без служебных адресов (0.0.0.0, loopback, порт вне диапазона).
+    """Без служебных, локальных адресов и цепочек, ведущих к ним.
 
     Провайдеры отмечают заглушку («Приложение не поддерживается!») сервером
     0.0.0.0:1: без отсева такой ответ выглядит удачным и затирает кэш."""
-    return [raw for raw in raws if not builder.is_junk(raw.address, raw.port)]
+    allowed = [
+        raw for raw in raws
+        if (raw.keep_tag and raw.protocol == "freedom" and not raw.address)
+        or not builder.is_junk(raw.address, raw.port)
+    ]
+    if not any(raw.keep_tag for raw in raws):
+        return allowed
+    return xray_json.complete_chains(allowed)
 
 
 def _load_subscription(
