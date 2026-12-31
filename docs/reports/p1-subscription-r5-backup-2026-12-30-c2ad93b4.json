@@ -1,0 +1,527 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-r5-backup-2026-12-30-c2ad93b4",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "backup-window handoff after strict R5 health window passes 602/602 contracts (586 prior + 16 new); reordering three members allowed, same-count replacement rejected, nine pre-read gate blocks and six copy-boundary drift blocks match reasons; R2 default requires five members; temporary R2 copy 636 files/10 units/bundle 1.0.9 and pair/staged layouts pass; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "1d71e3e6a21483c01136b27a0d57a9cc30204ec9",
+  "task_sha256": "e2af112a46a0c70484dff44ea513766a7b850b93bdc85054e9aafaabbd0fbc13",
+  "candidate": "c2ad93b47e97ed41ddbcc0f5d1f66a4e15a6a57a",
+  "candidate_sha": "c2ad93b47e97ed41ddbcc0f5d1f66a4e15a6a57a",
+  "parent": "9ba0abea33a1797769f4beb09840fb03ce104977",
+  "bundle_ref": "refs/heads/codex/subscription-r5-backup-20261230",
+  "bundle_sha256": "e610552dba7a1c83d38ff2983199d48f431fa902ce6456c48fee713dbf80f6f4",
+  "candidate_tar_sha256": "8aee450beb77189d0f9588f1eccd8c23b8d4daa3a9ee96fc457b497d0a6c8b79",
+  "parent_tar_sha256": "56d249e01911a450be72710894e760b2d9d12a2b90d816e1abd94be3600b1f3b",
+  "files_sha256": "cb7cd2be7f13f357ec85bdd20d9ea1d9be559192c96fc089f7d2ee1de0e436d2",
+  "helper_sha256": "7353560ae3aaad8beae2b14306110a53a7b44ff0574c341569ece737208bfc6a",
+  "window_tests_sha256": "e1d82b965792e114ca9e25ea829a108d33911e3f3b363c5172f6b84fe85ee6ce",
+  "tests_sha256": "396ca08077524e9fdbac2fdb46f6449fa1c3572db02b98dceb2f926019bc53e6",
+  "backup_helper_sha256": "ba5558ee0d18c1f43d7dec65baa466c9c18c830af0b4921cdfaf94edf886aa5d",
+  "backup_tests_sha256": "5ea8fef795bbfa52a5036193b3cc1567d88fc0eac30145557687ba9ba158277d",
+  "delta_sha256": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+  "r5_archive_sha256": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+  "r5_sidecar_sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+  "baseline_sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+  "reference_sidebar_sha256": "9714079cec794437b80493c279a7cc323d78be0493e405ef8970a50da52fee16",
+  "upgrade_sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+  "prior_report_sha": "5f5015952492b3197302eedbaf672ca4dc47ef5a",
+  "prior_report_md_sha256": "7d41d5eb097b9ecbdd0cbe8cdb0034c08658841a53fd0a4702e4bfa7fe8db579",
+  "prior_report_json_sha256": "715513245a3d6c25eeb427ec2017e35a31782076988eed29ade5e059daeeb3a6",
+  "prior_contracts_report_sha": "5f5015952492b3197302eedbaf672ca4dc47ef5a",
+  "prior_contracts_xml_sha256": "d8e3528dc30fda0edb27bd05875918521ad6307690cf4923f2c44b7c81a57b08",
+  "started_at_utc": "2026-12-31T02:12:30Z",
+  "finished_at_utc": "2026-12-31T02:20:47Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "count": 11,
+    "sources_sha256": "96bbefa32d89a3e4b5e96aecde53b8b358dbf95f0581149d78345816fe005c18",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "candidate.tar.gz": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "candidate.sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "reference.tar.gz": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "reference.sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "candidate.tar": "8aee450beb77189d0f9588f1eccd8c23b8d4daa3a9ee96fc457b497d0a6c8b79",
+      "delta": "eee1e64b0a66b9f890be758733098be34c54e572f70ef3b185a836c4d4001a5b",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior.xml": "d8e3528dc30fda0edb27bd05875918521ad6307690cf4923f2c44b7c81a57b08"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "CONTRACTS": "PASS",
+    "BACKUP_HANDOFF": "PASS",
+    "PRIOR_XML": "PASS",
+    "DELTA_R2": "PASS",
+    "DELTA_R4": "PASS",
+    "PAIR_LAYOUT": "PASS",
+    "R4_AS_R5": "REJECTED",
+    "STAGED_LAYOUT": "PASS",
+    "SYNTHETIC_WINDOW": "PASS",
+    "COPY_BOUNDARIES": "PASS",
+    "SAME_COUNT_REPLACEMENT": "REJECTED",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "cb7cd2be…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 11,
+      "sources_sha256": "96bbefa3…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "CONTRACTS": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 602,
+      "failed": 0,
+      "seconds": 59.37,
+      "groups": 10,
+      "unique_cases": 602
+    },
+    "BACKUP_HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 16,
+      "failed": 0,
+      "cases": [
+        {
+          "group": "reordered",
+          "case": "[3]",
+          "reason": "разрешено",
+          "note": "Порядок трёх участников изменён; сборка/настройки не изменились; R2-вызов без strict на 3 участниках отклонён XGW_MEMBERS_CHANGED (по умолчанию R2 требует 5)"
+        },
+        {
+          "group": "gate",
+          "case": "wrong_pair",
+          "reason": "R5_BACKUP_ARCHIVE_MISMATCH",
+          "note": "В паре указан R4-архив вместо R5"
+        },
+        {
+          "group": "gate",
+          "case": "blocked",
+          "reason": "R5_BACKUP_WINDOW_UNCONFIRMED",
+          "note": "В blocked_by присутствует блокировка (MOBILE_REGISTERED_UNITS_MISMATCH)"
+        },
+        {
+          "group": "gate",
+          "case": "unstable",
+          "reason": "R5_BACKUP_WINDOW_UNCONFIRMED",
+          "note": "health_window.stable=false"
+        },
+        {
+          "group": "gate",
+          "case": "short",
+          "reason": "R5_BACKUP_WINDOW_UNCONFIRMED",
+          "note": "measurement_span_s=299 < 300"
+        },
+        {
+          "group": "gate",
+          "case": "stale",
+          "reason": "R5_BACKUP_WINDOW_UNCONFIRMED",
+          "note": "snapshot_time_state=expired"
+        },
+        {
+          "group": "gate",
+          "case": "missing",
+          "reason": "R5_BACKUP_WINDOW_UNCONFIRMED",
+          "note": "Отсутствует window_check"
+        },
+        {
+          "group": "gate",
+          "case": "incomplete",
+          "reason": "R5_BACKUP_WINDOW_UNCONFIRMED",
+          "note": "В window_check.missing_checks добавлен desktop_entrypoints"
+        },
+        {
+          "group": "gate",
+          "case": "unmeasured",
+          "reason": "R5_BACKUP_MEMBERS_UNCONFIRMED",
+          "note": "alive=2, unmeasured=1"
+        },
+        {
+          "group": "gate",
+          "case": "empty",
+          "reason": "R5_BACKUP_MEMBERS_UNCONFIRMED",
+          "note": "alive=0"
+        },
+        {
+          "group": "drift",
+          "case": "count",
+          "reason": "XGW_MEMBERS_CHANGED",
+          "note": "alive=2 после якоря"
+        },
+        {
+          "group": "drift",
+          "case": "replacement",
+          "reason": "XGW_MEMBERS_CHANGED",
+          "note": "Заменён fingerprint одного участника при том же количестве 3"
+        },
+        {
+          "group": "drift",
+          "case": "build",
+          "reason": "XGW_ASSEMBLY_CHANGED_DURING_BACKUP",
+          "note": "assembly.builds увеличился после якоря"
+        },
+        {
+          "group": "drift",
+          "case": "settings",
+          "reason": "XGW_SETTINGS_CHANGED",
+          "note": "Изменён etc/xgw/panel.json"
+        },
+        {
+          "group": "drift",
+          "case": "daemon",
+          "reason": "SYSTEMD_DAEMON_CHANGED_DURING_BACKUP",
+          "note": "Изменился идентификатор процесса systemd"
+        },
+        {
+          "group": "drift",
+          "case": "gap",
+          "reason": "XGW_BACKUP_OBSERVATION_GAP",
+          "note": "Пропуск в наблюдениях"
+        }
+      ],
+      "reordered_allowed": true,
+      "r2_default_five_members": "rejected on 3 members with XGW_MEMBERS_CHANGED"
+    },
+    "PRIOR_XML": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "available": true,
+      "prior_xml_sha256": "d8e3528dc30fda0edb27bd05875918521ad6307690cf4923f2c44b7c81a57b08",
+      "previous_cases": 586,
+      "previous_passed": 586,
+      "keys_equal_cases_minus_handoff": true
+    },
+    "DELTA_R2": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=7"
+    },
+    "DELTA_R4": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1"
+    },
+    "PAIR_LAYOUT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "PAIR_LAYOUT=PASS FILES=636 UNCHANGED=629 CHANGED=7 R4_TO_R5=1"
+    },
+    "R4_AS_R5": {
+      "status": "REJECTED",
+      "rc": 0,
+      "first_error": null,
+      "expected": true
+    },
+    "STAGED_LAYOUT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "STAGED_LAYOUT=PASS BASELINE=636 MIXED=635 RESTORED=636"
+    },
+    "SYNTHETIC_WINDOW": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "SYNTHETIC_WINDOW=PASS READS=31 SECONDS=300 MEMBERS=3 SPARES=58 FILES=636 UNITS=10"
+    },
+    "COPY_BOUNDARIES": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "COPY_BOUNDARIES=PASS REORDER=PASS FILES=636 UNITS=10 BUNDLE=MATCH"
+    },
+    "SAME_COUNT_REPLACEMENT": {
+      "status": "REJECTED",
+      "rc": 0,
+      "line": "SAME_COUNT_REPLACEMENT=REJECTED REASON=XGW_MEMBERS_CHANGED",
+      "expected": true
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "backup_handoff": {
+    "total": 16,
+    "reordered": 1,
+    "gate_blocks": 9,
+    "copy_drift_blocks": 6,
+    "reordered_cases": [
+      "[3]"
+    ],
+    "gate_cases": [
+      {
+        "fault": "wrong_pair",
+        "reason": "R5_BACKUP_ARCHIVE_MISMATCH"
+      },
+      {
+        "fault": "blocked",
+        "reason": "R5_BACKUP_WINDOW_UNCONFIRMED"
+      },
+      {
+        "fault": "unstable",
+        "reason": "R5_BACKUP_WINDOW_UNCONFIRMED"
+      },
+      {
+        "fault": "short",
+        "reason": "R5_BACKUP_WINDOW_UNCONFIRMED"
+      },
+      {
+        "fault": "stale",
+        "reason": "R5_BACKUP_WINDOW_UNCONFIRMED"
+      },
+      {
+        "fault": "missing",
+        "reason": "R5_BACKUP_WINDOW_UNCONFIRMED"
+      },
+      {
+        "fault": "incomplete",
+        "reason": "R5_BACKUP_WINDOW_UNCONFIRMED"
+      },
+      {
+        "fault": "unmeasured",
+        "reason": "R5_BACKUP_MEMBERS_UNCONFIRMED"
+      },
+      {
+        "fault": "empty",
+        "reason": "R5_BACKUP_MEMBERS_UNCONFIRMED"
+      }
+    ],
+    "drift_cases": [
+      {
+        "fault": "count",
+        "reason": "XGW_MEMBERS_CHANGED"
+      },
+      {
+        "fault": "replacement",
+        "reason": "XGW_MEMBERS_CHANGED"
+      },
+      {
+        "fault": "build",
+        "reason": "XGW_ASSEMBLY_CHANGED_DURING_BACKUP"
+      },
+      {
+        "fault": "settings",
+        "reason": "XGW_SETTINGS_CHANGED"
+      },
+      {
+        "fault": "daemon",
+        "reason": "SYSTEMD_DAEMON_CHANGED_DURING_BACKUP"
+      },
+      {
+        "fault": "gap",
+        "reason": "XGW_BACKUP_OBSERVATION_GAP"
+      }
+    ],
+    "r2_default_five_members": "call without explicit readiness/strict result on three members raises XGW_MEMBERS_CHANGED (R2 default requires five); explicit expected_members=3 succeeds; 0/True/3 wrong counts rejected",
+    "same_count_replacement": "fingerprint replaced while count stays 3 -> XGW_MEMBERS_CHANGED",
+    "reorder_allowed": "members reversed; anchor/end settings and builds(10) unchanged"
+  },
+  "contracts": {
+    "total": 602,
+    "passed": 602,
+    "seconds": 59.37,
+    "groups": {
+      "test_release_health_watch": 214,
+      "test_release_stable_health": 102,
+      "test_release_measured_health": 38,
+      "test_release_systemd_recheck": 18,
+      "test_release_archive_window_readiness": 53,
+      "test_rotation_journal": 43,
+      "test_release_window_archives": 75,
+      "test_release_backup_window": 34,
+      "test_rotation": 21,
+      "test_daemon": 4
+    },
+    "cli_regression": "PASS tests.test_release_stable_health::test_cli_passes_wait_for_members",
+    "subscription_picker_r4": 18,
+    "subscription_picker_r5": 24,
+    "window_cases": 10,
+    "backup_handoff_cases": 16,
+    "prior_xml": {
+      "present": true,
+      "sha256": "d8e3528dc30fda0edb27bd05875918521ad6307690cf4923f2c44b7c81a57b08",
+      "cases": 586,
+      "passed": 586,
+      "all_keys_match": true
+    },
+    "contract_check": "CONTRACTS=PASS (602)"
+  },
+  "copy_checks": {
+    "synthetic_window": {
+      "reads": 31,
+      "seconds": 300,
+      "members": 3,
+      "spares": 58,
+      "files": 636,
+      "units": 10,
+      "bundle": "MATCH",
+      "systemd_confirmed": 5,
+      "desktop_entrypoints": "MATCH",
+      "state": "CHECKS_PASSED"
+    },
+    "copy_boundaries": "PASS; copy has 636 files, 10 units, bundle MATCH, settings equal to opening",
+    "reorder": "PASS; reversed members; builds(10) and settings unchanged",
+    "same_count_replacement": "REJECTED XGW_MEMBERS_CHANGED",
+    "pair": {
+      "deltas": {
+        "r2_r5": {
+          "members": 766,
+          "changed": 7
+        },
+        "r4_r5": {
+          "members": 766,
+          "changed": 1
+        }
+      },
+      "layout": {
+        "files": 636,
+        "unchanged": 629,
+        "changed": 7,
+        "r4_to_r5": 1
+      },
+      "r4_as_r5": "REJECTED",
+      "staged": {
+        "baseline": 636,
+        "mixed": 635,
+        "restored": 636
+      }
+    }
+  },
+  "local_notes": [
+    "A block omitted exporting the code bundle from Git; local added git show $task:$bundle > $pin/code.bundle and pinned its SHA-256 before bundle verification (pins unchanged)",
+    "B extraction initially retained the opening fence line; rerun after stripping produced clean B.log; inputs and hashes unchanged"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "read-only archive/contract verification in offline VM; no gateway access, no CI, no install or approval",
+    "R5 installation on working gateway still requires separate owner decision, fresh strict precheck and verified copy"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "2ac7ff1730d440dfebb4e7f406dba8b2d5fd56ee8b01073d37578a61d99e897e",
+    "B.log": "3b5f8ff4fde284152e9250a40788fa34f37adb792c119a181a9243b3d539f683",
+    "vm-serial.log": "4684cc0c8c070901a3bb8b267fd84a05c8210a5f50530e8bfffb4ed46997e6bc",
+    "IMAGE-CHECK.log": "fbd6ce432889ed49c4e5df2a4946b99ae7ccc5fb1e3738687ccf01d3a2529ac6",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "contracts.xml": "9b0dfae542fd3e1287e8323c3f8f49a6298913bc37c311559dce9b8fe20b1856",
+    "contracts.log": "6417ff95323b2dc8c38a2ab7d77adfa38a1ea13d1ae42420b80e3532efe1c5c7",
+    "contract-check.log": "03dd1d588fe7dc57a7724f624021da62030bbd3e3a935c910d70eeaf31d65064",
+    "pair.log": "1c68f3dc12bfc2bca8f6564e02bfc7ab893257133cf0cdad6b7da3bb6a4ea6ba",
+    "DELTA-R2-R5.log": "c596dc4f95710a34741890f009c4d1800c18bd9aaffab7331678536176076c9d",
+    "DELTA-R4-R5.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "SHA256SUMS": "7a2b5c8d512e56354ef47e7ee73a3f284ec00ed6fffddb7745f68f08f2552afd",
+    "sources.sha256": "96bbefa32d89a3e4b5e96aecde53b8b358dbf95f0581149d78345816fe005c18"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "contracts.xml",
+    "contracts.log",
+    "contract-check.log",
+    "pair.log",
+    "DELTA logs",
+    "environment.txt",
+    "SHA256SUMS",
+    "logs"
+  ]
+}
