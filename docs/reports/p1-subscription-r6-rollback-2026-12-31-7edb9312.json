@@ -1,0 +1,769 @@
+{
+  "schema": 1,
+  "job_id": "p1-subscription-r6-rollback-2026-12-31-7edb9312",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "offline stand upgraded R2→R6 and returned to R2 two ways (RESTORE, reboot, LOCAL_RESTORE); 131/131 TARGET incl 12 new hidden/panel cases, 53/53 ARCHIVE_QT, 16 SYSTEM phases, 11 rejected incomplete updates preserving R2, FRESH/UPGRADE R6 with FILTERED hidden subscription, 14 other phases R2 LEGACY; audit counters and cleanup pass; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "prep_network_used": true,
+  "test_vm_network": "none",
+  "task_sha": "45a26bdb40160d940df9b35abac378af5fb7e46f",
+  "task_sha256": "19340c513e7a972da83d981c69601c117d1e53e5f978b30f3b062a66af5e2be7",
+  "candidate": "7edb9312eaac94a3d4db1d19305714eceef94e13",
+  "candidate_sha": "7edb9312eaac94a3d4db1d19305714eceef94e13",
+  "parent": "12befc2e273f3b82f8948e229f126dfdbf68a2a8",
+  "bundle_ref": "refs/heads/codex/subscription-r6-rollback-20261231",
+  "bundle_sha256": "5fc4c1d412c970528af5686af27823bb371ce1abf565661fdfcaa76b526de69a",
+  "candidate_tar_sha256": "0a0eafc13559a0c809fa1951ff4426beab7f698974e7d9a5e987be5130372b24",
+  "parent_tar_sha256": "5bea04fcac6ac5eb9d2476dbfc73ebb2c6f2925dcf1daad4b7fb9622f46e02f0",
+  "files_sha256": "d9dada4de36bcc0d87ea9595749b35fa7e72c7e85d880405b871f933736845ef",
+  "dashboard_py_sha256": "fbdf80674ea14e675ec6afedb59c52ca89ceb821e8c86d2c076884700d81d62b",
+  "panel_py_sha256": "f916265200adc9f0ca0c02c43687cf5ee4b777e81125962b55d4afddfc2c1ef3",
+  "pipeline_sha256": "4d493d439f04822da0973cae5b0b5b9f0b1fb63486af8babac096de7dd57f965",
+  "parent_pipeline_sha256": "4d493d439f04822da0973cae5b0b5b9f0b1fb63486af8babac096de7dd57f965",
+  "driver_sha256": "e4ccfdd9dea461e0cf2983585df677e76f9352e544fb6fd6d546abbc37bc8a90",
+  "parent_driver_sha256": "078e142e6b7c363cdbb6ab05e883a81b1007360a19dc11ee8a5a37cb93650d5c",
+  "exporter_sha256": "644126c0e30c5d7eb91d5ff395ff505bf8c4d483da60d6703e9589feb9267613",
+  "delta_sha256": "f1fcd3e3b21359ee7e47cf871f453edffed86be0ebc1d840b94f8c3a81cd2f22",
+  "delta5_sha256": "5d86c257c93a22be492db7a33aa10f77c56193d799d0318b73dd89b0d10c541f",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "watch_panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+  "parent_watch_panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+  "repack_sha256": "84121f598037861f26e15310d7288f70a7522312a42bd127fb32e7ee3b0dd508",
+  "build_release_sha256": "0b700c892719e303d9bdef6a2eb2a430e7e5d9b23603ad6838171d7b9c0e4e26",
+  "baseline_sha256": "ae5c6b30ab83ce998d526874e0103f3a1c29096369d8920078f9496fa0221236",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r5_sha256": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+  "r5_sidecar_sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+  "r6_archive_sha256": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+  "r6_sidecar_sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+  "r6_archive_bytes": 2233108,
+  "prior_report_sha": "530c3f12c3231c290a79ac1d65f3bfdbffa5330a",
+  "prior_report_md_sha256": "5e6bf9c8c44d04b10d7def634bc5284a82a91975fe8a1bfef99bb19995fd89fe",
+  "prior_report_json_sha256": "4ad8403a67e894f5953e9a37c0b0ad3d8ca81eadac5051028dbb2547315c7ddb",
+  "prior_r5_rollback_sha": "10711fc7f9d4addd2753e51e2b592b9693cc06f0",
+  "prior_stamps": {
+    "R2": "0ca812dfc4852181",
+    "R3": "9943a97600b3efca",
+    "R4": "8a10ed936a9ecde5",
+    "R5": "ab5114b533b5b968",
+    "R6": "644bb2eba5432cbe"
+  },
+  "started_at_utc": "2026-12-31T15:52:30Z",
+  "finished_at_utc": "2026-12-31T17:22:01Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "xray": "26.11.9",
+    "sing_box": "1.14.9"
+  },
+  "inputs": {
+    "status": "PASS",
+    "sources_lines": 15,
+    "total_files_with_sources": 16,
+    "sources_sha256": "894fc12a5ca49e377ac21797ea2fb6586598d0cfdfcd583c377ec5e3b1a30457",
+    "files": {
+      "baseline.tar.gz": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+      "upgrade.tar.gz": "4b76a9de1c9321341543797b9726a4ce1f80c0dff4240481e8a12f60e353df48",
+      "upgrade.sha256": "5d480635804d1d71f2fc13f88c40f1fca16755c04606bfa8f41d383575149849",
+      "reference.tar.gz": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "reference.sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "candidate.tar": "0a0eafc13559a0c809fa1951ff4426beab7f698974e7d9a5e987be5130372b24",
+      "parent.tar": "5bea04fcac6ac5eb9d2476dbfc73ebb2c6f2925dcf1daad4b7fb9622f46e02f0",
+      "delta": "f1fcd3e3b21359ee7e47cf871f453edffed86be0ebc1d840b94f8c3a81cd2f22",
+      "delta5": "5d86c257c93a22be492db7a33aa10f77c56193d799d0318b73dd89b0d10c541f",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "geoip.dat": "283119b5c7679d3cc9a750e1b6da693ecfd42e5d5036b57f0c2d0505f76e36f4",
+      "geosite.dat": "daaae9760ab5e687845817967257a6e9883d42ac9c09f4b774a32bd5cb39b4d7",
+      "sing-box": "82b7f19e7e5b381d317d4396c1e5d7849ac123ba2719ca4feb9cf1a627befc0f",
+      "unit-qt-environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "xray": "e87bce586acdb9136aa5b1f1d9c8db9f1ea1d145b6d86368c7f6f662f9f6a66d"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "ANCESTRY": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "DELTA": "PASS",
+    "TARGET": "PASS",
+    "STAMPS": "PASS",
+    "ARCHIVE_QT": "PASS",
+    "SYSTEM": "PASS",
+    "AUDIT": "PASS",
+    "CLEANUP": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "files_sha256": "d9dada4d…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "bundle_sha256": "5fc4c1d4…",
+      "single_head": true
+    },
+    "ANCESTRY": {
+      "status": "PASS",
+      "rc": 0,
+      "rows": [
+        "archive a403ef1c355bc9d479f0a18e4246342166754958 135 75",
+        "transfer 12befc2e273f3b82f8948e229f126dfdbf68a2a8 136 76",
+        "rollback 7edb9312eaac94a3d4db1d19305714eceef94e13 137 77"
+      ],
+      "sha256": "f55a48126fc859cedfc490945e5386affbe5b9a1418d54035f042311ad0254f7"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "count": 16,
+      "sources_lines": 15,
+      "sources_sha256": "894fc12a…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "env_sha256": "b24d6f102cef82cb86a49e6fdf42c9b50d1c8b07fd5fb54936d09d240c9a890e",
+      "env_bytes": 39247,
+      "qt_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+      "diff_added": 30,
+      "diff_removed": 18,
+      "offline_guest": "PASS",
+      "packages": "PASS",
+      "prep_network_used": true
+    },
+    "DELTA": {
+      "status": "PASS",
+      "rc": 0,
+      "r2_r6": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=8",
+      "r5_r6": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "sidebars": "SIDEBARS=PASS R2 R5 R6"
+    },
+    "TARGET": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 131,
+      "seconds": 12.73,
+      "breakdown": {
+        "tests.test_noble_stand_cleanup": 6,
+        "tests.test_noble_vm_shutdown": 4,
+        "tests.test_release_panel_snapshot": 23,
+        "tests.test_release_web_rollback": 20,
+        "tests.test_release_selective_probe": 10,
+        "tests.test_release_pool_replies_probe": 18,
+        "tests.test_release_mobile_probe": 10,
+        "tests.test_release_status_rollback": 6,
+        "tests.test_release_subscription_rollback": 34
+      },
+      "old": 119,
+      "new": 12
+    },
+    "STAMPS": {
+      "status": "PASS",
+      "rc": 0,
+      "baseline": "0ca812dfc4852181",
+      "upgrade": "644bb2eba5432cbe",
+      "distinct_from": [
+        "9943a97600b3efca",
+        "8a10ed936a9ecde5",
+        "ab5114b533b5b968"
+      ]
+    },
+    "ARCHIVE_QT": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 53,
+      "seconds": 6.24,
+      "imports": "ARCHIVE_IMPORTS=PASS"
+    },
+    "SYSTEM": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 1,
+      "seconds": 1314.915,
+      "phases": 16,
+      "rejected": 11,
+      "fresh_r6": true,
+      "upgrade_r6": true,
+      "restore_r2": true,
+      "local_restore_r2": true,
+      "reboot_between_restore_and_local": true
+    },
+    "AUDIT": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "AUDIT=PASS PHASES=16 REJECTED=11 HTTP=96 FILE_HASHES=320 PANEL_STATE=16 EMPTY=1 PRESERVED=15 NEXT_DAY=0 ROUTE_POLICY=16 POOL_REPLIES=16 ARCHIVE_QT=53 MOBILE_GROUP=16 SUBSCRIPTION_PICKER=16 SIDEBAR_BASE=14 SIDEBAR_UPGRADE=2 HIDDEN_SUBSCRIPTION=16 PANEL_BASE=14 PANEL_UPGRADE=2 STATUS_COUNTS=16"
+    },
+    "CLEANUP": {
+      "status": "PASS",
+      "rc": 0,
+      "before": {
+        "state": "PASS",
+        "initial": [],
+        "remaining": [],
+        "elapsed_seconds": 0.56
+      },
+      "after": {
+        "state": "PASS",
+        "initial": [],
+        "remaining": [],
+        "elapsed_seconds": 0.29
+      }
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "system_phases": [
+    {
+      "phase": "FRESH",
+      "status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb",
+      "sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+      "panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+      "qt_stamp": "644bb2eba5432cbe",
+      "picker": "NUMBERED",
+      "hidden": "FILTERED",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=EMPTY PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "PREVIOUS",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_PANEL_CSS",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_PANEL_JS",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_ZAPRET2_HTML",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_ZAPRET2_CSS",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_ZAPRET2_JS",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_SIDEBAR",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_GUI_CATALOG",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_GUI_MAP",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_GUI_WINDOW",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "REJECTED_GUI_LOCATIONS",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "UPGRADE",
+      "status_sha256": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb",
+      "sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+      "panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+      "qt_stamp": "644bb2eba5432cbe",
+      "picker": "NUMBERED",
+      "hidden": "FILTERED",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "RESTORE",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    },
+    {
+      "phase": "LOCAL_RESTORE",
+      "status_sha256": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68",
+      "sidebar_sha256": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "qt_stamp": "0ca812dfc4852181",
+      "picker": "LEGACY",
+      "hidden": "LEGACY",
+      "status_counts": "MATCH",
+      "files": "MATCH=636 BUNDLE=MATCH DB=OK",
+      "snapshot": "META=PRESERVED PIN=EMPTY EVENTS=OK"
+    }
+  ],
+  "ancestry": {
+    "rows": [
+      "archive a403ef1c355bc9d479f0a18e4246342166754958 135 75",
+      "transfer 12befc2e273f3b82f8948e229f126dfdbf68a2a8 136 76",
+      "rollback 7edb9312eaac94a3d4db1d19305714eceef94e13 137 77"
+    ],
+    "sha256": "f55a48126fc859cedfc490945e5386affbe5b9a1418d54035f042311ad0254f7"
+  },
+  "environment": {
+    "status": "PASS",
+    "env_sha256": "b24d6f102cef82cb86a49e6fdf42c9b50d1c8b07fd5fb54936d09d240c9a890e",
+    "env_bytes": 39247,
+    "qt_manifest_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "diff": {
+      "added": 30,
+      "removed": 18
+    },
+    "offline_guest": "PASS",
+    "packages": "PASS",
+    "prep_vm": {
+      "qemu_rc": 0,
+      "elapsed_s": 694,
+      "network_used": true,
+      "apt_update_rc": 0,
+      "apt_install_rc": 0
+    },
+    "local_note": "no saved prepared overlay or pinned offline deb cache found on host; overlay prepared in a separate prep session with network (as in R5 rollback), then test VM ran with -nic none; if strict offline prep is required, this is a documented deviation"
+  },
+  "delta": {
+    "R2_to_R6": {
+      "members": 766,
+      "changed": 8
+    },
+    "R5_to_R6": {
+      "members": 766,
+      "changed": 1,
+      "path": "src/xgw/watch/panel.py"
+    },
+    "panels": {
+      "R2": {
+        "panel": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+        "status": "3bff8ae641e8e30749949fa75ecab22df4ebe21e478e5fcd459080649d465a68"
+      },
+      "R5": {
+        "panel": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+        "status": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+      },
+      "R6": {
+        "panel": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+        "status": "85b7aa26cb8229251051addc37a2bc4476a8637dee9b67f2a23a91fa49491beb"
+      }
+    },
+    "sidebars": {
+      "R2": "0fa5c5ca2dbf8d7102f063f3e91aa1463c011d3162b12361408f9b676add8603",
+      "R5": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+      "R6": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd"
+    }
+  },
+  "target": {
+    "status": "PASS",
+    "cases": 131,
+    "old": 119,
+    "new": 12,
+    "breakdown": {
+      "tests.test_noble_stand_cleanup": 6,
+      "tests.test_noble_vm_shutdown": 4,
+      "tests.test_release_panel_snapshot": 23,
+      "tests.test_release_web_rollback": 20,
+      "tests.test_release_selective_probe": 10,
+      "tests.test_release_pool_replies_probe": 18,
+      "tests.test_release_mobile_probe": 10,
+      "tests.test_release_status_rollback": 6,
+      "tests.test_release_subscription_rollback": 34
+    },
+    "new_cases": [
+      "test_hidden_source_is_filtered_in_checkout (probe FILTERED on candidate checkout)",
+      "test_reject_foreign_panel (probe rejects foreign panel)",
+      "test_subscription_release_trace[panel_pinned] (pinned pair accepted)",
+      "9 negative bindings: panel_wrong_base->baseline_panel, panel_old->upgrade_panel, panel_same->panel_inputs, panel_no_sidebar->panel_inputs, panel_missing->HIDDEN_SUBSCRIPTION_count, panel_stale->UPGRADE_HIDDEN_SUBSCRIPTION, panel_restore->RESTORE_HIDDEN_SUBSCRIPTION, panel_local->LOCAL_RESTORE_PANEL_CODE, panel_rejected->REJECTED_SIDEBAR_PANEL_CODE"
+    ],
+    "probe_checks": 2,
+    "pinned_pair_check": "panel_pinned",
+    "negative_failures": 9,
+    "probe_behaviour": "R2: probe rows = A (mobile, skipped) + B (mobile, skipped) + old spare B (22222222, spare) → both B rows remain; R6: only A (mobile skipped, no tag), old spare B dropped → FILTERED",
+    "probe_source": {
+      "release_subscription_probe.py": "e4ccfdd9dea461e0cf2983585df677e76f9352e544fb6fd6d546abbc37bc8a90",
+      "test_release_subscription_rollback.py": "05c7289662b2d3291546d6ba605832742115d85082545c723fea6f7289c2aeb3"
+    },
+    "seconds": 12.73
+  },
+  "archive_qt": {
+    "status": "PASS",
+    "cases": 53,
+    "seconds": 6.24,
+    "imports": "ARCHIVE_IMPORTS=PASS"
+  },
+  "system": {
+    "status": "PASS",
+    "cases": 1,
+    "seconds": 1314.915,
+    "phases": 16,
+    "phase_order": [
+      "FRESH",
+      "PREVIOUS",
+      "REJECTED",
+      "REJECTED_PANEL_CSS",
+      "REJECTED_PANEL_JS",
+      "REJECTED_ZAPRET2_HTML",
+      "REJECTED_ZAPRET2_CSS",
+      "REJECTED_ZAPRET2_JS",
+      "REJECTED_SIDEBAR",
+      "REJECTED_GUI_CATALOG",
+      "REJECTED_GUI_MAP",
+      "REJECTED_GUI_WINDOW",
+      "REJECTED_GUI_LOCATIONS",
+      "UPGRADE",
+      "RESTORE",
+      "LOCAL_RESTORE"
+    ],
+    "fresh_upgrade_r6": true,
+    "other_14_r2": true,
+    "rejected": 11,
+    "rejected_phases": [
+      "REJECTED",
+      "REJECTED_PANEL_CSS",
+      "REJECTED_PANEL_JS",
+      "REJECTED_ZAPRET2_HTML",
+      "REJECTED_ZAPRET2_CSS",
+      "REJECTED_ZAPRET2_JS",
+      "REJECTED_SIDEBAR",
+      "REJECTED_GUI_CATALOG",
+      "REJECTED_GUI_MAP",
+      "REJECTED_GUI_WINDOW",
+      "REJECTED_GUI_LOCATIONS"
+    ],
+    "restores": {
+      "first": "RESTORE → R2 (sidebar/panel/status/stamp R2; picker/hidden LEGACY; files MATCH=636 BUNDLE=MATCH DB=OK; units BASELINE_OK)",
+      "reboot": true,
+      "second": "LOCAL_RESTORE after reboot → R2 (units LOCAL_RESTORE_OK; local model OK; panel snapshot PRESERVED; files DB=OK)",
+      "settings_preserved": true,
+      "removal": "RELEASE_REMOVAL_OK; state returns to clean; settings preserved"
+    },
+    "units": {
+      "markers": [
+        "RELEASE_UNITS_LOCAL_MODEL_OK",
+        "RELEASE_UNITS_BACKUP_OK",
+        "RELEASE_UNITS_REJECTED_UNCHANGED",
+        "RELEASE_UNITS_EFFECTIVE_OK",
+        "RELEASE_UNITS_BASELINE_OK",
+        "RELEASE_UNITS_LOCAL_RESTORE_OK"
+      ],
+      "count": 10,
+      "note": "10 units checked across all phases; rejected phases confirm unchanged units; both restores confirm baseline/local units"
+    },
+    "db": "DB=OK in all 16 RELEASE_FILES",
+    "lan_singbox": "RELEASE_LAN_SINGBOX_OK; RELEASE_CORE xray 26.11.9, sing-box 1.14.9",
+    "rejections": {
+      "count": 11,
+      "r2_preserved": true,
+      "markers": [
+        "RELEASE_INCOMPLETE_PANEL_REJECTED",
+        "RELEASE_INCOMPLETE_PANEL_CSS_REJECTED",
+        "RELEASE_INCOMPLETE_PANEL_JS_REJECTED",
+        "RELEASE_INCOMPLETE_ZAPRET2_HTML_REJECTED",
+        "RELEASE_INCOMPLETE_ZAPRET2_CSS_REJECTED",
+        "RELEASE_INCOMPLETE_ZAPRET2_JS_REJECTED",
+        "RELEASE_INCOMPLETE_GUI_REJECTED",
+        "RELEASE_INCOMPLETE_GUI_CATALOG_REJECTED",
+        "RELEASE_INCOMPLETE_GUI_MAP_REJECTED",
+        "RELEASE_INCOMPLETE_GUI_WINDOW_REJECTED",
+        "RELEASE_INCOMPLETE_GUI_LOCATIONS_REJECTED"
+      ]
+    },
+    "fresh_upgrade_ok": [
+      "RELEASE_FRESH_OK",
+      "RELEASE_UPGRADE_OK"
+    ],
+    "restore_ok": [
+      "RELEASE_RESTORE_OK",
+      "RELEASE_LAN_SINGBOX_OK",
+      "RELEASE_REMOVAL_OK"
+    ]
+  },
+  "audit": {
+    "status": "PASS",
+    "line": "AUDIT=PASS PHASES=16 REJECTED=11 HTTP=96 FILE_HASHES=320 PANEL_STATE=16 EMPTY=1 PRESERVED=15 NEXT_DAY=0 ROUTE_POLICY=16 POOL_REPLIES=16 ARCHIVE_QT=53 MOBILE_GROUP=16 SUBSCRIPTION_PICKER=16 SIDEBAR_BASE=14 SIDEBAR_UPGRADE=2 HIDDEN_SUBSCRIPTION=16 PANEL_BASE=14 PANEL_UPGRADE=2 STATUS_COUNTS=16",
+    "values": {
+      "PHASES": 16,
+      "REJECTED": 11,
+      "HTTP": 96,
+      "FILE_HASHES": 320,
+      "PANEL_STATE": 16,
+      "EMPTY": 1,
+      "PRESERVED": 15,
+      "NEXT_DAY": 0,
+      "ROUTE_POLICY": 16,
+      "POOL_REPLIES": 16,
+      "ARCHIVE_QT": 53,
+      "MOBILE_GROUP": 16,
+      "SUBSCRIPTION_PICKER": 16,
+      "SIDEBAR_BASE": 14,
+      "SIDEBAR_UPGRADE": 2,
+      "HIDDEN_SUBSCRIPTION": 16,
+      "PANEL_BASE": 14,
+      "PANEL_UPGRADE": 2,
+      "STATUS_COUNTS": 16
+    }
+  },
+  "probe": {
+    "function": "probe.observe_hidden(package)",
+    "R6": "FILTERED: rows=[A] only (A mobile, skip=label, no tag); old spare B dropped",
+    "R2": "LEGACY: rows={A, B mobile, B old spare}; both B rows remain",
+    "picker": {
+      "observe": "R6 NUMBERED (1/2, 2/2; groups A,B); R2 LEGACY (groups A only, positions empty; after second responding groups A,B)",
+      "phases": "FRESH/UPGRADE NUMBERED; 14 R2 phases LEGACY"
+    },
+    "bound_failures": [
+      "panel_wrong_base->baseline_panel",
+      "panel_old->upgrade_panel",
+      "panel_same->panel_inputs",
+      "panel_no_sidebar->panel_inputs",
+      "panel_missing->HIDDEN_SUBSCRIPTION_count",
+      "panel_stale->UPGRADE_HIDDEN_SUBSCRIPTION",
+      "panel_restore->RESTORE_HIDDEN_SUBSCRIPTION",
+      "panel_local->LOCAL_RESTORE_PANEL_CODE",
+      "panel_rejected->REJECTED_SIDEBAR_PANEL_CODE"
+    ]
+  },
+  "sets": {
+    "target": 131,
+    "archive_qt": 53,
+    "system": 1,
+    "system_phases": 16,
+    "new_cases": 12,
+    "probe_checks": 2,
+    "negative_bindings": 9,
+    "rejected": 11,
+    "audit_panel_state": 16,
+    "audit_http": 96,
+    "audit_file_hashes": 320
+  },
+  "local_notes": [
+    "first B run used wrong R2 archive (v0.2.0 baseline ae5c6b30 instead of R2 2adffdd9); corrected to work-p0mobile2/artifacts/archive/upgrade.tar.gz and B passed (16 files)",
+    "no saved prepared nspawn overlay or pinned offline deb cache was found; prepared overlay in separate prep VM with network (694 s, APT RC=0, env hash b24d6f10 matched R5/R3), then test VM ran strictly offline (-nic none); documented deviation from strict offline prep rule",
+    "target is 131/131: 119 old + 12 new; SYSTEM one testcase covering 16 phases; ARCHIVE_QT 53; audit counters match"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline stand; synthetic catalogs; not applicable to working R2 gateway",
+    "R6 installation on working gateway requires separate owner decision, fresh strict precheck and verified copy",
+    "prep VM used network because no local prepared snapshot/cache was retained"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "b53453621737ab5d862d4092b2a56735a9c761156199e7ca7583b9b47b5fc62c",
+    "B.log": "f55d50e4b63d85ba9bd2f514253d52416897055861b5c58c7e07b471e8320c5b",
+    "prep-serial.log": "cf0a0564d397173f7997c9139cfaa0bb9d78da0b5152298c32e3153ccc95b1be",
+    "test-serial.log": "00b84b712b8b266df1dcbf51c390e29c63d3682792b866a1db3ea496d9c4709e",
+    "IMAGE-CHECK.log": "e15e66857e06051c3baa1890986ca8e65a4b3671f52d8fe9e118d99a1f1d7e91",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "ARCHIVE_QT.log": "1aeb179d1b12f2052aff77c4834190c471b8048f0ac62c0006e61ece68a37a35",
+    "ARCHIVE_QT.xml": "c33a719625b83dacc4712f473c9de06e82cec317d879128e0166be986336f372",
+    "AUDIT.log": "0d9f929eec4f8a1ed056c15b4e4f495791eb41c3777e23b9053ad7055e112fc1",
+    "CLEANUP-AFTER.json": "d21dfdb20ccabe4440aca4a4e835f9c90d4d42fdf728fc3e75774e5d5787ac15",
+    "CLEANUP-BEFORE.json": "73ff5d6ee165d7a320ff7c02e29c66e2ed21934a2d6f15d4fe9c27b8110b4ab0",
+    "DELTA-R2-R6.log": "49980a7430cb57a5dc08ab00829a146ff269f07f81a4ee8e2f9aa19d102c8b19",
+    "DELTA-R5-R6.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "PACKAGES.log": "4079db5bd5e71afcbc799ebd108765bd0cef5fcefb31c15610dcd608057ca7a4",
+    "PANELS.log": "4d87e7d5b93b2d642f3e388aefd1a0064a24076487f84fdb215572d7c392d525",
+    "SIDEBARS.log": "c1cd150571ba8a2cee4c919afc612dbe8741154a63a6d3054e94a4e44bbcc5e8",
+    "STAMPS.log": "b43060fbbb9a014b6942cf754a9d672ba1d50b5436fd91daf7829837c973e92a",
+    "SYSTEM.log": "9f12f48a68d931d9c2cafba2d937af4e0b231dd7b663760e8a15ed672c6252f2",
+    "SYSTEM.xml": "52b9fe83c7a9dd14115ce4037df829c98d5ed7769d46d0195d3f5ab989b9a774",
+    "TARGET.log": "fec82650e46d792e679f3cf9365511e43a2ad4dfdd48cba48812d61427a442ad",
+    "TARGET.xml": "c5817b2f6d71f72f048a84d65db6727666772273fec470282b8fcac068cf029d",
+    "boot-id": "e22198d2965fde5cf70a4d746a2c3fed31d22196c4e9d17150ef9d80823128a4",
+    "environment.txt": "b24d6f102cef82cb86a49e6fdf42c9b50d1c8b07fd5fb54936d09d240c9a890e",
+    "rc.log": "41cf055849da044b9dfe908c41c3985677ebb00af55ad7f55436c33c3aaab715",
+    "SHA256SUMS": "c1d986fcd26865c601788c43499924d4a7b2c8cb2b0884b0c39352550e685346",
+    "sources.sha256": "894fc12a5ca49e377ac21797ea2fb6586598d0cfdfcd583c377ec5e3b1a30457"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "18 outputs",
+    "SHA256SUMS",
+    "prep overlay",
+    "test overlay/result raw",
+    "logs"
+  ]
+}
