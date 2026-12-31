@@ -72,7 +72,7 @@ def _stage_checks(source: Path, work: Path) -> None:
     print("PREFIX=PASS", flush=True)
 
 
-def check_imports(prefix: Path) -> None:
+def check_imports(prefix: Path, *, panel_sha256: str | None = None) -> None:
     """Reject source-tree and system copies, including those imported during collection."""
     roots = {"xgw": prefix / files.PACKAGE, "vpn_ui": prefix / DESKTOP}
     found = set()
@@ -90,9 +90,17 @@ def check_imports(prefix: Path) -> None:
     for name in ("vpn_ui.xgw.catalog", "xgw.gui.listing"):
         if name not in sys.modules:
             raise RuntimeError(f"Missing desktop import: {name}")
+    if panel_sha256 is not None:
+        panel = roots["xgw"] / "watch/panel.py"
+        module = importlib.import_module("xgw.watch.panel")
+        if Path(module.__file__).resolve() != panel or files.digest(panel) != panel_sha256:
+            raise RuntimeError("The installed panel does not match the pinned release")
+        print(f"PANEL=PREFIX SHA256={panel_sha256}", flush=True)
 
 
-def run(work: Path, junit: Path, cases: list[str]) -> int:
+def run(
+    work: Path, junit: Path, cases: list[str], *, panel_sha256: str | None = None,
+) -> int:
     """Run one phase with the installed libraries first and a separate fixture directory."""
     import pytest
 
@@ -110,11 +118,11 @@ def run(work: Path, junit: Path, cases: list[str]) -> int:
     # Each phase gets a fresh interpreter, including the non-GUI status replay.
     importlib.import_module("vpn_ui.xgw.catalog")
     importlib.import_module("xgw.gui.listing")
-    check_imports(prefix)
+    check_imports(prefix, panel_sha256=panel_sha256)
     result = pytest.main([
         "-c", "/dev/null", "--rootdir", str(checks), "--import-mode=importlib",
         "-p", "no:cacheprovider", "--tb=short", "-ra", "--junitxml", str(junit), *cases,
     ])
-    check_imports(prefix)
+    check_imports(prefix, panel_sha256=panel_sha256)
     print("IMPORTS=PREFIX", flush=True)
     return int(result)
