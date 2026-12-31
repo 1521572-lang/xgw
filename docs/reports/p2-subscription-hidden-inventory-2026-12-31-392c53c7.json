@@ -1,0 +1,1127 @@
+{
+  "schema": 1,
+  "job_id": "p2-subscription-hidden-inventory-2026-12-31-392c53c7",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "meaning": "original R5 leaks a hidden backup subscription into old inventory/core spare (7/8 cases); updated prefix with only watch/panel.py changed hides it in both servers and mobile references and restores it correctly (8/8); 136 DASHBOARD, 38 PANEL_STATE, 68 X11, 174 unique; prior keys match; gateway untouched",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "task_sha": "7e6ec0e80e0508761290db668b50129c74408678",
+  "task_sha256": "2a4f7374acf46a064dbd946346d53e3916ee4a5e54d509ae4ac05f2a46d06354",
+  "candidate": "392c53c7b7a6f36992337d1a9aff0b190c01f23a",
+  "candidate_sha": "392c53c7b7a6f36992337d1a9aff0b190c01f23a",
+  "parent": "64192ac2ea8c403872dfead09a3b854fb23ca4f9",
+  "bundle_ref": "refs/heads/codex/subscription-hidden-inventory-20261231",
+  "bundle_sha256": "f3bd158503037f16f7afe3c6631e34577ced0c3c0e3b4e359f81cb00804737c4",
+  "candidate_tar_sha256": "e0a97f77a9b628d2d9553bac3fd920e128fe9d834253d7ffd1f1a61256563e5b",
+  "parent_tar_sha256": "a4e7a90e1a28dd232050af8abc17876b3c088c23badd3894430587670cba1adc",
+  "files_sha256": "705e0be51656bebc23051c0ed4a9659929d8ee98c6a07e5a0c953d79a72ae7e1",
+  "dashboard_py_sha256": "fbdf80674ea14e675ec6afedb59c52ca89ceb821e8c86d2c076884700d81d62b",
+  "panel_py_sha256": "f916265200adc9f0ca0c02c43687cf5ee4b777e81125962b55d4afddfc2c1ef3",
+  "pipeline_sha256": "4d493d439f04822da0973cae5b0b5b9f0b1fb63486af8babac096de7dd57f965",
+  "parent_pipeline_sha256": "b8bc31b91d9d0488642f210454cdc791d0a0cd6f3e2db11f7a06c13a83826a13",
+  "driver_sha256": "4af408fcff37cb11623366163fde9d923eac1009526ceaeb1e1ce02bb544ed45",
+  "parent_driver_sha256": "abe6c420a2a805d9fdc8bbc0c4435c60bc57b8ef6a84c2e60e15c3a91c08f2ab",
+  "exporter_sha256": "644126c0e30c5d7eb91d5ff395ff505bf8c4d483da60d6703e9589feb9267613",
+  "delta_sha256": "f1fcd3e3b21359ee7e47cf871f453edffed86be0ebc1d840b94f8c3a81cd2f22",
+  "delta4_sha256": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+  "delta5_sha256": "5d86c257c93a22be492db7a33aa10f77c56193d799d0318b73dd89b0d10c541f",
+  "names_sha256": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+  "parent_watch_panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+  "watch_panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
+  "prior_report_sha": "98bc64d030f0b3de2bd46995b71623a236a473ee",
+  "prior_report_md_sha256": "7b0daa98d300230dcd8cbcb274a4080ff53baaa77da801e7c5cf82f01f74f54f",
+  "prior_report_json_sha256": "92591b4312ea96b3a9d8e3515f8c3ffde3df37e8429c834dfe4ae8fc2d3274ee",
+  "prior_qt_report_sha": "71aed928d0405fd816f6ff19c0916f2026f22dd8",
+  "prior_qt_report_md_sha256": "bdf8085d07850a788d0354cc8aaaa050e57d3fff834e61fc2c0020beec21f79a",
+  "prior_qt_report_json_sha256": "073595b90e0c679e4f53eecf7ec28f7133f66767d1535dbdb7b0c4e56f129b3e",
+  "prior_dashboard_sha256": "e7ca80d52e90e4ece06cfe22bd69d1b6ea83597caf91af9968e7a1b7d559a310",
+  "prior_x11_sha256": "508a87d2b91dbdc37321b0df3d3cfedc91af55b63ba510d1e6a169755cba3ec9",
+  "prior_panel_state_sha256": "0e715672675aef5507abbdf464581995f54241cd1b60d170972bb38e5b098e3a",
+  "r2_sha256": "2adffdd984ee3f8a4a35fd09c5ab3d09f970a36b65f50edea89cfebe20d3097e",
+  "r4_archive_sha256": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+  "r4_sidecar_sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+  "r5_archive_sha256": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+  "r5_sidecar_sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+  "upgrade_sidebar_sha256": "a835b2d5a06d90dd00cbc7e249a057a26afe5b6a370a5ef22a90465b5835bfcd",
+  "started_at_utc": "2026-12-31T13:32:30Z",
+  "finished_at_utc": "2026-12-31T13:25:02Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "status": "PASS",
+    "sources_lines": 13,
+    "total_files_with_sources": 14,
+    "sources_sha256": "924f6cb6145ef046f2b06ae0db3a423f67dbf96d94a60a8c40847875b80941ab",
+    "files": {
+      "candidate.tar": "e0a97f77a9b628d2d9553bac3fd920e128fe9d834253d7ffd1f1a61256563e5b",
+      "parent.tar": "a4e7a90e1a28dd232050af8abc17876b3c088c23badd3894430587670cba1adc",
+      "candidate.tar.gz": "d2024c2cba445d559cec8de0ea41b9219c2029a20222cd25799ddc9047cbe634",
+      "candidate.sha256": "6cb70bbff9daa46a763a11548ed414e07c51eba958f75d65abb9af3049847581",
+      "reference.tar.gz": "d26f2038f016013b0e5ad130e75a414d813b750869ee834334151399933b9cee",
+      "reference.sha256": "cc11330ea72ee73e259946a778bc526474d53aacc475585760a6cda2adce1599",
+      "delta": "f1fcd3e3b21359ee7e47cf871f453edffed86be0ebc1d840b94f8c3a81cd2f22",
+      "delta4": "a7019aef716d3af8be26a34ff9c671d68388a45e186b7ad216484aab18429ab1",
+      "delta5": "5d86c257c93a22be492db7a33aa10f77c56193d799d0318b73dd89b0d10c541f",
+      "names": "5c363e686a7728550452ef65460cf8b110dd4953c39baa820ab39e345a853301",
+      "prior-DASHBOARD.xml": "e7ca80d52e90e4ece06cfe22bd69d1b6ea83597caf91af9968e7a1b7d559a310",
+      "prior-X11.xml": "508a87d2b91dbdc37321b0df3d3cfedc91af55b63ba510d1e6a169755cba3ec9",
+      "prior-PANEL_STATE.xml": "0e715672675aef5507abbdf464581995f54241cd1b60d170972bb38e5b098e3a"
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "TARGET_HEADS": "MATCH",
+    "HANDOFF": "PASS",
+    "ANCESTRY": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "DELTA_R4": "PASS",
+    "DELTA_R5": "PASS",
+    "PREFIX": "PASS",
+    "CONTROL": "PASS",
+    "PANEL_STATE": "PASS",
+    "DASHBOARD": "PASS",
+    "X11": "PASS",
+    "HIDDEN": "PASS",
+    "PRESS": "PASS",
+    "POPUP": "PASS",
+    "RETRY": "PASS",
+    "PANEL_SWITCH": "PASS",
+    "PRIOR_DASHBOARD": "PASS",
+    "PRIOR_X11": "PASS",
+    "PRIOR_PANEL_STATE": "PASS",
+    "CONTRACT": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "first_failure": null,
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "files_sha256": "705e0be5…"
+    },
+    "TARGET_HEADS": {
+      "status": "MATCH",
+      "rc": 0,
+      "first_error": null
+    },
+    "HANDOFF": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "bundle_sha256": "f3bd1585…",
+      "single_head": true
+    },
+    "ANCESTRY": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "rows": [
+        "packed 580d2c91702bb183476f72d3f76bd6e6aa898004 132 72",
+        "mobile 64192ac2ea8c403872dfead09a3b854fb23ca4f9 133 73",
+        "hidden 392c53c7b7a6f36992337d1a9aff0b190c01f23a 134 74"
+      ],
+      "sha256": "63f6fd58bbe8cbe030cd796416fbe0c40f6dfdb17e86675129b3eed13ce11e8c"
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "count": 14,
+      "sources_lines": 13,
+      "sources_sha256": "924f6cb6…"
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "environment_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "DELTA_R4": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "ARCHIVE_DELTA=PASS MEMBERS=766 CHANGED=1",
+      "detail": "R4->R5 deployment differs only sidebar.py"
+    },
+    "DELTA_R5": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "line": "DELTA_R5=PASS FILES=636 CHANGED=1 PATH=watch/panel.py",
+      "r5_panel_sha256": "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
+      "candidate_panel_sha256": "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d"
+    },
+    "PREFIX": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "labels": [
+        "r5",
+        "updated"
+      ],
+      "files_each": 636,
+      "r5_modules_sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+      "updated_modules_sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+      "only_panel_differs": true,
+      "imports": "IMPORTS=PREFIX in all phases"
+    },
+    "CONTROL": {
+      "status": "PASS",
+      "rc": 1,
+      "failed": 7,
+      "passed": 1,
+      "expected": true,
+      "seconds": 56.08,
+      "success_key": "withdrawn-complete",
+      "failed_keys": [
+        "live-complete",
+        "live-partial",
+        "withdrawn-partial",
+        "mobile-complete",
+        "mobile-partial",
+        "shared-complete",
+        "shared-partial"
+      ],
+      "keys_equal_hidden": true
+    },
+    "PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 38,
+      "failed": 0,
+      "seconds": 237.95,
+      "old": 30,
+      "hidden": 8
+    },
+    "DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 136,
+      "failed": 0,
+      "seconds": 314.15
+    },
+    "X11": {
+      "status": "PASS",
+      "rc": 0,
+      "passed": 68,
+      "failed": 0,
+      "seconds": 340.97,
+      "old": 60,
+      "hidden": 8
+    },
+    "HIDDEN": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "HIDDEN=PASS CONTROL=7/1 FIXED=8 X11=8",
+      "control_failed": 7,
+      "control_passed": 1,
+      "fixed": 8,
+      "x11": 8,
+      "control_keys_equal": true,
+      "fixed_pairs_equal": true
+    },
+    "PRESS": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "PRESS=PASS MOUSE=6 KEYBOARD=6 X11=12"
+    },
+    "POPUP": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "POPUP=PASS MOUSE=4 KEYBOARD=4 X11=8"
+    },
+    "RETRY": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "RETRY=PASS PHASE=DASHBOARD/X11 CHOICES=8 CANCELLED=6 REPEATED=6"
+    },
+    "PANEL_SWITCH": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "PANEL_SWITCH=PASS CASES=18 PER_BACKEND=18"
+    },
+    "PRIOR_DASHBOARD": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 136,
+      "keys_equal": true
+    },
+    "PRIOR_X11": {
+      "status": "PASS",
+      "rc": 0,
+      "prior_cases": 60,
+      "current_cases": 68,
+      "keys_equal_current_minus_hidden": true
+    },
+    "PRIOR_PANEL_STATE": {
+      "status": "PASS",
+      "rc": 0,
+      "prior_cases": 30,
+      "current_cases": 38,
+      "keys_equal_current_minus_hidden": true
+    },
+    "CONTRACT": {
+      "status": "PASS",
+      "rc": 0,
+      "line": "HIDDEN=PASS CONTROL=7/1 FIXED=8 X11=8; PANEL_SWITCH=PASS CASES=18 PER_BACKEND=18; PRESS=PASS MOUSE=6 KEYBOARD=6 X11=12; POPUP=PASS MOUSE=4 KEYBOARD=4 X11=8; CONTRACT=PASS DASHBOARD=136 PANEL_STATE=38 X11=68 UNIQUE=174"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0,
+      "first_error": null
+    }
+  },
+  "ancestry": {
+    "rows": [
+      "packed 580d2c91702bb183476f72d3f76bd6e6aa898004 132 72",
+      "mobile 64192ac2ea8c403872dfead09a3b854fb23ca4f9 133 73",
+      "hidden 392c53c7b7a6f36992337d1a9aff0b190c01f23a 134 74"
+    ],
+    "sha256": "63f6fd58bbe8cbe030cd796416fbe0c40f6dfdb17e86675129b3eed13ce11e8c"
+  },
+  "hidden": {
+    "compositions": [
+      {
+        "kind": "live",
+        "scope": "complete",
+        "control": "FAIL: backup-строка в servers и picker (backup_rows=1, in_picker=true, selected=true)",
+        "fixed": "PASS: строк и ссылок нет; restored_visible=1"
+      },
+      {
+        "kind": "live",
+        "scope": "partial",
+        "control": "FAIL: backup-строка в servers и picker (1/true/true)",
+        "fixed": "PASS: строк и ссылок нет; restored_visible=1"
+      },
+      {
+        "kind": "withdrawn",
+        "scope": "complete",
+        "control": "PASS: строки нет (0/false/false); restored_visible=0",
+        "fixed": "PASS: строк и ссылок нет; restored_visible=0"
+      },
+      {
+        "kind": "withdrawn",
+        "scope": "partial",
+        "control": "FAIL: backup-строка в servers и picker (1/true/true)",
+        "fixed": "PASS: строк и ссылок нет; restored_visible=1"
+      },
+      {
+        "kind": "mobile",
+        "scope": "complete",
+        "control": "FAIL: backup-строки нет, но mobile_refs=1 (скрытый backup в источниках мобильной группы)",
+        "fixed": "PASS: mobile_refs=0; hidden_mobile=0, restored_mobile=1"
+      },
+      {
+        "kind": "mobile",
+        "scope": "partial",
+        "control": "FAIL: то же — mobile_refs=1",
+        "fixed": "PASS: mobile_refs=0; hidden_mobile=0, restored_mobile=1"
+      },
+      {
+        "kind": "shared",
+        "scope": "complete",
+        "control": "FAIL: mobile_refs=1, sources=[main, backup] вместо [main]; алиас main не снимает блокировку",
+        "fixed": "PASS: mobile_refs=0; hidden_mobile=1, restored_mobile=1"
+      },
+      {
+        "kind": "shared",
+        "scope": "partial",
+        "control": "FAIL: то же — [main, backup] вместо [main]",
+        "fixed": "PASS: mobile_refs=0; hidden_mobile=1, restored_mobile=1"
+      }
+    ],
+    "CONTROL": {
+      "live-complete": {
+        "inventory": {
+          "backup_rows": 1,
+          "mobile_refs": 0,
+          "in_picker": true,
+          "selected": true
+        },
+        "outcome": "failure"
+      },
+      "live-partial": {
+        "inventory": {
+          "backup_rows": 1,
+          "mobile_refs": 0,
+          "in_picker": true,
+          "selected": true
+        },
+        "outcome": "failure"
+      },
+      "withdrawn-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0,
+          "hidden_sources": 1,
+          "restored_mobile": 0,
+          "restored_sources": 2,
+          "restored_visible": 0
+        },
+        "outcome": "passed"
+      },
+      "withdrawn-partial": {
+        "inventory": {
+          "backup_rows": 1,
+          "mobile_refs": 0,
+          "in_picker": true,
+          "selected": true
+        },
+        "outcome": "failure"
+      },
+      "mobile-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 1,
+          "in_picker": false,
+          "selected": false
+        },
+        "outcome": "failure"
+      },
+      "mobile-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 1,
+          "in_picker": false,
+          "selected": false
+        },
+        "outcome": "failure"
+      },
+      "shared-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 1,
+          "in_picker": false,
+          "selected": false
+        },
+        "outcome": "failure"
+      },
+      "shared-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 1,
+          "in_picker": false,
+          "selected": false
+        },
+        "outcome": "failure"
+      }
+    },
+    "PANEL_STATE": {
+      "live-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "live-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "withdrawn-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "withdrawn-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "mobile-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "mobile-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "shared-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 1
+        },
+        "outcome": "passed"
+      },
+      "shared-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 1
+        },
+        "outcome": "passed"
+      }
+    },
+    "X11": {
+      "live-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "live-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "withdrawn-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "withdrawn-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "mobile-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "mobile-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 0
+        },
+        "outcome": "passed"
+      },
+      "shared-complete": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 1
+        },
+        "outcome": "passed"
+      },
+      "shared-partial": {
+        "inventory": {
+          "backup_rows": 0,
+          "mobile_refs": 0,
+          "in_picker": false,
+          "selected": false
+        },
+        "transition": {
+          "hidden_mobile": 1
+        },
+        "outcome": "passed"
+      }
+    },
+    "control_summary": {
+      "failed": 7,
+      "passed": 1,
+      "success_key": "withdrawn-complete",
+      "ordinary_rows_leak": "live-complete, live-partial, withdrawn-partial -> backup row in hidden['servers'] and picker selected backup",
+      "mobile_reference_leak": "mobile-complete, mobile-partial, shared-complete, shared-partial -> no backup row/picker, but mobile_refs=1 in hidden['mobile_servers']; shared sources [main,backup] vs [main]",
+      "no_row_case": "withdrawn-complete: complete inventory has no backup row and old core spare not merged; passes"
+    },
+    "fixed_summary": {
+      "all_8_pass": true,
+      "backup_rows": 0,
+      "mobile_refs": 0,
+      "in_picker": false,
+      "selected": false,
+      "hidden_sources": 1,
+      "restored_sources": 2,
+      "restored_visible": {
+        "live": 1,
+        "withdrawn-complete": 0,
+        "withdrawn-partial": 1,
+        "mobile": 0,
+        "shared": 0
+      },
+      "hidden_mobile": {
+        "shared": 1,
+        "others": 0
+      },
+      "restored_mobile": {
+        "mobile": 1,
+        "shared": 1,
+        "others": 0
+      },
+      "note": "values identical PANEL_STATE and X11"
+    },
+    "post": 0
+  },
+  "popup_choice": {
+    "DASHBOARD": {
+      "details": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "reorder": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      }
+    },
+    "X11": {
+      "details": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "reorder": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [],
+          "visible": true,
+          "source": "sub:primary",
+          "search": "NL",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      }
+    }
+  },
+  "popup_retry": {
+    "DASHBOARD": {
+      "reorder": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      }
+    },
+    "X11": {
+      "reorder": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 0,
+          "index": 0,
+          "filter": 1
+        }
+      },
+      "replacement": {
+        "mouse": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:new"
+          ],
+          "visible": false,
+          "source": "sub:new",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      },
+      "hidden": {
+        "mouse": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        },
+        "keyboard": {
+          "activated": [
+            "sub:backup"
+          ],
+          "visible": false,
+          "source": "sub:backup",
+          "search": "",
+          "row": 1,
+          "index": 1,
+          "filter": 1
+        }
+      }
+    },
+    "counts": {
+      "DASHBOARD": {
+        "choices": 8,
+        "cancelled": 6,
+        "repeated": 6
+      },
+      "X11": {
+        "choices": 8,
+        "cancelled": 6,
+        "repeated": 6
+      }
+    },
+    "details_no_retry": true,
+    "all_repeats_success": true
+  },
+  "panel_switch": {
+    "cases": 18,
+    "per_backend": 18,
+    "both_backends_identical": true,
+    "values_match_previous_report": true
+  },
+  "sets": {
+    "control": 8,
+    "panel_state": 38,
+    "dashboard": 136,
+    "x11": 68,
+    "unique": 174,
+    "hidden": 8,
+    "panel_switch": 18,
+    "press": 12,
+    "popup": 8,
+    "prior_dashboard": 136,
+    "prior_x11": 60,
+    "prior_panel_state": 30,
+    "x11_minus_hidden": 60,
+    "panel_state_minus_hidden": 30
+  },
+  "prior_comparison": {
+    "DASHBOARD": "136/136 keys equal",
+    "X11": "60/60 equal current minus hidden",
+    "PANEL_STATE": "30/30 equal current minus hidden",
+    "popup_traces": "match prior XML both modes",
+    "panel_switch": "18 pairs match previous values"
+  },
+  "r2_unknown": [
+    "conclusions apply only to synthetic test catalogs in R5 stand, not to working gateway R2",
+    "R2 has single subscription per owner snapshot; no real hidden-inventory scenario was produced on R2",
+    "R5 installation on working gateway still requires owner decision, strict precheck and verified copy"
+  ],
+  "local_notes": [
+    "C extraction initially included two prose paragraphs after the code block, producing shell error at guest-inner line 161 (RC=127) after all four suites had passed; prose removed, run2 completed with C_RC=0 and populated 19 outputs; run1 serial preserved",
+    "tests/panel/model/pins unchanged; only guest script extraction fixed"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "panel_requests": 0,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "offline VM only; synthetic catalogs; see r2_unknown",
+    "R5 installation on working gateway still requires separate owner decision, fresh strict precheck and verified copy"
+  ],
+  "preservation": {
+    "guest_outputs_private": true,
+    "xml_private": true,
+    "results_private": true,
+    "archive_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_xml": false,
+    "published_paths": false,
+    "published_participant_ids": false
+  },
+  "artifact_hashes": {
+    "A.log": "5d7be1fb0a1fc94b73333f489e79cc681918449c245ad0f72e1d27bddf54b519",
+    "B.log": "2a4987e44af3933fa6c399d89b0ce0eb97e617eb300dada553dee9906f2f5896",
+    "vm-serial.log": "56b869d0194bc991f68eea37170237f229c99ba1eb794ea08bf35cba066eedd2",
+    "vm-serial-run1.log": "6671734f048147d62058474f0eea621fac71aaac4ea5bad692d102cb876f1c4a",
+    "IMAGE-CHECK.log": "bd086531f6ed11f3ffcfb156a4a923c2f7dd4d45a616f438889b6bacb505c8e4",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "CONTROL.xml": "a097c47d2cf4214904db264b56a1728b8aa859704b5331fd2da5e4ea10d03549",
+    "CONTROL.log": "f40b59674e8d3b1223153d9e27a570b0817bdf4384f23de6cb7993e7664611b4",
+    "PANEL_STATE.xml": "6d2536f847db240edc72738cf6a778389681d2b11d6ce693236e515d7fb5726f",
+    "PANEL_STATE.log": "7747249fe55a70d77605d5c82afc5b89def3f1d640c26d1bc97dfdacce44f93a",
+    "DASHBOARD.xml": "a8b9a22b87976664fd38b5d17e8e307365c028a27e6499a7b38a4d44027a689a",
+    "DASHBOARD.log": "7942379f6ef490fd72563330cb17905fd5644dd5fbb026510c36af57efa702d2",
+    "X11.xml": "2bba05542bd91853f47ed3ad3dac8e6b2253d89392a0d7c9431a44e54ba49b8e",
+    "X11.log": "b2a9e082eead1e5e9d74029a097c52c0e90f47a7ff1970e10d68e7c887e38f89",
+    "contract-check.log": "7e52a0ec08a480c989a5e2801a8d682a5d9676ddb2578af727098746c7faa844",
+    "delta.log": "848dd8d55a2f3e19cc8cb4f2a3364659a5a4b968214c823102119c3693c70c19",
+    "manifest-delta.log": "8bcde5af02ef2cfaebc7ee4891c2383bf58ac79751b36b60dfff55c4d06c5707",
+    "environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "r5-modules-before.sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+    "r5-modules-after.sha256": "d93e21dd9fb027aec68b7f45c436a92b08544842be505ef8576b34a702b99534",
+    "updated-modules-before.sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+    "updated-modules-after.sha256": "8defa8844fd9b1ba412c1694b574e4782c853f7a2d987b5ec2b753dee2c52f56",
+    "r5-stage.log": "c4f8389a246253415b258e5fc01d23e5d82d4e1e67174abafd79c4de517b7df6",
+    "updated-stage.log": "e749f941893b6f1a6139dc0b2e84946efd9aba3c08286752e26bedac5beb99e1",
+    "steps.log": "66c8e2f0e5910ab09870a2edfacd99f83d14953d7ae3807a3bf9a66c1e024ac0",
+    "SHA256SUMS": "6c87f01012ca91ce4046c703a2a635dfd0047c31992d0daacd1b3dd83dccd0ce",
+    "sources.sha256": "924f6cb6145ef046f2b06ae0db3a423f67dbf96d94a60a8c40847875b80941ab"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "19 outputs",
+    "SHA256SUMS",
+    "logs"
+  ]
+}
