@@ -1,4 +1,11 @@
-# Следующие шаги · P1 · Интеграция завершена
+# Следующие шаги · Волна P0/P1 по итогам технического аудита 31 декабря 2026 года
+
+**Текущая база:** `main` @ [`30bff0adb238e87b833bdc267fc7cb5741235d5e`](https://github.com/1521572-lang/xgw/commit/30bff0adb238e87b833bdc267fc7cb5741235d5e) (2026-12-20). Полный перечень критериев и обоснование — в [ROADMAP.md](../plans/ROADMAP.md), [STATUS-INDEX.md](../plans/STATUS-INDEX.md) и [MECHANISMS-2026-12-31.md](../plans/MECHANISMS-2026-12-31.md).
+
+**Первая очередь реализации (перед выпуском и тегом `v0.2.0`):**
+1. **Исполнитель (разработчик):** подготовить пакет исправлений **Волны 1** (`A31-P0.1`..`A31-P0.5` и `A31-P1.1`): фильтр `balancerTag` в `src/xgw/generator/phone.py`, сброс `e2e_ok`/`e2e_fail_streak` при рабочем запасном хосте в `src/xgw/daemon.py`, защита `_start_fetch`/`_start_build`/`generations.finish`/`recover("uncertain")`, устойчивый разбор JSON-подписок и расширенный `builder.is_junk()`, маскирование исключений и `read_only=True` в `src/xgw/logs.py`, порядок удаления `paths.var` в `src/xgw/uninstall.py`, а также добавление `nfqws2-` в `src/xgw/generator/diff.py`.
+2. **Проверки до приёмки:** добавить целевые регрессионные тесты для каждого ID (`A31-P0.1`..`A31-P0.5`, `A31-P1.1`), прогнать `ruff check src vpn_ui tests`, `node tests/test_panel_reads_web.cjs`, `node tests/test_zapret2_web_refresh.cjs`, Linux-набор `bash tests/run_unit_ci.sh` и (для `A31-P0.1`) live `xray run -test` на сгенерированном конфиге телефона.
+3. **Следом:** Волна 2 для Android (`A31-P0.6` + релизная гигиена из `A31-P1.3`), затем Волна 3 (`A31-P1.4`, `A31-P1.2`, перевод `SINGBOX_VERSION` → `1.14.9` в окне ThinkCentre) и Волна 4 (`A31-P2.1`, `A31-P2.2`).
 
 **P1 · Интеграция завершена.** По подтверждению владельца `main` и `integration/proton-ui-20261211` обновлены fast-forward до одного проверенного коммита `2ecf02f5`. Перед слиянием ветки указывали на `71ba93b1` и `032eecd6` соответственно. Выпуск и тег требуют отдельного решения. На ThinkCentre действует ранее принятая установка `b5cbbdeb`. [Коммит `2ecf02f5`](https://github.com/1521572-lang/xgw/commit/2ecf02f594cc5dfc3e2a24b377324ab8badc6869).
 

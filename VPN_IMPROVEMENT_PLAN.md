@@ -11,6 +11,21 @@ XGW — не настольный VPN-клиент, а **шлюз для все�
 Документ самодостаточен: по нему каждая фаза (§3) пишется в один проход. Ссылки `файл:строка`
 даны по `05a8c68`, пути — от корня репозитория (`src/xgw/…`).
 
+## Актуальный статус выполнения на 31 декабря 2026 года (срез `0.2.0`, `30bff0ad`)
+
+> [!IMPORTANT]
+> Этот документ — исторический архитектурный blueprint версии `0.1.15` (`05a8c68`). Актуальная очередь приоритетов и критерии закрытия ведутся в [docs/plans/ROADMAP.md](docs/plans/ROADMAP.md), реестр статусов — в [docs/plans/STATUS-INDEX.md](docs/plans/STATUS-INDEX.md), свежий технический аудит технологий и кода — в [docs/plans/MECHANISMS-2026-12-31.md](docs/plans/MECHANISMS-2026-12-31.md), а ближайшее задание — в [docs/handoff/NEXT_STEP.md](docs/handoff/NEXT_STEP.md).
+
+| Фаза blueprint | Фактический статус на `30bff0ad` (`0.2.0`) |
+| --- | --- |
+| **Ф1 · Фаервол fail-closed** | Реализовано (`hold="block"`, режим `blocked`, барьер `inet xgw_guard`, `v6_guard`, атомарная загрузка таблиц). |
+| **Ф2 · События и жизненный цикл + защита служб** | Реализовано (`src/xgw/watch/events.py`, `Lifecycle`, Traffic-Aware пробы, hardening systemd-юнитов). |
+| **Ф3 · `netcheck` и DNS через `resolved`** | `netcheck` реализован (`src/xgw/netcheck.py`); отдельного `src/xgw/net/resolved.py` для привязки DNS к TUN нет (перехват идёт через nftables порт 53). |
+| **Ф4 · Split tunneling** | Частично: реализованы маршруты LAN-устройств, обход контейнеров и опции DoT/QUIC; `xgwdirect.slice` и `xgw direct-run` не внедрены. |
+| **Ф5 · Интерфейс ядер и AmneziaWG** | В backlog (нужно согласие на сторонние пакеты, стенд и метрики до/после; см. [ROADMAP.md](docs/plans/ROADMAP.md#backlog-и-решения)). |
+| **Ф6 · Разгрузка прямого трафика в ядро** | Реализовано (`src/xgw/geodat.py`, `kernel_direct`, set `direct4`). |
+| **Ф7 · `sch_cake` на WAN** | Синтетическая калибровка и проверяемый откат `fq_codel` приняты в VM; полевой замер на физическом WAN открыт (в backlog / `P2` в [ROADMAP.md](docs/plans/ROADMAP.md)). |
+
 ---
 
 ## 1. Диагноз

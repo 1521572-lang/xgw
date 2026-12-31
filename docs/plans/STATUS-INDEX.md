@@ -1,5 +1,24 @@
 # Реестр критериев и результатов XGW
 
+## Срез и критерии аудита на 31 декабря 2026 года
+
+База — `main` @ [`30bff0adb238e87b833bdc267fc7cb5741235d5e`](https://github.com/1521572-lang/xgw/commit/30bff0adb238e87b833bdc267fc7cb5741235d5e). Источник — [MECHANISMS-2026-12-31.md](MECHANISMS-2026-12-31.md), [REPO_DIGEST.md](../../REPO_DIGEST.md) и прямая сверка исходного кода.
+
+| ID | Владелец кода | Область и критерий | Статус |
+| --- | --- | --- | --- |
+| `A31-P0.1` | `src/xgw/generator/phone.py` | Исключить висячие `balancerTag` (`youtube`/`pool`) из конфига Android | `OPEN` |
+| `A31-P0.2` | `src/xgw/daemon.py`, `src/xgw/watch/states.py` | Сбрасывать `e2e_ok`/`e2e_fail_streak` при рабочем запасном хосте проб | `OPEN` |
+| `A31-P0.3` | `src/xgw/daemon.py`, `src/xgw/apply/singbox_generation.py` | Безопасный старт потоков `_fetch`/`_build`, повтор при сбое `finish`, сверка процесса в `recover("uncertain")` | `OPEN` |
+| `A31-P0.4` | `src/xgw/parsers/*`, `src/xgw/generator/builder.py` | Перехват `ValueError`/`TypeError`/`RecursionError` в JSON-парсерах и запрет private/link-local/CGNAT в `is_junk()` | `OPEN` |
+| `A31-P0.5` | `src/xgw/logs.py`, `src/xgw/uninstall.py` | Маскирование `{exc}` и `read_only=True` в `logs.export()`; удаление `paths.var` последним в `Uninstaller._files()` | `OPEN` |
+| `A31-P0.6` | `android/app/src/main/java/net/xgw/android/{PhoneXray,XgwVpn,MainActivity}.kt` | Bounded-чтение `xray run -test`, вынос `join(3000)` с UI-потока, `WebViewAssetLoader` и allowlist путей моста | `OPEN` |
+| `A31-P1.1` | `src/xgw/generator/diff.py`, `src/xgw/apply/applier.py` | `nfqws2-` в `API_OUTBOUND_PREFIXES` с упорядочиванием dialer; учёт отложенного `dns.hosts` | `OPEN` |
+| `A31-P1.2` | `src/xgw/watch/panel.py`, `src/xgw/daemon.py` | Удалить мутацию `panel.json` из `GET /api/state`; кэшировать чтения шага `Daemon.tick()` | `OPEN` |
+| `A31-P1.3` | `src/xgw/config.py`, `src/xgw/sbcore/binary.py`, `android/` | Перевод `SINGBOX_VERSION` на `1.14.9`; Android `0.2.0`, `versionCode >= 9`, `distributionSha256Sum` | `OPEN` |
+| `A31-P1.4` | `.github/workflows/unit.yml`, `tests/run_unit_ci.sh`, `packaging/verify_release.py` | Обязательные `ruff`, `.cjs`-тесты, порог coverage и проверка `.sha256` в `verify_release.py` | `OPEN` |
+| `A31-P2.1` | `panel.py`, `vpn_ui/xgw/`, `actions.py`, `store.py`, `freepool/probe.py` | `_LINK_SCHEMES`, запреты `standalone` в `vpn_ui`, атомарный `pin`/`unpin`, `file_lock` кэшей, sandbox проб FreePool | `OPEN` |
+| `A31-P2.2` | `README.md`, `paths.py`, `logs.py`, `cost.py`, `convert.py`, `gui/app.py` | Актуализация версий в `README.md`, очистка мёртвого кода, тема `xgw gui --builtin` | `OPEN` |
+
 ## Состояние на 20 декабря 2026 года
 
 **P2 · Tailscale SSH.** На `12e05819` по ТЗ `80f56668` принята диагностика Tailscale SSH. На родителе воспроизведены шесть отказов подмены CLI. Прошли TARGET 13/13, REGRESSION 155/155 и CONSUMERS 277 проверок с одним штатным пропуском. Лимит CONSUMERS увеличен с 12 до 45 минут, полный прогон занял 15:32. `SHUTDOWN=PASS`, `APPLY=SKIPPED`. [Отчёт повторного прогона](https://github.com/1521572-lang/xgw/blob/b81d3778c1968195f6f5ec5baa61459111e0c757/docs/reports/2026-12-16T1620Z_p2-tailscale-ssh-advisory-r2.md).
