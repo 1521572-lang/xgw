@@ -280,6 +280,69 @@ def test_panel_switch_keeps_both_subscriptions(
     }))
 
 
+def _set_hidden(rig, source, hidden):
+    assert managed.hide_subscription(rig.store_path, source, hidden)
+    cfg, _warnings = config.load(rig.config_path)
+    rig.panel.configure(cfg, rig.daemon)
+    return json.loads(json.dumps(rig.panel.state(), allow_nan=False))
+
+
+@pytest.mark.parametrize("main_mobile", [0, 110, 125])
+@pytest.mark.parametrize("reply", ["live", "mobile"])
+def test_first_subscription_returns_without_stealing_selection(
+    directory, dashboard, qapp, main_mobile, reply, record_property,
+):
+    """Keep the second source selected when the first disappears and returns."""
+    window, _ = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    picker, switch = pane.source_picker, pane.other_subscription
+    bridge.on_state(_panel_state(directory, reply, main_mobile=main_mobile))
+    qapp.processEvents()
+    assert picker.currentData() == "sub:main" and switch.isVisible()
+    path = engine.inventory_file(directory.paths)
+    before = path.read_bytes()
+
+    hidden = _set_hidden(directory, "main", True)
+    bridge.on_state(hidden)
+    qapp.processEvents()
+    assert path.read_bytes() == before
+    assert [sub["name"] for sub in hidden["subscriptions"]] == ["backup"]
+    assert hidden["sources"] == ["backup", "manual"]
+    assert not any(row["source"] == "main" for row in hidden["servers"])
+    assert not any("main" in row["sources"] for row in hidden["mobile_servers"])
+    assert picker.findData("sub:main") == -1 and not switch.isVisible()
+    assert picker.currentData() == "sub:backup" and picker.currentIndex() == 0
+    assert picker.currentText().startswith("backup")
+    backup_rows = {"spare-fi-ffff"} if reply == "live" else set()
+    assert set(pane.locations.rows) == backup_rows
+    assert len(hidden["mobile_servers"]) == int(reply == "mobile")
+
+    restored = _set_hidden(directory, "main", False)
+    bridge.on_state(restored)
+    qapp.processEvents()
+    assert path.read_bytes() == before
+    assert [sub["name"] for sub in restored["subscriptions"]] == ["main", "backup"]
+    assert picker.currentData() == "sub:backup" and picker.currentIndex() == 1
+    assert picker.currentText().startswith("2/2 · backup")
+    assert switch.isVisible() and switch.text() == "1/2 · main"
+    assert set(pane.locations.rows) == backup_rows
+    assert len(restored["mobile_servers"]) == main_mobile + int(reply == "mobile")
+    assert not any(entry.choosable for entry in bridge.entries if entry.source == MOBILE)
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    assert picker.currentData() == "sub:main" and picker.currentIndex() == 0
+    assert len(pane.locations.rows) == min(15, 125 - main_mobile)
+    assert pane.filter.tabData(pane.filter.currentIndex()) == "responding"
+    record_property("first_return", json.dumps({
+        "backup_rows": len(backup_rows), "main_rows": len(pane.locations.rows),
+        "mobile": [len(hidden["mobile_servers"]), len(restored["mobile_servers"])],
+        "sources": [len(hidden["subscriptions"]), len(restored["subscriptions"])],
+        "chosen": picker.currentData(),
+    }))
+
+
 @pytest.mark.parametrize("complete", [True, False], ids=["complete", "partial"])
 @pytest.mark.parametrize("kind", ["live", "mobile", "withdrawn", "shared"])
 def test_hidden_subscription_stays_out_of_old_inventory(
@@ -301,10 +364,7 @@ def test_hidden_subscription_stays_out_of_old_inventory(
     before = path.read_bytes()
 
     def show(hidden):
-        assert managed.hide_subscription(directory.store_path, "backup", hidden)
-        cfg, _warnings = config.load(directory.config_path)
-        directory.panel.configure(cfg, directory.daemon)
-        state = json.loads(json.dumps(directory.panel.state(), allow_nan=False))
+        state = _set_hidden(directory, "backup", hidden)
         bridge.on_state(state)
         qapp.processEvents()
         assert path.read_bytes() == before

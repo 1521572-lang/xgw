@@ -9,6 +9,7 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from . import install_code_readiness as files
 from .gui_dashboard_prefix import stage
@@ -31,6 +32,27 @@ def require_guest() -> None:
     if os.geteuid() == 0 or {name for _, name in socket.if_nameindex()} != {"lo"}:
         raise RuntimeError("Use an ordinary account in a disconnected VM")
     subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], check=True, timeout=5)
+
+
+def export_archive(archive: Path, checksum: str, output: Path) -> None:
+    """Return the tested archive and its sidecar together on the VM result disk."""
+    require_guest()
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(output)
+    sidecar = archive.with_name(archive.name + ".sha256")
+    expected = f"{checksum}  {archive.name}\n".encode("ascii")
+    with TemporaryDirectory(dir=output.parent) as temp:
+        staged = Path(temp) / "release"
+        staged.mkdir(mode=0o700)
+        for source in (archive, sidecar):
+            target = staged / source.name
+            shutil.copyfile(source, target)
+            target.chmod(0o400)
+        if (files.digest(staged / archive.name) != checksum
+                or (staged / sidecar.name).read_bytes() != expected):
+            raise ValueError("The exported archive or sidecar differs from the accepted build")
+        staged.rename(output)
+    print(f"EXPORT=PASS SHA256={checksum}", flush=True)
 
 
 def prepare(archive: Path, checksum: str, work: Path) -> None:
