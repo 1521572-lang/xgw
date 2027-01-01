@@ -51,7 +51,6 @@ from .backend import BackendError
 from .models import Backend, Variant
 
 START_WAIT = 5.0
-STOP_WAIT = 3.0
 REACH_TIMEOUT = 4.0
 TRACE_BYTES = 4096
 DIAGNOSIS_MAX = 400  # вид изнутри, fpt0, канал к серверу, охрана
@@ -188,13 +187,10 @@ def _trace_evidence(outcome: Outcome, body: bytes) -> None:
         outcome.egress_ip_key = hashlib.sha256(b"xgw-pool-egress:" + address.packed).hexdigest()
 
 
-def _run_probe(argv_of: Callable[[Path], list[str]], config: dict, port: int, password: str,
-               cfg: Config, run_dir: Path, spawn: Callable[..., subprocess.Popen],
-               what: str, *, cancel=None) -> Outcome:
-    """Временный процесс с конфигом config (0600, во временном каталоге run_dir), проба через
-    его порт port, остановка — всегда. Вывод процесса — в файл того же каталога: не
-    запустился — в причину идёт его строка отказа без секретов (отчёт М2а.1: «Xray завершился
-    с кодом 23» ×4, а почему — не узнать)."""
+def _run_probe(core_bin: Path, config: dict, port: int, password: str, cfg: Config,
+               run_dir: Path, spawn: Callable[..., subprocess.Popen], what: str,
+               *, cancel=None) -> Outcome:
+    """Проба с конфигом и диагностикой в отдельном временном каталоге."""
     if cancel is not None and cancel.is_set():
         return Outcome("CANCELLED")
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -203,33 +199,25 @@ def _run_probe(argv_of: Callable[[Path], list[str]], config: dict, port: int, pa
         path.write_text(json.dumps(config), encoding="utf-8")
         path.chmod(0o600)
         log_path = Path(directory) / "core.log"
-        with open(log_path, "wb") as log:
-            try:
-                proc = spawn(argv_of(path), stdin=subprocess.DEVNULL, stdout=log,
-                             stderr=subprocess.STDOUT)
-            except OSError as exc:
-                return Outcome("UNTESTED", error=f"{what} не запущен: {exc}", stage="core_start")
+        outcome = None
         try:
-            try:
+            with shadow.probe_core(core_bin, path, spawn, log_path=log_path) as proc:
                 shadow._wait_port(port, time.monotonic() + START_WAIT, proc, cancel=cancel)
-            except fetch.Cancelled:
-                return Outcome("CANCELLED")
-            except shadow.ShadowError as exc:
-                error = str(exc).replace("теневой Xray", what)
-                why = core_failure(log_path, config)
-                return Outcome("UNTESTED", error=f"{error}: {why}" if why else error,
-                               stage="core_start")
-            outcome = _probe(port, password, cfg, cancel=cancel)
-            if _can_report_certificate_time(outcome):
-                return _with_certificate_time(outcome, _core_tail(log_path))
-            return outcome
-        finally:
-            proc.terminate()
-            try:
-                proc.wait(timeout=STOP_WAIT)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait(timeout=STOP_WAIT)
+                outcome = _probe(port, password, cfg, cancel=cancel)
+        except fetch.Cancelled:
+            return Outcome("CANCELLED")
+        except shadow.ShadowError as exc:
+            error = str(exc).replace("теневой Xray", what)
+            if outcome is not None:
+                # Отказ остановки не подтверждает пригодность узла. Трафик уже израсходован.
+                return Outcome("UNTESTED", outcome.seconds, outcome.bytes_used,
+                               error=error, stage="core_stop")
+            why = core_failure(log_path, config)
+            return Outcome("UNTESTED", error=f"{error}: {why}" if why else error,
+                           stage="core_start")
+        if _can_report_certificate_time(outcome):
+            return _with_certificate_time(outcome, _core_tail(log_path))
+        return outcome
 
 
 def _core_tail(log_path: Path) -> list[str]:
@@ -298,8 +286,8 @@ def check_xray(
     }
     if hosts:
         config["dns"] = {"hosts": hosts, "queryStrategy": "UseIPv4"}
-    return _run_probe(lambda path: [str(xray_bin), "run", "-c", str(path)], config, port,
-                      password, cfg, run_dir, spawn, "Xray", cancel=cancel)
+    return _run_probe(xray_bin, config, port, password, cfg, run_dir, spawn, "Xray",
+                      cancel=cancel)
 
 
 def singbox_config(variant: Variant, cfg: Config, port: int, password: str,
@@ -346,8 +334,8 @@ def check_singbox(
     config = singbox_config(variant, cfg, port, password, hosts or {})
     if config is None:
         return Outcome("UNTESTED", error="WireGuard — не проверяется", stage="core_config")
-    return _run_probe(lambda path: [str(singbox_bin), "run", "-c", str(path)], config, port,
-                      password, cfg, run_dir, spawn, "sing-box", cancel=cancel)
+    return _run_probe(singbox_bin, config, port, password, cfg, run_dir, spawn, "sing-box",
+                      cancel=cancel)
 
 
 def check_tunnel_reach(

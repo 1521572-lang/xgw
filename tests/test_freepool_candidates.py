@@ -269,6 +269,24 @@ def test_probe_failure_metadata_is_recorded_and_rendered(cache, monkeypatch, cap
     assert group["http_status"] == 0
 
 
+def test_core_stop_failure_keeps_traffic_and_explains_rejection(cache):
+    paths, store = cache
+    cfg, _ = config.load(paths.config_file)
+    now = time.time()
+    variant = Variant(
+        provider="mahdibland", backend=Backend.XRAY, protocol="vless", host="",
+        address="198.51.100.22", port=443, transport="tcp", name="fixture", country_hint="DE",
+    )
+    assert store.commit(ProviderResult("mahdibland", Status.SUCCESS, [variant], now))
+    worker = pool.FreePool(cfg, paths, clock=lambda: now)
+    worker._record(variant, probe.Outcome("UNTESTED", bytes_used=17, stage="core_stop"))
+    saved = store.candidates()
+    assert saved["_list_ledger"]["items"] == [[now, 17]]
+    assert saved[variant.variant_id]["verdict"] == "UNTESTED"
+    [group] = traffic.candidate_report(cfg, paths, now, explain=True)["failed_checks"]
+    assert (group["stage"], group["verdict"], group["count"]) == ("core_stop", "UNTESTED", 1)
+
+
 def test_candidates_show_timeout_phases_for_recent_cached_checks(cache, capsys):
     paths, store = cache
     now = int(time.time())

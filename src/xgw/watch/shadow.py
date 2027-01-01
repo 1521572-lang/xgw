@@ -93,15 +93,25 @@ def _systemd(argv: list[str]) -> int:
             timeout=SYSTEMD_WAIT, check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise ShadowError(f"не удалось выполнить {Path(argv[0]).name} для теневого Xray") from exc
+        raise ShadowError(f"не удалось выполнить {Path(argv[0]).name} для временной пробы") from exc
     return result.returncode
 
 
 @contextlib.contextmanager
-def _isolated_core(xray_bin: Path, config_path: Path) -> Iterator[None]:
+def _isolated_core(
+    core_bin: Path, config_path: Path, *, log_path: Path | None = None,
+) -> Iterator[None]:
     # DynamicUser отделяет пробу и от демона, и от группы основного API Xray.
     # На ядрах Ubuntu 24.04 для SO_MARK хватает CAP_NET_RAW.
-    unit = f"xgw-shadow-{uuid.uuid4().hex[:16]}.service"
+    prefix = "xgw-shadow" if log_path is None else "xgw-pool"
+    unit = f"{prefix}-{uuid.uuid4().hex[:16]}.service"
+    output = "null"
+    error_output = "null"
+    if log_path is not None:
+        # PID 1 открывает файл до смены UID. Ядру доступен только дескриптор вывода.
+        log_path.touch(mode=0o600, exist_ok=False)
+        output = f"append:{log_path.resolve()}"
+        error_output = "inherit"
     started = False
     try:
         started = _systemd([
@@ -119,13 +129,15 @@ def _isolated_core(xray_bin: Path, config_path: Path) -> Iterator[None]:
             f"--property=TimeoutStartSec={START_WAIT}s",
             f"--property=TimeoutStopSec={STOP_WAIT}s",
             "--property=RuntimeMaxSec=45s",
-            "--property=StandardOutput=null",
-            "--property=StandardError=null",
+            "--property=LimitCORE=0",
+            "--property=LimitFSIZE=1M",
+            f"--property=StandardOutput={output}",
+            f"--property=StandardError={error_output}",
             f"--property=LoadCredential=config.json:{config_path.resolve()}",
-            "--", str(xray_bin.resolve()), "run", "-c", "${CREDENTIALS_DIRECTORY}/config.json",
+            "--", str(core_bin.resolve()), "run", "-c", "${CREDENTIALS_DIRECTORY}/config.json",
         ]) == 0
         if not started:
-            raise ShadowError("изолированный теневой Xray не запущен")
+            raise ShadowError("изолированный процесс пробы не запущен")
         yield None
     finally:
         # При сбое запуска unit может успеть зарегистрироваться. RuntimeMaxSec
@@ -137,18 +149,23 @@ def _isolated_core(xray_bin: Path, config_path: Path) -> Iterator[None]:
                 raise
         else:
             if started and stopped not in (0, 5):  # 5: transient unit уже выгружен
-                raise ShadowError("не удалось остановить изолированный теневой Xray")
+                raise ShadowError("не удалось остановить изолированный процесс пробы")
 
 
 @contextlib.contextmanager
 def _direct_core(
-    xray_bin: Path, path: Path, spawn: Callable[..., subprocess.Popen],
+    core_bin: Path, path: Path, spawn: Callable[..., subprocess.Popen], *,
+    log_path: Path | None = None,
 ) -> Iterator[subprocess.Popen]:
     try:
-        proc = spawn(
-            [str(xray_bin), "run", "-c", str(path)],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
+        output = (log_path.open("wb") if log_path is not None
+                  else contextlib.nullcontext(subprocess.DEVNULL))
+        with output as log:
+            proc = spawn(
+                [str(core_bin), "run", "-c", str(path)],
+                stdin=subprocess.DEVNULL, stdout=log,
+                stderr=subprocess.STDOUT if log_path is not None else subprocess.DEVNULL,
+            )
     except OSError as exc:
         raise ShadowError(f"теневой Xray не запущен: {exc}") from exc
     try:
@@ -161,6 +178,16 @@ def _direct_core(
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=STOP_WAIT)
+
+
+def probe_core(
+    core_bin: Path, path: Path, spawn: Callable[..., subprocess.Popen], *,
+    log_path: Path | None = None,
+) -> contextlib.AbstractContextManager[subprocess.Popen | None]:
+    """Запустить временное ядро. При отказе systemd запуск от root запрещён."""
+    if os.geteuid() == 0:
+        return _isolated_core(core_bin, path, log_path=log_path)
+    return _direct_core(core_bin, path, spawn, log_path=log_path)
 
 
 def probe(
@@ -192,10 +219,8 @@ def probe(
         path = Path(directory) / "config.json"
         path.write_text(json.dumps(config), encoding="utf-8")
         path.chmod(0o600)
-        core = (_isolated_core(xray_bin, path) if os.geteuid() == 0
-                else _direct_core(xray_bin, path, spawn))
         try:
-            with core as proc:
+            with probe_core(xray_bin, path, spawn) as proc:
                 _wait_port(port, time.monotonic() + START_WAIT, proc, cancel=cancel)
                 return scan_node(
                     _Probe(tag="shadow", probe_port=port), cfg,  # type: ignore[arg-type]

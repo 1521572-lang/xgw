@@ -469,13 +469,14 @@ def test_list_servers_xray_does_not_accept_are_rejected_with_a_reason():
     }
 
 
-def test_probe_core_failure_is_told_without_secrets(tmp_path):
+def test_probe_core_failure_is_told_without_secrets(tmp_path, monkeypatch):
     """Временный Xray не запустился — в причине его строка отказа (последнее звено), а ключ
     из неё скрыт; так отчёт покажет, что именно не так с сервером списка."""
     from xgw.config import Config
     from xgw.freepool import probe
     from xgw.freepool.models import Variant
 
+    monkeypatch.setattr(probe.shadow.os, "geteuid", lambda: 1000)
     key = base64.b64encode(b"q" * 16).decode()
 
     class Dead:

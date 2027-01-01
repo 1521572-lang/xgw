@@ -278,7 +278,7 @@ FAILURE_VERDICTS = frozenset({
     "CERT_TIME_INVALID",
 })
 FAILURE_STAGES = frozenset({"endpoint_validation", "core_missing", "core_config", "core_start",
-                            "download", "outbound_tls"})
+                            "core_stop", "download", "outbound_tls"})
 PROBE_PHASES = frozenset({"connect", "proxy_connect", "tls", "request", "headers", "body"})
 PROBE_KINDS = frozenset({
     "connect", "proxy", "tls", "http", "range", "stall", "truncated", "timeout",

@@ -912,6 +912,43 @@ def _gate_variants(count: int, **changes):
                     **changes) for index in range(count)]
 
 
+def test_sstp_releases_lease_if_isolated_probe_cannot_start(tmp_path, monkeypatch):
+    from xgw.freepool import probe
+
+    [variant] = _gate_variants(1)
+    runtime = _Runtime()
+    calls = []
+
+    def systemd(argv):
+        calls.append(argv)
+        if argv[0].endswith("systemd-run"):
+            path = Path(next(arg.split(":", 1)[1] for arg in argv
+                             if arg.startswith("--property=LoadCredential=config.json:")))
+            config = json.loads(path.read_text(encoding="utf-8"))
+            assert config["outbounds"][0]["protocol"] == "socks"
+            assert "p" * 24 not in " ".join(argv)
+            return 1
+        return 0
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("unexpected direct launch or scan")
+
+    monkeypatch.setattr(probe.shadow.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(probe.shadow, "_systemd", systemd)
+    monkeypatch.setattr(probe, "_free_port", lambda: 18080)
+    monkeypatch.setattr(probe, "_probe", forbidden)
+    outcome = probe.check_tunnel(
+        variant, runtime=runtime, cfg=Config(), xray_bin=tmp_path / "fake-xray",
+        run_dir=tmp_path, user="vpn", password="vpn", spawn=forbidden,
+    )
+    launch, stop = calls
+    assert "--property=DynamicUser=yes" in launch
+    assert f"--unit={stop[-1]}" in launch
+    assert (outcome.verdict, outcome.stage, outcome.tunnel_up) == ("UNTESTED", "core_start", True)
+    assert outcome.bytes_used == 700_000
+    assert runtime.stopped == [GEN] and not list(tmp_path.iterdir())
+
+
 def test_sstp_server_is_checked_through_its_tunnel(tmp_path, monkeypatch):
     """Бэкенд годится — сервер SSTP проверяется настоящим туннелем: временный Xray идёт через
     SOCKS-работника поколения; задание — адрес, порт, имя и общий вход VPN Gate; трафик —
