@@ -22,12 +22,22 @@ jobs:
         with:
           persist-credentials: false
       - name: Install test dependencies
+        id: dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y python3-venv python3-pyqt6 python3-pyqt6.qtsvg openssl iproute2
+          sudo apt-get install --no-install-recommends -y python3-venv python3-pyqt6 python3-pyqt6.qtsvg openssl iproute2 nodejs
           /usr/bin/python3 -m venv --system-site-packages "$RUNNER_TEMP/xgw-test-venv"
           "$RUNNER_TEMP/xgw-test-venv/bin/python" -m pip install -r tests/requirements-ci.txt
+      - name: Check Python with Ruff
+        run: '"$RUNNER_TEMP/xgw-test-venv/bin/ruff" check src vpn_ui tests'
+      - name: Check panel reads
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: node tests/test_panel_reads_web.cjs
+      - name: Check zapret2 panel refresh
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: node tests/test_zapret2_web_refresh.cjs
       - name: Run unit and GUI tests with coverage
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: bash tests/run_unit_ci.sh "$RUNNER_TEMP/xgw-test-venv/bin/python" "$RUNNER_TEMP/xgw-unit-results"
       - name: Upload JUnit and coverage
         if: ${{ always() }}

@@ -124,3 +124,19 @@ def test_coverage_uses_absolute_counts(tmp_path):
         encoding="utf-8",
     )
     assert gate.read_coverage(path) == {"lines": (2, 3), "branches": (0, 2)}
+
+
+@pytest.mark.parametrize(("lines", "branches"), [(85, 80), (86, 81)])
+def test_coverage_thresholds_accept_both_minima(lines, branches):
+    gate.check_coverage_thresholds({"lines": (lines, 100), "branches": (branches, 100)})
+
+
+@pytest.mark.parametrize(("lines", "branches", "metric"), [
+    (84999, 100000, "lines"),
+    (100000, 79999, "branches"),
+    (84999, 79999, "lines.*branches"),
+])
+def test_coverage_thresholds_reject_each_shortfall_before_rounding(lines, branches, metric):
+    coverage = {"lines": (lines, 100000), "branches": (branches, 100000)}
+    with pytest.raises(ValueError, match=metric):
+        gate.check_coverage_thresholds(coverage)

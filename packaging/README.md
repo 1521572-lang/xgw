@@ -60,10 +60,11 @@ GitHub Actions. В артефакте `xgw-linux-attested-<попытка>` ле
 Перед распаковкой официальной поставки запустите верификатор из уже доверенной
 копии XGW. Нужен актуальный GitHub CLI с командой `gh attestation verify`.
 Из доверенного источника получите полный SHA коммита и имя тега выпуска.
-Из каталога с архивом и контрольной суммой проверьте оба файла и provenance.
+Положите рядом с архивом файл `<имя-архива>.sha256` из поставки. Верификатор сверяет
+имя и SHA-256 архива по единственной записи в этом файле до вызова GitHub CLI.
+Затем он проверяет аттестацию SLSA.
 
 ```bash
-sha256sum --strict -c "${archive}.sha256"
 python3 -I -B "$trusted_xgw/packaging/verify_release.py" "$archive" \
     --commit "$expected_commit" --ref "refs/tags/$expected_tag"
 ```

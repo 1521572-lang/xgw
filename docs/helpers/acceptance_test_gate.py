@@ -87,6 +87,17 @@ def read_coverage(path: Path) -> dict[str, tuple[int, int]]:
     return counts
 
 
+def check_coverage_thresholds(coverage: dict[str, tuple[int, int]]) -> None:
+    """Check each metric on the combined report before rounding for display."""
+    failures = []
+    for metric, minimum in (("lines", 85), ("branches", 80)):
+        covered, total = coverage[metric]
+        if covered * 100 < total * minimum:
+            failures.append(f"{metric} {covered}/{total} below {minimum}%")
+    if failures:
+        raise ValueError("Coverage threshold failed: " + ", ".join(failures))
+
+
 def compare(current: dict, baseline: dict) -> dict:
     known, changed, fresh = [], [], []
     for identity, row in current.items():

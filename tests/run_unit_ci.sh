@@ -109,7 +109,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from docs.helpers.acceptance_test_gate import read, read_coverage
+from docs.helpers.acceptance_test_gate import check_coverage_thresholds, read, read_coverage
 from docs.helpers.release_ci_summary import QT_SUITES
 
 reports = Path(sys.argv[1])
@@ -140,6 +140,10 @@ for label, metric in (("LINE", "lines"), ("BRANCH", "branches")):
     print(f"{label}_COVERAGE_COUNTS={covered}/{total}")
 if missing := set(QT_SUITES) - executed_gui.keys():
     raise SystemExit("GUI suites without passing tests: " + ", ".join(sorted(missing)))
+try:
+    check_coverage_thresholds(coverage)
+except ValueError as exc:
+    raise SystemExit(str(exc)) from exc
 PY
 if (( pytest_rc != 0 )); then
     exit "$pytest_rc"

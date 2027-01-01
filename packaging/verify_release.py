@@ -2,6 +2,7 @@
 """Verify an XGW Linux release against a commit and ref obtained independently."""
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -13,6 +14,24 @@ REPOSITORY_ID = "1412608423"
 SIGNER = f"{REPOSITORY}/.github/workflows/linux-release-provenance.yml"
 PROVENANCE_TYPE = "https://slsa.dev/provenance/v1"
 REPOSITORY_ID_QUERY = ".[].verificationResult.signature.certificate.sourceRepositoryIdentifier"
+
+
+def verify_checksum(archive: Path) -> None:
+    checksum = archive.with_name(archive.name + ".sha256")
+    if not checksum.is_file():
+        raise ValueError(f"Файл SHA-256 не найден: {checksum}")
+
+    # Accept a single sha256sum record for this basename, including spaces.
+    name = os.fsencode(archive.name)
+    with checksum.open("rb") as stream:
+        record = stream.read(64 + 2 + len(name) + 3)
+    match = re.fullmatch(rb"([a-fA-F0-9]{64}) [ *]([^\r\n]+)(?:\r?\n)?", record)
+    if not match or match[2] != name:
+        raise ValueError(f"Неверная запись SHA-256 для архива: {archive.name}")
+    with archive.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if digest != match[1].decode("ascii").lower():
+        raise ValueError(f"SHA-256 архива не совпадает с контрольной суммой: {archive.name}")
 
 
 def verify(archive, *, commit, ref, bundle=None, trusted_root=None):
@@ -27,6 +46,7 @@ def verify(archive, *, commit, ref, bundle=None, trusted_root=None):
         if path is not None and not path.is_file():
             raise ValueError(f"Файл не найден: {path}")
 
+    verify_checksum(archive)
     command = [
         "gh", "attestation", "verify", str(archive.resolve()), "--hostname", "github.com",
         "--repo", REPOSITORY, "--signer-workflow", SIGNER, "--signer-digest", commit,
@@ -57,13 +77,13 @@ def main(argv=None):
     try:
         verify(args.archive, commit=args.commit, ref=args.ref,
                bundle=args.bundle, trusted_root=args.trusted_root)
-    except FileNotFoundError:
-        parser.exit(1, "Не найден GitHub CLI (gh) с поддержкой gh attestation verify\n")
     except subprocess.CalledProcessError:
         parser.exit(1, "GitHub CLI отклонил проверку происхождения архива\n")
     except subprocess.TimeoutExpired:
         parser.exit(1, "Истекло время проверки происхождения архива\n")
     except (OSError, ValueError) as error:
+        if isinstance(error, FileNotFoundError) and error.filename == "gh":
+            parser.exit(1, "Не найден GitHub CLI (gh) с поддержкой gh attestation verify\n")
         parser.exit(1, f"{error}\n")
     print(f"Происхождение архива подтверждено: {args.ref} ({args.commit})")
     return 0
