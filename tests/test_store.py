@@ -101,7 +101,11 @@ def test_scans_are_keyed_by_probe_tag(tmp_path):
     scans = store.scans()
     assert scans["probe-nl-aaaa"]["verdict"] == "SLOW" and scans["probe-nl-aaaa"]["ts"] > 1000
     assert scans["probe-de-bbbb"]["ts"] == 1000.0 and scans["probe-de-bbbb"]["error"] == "тишина"
+    revision = store.scan_revision
+    store.prune_scans(set(scans))
+    assert store.scan_revision == revision
     store.prune_scans({"probe-nl-aaaa"})  # узел пропал из конфига — скан больше не нужен
+    assert store.scan_revision == revision + 1
     assert list(store.scans()) == ["probe-nl-aaaa"]
     store.add_event("rotation", "a → b")
     assert store.last_event_time("rotation") is not None

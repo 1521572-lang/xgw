@@ -3815,7 +3815,7 @@ class Daemon:
         # ядре и другом транспорте, чем у упавших участников, — блокировка, которая срезала TCP
         # через Xray, может пропустить QUIC через sing-box, и наоборот.
         emergency = self.machine.state in (State.ALL_DEAD, State.RESERVE)
-        other = self._alternatives(view) if emergency else set()
+        other = self._alternatives(view, nodes=self._nodes_by_fingerprint()) if emergency else set()
         wanted = scan.planned_spares(
             view, prices, self._score, alternatives=other,
             everything=everything, tie_break=random.random,
@@ -3871,12 +3871,14 @@ class Daemon:
         return {"spares_ok": len(good), "paths": len(paths), "other_paths": len(other),
                 "note": note, "last": self._selection}
 
-    def _alternatives(self, view: list[NodeInfo]) -> set[str]:
-        """Отпечатки запасных, чьи ядро или транспорт отличаются от всех участников: при
-        массовой блокировке они проверяются первыми."""
-        if self.inventory is None:
-            return set()
-        nodes = self._nodes_by_fingerprint()
+    def _alternatives(
+        self, view: list[NodeInfo], *, nodes: dict[str, ServerNode] | None = None,
+    ) -> set[str]:
+        """Отпечатки запасных с другими ядром или транспортом. В шаге используем готовый индекс."""
+        if nodes is None:
+            if self.inventory is None:
+                return set()
+            nodes = {node.fingerprint: node for node in self.inventory.nodes}
         members = [info for info in view if info.role == "proxy" and info.fingerprint in nodes]
         if not members:
             return set()

@@ -4745,6 +4745,11 @@ def test_tick_refreshes_written_rows_and_expires_scans_without_another_query(dae
     daemon.store.save_scan(tag, "OK", 123, 0.1, ts=now)
     rows = Mock(wraps=daemon.store.scans)
     monkeypatch.setattr(daemon.store, "scans", rows)
+    reads = []
+
+    def trace(statement):
+        if statement.strip().upper() == "SELECT * FROM SCANS":
+            reads.append(statement)
 
     def exercise():
         assert tag in daemon._fresh_scans()
@@ -4769,10 +4774,15 @@ def test_tick_refreshes_written_rows_and_expires_scans_without_another_query(dae
         raise RuntimeError("interrupted tick")
 
     monkeypatch.setattr(daemon, "_run_tick", exercise)
-    with pytest.raises(RuntimeError, match="interrupted tick"):
-        daemon.tick()
+    daemon.store.conn.set_trace_callback(trace)
+    try:
+        with pytest.raises(RuntimeError, match="interrupted tick"):
+            daemon.tick()
+    finally:
+        daemon.store.conn.set_trace_callback(None)
     assert daemon._tick_reads is None
     assert rows.call_count == 3
+    assert len(reads) == 3
 
 
 def test_balancer_observation_is_shared_only_until_a_pin_or_the_next_tick(daemon, monkeypatch):

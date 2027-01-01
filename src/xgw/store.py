@@ -500,10 +500,17 @@ class Store:
 
     def prune_scans(self, keep: set[str]) -> None:
         """Убирает сканы узлов, которых больше нет в конфиге."""
-        stale = [(tag,) for tag in self.scans() if tag not in keep]
-        if stale:
-            self.conn.executemany("DELETE FROM scans WHERE probe_tag = ?", stale)
-            self.conn.commit()
+        # Для очистки нужны только ключи. Полная выборка повторила бы чтение watchdog.
+        with self.conn:
+            if keep:
+                tags = self.conn.execute("SELECT probe_tag FROM scans")
+                stale = [(row[0],) for row in tags if row[0] not in keep]
+                if not stale:
+                    return
+                deleted = self.conn.executemany("DELETE FROM scans WHERE probe_tag = ?", stale)
+            else:
+                deleted = self.conn.execute("DELETE FROM scans")
+        if deleted.rowcount:
             self.scan_revision += 1
 
     def dump_state(self) -> str:
