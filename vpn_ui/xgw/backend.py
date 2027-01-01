@@ -19,13 +19,13 @@ class GuardedApiClient(api.ApiClient):
     bridge = None
 
     def act(self, name, body=None, key=None):
-        if self.bridge is not None:
-            if self.bridge.stale or (
-                self.bridge.vpn_paused and not self._can_restore(name, body or {})
-            ):
-                self.bridge.show_message("Действие недоступно: проверьте связь и текущий режим.")
-                self.bridge.gateway_changed.emit()
-                return False
+        bridge = self.bridge
+        if bridge is not None and (
+            bridge.stale or (bridge.vpn_paused and not self._can_restore(name, body or {}))
+        ):
+            bridge.show_message("Действие недоступно: проверьте связь и текущий режим.")
+            bridge.gateway_changed.emit()
+            return False
         return super().act(name, body, key)
 
     def _can_restore(self, name, body):
