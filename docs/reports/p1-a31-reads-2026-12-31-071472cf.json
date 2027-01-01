@@ -1,0 +1,570 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-reads-2026-12-31-071472cf",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "meaning": "A31-P1.2 audit failed on two reproducible defects: (1) test_tick_refreshes_written_rows_and_expires_scans_without_another_query expects rows.call_count==3, gets 4 (an extra scans read during a write/prune tick; fails in FOCUS, REGRESSION and UNIT); (2) test_one_udp_path_rule_for_alternatives_and_direct_tcp_check calls Daemon._alternatives(fake, view) and gets AttributeError because _alternatives now calls self._nodes_by_fingerprint (fails in UNIT). Other areas pass: READ, SYNC, BALANCER, WATCHDOG; ordinary steps scan/speed reads 1/1 and trace [1,1]; WEB 46+13; coverage 88.75%/83.10%; required 9/9. Ruff is absent (LINT/LINT_DIFF BLOCKED).",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "packages_installed": 0,
+  "post_requests": 0,
+  "task_sha": "c6ad938ab779530944a5b1bee2a1441e021f16aa",
+  "task_sha256": "2ed8d6fcf44c970e76170c2dab6a5bf8cca9246f36c134e7cdc1f05dbb4b5879",
+  "candidate_sha": "071472cf0f94203e264b7ef0f201a4662603921c",
+  "candidate": "071472cf0f94203e264b7ef0f201a4662603921c",
+  "parent": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "first": "c0c2a53cc964197d3ad1db2bad1719ec3de3b640",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "bundle_ref": "refs/heads/codex/a31-reads-20261231",
+  "bundle_sha256": "dfee8fae0e9895618c6d5dcd0dda69c215eeaf98d94bfd97a09a7a380dae871a",
+  "docs_head": "861e3ef7550bfdc7248b9d3056553e3d238ceaf0",
+  "previous_report": "9e4e843b67730c198aa42876749c30f09b58d713",
+  "previous_report_md_sha256": "7d1bf249b416771ee2e61d49a735acc251e4fc7663f6b5a198cf1c5d9ed76dcf",
+  "previous_report_json_sha256": "55c2deb6c5c6832f4df12af0f383236ab0b9b603afcf8ade72ba0123feeca8af",
+  "started_at_utc": "2027-01-01T00:19:50Z",
+  "finished_at_utc": "2027-01-01T02:38:10Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "node": "18.19.1",
+    "ruff": null,
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "files": {
+      "candidate.tar": "9c7e07ca5e8273701d2e240efb5b5ceca54a00c02c7bc537ee812abb81e2e737",
+      "parent.tar": "f75d81cce535234c642aad53ba479189a6891120d7828eee4b6fc4d54e128daf",
+      "files": "a76fa082346ff6de9a3b74823e07b2cf859aba7e419f05e483c3d050f597d5bd"
+    },
+    "sources_sha256": "de414c49287a67cc8fd972e1c6bf8a0f239481f587af315f9becd7cd63236c7e",
+    "inputs_sha256": "33fc461537259c522f716d5d327a9ab83d95eb3ceb0e0ab5e9c740a31cabab5e",
+    "sources_lines": 63,
+    "inputs_lines": 3
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "LINT": "BLOCKED",
+    "LINT_DIFF": "BLOCKED",
+    "WEB_READS": "PASS",
+    "WEB_REFRESH": "PASS",
+    "FOCUS": "FAIL",
+    "COUNTS": "PASS",
+    "REGRESSION": "FAIL",
+    "UNIT": "FAIL",
+    "SUMMARY": "FAIL",
+    "CONTRACT": "FAIL",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "FAIL",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "rc": 0,
+      "lines": 63
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "count": 3
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "env_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": 127,
+      "reason": "ruff: command not found"
+    },
+    "LINT_DIFF": {
+      "status": "BLOCKED",
+      "rc": 127,
+      "reason": "ruff: command not found"
+    },
+    "WEB_READS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 46,
+      "passed": 46
+    },
+    "WEB_REFRESH": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 13,
+      "passed": 13
+    },
+    "FOCUS": {
+      "status": "FAIL",
+      "rc": 1,
+      "cases": 9,
+      "passed": 8,
+      "failed": 1,
+      "skipped": 0,
+      "seconds": 35.7
+    },
+    "COUNTS": {
+      "status": "PASS",
+      "rc": 0,
+      "scan_select_counts": [
+        1,
+        1
+      ],
+      "steps": 2
+    },
+    "REGRESSION": {
+      "status": "FAIL",
+      "rc": 1,
+      "cases": 820,
+      "passed": 818,
+      "failed": 1,
+      "skipped": 1,
+      "seconds": 1680.53
+    },
+    "UNIT": {
+      "status": "FAIL",
+      "rc": 1,
+      "cases": 5642,
+      "passed": 5544,
+      "failed": 2,
+      "skipped": 96,
+      "error": 0,
+      "unit_seconds": 5507.75,
+      "line_coverage": {
+        "covered": 44847,
+        "total": 50530,
+        "percent": 88.75
+      },
+      "branch_coverage": {
+        "covered": 14393,
+        "total": 17320,
+        "percent": 83.1
+      }
+    },
+    "SUMMARY": {
+      "status": "FAIL",
+      "rc": 2,
+      "ok": false,
+      "required": "9/9 passed"
+    },
+    "CONTRACT": {
+      "status": "FAIL",
+      "rc": 1,
+      "rows": {
+        "READ": "PASS",
+        "SYNC": "PASS",
+        "SQL": "FAIL",
+        "FRESH": "FAIL",
+        "BALANCER": "PASS",
+        "WATCHDOG": "PASS"
+      }
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "test_tick_refreshes_written_rows_and_expires_scans_without_another_query -> rows.call_count 4 != 3; second: test_one_udp_path_rule_for_alternatives_and_direct_tcp_check -> AttributeError _nodes_by_fingerprint"
+    }
+  },
+  "criteria": [
+    {
+      "id": "READ",
+      "verdict": "PASS",
+      "evidence": "test_renamed_gateway_keeps_the_panel_on_its_new_name и test_get_state_cannot_move_the_public_phone_endpoint прошли: два GET /api/state при изменённом имени в фиктивном CLI не меняют panel.json и не выставляют событие демона; до синхронизации работает сохранённый Host, после — новое имя"
+    },
+    {
+      "id": "SYNC",
+      "verdict": "PASS",
+      "evidence": "test_rename_keeps_disabled_services_off_and_preserves_a_newer_edit и test_stopped_sync_does_not_commit_a_late_tailnet_reply прошли: оба активных сервиса переименовываются одной операцией, выключенные остаются выключенными, поздний ответ после остановки и более свежая правка сохраняются"
+    },
+    {
+      "id": "SQL",
+      "verdict": "FAIL",
+      "evidence": "обычные два шага: Store.scans 1/1 и get_meta(\"speed\") 1/1 (test_one_scan_query_and_speed_snapshot_for_both_publications прошёл; trace_callback SCAN_SELECT_COUNTS [1, 1]); НО test_tick_refreshes_written_rows_and_expires_scans_without_another_query падает: rows.call_count=4 вместо 3"
+    },
+    {
+      "id": "FRESH",
+      "verdict": "FAIL",
+      "evidence": "тот же упавший тест проверяет сохранение/удаление скана, истечение срока, смену профиля/инвентаря и обновление скорости; он остановился на счётчике 4 vs 3, поэтому обновление строк в этом шаге не подтверждено; отдельный test_fresh_health... прошёл"
+    },
+    {
+      "id": "BALANCER",
+      "verdict": "PASS",
+      "evidence": "test_balancer_observation_is_shared_only_until_a_pin_or_the_next_tick прошёл: до pin _selected и API вызываются по одному разу, после pin — новое чтение; отказ API и восстановление отражаются сразу"
+    },
+    {
+      "id": "WATCHDOG",
+      "verdict": "PASS",
+      "evidence": "test_fresh_health_is_published_before_optional_work_without_faking_new_observation и test_watchdog_wakes_at_pool_region_deadline прошли: промежуточный status.json имеет phase=checks, итоговый complete, health_observed общий и не подменяется"
+    }
+  ],
+  "changed_files": [
+    "src/xgw/daemon.py",
+    "src/xgw/managed.py",
+    "src/xgw/store.py",
+    "src/xgw/watch/panel.py",
+    "src/xgw/watch/status.py",
+    "tests/test_appapi.py",
+    "tests/test_daemon.py",
+    "tests/test_tailscale_t2.py"
+  ],
+  "ancestry": {
+    "content": "0\t1\n0\t2\n0\t3\n0\t4\n",
+    "sha256": "6eb0cf3bb9721fbacbd2d649e922861baf89c741b58f920d352ec9780c62184f",
+    "parent_to_candidate": "0\t1",
+    "first_to_candidate": "0\t2",
+    "base_to_candidate": "0\t3",
+    "target_to_candidate": "0\t4"
+  },
+  "defects": [
+    {
+      "id": "DEFECT-1",
+      "severity": "reproducible",
+      "tests": [
+        "tests/test_daemon.py::test_tick_refreshes_written_rows_and_expires_scans_without_another_query"
+      ],
+      "phases": [
+        "FOCUS",
+        "REGRESSION",
+        "UNIT"
+      ],
+      "location": "tests/test_daemon.py:4775",
+      "expected": "rows.call_count == 3",
+      "actual": "rows.call_count == 4",
+      "analysis": "Store.prune_scans() internally calls self.scans() (counted once because the instance method is replaced by Mock) and increments scan_revision; the next _fresh_scans() therefore reloads rows through _scan_rows() in addition to the initial read and the refresh after save_scan -> 4 calls. Either the test expectation must include the prune read, or the read cache/prune interaction must avoid the extra read."
+    },
+    {
+      "id": "DEFECT-2",
+      "severity": "reproducible",
+      "tests": [
+        "tests/test_fragment.py::test_one_udp_path_rule_for_alternatives_and_direct_tcp_check"
+      ],
+      "phases": [
+        "UNIT"
+      ],
+      "location": "tests/test_fragment.py:647 -> src/xgw/daemon.py:3879",
+      "expected": "Daemon._alternatives(fake, view) returns {'kcp','h3','hy2'}",
+      "actual": "AttributeError: 'types.SimpleNamespace' object has no attribute '_nodes_by_fingerprint'",
+      "analysis": "_alternatives() was changed to call self._nodes_by_fingerprint(), but the existing test calls it unbound on a SimpleNamespace fake that has only inventory; the new helper makes the fake fail. This is a reproducible regression in UNIT."
+    }
+  ],
+  "defect_roots": {
+    "scan_read_cache": "_scan_rows/_fresh_scans in src/xgw/daemon.py and scan_revision in src/xgw/store.py",
+    "alternatives_fake": "src/xgw/daemon.py:_alternatives calls self._nodes_by_fingerprint without a fallback for fake objects"
+  },
+  "counts": {
+    "focus": 9,
+    "focus_failed": 1,
+    "regression": 820,
+    "regression_failed": 1,
+    "regression_skipped": 1,
+    "unit": 5642,
+    "unit_failed": 2,
+    "unit_skipped": 96,
+    "web_reads": 46,
+    "web_refresh": 13,
+    "counts_steps": [
+      1,
+      1
+    ],
+    "unique_candidate_tests": {
+      "focus": 9,
+      "regression_additional": 811
+    }
+  },
+  "regression_groups": {
+    "test_appapi": {
+      "total": 61,
+      "passed": 60,
+      "failed": 0,
+      "skipped": 1
+    },
+    "test_daemon": {
+      "total": 244,
+      "passed": 243,
+      "failed": 1,
+      "skipped": 0
+    },
+    "test_daemon_main": {
+      "total": 67,
+      "passed": 67,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_managed": {
+      "total": 36,
+      "passed": 36,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_panel": {
+      "total": 261,
+      "passed": 261,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_path_diversity": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_speed": {
+      "total": 29,
+      "passed": 29,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_store": {
+      "total": 22,
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_tailscale": {
+      "total": 65,
+      "passed": 65,
+      "failed": 0,
+      "skipped": 0
+    },
+    "test_tailscale_t2": {
+      "total": 30,
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "unit_groups": {
+    "unit": {
+      "total": 5425,
+      "passed": 5327,
+      "failed": 2,
+      "skipped": 96,
+      "error": 0
+    },
+    "test_gui_poll": {
+      "passed": 12,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_gui_qt": {
+      "passed": 58,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_dashboard": {
+      "passed": 93,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_map_visibility": {
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_sidebar": {
+      "passed": 44,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_window": {
+      "passed": 9,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "unit_skips": {
+    "total": 96,
+    "by_reason": {
+      "no XGW_XRAY_BIN": 46,
+      "root/nft/dnsmasq/systemd isolation": 27,
+      "Xray/Sing-box/root required": 10,
+      "qemu-img is required": 13
+    },
+    "by_module": {
+      "test_api_integration": 24,
+      "test_nft": 15,
+      "test_cores": 9,
+      "test_singbox_live": 9,
+      "test_noble_qt_image": 8,
+      "test_apply_live": 7,
+      "test_noble_browser_image": 5,
+      "test_desync_worker": 4,
+      "test_fragment": 2,
+      "test_shadow": 2,
+      "test_xray_outbound_layout": 2,
+      "test_xray_transition": 2,
+      "test_appapi": 1,
+      "test_events": 1,
+      "test_freepool_cancel": 1,
+      "test_net": 1,
+      "test_ops": 1,
+      "test_xray_restart_sections": 1,
+      "test_xray_traffic_rpc": 1
+    }
+  },
+  "summary": {
+    "ok": false,
+    "rc": 2,
+    "required": {
+      "total": 9,
+      "passed": 9
+    },
+    "total": {
+      "passed": 5544,
+      "failure": 2,
+      "error": 0,
+      "skipped": 96
+    },
+    "coverage": {
+      "lines": [
+        44847,
+        50530
+      ],
+      "branches": [
+        14393,
+        17320
+      ]
+    }
+  },
+  "coverage_targets": {
+    "lines_85": {
+      "required": 85.0,
+      "actual": 88.75,
+      "met": true
+    },
+    "branches_80": {
+      "required": 80.0,
+      "actual": 83.1,
+      "met": true
+    }
+  },
+  "counts_detail": {
+    "ordinary_steps": {
+      "step1": {
+        "scans": 1,
+        "speed": 1
+      },
+      "step2": {
+        "scans": 1,
+        "speed": 1
+      }
+    },
+    "sql_trace": "SCAN_SELECT_COUNTS [1, 1]",
+    "note": "counts.py warnings (SO_MARK, DNS unreachable) are expected offline; no network"
+  },
+  "local_notes": [
+    "no local command corrections and no source/test changes",
+    "LINT and LINT_DIFF are BLOCKED because ruff is absent in the ready Qt image",
+    "full UNIT took 5507.75 s; VM total 7872 s; watchdog extended in run script (12000 s) and no VM/guest checks changed",
+    "two reproducible failures make OVERALL FAIL even though READ/SYNC/BALANCER/WATCHDOG and coverage/required checks pass"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "network_probes": 0,
+  "limitations": [
+    "isolated Ubuntu 24.04 VM and synthetic data only; no live gateway/Tailscale/VPN",
+    "ruff missing: LINT/LINT_DIFF not executed",
+    "one UNIT failure (test_fragment) is outside FOCUS/REGRESSION; one failure is common to FOCUS/REGRESSION/UNIT"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "junit_private": true,
+    "xml_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_junit": false,
+    "published_paths": false
+  },
+  "artifact_hashes": {
+    "./COUNTS.log": "68b40d6a0cf37efaf07a7e52a9cf8d074cf4ff7eacb012ee46761473c9d615bb",
+    "./FOCUS.log": "88c7c0216a91c33da1a19a6d311d10efc0577012be1f3071f1d35b86b013471d",
+    "./LINT.log": "855c3ea14507594d72719d537a7d4ed3f7b0e9bc50b6b29db2701b839ef9cb7d",
+    "./LINT_DIFF.log": "855c3ea14507594d72719d537a7d4ed3f7b0e9bc50b6b29db2701b839ef9cb7d",
+    "./REGRESSION.log": "eb12316f910e4d78fd08a87f4edd0287fa8f814e620a1c515b481589de230c42",
+    "./SUMMARY.log": "b4f21d20287c1bc481eab55a2ef15925e2d22395e2983cb3308e2309c9f346b0",
+    "./UNIT.log": "2bd727bf03283787f0d7e6839f03819c75da8ab2e262cb7843f167fb9dbe0a5f",
+    "./WEB_READS.log": "c16cf0dd5c4c6b0fa9142d0da0e20c0ec238735f0bf92a55b2e1385da07dba0a",
+    "./WEB_REFRESH.log": "c87b1c73d08a10d006f000265506527b487b75e3bbe0382bd64c1f1663e6c03e",
+    "./environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "./focus.xml": "2f56d8e0afbc8d06deb7b5d715bf87d3a814c54d4113bbfc53f82b7110c7dd6f",
+    "./phases": "3e64f96c0883dc0265a62e2d71d3f62dc95d48cf4e203c4fe1b53e5b2f441c42",
+    "./regression.xml": "85e54a09d1609f36c2550365e6a1f1d63a39b9f456943ea685b3d15b35bd3c58",
+    "./unit/coverage.xml": "738859dadac612039ca8afee6a8a2841e873af2db86c49c59a26ef81e94a97f0",
+    "./unit/junit-test_gui_poll.xml": "99a4a4222ea6aa806b62f5b8e207a416441788790a0f06e24794dbe806bc3465",
+    "./unit/junit-test_gui_qt.xml": "0e7de70aa044d80af747f6087c6fc821731db6d2e94e6870ddbd6a2f6b3dcd25",
+    "./unit/junit-test_vpn_ui_dashboard.xml": "ccb83990c3e965c03f19447a34dc66276894bb04c93ed4757a882ea5e4ad3c0c",
+    "./unit/junit-test_vpn_ui_map_visibility.xml": "525f74aefde83d2169b67f29fa2ff5eece8d76c4e3f9909aa0dbe4cd0c4914b6",
+    "./unit/junit-test_vpn_ui_sidebar.xml": "22dbe179c8037bfcc2219ac86bc543bc050de2bfc3e8237d0fa4d4f357ad73e1",
+    "./unit/junit-test_vpn_ui_window.xml": "40121874cd37e4247373252c615f7079ed944fa4bf853b624feb55b78c0841d6",
+    "./unit/junit-unit.xml": "8b1aa7c32522492d1cedf01f3f7e434ed87a7cc7bfc9ee27df59e34a6f1f8b6f",
+    "./unit/junit.xml": "cf4be644c359d8c773aeef6625ea20473a5adaaad3da0e4f0d2271eb72f32e53",
+    "SHA256SUMS": "9e4b28c484cb002d6393ed475794fdef95c04ed282f79fff15f8e53a1e8d419e",
+    "sources.sha256": "de414c49287a67cc8fd972e1c6bf8a0f239481f587af315f9becd7cd63236c7e",
+    "inputs.sha256": "33fc461537259c522f716d5d327a9ab83d95eb3ceb0e0ab5e9c740a31cabab5e",
+    "ancestry.txt": "6eb0cf3bb9721fbacbd2d649e922861baf89c741b58f920d352ec9780c62184f",
+    "A.log": "863d34c13a2d5ecf80511936bf0e6df76f8605cb3f669ae81a0c0fda13a60450",
+    "vm-serial.log": "9a0b1970e637cb7ca56ad2475a93236cdf0137f63d3b7977df0ae129b6aa0ec4",
+    "IMAGE-CHECK.log": "8b069ced3b5c6ae2b1b04c5d5fc350f36c0235667789d498701abd24a5c725f1",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "22 outputs plus SHA256SUMS",
+    "focus.xml/regression.xml",
+    "unit JUnit and coverage XML",
+    "logs"
+  ]
+}
