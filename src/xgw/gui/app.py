@@ -271,7 +271,7 @@ def main(argv: list[str] | None = None, *, builtin: bool = False,
 
     from .. import trayapp
     from . import client as clienting
-    from . import login, model, theme, window
+    from . import login, model, window
 
     app = QApplication.instance() or QApplication([sys.argv[0], *(argv or [])])
     app.setApplicationName("XGW")
@@ -280,7 +280,6 @@ def main(argv: list[str] | None = None, *, builtin: bool = False,
     single = SingleInstance(server_name(), code_stamp())
     if single.notify_desktop():
         return 0
-    theme.apply(app, "light")
     from PyQt6 import QtCore, QtGui
 
     app.setWindowIcon(trayapp.icon(QtGui, QtCore, "ok"))

@@ -52,7 +52,7 @@ def main(argv=None):
     from vpn_ui.xgw.backend import GuardedApiClient, XgwBridge
     from vpn_ui.xgw.window import XgwWindow
     from xgw import trayapp
-    from xgw.gui import login, model
+    from xgw.gui import login, model, theme
     from xgw.gui.app import SingleInstance, _watch_exit, server_name
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([sys.argv[0]])
@@ -69,12 +69,11 @@ def main(argv=None):
     flow = login.LoginFlow(api.exchange)
     bridge = XgwBridge(api)
     preferences = QtCore.QSettings("XGW", "Desktop")
-    saved = preferences.value("appearance/theme")
-    initial = args.theme or (saved if saved in ("light", "dark", "system") else "dark")
+    initial = args.theme or theme.desktop_choice(preferences, "dark")
     window = XgwWindow(bridge, flow, session_path, use_custom_titlebar=not args.native_titlebar,
                        theme_name=initial)
     bridge.settings_changed.connect(lambda settings: preferences.setValue(
-        "appearance/theme", settings.theme))
+        theme.DESKTOP_THEME, settings.theme))
     result = single.claim(window.bring_to_front, window.close)
     if result is not None:
         window.close()

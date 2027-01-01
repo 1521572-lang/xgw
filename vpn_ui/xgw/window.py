@@ -189,18 +189,8 @@ class XgwWindow(MainWindow):
             else:
                 super()._escape()
 
-    @staticmethod
-    def _system_theme():
-        hints = QtGui.QGuiApplication.styleHints()
-        if (hasattr(hints, "colorScheme")
-                and hints.colorScheme() != QtCore.Qt.ColorScheme.Unknown):
-            dark = hints.colorScheme() == QtCore.Qt.ColorScheme.Dark
-        else:
-            dark = QtGui.QGuiApplication.palette().window().color().lightness() < 128
-        return "dark" if dark else "light"
-
     def _system_theme_changed(self, _scheme):
-        if self.theme_choice == "system" and self._system_theme() != theme.palette().name:
+        if self.theme_choice == "system" and gui_theme.system_theme() != theme.palette().name:
             self.apply_theme("system")
 
     def _settings(self, settings):
@@ -210,7 +200,7 @@ class XgwWindow(MainWindow):
     def apply_theme(self, name):
         self.theme_choice = name
         if name == "system":
-            name = self._system_theme()
+            name = gui_theme.system_theme()
         super().apply_theme(name)
         c = theme.palette()
         self.bridge.settings.theme = self.theme_choice

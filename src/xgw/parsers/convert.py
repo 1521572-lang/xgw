@@ -17,7 +17,6 @@ generator/profiles.py). Переводится общее подмножеств
 
 from __future__ import annotations
 
-import copy
 import re
 
 from .common import SingboxSpec
@@ -447,9 +446,3 @@ def _security_to_xray(tls: object, stream: dict) -> None:
         settings["fingerprint"] = fingerprint
     stream["security"] = "tls"
     stream["tlsSettings"] = settings
-
-
-def copy_spec(spec: SingboxSpec) -> SingboxSpec:
-    return SingboxSpec(
-        main=copy.deepcopy(spec.main), endpoint=spec.endpoint, extra=copy.deepcopy(spec.extra),
-    )

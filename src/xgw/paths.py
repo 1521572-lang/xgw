@@ -387,37 +387,6 @@ def _unlock(handle) -> None:
     fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
-class InstanceLock:
-    """Блокировка на всё время жизни процесса: второй демон рядом не запустится.
-    Система снимает её сама, когда процесс завершается — как бы он ни завершился."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self._handle = None
-
-    def acquire(self) -> bool:
-        """False — блокировку держит другой процесс."""
-        if self._handle is not None:
-            return True
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        handle = open(self.path, "a+b")  # noqa: SIM115 — живёт, пока жив процесс
-        try:
-            _try_lock(handle)
-        except OSError:
-            handle.close()
-            return False
-        self._handle = handle
-        return True
-
-    def release(self) -> None:
-        if self._handle is None:
-            return
-        with contextlib.suppress(OSError):
-            _unlock(self._handle)
-        self._handle.close()
-        self._handle = None
-
-
 @contextlib.contextmanager
 def file_lock(
     path: Path, *, timeout: float = 60.0, poll: float = 0.1, mode: int = 0o666,

@@ -632,6 +632,62 @@ def test_window_without_login_offers_to_sign_in(qapp, tmp_path):
     win.close()
 
 
+@pytest.mark.parametrize("choice", ["dark", "light", "system"])
+def test_builtin_theme_survives_reopen(qapp, tmp_path, monkeypatch, close_qt, choice):
+    from PyQt6.QtCore import QSettings
+
+    def settings(org, app):
+        assert (org, app) == ("XGW", "Desktop")
+        return QSettings(str(tmp_path / "Desktop.ini"), QSettings.Format.IniFormat)
+
+    monkeypatch.setattr(window, "QSettings", settings)
+    monkeypatch.setattr(theme, "system_theme", lambda: "dark")
+    prefs = settings("XGW", "Desktop")
+    initial = "light" if choice != "light" else "dark"
+    prefs.setValue("appearance/theme", initial)
+    prefs.sync()
+    win = _window(clienting.ApiClient(None), tmp_path)
+    try:
+        assert win.theme_choice == initial
+        actions = {action.data(): action for action in win.theme_button.menu().actions()}
+        assert actions[initial].isChecked()
+        page = win.stack.currentWidget()
+        actions[choice].trigger()
+        assert win.stack.currentWidget() is page
+        assert [key for key, action in actions.items() if action.isChecked()] == [choice]
+        assert theme.current(qapp) == (theme.LIGHT if choice == "light" else theme.DARK)
+    finally:
+        close_qt(win, win.client, win.login)
+
+    assert prefs.value("appearance/theme") == choice
+    assert theme.desktop_choice(prefs, "dark") == choice
+    monkeypatch.setattr(theme, "system_theme", lambda: "light")
+    reopened = _window(clienting.ApiClient(None), tmp_path)
+    try:
+        assert reopened.theme_choice == choice
+        assert theme.current(qapp) == (theme.DARK if choice == "dark" else theme.LIGHT)
+        assert not reopened.theme_button.icon().isNull()
+        checked = [a.data() for a in reopened.theme_button.menu().actions() if a.isChecked()]
+        assert checked == [choice]
+    finally:
+        close_qt(reopened, reopened.client, reopened.login)
+
+
+@pytest.mark.parametrize("saved", [None, "invalid"])
+def test_builtin_theme_uses_light_without_a_valid_preference(
+    qapp, tmp_path, monkeypatch, close_qt, saved,
+):
+    settings = SimpleNamespace(value=lambda key: saved)
+    monkeypatch.setattr(window, "QSettings", lambda *_: settings)
+    win = _window(clienting.ApiClient(None), tmp_path)
+    try:
+        assert win.theme_choice == "light"
+        assert theme.current(qapp) == theme.LIGHT
+        assert theme.desktop_choice(settings, "dark") == "dark"
+    finally:
+        close_qt(win, win.client, win.login)
+
+
 def test_second_start_raises_the_first_window(qapp):
     name = f"xgw-gui-test-{os.getpid()}"
     raised = []

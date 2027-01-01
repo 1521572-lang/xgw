@@ -13,12 +13,14 @@ from __future__ import annotations
 import time
 
 from PyQt6.QtCore import QSettings, QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices, QKeySequence, QShortcut
+from PyQt6.QtGui import QActionGroup, QDesktopServices, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
+    QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMenu,
     QPushButton,
     QScrollArea,
     QStackedWidget,
@@ -466,7 +468,10 @@ class MainWindow(QMainWindow):
     def __init__(self, client: clienting.ApiClient, login, session_path) -> None:
         super().__init__()
         self.client, self.login, self.session_path = client, login, session_path
-        self.settings = QSettings("XGW", "gui")
+        self.settings = QSettings("XGW", "Desktop")
+        self.theme_choice = theme.desktop_choice(self.settings, "light")
+        self._system_theme = theme.system_theme()
+        self._apply_theme()
         self.state: dict | None = None
         self.received: float | None = None  # time.monotonic() последнего ответа
         self.link = ""
@@ -481,6 +486,22 @@ class MainWindow(QMainWindow):
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
         self.nav = NavRail(SECTIONS)
+        self.theme_button = self.nav.add_bottom("Тема")
+        self.theme_button.setAccessibleName("Тема оформления")
+        self.theme_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(self.theme_button)
+        self.theme_button.setMenu(menu)
+        group = QActionGroup(menu)
+        for choice, name in theme.THEME_NAMES.items():
+            action = menu.addAction(name)
+            action.setData(choice)
+            action.setCheckable(True)
+            action.setChecked(choice == self.theme_choice)
+            group.addAction(action)
+        group.triggered.connect(self._select_theme)
+        hints = QApplication.styleHints()
+        if hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(self._system_theme_changed)
         body.addWidget(self.nav)
 
         self.stack = QStackedWidget()
@@ -644,10 +665,27 @@ class MainWindow(QMainWindow):
         elif key == "traffic":
             self.traffic.refresh()
 
+    def _apply_theme(self) -> None:
+        choice = self._system_theme if self.theme_choice == "system" else self.theme_choice
+        theme.apply(QApplication.instance(), choice)
+
+    def _select_theme(self, action) -> None:
+        self.theme_choice = action.data()
+        self.settings.setValue(theme.DESKTOP_THEME, self.theme_choice)
+        self.settings.sync()
+        self._apply_theme()
+        self.recolor()
+
+    def _system_theme_changed(self, _scheme) -> None:
+        self._system_theme = theme.system_theme()
+        if self.theme_choice == "system":
+            self._apply_theme()
+            self.recolor()
+
     def recolor(self) -> None:
         """Значки рисуются цветом темы — после её смены их надо нарисовать заново."""
         colors = theme.current()
-        self.nav.recolor(colors, {})
+        self.nav.recolor(colors, {self.theme_button: "theme"})
         for key, button in self.overview.quick_buttons.items():
             button.setIcon(icon(key, colors["muted"], colors["accent"], 32))
         self.servers.recolor()

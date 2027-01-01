@@ -8,11 +8,13 @@
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QColor, QPalette
+from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtGui import QColor, QGuiApplication, QPalette
 from PyQt6.QtWidgets import QApplication
 
-THEMES = ("dark", "light")
-THEME_NAMES = {"dark": "Тёмная", "light": "Светлая"}
+THEMES = ("dark", "light", "system")
+THEME_NAMES = {"dark": "Тёмная", "light": "Светлая", "system": "Системная"}
+DESKTOP_THEME = "appearance/theme"
 
 DARK = {
     "bg": "#16141c", "panel": "#1d1b26", "surface": "#292733", "surface2": "#343140",
@@ -40,6 +42,22 @@ def mix(one: str, two: str, share: float) -> str:
     b = [int(two[i:i + 2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{round(x * share + y * (1 - share)):02x}"
                          for x, y in zip(a, b, strict=True))
+
+
+def desktop_choice(settings: QSettings, default: str) -> str:
+    """Общий выбор для обоих окон XGW. Повреждённую настройку пропускаем."""
+    saved = settings.value(DESKTOP_THEME)
+    return saved if saved in THEMES else default
+
+
+def system_theme() -> str:
+    """В Qt до 6.5 берём исходную палитру рабочего стола до применения темы XGW."""
+    hints = QGuiApplication.styleHints()
+    if hasattr(hints, "colorScheme") and hints.colorScheme() != Qt.ColorScheme.Unknown:
+        dark = hints.colorScheme() == Qt.ColorScheme.Dark
+    else:
+        dark = QGuiApplication.palette().window().color().lightness() < 128
+    return "dark" if dark else "light"
 
 
 def tokens(app: QApplication, choice: str) -> dict[str, str]:

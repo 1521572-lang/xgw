@@ -32,7 +32,6 @@ from .store import Store
 from .xraycore import binary
 
 EXPORT_LINES = 5000
-TAIL_BYTES = 4 * 1024 * 1024  # сколько читать с конца файла журнала
 SHUTDOWN_MAX_LINES = 1000
 SHUTDOWN_QUERY_TIMEOUT = 15
 SHUTDOWN_PHASES = (

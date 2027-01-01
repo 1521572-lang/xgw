@@ -18,7 +18,7 @@ import pytest
 from test_daemon import Harness, _started
 from test_panel import Rig
 
-from xgw import cli, config, cores, daemon, diag, install
+from xgw import cli, config, cores, daemon, diag, install, zapret2_bundle
 from xgw.fetch import FetchError, FetchResult
 from xgw.generator import singbox as singbox_generator
 from xgw.generator import validate as xray_validate
@@ -94,6 +94,21 @@ def test_singbox_offer_is_stable_only_and_needs_a_hash():
     ]
     offer = cores.pick_offer("sing-box", releases, (1, 14, 3), LINUX64)
     assert offer is not None and offer.version == "1.14.4" and not offer.prerelease
+
+
+def test_readme_tracks_the_base_versions_and_the_reviewed_singbox_archive():
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    requirements = readme.split("## Требования", 1)[1].split("## Установка", 1)[0]
+    assert f"Базовая версия Xray-core этой ревизии — **{config.XRAY_VERSION}**" in requirements
+    assert f"Базовый sing-box **{config.SINGBOX_VERSION}**" in requirements
+    assert "выпуска **1.14.9**" in requirements
+    assert set(sbbinary.REVIEWED_SHA256["1.14.9"]) == {LINUX64, ("linux", "aarch64")}
+    assert f"`sudo xgw update-xray` | Установить базовый Xray {config.XRAY_VERSION}." in readme
+    singbox_command = "`sudo xgw update-singbox` | Установить базовый sing-box "
+    singbox_command += f"{config.SINGBOX_VERSION}."
+    assert singbox_command in readme
+    assert f"Сборка Android из этого дерева использует Xray {config.XRAY_VERSION}." in readme
+    assert f"nfqws2 v{zapret2_bundle.VERSION} включены в `third_party/zapret2`" in readme
 
 
 def test_the_pinned_singbox_hash_belongs_to_its_own_version_only():

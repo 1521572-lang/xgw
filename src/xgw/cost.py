@@ -29,7 +29,6 @@ from . import priority
 # Латинская x, кириллическая х или знак × перед числом (допустимы дроби: x0.5, x1,5);
 # слева и справа от отметки — не буква и не цифра, чтобы не ловить «box1» или «x2ray».
 DEFAULT_MULTIPLIER_REGEX = r"(?i)(?<![0-9a-zа-яё])[xх×]\s?(\d+(?:[.,]\d+)?)(?![0-9a-zа-яё])"
-MANUAL = "manual"  # источник ручных ссылок (engine.collect)
 
 
 class Klass(NamedTuple):
