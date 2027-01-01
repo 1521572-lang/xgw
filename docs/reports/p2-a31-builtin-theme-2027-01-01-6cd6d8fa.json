@@ -1,0 +1,723 @@
+{
+  "schema": 1,
+  "job_id": "p2-a31-builtin-theme-2027-01-01-6cd6d8fa",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "PASS",
+  "meaning": "A31-P2.2 verified: README versions (Xray 26.11.9, sing-box 1.14.7 base, reviewed 1.14.9 amd64+arm64 SHA, nfqws2 1.0.9) match config/code and historical table retained; four unused entities removed (paths.InstanceLock, logs.TAIL_BYTES, parsers.convert.copy_spec, cost.MANUAL) with related regressions passing; built-in Qt window has Theme menu with exactly one checked action, persists dark/light/system to shared QSettings XGW/Desktop appearance/theme, restores on reopen, falls back to light for missing/invalid, applies palette+recolours icons preserving page, and resolves system theme via styleHints.colorScheme when available else initial palette (Qt 6.4.2 fallback); shared key with Proton and tray, explicit --theme priority and --set-default builtin verified. VM: FOCUS 6/6 (2 files), REGRESSION 141/141 (17 files; card D expected 145 — C selection omits 4 single FreePool cases that run in UNIT, all passed), WEB 46+13, UNIT 5607 passed/96 skipped (5703; +6 vs parent), coverage 88.91%/83.21%, SUMMARY ok=true. CI run 53189983486 success: Ruff 0, both Node, unit 5607+96, coverage 88.89%/83.19%, artifact 18422715342 (369700 B, 9 files). Six criteria pass; LINT/LINT_DIFF blocked locally (no ruff) allowed with clean Actions; LIVE_SYSTEMD/LIVE_FREEPOOL/LIVE_SINGBOX NOT_RUN.",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "packages_installed": 0,
+  "task_sha": "ca5ed7abe41d941d3cfbd4f691980483967972a8",
+  "task_sha256": "9cb6cebdec7c54454530f41a922c3c0a341365b26e940df483efcbdd77e7ffca",
+  "candidate_sha": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+  "candidate": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+  "parent": "d315735e9d6dacbf149bf4795a318ef42c2848e4",
+  "isolation": "87912b6011a5a8ada4d8db7f05d6626aaa24512c",
+  "standalone": "518cf4ceb0066239d0c3421487f363e054651466",
+  "accepted": "88c6569f6d673c1a05b81a88452dd84287fb481f",
+  "ruff_base": "dff423ce5174162f87b7d5c1a11f3628862491a5",
+  "ci_base": "c77d96f12ec1a8c1a1d9b95b15cfa009187b12e5",
+  "fix": "06f661de6f1ca6ba8780c9b37f51ce3033ac53bf",
+  "reads": "071472cf0f94203e264b7ef0f201a4662603921c",
+  "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "first": "c0c2a53cc964197d3ad1db2bad1719ec3de3b640",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "bundle_ref": "refs/heads/codex/a31-builtin-theme-20270101",
+  "bundle_sha256": "66c53253f9fea017d69ea6094945dcd9a1ea98fd3751d430413fa0ae515e2690",
+  "docs_head": "cf7cb860e40aad0c8aaf2cf4647b079eb539490c",
+  "previous_report": "0fc4b219cd4a896b0fc527b508b32f0299922edf",
+  "previous_report_md_sha256": "bd2d8fb1aa7bb844acbb9c3e0156e4030e21e1f4e7fd7e13edc2fd715f132b76",
+  "previous_report_json_sha256": "e1009a8e2934b0be362afd6bd63377da3a0197dde2488e9c1c52cd19109709d0",
+  "started_at_utc": "2027-01-01T17:52:40Z",
+  "finished_at_utc": "2027-01-01T19:57:45Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "runner": "2.338.2",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "node": "18.19.1",
+    "ruff": null,
+    "ruff_ci": "0.17.5",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "files": {
+      "candidate.tar": "0ab4af71e4d0ce70af7c0fcd8813f038ae94ecbd93ca7d049b201c886f11cc84",
+      "parent.tar": "a94720a5832dafd248a3a12d7dbe266dc0c7cc933860f4cc39de86dcc6849714",
+      "files": "d2224dd60cd2285e18bed2608f469e740017971b3ffacbf7a2a2ae0a521e4623"
+    },
+    "sources_sha256": "6c5b4ddac805a810398ba00ac8a675bb551c46c01fe414c652ae9917eaad154b",
+    "inputs_sha256": "de26c02878f74f5bf4ba4b0c3eb3f5c47de488162d0671641dd2db2823942e9e",
+    "sources_lines": 159,
+    "inputs_lines": 3
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "LINT": "BLOCKED",
+    "LINT_DIFF": "BLOCKED",
+    "WEB_READS": "PASS",
+    "WEB_REFRESH": "PASS",
+    "FOCUS": "PASS",
+    "REGRESSION": "PASS",
+    "UNIT": "PASS",
+    "SUMMARY": "PASS",
+    "CI": "PASS",
+    "CONTRACT": "PASS",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "rc": 0,
+      "lines": 159
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "count": 3
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "env_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": 127,
+      "reason": "ruff: command not found"
+    },
+    "LINT_DIFF": {
+      "status": "BLOCKED",
+      "rc": 127,
+      "reason": "ruff: command not found"
+    },
+    "WEB_READS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 46,
+      "passed": 46
+    },
+    "WEB_REFRESH": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 13,
+      "passed": 13
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 6,
+      "passed": 6,
+      "seconds": 15.85
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 141,
+      "passed": 141,
+      "seconds": 179.4,
+      "files": 17,
+      "expected_cases": 145,
+      "note": "C selects 141; 4 single FreePool cases from the prior 108 block are absent in C and run in UNIT (all passed); card D says 145"
+    },
+    "UNIT": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 5703,
+      "passed": 5607,
+      "failed": 0,
+      "skipped": 96,
+      "error": 0,
+      "unit_seconds": 5659.52,
+      "line_coverage": {
+        "covered": 44989,
+        "total": 50601,
+        "percent": 88.91
+      },
+      "branch_coverage": {
+        "covered": 14422,
+        "total": 17332,
+        "percent": 83.21
+      }
+    },
+    "SUMMARY": {
+      "status": "PASS",
+      "rc": 0,
+      "ok": true,
+      "required": "9/9 passed"
+    },
+    "CI": {
+      "status": "PASS",
+      "rc": 0,
+      "run_id": 53189983486,
+      "conclusion": "success",
+      "ruff_errors": 0
+    },
+    "CONTRACT": {
+      "status": "PASS",
+      "rc": 0,
+      "rows": {
+        "VERSIONS": "PASS",
+        "CLEANUP": "PASS",
+        "BUILTIN": "PASS",
+        "SHARED": "PASS",
+        "WEB": "PASS",
+        "CI": "PASS"
+      }
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "criteria": [
+    {
+      "id": "VERSIONS",
+      "verdict": "PASS",
+      "evidence": "README «Требования»: Xray 26.11.9, sing-box 1.14.7, закреплённые SHA-256 для 1.14.9 (amd64+arm64), nfqws2 v1.0.9, команды update-xray/update-singbox, Android Xray 26.11.9; README-тест (FOCUS) сверяет config.XRAY_VERSION/SINGBOX_VERSION, REVIEWED_SHA256[\"1.14.9\"]={linux64,linux-aarch64}, zapret2_bundle.VERSION=1.0.9 и строки README; исторические версии 26.10.21/1.14.3 сохранены в таблице; [xray] version не выбирает произвольный выпуск (код + тест пина хеша)"
+    },
+    {
+      "id": "CLEANUP",
+      "verdict": "PASS",
+      "evidence": "В дереве кандидата отсутствуют paths.InstanceLock, logs.TAIL_BYTES, parsers.convert.copy_spec и cost.MANUAL (git grep по src/vpn_ui/tests/packaging/docs/helpers/README — 0); метка manual осталась только как источник отдельных ссылок (panel.py, listing.py, ui/app.js) и в тестах; регрессии file_lock (4), журналов (3), стоимости (2), преобразований (8) и опроса Qt (12) прошли"
+    },
+    {
+      "id": "BUILTIN",
+      "verdict": "PASS",
+      "evidence": "xgw gui --builtin → gui_app.main → MainWindow; меню «Тема» с QActionGroup (ровно одна отметка), выбор применяет палитру и перерисовывает значки, сохраняя страницу; XGW/Desktop appearance/theme хранит dark/light/system и восстанавливается после закрытия; None/invalid → светлая; системная тема: QGuiApplication.styleHints().colorScheme() при наличии (Qt ≥6.5), иначе исходная палитра окна (lightness < 128); в VM Qt 6.4.2 — запасной путь. FOCUS: dark/light/system + None/invalid (5 в test_gui_qt) + README (1)"
+    },
+    {
+      "id": "SHARED",
+      "verdict": "PASS",
+      "evidence": "Общий ключ QSettings(\"XGW\",\"Desktop\") appearance/theme: встроенное окно, vpn_ui/main_xgw.py (desktop_choice, по умолчанию dark) и трей (show_quick читает ключ, system → палитра); явный --theme имеет приоритет над сохранённым; --set-default builtin записывает gui-backend и выбирает встроенное окно (proton/proton-native сохранены); совместимость Proton/трея/повторного запуска подтверждена кодом и тестами трея/запуска/встроенного окна"
+    },
+    {
+      "id": "WEB",
+      "verdict": "PASS",
+      "evidence": "VM WEB_READS 46/46 и WEB_REFRESH 13/13 (Node 18.19.1, 0 fail/skip); CI шаги Check panel reads и Check zapret2 panel refresh — success"
+    },
+    {
+      "id": "CI",
+      "verdict": "PASS",
+      "evidence": "Run 53189983486 (workflow_dispatch, codex/a31-builtin-theme-20270101, полный SHA 6cd6d8fa...) — success: все шаги success, Ruff 0.17.5 «All checks passed!» (0 замечаний; у родителя в run 53172088431 также 0), два Node-шага, unit+coverage (5607+96, 88.89%/83.19%) и artifact xgw-unit-results (ID 18422715342, 369700 Б)"
+    }
+  ],
+  "ci": {
+    "run_id": 53189983486,
+    "run_url": "https://github.com/1521572-lang/xgw/actions/runs/53189983486",
+    "workflow": "Unit and Qt",
+    "event": "workflow_dispatch",
+    "head_sha": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+    "head_branch": "codex/a31-builtin-theme-20270101",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2027-01-01T19:45:28Z",
+    "updated_at": "2027-01-01T19:51:48Z",
+    "job_id": 164712876600,
+    "job_started_at": "2027-01-01T19:45:32Z",
+    "job_completed_at": "2027-01-01T19:51:47Z",
+    "steps": [
+      {
+        "number": 1,
+        "name": "Set up job",
+        "conclusion": "success"
+      },
+      {
+        "number": 2,
+        "name": "Run actions/checkout",
+        "conclusion": "success"
+      },
+      {
+        "number": 3,
+        "name": "Install test dependencies",
+        "conclusion": "success"
+      },
+      {
+        "number": 4,
+        "name": "Check Python with Ruff",
+        "conclusion": "success"
+      },
+      {
+        "number": 5,
+        "name": "Check panel reads",
+        "conclusion": "success"
+      },
+      {
+        "number": 6,
+        "name": "Check zapret2 panel refresh",
+        "conclusion": "success"
+      },
+      {
+        "number": 7,
+        "name": "Run unit and GUI tests with coverage",
+        "conclusion": "success"
+      },
+      {
+        "number": 8,
+        "name": "Upload JUnit and coverage",
+        "conclusion": "success"
+      }
+    ],
+    "artifact": {
+      "id": 18422715342,
+      "name": "xgw-unit-results",
+      "size_bytes": 369700,
+      "expired": false,
+      "hashes": {
+        "coverage.xml": "b5e96259c01fd90195978fe44191f767882ca68ff091f752be0ae786f46f5386",
+        "junit-test_gui_poll.xml": "3abb9f5594f39f93c52e02c3edf1328a9fe449d70bac725779915501e08e55f9",
+        "junit-test_gui_qt.xml": "cc011a44e0cd961717127f85b646f6ce218f0b3e3c31964738d13eeea9905bf3",
+        "junit-test_vpn_ui_dashboard.xml": "31f94404bc3943bc44cf1b58167b8270c9ec5342e505f265780403becb8ab63d",
+        "junit-test_vpn_ui_map_visibility.xml": "1ad982827d053b167bda47223aa85fc95322363dc4d2838bbf97378b1044e103",
+        "junit-test_vpn_ui_sidebar.xml": "89608876958d02e353212aa6d05218fbd57f5f74fb46180dbd7f146ca213d1ff",
+        "junit-test_vpn_ui_window.xml": "f75b40665b56d8c3f7ddbedc605780d792c0cdeb59607ef6b91660ba96804c3e",
+        "junit-unit.xml": "521fa04841466e54020bc5d2199792461a23c82797ee83e2d50f5dd7dc0daa00",
+        "junit.xml": "ef26f9e2731e950edb79073d3f6d851697e0262cde8970a1f1845a1761f82326"
+      }
+    },
+    "runner": {
+      "version": "2.338.2",
+      "os": "Ubuntu 24.04.5",
+      "image": "20261129.29.1"
+    },
+    "tool_versions": {
+      "python": "3.12.3",
+      "sqlite": "3.45.1",
+      "pytest": "8.4.2",
+      "coverage": "7.10.7",
+      "pyqt6": "6.6.1",
+      "qt": "6.4.2",
+      "ruff": "0.17.5",
+      "node": "18.19.1 (Ubuntu 24.04 package)"
+    },
+    "unit": {
+      "unit_passed": 5382,
+      "unit_skipped": 96,
+      "unit_total": 5478,
+      "qt_passed": 225,
+      "total_passed": 5607,
+      "total_skipped": 96,
+      "total": 5703,
+      "failed": 0,
+      "error": 0,
+      "gui_pass": {
+        "test_gui_poll": 12,
+        "test_gui_qt": 63,
+        "test_vpn_ui_dashboard": 93,
+        "test_vpn_ui_map_visibility": 1,
+        "test_vpn_ui_sidebar": 44,
+        "test_vpn_ui_window": 12
+      },
+      "seconds": 279.15
+    },
+    "coverage": {
+      "lines_covered": 44978,
+      "lines_valid": 50601,
+      "lines_percent": 88.89,
+      "branches_covered": 14418,
+      "branches_valid": 17332,
+      "branches_percent": 83.19
+    },
+    "ruff": {
+      "errors": 0,
+      "fixable": 0,
+      "rules": {},
+      "files": {},
+      "findings": [],
+      "output": "All checks passed!",
+      "parent": {
+        "run_id": 53172088431,
+        "errors": 0,
+        "conclusion": "success"
+      },
+      "fixed": 0,
+      "remaining": 0,
+      "new": 0
+    },
+    "artifact_hashes": {
+      "coverage.xml": "b5e96259c01fd90195978fe44191f767882ca68ff091f752be0ae786f46f5386",
+      "junit-test_gui_poll.xml": "3abb9f5594f39f93c52e02c3edf1328a9fe449d70bac725779915501e08e55f9",
+      "junit-test_gui_qt.xml": "cc011a44e0cd961717127f85b646f6ce218f0b3e3c31964738d13eeea9905bf3",
+      "junit-test_vpn_ui_dashboard.xml": "31f94404bc3943bc44cf1b58167b8270c9ec5342e505f265780403becb8ab63d",
+      "junit-test_vpn_ui_map_visibility.xml": "1ad982827d053b167bda47223aa85fc95322363dc4d2838bbf97378b1044e103",
+      "junit-test_vpn_ui_sidebar.xml": "89608876958d02e353212aa6d05218fbd57f5f74fb46180dbd7f146ca213d1ff",
+      "junit-test_vpn_ui_window.xml": "f75b40665b56d8c3f7ddbedc605780d792c0cdeb59607ef6b91660ba96804c3e",
+      "junit-unit.xml": "521fa04841466e54020bc5d2199792461a23c82797ee83e2d50f5dd7dc0daa00",
+      "junit.xml": "ef26f9e2731e950edb79073d3f6d851697e0262cde8970a1f1845a1761f82326"
+    }
+  },
+  "commits": {
+    "candidate": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+    "parent": "d315735e9d6dacbf149bf4795a318ef42c2848e4",
+    "isolation": "87912b6011a5a8ada4d8db7f05d6626aaa24512c",
+    "standalone": "518cf4ceb0066239d0c3421487f363e054651466",
+    "accepted": "88c6569f6d673c1a05b81a88452dd84287fb481f",
+    "ruff_base": "dff423ce5174162f87b7d5c1a11f3628862491a5",
+    "ci_base": "c77d96f12ec1a8c1a1d9b95b15cfa009187b12e5",
+    "fix": "06f661de6f1ca6ba8780c9b37f51ce3033ac53bf",
+    "reads": "071472cf0f94203e264b7ef0f201a4662603921c",
+    "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+    "first": "c0c2a53cc964197d3ad1db2bad1719ec3de3b640",
+    "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e"
+  },
+  "changed_files": [
+    "README.md",
+    "src/xgw/cost.py",
+    "src/xgw/gui/app.py",
+    "src/xgw/gui/theme.py",
+    "src/xgw/gui/window.py",
+    "src/xgw/logs.py",
+    "src/xgw/parsers/convert.py",
+    "src/xgw/paths.py",
+    "tests/test_cores.py",
+    "tests/test_gui_qt.py",
+    "vpn_ui/main_xgw.py",
+    "vpn_ui/xgw/window.py"
+  ],
+  "ancestry": {
+    "content": "0\t1\n0\t2\n0\t3\n0\t4\n0\t5\n0\t6\n0\t7\n0\t8\n0\t9\n0\t10\n0\t11\n0\t12\n",
+    "sha256": "0859696669b8fc6294c3e1503dea734d523c2ea809120fc584e5bbbc8c65d2b1",
+    "parent_to_candidate": "0\t1",
+    "isolation_to_candidate": "0\t2",
+    "standalone_to_candidate": "0\t3",
+    "accepted_to_candidate": "0\t4",
+    "ruff_base_to_candidate": "0\t5",
+    "ci_to_candidate": "0\t6",
+    "fix_to_candidate": "0\t7",
+    "reads_to_candidate": "0\t8",
+    "android_to_candidate": "0\t9",
+    "first_to_candidate": "0\t10",
+    "base_to_candidate": "0\t11",
+    "target_to_candidate": "0\t12"
+  },
+  "focus": {
+    "cases": 6,
+    "files": 2,
+    "seconds": 15.85,
+    "by_module": {
+      "test_cores": 1,
+      "test_gui_qt": 5
+    },
+    "names": [
+      "test_readme_tracks_the_base_versions_and_the_reviewed_singbox_archive",
+      "test_builtin_theme_survives_reopen[dark]",
+      "test_builtin_theme_survives_reopen[light]",
+      "test_builtin_theme_survives_reopen[system]",
+      "test_builtin_theme_uses_light_without_a_valid_preference[None]",
+      "test_builtin_theme_uses_light_without_a_valid_preference[invalid]"
+    ]
+  },
+  "regression": {
+    "cases": 141,
+    "files": 17,
+    "seconds": 179.4,
+    "expected_cases": 145,
+    "by_file": {
+      "test_acceptance_gate": 20,
+      "test_release_provenance": 21,
+      "test_release_ci_summary": 6,
+      "test_build_release": 33,
+      "test_panel": 5,
+      "test_cli_commands": 2,
+      "test_engine": 2,
+      "test_store": 3,
+      "test_vpn_ui_window": 12,
+      "test_gui_poll": 12,
+      "test_gui_qt": 6,
+      "test_paths": 4,
+      "test_ops": 3,
+      "test_cost": 2,
+      "test_convert": 8,
+      "test_cores": 1,
+      "test_zapret2_bundle": 1
+    },
+    "discrepancy": "C selects 141 cases in 17 files. Card D expects 145 = 108 previous + 37 new. The prior 108 block included four single FreePool checks (test_cancelled_check_preserves_health_and_counts_bytes, test_summary_uses_one_candidate_snapshot_for_all_counters, test_concurrent_catalog_commit_rejects_an_older_poll_after_the_writer, test_candidates_distinguishes_empty_and_unreadable_cache) that are not listed in C; all four ran and passed in UNIT. No candidate defect; selection/expected-count mismatch in card."
+  },
+  "unit_groups": {
+    "unit": {
+      "total": 5478,
+      "passed": 5382,
+      "failed": 0,
+      "skipped": 96,
+      "error": 0
+    },
+    "test_gui_poll": {
+      "passed": 12,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_gui_qt": {
+      "passed": 63,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_dashboard": {
+      "passed": 93,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_map_visibility": {
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_sidebar": {
+      "passed": 44,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_window": {
+      "passed": 12,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "unit_skips": {
+    "total": 96,
+    "by_reason": {
+      "no XGW_XRAY_BIN": 46,
+      "root/nft/dnsmasq/systemd isolation": 27,
+      "Xray/Sing-box/root required": 10,
+      "qemu-img is required": 13
+    }
+  },
+  "coverage": {
+    "vm": {
+      "lines": [
+        44989,
+        50601
+      ],
+      "lines_percent": 88.91,
+      "branches": [
+        14422,
+        17332
+      ],
+      "branches_percent": 83.21
+    },
+    "ci_published": {
+      "lines": [
+        44978,
+        50601
+      ],
+      "lines_percent": 88.89,
+      "branches": [
+        14418,
+        17332
+      ],
+      "branches_percent": 83.19
+    },
+    "thresholds": {
+      "lines_required": 85.0,
+      "branches_required": 80.0,
+      "both_met": true
+    },
+    "note": "CI and VM differ by 11 lines and 4 branches (runner/platform variation); both exceed thresholds"
+  },
+  "comparison_previous": {
+    "parent_run": 53172088431,
+    "parent_unit_passed": 5601,
+    "parent_unit_skipped": 96,
+    "candidate_unit_passed": 5607,
+    "candidate_unit_skipped": 96,
+    "added_cases": 6,
+    "expected": "5607 passed / 96 skipped",
+    "match": true,
+    "regression_focus": "FOCUS 6/6; REGRESSION 141/141 in 17 files (card D 145 explained above)"
+  },
+  "a31_p2_2": {
+    "versions": "PASS",
+    "cleanup": "PASS",
+    "builtin": "PASS",
+    "shared": "PASS",
+    "live_systemd": "NOT_RUN",
+    "live_freepool": "NOT_RUN",
+    "live_singbox": "NOT_RUN"
+  },
+  "theme_details": {
+    "settings": {
+      "org": "XGW",
+      "app": "Desktop",
+      "key": "appearance/theme",
+      "values": [
+        "dark",
+        "light",
+        "system"
+      ]
+    },
+    "builtin_default": "light",
+    "proton_default": "dark",
+    "tray_reads_shared_key": true,
+    "explicit_theme_priority": true,
+    "set_default_builtin": "gui-backend preference, then builtin path",
+    "system_theme": "QGuiApplication.styleHints().colorScheme() when present; otherwise initial QGuiApplication.palette().window().color().lightness() < 128; VM Qt 6.4.2 has no colorScheme attribute so the palette fallback is used; tests stub system_theme for dark and light",
+    "menu": "QActionGroup with exactly one checked action; selection applies palette, recolours nav/quick icons, keeps current page",
+    "persistence": "reopen restores choice and palette; missing/invalid value opens light"
+  },
+  "cleanup_details": {
+    "removed": [
+      "paths.InstanceLock",
+      "logs.TAIL_BYTES",
+      "parsers.convert.copy_spec",
+      "cost.MANUAL"
+    ],
+    "still_present_as_labels": {
+      "MANUAL": [
+        "src/xgw/watch/panel.py",
+        "src/xgw/gui/listing.py",
+        "src/xgw/ui/app.js"
+      ],
+      "note": "source label for separately added links; not cost.MANUAL"
+    },
+    "related_tests": "file_lock 4, logs 3, cost 2, convert 8, gui_poll 12 — all passed"
+  },
+  "versions_details": {
+    "xray_base": "26.11.9",
+    "singbox_base": "1.14.7",
+    "singbox_reviewed": "1.14.9",
+    "singbox_reviewed_assets": [
+      "linux/amd64",
+      "linux/arm64"
+    ],
+    "nfqws2": "1.0.9",
+    "historical_versions_retained": [
+      "26.10.21",
+      "1.14.3"
+    ],
+    "xray_version_field": "read for old configs; not arbitrary release selector; documented in README"
+  },
+  "local_notes": [
+    "VM limit 10800 s; actual 6669 s (unit batch 5659.52 s); no local command corrections or source/test changes",
+    "GitHub Actions dispatched exactly once (workflow_dispatch) after VM shutdown because no run existed for the candidate SHA",
+    "CI log and 9-file artifact downloaded and hashed for evidence; raw logs/junit/xml remain private",
+    "LINT/LINT_DIFF were BLOCKED locally (no ruff); the card allows PASS when Actions Ruff is clean",
+    "pyproject.toml, unit.yml and tests/requirements-ci.txt are unchanged in this candidate (verified by A)",
+    "REGRESSION card expected 145 vs actual 141: explained by four single FreePool cases omitted from C and covered in UNIT; no candidate failure"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "QT_QPA_PLATFORM=offscreen with temporary QSettings INI and synthetic data; no real desktop session",
+    "LIVE_SYSTEMD/LIVE_FREEPOOL/LIVE_SINGBOX NOT_RUN; live cores/gateway not touched",
+    "CI is the authoritative Ruff check because ruff is absent in the VM image",
+    "A31-P2.2 verified; remaining audit items are separate tasks"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "junit_private": true,
+    "xml_private": true,
+    "ci_log_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_junit": false,
+    "published_paths": false
+  },
+  "artifact_hashes": {
+    "./FOCUS.log": "e9448b531473925ce9b6f35b169c245a7a407bb422aab7f29a919b8831763f23",
+    "./LINT.log": "5e236ee6fa1f4c81f8178bb7c7ee8f77d3c1f7b1e724cc004c81549183c8aae9",
+    "./LINT_DIFF.log": "5e236ee6fa1f4c81f8178bb7c7ee8f77d3c1f7b1e724cc004c81549183c8aae9",
+    "./REGRESSION.log": "98155e2fa3c0421c4c9efff439597222661b3dd22dd3da7197c957e7de96b074",
+    "./SUMMARY.log": "8f30b781118e9e4a2110aaa4c7934b89837c279aeb2b088935806cad8630b659",
+    "./UNIT.log": "e64ca22769cb2e77efaa8776a68b3d60a4b4c545d367ed5315f34162c2d9f401",
+    "./WEB_READS.log": "4643b728cab8afdf068e3881d251935f1c916fad87f9ebcf906211750bb9c0e5",
+    "./WEB_REFRESH.log": "a100e917413782c3c56ca330deee6e63c960399dc7e8fd71693cc327e9bb92b7",
+    "./environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "./focus.xml": "8894645ff06e101116b131351af7b109fee5188a5809c6fcc1582a3b9802d1ba",
+    "./phases": "b02a37f08590ce0f353d6e795374279b81ec259fbc5be114d31f05ee8f19ec43",
+    "./regression.xml": "90365b50a79c99bdef61d1acd1241b69dd72e0c004963777626630ed59d67e8c",
+    "./unit/coverage.xml": "7f19704c8a0478520cf2d243addf6ff0f3a99c1fe0a574de82fc1e7a6ce6ef20",
+    "./unit/junit-test_gui_poll.xml": "688ea8546c4f653011036fdb9bcb50bda7a14fe954652d41fc0062ab91a11e4c",
+    "./unit/junit-test_gui_qt.xml": "fd0e6f4006892d9e026cf1aebf9d961f9b42c11f40bed07a9d6e93fde6406de8",
+    "./unit/junit-test_vpn_ui_dashboard.xml": "76f6495534ce54375069c01d28eea161a2cca027281006d92cc338b0c0d79d74",
+    "./unit/junit-test_vpn_ui_map_visibility.xml": "da4360ae2ef0697d18c2c5a864c3f74aa6667c514e33304bdfd3b6b117dc9d8d",
+    "./unit/junit-test_vpn_ui_sidebar.xml": "f1fbcebb626d5c1ea35213302e4b04f0b8867562b5ee692e50b660366ea86a1f",
+    "./unit/junit-test_vpn_ui_window.xml": "734dc8dc11accd3ae02815a80480bdd0c95dc95fc65a54b81a805623c7acce56",
+    "./unit/junit-unit.xml": "8476eaef67a18856f50b1896111a399b1dd7c5a05a80ddae7e82c5ef93e8ade2",
+    "./unit/junit.xml": "3e812603512bc4b5b2ec9ac7a437638272a243afce96c453c6b32ed332ccf2d9",
+    "SHA256SUMS": "8747f43564cd48cee752d5fd0f10f9586c8581a10d5afb5f1af2cd64c772836a",
+    "sources.sha256": "6c5b4ddac805a810398ba00ac8a675bb551c46c01fe414c652ae9917eaad154b",
+    "inputs.sha256": "de26c02878f74f5bf4ba4b0c3eb3f5c47de488162d0671641dd2db2823942e9e",
+    "ancestry.txt": "0859696669b8fc6294c3e1503dea734d523c2ea809120fc584e5bbbc8c65d2b1",
+    "A.log": "62e29504c76431f5820706443a0765dc5bc1eeb2927a5ede002c05a7323b13c8",
+    "vm-serial.log": "4ab721f21475853e7835ff6868479887c534f2cd88f52d377db0d6e03b6b585d",
+    "IMAGE-CHECK.log": "0322da173ea317e9efd3c4e64e01e625b2bac62db87cc1e67897107fda1c5cbe",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "ci-run.log": "9678d7451932e949bf01b5c87dc3da86675797fb8ff6b10619cba99120fb43a0",
+    "ci-run-view.json": "6b396af0b48a05bdbde6cfbb2eb529423913670913d1b64536d93bce2345e0f5",
+    "ci-artifact/coverage.xml": "b5e96259c01fd90195978fe44191f767882ca68ff091f752be0ae786f46f5386",
+    "ci-artifact/junit-test_gui_poll.xml": "3abb9f5594f39f93c52e02c3edf1328a9fe449d70bac725779915501e08e55f9",
+    "ci-artifact/junit-test_gui_qt.xml": "cc011a44e0cd961717127f85b646f6ce218f0b3e3c31964738d13eeea9905bf3",
+    "ci-artifact/junit-test_vpn_ui_dashboard.xml": "31f94404bc3943bc44cf1b58167b8270c9ec5342e505f265780403becb8ab63d",
+    "ci-artifact/junit-test_vpn_ui_map_visibility.xml": "1ad982827d053b167bda47223aa85fc95322363dc4d2838bbf97378b1044e103",
+    "ci-artifact/junit-test_vpn_ui_sidebar.xml": "89608876958d02e353212aa6d05218fbd57f5f74fb46180dbd7f146ca213d1ff",
+    "ci-artifact/junit-test_vpn_ui_window.xml": "f75b40665b56d8c3f7ddbedc605780d792c0cdeb59607ef6b91660ba96804c3e",
+    "ci-artifact/junit-unit.xml": "521fa04841466e54020bc5d2199792461a23c82797ee83e2d50f5dd7dc0daa00",
+    "ci-artifact/junit.xml": "ef26f9e2731e950edb79073d3f6d851697e0262cde8970a1f1845a1761f82326"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "21 outputs plus SHA256SUMS",
+    "focus.xml/regression.xml",
+    "unit JUnit and coverage XML",
+    "CI artifact xgw-unit-results (9 files)",
+    "CI run log and JSON",
+    "logs"
+  ]
+}
