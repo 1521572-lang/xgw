@@ -82,9 +82,12 @@ def test_rustdesk_session_rejects_changes_to_process_config_and_clock():
     record, journal, before, after = _session()
     for change in ({"xray_epoch": "changed"}, {"config_sha256": "b" * 64},
                    {"client_zapret2_rule": False}):
-        assert check.verify(record, journal, before, after | change)["route"] == "snapshots_incomparable"
-    assert check.verify(record, journal, before, after | {"unix": 111.0})["route"] == "window_unconfirmed"
-    assert check.verify(record | {"stage": "before"}, journal, before, after)["route"] == "stage_unconfirmed"
+        verdict = check.verify(record, journal, before, after | change)
+        assert verdict["route"] == "snapshots_incomparable"
+    verdict = check.verify(record, journal, before, after | {"unix": 111.0})
+    assert verdict["route"] == "window_unconfirmed"
+    verdict = check.verify(record | {"stage": "before"}, journal, before, after)
+    assert verdict["route"] == "stage_unconfirmed"
 
 
 def test_rustdesk_session_requires_both_counters_on_the_matched_tag():
@@ -103,7 +106,9 @@ def test_rustdesk_session_distinguishes_direct_blocked_and_other_routes():
         assert result["route"] == outcome and "private" not in json.dumps(result)
 
 
-def test_rustdesk_session_cli_requires_a_connected_session_and_private_files(tmp_path, monkeypatch, capsys):
+def test_rustdesk_session_cli_requires_a_connected_session_and_private_files(
+    tmp_path, monkeypatch, capsys
+):
     record, journal, before, after = _session()
     paths = [tmp_path / name for name in ("record", "journal", "before", "after")]
     monkeypatch.setattr(sys, "argv", ["check", *map(str, paths)])

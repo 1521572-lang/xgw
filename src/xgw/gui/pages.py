@@ -437,14 +437,14 @@ class ServersPage(QWidget):
         box.addWidget(self.notes)
         tabs = QHBoxLayout()
         self.subscription_filter = QButtonGroup(self)
-        for i, (title, tip) in enumerate((
+        for i, (title, hint) in enumerate((
             ("Отвечают", "Работающие участники и запасные со свежей успешной проверкой."),
             ("Все", "Включая отключённые, недоступные и ожидающие проверки серверы."),
             (listing.MOBILE_TITLE, "Серверы мобильных списков всех подписок."),
         )):
             button = QPushButton(title)
             button.setObjectName("seg")
-            button.setToolTip(tip)
+            tip(button, hint)
             button.setCheckable(True)
             self.subscription_filter.addButton(button, i)
             tabs.addWidget(button)

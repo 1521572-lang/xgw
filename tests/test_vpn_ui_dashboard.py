@@ -530,7 +530,9 @@ def _refresh_catalogs(bridge, state, refresh):
 
 @pytest.mark.parametrize("method", ["mouse", "keyboard"])
 @pytest.mark.parametrize("refresh", ["details", "reorder", "replacement", "hidden"])
-def test_subscription_popup_refresh_during_choice(dashboard, qapp, method, refresh, record_property):
+def test_subscription_popup_refresh_during_choice(
+    dashboard, qapp, method, refresh, record_property
+):
     """A pending choice in the open list must never activate a different source."""
     window, state = _two_catalogs(dashboard)
     pane, bridge = window.sidebar, window.bridge

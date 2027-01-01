@@ -50,8 +50,10 @@ def replay(monkeypatch):
 
         monkeypatch.setattr(watch.window, "_read_snapshot", read)
         data = watch.observe(journal=False, wait_for_idle_start=wait_for_idle_start,
-                             wait_for_profile_quiet=wait_for_profile_quiet, profile_trace=profile_trace,
-                             wait_for_recovery=wait_for_recovery, wait_for_stable_roster=wait_for_stable_roster,
+                             wait_for_profile_quiet=wait_for_profile_quiet,
+                             profile_trace=profile_trace,
+                             wait_for_recovery=wait_for_recovery,
+                             wait_for_stable_roster=wait_for_stable_roster,
                              swap_trace=swap_trace, roster_quiet_s=roster_quiet_s,
                              restart_after_completion_gap=restart_after_completion_gap)
         assert "private" not in json.dumps(data) and DAEMON.invocation not in json.dumps(data)
@@ -209,7 +211,8 @@ def test_profile_trace_discards_evidence_across_daemon_change(replay):
     rows[0]["state"] = "DEGRADED"
     result = replay(rows, profile_trace=True, after=DAEMON._replace(pid=124))
     assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
-    assert result["profile_activity"]["samples"] == result["profile_activity"]["unavailable_distinct"] == 0
+    activity = result["profile_activity"]
+    assert activity["samples"] == activity["unavailable_distinct"] == 0
     assert result["roster_transitions"] == []
     assert result["member_episodes"] == []
 
@@ -316,7 +319,8 @@ def test_swap_trace_keeps_checkpoint_change_even_if_composition_returns(replay):
     assert result["last"]["elapsed_s"] == 20 and result["roster_transitions"] == []
     change, returned = result["swap_attempts"]
     assert change["kind"] == "checkpoint" and change["assembly_state"] == "building"
-    assert change["before_kind"] == "complete" and change["from_us"] == 0 and change["to_us"] == 10_000_000
+    assert change["before_kind"] == "complete"
+    assert change["from_us"] == 0 and change["to_us"] == 10_000_000
     assert change["added"] == change["removed"] == 1 and not change["paired"]
     assert change["from_spares"] == change["to_spares"] == 0
     assert change["next_complete"]["same_roster"] is False
@@ -535,7 +539,8 @@ def test_member_episodes_stable_roster_requests_health_transition_timeline(repla
     result = watch.observe(journal=True, wait_for_stable_roster=True)
     assert result["start_fresh_check"] and "private" not in json.dumps(result)
     assert result["journal"]["counts"]["failure_timeline"] == [
-        {"offset_us": 5_000_000, "event": "health_transition", "previous": "DEGRADED", "current": "HEALTHY"},
+        {"offset_us": 5_000_000, "event": "health_transition", "previous": "DEGRADED",
+         "current": "HEALTHY"},
     ]
 
 
@@ -612,7 +617,8 @@ def test_stable_roster_rejects_unconfirmed_swaps_and_other_faults(replay, fault)
     else:
         changed["capture"]["mode"] = "off"
     result = replay([first, changed], wait_for_stable_roster=True)
-    assert result["reason"] == ("XGW_CAPTURE_NOT_ON" if fault == "capture" else "XGW_MEMBERS_CHANGED")
+    expected_reason = "XGW_CAPTURE_NOT_ON" if fault == "capture" else "XGW_MEMBERS_CHANGED"
+    assert result["reason"] == expected_reason
     assert result["roster_resets"] == 0 and not result["start_fresh_check"]
 
 
@@ -641,7 +647,9 @@ def test_stable_roster_cli_uses_only_passive_observation(monkeypatch, capsys):
         return {"status": "BLOCKED", "start_fresh_check": False}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
-    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster"])
+    monkeypatch.setattr(
+        sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster"]
+    )
     monkeypatch.setattr(watch, "observe", observe)
     assert watch.main() == 3
     assert json.loads(capsys.readouterr().out) == {"status": "BLOCKED", "start_fresh_check": False}
@@ -661,7 +669,8 @@ def test_roster_quiet_restarts_after_repeated_loss_of_same_member(replay):
     assert result["start_fresh_check"] and result["last"]["elapsed_s"] == 1230
     assert result["events"]["failed_again_after_recovery"] == 1
     assert result["profile_activity"]["unavailable_distinct"] == 1
-    assert result["profile_activity"]["current_s"] == result["profile_activity"]["required_s"] == 600
+    activity = result["profile_activity"]
+    assert activity["current_s"] == activity["required_s"] == 600
     assert result["roster_resets"] == 0
 
 
@@ -684,9 +693,13 @@ def test_roster_quiet_does_not_open_preflight_on_short_series(replay):
 
 def test_roster_quiet_keeps_requested_threshold_after_process_change(replay):
     rows = [_profile_snapshot(t) for t in range(0, 621, 10)]
-    result = replay(rows, wait_for_stable_roster=True, roster_quiet_s=600, after=DAEMON._replace(pid=124))
-    assert not result["start_fresh_check"] and result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
-    assert result["profile_activity"]["required_s"] == 600 and result["profile_activity"]["current_s"] == 0
+    result = replay(
+        rows, wait_for_stable_roster=True, roster_quiet_s=600, after=DAEMON._replace(pid=124)
+    )
+    assert not result["start_fresh_check"]
+    assert result["reason"] == "SYSTEMD_DAEMON_CHANGED_DURING_READ"
+    assert result["profile_activity"]["required_s"] == 600
+    assert result["profile_activity"]["current_s"] == 0
 
 
 def test_roster_quiet_cli_only_extends_stable_roster_wait(monkeypatch, capsys):
@@ -703,8 +716,10 @@ def test_roster_quiet_cli_only_extends_stable_roster_wait(monkeypatch, capsys):
             watch.main()
         assert exc.value.code == 2
     for seconds in (300, 600, 5390):
-        monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster",
-                                          "--roster-quiet-seconds", str(seconds)])
+        monkeypatch.setattr(
+            sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster",
+                          "--roster-quiet-seconds", str(seconds)]
+        )
         assert watch.main() == 0
         result = json.loads(capsys.readouterr().out)
         assert result["start_fresh_check"] and result["required_s"] == seconds
@@ -768,17 +783,22 @@ def test_completion_gap_boundary_and_untrusted_clock(replay):
 
 def test_completion_gap_restart_cli_only_for_stable_roster(monkeypatch, capsys):
     def observe(*, journal, wait_for_stable_roster, roster_quiet_s, restart_after_completion_gap):
-        assert journal and wait_for_stable_roster and roster_quiet_s == 600 and restart_after_completion_gap
+        assert journal and wait_for_stable_roster
+        assert roster_quiet_s == 600 and restart_after_completion_gap
         return {"status": "BLOCKED", "start_fresh_check": False}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
     monkeypatch.setattr(watch, "observe", observe)
-    monkeypatch.setattr(sys, "argv", ["health-watch", "--profile-trace", "--restart-after-completion-gap"])
+    monkeypatch.setattr(
+        sys, "argv", ["health-watch", "--profile-trace", "--restart-after-completion-gap"]
+    )
     with pytest.raises(SystemExit) as exc:
         watch.main()
     assert exc.value.code == 2
-    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster",
-                                      "--roster-quiet-seconds", "600", "--restart-after-completion-gap"])
+    monkeypatch.setattr(
+        sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-stable-roster",
+                      "--roster-quiet-seconds", "600", "--restart-after-completion-gap"]
+    )
     assert watch.main() == 3 and not json.loads(capsys.readouterr().out)["start_fresh_check"]
 
 
@@ -947,7 +967,7 @@ def test_profile_quiet_stops_on_member_failure(replay):
 
 def test_idle_start_waits_for_distinct_completion_after_assembly(replay):
     rows = [snapshot(t) for t in range(0, 80, 10)]
-    for row, state in zip(rows, ("queued", "building", "ready")):
+    for row, state in zip(rows, ("queued", "building", "ready"), strict=False):
         row["assembly"]["state"] = state
     rows[3]["watchdog"]["health_observed"] = 520
     rows[4]["watchdog"]["phase"] = "checks"
@@ -1449,7 +1469,8 @@ def test_profile_history_reads_one_recovery_interval(monkeypatch):
     monkeypatch.setattr(watch.subprocess, "run", read)
     result = watch.assembly_history(1600, 7004, profile_history=True)
     assert result["status"] == "OBSERVED" and result["counts"]["records"] == 2
-    assert result["counts"]["profile_history"]["durations"]["build_finished"]["total_us"] == 10_000_000
+    durations = result["counts"]["profile_history"]["durations"]
+    assert durations["build_finished"]["total_us"] == 10_000_000
     assert "private" not in json.dumps(result) and DAEMON.invocation not in json.dumps(result)
 
 
@@ -1468,7 +1489,9 @@ def test_profile_history_discards_data_after_daemon_change(monkeypatch):
 def test_profile_history_preserves_independent_limits(monkeypatch, flag, end):
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
     monkeypatch.setattr(sys, "argv", ["health-watch", flag, "1600", end])
-    monkeypatch.setattr(watch, "assembly_history", lambda *_a, **_kw: pytest.fail("unexpected read"))
+    monkeypatch.setattr(
+        watch, "assembly_history", lambda *_a, **_kw: pytest.fail("unexpected read")
+    )
     with pytest.raises(SystemExit) as exc:
         watch.main()
     assert exc.value.code == 2
@@ -1521,7 +1544,9 @@ def test_preparation_history_reads_full_window_without_live_observation(monkeypa
 def test_preparation_history_rejects_oversized_interval(monkeypatch):
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
     monkeypatch.setattr(sys, "argv", ["health-watch", "--preparation-history", "1600", "7011"])
-    monkeypatch.setattr(watch, "assembly_history", lambda *_a, **_kw: pytest.fail("unexpected read"))
+    monkeypatch.setattr(
+        watch, "assembly_history", lambda *_a, **_kw: pytest.fail("unexpected read")
+    )
     with pytest.raises(SystemExit) as exc:
         watch.main()
     assert exc.value.code == 2
@@ -1559,7 +1584,8 @@ def test_member_history_reads_one_past_window(monkeypatch, capsys):
     result = json.loads(output)
     assert result["status"] == "OBSERVED" and result["counts"]["records"] == 3
     assert result["counts"]["failure_timeline"] == [
-        {"offset_us": 2_000_000, "event": "health_transition", "previous": "HEALTHY", "current": "DEGRADED"},
+        {"offset_us": 2_000_000, "event": "health_transition", "previous": "HEALTHY",
+         "current": "DEGRADED"},
     ]
     assert result["counts"]["timeline"] == [
         {"offset_us": 0, "event": "rating_rebalance_proposed"},
@@ -1572,7 +1598,9 @@ def test_member_history_reads_one_past_window(monkeypatch, capsys):
 def test_member_history_rejects_live_and_mixed_modes(monkeypatch, extra):
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
     monkeypatch.setattr(sys, "argv", ["health-watch", "--member-history", "1600", "1700", *extra])
-    monkeypatch.setattr(watch, "assembly_history", lambda *_a, **_kw: pytest.fail("unexpected read"))
+    monkeypatch.setattr(
+        watch, "assembly_history", lambda *_a, **_kw: pytest.fail("unexpected read")
+    )
     with pytest.raises(SystemExit) as exc:
         watch.main()
     assert exc.value.code == 2
@@ -1636,9 +1664,12 @@ def test_real_root_rejected_before_observation(monkeypatch):
     (False, "OBSERVED", 0), (True, "OBSERVED", 0), (False, "BLOCKED", 3),
 ])
 def test_cli_is_diagnostic_even_on_success(monkeypatch, capsys, flag, status, code):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+    def observe(
+        *, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery
+    ):
         assert not wait_for_recovery
-        assert journal is flag and not wait_for_idle_start and not wait_for_profile_quiet and not profile_trace
+        assert journal is flag and not wait_for_idle_start
+        assert not wait_for_profile_quiet and not profile_trace
         return {"status": status, "start_fresh_check": False}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
@@ -1650,33 +1681,43 @@ def test_cli_is_diagnostic_even_on_success(monkeypatch, capsys, flag, status, co
 
 
 def test_cli_requests_idle_start_without_granting_readiness(monkeypatch, capsys):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+    def observe(
+        *, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery
+    ):
         assert not wait_for_recovery
         assert journal and wait_for_idle_start and not wait_for_profile_quiet and not profile_trace
         return {"status": "OBSERVED", "start_fresh_check": True}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
-    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-idle-start"])
+    monkeypatch.setattr(
+        sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-idle-start"]
+    )
     monkeypatch.setattr(watch, "observe", observe)
     assert watch.main() == 0
     assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED", "start_fresh_check": True}
 
 
 def test_cli_runs_profile_quiet_as_observation(monkeypatch, capsys):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+    def observe(
+        *, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery
+    ):
         assert not wait_for_recovery
         assert journal and wait_for_profile_quiet and not wait_for_idle_start and not profile_trace
         return {"status": "OBSERVED", "start_fresh_check": True}
 
     monkeypatch.setattr(watch.os, "geteuid", lambda: 1000)
-    monkeypatch.setattr(sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-profile-quiet"])
+    monkeypatch.setattr(
+        sys, "argv", ["health-watch", "--rotation-journal", "--wait-for-profile-quiet"]
+    )
     monkeypatch.setattr(watch, "observe", observe)
     assert watch.main() == 0
     assert json.loads(capsys.readouterr().out) == {"status": "OBSERVED", "start_fresh_check": True}
 
 
 def test_cli_runs_profile_trace_without_preflight(monkeypatch, capsys):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+    def observe(
+        *, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery
+    ):
         assert not wait_for_recovery
         assert journal and profile_trace and not wait_for_idle_start and not wait_for_profile_quiet
         return {"status": "OBSERVED", "start_fresh_check": False}
@@ -1689,7 +1730,9 @@ def test_cli_runs_profile_trace_without_preflight(monkeypatch, capsys):
 
 
 def test_cli_waits_for_recovered_quiet_without_granting_readiness(monkeypatch, capsys):
-    def observe(*, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery):
+    def observe(
+        *, journal, wait_for_idle_start, wait_for_profile_quiet, profile_trace, wait_for_recovery
+    ):
         assert wait_for_recovery and not journal and not wait_for_idle_start
         assert not wait_for_profile_quiet and not profile_trace
         return {"status": "OBSERVED", "start_fresh_check": True}

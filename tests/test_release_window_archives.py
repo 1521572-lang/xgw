@@ -236,7 +236,8 @@ def test_mobile_status_requires_exact_r2_to_r3_transition(
         "registered_units": {"expected": 10, "matched": 10},
         "release_bundle": {"target": "MATCH"},
         "blocked_by": [],
-        "window_check": {"state": "CHECKS_PASSED", "missing_checks": [], "reload_pending_only": False},
+        "window_check": {"state": "CHECKS_PASSED", "missing_checks": [],
+                         "reload_pending_only": False},
     }
     if fault == "incomplete_install":
         result["installed"]["matched_baseline"] = 635
@@ -293,7 +294,10 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, version):
     if fault != "wrong_base":
         monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--baseline-sha256"])
     if fault != "wrong_candidate":
-        pin = "SUBSCRIPTION_PICKER_SHA256" if version == 4 else f"SUBSCRIPTION_PICKER_R{version}_SHA256"
+        pin = (
+            "SUBSCRIPTION_PICKER_SHA256" if version == 4
+            else f"SUBSCRIPTION_PICKER_R{version}_SHA256"
+        )
         monkeypatch.setattr(check, pin, options["--sha256"])
     if fault == "r4_for_r5":
         mobile_args[mobile_args.index("--sha256") + 1] = check.SUBSCRIPTION_PICKER_SHA256
@@ -387,7 +391,8 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, version):
         "registered_units": {"expected": 10, "matched": 10},
         "release_bundle": {"target": "MATCH"},
         "blocked_by": [],
-        "window_check": {"state": "CHECKS_PASSED", "missing_checks": [], "reload_pending_only": False},
+        "window_check": {"state": "CHECKS_PASSED", "missing_checks": [],
+                         "reload_pending_only": False},
     }
     if fault == "incomplete_install":
         result["installed"]["matched_baseline"] = 635

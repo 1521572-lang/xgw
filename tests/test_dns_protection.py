@@ -75,7 +75,7 @@ def test_strict_refuses_unprotected_or_ambiguous_inputs(tmp_path, line):
 def test_wrong_policy_never_silently_disables_protection(tmp_path, value):
     path = tmp_path / "config.toml"
     path.write_text(f"[dns]\nprotection = {value}\n")
-    with pytest.raises(config.ConfigError, match="dns.protection"):
+    with pytest.raises(config.ConfigError, match=r"dns\.protection"):
         config.load(path)
 
 

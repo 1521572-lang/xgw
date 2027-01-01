@@ -8,7 +8,8 @@ from types import SimpleNamespace
 import pytest
 from test_playback_seek_replay import _record, _write
 
-from docs.helpers import headless_playback, selective_flow_evidence as flow
+from docs.helpers import headless_playback
+from docs.helpers import selective_flow_evidence as flow
 from docs.helpers.selective_media_evidence import MIN_MEDIA_BYTES, read_intervals
 
 BOOT = "01234567-abcd-0123-abcd-0123456789ab"

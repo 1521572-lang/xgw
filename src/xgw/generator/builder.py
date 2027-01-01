@@ -134,10 +134,12 @@ def excluded_tags(
     for tag in rows:
         match = _TAG_RE.fullmatch(tag)
         key = known.get(tag) or (match.group(3) if match else "")
-        if (all_subscription_routes and match and match.group(1) in ("proxy", "spare")):
-            denied.add(tag)
-        elif (blocked_server_name(tag) or key in blocked
-                or (key and len(key) < 8 and any(fp.startswith(key) for fp in blocked))):
+        if (
+            (all_subscription_routes and match and match.group(1) in ("proxy", "spare"))
+            or blocked_server_name(tag)
+            or key in blocked
+            or (key and len(key) < 8 and any(fp.startswith(key) for fp in blocked))
+        ):
             denied.add(tag)
     if not denied:
         return denied

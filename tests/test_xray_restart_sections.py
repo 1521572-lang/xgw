@@ -115,7 +115,9 @@ def test_dns_input_status_rejects_mixed_actions(monkeypatch, capsys):
     assert exc.value.code == 2 and not capsys.readouterr().out
 
 
-def test_dns_input_projection_reports_settings_denied_without_details(tmp_path, monkeypatch, capsys):
+def test_dns_input_projection_reports_settings_denied_without_details(
+    tmp_path, monkeypatch, capsys
+):
     paths, applied = _dns_inputs(tmp_path, monkeypatch)
     paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
     original = Path.read_text
@@ -132,7 +134,9 @@ def test_dns_input_projection_reports_settings_denied_without_details(tmp_path, 
     assert not output.out and output.err.strip() == "XRAY_SETTINGS_UNREADABLE"
 
 
-def test_dns_input_projection_reports_invalid_settings_without_details(tmp_path, monkeypatch, capsys):
+def test_dns_input_projection_reports_invalid_settings_without_details(
+    tmp_path, monkeypatch, capsys
+):
     paths, applied = _dns_inputs(tmp_path, monkeypatch)
     paths.xray_config_file.write_text(json.dumps(applied), encoding="utf-8")
     paths.config_file.write_text("private = [", encoding="utf-8")
@@ -191,7 +195,8 @@ def test_dns_projection_reports_resolver_count(tmp_path, monkeypatch):
     result = check.dns_projection(paths)
     assert result["restart_required"] is True and result["fields"] == ["servers"]
     assert result["servers"] == {
-        "before_count": len(servers), "after_count": len(servers) - 1, "change": "count", "fields": [],
+        "before_count": len(servers), "after_count": len(servers) - 1,
+        "change": "count", "fields": [],
     }
     assert result["encrypted_servers"] == {"applied": False, "projected": True}
 

@@ -66,7 +66,8 @@ SUBSCRIPTION_CHOICES = (
     ("PACKED_SUBSCRIPTION_MAP",
      "test_subscription_map_tracks_fresh_replies_and_label_changes", (), release.TEST_FILE),
 )
-SUBSCRIPTION_INPUT = SUBSCRIPTION_CHOICES + (
+SUBSCRIPTION_INPUT = (
+    *SUBSCRIPTION_CHOICES,
     ("PACKED_SUBSCRIPTION_PICKER",
      "test_subscription_picker_shows_both_catalogs_with_one_reply", (), release.TEST_FILE),
     ("PACKED_SUBSCRIPTION_INPUT",
@@ -74,7 +75,8 @@ SUBSCRIPTION_INPUT = SUBSCRIPTION_CHOICES + (
      ("live-keyboard", "live-mouse", "stale-keyboard",
       "stale-mouse", "unmeasured-keyboard", "unmeasured-mouse"), release.TEST_FILE),
 )
-SUBSCRIPTION_SWITCH = SUBSCRIPTION_INPUT + (
+SUBSCRIPTION_SWITCH = (
+    *SUBSCRIPTION_INPUT,
     ("PACKED_SUBSCRIPTION_SWITCH",
      "test_other_subscription_switches_without_opening_popup",
      ("mouse", "keyboard"), release.TEST_FILE),
@@ -172,13 +174,15 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
     ),
     pytest.param(
         "subscription_refresh", SUBSCRIPTION_MODULES,
-        SUBSCRIPTION_SWITCH + (
+        (
+            *SUBSCRIPTION_SWITCH,
             ("PACKED_SUBSCRIPTION_PRESS", "test_other_subscription_refresh_during_press",
              tuple(f"{change}-{method}" for change in
                    ("details", "reorder", "replacement", "hidden", "third", "manual")
                    for method in ("mouse", "keyboard")), release.TEST_FILE),
             ("PACKED_SUBSCRIPTION_POPUP", "test_subscription_popup_refresh_during_choice",
-             tuple(f"{change}-{method}" for change in ("details", "reorder", "replacement", "hidden")
+             tuple(f"{change}-{method}" for change in
+                   ("details", "reorder", "replacement", "hidden")
                    for method in ("mouse", "keyboard")), release.TEST_FILE),
         ),
         id="subscription-refresh",

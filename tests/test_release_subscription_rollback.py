@@ -3,10 +3,10 @@
 from pathlib import Path
 
 import pytest
+from test_release_web_rollback import NEW, OLD, _log
 
 from docs.helpers import release_subscription_probe as probe
 from docs.helpers import release_web_rollback as audit
-from test_release_web_rollback import NEW, OLD, _log
 
 ROOT = Path(__file__).resolve().parents[1]
 

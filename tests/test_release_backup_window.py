@@ -1,10 +1,10 @@
 """Exercise the rollback copy boundaries without a running gateway or real files."""
 
 import pytest
+from test_release_stable_health import DAEMON, snapshot
 
 from docs.helpers import release_backup_window as backup
 from docs.helpers.release_native_audit import MOBILE_REHEARSAL
-from test_release_stable_health import DAEMON, snapshot
 
 
 @pytest.fixture
@@ -15,7 +15,8 @@ def boundary(monkeypatch, tmp_path, request):
     row["members"].extend({"fingerprint": f"private-{n}", "alive": True} for n in range(count - 2))
     settings = {"etc/xgw/config.toml": "config", "etc/xgw/panel.json": "panel",
                 "etc/xgw/sing-box/config.json": "opening"}
-    opening = {"invocation": DAEMON.invocation, "since": row["since"], "slot": "blue", "port": 10809,
+    opening = {"invocation": DAEMON.invocation, "since": row["since"], "slot": "blue",
+               "port": 10809,
                "members": sorted(map(list, backup.window._member_keys(row["members"]))),
                "settings": settings.copy()}
     monkeypatch.setattr(backup.window, "daemon_identity", lambda: DAEMON)
@@ -234,7 +235,9 @@ def _check_gate(boundary, gate, monkeypatch, fault, reason, sampler):
         read(readiness=gate, sampler=sampler)
 
 
-@pytest.mark.parametrize("fault", ["wrong_base", "r6_for_r5", "missing_layout", "overlap", "units", "bundle"])
+@pytest.mark.parametrize(
+    "fault", ["wrong_base", "r6_for_r5", "missing_layout", "overlap", "units", "bundle"]
+)
 def test_r6_backup_handoff_rejects_layout(boundary, r6_readiness, monkeypatch, fault):
     read, _, _ = boundary
     sampler = backup.sample_after_r6_window

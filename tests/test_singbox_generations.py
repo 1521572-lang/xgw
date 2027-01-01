@@ -129,7 +129,9 @@ def test_dns_projection_prepare_rejects_resolver_drift_before_start(gateway, mon
     atomic_write_json(w.paths.xray_config_file, w.xray)
     original = w.paths.xray_config_file.read_bytes()
     proposed = copy.deepcopy(w.xray)
-    proposed["dns"]["servers"] = [{"address": "https://192.0.2.1/dns-query", "tag": "xgw-dns-proxy"}]
+    proposed["dns"]["servers"] = [
+        {"address": "https://192.0.2.1/dns-query", "tag": "xgw-dns-proxy"}
+    ]
     monkeypatch.setattr(p, "start", lambda *_args: pytest.fail("unexpected candidate start"))
     with pytest.raises(ValueError) as failure:
         g.prepare(w.core, w.old, proposed)

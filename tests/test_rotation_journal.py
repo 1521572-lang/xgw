@@ -77,10 +77,12 @@ def test_failure_timeline_links_restart_sections_to_health_changes_without_detai
     assert result["failure_timeline"] == [
         {"offset_us": 0, "event": "generation_prepare_failed", "reason": "xray_restart_required",
          "sections": ["dns"], "unclassified_section": True},
-        {"offset_us": 1, "event": "health_transition", "previous": "HEALTHY", "current": "DEGRADED"},
+        {"offset_us": 1, "event": "health_transition", "previous": "HEALTHY",
+         "current": "DEGRADED"},
         {"offset_us": 2, "event": "generation_prepare_failed", "reason": "xray_restart_required",
          "sections": ["dns", "metrics"], "unclassified_section": False},
-        {"offset_us": 999999, "event": "health_transition", "previous": "DEGRADED", "current": "HEALTHY"},
+        {"offset_us": 999999, "event": "health_transition", "previous": "DEGRADED",
+         "current": "HEALTHY"},
     ]
     assert result["xray_restart_required_sections"]["counts"]["dns"] == 2
     assert result["xray_restart_required_sections"]["unclassified_records"] == 1
@@ -129,7 +131,10 @@ def _assembly(event, seconds, **fields):
 def test_profile_history_counts_actions_without_private_text():
     rows = [
         _row("profile: «private» (hidden) не отвечает на профиле «A» — пробую «B»"),
-        _row("profile: «private» (hidden) не отвечает ни на одном профиле — возвращён «A», следующая попытка через 6 ч"),
+        _row(
+            "profile: «private» (hidden) не отвечает ни на одном профиле — "
+            "возвращён «A», следующая попытка через 6 ч"
+        ),
         _row("profile: «private» (hidden) отвечает на профиле «B» — он закреплён (был «A»)"),
         _row("profile: «private» (hidden) на профиле «A» не отвечает — возвращён «B»"),
         _row("fragment: «private» (hidden) отвечает и без дробления ClientHello — оно выключено"),
@@ -151,7 +156,9 @@ def test_profile_history_respects_invocation_and_end_boundary():
     rows = [_row(notice), _row(notice, _SYSTEMD_UNIT="other.service"),
             _row(notice, _SYSTEMD_INVOCATION_ID="b" * 32),
             _row(notice, __REALTIME_TIMESTAMP="5000000")]
-    result = check.summarize(rows, INVOCATION, window=(4_000_000, 5_000_000), include_profile_history=True)
+    result = check.summarize(
+        rows, INVOCATION, window=(4_000_000, 5_000_000), include_profile_history=True
+    )
     assert result["profile_history"]["notices"] == {"exhausted": 1}
 
 
@@ -162,8 +169,10 @@ def test_profile_history_separates_closed_and_discarded_durations():
     result = check.summarize(rows, INVOCATION, window=(0, 30_000_000), include_profile_history=True)
     activity = result["profile_history"]
     assert activity["durations"] == {
-        "build_finished": {"count": 2, "total_us": 8_000_000, "min_us": 3_000_000, "max_us": 5_000_000},
-        "build_discarded": {"count": 1, "total_us": 5_000_000, "min_us": 5_000_000, "max_us": 5_000_000},
+        "build_finished": {"count": 2, "total_us": 8_000_000,
+                          "min_us": 3_000_000, "max_us": 5_000_000},
+        "build_discarded": {"count": 1, "total_us": 5_000_000,
+                          "min_us": 5_000_000, "max_us": 5_000_000},
     }
     assert activity["after_discard"] == {"count": 1, "max_gap_us": 0}
 
@@ -173,7 +182,9 @@ def test_profile_history_gap_buckets_include_exact_boundaries():
             _assembly("build_started", 61), _assembly("build_finished", 62),
             _assembly("build_started", 122), _assembly("build_discarded", 123),
             _assembly("build_started", 423)]
-    result = check.summarize(rows, INVOCATION, window=(0, 500_000_000), include_profile_history=True)
+    result = check.summarize(
+        rows, INVOCATION, window=(0, 500_000_000), include_profile_history=True
+    )
     assert result["profile_history"]["gap_buckets"] == {
         "under_60s": 1, "from_60_to_under_300s": 1, "at_least_300s": 1,
     }
@@ -209,7 +220,10 @@ def test_profile_history_requires_fixed_bounds():
 def test_assembly_intervals_count_finished_sources_and_gaps():
     rows = [
         _assembly("build_started", 10),
-        _row("apply: профиль обхода: применено через API без перезапуска", __REALTIME_TIMESTAMP="12000000"),
+        _row(
+            "apply: профиль обхода: применено через API без перезапуска",
+            __REALTIME_TIMESTAMP="12000000",
+        ),
         _assembly("build_finished", 15),
         _assembly("build_started", 25),
         _assembly("build_discarded", 30),

@@ -1,9 +1,9 @@
 """Verify the R2 to R3 audit without booting the disposable gateway."""
 
 import pytest
+from test_release_web_rollback import NEW, OLD, _log
 
 from docs.helpers import release_web_rollback as audit
-from test_release_web_rollback import NEW, OLD, _log
 
 
 @pytest.mark.parametrize(("fault", "reason"), [

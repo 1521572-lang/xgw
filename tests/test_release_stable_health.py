@@ -161,7 +161,8 @@ def _check_picker_window(observe, monkeypatch, scenario, expected, last_read, *,
     changed = 8 if r6 else 7
     installed = {
         "state": "BASELINE", "code_only": False, "expected": 636, "changed": changed,
-        "matched_baseline": 636, "matched_candidate": 636 - changed, "missing": 0, "extra": 0, "drift": 0,
+        "matched_baseline": 636, "matched_candidate": 636 - changed,
+        "missing": 0, "extra": 0, "drift": 0,
     }
     units = {
         "expected": 10, "matched": 10, "missing": [], "modified": [],
@@ -196,7 +197,9 @@ def _check_picker_window(observe, monkeypatch, scenario, expected, last_read, *,
         return row
 
     after = DAEMON._replace(pid=1234) if scenario == "daemon" else DAEMON
-    result, times = observe(make, after=after, strict=True, wait_for_idle=True, wait_for_members=True)
+    result, times = observe(
+        make, after=after, strict=True, wait_for_idle=True, wait_for_members=True
+    )
     check.check_mobile_installation(result, subscription_picker=True, subscription_picker_r6=r6)
     assert times == list(range(0, last_read + 1, 10))
     assert result["snapshot"]["spares"]["total"] == 58
