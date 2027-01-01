@@ -483,7 +483,9 @@ def test_meter_retry_preserves_days_without_duplicate_traffic(paths):
         assert step(90, 300)
         assert not step(150, 300)
         rows = store.usage_by_day(previous_day, through=current_day)
-        assert [(row["day"], row["down"]) for row in rows] == [(previous_day, 70), (current_day, 140)]
+        assert [(row["day"], row["down"]) for row in rows] == [
+            (previous_day, 70), (current_day, 140),
+        ]
 
 
 def test_meter_resumes_writing_after_the_wall_clock_moves_back(paths):
@@ -601,7 +603,9 @@ def test_meter_replaces_device_labels_after_a_decoder_error(paths, monkeypatch):
 
     monkeypatch.setattr(json, "loads", decode_labels)
     labels = {PHONE: {"name": "phone", "ip": "192.168.50.20"}}
-    dnsmasq.leases_path(paths).write_text(f"1900000000 {PHONE} 192.168.50.20 phone *\n", encoding="utf-8")
+    dnsmasq.leases_path(paths).write_text(
+        f"1900000000 {PHONE} 192.168.50.20 phone *\n", encoding="utf-8",
+    )
     cfg = Config()
     cfg.network.lan_if, cfg.network.wan_if = "lan0", "wan0"
     now = NOW

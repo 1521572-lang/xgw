@@ -5,7 +5,6 @@ import pytest
 
 from docs.helpers import shutdown_invocation_acceptance as fixture
 
-
 UNIT = "xgw-journal-fixture.service"
 INVOCATION = "a1" * 16
 
@@ -29,7 +28,9 @@ def test_fixture_waits_for_journal_while_unit_is_alive(monkeypatch, capsys):
             phases.append("identity")
             return subprocess.CompletedProcess(argv, 0, INVOCATION, "")
         elif argv[0] == "journalctl":
-            assert argv[-2:] == (f"_SYSTEMD_INVOCATION_ID={INVOCATION}", f"_SYSTEMD_USER_UNIT={UNIT}")
+            assert argv[-2:] == (
+                f"_SYSTEMD_INVOCATION_ID={INVOCATION}", f"_SYSTEMD_USER_UNIT={UNIT}"
+            )
             phases.append("probe")
             if phases.count("probe") == 1:
                 return subprocess.CompletedProcess(argv, 1, "", "nonfatal journal hint")
@@ -66,7 +67,9 @@ def test_fixture_reports_journal_query_errors_without_raw_details(monkeypatch):
 
 
 @pytest.mark.parametrize(("diagnostic_total", "expected_code"), [(0.42, 25), (0.21, 24)])
-def test_fixture_distinguishes_current_and_previous_record(monkeypatch, diagnostic_total, expected_code):
+def test_fixture_distinguishes_current_and_previous_record(
+    monkeypatch, diagnostic_total, expected_code,
+):
     clock = iter((0, 0, 13))
 
     def run(*argv):

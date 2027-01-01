@@ -138,7 +138,8 @@ def test_prepare_reports_restart_sections_before_starting_candidate(gateway, mon
     )
 
 
-@pytest.mark.parametrize("reason", ["standalone", "api_dirty", "xray_restart_pending", "generation_busy",
+@pytest.mark.parametrize("reason", ["standalone", "api_dirty", "xray_restart_pending",
+                                     "generation_busy",
                                      "no_active_bridge", "bridge_config_mismatch",
                                      "wireguard", "active_config_mismatch",
                                      "active_process_unconfirmed", "candidate_slot_unconfirmed"])
@@ -329,7 +330,9 @@ def test_probe_bridge_cli_returns_sanitized_https_proof(probe_gateway, monkeypat
     monkeypatch.setattr(cli.desktop, "is_root", lambda: True)
     get = Mock(return_value=DownloadResult(True, downloaded=DEFAULT_PROBE_SIZE, status=200))
     monkeypatch.setattr(probe.checks, "http_get_via_proxy", get)
-    assert cli._cmd_singbox(SimpleNamespace(operation="probe-bridge"), w.core.cfg, w.paths, Mock()) == 0
+    assert cli._cmd_singbox(
+        SimpleNamespace(operation="probe-bridge"), w.core.cfg, w.paths, Mock()
+    ) == 0
     output = capsys.readouterr().out
     assert json.loads(output) == dict(ok=True, attempted=True, reason=None, http_status=200,
                                       bytes=DEFAULT_PROBE_SIZE)
@@ -370,8 +373,9 @@ def test_probe_bridge_discards_success_after_process_restart(probe_gateway, monk
                                                               (4242, "2")]))
     get = Mock(return_value=DownloadResult(True, downloaded=DEFAULT_PROBE_SIZE, status=200))
     monkeypatch.setattr(probe.checks, "http_get_via_proxy", get)
-    assert probe.probe(w.core.cfg, w.paths) == dict(ok=False, attempted=True, reason="state_changed",
-                                                   http_status=0, bytes=0)
+    assert probe.probe(w.core.cfg, w.paths) == dict(
+        ok=False, attempted=True, reason="state_changed", http_status=0, bytes=0,
+    )
     get.assert_called_once()
 
 
@@ -570,7 +574,9 @@ def test_recovery_preserves_legacy_resume_request(gateway):
     assert w.alive == {p.LEGACY} and w.api.calls == []
 
 
-def test_standalone_return_keeps_legacy_until_managed_bridge_is_verified(gateway, monkeypatch, caplog):
+def test_standalone_return_keeps_legacy_until_managed_bridge_is_verified(
+    gateway, monkeypatch, caplog,
+):
     w = gateway
     caplog.set_level("INFO", logger=w.core.log.name)
     first = g.prepare(w.core, w.old, w.xray)
@@ -597,8 +603,9 @@ def test_standalone_return_keeps_legacy_until_managed_bridge_is_verified(gateway
                              _build_next=None, _build_applied=False,
                              _note_singbox_resume=Mock(), _rebuild=Mock(return_value=False))
     assert not Daemon._singbox_step(daemon, 1)
-    daemon._rebuild.assert_called_once_with(None, urgent=True, reason="Возврат к поколениям sing-box",
-                                            resume_singbox=True)
+    daemon._rebuild.assert_called_once_with(
+        None, urgent=True, reason="Возврат к поколениям sing-box", resume_singbox=True,
+    )
     assert not Daemon._singbox_step(daemon, 2) and daemon._rebuild.call_count == 1
     assert daemon._singbox_resume_at == 1 + SINGBOX_RETRY
 
@@ -748,7 +755,9 @@ def test_api_rollback_checks_extra_outbound_after_remove_error(gateway, monkeypa
     extra = copy.deepcopy(w.xray["outbounds"][0])
     extra["tag"] = "proxy-extra"
     routed = dict(w.xray, outbounds=[*w.xray["outbounds"], extra],
-                  routing={"rules": [{"type": "field", "port": "443", "outboundTag": extra["tag"]}]})
+                  routing={"rules": [
+                      {"type": "field", "port": "443", "outboundTag": extra["tag"]}
+                  ]})
     prepared = g.prepare(w.core, w.old, routed)
     remove = w.api.remove_outbound
 
@@ -1238,7 +1247,9 @@ def test_changed_generation_during_bridge_check_is_rejected(gateway, monkeypatch
 
 
 @pytest.mark.parametrize("replacement", [(4243, "778"), (4242, "778"), None])
-def test_ready_generation_is_rejected_if_its_checked_run_was_lost(gateway, monkeypatch, replacement):
+def test_ready_generation_is_rejected_if_its_checked_run_was_lost(
+    gateway, monkeypatch, replacement,
+):
     w = gateway
     prepared = g.prepare(w.core, w.old, w.xray)
     monkeypatch.setattr(p, "generation_run", lambda slot: replacement)

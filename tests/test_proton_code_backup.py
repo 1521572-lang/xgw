@@ -47,7 +47,8 @@ def test_capture_writes_a_private_archive_and_recorded_checksum(installed):
     checksum = result / "current-payload.tar.sha256"
     assert stat.S_IMODE(result.stat().st_mode) == 0o700
     assert all(stat.S_IMODE(path.stat().st_mode) == 0o600 for path in (archive, checksum))
-    assert checksum.read_text() == f"{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n"
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert checksum.read_text() == f"{digest}  {archive.name}\n"
     with tarfile.open(archive, "r:") as content:
         assert all("__pycache__" not in name for name in content.getnames())
         assert settings.relative_to(root).as_posix() not in content.getnames()
@@ -60,7 +61,7 @@ def test_capture_refuses_an_unexpected_installed_baseline(installed, drift):
     baseline, root, output = installed
     changed = readiness.PACKAGE / "example.txt" if drift == "code" else UNIT
     (root / changed).write_bytes(b"different\n")
-    with pytest.raises(backup.live.WindowError, match="BASELINE.*MISMATCH"):
+    with pytest.raises(backup.live.WindowError, match=r"BASELINE.*MISMATCH"):
         backup.capture(baseline, root, output)
     assert not list(output.iterdir())
 
@@ -102,7 +103,9 @@ def test_capture_separately_pins_an_installed_historical_unit(installed, monkeyp
     assert list(output.iterdir()) == [result]
 
 
-def test_capture_rejects_archive_bytes_that_differ_from_the_original_snapshot(installed, monkeypatch):
+def test_capture_rejects_archive_bytes_that_differ_from_the_original_snapshot(
+    installed, monkeypatch,
+):
     baseline, root, output = installed
     unit = root / UNIT
     original = unit.read_bytes()

@@ -147,7 +147,9 @@ def test_registered_unit_differences_compare_both_package_versions(tmp_path):
     }
 
 
-@pytest.mark.parametrize("names", [["../../xgw.service"], ["systemd-user.service"], ["xgw.service"] * 2])
+@pytest.mark.parametrize(
+    "names", [["../../xgw.service"], ["systemd-user.service"], ["xgw.service"] * 2],
+)
 def test_registered_units_rejects_nonmanaged_or_ambiguous_names(tmp_path, names):
     with pytest.raises(ValueError, match="invalid managed unit names"):
         check.registered_units(tmp_path, tmp_path, names)

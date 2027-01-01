@@ -25,8 +25,8 @@ outbound — прямой, через дробление или мост к sing
   «заморозка» (FROZEN, BODY_RESET, STALL_BEFORE_BODY): xray:fragment → xray:split → xray:finalmask →
   nfqws2:seqovl → nfqws2:hostfakesplit → nfqws2:disorder-badseq (если установлен nfqws2) →
   singbox:default → singbox:tls_fragment → singbox:mux_padded;
-  отказ в соединении (CONNECT_FAIL, TIMEOUT): по одной попытке xray:fragment, xray:split, xray:finalmask,
-  singbox:default и singbox:tls_fragment.
+  отказ в соединении (CONNECT_FAIL, TIMEOUT): по одной попытке xray:fragment, xray:split,
+  xray:finalmask, singbox:default и singbox:tls_fragment.
 Сервер в работе (0.1.18, ТЗ R1) при «заморозке» или отказе не списывается сразу: он
 проверяется на ступенях обхода в Xray (xray:fragment, xray:split, затем nfqws2 при наличии) —
 на месте, без замены; мёртвым он считается, только если не ответил и там.

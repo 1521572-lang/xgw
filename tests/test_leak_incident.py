@@ -38,7 +38,9 @@ def test_incident_keeps_legacy_uncertainty_and_redacts_details(helper, capsys):
         (ts + 1500, "LEAK", "after interval"),
     ]
     with sqlite3.connect(helper.DB) as conn:
-        conn.execute("CREATE TABLE events (id INTEGER PRIMARY KEY, ts REAL, kind TEXT, detail TEXT)")
+        conn.execute(
+            "CREATE TABLE events (id INTEGER PRIMARY KEY, ts REAL, kind TEXT, detail TEXT)",
+        )
         conn.executemany("INSERT INTO events (ts, kind, detail) VALUES (?, ?, ?)", rows)
     assert helper.incident(start, end) == 0
     assert capsys.readouterr().out.splitlines() == [

@@ -134,7 +134,9 @@ def command(config_path: Path, action: str, body: dict, *, ready, capture,
                 return reply(False, "conflict", "Настройки изменены в другом окне. "
                              "Перечитайте их перед повторным сохранением.", config_key=key)
             if "flowseal_exclude_domains" in patch and cfg.zapret2.mode != "off":
-                return reply(False, "blocked", "Выключите выбранный режим перед изменением исключений ALT9.")
+                return reply(
+                    False, "blocked", "Выключите выбранный режим перед изменением исключений ALT9.",
+                )
             if cdn_url is not None:
                 if not patch.get("youtube_transport_probe", cfg.zapret2.youtube_transport_probe):
                     return reply(False, "blocked", "Включите HTTPS-проверку YouTube и CDN.")

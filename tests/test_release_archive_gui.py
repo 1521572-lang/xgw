@@ -8,7 +8,9 @@ from docs.helpers import release_archive_gui as release
 @pytest.mark.parametrize(("enabled", "focus_rc", "expected"), [
     (False, 0, 0), (True, 0, 0), (True, 77, 77), (True, 1, 1),
 ])
-def test_server_focus_rehearsal_runs_from_installed_prefix(monkeypatch, tmp_path, enabled, focus_rc, expected):
+def test_server_focus_rehearsal_runs_from_installed_prefix(
+    monkeypatch, tmp_path, enabled, focus_rc, expected,
+):
     sidebar = Path("vpn_ui/xgw/sidebar.py")
     body = b"# exact release sidebar\n"
     phases = []
@@ -23,7 +25,9 @@ def test_server_focus_rehearsal_runs_from_installed_prefix(monkeypatch, tmp_path
         installed.parent.mkdir(parents=True)
         installed.write_bytes((source / sidebar).read_bytes())
 
-    def check(phase, platform, test, cases, prefix, checks, output, env, *, test_file=release.TEST_FILE):
+    def check(
+        phase, platform, test, cases, prefix, checks, output, env, *, test_file=release.TEST_FILE,
+    ):
         phases.append((phase, platform))
         assert (prefix / "opt/xgw/lib/xgw/_desktop" / sidebar).read_bytes() == body
         if phase.startswith("PACKED_SERVER_FOCUS"):
@@ -43,7 +47,9 @@ def test_server_focus_rehearsal_runs_from_installed_prefix(monkeypatch, tmp_path
                             server_action_focus=enabled) == expected
     expected_phases = [("PACKED_DEGRADED", "offscreen"), ("PACKED_MOUSE_HANDOFF", "xcb")]
     if enabled:
-        expected_phases.extend([("PACKED_SERVER_FOCUS", "offscreen"), ("PACKED_SERVER_FOCUS_X11", "xcb")])
+        expected_phases.extend([
+            ("PACKED_SERVER_FOCUS", "offscreen"), ("PACKED_SERVER_FOCUS_X11", "xcb"),
+        ])
     assert phases == expected_phases
 
 
@@ -71,7 +77,9 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes((source / name).read_bytes())
 
-    def check(phase, platform, test, cases, prefix, checks, output, env, *, test_file=release.TEST_FILE):
+    def check(
+        phase, platform, test, cases, prefix, checks, output, env, *, test_file=release.TEST_FILE,
+    ):
         phases.append((phase, platform))
         assert (checks / release.ASSET_TEST_FILE).is_file() == enabled
         if phase.startswith("PACKED_ASSET_HANDOVER"):
@@ -99,7 +107,8 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
 ])
 @pytest.mark.parametrize(("option", "modules", "groups"), [
     pytest.param(
-        "compact_server_focus", (("vpn_ui/xgw/window.py", r"installed vpn_ui/xgw/window\.py differs"),),
+        "compact_server_focus",
+        (("vpn_ui/xgw/window.py", r"installed vpn_ui/xgw/window\.py differs"),),
         (("PACKED_COMPACT_FOCUS", "test_compact_server_pane_restores_focus",
           ("expand", "search", "countries", "shortcut", "disabled-opener", "outside"),
           release.TEST_FILE),),
@@ -146,7 +155,8 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         (
             ("PACKED_LOCATION_SCROLL", "test_location_refresh_retains_first_visible_row",
              ("country-server", "country-heading", "recent-server"), release.SIDEBAR_TEST_FILE),
-            ("PACKED_LOCATION_SCROLL_FALLBACK", "test_recent_refresh_keeps_newest_visible_or_falls_back",
+            ("PACKED_LOCATION_SCROLL_FALLBACK",
+             "test_recent_refresh_keeps_newest_visible_or_falls_back",
              ("top", "removed"), release.SIDEBAR_TEST_FILE),
         ),
         id="location-scroll",
@@ -178,7 +188,8 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         (
             ("PACKED_SEARCH_RETURN_FOCUS", "test_search_up_returns_focus_at_top_of_results",
              ("countries", "compact", "collapsed", "subscriptions", "recent"), release.TEST_FILE),
-            ("PACKED_SEARCH_UNFILTERED", "test_search_up_leaves_unfiltered_tree_navigation_unchanged",
+            ("PACKED_SEARCH_UNFILTERED",
+             "test_search_up_leaves_unfiltered_tree_navigation_unchanged",
              ("countries", "subscriptions"), release.TEST_FILE),
             ("PACKED_SEARCH_EMPTY_REFRESH", "test_empty_search_result_focus_after_refresh",
              ("tree-subscriptions", "tree-countries", "outside-subscriptions", "outside-countries"),
@@ -204,7 +215,9 @@ def test_gui_rehearsals_check_installed_modules(
         for module, _ in modules:
             installed = prefix / "opt/xgw/lib/xgw/_desktop" / module
             installed.parent.mkdir(parents=True, exist_ok=True)
-            installed.write_bytes(b"# drift\n" if module == drift else (source / module).read_bytes())
+            installed.write_bytes(
+                b"# drift\n" if module == drift else (source / module).read_bytes(),
+            )
 
     def check(phase, platform, test, selected, prefix, checks, output, env,
               *, test_file=release.TEST_FILE):

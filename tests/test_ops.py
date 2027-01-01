@@ -164,7 +164,8 @@ def test_logs_shutdown_json_validates_normalizes_and_omits_raw_messages(monkeypa
         })
 
     current = {
-        "result": "error", "total_s": 1.9, "phases_s": {"usage": 0.02, "diary": 0.03, "background": 0.84},
+        "result": "error", "total_s": 1.9,
+        "phases_s": {"usage": 0.02, "diary": 0.03, "background": 0.84},
         "failed_phases": ["usage", "diary"], "private_exception": "private detail",
     }
     legacy = {"result": "complete", "total_s": 0.3, "phases_s": {"store": 0.0}}
@@ -268,7 +269,9 @@ def test_logs_shutdown_invocation_keeps_unit_filter_and_period(monkeypatch, caps
 
 
 @pytest.mark.parametrize("invocation_id", ["", "1" * 31, "f" * 33, "g" * 32, "0" * 32])
-def test_logs_shutdown_rejects_invalid_invocation_before_journal_query(monkeypatch, capsys, invocation_id):
+def test_logs_shutdown_rejects_invalid_invocation_before_journal_query(
+    monkeypatch, capsys, invocation_id,
+):
     def unexpected_journal(*_args, **_kwargs):
         pytest.fail("invalid invocation ID must not query the journal")
 
@@ -601,7 +604,9 @@ def _write_gateway_config(path: Path, max_members: int) -> None:
     )
 
 
-@pytest.mark.parametrize("failed_phase", [None, "status_page", "final_desync", "net_events", "panel"])
+@pytest.mark.parametrize(
+    "failed_phase", [None, "status_page", "final_desync", "net_events", "panel"],
+)
 def test_run_reports_time_through_final_cleanup(root, tmp_path, monkeypatch, failed_phase):
     from unittest.mock import Mock
 
@@ -614,7 +619,9 @@ def test_run_reports_time_through_final_cleanup(root, tmp_path, monkeypatch, fai
     monkeypatch.setattr(cli, "_root_problem", lambda *_args: None)
     monkeypatch.setattr(cli.engine, "bypass_mark", lambda *_args: None)
     signals = {}
-    monkeypatch.setattr(cli.signal, "signal", lambda name, callback: signals.update({name: callback}))
+    monkeypatch.setattr(
+        cli.signal, "signal", lambda name, callback: signals.update({name: callback}),
+    )
     status_page, panel, net_events = Mock(), Mock(), Mock()
     closures = {
         "status_page": status_page.stop, "final_desync": Mock(),

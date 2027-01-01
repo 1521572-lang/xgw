@@ -1038,7 +1038,8 @@ class Controller:
             # Ни URL, ни argv/вывод nfqws2, ни пароль служебного входа не публикуются.
             probe_errors = {"probe_failed", "youtube_cdn_probe_failed",
                             "youtube_page_probe_failed"}
-            codes = {"queue_busy", "unsafe_files", "unsafe_directory", "worker_down", "queue_stalled",
+            codes = {"queue_busy", "unsafe_files", "unsafe_directory", "worker_down",
+                     "queue_stalled",
                      "bundle_mismatch", "bad_worker_options", "lua_init_failed",
                      "probe_budget", "apply_failed", CDN_EXPIRED,
                      "worker_unit_busy", "worker_handoff_pending", "worker_start_timeout",
@@ -1158,7 +1159,8 @@ class Controller:
                                      else "worker_down")
                 reason = self.last_error or "retry_wait"
         except (OSError, ValueError, cmd.CommandError) as exc:
-            codes = {"queue_busy", "unsafe_files", "unsafe_directory", "worker_down", "queue_stalled",
+            codes = {"queue_busy", "unsafe_files", "unsafe_directory", "worker_down",
+                     "queue_stalled",
                      "bundle_mismatch", "bad_worker_options", "lua_init_failed",
                      "worker_start_timeout", "apply_failed", "worker_unit_busy",
                      "worker_handoff_pending", "stopping"}

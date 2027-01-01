@@ -60,6 +60,7 @@ def recovery_summary(rows: list[dict]) -> dict:
                 by_mode[mode] += 1
                 widest_window = max(widest_window, end - fallback["at"])
         fallback = None
-    return {"comparable_sample_pairs": comparable, "observed_returns_to_active": sum(by_mode.values()),
+    return {"comparable_sample_pairs": comparable,
+            "observed_returns_to_active": sum(by_mode.values()),
             "by_fallback_reason": dict(by_reason), "by_selected_mode": dict(by_mode),
             "max_sampling_window_seconds": widest_window if by_mode else None}

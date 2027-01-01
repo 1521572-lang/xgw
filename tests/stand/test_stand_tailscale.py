@@ -333,7 +333,9 @@ def proc_peer():
         with subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.buffer.read()"],
                               stdin=subprocess.PIPE, pass_fds=(fd,)) as peer:
             try:
-                assert os.readlink(f"/proc/{peer.pid}/fd/{fd}") == os.readlink(f"/proc/self/fd/{fd}")
+                assert os.readlink(f"/proc/{peer.pid}/fd/{fd}") == os.readlink(
+                    f"/proc/self/fd/{fd}"
+                )
             finally:
                 peer.communicate(timeout=5)
 attempt("proc_peer", proc_peer)

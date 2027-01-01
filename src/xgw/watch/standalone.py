@@ -113,7 +113,10 @@ def _stop_bridges(d) -> bool:
                 cleared["resume_managed"] = True
             stale_files = (d.paths.singbox_config_file, d.paths.singbox_pending_file,
                            processes.marker_path(d.paths))
-            if not remaining and state == cleared and not any(path.exists() for path in stale_files):
+            if (
+                not remaining and state == cleared
+                and not any(path.exists() for path in stale_files)
+            ):
                 return True
             # Keep the intent until both the async stops and removal of stale files finish.
             if state.get("standalone_stopping") is not True:
@@ -143,9 +146,9 @@ def _return_to_vpn(d, now: float) -> State:
         return _publish(d, "stop_failed")
     if not d._standalone_exiting:
         try:
-            if processes.read(d.paths).get("standalone_stopping") is True:
-                if d.stopping or not _stop_bridges(d):
-                    return _publish(d, "vpn_requested")
+            if (processes.read(d.paths).get("standalone_stopping") is True
+                    and (d.stopping or not _stop_bridges(d))):
+                return _publish(d, "vpn_requested")
             d.singbox.sync_generation()
         except (OSError, ValueError):
             return _publish(d, "stop_failed")

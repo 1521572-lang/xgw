@@ -2,10 +2,9 @@ import json
 
 import pytest
 
-from xgw.net.cmd import CommandError
-
 from docs.helpers import fq_codel_guarded_rollback as guard
 from docs.helpers.fq_codel_restore import SnapshotError
+from xgw.net.cmd import CommandError
 
 DELETE = ["tc", "qdisc", "del", "dev", "wan0", "root", "handle", "2a:", "cake"]
 

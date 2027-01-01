@@ -28,8 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import cores, engine, fetch, log, masking, tray, zapret2
-from . import nfqws2
+from . import cores, engine, fetch, log, masking, nfqws2, tray, zapret2
 from . import tailscale as ts
 from .apply import singbox_process as generations
 from .config import SINGBOX_VERSION, XRAY_VERSION, Config, probe_bytes
@@ -42,10 +41,10 @@ from .net.capture import Capture
 from .paths import Paths
 from .sbcore import binary as sbbinary
 from .store import Store
+from .watch import scan, status, target
 from .watch import checks as probes
 from .watch import hosts as probehosts
 from .watch import resolvers as resolving
-from .watch import scan, status, target
 from .xraycore import binary, metrics
 
 OK, WARN, FAIL = "OK", "WARN", "FAIL"

@@ -111,7 +111,10 @@ def _table(headers: list[str], rows: list[list[str]], empty: str) -> str:
 
 
 def _lan_device_routes(capture: dict, captured_route: str) -> tuple[str, set[str]]:
-    if capture.get("capture_failed") or capture.get("routes_unknown") or capture.get("cleanup_errors"):
+    if (
+        capture.get("capture_failed") or capture.get("routes_unknown")
+        or capture.get("cleanup_errors")
+    ):
         return "нет данных", set()
     mode, lan = capture.get("mode"), capture.get("lan")
     if mode in ("none", "off", "open") or lan is False:
@@ -171,7 +174,8 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
                  and observed_capture.get("mode") == "on" and observed_capture.get("loaded") is True
                  and observed_capture.get("lifecycle") not in ("connecting", "blocked")
                  and not any(observed_capture.get(key) for key in (
-                     "blocked", "inbound_missing", "capture_failed", "routes_unknown", "cleanup_errors",
+                     "blocked", "inbound_missing", "capture_failed", "routes_unknown",
+                     "cleanup_errors",
                  )))
         captured_route = "мимо VPN" if ready else "нет данных"
         detail = ("Шлюз работает без VPN. Выбранные домены обслуживает zapret2."
@@ -242,7 +246,8 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
                         "запасных нет"))
 
     device_route, bypass = (
-        _lan_device_routes(capture or {}, captured_route) if 0 <= age <= 180 else ("нет данных", set())
+        _lan_device_routes(capture or {}, captured_route) if 0 <= age <= 180
+        else ("нет данных", set())
     )
     rows = [
         [
@@ -280,8 +285,12 @@ def render_page(snapshot: dict | None, devices: list[dict], *, now: float | None
                            f"попыток {_esc(actual['attempts'])}{_esc(extra)}.</p>")
             for name, size in (actual.get("quota_bytes") or {}).items():
                 quota = status.size_text(size)
-                traffic.append(f"<p>«{_esc(name)}»: {_esc(quota)} квоты по множителям проверок.</p>")
-        traffic.extend(f'<p class="note">{_esc(warning)}</p>' for warning in budget.get("warnings") or [])
+                traffic.append(
+                    f"<p>«{_esc(name)}»: {_esc(quota)} квоты по множителям проверок.</p>",
+                )
+        traffic.extend(
+            f'<p class="note">{_esc(warning)}</p>' for warning in budget.get("warnings") or []
+        )
         if traffic:
             parts.extend(("<h2>Трафик проверок</h2>", *traffic))
     for name, quota in (snapshot.get("quota") or {}).items():
@@ -411,8 +420,8 @@ class StatusPage:
         origin = handler.headers.get("Origin")
         host = handler.headers.get("Host", "")
         site = handler.headers.get("Sec-Fetch-Site")
-        if (origin is not None and origin.lower() != f"http://{host.lower()}"
-                or site is not None and site.lower() != "same-origin"):
+        if ((origin is not None and origin.lower() != f"http://{host.lower()}")
+                or (site is not None and site.lower() != "same-origin")):
             self._send(handler, HTTPStatus.FORBIDDEN, login_page, _LOGIN, True)
             return
         if handler.headers.get_content_type() != "application/x-www-form-urlencoded":

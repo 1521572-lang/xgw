@@ -1631,7 +1631,8 @@ def test_manual_refresh_survives_a_source_change_during_a_subscription_poll(
             monkeypatch.setattr(successor, "_hold_new", hold)
             successor.tick()
             assert successor.collected == [True] and not successor.refresh_pending
-            assert successor.inventory is successor.source and successor.inventory is not old_poll.inventory
+            assert successor.inventory is successor.source
+            assert successor.inventory is not old_poll.inventory
             hold.assert_called_once_with(successor.source, admit=True)
         finally:
             successor.store.close()
@@ -1951,9 +1952,8 @@ def test_stop_attempts_background_drain_and_store_close_after_an_early_error(dae
     stop = threading.Event()
     timing = ShutdownTiming(stop)
     observed = []
-    with pytest.raises(RuntimeError, match="reload"):
-        with timing.cleanup("before_signal"):
-            raise RuntimeError("reload")
+    with pytest.raises(RuntimeError, match="reload"), timing.cleanup("before_signal"):
+        raise RuntimeError("reload")
     assert timing.failed_phases == []
 
     def close_desync(**_kwargs):
@@ -1981,7 +1981,9 @@ def test_stop_attempts_background_drain_and_store_close_after_an_early_error(dae
     daemon.store = Store(daemon.paths.db_file)
     assert observed == ["retire_desync", "background", "usage", "diary"]
     assert timing.failed_phases == ["retire_desync", "usage", "diary"]
-    assert set(timing.phases) == {"finish_tick", "retire_desync", "background", "usage", "diary", "store"}
+    assert set(timing.phases) == {
+        "finish_tick", "retire_desync", "background", "usage", "diary", "store",
+    }
     with pytest.raises(sqlite3.ProgrammingError):
         original_store.conn.execute("PRAGMA quick_check")
 

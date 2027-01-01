@@ -1342,6 +1342,7 @@ def render_status(status: dict) -> str:
     if events:
         lines.append("Последние события:")
         lines.extend(
-            f"  {_clock(event.get('ts'))}  {event['kind']}: {event['detail']}" for event in events[:8]
+            f"  {_clock(event.get('ts'))}  {event['kind']}: {event['detail']}"
+            for event in events[:8]
         )
     return "\n".join(lines)

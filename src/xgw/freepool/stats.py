@@ -294,7 +294,10 @@ def average_speed(row: dict) -> float | None:
     """Средняя скорость по взвешенной сумме и длительности замера."""
     weighted_sum = row.get("speed_s")
     measured_seconds = row.get("speed_dt")
-    if weighted_sum is None or weighted_sum < 0 or measured_seconds is None or measured_seconds <= 0:
+    if (
+        weighted_sum is None or weighted_sum < 0
+        or measured_seconds is None or measured_seconds <= 0
+    ):
         return None
     try:
         speed = weighted_sum / measured_seconds

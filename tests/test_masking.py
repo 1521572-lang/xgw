@@ -88,7 +88,9 @@ def test_validator_does_not_disclose_finalmask_values_or_share_link(monkeypatch,
         "clients": [[{"packet": [packet]}]],
     }
     config = {"outbounds": [
-        {"streamSettings": {"finalmask": {"tcp": [{"type": "header-custom", "settings": options}]}}},
+        {"streamSettings": {
+            "finalmask": {"tcp": [{"type": "header-custom", "settings": options}]}
+        }},
     ]}
     message = (
         f"config rejected: {options['key']} {options['password']} {options['secret']} "

@@ -210,7 +210,7 @@ def xray_ports(config):
 
 def _drain_deadline(old):
     until = old.get("until")
-    if type(until) not in (int, float) or isinstance(until, float) and not math.isfinite(until):
+    if type(until) not in (int, float) or (isinstance(until, float) and not math.isfinite(until)):
         return None
     return until
 

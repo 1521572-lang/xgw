@@ -128,8 +128,10 @@ class Uninstaller:
                 continue
             if unit == cores.BOOT_UNIT:
                 if (self.paths.systemd_dir / unit).exists():
-                    self.runner(["systemctl", "stop", *(cores.boot_unit(core) for core in cores.CORES)],
-                                timeout=60.0, check=False)
+                    self.runner(
+                        ["systemctl", "stop", *(cores.boot_unit(core) for core in cores.CORES)],
+                        timeout=60.0, check=False,
+                    )
                 continue
             if (self.paths.systemd_dir / unit).exists():
                 self.runner(

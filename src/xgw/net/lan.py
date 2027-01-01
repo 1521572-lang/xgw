@@ -99,7 +99,9 @@ def read_default_route_interface(runner: cmd.Runner) -> str | None:
     return None if malformed else ""
 
 
-def default_route_interfaces(runner: cmd.Runner = cmd.run, *, ipv6: bool = False) -> tuple[str, ...]:
+def default_route_interfaces(
+    runner: cmd.Runner = cmd.run, *, ipv6: bool = False,
+) -> tuple[str, ...]:
     """Интерфейсы маршрутов по умолчанию, включая равноправные следующие хопы."""
     devices: dict[str, None] = {}
     for route in _default_routes(runner, ipv6) or []:

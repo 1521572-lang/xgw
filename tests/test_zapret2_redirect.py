@@ -142,7 +142,9 @@ def test_cdn_range_vpn_control_follows_only_one_in_scope_redirect(
         assert kwargs["range_end"] == kwargs["min_body"] == z.PROBE_BYTES
         assert kwargs["require_exact_range"] is True
         if len(calls) == 1:
-            return DownloadResult(False, status=302, kind="http", phase="headers", location=location)
+            return DownloadResult(
+                False, status=302, kind="http", phase="headers", location=location,
+            )
         assert len(calls) == 2 and final_http is not None
         assert 0 < kwargs["max_total"] <= z.VPN_CONTROL_SECONDS
         return DownloadResult(

@@ -190,7 +190,9 @@ def test_vpn_control_reads_route_for_current_socket_only(rig, monkeypatch):
 
     def journal(epoch, start, end):
         assert (epoch, start, end) == (EPOCH, 100100000, 100600000)
-        return [record(f"from 127.0.0.1:17002 accepted //trace.example.test:443 [http-in -> {NATIVE}]")]
+        return [
+            record(f"from 127.0.0.1:17002 accepted //trace.example.test:443 [http-in -> {NATIVE}]")
+        ]
 
     monkeypatch.setattr(vpn_control.checks, "http_get_via_proxy", probe)
     monkeypatch.setattr(vpn_access, "_journal_rows", journal)

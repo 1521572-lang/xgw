@@ -562,7 +562,9 @@ sys.exit(not verify_owner(run, sys.argv[1], int(sys.argv[2])))
 
     def gate_open() -> bool:
         result = box.run("nft", "-j", "list", "set", "inet", "xgw_guard", zapret2.LIVE)
-        return any(item.get("set", {}).get("elem") for item in json.loads(result.stdout)["nftables"])
+        return any(
+            item.get("set", {}).get("elem") for item in json.loads(result.stdout)["nftables"]
+        )
 
     def standalone_confirmed() -> bool:
         state = _panel_state(gw)
@@ -578,7 +580,9 @@ sys.exit(not verify_owner(run, sys.argv[1], int(sys.argv[2])))
                 and selected.get("without_vpn") is False)
 
     with _standalone_fixture_config(gw):
-        assert wait_for(standalone_confirmed, 120), box.journal("xgw", 60) + box.journal(zapret2.UNIT)
+        assert wait_for(standalone_confirmed, 120), (
+            box.journal("xgw", 60) + box.journal(zapret2.UNIT)
+        )
         assert ownership() and gate_open() and zapret2.active(stand.applied())
         assert wait_for(lambda: _exit_ip(gw) == DIRECT, 30)
         assert stand.exit_ip("gw") == DIRECT
@@ -1364,11 +1368,15 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     def copy_units(destination, contents, metadata):
         for name, body in contents.items():
             mode, uid, gid = metadata[name]
-            atomic_write_bytes(destination / name, body, mode=mode, owner=(uid, gid), strict_sync=True)
+            atomic_write_bytes(
+                destination / name, body, mode=mode, owner=(uid, gid), strict_sync=True,
+            )
 
     def model_local_fragments():
         omitted = {
-            "xgw.service": {"MemoryDenyWriteExecute", "SystemCallErrorNumber", "SystemCallFilter", "UMask"},
+            "xgw.service": {
+                "MemoryDenyWriteExecute", "SystemCallErrorNumber", "SystemCallFilter", "UMask",
+            },
             "xgw-core-recover@.service": {"CapabilityBoundingSet", "PrivateNetwork", "UMask"},
         }
         for name, keys in omitted.items():
@@ -1394,7 +1402,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
         }
         for kind in ("xray", "sing-box"):
             unit = f"xgw-core-recover@{kind}.service"
-            effective = properties(unit, "PrivateNetwork", "UMask", "ReadWritePaths", "NeedDaemonReload")
+            effective = properties(
+                unit, "PrivateNetwork", "UMask", "ReadWritePaths", "NeedDaemonReload",
+            )
             assert effective["PrivateNetwork"] == "yes" and effective["UMask"] == "0077", unit
             assert effective["NeedDaemonReload"] == "no", unit
             writable = {path.removeprefix("-") for path in effective["ReadWritePaths"].split()}
@@ -1408,7 +1418,9 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
 
         def check_asset(name, url, kind, *options):
             expected = (source / "src/xgw/ui" / name).read_bytes()
-            assert expected and (installed_code / "ui" / name).read_bytes() == expected, (phase, name)
+            assert expected and (installed_code / "ui" / name).read_bytes() == expected, (
+                phase, name
+            )
             response_body = box.share / f"served-{name}"
             response = box.run(
                 "curl", "--noproxy", "*", "--fail", "--silent", "--show-error",
@@ -1417,9 +1429,12 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
                 *options, url, check=False, timeout=30,
             )
             status = response.stdout.strip()
-            assert response.returncode == 0 and status == "200", (phase, name, response.returncode, status)
+            assert response.returncode == 0 and status == "200", (
+                phase, name, response.returncode, status
+            )
             assert response_body.read_bytes() == expected, (phase, name)
-            print(f"RELEASE_PANEL_{kind} {phase} SHA256={hashlib.sha256(expected).hexdigest()}", flush=True)
+            digest = hashlib.sha256(expected).hexdigest()
+            print(f"RELEASE_PANEL_{kind} {phase} SHA256={digest}", flush=True)
 
         check_asset("app.js", f"{panel_url}/app.js", "JS")
         login = _xgw(gw, "panel", timeout=30)
@@ -1446,14 +1461,18 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             files.update({
                 "LAUNCHER": ("vpn_ui/main_xgw.py", "_desktop/vpn_ui/main_xgw.py"),
                 "GUI_MANIFEST": ("src/xgw/gui/proton-files.txt", "gui/proton-files.txt"),
-                "GUI_MAP": ("vpn_ui/assets/map_points.json", "_desktop/vpn_ui/assets/map_points.json"),
+                "GUI_MAP": (
+                    "vpn_ui/assets/map_points.json", "_desktop/vpn_ui/assets/map_points.json"
+                ),
             })
         expected = {}
         for label, (original, installed) in files.items():
             original_path = source / original
             installed_path = installed_code / installed
             if label == "GUI_LOCATIONS" and source == previous and not original_path.is_file():
-                assert not installed_path.exists() and not installed_path.is_symlink(), (phase, label)
+                assert not installed_path.exists() and not installed_path.is_symlink(), (
+                    phase, label
+                )
                 expected[label] = None
                 continue
             contents = original_path.read_bytes()
@@ -1502,7 +1521,9 @@ if "LAUNCHER" in paths:
 print(json.dumps(observed))
 """
         arguments = json.dumps({label: installed for label, (_, installed) in files.items()})
-        observed = json.loads(box.run("python3", "-I", "-B", "-c", probe, arguments, timeout=30).stdout)
+        observed = json.loads(
+            box.run("python3", "-I", "-B", "-c", probe, arguments, timeout=30).stdout
+        )
         if gui_assets:
             stamp = observed.pop("STAMP")
             if source == release:

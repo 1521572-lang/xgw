@@ -70,7 +70,9 @@ def test_cli_status_selects_endpoint_and_returns_the_expected_fields(monkeypatch
 
 
 @pytest.mark.parametrize("code", [404, 503])
-def test_cli_summary_reports_unavailable_reader_without_retrying_overview(monkeypatch, capsys, code):
+def test_cli_summary_reports_unavailable_reader_without_retrying_overview(
+    monkeypatch, capsys, code,
+):
     def request(path):
         assert path == "/api/zapret2/status"
         raise client._HTTPFailure(code)

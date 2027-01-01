@@ -96,7 +96,9 @@ def test_preview_renders_zapret2_on_open_and_refresh(dashboard, theme):
 def test_degraded_gateway_exposes_member_probe_counts(dashboard, results, damaged, summary):
     window, data = dashboard
     bridge, status = window.bridge, window.details.status
-    members = [{**row, "alive": result} for row, result in zip(data["members"], results, strict=True)]
+    members = [
+        {**row, "alive": result} for row, result in zip(data["members"], results, strict=True)
+    ]
     if damaged:
         members[-1] = None
     degraded = {**data, "state": "DEGRADED", "members": members}

@@ -114,7 +114,9 @@ class WorkerSlot:
                 overflow = owner.counters[0] - previous.counters[0]
                 netlink = owner.counters[1] - previous.counters[1]
                 if overflow or netlink:
-                    self._event("queue_drops", lease, overflow_delta=overflow, netlink_delta=netlink)
+                    self._event(
+                        "queue_drops", lease, overflow_delta=overflow, netlink_delta=netlink,
+                    )
             else:
                 self._queue_series += 1
             return self._observe_progress(lease, owner, continuous)
@@ -259,7 +261,8 @@ def current_queue_counters(journal: object, now: float) -> dict | None:
         return None
     last = events[-1]
     if (not isinstance(value, dict) or any(key not in value for key in COUNTER_FIELDS)
-            or not isinstance(last, dict) or last.get("phase") not in ("owner_verified", "queue_drops")
+            or not isinstance(last, dict)
+            or last.get("phase") not in ("owner_verified", "queue_drops")
             or any(value[key] != last.get(key) for key in ("unit", "queue", "generation"))):
         return None
     at = value["at"]

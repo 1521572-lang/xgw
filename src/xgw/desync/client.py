@@ -17,7 +17,11 @@ from .monitor_budget import MAX_TIME, budget_summary
 from .monitor_expiry import cdn_expiry_summary, valid_cdn_deadline
 from .monitor_policy import policy_changes, policy_label
 from .monitor_probes import (
-    MAX_SAMPLE_GAP_SECONDS, exact_range_verified, matched_policy, probe_summary, vpn_probe_attempts,
+    MAX_SAMPLE_GAP_SECONDS,
+    exact_range_verified,
+    matched_policy,
+    probe_summary,
+    vpn_probe_attempts,
 )
 from .monitor_queue import queue_losses, queue_strategy
 from .monitor_recovery import recovery_summary, valid_status_time
@@ -119,7 +123,8 @@ def observation(state):
         "probes": {
             name: {
                 **{k: row[k] for k in ("ok", "phase", "kind", "elapsed_ms", "http", "connect_http",
-                                       "bytes", "started_at", "first_tls_timeout_ms", "range_verified")
+                                       "bytes", "started_at", "first_tls_timeout_ms",
+                                       "range_verified")
                    if k in row
                    and (k != "connect_http" or (type(row[k]) is int and 0 <= row[k] <= 599))
                    and (k != "range_verified" or (name == "cdn" and type(row[k]) is bool))},
@@ -248,8 +253,9 @@ def analyze(path):
         "policy_changes": policy_changes(rows),
         "queue_losses": queue_losses(rows),
         "policy_state_intervals": {
-            "seconds_by_policy_and_state": {mode: dict(states)
-                                            for mode, states in seconds_by_policy_and_state.items()},
+            "seconds_by_policy_and_state": {
+                mode: dict(states) for mode, states in seconds_by_policy_and_state.items()
+            },
             "unconfirmed_seconds": unconfirmed_policy_state,
         },
         "note": "Sampled status and probe outcomes do not prove playback or a free-pool recovery."}
@@ -356,7 +362,9 @@ def _matrix_outcome(row: dict) -> str:
     if reason == CDN_EXPIRED:
         return "expired_cdn_url"
     if row["state"] == "timeout":
-        if row.get("wait_stage") in ("status_stale", "policy_pending", "matched_other", "no_sample"):
+        if row.get("wait_stage") in (
+            "status_stale", "policy_pending", "matched_other", "no_sample",
+        ):
             return "control_wait_timeout"
         return "trial_timeout"
     target = {"youtube_page_probe_failed": "page", "youtube_cdn_probe_failed": "cdn"}.get(reason)
@@ -531,7 +539,8 @@ def main():
                 elif args.action == "import-flowseal":
                     action, body["import"] = "import", "flowseal_alt9"
                 elif args.action == "flowseal-exclusions":
-                    action, body["settings"] = "settings", {"flowseal_exclude_domains": args.domains}
+                    action = "settings"
+                    body["settings"] = {"flowseal_exclude_domains": args.domains}
                 else:
                     action = "job/" + args.action
                 result = client.request("/api/zapret2/" + action, body)

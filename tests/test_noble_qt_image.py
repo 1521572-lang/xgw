@@ -56,12 +56,16 @@ def test_seal_rejects_mismatched_environment_before_creating_cache(tmp_path, dis
     assert not sealed.exists()
 
 
-@pytest.mark.parametrize("problem", ("base", "image-pin", "manifest-pin", "record", "image", "manifest"))
+@pytest.mark.parametrize(
+    "problem", ("base", "image-pin", "manifest-pin", "record", "image", "manifest"),
+)
 def test_overlay_rejects_changed_or_unpinned_qt_inputs(tmp_path, disks, problem):
     base, prepared, serial, environment = disks
     accepted_sha, environment_sha = images.digest(base), images.digest(environment)
     sealed = tmp_path / "cache"
-    record = cache.seal(base, accepted_sha, prepared, sealed, environment, environment_sha, serial, 0)
+    record = cache.seal(
+        base, accepted_sha, prepared, sealed, environment, environment_sha, serial, 0,
+    )
     image_sha = record["image_sha256"]
     if problem == "base":
         accepted_sha = "1" * 64

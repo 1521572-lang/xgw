@@ -1050,7 +1050,10 @@ class SubscriptionsPage(QWidget):
         subscriptions = listing.subscriptions(self.state)
         current = next((item for item in subscriptions if item.name == sub.name), None)
         now_only_source = len(subscriptions) == 1 and not listing.links(self.state)
-        if current is None or current.managed != sub.managed or (not only_source and now_only_source):
+        if (
+            current is None or current.managed != sub.managed
+            or (not only_source and now_only_source)
+        ):
             self.main.statusBar().showMessage(
                 "Список подписок изменился. Откройте подтверждение снова.", 8000,
             )
@@ -1064,7 +1067,9 @@ class SubscriptionsPage(QWidget):
             return
         if generation != client.session_generation:
             return
-        if not any(key == identifier and managed for key, _label, managed in listing.links(self.state)):
+        if not any(
+            key == identifier and managed for key, _label, managed in listing.links(self.state)
+        ):
             self.main.statusBar().showMessage(
                 "Список ссылок изменился. Откройте подтверждение снова.", 8000,
             )

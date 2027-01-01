@@ -71,7 +71,9 @@ def test_release_window_observations_are_read_only(
         registration.update(drop_ins=["xgw.service"], reload_pending=["xgw.service"])
     monkeypatch.setattr(check, "systemd_registration", lambda: registration)
     invocation = "a" * 32
-    identity = check.DaemonIdentity(invocation, 123, updated + (0.25 if daemon_case == "previous" else -1))
+    identity = check.DaemonIdentity(
+        invocation, 123, updated + (0.25 if daemon_case == "previous" else -1)
+    )
     after = identity
     if daemon_case == "changed":
         after = identity._replace(invocation="b" * 32)
@@ -85,7 +87,8 @@ def test_release_window_observations_are_read_only(
     assert result["blocked_by"] == blocked_by
     assert "desktop_entrypoints" not in result
     assert result.get("systemd") == (registration if inspect_systemd else None)
-    assert result.get("daemon_snapshot") == ("current" if daemon_case == "overrides" else daemon_case)
+    expected = "current" if daemon_case == "overrides" else daemon_case
+    assert result.get("daemon_snapshot") == expected
     assert result["release_bundle"]["target"] == ("BLOCKED" if changes else "ABSENT")
     output = json.dumps(result)
     assert "private-server" not in output and invocation not in output
@@ -221,7 +224,9 @@ def test_session_desktop_entrypoint_resolves_id_in_precedence_order(
         "source": "VALID", "target": "ABSENT",
     })
     monkeypatch.setattr(check.runtime, "read_snapshot", lambda _root: {})
-    monkeypatch.setattr(check.runtime, "snapshot_summary", lambda *_args, **_kwargs: {"reasons": []})
+    monkeypatch.setattr(
+        check.runtime, "snapshot_summary", lambda *_args, **_kwargs: {"reasons": []},
+    )
     observation = check.assess(tmp_path, tmp_path, root, inspect_desktop_entrypoints=True,
                                desktop_data_dirs=dirs)
     assert observation["session_desktop_entrypoint"] == {"state": state, "source": source}
@@ -234,7 +239,8 @@ def test_session_desktop_entrypoint_resolves_id_in_precedence_order(
 
 @pytest.mark.parametrize(("data_home", "data_dirs", "expected"), [
     ("", "", ("/home/test/.local/share", "/usr/local/share", "/usr/share")),
-    ("/custom/user", "/custom/first:/custom/second", ("/custom/user", "/custom/first", "/custom/second")),
+    ("/custom/user", "/custom/first:/custom/second",
+     ("/custom/user", "/custom/first", "/custom/second")),
     ("relative", "relative:/usr/share::/usr/local/share",
      ("/home/test/.local/share", "/usr/share", "/usr/local/share")),
 ])
@@ -313,7 +319,9 @@ def test_daemon_identity_requires_a_live_invocation_and_start_time(monkeypatch, 
 def _unit_paths(tmp_path):
     baseline, release, root = (tmp_path / name for name in ("baseline", "release", "root"))
     name = "xgw.service"
-    paths = (root / files.SYSTEMD / name, baseline / "packaging" / name, release / "packaging" / name)
+    paths = (
+        root / files.SYSTEMD / name, baseline / "packaging" / name, release / "packaging" / name,
+    )
     for path in paths:
         path.parent.mkdir(parents=True)
     return baseline, release, root, name, paths
@@ -353,14 +361,16 @@ def test_unit_directive_changes_ignores_comments_and_reports_pure_reordering(tmp
     old.write_text("[Unit]\nDescription=XGW\nWants=one two\n")
     updated.write_text("[Unit]\nWants=one two\nDescription=XGW\n")
     result = check.unit_directive_changes(baseline, release, root, [name])
-    expected = {"added_locally": [], "missing_locally": [], "changed_values": [], "reordered_only": False}
+    expected = {
+        "added_locally": [], "missing_locally": [], "changed_values": [], "reordered_only": False,
+    }
     assert result[name]["baseline"] == expected
     assert result[name]["release"] == {**expected, "reordered_only": True}
 
 
 @pytest.mark.parametrize("problem", ("symlink", "incomplete", "missing_baseline"))
 def test_unit_directive_changes_reports_unclassified_inputs(tmp_path, problem):
-    baseline, release, root, name, (installed, old, updated) = _unit_paths(tmp_path)
+    baseline, release, root, name, (installed, _old, updated) = _unit_paths(tmp_path)
     content = "[Unit]\nDescription=XGW\n"
     updated.write_text(content)
     if problem == "missing_baseline":
@@ -394,7 +404,9 @@ def test_readiness_blocks_incomplete_unit_directive_comparison(tmp_path, monkeyp
         "source": "VALID", "target": "ABSENT",
     })
     monkeypatch.setattr(check.runtime, "read_snapshot", lambda _root: {})
-    monkeypatch.setattr(check.runtime, "snapshot_summary", lambda *_args, **_kwargs: {"reasons": []})
+    monkeypatch.setattr(
+        check.runtime, "snapshot_summary", lambda *_args, **_kwargs: {"reasons": []},
+    )
 
     observation = check.assess(baseline, release, root, inspect_unit_directives=True)
 

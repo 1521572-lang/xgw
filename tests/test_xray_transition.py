@@ -99,10 +99,7 @@ def test_preflight_rejects_configuration_changed_during_check(checkout, monkeypa
 ])
 def test_preflight_stops_while_a_transition_is_unsettled(checkout, monkeypatch, which, reason):
     paths, candidate, _ = checkout
-    if which == "api":
-        path = paths.api_dirty_file
-    else:
-        path = cores._pending_update(paths, "xray")
+    path = paths.api_dirty_file if which == "api" else cores._pending_update(paths, "xray")
     atomic_write_json(path, {})
     monkeypatch.setattr(update.validate, "validate_config", lambda *args: pytest.fail("validated"))
     assert update.preflight_transition(paths, candidate) == {

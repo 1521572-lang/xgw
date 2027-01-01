@@ -72,7 +72,9 @@ def test_pinned_singbox_is_in_the_preflight():
 
 
 @pytest.mark.parametrize("arch", ["amd64", "arm64"])
-def test_reviewed_release_checks_its_archive_before_both_attestations(tmp_path, monkeypatch, capsys, arch):
+def test_reviewed_release_checks_its_archive_before_both_attestations(
+    tmp_path, monkeypatch, capsys, arch,
+):
     version = "1.14.9"
     archive = tmp_path / f"sing-box-{version}-linux-{arch}.tar.gz"
     other_arch = "arm64" if arch == "amd64" else "amd64"
@@ -153,5 +155,6 @@ def test_reviewed_archives_require_every_download_and_signature(
     assert verified == (downloads[1:] if failed_phase == "download" else downloads)
     assert not any(archive.parent.exists() for archive in downloads)
     captured = capsys.readouterr()
-    assert captured.out.splitlines()[-1] == ("ATTESTATIONS=FAIL" if failed_phase else "ATTESTATIONS=PASS")
+    expected = "ATTESTATIONS=FAIL" if failed_phase else "ATTESTATIONS=PASS"
+    assert captured.out.splitlines()[-1] == expected
     assert captured.err.count("ARCHIVE_FAIL") == int(failed_phase is not None)

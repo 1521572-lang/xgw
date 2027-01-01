@@ -637,7 +637,9 @@ def test_bulk_speed_keeps_unknown_member_until_observatory_updates(daemon, outco
     assert not daemon.speed_pending and "speed_wait" not in daemon.status()
 
 
-@pytest.mark.parametrize(("ready_spares", "answered"), [(False, True), (True, True), (False, False)])
+@pytest.mark.parametrize(
+    ("ready_spares", "answered"), [(False, True), (True, True), (False, False)],
+)
 def test_bulk_speed_starts_before_xray_has_observed_members(
     daemon, monkeypatch, ready_spares, answered,
 ):

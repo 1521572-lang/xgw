@@ -153,7 +153,9 @@ def test_temporary_xray_probes_use_flat_settings_when_required(tmp_path, monkeyp
         raise OSError("fixture stopped before launch")
 
     with pytest.raises(shadow.ShadowError, match="fixture stopped"):
-        shadow.probe(outbound, cfg, xray, url="https://example.invalid", run_dir=tmp_path, spawn=spawn)
+        shadow.probe(
+            outbound, cfg, xray, url="https://example.invalid", run_dir=tmp_path, spawn=spawn,
+        )
     outcome = probe.check_xray(variant, cfg, xray, tmp_path, spawn=spawn)
     assert outcome.stage == "core_start"
     assert captured == [ENDPOINT | ACCOUNTS["socks"], ENDPOINT | ACCOUNTS["socks"]]

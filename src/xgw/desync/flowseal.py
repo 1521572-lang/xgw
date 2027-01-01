@@ -142,7 +142,8 @@ def live_arguments(domains=YOUTUBE_DOMAINS, *, exclusions=()) -> list[str]:
     source, translation = load_catalog(LIVE_ROOT)
     assets_dir = LIVE_ROOT / "alt9" / "assets"
     blocks, _, sources, _ = _profile_plan(
-        translation["configurations"][LIVE_PROFILE], "youtube", assets_dir, hosts=hosts, exclusions=local,
+        translation["configurations"][LIVE_PROFILE], "youtube", assets_dir, hosts=hosts,
+        exclusions=local,
     )
     empty = {"bytes": 0, "sha256": hashlib.sha256(b"").hexdigest()}
     for name, upstream in sources.items():

@@ -226,10 +226,13 @@ def main() -> int:
             private_path(args.state_dir, directory=True)
             snapshot = args.state_dir / "playback-shadow.json"
             if args.command == "exclusions":
-                report = {"state": "exclusions", "contexts": sorted(read_exclusions(args.state_dir / EXCLUSIONS)),
+                report = {"state": "exclusions",
+                          "contexts": sorted(read_exclusions(args.state_dir / EXCLUSIONS)),
                           "apply": False}
             elif args.command in ("exclude", "restore"):
-                report = update_exclusions(args.state_dir, args.context, exclude=args.command == "exclude")
+                report = update_exclusions(
+                    args.state_dir, args.context, exclude=args.command == "exclude",
+                )
             elif args.command == "rebuild":
                 with file_lock(args.state_dir / ".playback-shadow.lock", timeout=3, mode=0o600):
                     rows, revision = read_history(args.history)

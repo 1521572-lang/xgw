@@ -753,7 +753,9 @@ def traffic_report(data: dict, days: int) -> TrafficReport:
         return size(value)
 
     def row(name: str, item: dict, detail: str = "") -> TrafficRow:
-        return TrafficRow(str(name), format_bytes(item["down"]), format_bytes(item["up"]), str(detail))
+        return TrafficRow(
+            str(name), format_bytes(item["down"]), format_bytes(item["up"]), str(detail),
+        )
 
     devices = tuple(row(item.get("name") or "Без имени", item, item.get("ip") or "")
                     for item in data["devices"])

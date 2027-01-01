@@ -198,7 +198,9 @@ def power(state: dict | None, stale: bool, *, acting: bool = False) -> Power:
               or ("members" in state and not state["members"]
                   and not (pool_flow(state) or {}).get("server"))):
             title, hero = "VPN не подтверждён", "warn"
-            sub = str(capture.get("lifecycle_reason") or "Ожидается подтверждение маршрута через VPN.")
+            sub = str(
+                capture.get("lifecycle_reason") or "Ожидается подтверждение маршрута через VPN.",
+            )
     elif mode == "open":
         title, sub, hero = ("VPN временно снят",
                             "Xray недоступен — трафик идёт напрямую, пока он не вернётся", "warn")

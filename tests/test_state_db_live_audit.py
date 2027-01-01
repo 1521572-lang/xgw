@@ -11,7 +11,9 @@ from xgw.store import Store
 
 
 @pytest.mark.parametrize(("journal", "page_size"), [("delete", 4096), ("wal", 8192)])
-def test_backup_keeps_committed_data_and_has_no_journal_sidecars(tmp_path, capsys, journal, page_size):
+def test_backup_keeps_committed_data_and_has_no_journal_sidecars(
+    tmp_path, capsys, journal, page_size,
+):
     source = tmp_path / "source.db"
     with closing(sqlite3.connect(source)) as conn:
         conn.execute(f"PRAGMA page_size={page_size}")

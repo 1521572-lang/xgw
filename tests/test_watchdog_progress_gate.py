@@ -47,11 +47,15 @@ def test_wait_progress_ignores_old_step_and_waits_for_new_completion(gate, tmp_p
     step.update(details_s={}, planned_scan_deferred=False)
     write_progress(path, 10_000_000_000, at=now[0], step=step)
     assert gate.progress_state(path, 10_000_000_000, 12.0, require_details=True) == "ready"
-    assert gate.progress_state(path, 10_000_000_000, 12.0, require_provider=True) == "invalid_format"
+    assert gate.progress_state(
+        path, 10_000_000_000, 12.0, require_provider=True
+    ) == "invalid_format"
     step["provider_attempts"] = 0
     write_progress(path, 10_000_000_000, at=now[0], step=step)
     assert gate.progress_state(path, 10_000_000_000, 12.0, require_provider=True) == "ready"
-    assert gate.progress_state(path, 10_000_000_000, 12.0, require_scan_slot=True) == "invalid_format"
+    assert gate.progress_state(
+        path, 10_000_000_000, 12.0, require_scan_slot=True
+    ) == "invalid_format"
     step.update(queue_probe_count=0, scan_deferred_for_step=True)
     write_progress(path, 10_000_000_000, at=now[0], step=step)
     assert gate.progress_state(path, 10_000_000_000, 12.0, require_scan_slot=True) == "ready"

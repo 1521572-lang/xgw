@@ -226,7 +226,9 @@ def private_path(path: Path, *, directory: bool = False) -> None:
         raise ValueError("private_path_required")
 
 
-def sample_curl(curl: Path, body: Path, config: str) -> tuple[int, list[tuple[float, int]], dict, bool]:
+def sample_curl(
+    curl: Path, body: Path, config: str,
+) -> tuple[int, list[tuple[float, int]], dict, bool]:
     """Run a bounded curl transfer and sample its unbuffered output until exit."""
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
     with tempfile.TemporaryFile() as metadata:
@@ -288,7 +290,8 @@ def run_probe(spec: dict, curl: Path, output: Path) -> dict:
             spec["address"]):
         verdict = "ENDPOINT_MISMATCH"
     # Do not copy server-controlled strings into a public result.
-    result.update(verdict=verdict, curl_exit=returncode, samples=samples, output_buffering="disabled",
+    result.update(verdict=verdict, curl_exit=returncode, samples=samples,
+                  output_buffering="disabled",
                   bytes=samples[-1][1], seconds=samples[-1][0],
                   media_type_ok=str(meta.get("content_type", "")).lower()
                   .startswith(("video/", "audio/")))

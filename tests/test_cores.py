@@ -102,7 +102,9 @@ def test_the_pinned_singbox_hash_belongs_to_its_own_version_only():
     name = sbbinary.asset_name("v1.14.4", *LINUX64)
     newer = sbbinary.Release("v1.14.4", {name: ("https://s/a", "b" * 64)})
     assert sbbinary.expected_sha256(newer, name, *LINUX64) == "b" * 64
-    reviewed = sbbinary.release_from_api(_singbox_release(f"v{config.SINGBOX_VERSION}", digest=False))
+    reviewed = sbbinary.release_from_api(
+        _singbox_release(f"v{config.SINGBOX_VERSION}", digest=False),
+    )
     name = sbbinary.asset_name(reviewed.tag, *LINUX64)
     assert sbbinary.expected_sha256(reviewed, name, *LINUX64) == sbbinary.PINNED_SHA256[LINUX64]
     for version in (config.SINGBOX_VERSION, "1.14.3"):
@@ -181,8 +183,10 @@ def test_core_check_ignores_damaged_assets_and_keeps_valid_releases(tmp_path, gi
     bad_sha["assets"][0]["digest"] = "sha256:0123"
     github.singbox = [bad_sha, _singbox_release("v1.14.4"), _singbox_release("v1.14.3")]
 
-    record, events = cores.check(config.Config(), paths, {"xray": (26, 10, 21), "sing-box": (1, 14, 3)},
-                                platform=LINUX64)
+    record, events = cores.check(
+        config.Config(), paths, {"xray": (26, 10, 21), "sing-box": (1, 14, 3)},
+        platform=LINUX64,
+    )
     assert record["error"] == "" and len(events) == 2
     assert record["xray"]["latest"]["version"] == "26.11.2"
     assert record["sing-box"]["latest"]["version"] == "1.14.4"
@@ -212,8 +216,10 @@ def test_release_list_decoder_failure_leaves_other_core_checkable(tmp_path, gith
 
     with monkeypatch.context() as during:
         during.setattr(cores.json, "loads", decode_fixture)
-        record, events = cores.check(config.Config(), paths, {"xray": (26, 10, 21), "sing-box": (1, 14, 3)},
-                                    platform=LINUX64)
+        record, events = cores.check(
+            config.Config(), paths, {"xray": (26, 10, 21), "sing-box": (1, 14, 3)},
+            platform=LINUX64,
+        )
     assert record["xray"]["latest"] is None and "не JSON" in record["xray"]["error"]
     assert record["sing-box"]["latest"]["version"] == "1.14.4"
     assert len(events) == 1 and "sing-box 1.14.4" in events[0][0]
@@ -234,7 +240,9 @@ def test_withdrawn_installed_version_is_a_warning_with_a_notification(tmp_path, 
     assert record["xray"]["withdrawn"] is False
 
 
-@pytest.mark.parametrize(("list_through_proxy", "status"), [(False, 200), (False, 404), (True, 200)])
+@pytest.mark.parametrize(
+    ("list_through_proxy", "status"), [(False, 200), (False, 404), (True, 200)],
+)
 def test_core_check_tries_the_alternate_route_for_the_installed_tag(
     tmp_path, github, monkeypatch, list_through_proxy, status,
 ):
@@ -257,7 +265,9 @@ def test_core_check_tries_the_alternate_route_for_the_installed_tag(
     assert sum(notify for _, notify in events) == (1 if status == 404 else 0)
 
 
-def test_core_check_keeps_offers_and_retries_when_tag_cannot_be_checked(tmp_path, github, monkeypatch):
+def test_core_check_keeps_offers_and_retries_when_tag_cannot_be_checked(
+    tmp_path, github, monkeypatch,
+):
     paths = _paths(tmp_path)
     github.xray = [_xray_release("v26.10.30")]
     github.singbox.insert(0, _singbox_release("v1.14.4"))
@@ -339,7 +349,9 @@ def test_release_check_keeps_valid_history_and_replaces_deformed_fields(tmp_path
     github.xray = [_xray_release("v26.10.30", prerelease=True)]
     installed = {"xray": (26, 10, 21)}
 
-    record, events = cores.check(config.Config(), paths, installed, platform=LINUX64, now=lambda: 2000.0)
+    record, events = cores.check(
+        config.Config(), paths, installed, platform=LINUX64, now=lambda: 2000.0,
+    )
     assert record["announced"] == ["xray 26.10.30"]
     assert record["warned"] == ["xray 26.10.21"]
     assert record["xray"]["latest"]["version"] == "26.10.30"
@@ -702,7 +714,9 @@ def test_update_keeps_the_previous_version_next_to_the_new_one(gw):
 
 
 @pytest.mark.parametrize(("core", "wanted"), [("xray", "26.10.30"), ("sing-box", "1.14.4")])
-def test_update_keeps_active_path_and_previous_bundle_during_verification(gw, monkeypatch, core, wanted):
+def test_update_keeps_active_path_and_previous_bundle_during_verification(
+    gw, monkeypatch, core, wanted,
+):
     current = cores.core_bin(gw.paths, core)
     previous = cores.prev_dir(gw.paths, core) / current.name
     staging = current.parent.with_name(current.parent.name + ".new") / current.name
@@ -1572,7 +1586,9 @@ def test_run_request_takes_the_job_from_the_request_file(gw):
     (b'{"core": "xray", "action": "update", "version": "26.10.30", "reason": []}',
      "причина запуска в задании"),
 ])
-def test_core_service_discards_invalid_requests_without_replacing_the_last_result(gw, payload, error):
+def test_core_service_discards_invalid_requests_without_replacing_the_last_result(
+    gw, payload, error,
+):
     paths = gw.paths
     cores.save_state(paths, {"job": {"state": "ok", "text": "Прежний итог"}})
     before = paths.cores_state_file.read_bytes()
@@ -1650,8 +1666,10 @@ def test_panel_waits_for_pinned_core_update_to_release_its_lock(tmp_path, monkey
         raise FetchError("имитация отказа загрузки")
 
     def run():
-        results.append(update(config.Config(), paths, download=download,
-                              get_release=lambda version, **_kwargs: SimpleNamespace(tag=f"v{version}")))
+        results.append(update(
+            config.Config(), paths, download=download,
+            get_release=lambda version, **_kwargs: SimpleNamespace(tag=f"v{version}"),
+        ))
 
     worker = threading.Thread(target=run)
     starts = []
@@ -1848,13 +1866,17 @@ def _wait(instance) -> None:
         thread.join(5)
 
 
-def test_cli_and_daemon_do_not_check_core_releases_concurrently(harness, github, monkeypatch, capsys):
+def test_cli_and_daemon_do_not_check_core_releases_concurrently(
+    harness, github, monkeypatch, capsys,
+):
     paths = harness.paths
     paths.config_file.write_text("", encoding="utf-8")
     atomic_write_json(paths.cores_check_file, {"at": 1000.0, "error": ""})
     before = paths.cores_check_file.read_bytes()
     monkeypatch.setattr(cores.binary, "platform_pair", lambda: LINUX64)
-    monkeypatch.setattr(cores, "read_version", lambda core, _path: (26, 10, 21) if core == "xray" else None)
+    monkeypatch.setattr(
+        cores, "read_version", lambda core, _path: (26, 10, 21) if core == "xray" else None,
+    )
     monkeypatch.setattr(cli.engine, "bypass_mark", lambda _cfg, _logger: None)
     entered = threading.Event()
     release = threading.Event()

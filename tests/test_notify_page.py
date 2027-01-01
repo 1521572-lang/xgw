@@ -385,7 +385,9 @@ def test_server_preserves_valid_events_when_journal_rows_are_damaged(served):
     assert served.paths.status_file.read_bytes() == before
 
 
-def test_server_recovers_after_a_snapshot_exceeds_json_nesting(served, snapshot_beyond_json_nesting):
+def test_server_recovers_after_a_snapshot_exceeds_json_nesting(
+    served, snapshot_beyond_json_nesting,
+):
     payload = snapshot_beyond_json_nesting
     served.paths.status_file.write_bytes(payload)
     form = {"Content-Type": "application/x-www-form-urlencoded"}

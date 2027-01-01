@@ -67,7 +67,8 @@ def shutdown_journal_args(
     args = [
         "journalctl", "--no-pager", "--reverse", "--output=json",
         "--output-fields=MESSAGE,__REALTIME_TIMESTAMP", "--case-sensitive=yes",
-        r"--grep=(^|[[:space:]])shutdown=\{", "--lines", str(min(max(1, lines), SHUTDOWN_MAX_LINES)),
+        r"--grep=(^|[[:space:]])shutdown=\{",
+        "--lines", str(min(max(1, lines), SHUTDOWN_MAX_LINES)),
     ]
     if since is not None:
         args.append(f"--since={since}")
@@ -117,13 +118,15 @@ def _shutdown_record(line: str) -> dict:
 
 
 def show_shutdown(
-    lines: int, *, as_json: bool = False, since: str | None = None, invocation_id: str | None = None,
+    lines: int, *, as_json: bool = False, since: str | None = None,
+    invocation_id: str | None = None,
 ) -> int:
     """Show only structured shutdown entries from the XGW unit."""
     try:
         proc = subprocess.run(
             shutdown_journal_args(lines, since=since, invocation_id=invocation_id),
-            capture_output=True, text=True, encoding="utf-8", check=False, timeout=SHUTDOWN_QUERY_TIMEOUT,
+            capture_output=True, text=True, encoding="utf-8", check=False,
+            timeout=SHUTDOWN_QUERY_TIMEOUT,
             env={**os.environ, "LC_ALL": "C"},
         )
     except subprocess.TimeoutExpired:
@@ -163,7 +166,8 @@ def show_shutdown(
         result = "завершено" if row["result"] == "complete" else "со сбоями"
         print(f"{row['at_utc']}  {result}  {row['total_s']:.3f} с")
         if row["phases_s"]:
-            print("  " + "  ".join(f"{name}={spent:.3f}" for name, spent in row["phases_s"].items()))
+            phases = (f"{name}={spent:.3f}" for name, spent in row["phases_s"].items())
+            print("  " + "  ".join(phases))
         if row["failed_phases"]:
             print("  Сбои в фазах " + ", ".join(row["failed_phases"]))
     if skipped:

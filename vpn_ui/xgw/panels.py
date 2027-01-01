@@ -171,16 +171,22 @@ class Metric(QtWidgets.QFrame):
             description += "\nEnter или щелчок — скопировать значение."
         self.setAccessibleDescription(description)
         self.setToolTip(f"{self.caption.text()}: {description}")
-        self.setCursor(Qt.CursorShape.PointingHandCursor if copyable else Qt.CursorShape.ArrowCursor)
+        self.setCursor(
+            Qt.CursorShape.PointingHandCursor if copyable else Qt.CursorShape.ArrowCursor,
+        )
 
     def _copy_value(self):
         if self._copyable():
             QtGui.QGuiApplication.clipboard().setText(self.value.text())
-            QtWidgets.QToolTip.showText(self.mapToGlobal(QtCore.QPoint(12, -8)), "Скопировано", self)
+            QtWidgets.QToolTip.showText(
+                self.mapToGlobal(QtCore.QPoint(12, -8)), "Скопировано", self,
+            )
 
     def keyPressEvent(self, event):
         activation = (
-            event.modifiers() in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.KeypadModifier)
+            event.modifiers() in (
+                Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.KeypadModifier
+            )
             and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space)
         )
         if activation or event.matches(QtGui.QKeySequence.StandardKey.Copy):

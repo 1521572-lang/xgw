@@ -225,7 +225,8 @@ def test_rotation_preflight_compares_plans_without_writes(rotation_configs, monk
     _write_rotation_configs(paths, applied, active)
     before = {path: path.read_bytes() for path in paths.root.rglob("*") if path.is_file()}
     monkeypatch.setattr(sys, "argv",
-                        ["xray_restart_sections", "--root", str(paths.root), "--rotation-preflight"])
+                        ["xray_restart_sections", "--root", str(paths.root),
+                         "--rotation-preflight"])
 
     assert check.main() == 0
     output = capsys.readouterr()
@@ -655,7 +656,9 @@ def test_verify_rehearsal_detects_new_baseline_even_when_json_is_equal(rehearsal
         check.verify_rehearsal(paths, pair)
 
 
-@pytest.mark.parametrize(("state", "metrics_transport"), [("baseline", "tcp"), ("candidate", "unix")])
+@pytest.mark.parametrize(
+    ("state", "metrics_transport"), [("baseline", "tcp"), ("candidate", "unix")],
+)
 def test_verify_window_result_reports_exact_config_without_service_calls(
         rehearsal_pair, monkeypatch, capsys, state, metrics_transport):
     paths, pair = rehearsal_pair

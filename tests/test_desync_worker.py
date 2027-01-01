@@ -46,7 +46,9 @@ def test_systemd_main_pid_and_netlink_port_id_are_distinct(tmp_path, monkeypatch
     owner = worker.owner_sample(run, nfqws2.UNIT, 200)
     assert owner == worker.QueueOwner("socket:[901]", (3, 6, 42), 7)
     queue.write_text("200 45123 4294967296 2 65535 3 6 42 1\n")
-    assert worker.owner_sample(run, nfqws2.UNIT, 200) == worker.QueueOwner("socket:[901]", (3, 6, 42))
+    assert worker.owner_sample(run, nfqws2.UNIT, 200) == worker.QueueOwner(
+        "socket:[901]", (3, 6, 42)
+    )
     queue.write_text("200 45123 0 2 65535 4294967296 6 42 1\n")
     assert worker.owner_sample(run, nfqws2.UNIT, 200) == worker.QueueOwner("socket:[901]", None)
     queue.write_text("200 45123\n")
@@ -220,7 +222,9 @@ def test_queue_counters_record_only_deltas_with_continuous_owner():
     ((3, 3, 3), (10, 10, 10)),
     ((3, 8, 14), (10, 15, 21)),
 ])
-def test_stall_requires_two_full_intervals_with_still_pending_packets(monkeypatch, pending, sequence):
+def test_stall_requires_two_full_intervals_with_still_pending_packets(
+    monkeypatch, pending, sequence,
+):
     now = 0.0
     monkeypatch.setattr(worker.time, "monotonic", lambda: now)
     slot = worker.WorkerSlot()
@@ -412,7 +416,8 @@ def test_selected_controller_closes_route_and_recovers_stalled_worker(stall_runt
 
 
 @pytest.mark.parametrize(("messages", "reason"), [
-    (["hostlists load failed. this is fatal.", "LUA ERROR: private path"], "hostlist_reload_failed"),
+    (["hostlists load failed. this is fatal.", "LUA ERROR: private path"],
+         "hostlist_reload_failed"),
     (["ipset load failed. this is fatal."], "ipset_reload_failed"),
     (["LUA PANIC: THIS IS FATAL. DYING."], "lua_panic"),
     (["LUA ERROR: private path"], "lua_error_observed"),

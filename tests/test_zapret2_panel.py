@@ -176,7 +176,9 @@ def test_monitor_tracks_cdn_expiry_from_panel_without_leaking_probe(tmp_path, mo
         return {"zapret2": card(cfg, snap, {"mode": "on"}, True, now=NOW + clock.elapsed)}
 
     journal = tmp_path / "expiry.jsonl"
-    result = client.monitor(SimpleNamespace(request=panel_request), journal, seconds=60, interval=15)
+    result = client.monitor(
+        SimpleNamespace(request=panel_request), journal, seconds=60, interval=15,
+    )
     assert result["samples"] == 5
     raw = journal.read_text(encoding="utf-8")
     assert "sig=private" not in raw and "r1.googlevideo.com" not in raw
@@ -236,7 +238,9 @@ def test_monitor_waits_for_daemon_to_confirm_new_policy(tmp_path, monkeypatch):
     confirmed = sample()
 
     path = tmp_path / "policy.jsonl"
-    path.write_text("\n".join(json.dumps(row) for row in (before, waiting, confirmed)), encoding="utf-8")
+    path.write_text(
+        "\n".join(json.dumps(row) for row in (before, waiting, confirmed)), encoding="utf-8",
+    )
     result = client.analyze(path)["policy_changes"]
     assert result["confirmed_samples"] == 2
     assert result["by_policy"] == {"off/off → selective/off": 1}
@@ -277,7 +281,9 @@ def test_selective_monitor_admission_fails_before_creating_journal(
     assert not journal.exists()
 
 
-def test_selective_monitor_starts_from_panel_range_and_records_later_fallback(tmp_path, monkeypatch):
+def test_selective_monitor_starts_from_panel_range_and_records_later_fallback(
+    tmp_path, monkeypatch,
+):
     cfg, snap = fixture(mode="selective", engine="off", reason="youtube_transport_ok",
                         valid_until=NOW + 60)
     cfg.zapret2.youtube_transport_probe = True

@@ -14,10 +14,14 @@ from test_daemon import Harness, _started
 
 from xgw import engine
 from xgw.config import Config
-from xgw.generator import fragment as fragmenting
 from xgw.generator import profiles, validate
+from xgw.generator import fragment as fragmenting
 from xgw.generator.builder import (
-    applied_nodes, build, engine_profile_assignments, fragmented_fingerprints, select_nodes,
+    applied_nodes,
+    build,
+    engine_profile_assignments,
+    fragmented_fingerprints,
+    select_nodes,
 )
 from xgw.generator.diff import apply_plan, diff_configs
 from xgw.model import raw_to_node

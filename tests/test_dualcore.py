@@ -261,7 +261,9 @@ def test_a_server_only_singbox_can_run_is_dropped_when_pinned_to_xray(dual):
     dual.cfg.managed.core[victim.fingerprint] = "xray"
     candidate = dual._assemble(None)
     assert victim.fingerprint not in {info.fingerprint for info in candidate.result.nodes}
-    assert victim.fingerprint not in {fp for fp, _ in singboxing.bridge_ports(candidate.singbox.config)}
+    assert victim.fingerprint not in {
+        fp for fp, _ in singboxing.bridge_ports(candidate.singbox.config)
+    }
 
 
 # --- лестница профилей -------------------------------------------------------------------
@@ -1019,7 +1021,9 @@ def test_when_nothing_answers_other_cores_and_transports_are_scanned_first(dual,
     scores = {info.fingerprint: i for i, info in enumerate(view, 1)}
     monkeypatch.setattr(dual, "_score", lambda info: scores[info.fingerprint])
     dual._queue_scan(view, dual.t)
-    assert list(dual.scan_queue) == [info.probe_tag for info in reversed(view) if info.role == "spare"]
+    assert list(dual.scan_queue) == [
+        info.probe_tag for info in reversed(view) if info.role == "spare"
+    ]
 
 
 def test_limited_subscriptions_do_not_cross_to_the_other_core_in_the_background(dual):

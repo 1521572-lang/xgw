@@ -87,7 +87,10 @@ class XgwWindow(MainWindow):
             self.sidebar.focus_search(select_query=False)
         if closing:
             previous, self._sidebar_previous_focus = self._sidebar_previous_focus, None
-            if focused is not None and (focused is self.sidebar or self.sidebar.isAncestorOf(focused)):
+            if (
+                focused is not None
+                and (focused is self.sidebar or self.sidebar.isAncestorOf(focused))
+            ):
                 self._restore_focus(previous, self.sidebar.expand_button)
 
     def _reveal_country(self, code):
@@ -114,12 +117,11 @@ class XgwWindow(MainWindow):
                 and watched.window() is self and watched.toolTip()):
             self._hide_control_help()
         elif watched in self._keyboard_tooltip_widgets:
-            if kind in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Move,
-                        QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.ParentChange):
-                self._hide_control_help()
-            elif (kind == QtCore.QEvent.Type.ToolTipChange
-                    and watched is self._keyboard_tooltip_widgets[0]
-                    and watched.toolTip() != self._keyboard_tooltip.text()):
+            if (kind in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Move,
+                         QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.ParentChange)
+                    or (kind == QtCore.QEvent.Type.ToolTipChange
+                        and watched is self._keyboard_tooltip_widgets[0]
+                        and watched.toolTip() != self._keyboard_tooltip.text())):
                 self._hide_control_help()
         return super().eventFilter(watched, event)
 

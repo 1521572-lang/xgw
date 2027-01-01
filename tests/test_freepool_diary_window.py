@@ -46,7 +46,9 @@ def test_cli_sums_large_traffic_integers_across_midnight(tmp_path, capsys):
     opening = 2**63 + 12
     rows = [sample(0, {"pool_down": opening}), sample(300, {"pool_down": opening + 3})]
     for elapsed in range(900, 86_401, 900):
-        rows.append(sample(elapsed, {"pool_down": opening + 1}, previous={"pool_down": opening + 5}))
+        rows.append(
+            sample(elapsed, {"pool_down": opening + 1}, previous={"pool_down": opening + 5})
+        )
     path = tmp_path / "samples.jsonl"
     path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
 
@@ -82,7 +84,9 @@ def test_window_keeps_traffic_and_time_when_speed_is_incomplete(initial_speed, p
     report = diary_window.summarize(rows)
     assert report["issues"] == ["short_window"]
     diary = report["diary"]
-    assert diary["totals"] == {**dict.fromkeys(stats.TRAFFIC_FIELDS, 0), "pool_down": 20, "active_s": 10}
+    assert diary["totals"] == {
+        **dict.fromkeys(stats.TRAFFIC_FIELDS, 0), "pool_down": 20, "active_s": 10,
+    }
     assert diary["average_lead_mbps"] is None
 
 

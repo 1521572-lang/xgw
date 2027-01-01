@@ -46,7 +46,9 @@ def test_legacy_engine_setting_remains_unknown(tmp_path):
         tmp_path, sample(10, "a", engine_mode=None), sample(20, "b", engine_mode=None),
         sample(30, "c", mode="standalone", engine_mode=None),
     )
-    assert stats["by_policy"] == {"off/unknown → off/unknown": 1, "off/unknown → standalone/unknown": 1}
+    assert stats["by_policy"] == {
+        "off/unknown → off/unknown": 1, "off/unknown → standalone/unknown": 1,
+    }
     assert stats["by_kind"] == {"selected_unchanged_engine_unknown": 1, "selected_changed": 1}
 
 

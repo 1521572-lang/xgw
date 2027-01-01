@@ -149,7 +149,10 @@ def observe(paths: Paths, *, live: bool = False, route: bool = False) -> dict:
             or parts.query or any(ord(c) < 33 for c in url)):
         raise evidence.EvidenceError("ordinary_https_trace_unavailable")
     addresses, connections = {}, {}
-    authority = destination(f"{parts.hostname.encode('idna').decode('ascii')}:443") if route else None
+    authority = (
+        destination(f"{parts.hostname.encode('idna').decode('ascii')}:443")
+        if route else None
+    )
     for lane in LANES:
         if lane in targets:
             target = targets[lane]
@@ -180,7 +183,9 @@ def observe(paths: Paths, *, live: bool = False, route: bool = False) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="Send up to three bounded HTTPS GETs")
-    parser.add_argument("--route", action="store_true", help="Match new CONNECTs in the Xray journal")
+    parser.add_argument(
+        "--route", action="store_true", help="Match new CONNECTs in the Xray journal",
+    )
     args = parser.parse_args()
     if args.route and not args.live:
         parser.error("--route requires --live")

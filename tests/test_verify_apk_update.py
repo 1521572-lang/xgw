@@ -21,7 +21,9 @@ def test_release_defaults_advance_beyond_historical_apk():
 
 def test_wrapper_uses_reviewed_distribution():
     wrapper = ANDROID_DIR / "gradle/wrapper/gradle-wrapper.properties"
-    properties = dict(line.split("=", 1) for line in wrapper.read_text().splitlines() if "=" in line)
+    properties = dict(
+        line.split("=", 1) for line in wrapper.read_text().splitlines() if "=" in line
+    )
     assert properties["distributionUrl"].replace("\\:", ":") == (
         "https://services.gradle.org/distributions/gradle-9.6.1-bin.zip"
     )
@@ -81,7 +83,7 @@ def test_apk_update_decision(tmp_path, monkeypatch, capsys, fault, status, resul
         else:
             assert argv[:3] == ["apkanalyzer", "manifest", "print"]
             app = ("net.xgw.android.dev" if fault == "both_foreign"
-                   or is_new and fault == "debug_id" else "net.xgw.android")
+                   or (is_new and fault == "debug_id") else "net.xgw.android")
             version = ({"same_version": 8, "older_version": 7, "higher_major": 1}
                        .get(fault, 9)) if is_new else 8
             extra = ''
@@ -112,6 +114,8 @@ def test_apk_update_decision(tmp_path, monkeypatch, capsys, fault, status, resul
     if fault in {"expected_invalid", "expected_empty"}:
         assert not calls
         return
-    assert calls[:3] == [("apksigner", previous), ("apkanalyzer", previous), ("apksigner", candidate)]
+    assert calls[:3] == [
+        ("apksigner", previous), ("apkanalyzer", previous), ("apksigner", candidate),
+    ]
     if fault in {"bad_signature", "more_signers"}:
         assert len(calls) == 3

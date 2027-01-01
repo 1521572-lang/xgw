@@ -117,9 +117,12 @@ def _valid_snapshot_ledger(ledger: object) -> bool:
         return False
     purposes = ledger.get("by_purpose")
     return _valid_budget_amounts(ledger.get("quota_bytes")) and (
-        purposes is None or isinstance(purposes, dict) and all(
-            isinstance(counters, dict) and _finite_status_number(counters.get("bytes"))
-            for counters in purposes.values()
+        purposes is None or (
+            isinstance(purposes, dict)
+            and all(
+                isinstance(counters, dict) and _finite_status_number(counters.get("bytes"))
+                for counters in purposes.values()
+            )
         )
     )
 
@@ -131,7 +134,9 @@ def _valid_snapshot_forecast(value: dict) -> bool:
     )
     return (
         valid_warnings
-        and all(value.get(key) is None or _finite_status_number(value[key]) for key in _BUDGET_NUMBERS)
+        and all(
+            value.get(key) is None or _finite_status_number(value[key]) for key in _BUDGET_NUMBERS
+        )
         and all(_valid_budget_amounts(value.get(key)) for key in ("quota_mb", "quota_share"))
     )
 
@@ -184,7 +189,7 @@ def _valid_resolver_result(row: object) -> bool:
         and isinstance(row.get("entry"), str)
         and isinstance(row.get("ok"), bool)
         and isinstance(row.get("error"), str | None)
-        and (row.get("ms") is None or _finite_status_number(row["ms"]) and row["ms"] >= 0)
+        and (row.get("ms") is None or (_finite_status_number(row["ms"]) and row["ms"] >= 0))
     )
 
 
@@ -203,7 +208,10 @@ def normalize_network_diagnostics(snapshot: dict) -> None:
         public = dict(section)
         rows = public.get(rows_key)
         if rows is not None:
-            public[rows_key] = [row for row in rows if valid_row(row)] if isinstance(rows, list) else []
+            public[rows_key] = (
+                [row for row in rows if valid_row(row)]
+                if isinstance(rows, list) else []
+            )
         snapshot[key] = public
     hosts = snapshot.get("probe_hosts")
     if hosts is not None and not isinstance(hosts.get("current"), str | None):
@@ -247,7 +255,10 @@ def _valid_snapshot_capture(capture: dict) -> bool:
               "tun_problem", "routes_unknown", "lan_problem")
     return (
         mode in (None, "none", "off", "open", "on")
-        and (bypass is None or isinstance(bypass, list) and all(isinstance(ip, str) for ip in bypass))
+        and (
+            bypass is None
+            or (isinstance(bypass, list) and all(isinstance(ip, str) for ip in bypass))
+        )
         and all(isinstance(capture.get(key), bool | None) for key in flags)
         and all(isinstance(capture.get(key), str | None) for key in labels)
     )

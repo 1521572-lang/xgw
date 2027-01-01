@@ -14,7 +14,8 @@ def active(at, *, started=None, http=206, size=65536, proof=True):
         "mode": "selective", "state": "active",
         "evidence": {"transport": "https_reachable", "last_transport_ok_at": at,
                      "transport_probes": {"cdn": {"ok": True, "http": http, "bytes": size,
-                                                   "range_verified": proof, "started_at": started}}},
+                                                   "range_verified": proof,
+                                                   "started_at": started}}},
     }
 
 

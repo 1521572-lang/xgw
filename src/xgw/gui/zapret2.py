@@ -95,8 +95,12 @@ class SettingsDialog(QDialog):
             self.flowseal_exclusions = QPlainTextEdit("\n".join(self.saved_flowseal_exclusions))
             self.flowseal_exclusions.setMaximumHeight(72)
             self.flowseal_exclusions.setAccessibleName("Исключения ALT9, по одному имени на строку")
-            self.flowseal_exclusions.setReadOnly(view.get("can_edit_flowseal_exclusions") is not True)
-            self.flowseal_exclusions.setToolTip("Имена и поддомены. Для правки выключите выбранный режим.")
+            self.flowseal_exclusions.setReadOnly(
+                view.get("can_edit_flowseal_exclusions") is not True,
+            )
+            self.flowseal_exclusions.setToolTip(
+                "Имена и поддомены. Для правки выключите выбранный режим.",
+            )
             label = ("Исключения ALT9 (только чтение)" if self.flowseal_exclusions.isReadOnly()
                      else "Исключения ALT9")
             form.addRow(label, self.flowseal_exclusions)
@@ -137,8 +141,11 @@ class SettingsDialog(QDialog):
                               if s.strip()], "strategy": self.strategy.currentText(),
                   "youtube_transport_probe": self.transport.isChecked()}
         if self.flowseal_exclusions is not None and not self.flowseal_exclusions.isReadOnly():
-            exclusions = [s.strip().lower() for s in self.flowseal_exclusions.toPlainText().splitlines()
-                          if s.strip()]
+            exclusions = [
+                s.strip().lower()
+                for s in self.flowseal_exclusions.toPlainText().splitlines()
+                if s.strip()
+            ]
             if exclusions != self.saved_flowseal_exclusions:
                 result["flowseal_exclude_domains"] = exclusions
         urls = [field.text().strip() for field in self.urls]
@@ -186,7 +193,9 @@ class Zapret2Page(Page):
         return self.control(
             text, "zapret2/mode", {"mode": mode, "expected": key}, key="zapret2",
             question=question, enabled=allowed,
-            still_valid=lambda: self.view().get("config_key") == key and mode_available(self.view()),
+            still_valid=lambda: (
+                self.view().get("config_key") == key and mode_available(self.view())
+            ),
         )
 
     def edit(self) -> None:

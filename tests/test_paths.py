@@ -121,7 +121,7 @@ def test_file_lock_caps_the_last_poll_at_the_remaining_budget(tmp_path, monkeypa
 
     monkeypatch.setattr(paths, "_try_lock", lock)
     monkeypatch.setattr(paths, "time", SimpleNamespace(monotonic=lambda: now[0], sleep=sleep))
-    with pytest.raises(LockTimeout, match="0.25 с"), file_lock(
+    with pytest.raises(LockTimeout, match=r"0\.25 с"), file_lock(
         tmp_path / "apply.lock", timeout=0.25, poll=0.1,
     ):
         pytest.fail("занятая блокировка не должна быть получена")

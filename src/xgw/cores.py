@@ -203,7 +203,10 @@ def _previous(paths: Paths, core: str, entry: dict) -> str:
         return ""
     text = entry.get("previous")
     binary_name = core_bin(paths, core).name
-    return text if parse(text) is not None and (prev_dir(paths, core) / binary_name).exists() else ""
+    return (
+        text if parse(text) is not None and (prev_dir(paths, core) / binary_name).exists()
+        else ""
+    )
 
 
 def _core_time(value: object) -> float | None:
@@ -266,7 +269,9 @@ def core_changes(paths: Paths) -> Iterator[None]:
         yield
 
 
-def run_pinned_update(paths: Paths, update: Callable[[], int], *, out: Callable[[str], None]) -> int:
+def run_pinned_update(
+    paths: Paths, update: Callable[[], int], *, out: Callable[[str], None],
+) -> int:
     """Защитить каталоги ядер при `update-xray` и `update-singbox`."""
     try:
         with core_changes(paths):
@@ -297,7 +302,10 @@ def start(
             requested_at = now()
             if job_active(paths, requested_at):
                 return JOB_BUSY
-            if action == "rollback" and version and parse(previous(paths, core)) != requested_version:
+            if (
+                action == "rollback" and version
+                and parse(previous(paths, core)) != requested_version
+            ):
                 return ROLLBACK_CHANGED
             request = {
                 "core": core, "action": action, "version": version,
@@ -529,7 +537,9 @@ def _check_releases(
             # как 26.10.10 (корневые сертификаты со взломанными ключами, п. 226).
             tag_ways = [way, *(candidate for candidate in ways if candidate != way)]
             try:
-                present, _ = try_routes(lambda route: tag_present(core, text, route), tag_ways)
+                present, _ = try_routes(
+                    lambda route, core=core, text=text: tag_present(core, text, route), tag_ways
+                )
                 entry["withdrawn"] = not present
             except BinaryError as exc:
                 entry["error"] = f"проверка тега v{text}: {exc}"
@@ -605,7 +615,9 @@ def panel_state(
             "previous": old_version,
             "watch_until": watch_until if old_version and watch_until > now else 0,
             "withdrawn": found.get("withdrawn") is True and found.get("installed") == current,
-            "rejected": _panel_details(entry.get("rejected"), ("version", "reason", "kind"), ("at",)),
+            "rejected": _panel_details(
+                entry.get("rejected"), ("version", "reason", "kind"), ("at",)
+            ),
         })
     job = state.get("job")
     running = _job_running(paths, job, now)
@@ -613,8 +625,10 @@ def panel_state(
         "rows": rows,
         "checked": _checked_at(record, now),
         "error": _check_error(record),
-        "job": _panel_details(job, ("core", "action", "version", "reason", "state", "stage", "text"),
-                              ("started", "finished")),
+        "job": _panel_details(
+            job, ("core", "action", "version", "reason", "state", "stage", "text"),
+            ("started", "finished"),
+        ),
         "active": request_waiting or running,
         "queued": request_waiting and not running,
     }
@@ -1128,13 +1142,18 @@ class Job:
                 f"{title}: журнал или каталоги незавершённого обновления не совпадают. "
                 "Комплекты сохранены, требуется сверка."
             )
-            if old is None or wanted is None or old == wanted or phase not in ("activating", "verified"):
+            if (
+                old is None or wanted is None or old == wanted
+                or phase not in ("activating", "verified")
+            ):
                 raise bad_layout
             old_inode, new_inode = journal.get("old_inode"), journal.get("new_inode")
             config_records = journal.get("xray_configs", {})
-            if not isinstance(config_records, dict) or config_records and core != "xray":
+            if not isinstance(config_records, dict) or (config_records and core != "xray"):
                 raise bad_layout
-            if "phase" in journal and any(type(inode) is not int or inode <= 0 for inode in (old_inode, new_inode)):
+            if "phase" in journal and any(
+                type(inode) is not int or inode <= 0 for inode in (old_inode, new_inode)
+            ):
                 raise bad_layout
             if phase == "verified" and type(journal.get("watch")) is not bool:
                 raise bad_layout
@@ -1262,13 +1281,17 @@ class Job:
             self._stage(f"проверяю прежний {title} {old} на рабочем конфиге")
             problem = adapter.precheck(prev / name, back)
             if problem:
-                raise JobError(f"прежний {title} {old} не подходит — {problem}. Оставлен {now_text}")
+                raise JobError(
+                    f"прежний {title} {old} не подходит — {problem}. Оставлен {now_text}",
+                )
             configured = adapter.configured()
             self._stage(f"возвращаю {title} {old}")
             try:
                 _exchange_core_dirs(target, prev)
             except OSError as exc:
-                raise JobError(f"обмен каталогов {title} не выполнен ({exc}). Оставлен {now_text}") from exc
+                raise JobError(
+                    f"обмен каталогов {title} не выполнен ({exc}). Оставлен {now_text}"
+                ) from exc
             error = self._restart_problem(adapter) if configured else None
             if error is not None:
                 try:
@@ -1304,7 +1327,8 @@ class Job:
         self._save(state)
         if cleanup_error is not None:
             raise JobError(
-                f"возвращён {title} {old}, но комплект {now_text} остался в каталоге .prev ({cleanup_error})"
+                f"возвращён {title} {old}, но комплект {now_text} остался "
+                f"в каталоге .prev ({cleanup_error})"
             ) from cleanup_error
         if reason == "watch":
             return f"{title} {now_text} перестал отвечать — шлюз вернул прежний {old}"

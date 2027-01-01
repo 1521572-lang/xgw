@@ -33,7 +33,14 @@ from .generator.builder import BALANCER_TAG
 from .gui import bundle as gui_bundle
 from .net import cmd, dnsmasq, lan, nm, sleep, sysctl, ufw
 from .net.capture import Capture, CaptureError
-from .paths import LockTimeout, Paths, atomic_write_json, atomic_write_text, file_lock, sync_directory
+from .paths import (
+    LockTimeout,
+    Paths,
+    atomic_write_json,
+    atomic_write_text,
+    file_lock,
+    sync_directory,
+)
 from .sbcore import binary as sbbinary
 from .watch import panel, panel_status_runtime, status_page
 from .watch.status import join_ru

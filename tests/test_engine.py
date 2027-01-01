@@ -167,7 +167,8 @@ def test_server_dns_refreshes_through_tunnel_when_direct_dns_fails(paths, dns, m
     clock[0] += 901
     assert effective_ips() == ["203.0.113.51"]
     assert calls == [
-        ("alive.example.net", ["https://192.0.2.2/dns-query"], {"public_only": True, "proxy": proxy}),
+        ("alive.example.net", ["https://192.0.2.2/dns-query"],
+         {"public_only": True, "proxy": proxy}),
     ] * 2
 
 

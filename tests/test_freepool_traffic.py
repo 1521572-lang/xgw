@@ -546,7 +546,8 @@ def test_the_working_config_follows_the_mode(paths):
     check = Diag(_cfg(), paths, net=False)._pool_traffic()[0]
     assert check.level == FAIL and "всё ещё ведёт весь дом" in check.text
     # Фоновый шаг пула пересчитывает сводку после проверок — режим в ней из настроек.
-    daemon.cfg, daemon.freepool.summary_snapshot = _cfg(), {"mode": "on", "region": "EU", "found": 3}
+    daemon.cfg = _cfg()
+    daemon.freepool.summary_snapshot = {"mode": "on", "region": "EU", "found": 3}
     assert daemon._pool_summary() == {"mode": "observe", "region": "EU",
                                       "region_policy": "strict", "found": 3,
                                       "background_paused": False}

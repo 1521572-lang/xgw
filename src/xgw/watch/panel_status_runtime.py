@@ -69,7 +69,8 @@ class StatusRuntime:
                         return
                     try:
                         panel_ipc.serve(self.ipc, self.uid, self.gid, self._overview, self._stop,
-                                        tickets=self._tickets, recover_stale=True, on_ready=mark_ready)
+                                        tickets=self._tickets, recover_stale=True,
+                                        on_ready=mark_ready)
                     finally:
                         self._ready.clear()
             except (OSError, ValueError, RuntimeError, LockTimeout) as exc:

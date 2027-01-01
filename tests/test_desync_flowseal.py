@@ -248,8 +248,10 @@ def test_live_uses_verified_assets_and_not_a_stored_command(tmp_path, monkeypatc
     cfg.zapret2.strategy = flowseal.LIVE_STRATEGY
     cfg.zapret2.domains = ["domain:googlevideo.com", "domain:youtube.com"]
     cfg.zapret2.flowseal_exclude_domains = ["example.googlevideo.com", "example.googlevideo.com"]
-    blocks, _, _, _ = flowseal._profile_plan(profile, "youtube", assets, hosts="youtube.com,googlevideo.com",
-                                            exclusions="example.googlevideo.com")
+    blocks, _, _, _ = flowseal._profile_plan(
+        profile, "youtube", assets, hosts="youtube.com,googlevideo.com",
+        exclusions="example.googlevideo.com",
+    )
     args = zapret2.arguments(cfg)
     assert args[1] == f"--qnum={cfg.zapret2.queue_num}"
     assert args[5:] == flowseal._arguments(blocks) and "--qnum=42" not in args
@@ -273,8 +275,10 @@ def test_alt9_policy_rejects_selective_extra_domains_and_old_runtime():
             schema.project(schema.migrate(base | changes))
 
 
-@pytest.mark.parametrize("bad", ["evilgooglevideo.com", "googlevideo.com.example", "*.googlevideo.com",
-                                 "-bad.googlevideo.com", "sub..youtube.com", "a.youtube.com,b.youtube.com"])
+@pytest.mark.parametrize("bad", [
+    "evilgooglevideo.com", "googlevideo.com.example", "*.googlevideo.com",
+    "-bad.googlevideo.com", "sub..youtube.com", "a.youtube.com,b.youtube.com",
+])
 def test_alt9_validates_each_local_hostname(bad):
     with pytest.raises(schema.PolicyError, match="flowseal_exclude_domains"):
         schema.validate_patch({"flowseal_exclude_domains": [bad]})

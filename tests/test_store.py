@@ -9,8 +9,8 @@ from threading import Barrier
 
 import pytest
 
-from xgw.store import SCHEMA_VERSION, Store, SubscriptionCache
 from xgw import store as store_module
+from xgw.store import SCHEMA_VERSION, Store, SubscriptionCache
 
 
 def test_set_meta_rolls_back_after_blocked_commit(tmp_path):
@@ -186,13 +186,17 @@ def test_locked_scan_bodies_survive_restart_with_original_quota(tmp_path):
     path = tmp_path / "state.db"
     pending = tmp_path / "state.db.scan-pending"
     with closing(Store(path)) as writer, closing(sqlite3.connect(path)) as blocker:
-        writer.conn.execute("INSERT INTO nodes (fingerprint,tag,source,name) VALUES ('a','t','s','x2')")
+        writer.conn.execute(
+            "INSERT INTO nodes (fingerprint,tag,source,name) VALUES ('a','t','s','x2')",
+        )
         writer.set_meta("quota", '{"s":{"total":10000}}')
         blocker.execute("BEGIN IMMEDIATE")
         try:
             with ThreadPoolExecutor(2) as workers:
                 one = workers.submit(writer.record_scan_body, "t", 23, "daemon", r"x(\d+)", 100)
-                two = workers.submit(writer.record_scan_body, "t", 17, "cli", r"x(\d+)", 101, "speed")
+                two = workers.submit(
+                    writer.record_scan_body, "t", 17, "cli", r"x(\d+)", 101, "speed",
+                )
                 one.result(timeout=5)
                 two.result(timeout=5)
             assert writer.conn.execute("SELECT COUNT(*) FROM scan_bodies").fetchone()[0] == 0
@@ -252,7 +256,9 @@ def test_exclusive_lock_preserves_raw_bytes_without_guessing_quota(tmp_path, mon
     monkeypatch.setattr(store_module, "SCAN_BODY_TIMEOUT", 0)
     path = tmp_path / "state.db"
     with closing(Store(path)) as writer, closing(sqlite3.connect(path)) as blocker:
-        writer.conn.execute("INSERT INTO nodes (fingerprint,tag,source,name) VALUES ('a','t','s','x2')")
+        writer.conn.execute(
+            "INSERT INTO nodes (fingerprint,tag,source,name) VALUES ('a','t','s','x2')",
+        )
         writer.set_meta("quota", '{"s":{"total":10000}}')
         blocker.execute("BEGIN EXCLUSIVE")
         try:

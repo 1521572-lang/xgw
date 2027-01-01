@@ -683,7 +683,9 @@ def test_status_and_servers_do_not_create_state(gateway, capsys, fresh):
     paths = gateway.paths
     paths.db_file.unlink(missing_ok=True)
     if fresh:
-        cli.status.write_status(paths, {"updated": time.time(), "daemon": True, "xray": {"ok": False}})
+        cli.status.write_status(
+            paths, {"updated": time.time(), "daemon": True, "xray": {"ok": False}},
+        )
     for command in ("status", "servers"):
         assert gateway.run(command, "--json") == 0
         data = json.loads(capsys.readouterr().out)
@@ -706,7 +708,9 @@ def test_one_shot_status_reads_the_legacy_scan_journal_without_migration(gateway
     assert gateway.run("status", "--json") == 0
     data = json.loads(capsys.readouterr().out)
     assert data["pin"]["tag"] == tag
-    assert data["budget"]["scan_actual_24h"]["by_purpose"] == {"scan": {"bytes": 220, "attempts": 1}}
+    assert data["budget"]["scan_actual_24h"]["by_purpose"] == {
+        "scan": {"bytes": 220, "attempts": 1}
+    }
     assert path.read_bytes() == before
     cli.status.write_status(gateway.paths, {**data, "daemon": True, "pin": None})
     assert gateway.run("status", "--json") == 0

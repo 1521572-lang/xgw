@@ -6,7 +6,8 @@ from xgw.desync import worker
 
 
 def test_off_snapshot_separates_worker_stop_from_pending_vpn_config():
-    status = {"daemon": True, "updated": 95, "zapret2": {"state": "blocked", "reason": "stop_failed"},
+    status = {"daemon": True, "updated": 95,
+              "zapret2": {"state": "blocked", "reason": "stop_failed"},
               "zapret2_reservation": {"unit": worker.SELECTED_UNIT, "generation": 22}}
     config = {"outbounds": [{"tag": zapret2.DIRECT, "settings": {"secret": "private"}}]}
     summary = exit_evidence.project(status, config, now=100, api_dirty=False)

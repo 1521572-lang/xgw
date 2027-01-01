@@ -150,7 +150,9 @@ def test_standalone_sniffing_routes_by_sni_preserving_original_ip(tmp_path):
     config_path = tmp_path / "sniffing.json"
     config_path.write_text(json.dumps(settings), encoding="utf-8")
     output = ssl.MemoryBIO()
-    client_tls = ssl.create_default_context().wrap_bio(ssl.MemoryBIO(), output, server_hostname=domain)
+    client_tls = ssl.create_default_context().wrap_bio(
+        ssl.MemoryBIO(), output, server_hostname=domain
+    )
     with pytest.raises(ssl.SSLWantReadError):
         client_tls.do_handshake()
     hello = output.read()
@@ -172,7 +174,9 @@ def test_standalone_sniffing_routes_by_sni_preserving_original_ip(tmp_path):
                             pytest.fail("Локальный HTTP-inbound Xray не готов")
                         time.sleep(0.05)
                 with client, client.makefile("rb") as response:
-                    client.sendall(f"CONNECT {endpoint} HTTP/1.1\r\nHost: {endpoint}\r\n\r\n".encode())
+                    client.sendall(
+                        f"CONNECT {endpoint} HTTP/1.1\r\nHost: {endpoint}\r\n\r\n".encode()
+                    )
                     assert response.readline().split()[1] == b"200"
                     while response.readline() not in (b"\r\n", b""):
                         pass

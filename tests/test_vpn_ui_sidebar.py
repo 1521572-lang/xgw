@@ -354,8 +354,10 @@ def test_source_metadata_refresh_keeps_rows_and_pending_source(qapp, close_qt, s
             picker.view().setCurrentIndex(picker.model().index(0, 0))
         else:
             sidebar.sources.setFocus()
-        bridge.sources = [replace(bridge.sources[0], name="Новая основная", detail="включено 3 · 4 ГБ"),
-                          replace(bridge.sources[1], detail="включено 2 · 1 ГБ")]
+        bridge.sources = [
+            replace(bridge.sources[0], name="Новая основная", detail="включено 3 · 4 ГБ"),
+            replace(bridge.sources[1], detail="включено 2 · 1 ГБ"),
+        ]
         bridge.gateway_changed.emit()
         qapp.processEvents()
 

@@ -337,7 +337,8 @@ def test_monitor_events_arrive_while_process_runs():
             time.sleep(0.5)  # мониторы подписались на netlink
             for name, argv, needle, expected in (
                 ("rules", ["nft", "add", "table", "ip", "xgw"], "add table ip xgw", False),
-                ("net", ["ip", "link", "add", "xgwtest0", "type", "dummy"], "xgwtest0:", "xgwtest0"),
+                ("net", ["ip", "link", "add", "xgwtest0", "type", "dummy"],
+                 "xgwtest0:", "xgwtest0"),
                 ("rules", ["nft", "add", "chain", "ip", "xgw", "xgwaccept"],
                  "add chain ip xgw xgwaccept", False),
                 ("rules", ["nft", "delete", "chain", "ip", "xgw", "xgwaccept"],

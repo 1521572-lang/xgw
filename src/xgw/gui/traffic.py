@@ -109,7 +109,9 @@ class TrafficPage(QWidget):
         days, selection_version = self.days, self._selection_version
         if (self.session is not None and reachable and due and self.isVisible() and api.visible
                 and api.fetch("traffic", f"/api/traffic?days={days}",
-                              lambda data, error: self._loaded(days, selection_version, data, error))):
+                              lambda data, error: self._loaded(
+                                  days, selection_version, data, error
+                              ))):
             self.last_attempt = time.monotonic()
         self._note(reachable)
 

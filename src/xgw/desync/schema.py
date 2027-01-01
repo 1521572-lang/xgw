@@ -254,8 +254,12 @@ Known selected strategies may remain dormant in off mode without substitution.
     if flat["strategy"] == LIVE_STRATEGY:
         if target == "freepool":
             raise PolicyError("desync: the T10 Flowseal profile cannot be represented by freepool")
-        if not valid_live_scope(flat["mode"], flat["domains"], flat.get("flowseal_exclude_domains", ())):
-            raise PolicyError("desync: Flowseal ALT9 requires Standalone and nonempty YouTube scope")
+        if not valid_live_scope(
+            flat["mode"], flat["domains"], flat.get("flowseal_exclude_domains", ())
+        ):
+            raise PolicyError(
+                "desync: Flowseal ALT9 requires Standalone and nonempty YouTube scope",
+            )
     if target == "gui-light":
         if flat["mode"] == "compare" and flat["strategy"] not in ("multisplit", "multidisorder"):
             raise PolicyError("desync: compare tracing supports multisplit and multidisorder")

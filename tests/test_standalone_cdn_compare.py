@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from docs.helpers import standalone_cdn_compare as cdn
 from docs.helpers import headless_playback
+from docs.helpers import standalone_cdn_compare as cdn
 
 
 def test_sample_reuses_the_url_and_requested_ipv4_after_a_tls_timeout(monkeypatch):
@@ -47,11 +47,15 @@ def test_sample_reuses_the_url_and_requested_ipv4_after_a_tls_timeout(monkeypatc
     (0.1, 0.2, 0.3, "body_timeout"),
 ])
 def test_timeout_phase(tcp, tls, first_byte, expected):
-    assert cdn.outcome({"curl_rc": 28, "tcp": tcp, "tls": tls, "first_byte": first_byte}) == expected
+    assert cdn.outcome(
+        {"curl_rc": 28, "tcp": tcp, "tls": tls, "first_byte": first_byte}
+    ) == expected
 
 
 @pytest.mark.parametrize(("status", "expected_calls"), [(302, 2), (403, 1)])
-def test_control_retries_only_one_redirect_on_the_original_peer(monkeypatch, status, expected_calls):
+def test_control_retries_only_one_redirect_on_the_original_peer(
+    monkeypatch, status, expected_calls,
+):
     url = "https://example.googlevideo.com/videoplayback?private=value"
     peer = "1.1.1.1"
     calls = []
@@ -79,7 +83,8 @@ def test_page_observation_keeps_only_tls_event_counts(monkeypatch):
     def curl(command, **kwargs):
         assert "--verbose" in command and "--range" not in command and "-4" in command
         assert "SSLKEYLOGFILE" not in kwargs["env"]
-        return SimpleNamespace(returncode=0, stdout='{"status":"200","bytes":99}', stderr="\n".join([
+        return SimpleNamespace(returncode=0, stdout='{"status":"200","bytes":99}',
+                               stderr="\n".join([
             "* TLSv1.3 (OUT), TLS handshake, Client hello (1):",
             "* TLSv1.3 (IN), TLS handshake, Server hello (2):",
             "< location: https://private.example/path",
@@ -258,7 +263,9 @@ def test_direct_report_preserves_redirect_and_tcp_without_a_vpn_sample():
     ({}, {"state": "observed", "group": "xray"}, False),
     ({}, {"state": "ambiguous"}, False),
 ])
-def test_direct_retry_requires_a_confirmed_redirect_on_the_original_target(changes, route, expected):
+def test_direct_retry_requires_a_confirmed_redirect_on_the_original_target(
+    changes, route, expected,
+):
     pinned = {"peer": "1.1.1.1", "url_sha256": "private"}
     first = pinned | {"outcome": "http_redirect", "status": 302, "curl_rc": 0,
                       "actual_peer": pinned["peer"]} | changes

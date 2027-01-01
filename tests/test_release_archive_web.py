@@ -76,7 +76,8 @@ def test_archive_driver_uses_installed_prefix_and_baselines(
 
     monkeypatch.setattr(release.subprocess, "run", run)
     release.rehearse(tmp_path / "archive.tar.gz", "sum", keyboard, "firefox", tmp_path,
-                    focus_baseline=focus, source_focus_baseline=dialogs, device_focus_baseline=devices)
+                    focus_baseline=focus, source_focus_baseline=dialogs,
+                    device_focus_baseline=devices)
     assert len(calls) == 1
     command, options = calls[0]
     assert command[command.index("--baseline") + 1] == str(keyboard)

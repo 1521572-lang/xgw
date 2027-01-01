@@ -37,7 +37,9 @@ def _write_reports(reports, suites):
     ("unchanged", 0), ("added", 0), ("missing", 2), ("new-skip", 2),
     ("recovered-skip", 0), ("without-baseline", 0),
 ])
-def test_release_summary_enforces_previous_cases(tmp_path, monkeypatch, capsys, scenario, expected_rc):
+def test_release_summary_enforces_previous_cases(
+    tmp_path, monkeypatch, capsys, scenario, expected_rc,
+):
     suites = {name: [(name, "test_retained", False)] for name in summary.QT_SUITES}
     old_case = ("test_example", "test_previous", False)
     skipped_case = ("test_example", "test_optional", True)

@@ -17,7 +17,9 @@ SCRIPT = Path(__file__).resolve().parents[1] / "docs/helpers/run_gui_map_refresh
     (47, "301", False),
     (35, "000", False),
 ])
-def test_map_deploy_https_uses_final_success_and_reports_failures(tmp_path, curl_rc, status, accepted):
+def test_map_deploy_https_uses_final_success_and_reports_failures(
+    tmp_path, curl_rc, status, accepted,
+):
     curl = tmp_path / "curl"
     curl.write_text(
         '#!/bin/bash\n'
@@ -43,7 +45,8 @@ def test_map_deploy_https_uses_final_success_and_reports_failures(tmp_path, curl
     if accepted:
         assert f"MAP_HTTPS_CONTROL_OK standalone HTTP {status}" in result.stdout
     else:
-        assert f"MAP_HTTPS_CONTROL_FAILED standalone CURL_RC {curl_rc} HTTP {status}" in result.stderr
+        expected = f"MAP_HTTPS_CONTROL_FAILED standalone CURL_RC {curl_rc} HTTP {status}"
+        assert expected in result.stderr
     args = arguments.read_text(encoding="utf-8").splitlines()
     assert args[args.index("--proto") + 1] == "=https"
     assert args[args.index("--proto-redir") + 1] == "=https"

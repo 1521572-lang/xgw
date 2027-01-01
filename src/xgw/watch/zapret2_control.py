@@ -221,7 +221,9 @@ def transport_failure_detail(reason: str, probes: dict) -> str:
     return REASONS[reason]
 
 
-def _queue_sample(snapshot: dict, unit: str, queue: int | None, key: str, now: float) -> dict | None:
+def _queue_sample(
+    snapshot: dict, unit: str, queue: int | None, key: str, now: float,
+) -> dict | None:
     journal = snapshot.get("zapret2_worker_events")
     sample = worker.current_queue_counters(journal, now)
     reservation = _record(snapshot.get("zapret2_reservation"))
@@ -366,7 +368,8 @@ Commands use the same validation as this card; observations remain revision-boun
     if trusted and phase == "active":
         unit = worker.SELECTED_UNIT if source == "selected" else worker.ENGINE_UNIT
         if sample := _queue_sample(snapshot, unit, queue, key, now):
-            counters.update(queue_overflow=sample["overflow"], queue_netlink_dropped=sample["netlink"],
+            counters.update(queue_overflow=sample["overflow"],
+                            queue_netlink_dropped=sample["netlink"],
                             queue_dropped=sample["overflow"] + sample["netlink"],
                             queue_pending_packets=sample.get("pending_packets"))
             queue_loss_sample = worker.monitor_queue_sample(sample, now)

@@ -224,8 +224,13 @@ def release_assets(data: dict) -> Iterator[tuple[str, str, str]]:
     for asset in assets:
         if not isinstance(asset, dict):
             continue
-        name, url, digest = asset.get("name"), asset.get("browser_download_url"), asset.get("digest")
-        if not isinstance(name, str) or not name.strip() or not isinstance(url, str) or not url.strip():
+        name = asset.get("name")
+        url = asset.get("browser_download_url")
+        digest = asset.get("digest")
+        if (
+            not isinstance(name, str) or not name.strip()
+            or not isinstance(url, str) or not url.strip()
+        ):
             continue
         if digest is not None and not isinstance(digest, str):
             continue

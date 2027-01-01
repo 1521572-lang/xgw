@@ -76,7 +76,9 @@ def test_failure_falls_back_and_recovers_after_cooldown(paths, endpoint, monkeyp
     healthy = Mock()
     healthy.read.return_value = {"uplink": 0, "downlink": 80}
     calls = [broken, healthy]
-    factory = Mock(side_effect=calls if error != ImportError else [ImportError("fixture"), healthy])
+    factory = Mock(
+        side_effect=calls if error is not ImportError else [ImportError("fixture"), healthy]
+    )
     monkeypatch.setattr(traffic_rpc, "_StatsClient", factory)
     http = Mock(return_value=HTTP)
     monkeypatch.setattr(metrics, "fetch_applied", http)
@@ -84,7 +86,7 @@ def test_failure_falls_back_and_recovers_after_cooldown(paths, endpoint, monkeyp
     reader = traffic_rpc.FreshTraffic(paths, clock=lambda: now)
     assert reader.read(TAG) == reader.read(TAG) == HTTP
     factory.assert_called_once_with(paths.xray_api_socket)
-    if error != ImportError:
+    if error is not ImportError:
         broken.close.assert_called_once_with()
     assert http.call_count == 2
 
@@ -156,7 +158,9 @@ def test_real_grpc_preserves_counters_and_reopens_after_restart(paths):
                     assert metrics.outbound_stats(reader.read(TAG)) == expected
                     assert reader._client is not None and reader._client is not old
                     assert metrics.outbound_stats(reader.read(TAG)) == expected
-                    assert metrics.outbound_stats(reader.read("proxy-missing")) == {"proxy-missing": {}}
+                    assert metrics.outbound_stats(reader.read("proxy-missing")) == {
+                        "proxy-missing": {}
+                    }
                     old = reader._client
     finally:
         reader.close()

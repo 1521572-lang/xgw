@@ -87,6 +87,6 @@ def test_rollback_detects_an_unexpected_edit_before_stopping_xgw(trial):
     cli = module.PACKAGE / "cli.py"
     cli.write_text("# third version\n", encoding="utf-8")
     before = calls.copy()
-    with pytest.raises(ValueError, match="target_changed src/xgw/cli.py"):
+    with pytest.raises(ValueError, match=r"target_changed src/xgw/cli\.py"):
         module.rollback(stage, manifest)
     assert calls == before and cli.read_text(encoding="utf-8") == "# third version\n"

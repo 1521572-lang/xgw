@@ -123,7 +123,10 @@ def do_get(args) -> dict:
             method, payload = "POST", args.form.encode("ascii")
             extra += ("Content-Type: application/x-www-form-urlencoded\r\n"
                       f"Content-Length: {len(payload)}\r\n")
-        request = f"{method} {path} HTTP/1.1\r\nHost: {url.netloc}\r\n{extra}Connection: close\r\n\r\n"
+        request = (
+            f"{method} {path} HTTP/1.1\r\nHost: {url.netloc}\r\n"
+            f"{extra}Connection: close\r\n\r\n"
+        )
         sock.sendall(request.encode() + payload)
         data = b""
         while True:

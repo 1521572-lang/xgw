@@ -614,7 +614,8 @@ class _BuildRequest:
 
     def key(self) -> tuple:
         return (tuple(self.prefer) if self.prefer is not None else None,
-                self.urgent, self.reserve, tuple(sorted(self.profiles.items())), self.resume_singbox)
+                self.urgent, self.reserve, tuple(sorted(self.profiles.items())),
+                self.resume_singbox)
 
 
 @dataclasses.dataclass
@@ -1146,7 +1147,8 @@ class Daemon:
     # --- цикл ------------------------------------------------------------------
 
     def run(
-        self, stop: threading.Event, changed=lambda: False, *, shutdown: ShutdownTiming | None = None,
+        self, stop: threading.Event, changed=lambda: False, *,
+        shutdown: ShutdownTiming | None = None,
     ) -> None:
         """Цикл watchdog до остановки либо до изменения config.toml (changed)."""
         self.log.info("демон XGW запущен, шаг watchdog %d с", self.cfg.watchdog.interval_s)
@@ -4149,7 +4151,9 @@ class Daemon:
             if (info.fingerprint not in self.vetted or recheck) and info.probe_tag not in queued:
                 self.scan_queue.appendleft(info.probe_tag)
 
-    def _scan_step(self, view: list[NodeInfo], applied: dict, tick_started: float | None = None) -> None:
+    def _scan_step(
+        self, view: list[NodeInfo], applied: dict, tick_started: float | None = None,
+    ) -> None:
         """Сканирует узлы из очереди, пока не истёк бюджет времени шага.
 
         Плановые сканы запасных при исправном рабочем пути (HEALTHY, не по кнопке, не срочные)
@@ -5161,7 +5165,9 @@ class Daemon:
         records = self._youtube_records()
         possible = self._youtube_targets(view, applied, observatory)
         targets = [item for item in possible
-                   if self._youtube_due(item[1], item[2], pool_tag=item[0].tag if item[4] else None)]
+                   if self._youtube_due(
+                       item[1], item[2], pool_tag=item[0].tag if item[4] else None
+                   )]
         current = [item for item in targets if item[2]]
         wall = self.wall()
 
@@ -6849,7 +6855,10 @@ class Daemon:
                 epoch, cfg, mark = public
                 url = cfg.probe.trace_url
                 route = wan_epoch.route_identity(cfg, mark)
-                identity = wan_epoch.public_identity(cfg, mark, route, self._stop) if route else None
+                identity = (
+                    wan_epoch.public_identity(cfg, mark, route, self._stop)
+                    if route else None
+                )
                 if identity and wan_epoch.route_identity(cfg, mark) == route:
                     result["pool_wan"] = (epoch, url, mark, route, identity)
             if "resolvers" in jobs:
@@ -6860,7 +6869,8 @@ class Daemon:
                 scope, host, revision = server_job
                 try:
                     ips = fetch.resolve_domain(host, fetch.encrypted(self.cfg.dns.resolvers),
-                                               public_only=True, proxy=scope.proxy, cancel=self._stop)
+                                               public_only=True, proxy=scope.proxy,
+                                               cancel=self._stop)
                 except (fetch.ResolveError, fetch.Cancelled):
                     return
                 if ips and not self.stopping:
@@ -7249,7 +7259,8 @@ class Daemon:
             self.notifier.event(
                 "pin",
                 f"[watchdog:suspended] выбранный вручную сервер «{name}» не отвечает — трафик идёт "
-                "через серверы, выбранные автоматически; когда он снова ответит, шлюз вернётся к нему",
+                "через серверы, выбранные автоматически; когда он снова ответит, "
+                "шлюз вернётся к нему",
                 notify=True,
             )
             return

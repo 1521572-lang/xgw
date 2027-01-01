@@ -29,7 +29,8 @@ def _cases(selectors_by_group):
 def _junit(path, cases):
     root = ET.Element("testsuite", tests=str(len(cases)),
                       skipped=str(sum(outcome == "skipped" for _, _, outcome in cases)),
-                      errors="0", failures=str(sum(outcome == "failure" for _, _, outcome in cases)))
+                      errors="0",
+                      failures=str(sum(outcome == "failure" for _, _, outcome in cases)))
     for module, name, outcome in cases:
         case = ET.SubElement(root, "testcase", classname=module, name=name)
         if outcome != "passed":
@@ -71,7 +72,8 @@ def test_native_inventory_requires_each_previous_skip_to_pass(
             if problem == "current-missing":
                 current.pop()
             elif problem in ("current-skipped", "current-failed"):
-                current[-1] = (*current[-1][:2], "skipped" if problem == "current-skipped" else "failure")
+                outcome = "skipped" if problem == "current-skipped" else "failure"
+                current[-1] = (*current[-1][:2], outcome)
             elif problem == "unexpected":
                 current.append(("tests.test_api_integration", "test_extra", "passed"))
         _junit(tmp_path / f"{group}.xml", current)

@@ -234,7 +234,8 @@ def pin(
         }
         store.set_meta(pinning.META, pinning.dumps(record))
         store.add_event(
-            "pin", f"[{source}:set] «{name}» выбран вручную" + ("" if forever else f" на {ttl_text}")
+            "pin",
+            f"[{source}:set] «{name}» выбран вручную" + ("" if forever else f" на {ttl_text}")
         )
     daemon_up = status.read_status(paths, max(3.0 * cfg.watchdog.interval_s, 180.0)) is not None
     notes: tuple[str, ...] = ()
@@ -350,7 +351,8 @@ def set_pool_mode(
         text += (". Допущенных бесплатных серверов сейчас нет — зарубежные сайты закрыты, пока "
                  "они не появятся")
     if mode == "off" and previous.devices:
-        text += (". Устройства через бесплатные серверы (" + ", ".join(previous.devices) + ") остались "
+        text += (". Устройства через бесплатные серверы (" + ", ".join(previous.devices)
+                 + ") остались "
                  "без зарубежных сайтов — верните их на подписку в списке устройств панели")
     return Outcome(0, text)
 

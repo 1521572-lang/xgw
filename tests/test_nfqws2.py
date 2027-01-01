@@ -122,8 +122,10 @@ class EngineTests(unittest.TestCase):
         patches.enter_context(mock.patch("xgw.nfqws2.find_installation",
                                          return_value=self.installation))
         patches.enter_context(mock.patch.object(runtime, "occupied", host.occupied))
-        patches.enter_context(mock.patch("xgw.desync.worker.owner_sample",
-                                         return_value=nfqws2.worker.QueueOwner("test-socket", None)))
+        patches.enter_context(mock.patch(
+            "xgw.desync.worker.owner_sample",
+            return_value=nfqws2.worker.QueueOwner("test-socket", None),
+        ))
         patches.enter_context(mock.patch("xgw.nfqws2.preflight.check", side_effect=lambda a, _: a))
         patches.enter_context(mock.patch.object(nfqws2, "time", SimpleNamespace(
             monotonic=lambda: host.now, sleep=host.sleep,

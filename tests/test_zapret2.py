@@ -382,7 +382,9 @@ def test_youtube_page_failure_records_phase_and_preserves_closed_route(phase, ki
 
     def request(url, *_args, **options):
         assert "googlevideo.com" not in url
-        return checks.DownloadResult(ok=False, kind=kind, phase=phase, error="private", tls_wait=timing)
+        return checks.DownloadResult(
+            ok=False, kind=kind, phase=phase, error="private", tls_wait=timing,
+        )
 
     h.controller._request = request
     for now in (0, 1, 2, 3):
@@ -1015,7 +1017,9 @@ def test_corrupt_budget_cannot_grant_probe(spent):
     assert not h.controller._budget(h.cfg)
 
 
-def test_exhausted_budget_preserves_vpn_control_and_reopens_after_utc_boundary(monkeypatch, tmp_path):
+def test_exhausted_budget_preserves_vpn_control_and_reopens_after_utc_boundary(
+    monkeypatch, tmp_path,
+):
     from xgw.desync import client, schema
     from xgw.watch.zapret2_control import card
 

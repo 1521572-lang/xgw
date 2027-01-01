@@ -1,5 +1,5 @@
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -16,7 +16,9 @@ def test_two_plans_share_one_recipe_with_fixed_argv():
                              {"type": "journal-invocation"}]), "/venv/python")
     two = plan.commands(job([{"type": "pytest", "group": "watchdog"}]), "/venv/python")
     assert [step[0] for step in one] == ["pytest-journal", "journal-invocation"]
-    assert one[1][2] == ["/venv/python", "-B", "-P", "docs/helpers/shutdown_invocation_acceptance.py"]
+    assert one[1][2] == [
+        "/venv/python", "-B", "-P", "docs/helpers/shutdown_invocation_acceptance.py",
+    ]
     assert two[0][0] == "pytest-watchdog"
     assert two[0][2][-1] == "tests/test_watchdog_progress_gate.py"
 
@@ -57,13 +59,17 @@ def test_runner_keeps_first_exit_and_private_logs_separate(monkeypatch, tmp_path
     assert observed[0][1]["XDG_RUNTIME_DIR"] != "/run/user/1234"
     assert observed[1][1]["XDG_RUNTIME_DIR"] == "/run/user/1234"
     assert all(argv[:2] == ["/usr/bin/timeout", "--kill-after=5s"] for argv, _ in observed)
-    assert all(Path(tmp_path, "results", phase, "output.log").is_file() for phase in result["phases"])
+    assert all(
+        Path(tmp_path, "results", phase, "output.log").is_file() for phase in result["phases"]
+    )
     assert b"private fixture output" not in Path(tmp_path, "results", "summary.json").read_bytes()
 
 
 def test_archive_gui_has_fixed_runner_and_private_evidence(monkeypatch, tmp_path):
     steps = plan.commands(job([{"type": "archive-gui"}], timeout_s=365), "/venv/python")
-    assert steps == [("archive-gui", 360, ["/bin/bash", "tests/run_archive_gui.sh", "/venv/python"])]
+    assert steps == [
+        ("archive-gui", 360, ["/bin/bash", "tests/run_archive_gui.sh", "/venv/python"])
+    ]
 
     def run(argv, **kwargs):
         assert kwargs["env"]["XGW_ROOT"] != "/"

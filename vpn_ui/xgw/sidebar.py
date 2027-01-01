@@ -527,7 +527,9 @@ class Sidebar(QtWidgets.QFrame):
         if item:
             self.select(item)
 
-    def _pool_confirmation_context(self) -> tuple[tuple[str, str] | None, bool, tuple[str, ...], str]:
+    def _pool_confirmation_context(
+        self,
+    ) -> tuple[tuple[str, str] | None, bool, tuple[str, ...], str]:
         state = self.bridge.state
         selection = listing.pool_selection(state)
         flow = model.pool_flow(state) or {}

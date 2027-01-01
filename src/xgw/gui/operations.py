@@ -498,7 +498,8 @@ class ExtraPage(Page):
             if previous:
                 detail += f"\nМожно вернуть {previous}"
                 controls.append(self.control(
-                    "Вернуть версию", "cores/rollback", {"core": core, "version": previous}, key="cores",
+                    "Вернуть версию", "cores/rollback", {"core": core, "version": previous},
+                    key="cores",
                     enabled=not active and not checking,
                     question=f"Шлюз вернёт версию {previous} и перезапустит ядро. "
                              "Соединения могут прерваться.",

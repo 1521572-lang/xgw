@@ -9,8 +9,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt6.QtWidgets")
 
-from xgw.gui import client as clienting  # noqa: E402
-from xgw.gui import model  # noqa: E402
+from xgw.gui import client as clienting
+from xgw.gui import model
 
 
 class StateReply:

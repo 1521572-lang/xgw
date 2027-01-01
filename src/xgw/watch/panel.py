@@ -494,7 +494,9 @@ class Panel:
             "down": pin.get("down") or None,
         }
 
-    def _state_meta(self, cfg: Config, now: float) -> tuple[dict | None, zapret2.ProbeBudget | None]:
+    def _state_meta(
+        self, cfg: Config, now: float,
+    ) -> tuple[dict | None, zapret2.ProbeBudget | None]:
         rows = self._db(*_STATE_META_READ)
         if not rows:
             return None, None

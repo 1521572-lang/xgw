@@ -12,8 +12,9 @@ import fakexray
 import pytest
 from fakesys import FakeSystem
 
-from xgw import config, cores, managed, paths as path_io
+from xgw import config, cores, managed
 from xgw import install as install_module
+from xgw import paths as path_io
 from xgw.generator import builder
 from xgw.gui import bundle as gui_bundle
 from xgw.install import (
@@ -1624,7 +1625,8 @@ def test_install_says_so_when_capture_waits_for_the_xray_inbound(box):
 def test_install_puts_sing_box_next_to_xray_with_its_own_service(box):
     box.answers = [False]
     assert box.installer().run() == 1
-    assert f"sing-box {config.SINGBOX_VERSION} с GitHub" in box.text() and "xgw-singbox" in box.text()
+    assert f"sing-box {config.SINGBOX_VERSION} с GitHub" in box.text()
+    assert "xgw-singbox" in box.text()
     box.out.clear()
     assert box.install() == 0, box.text()
     paths = box.paths
@@ -1912,8 +1914,10 @@ def test_install_reads_core_versions_under_lock_and_releases_it_before_network(b
 
     def system(facts):
         assert facts.xray_version == accepted and installer._xray_fits(facts.xray_version)
-        assert "уже идёт" in cores.start(paths, "xray", "rollback",
-                                         runner=lambda *_args, **_kwargs: pytest.fail("unexpected start"))
+        assert "уже идёт" in cores.start(
+            paths, "xray", "rollback",
+            runner=lambda *_args, **_kwargs: pytest.fail("unexpected start"),
+        )
         steps.append("system")
 
     def network(_facts, _assume_yes):

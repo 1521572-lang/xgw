@@ -295,7 +295,8 @@ def test_event_ages_require_an_explicit_window(monkeypatch, capsys):
     with pytest.raises(SystemExit) as error:
         check.main()
     assert error.value.code == 2
-    assert "--include-event-ages requires --window-seconds and --end-unix" in capsys.readouterr().err
+    message = "--include-event-ages requires --window-seconds and --end-unix"
+    assert message in capsys.readouterr().err
     with pytest.raises(ValueError, match="event ages require a fixed window"):
         check.summarize([], INVOCATION, include_event_ages=True)
 

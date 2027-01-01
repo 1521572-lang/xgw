@@ -45,7 +45,9 @@ def test_wait_records_transient_scope_and_only_passes_after_it_stops(monkeypatch
     ("scope:machine-xgwm.scope", "BUSY", 1),
     ("observer-error", "UNCONFIRMED", 2),
 ))
-def test_cli_keeps_busy_and_unconfirmed_separate_from_success(monkeypatch, capsys, resource, state, code):
+def test_cli_keeps_busy_and_unconfirmed_separate_from_success(
+    monkeypatch, capsys, resource, state, code,
+):
     def observe(root):
         if resource == "observer-error":
             raise OSError("observer unavailable")

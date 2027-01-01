@@ -479,7 +479,9 @@ def finish(core, applier, prepared):
             return ApplyOutcome("rejected", detail="подготовленное поколение перестало отвечать")
         if prepared.run is None or processes.generation_run(prepared.slot) != prepared.run:
             _abort_locked(core, prepared)
-            return ApplyOutcome("rejected", detail="процесс нового поколения сменился после проверки моста")
+            return ApplyOutcome(
+                "rejected", detail="процесс нового поколения сменился после проверки моста",
+            )
         # Оба процесса уже работают; при неопределённом исходе не убивать их.
         state["pending"].update(phase="uncertain", checked_run=list(prepared.run))
         processes.write(core.paths, state)

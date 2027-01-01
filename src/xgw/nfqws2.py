@@ -571,7 +571,9 @@ class Controller:
             if worker.runtime_stalled(self.runtime):
                 error = self._stop()
                 self._stall_retry_at = time.monotonic() + cfg.zapret2.retry_seconds
-                self.view = {"state": "fallback", "reason": error or "queue_stalled", "profile": profile}
+                self.view = {
+                    "state": "fallback", "reason": error or "queue_stalled", "profile": profile
+                }
                 return
             self.runtime.start(cfg, installation, profile)
             if not self.runtime.wait_ready(cfg.zapret2.engine_queue, cancel):

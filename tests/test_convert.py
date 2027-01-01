@@ -11,7 +11,12 @@ from xgw.generator.fragment import eligible
 from xgw.model import raw_to_node, split_variants, variant_key
 from xgw.parsers import convert
 from xgw.parsers.common import (
-    ParseError, UnsupportedLink, normalize_pin, parse_body, parse_link, parse_links_text,
+    ParseError,
+    UnsupportedLink,
+    normalize_pin,
+    parse_body,
+    parse_link,
+    parse_links_text,
 )
 
 UUID = "2dd61d93-75d8-4da4-ac0e-6aece7eac365"

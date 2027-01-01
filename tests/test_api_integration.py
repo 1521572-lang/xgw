@@ -458,7 +458,8 @@ def test_xray_metrics_migration_restart_and_rollback(monkeypatch, scenario):
         baseline["metrics"] = {"tag": metrics.TAG, "listen": f"127.0.0.1:{metrics_port}"}
         baseline["stats"] = {}
         projected = builder.build(
-            cfg, builder.Selection(), hosts={}, ipv6=False, metrics_socket=paths.xray_metrics_socket,
+            cfg, builder.Selection(), hosts={}, ipv6=False,
+            metrics_socket=paths.xray_metrics_socket,
         ).config
         desired = xray_restart_sections.staged_config(
             baseline, projected, paths.xray_metrics_socket,

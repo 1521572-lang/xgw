@@ -27,7 +27,9 @@ def test_range_uses_loopback_and_keeps_signed_url_in_stdin(monkeypatch):
         assert args[args.index("--noproxy") + 1] == ""
         assert args[args.index("--max-filesize") + 1] == "65536"
         assert "--location" not in args and url not in args and url in kwargs["input"]
-        return SimpleNamespace(returncode=0, stdout="206\t65536\t0.3\t1.2\t1.1\tbytes 0-65535/314159\n")
+        return SimpleNamespace(
+            returncode=0, stdout="206\t65536\t0.3\t1.2\t1.1\tbytes 0-65535/314159\n",
+        )
 
     monkeypatch.setattr(bench.subprocess, "run", run)
     assert bench.fetch_range(url, 8780, 0, 65535, 10)["ok"]

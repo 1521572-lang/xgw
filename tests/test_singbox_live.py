@@ -324,9 +324,11 @@ def test_sighup_reloads_the_config_but_cuts_every_open_connection(lab):
 
     with connect(ports[0]) as held:
         request(held)  # Один и тот же HTTP/1.1-сеанс жив перед SIGHUP.
-        with pytest.raises(ConnectionRefusedError):  # Второй мост ещё не слушает.
-            with socket.create_connection(("127.0.0.1", ports[1]), timeout=0.3):
-                pass
+        # Второй мост ещё не слушает.
+        with pytest.raises(ConnectionRefusedError), socket.create_connection(
+            ("127.0.0.1", ports[1]), timeout=0.3
+        ):
+            pass
         write(2)
         proc.send_signal(signal.SIGHUP)
         _wait_for_listener(proc, "127.0.0.1", ports[1])

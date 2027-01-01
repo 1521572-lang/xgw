@@ -254,7 +254,7 @@ def test_core_identity_checks_running_uid_and_all_capability_sets(box, monkeypat
     write_status()
     monkeypatch.setattr(diag.Capture, "mode", lambda _self: "on")
     for value, level in ((True, OK), (False, FAIL), (None, WARN)):
-        monkeypatch.setattr(diag.nft, "singbox_output_exempt", lambda *_args: value)
+        monkeypatch.setattr(diag.nft, "singbox_output_exempt", lambda *_args, value=value: value)
         assert checker._core_users()[-1].level == level
     (proc / "status").unlink()
     assert checker._core_users()[0].level == WARN

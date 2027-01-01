@@ -362,6 +362,7 @@ def test_copy_core_files_from_host_normalizes_modes(tmp_path):
 
 def test_offline_release_stand_requires_explicit_newer_core(monkeypatch, tmp_path):
     import machine
+
     from xgw import cores
 
     path = tmp_path / "xray"

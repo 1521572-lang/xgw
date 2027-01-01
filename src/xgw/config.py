@@ -112,7 +112,9 @@ class Capture:
     hold: str = "block"
     forward_icmp: bool = True
     sniffing_route_only: bool = True
-    sniffing_exclude_domains: list[str] = field(default_factory=lambda: list(DEFAULT_SNIFFING_EXCLUDE))
+    sniffing_exclude_domains: list[str] = field(
+        default_factory=lambda: list(DEFAULT_SNIFFING_EXCLUDE),
+    )
     exclude_cidrs: list[str] = field(default_factory=list)
     reserved_cidrs: list[str] = field(default_factory=lambda: list(DEFAULT_RESERVED_CIDRS))
     tproxy_port: int = 12345

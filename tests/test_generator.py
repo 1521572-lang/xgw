@@ -327,7 +327,8 @@ def test_ipv6_proxy_adds_a_second_tproxy_inbound_and_answers_aaaa():
     assert tproxy["tproxy-in6"]["listen"] == "::1"  # снаружи не виден
     assert tproxy["tproxy-in6"]["port"] == tproxy["tproxy-in"]["port"] == cfg.capture.tproxy_port
     assert tproxy["tproxy-in"]["sniffing"]["routeOnly"] is True
-    assert tproxy["tproxy-in"]["sniffing"]["domainsExcluded"] == cfg.capture.sniffing_exclude_domains
+    excluded = tproxy["tproxy-in"]["sniffing"]["domainsExcluded"]
+    assert excluded == cfg.capture.sniffing_exclude_domains
     assert all("sniffing" not in item for item in config["inbounds"]
                if item["tag"] in {"http-in", "socks-in"})
     # Остальное — то же, что у IPv4-inbound (UDP, tproxy, сниффинг).

@@ -277,7 +277,9 @@ def main(argv: list[str] | None = None) -> int:
     logs.add_argument("-f", "--follow", action="store_true", help="следить за журналом")
     logs_mode = logs.add_mutually_exclusive_group()
     logs_mode.add_argument("--export", action="store_true", help="собрать архив без секретов")
-    logs_mode.add_argument("--shutdown", action="store_true", help="показать замеры остановки демона")
+    logs_mode.add_argument(
+        "--shutdown", action="store_true", help="показать замеры остановки демона",
+    )
     logs.add_argument("--json", action="store_true", help="вывести замеры в JSON (с --shutdown)")
     logs.add_argument("--since", help="начало периода в формате journalctl (с --shutdown)")
     logs.add_argument("--invocation-id", metavar="ID",
@@ -352,7 +354,10 @@ def main(argv: list[str] | None = None) -> int:
             invocation_id = args.invocation_id
             if invocation_id is not None:
                 if not re.fullmatch("[0-9a-fA-F]{32}", invocation_id) or invocation_id == "0" * 32:
-                    return _fail("--invocation-id требует ненулевой InvocationID из 32 шестнадцатеричных цифр", 2)
+                    return _fail(
+                        "--invocation-id требует ненулевой InvocationID из 32 "
+                        "шестнадцатеричных цифр", 2,
+                    )
                 invocation_id = invocation_id.lower()
             return logs.show_shutdown(args.lines, as_json=args.json, since=args.since,
                                       invocation_id=invocation_id)
@@ -1299,7 +1304,9 @@ def _cmd_cores(args, cfg: config.Config, paths: Paths, logger) -> int:
     }
     if action == "check" or (action == "update" and not args.version):
         try:
-            record, events = cores.check(cfg, paths, installed, mark=engine.bypass_mark(cfg, logger))
+            record, events = cores.check(
+                cfg, paths, installed, mark=engine.bypass_mark(cfg, logger),
+            )
         except cores.ReleaseCheckBusy as exc:
             return _fail(str(exc))
         from .watch.notify import Notifier
@@ -1432,7 +1439,8 @@ def _cmd_pool(args, cfg: config.Config, paths: Paths, logger) -> int:
         return 0
     if args.pool_action == "pin":
         outcome = actions.set_pool_pin(
-            paths, managed.path_for(args.config_path), cfg, args.server, config_path=args.config_path,
+            paths, managed.path_for(args.config_path), cfg, args.server,
+            config_path=args.config_path,
         )
         if not outcome.ok:
             return _fail(outcome.text, outcome.code)

@@ -9,9 +9,9 @@ os.environ["XGW_UI_QT"] = "PyQt6"
 pytest.importorskip("PyQt6.QtWidgets")
 pytest.importorskip("PyQt6.QtSvg")
 
-from vpn_ui.core.state import ConnectionState  # noqa: E402
-from vpn_ui.qt import QtCore, QtWidgets  # noqa: E402
-from vpn_ui.views.map_canvas_view import MapCanvasView  # noqa: E402
+from vpn_ui.core.state import ConnectionState
+from vpn_ui.qt import QtCore, QtWidgets
+from vpn_ui.views.map_canvas_view import MapCanvasView
 
 
 def test_map_snaps_to_latest_country_and_stays_idle_when_minimized(qapp, close_qt):

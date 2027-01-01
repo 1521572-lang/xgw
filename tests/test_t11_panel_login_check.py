@@ -42,7 +42,7 @@ def test_waits_for_guest_api_after_connection_errors(monkeypatch, clock):
 
 def test_guest_http_contract_failure_is_immediate(monkeypatch, clock):
     monkeypatch.setattr(check, "request", lambda *args, **kwargs: (200, {}))
-    with pytest.raises(check.FailedCheck, match="^guest_api$") as caught:
+    with pytest.raises(check.FailedCheck, match=r"^guest_api$") as caught:
         check.wait_for_guest_api(8781)
     assert caught.value.details == {"attempts": 1, "http_status": 200}
     assert clock() == 0
@@ -53,7 +53,7 @@ def test_startup_wait_is_bounded_and_reports_sanitized_error(monkeypatch, clock)
         raise ConnectionRefusedError(errno.ECONNREFUSED, "private")
 
     monkeypatch.setattr(check, "request", refuse)
-    with pytest.raises(check.FailedCheck, match="^guest_api_timeout$") as caught:
+    with pytest.raises(check.FailedCheck, match=r"^guest_api_timeout$") as caught:
         check.wait_for_guest_api(8781, wait=3)
     assert caught.value.details == {
         "attempts": 3, "error": "ConnectionRefusedError", "errno": errno.ECONNREFUSED,
@@ -69,7 +69,7 @@ def test_transport_error_during_code_exchange_is_not_retried(monkeypatch):
         raise http.client.RemoteDisconnected("private")
 
     monkeypatch.setattr(check, "request", disconnect)
-    with pytest.raises(check.FailedCheck, match="^new_session$") as caught:
+    with pytest.raises(check.FailedCheck, match=r"^new_session$") as caught:
         check.checked_request("new_session", 8781, "/?login=single-use")
     assert caught.value.details == {"error": "RemoteDisconnected", "errno": None}
     assert calls == [8781]

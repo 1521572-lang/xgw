@@ -137,11 +137,9 @@ def measurement_generation(service: XrayService, installed: Path | None) -> str 
         installed_digest = _binary_fingerprint(installed)
         parts = [generation, installed_digest]
         if runtime:
-            try:
+            # У штатного демона может не быть доступа к образу процесса другого UID.
+            with contextlib.suppress(PermissionError):
                 parts.append(_binary_fingerprint(Path(f"/proc/{runtime.pid}/exe")))
-            except PermissionError:
-                # У штатного демона может не быть доступа к образу процесса другого UID.
-                pass
             if service.measurement_runtime() != runtime:
                 return None
     except OSError:
