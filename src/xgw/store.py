@@ -20,7 +20,7 @@ from typing import NamedTuple
 from uuid import uuid4
 
 from . import cost
-from .paths import atomic_write_bytes, atomic_write_json, sync_directory
+from .paths import LockTimeout, atomic_write_bytes, atomic_write_json, file_lock, sync_directory
 
 SCHEMA_VERSION = 1
 SCAN_BODY_TIMEOUT = 0.25
@@ -552,6 +552,16 @@ SERVER_HOST_CACHE_TTL = 24 * 3600.0
 SERVER_HOST_CACHE_FILE = "vpn-server-dns.json"
 
 
+@contextmanager
+def _cache_lock(path: Path) -> Iterator[None]:
+    # Файл данных заменяется при записи. Блокировка должна пережить замену.
+    try:
+        with file_lock(path.with_suffix(".lock"), timeout=2, poll=0.02, mode=0o600):
+            yield
+    except LockTimeout as exc:
+        raise OSError(str(exc)) from exc
+
+
 class HostCache:
     """Адреса доменов подписок, с которыми запрос уже удался: `cache/dns-cache.json`.
 
@@ -618,6 +628,10 @@ class HostCache:
 
         if not host or not address or is_bogon(address):
             return False
+        with _cache_lock(self.path):
+            return self._remember(host, address)
+
+    def _remember(self, host: str, address: str) -> bool:
         entries = self._load()
         now = self.clock()
         before = entries.get(host) or {}
@@ -695,9 +709,14 @@ class ServerHostCache:
         public = self._public(ips)
         if not public:
             return
-        now = self.clock()
-        answer = ServerHostAnswer(now if observed_at is None else observed_at, tuple(public))
-        if not answer.fresh(now):
+        answer = ServerHostAnswer(
+            self.clock() if observed_at is None else observed_at, tuple(public),
+        )
+        with _cache_lock(self.path):
+            self._remember(host, answer)
+
+    def _remember(self, host: str, answer: ServerHostAnswer) -> None:
+        if not answer.fresh(self.clock()):
             return
         entries = self.records()
         if host in entries and entries[host].observed_at > answer.observed_at:
@@ -725,15 +744,28 @@ class SubscriptionCache:
 
     def save(self, name: str, body: bytes, userinfo: dict[str, int] | None = None) -> None:
         stem = self._stem(name)
-        atomic_write_bytes(self.directory / f"{stem}.body", body, mode=0o600)
-        atomic_write_json(
-            self.directory / f"{stem}.json",
-            {"name": name, "saved_at": time.time(), "userinfo": userinfo or {}},
-            mode=0o600,
-        )
+        data = self.directory / f"{stem}.body"
+        with _cache_lock(data):
+            try:
+                previous = data.read_bytes()
+            except FileNotFoundError:
+                previous = None
+            atomic_write_bytes(data, body, mode=0o600)
+            try:
+                atomic_write_json(
+                    self.directory / f"{stem}.json",
+                    {"name": name, "saved_at": time.time(), "userinfo": userinfo or {}},
+                    mode=0o600,
+                )
+            except OSError:
+                if previous is None:
+                    data.unlink(missing_ok=True)
+                else:
+                    atomic_write_bytes(data, previous, mode=0o600)
+                raise
 
     def saved_at(self, name: str) -> float:
-        """Когда подписку удалось получить в последний раз; 0 — ни разу."""
+        """Панель читает только атомарно заменяемый JSON, без создания файлов при GET."""
         try:
             loaded = json.loads(
                 (self.directory / f"{self._stem(name)}.json").read_text(encoding="utf-8")
@@ -746,15 +778,24 @@ class SubscriptionCache:
     def forget(self, name: str) -> None:
         """Убирает кэш удалённой подписки: в теле — ссылки с ключами."""
         stem = self._stem(name)
-        for suffix in (".body", ".json"):
-            (self.directory / f"{stem}{suffix}").unlink(missing_ok=True)
+        data = self.directory / f"{stem}.body"
+        with _cache_lock(data):
+            data.unlink(missing_ok=True)
+            (self.directory / f"{stem}.json").unlink(missing_ok=True)
 
     def load(self, name: str) -> CachedSubscription | None:
         stem = self._stem(name)
+        data = self.directory / f"{stem}.body"
+        if not data.exists():
+            return None
         try:
-            body = (self.directory / f"{stem}.body").read_bytes()
+            with _cache_lock(data):
+                return self._load(stem)
         except OSError:
             return None
+
+    def _load(self, stem: str) -> CachedSubscription:
+        body = (self.directory / f"{stem}.body").read_bytes()
         meta: dict = {}
         try:
             loaded = json.loads((self.directory / f"{stem}.json").read_text(encoding="utf-8"))

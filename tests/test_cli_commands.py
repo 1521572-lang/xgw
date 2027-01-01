@@ -9,7 +9,7 @@ import links
 import pytest
 from fakenet import FakeKernel
 
-from xgw import cli, config, engine, usage
+from xgw import actions, cli, config, engine, usage
 from xgw.apply.applier import ApplyOutcome
 from xgw.cli import main
 from xgw.paths import Paths, atomic_write_json
@@ -867,6 +867,26 @@ def test_pin_and_unpin(gateway, capsys):
         "[cli:unpin] команда возврата к автовыбору выполнена",
     ] * 2
     store.close()
+
+
+@pytest.mark.parametrize("command", ["pin", "unpin"])
+def test_pin_event_failure_rolls_back_metadata(gateway, command):
+    cfg, _ = config.load(gateway.config)
+    target = gateway.tags("proxy")[0]
+    with closing(Store(gateway.paths.db_file)) as store:
+        store.set_meta("pin", "previous")
+        before = store.recent_events()
+        store.conn.execute(
+            "CREATE TRIGGER reject_pin BEFORE INSERT ON events WHEN NEW.kind = 'pin' "
+            "BEGIN SELECT RAISE(ABORT, 'event rejected'); END"
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="event rejected"):
+            if command == "pin":
+                actions.pin(cfg, gateway.paths, target, "5m", source="panel")
+            else:
+                actions.unpin(cfg, gateway.paths, source="panel")
+        assert store.get_meta("pin") == "previous"
+        assert store.recent_events() == before
 
 
 def test_pin_validates_arguments(gateway, capsys):

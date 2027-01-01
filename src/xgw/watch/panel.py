@@ -145,7 +145,10 @@ _CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
-_LINK_SCHEMES = ("vless://", "vmess://", "trojan://", "ss://", "hysteria2://", "hy2://")
+_LINK_SCHEMES = (
+    "vless://", "vmess://", "trojan://", "ss://", "hysteria2://", "hy2://",
+    "tuic://", "anytls://", "wireguard://", "wg://", "socks://",
+)
 PAGE_SIGNALS = ("seen", "focused", "hidden", "closed")  # вкладка панели — для tray.open_panel
 
 
@@ -2276,8 +2279,7 @@ class Panel:
             line.lower().startswith(_LINK_SCHEMES) for line in lines
         ):
             return actions.Outcome(
-                2, "не похоже ни на адрес подписки (https://…), ни на ссылку сервера "
-                   "(vless://, vmess://, trojan://, ss://)",
+                2, "Вставьте адрес подписки (https://…) или поддерживаемую ссылку сервера.",
             )
         try:
             self.cfg, _warnings = config.load(self.config_path)

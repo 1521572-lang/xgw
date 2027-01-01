@@ -22,6 +22,8 @@ import math
 import os
 import re
 import shutil
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -306,9 +308,7 @@ class PoolStore:
 
     def _forget_checks(self, variants: list[Variant]) -> None:
         keys = {variant.variant_id for variant in variants}
-        state = self.candidates()
-        if keys.intersection(state):
-            self.save_candidates({key: record for key, record in state.items() if key not in keys})
+        self.discard_candidates(lambda key, _record: key in keys)
 
     def _credential_history(
         self, result: ProviderResult, previous: dict,
@@ -441,20 +441,44 @@ class PoolStore:
         if profiles.is_dir():
             shutil.rmtree(profiles)
             removed.append("профили OpenVPN")
-        state = self.candidates()
-        kept = {key: value for key, value in state.items()
-                if key.startswith("_") or value.get("backend") != "openvpn"}
-        if len(kept) < len(state):
-            self.save_candidates(kept)
-            removed.append(f"итоги проверок OpenVPN ({len(state) - len(kept)})")
+        count = self.discard_candidates(
+            lambda key, value: not key.startswith("_") and value.get("backend") == "openvpn",
+        )
+        if count:
+            removed.append(f"итоги проверок OpenVPN ({count})")
         return removed
 
     # --- состояние проверок -----------------------------------------------------------------
 
     def candidates(self) -> dict[str, dict]:
+        """Чтение одного атомарного снимка, в том числе из панели и CLI."""
         data = _read(self.dir / "candidates.json", strict=self.strict_reads)
         return {key: value for key, value in data.items() if isinstance(value, dict)}
 
     def save_candidates(self, data: dict[str, dict]) -> None:
         self._ensure()
+        with file_lock(self.dir / "candidates.lock", mode=0o600):
+            self._write_candidates(data)
+
+    @contextmanager
+    def edit_candidates(self) -> Iterator[dict[str, dict]]:
+        """Обновить итог и журналы в одном снимке под общей блокировкой писателей."""
+        self._ensure()
+        with file_lock(self.dir / "candidates.lock", mode=0o600):
+            state = self.candidates()
+            yield state
+            self._write_candidates(state)
+
+    def discard_candidates(self, remove: Callable[[str, dict], bool]) -> int:
+        if not (self.dir / "candidates.json").exists():
+            return 0
+        with file_lock(self.dir / "candidates.lock", mode=0o600):
+            state = self.candidates()
+            kept = {key: value for key, value in state.items() if not remove(key, value)}
+            count = len(state) - len(kept)
+            if count:
+                self._write_candidates(kept)
+            return count
+
+    def _write_candidates(self, data: dict[str, dict]) -> None:
         atomic_write_json(self.dir / "candidates.json", data, mode=0o600)

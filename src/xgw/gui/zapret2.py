@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from . import model
 from .operations import Control, Page, plain
 from .widgets import set_text, tone
 
@@ -184,7 +185,11 @@ class Zapret2Page(Page):
             if mode == "off":
                 return (current.get("can_off", False)
                         and current.get("gateway_route") != "vpn_restoring")
-            return mode in current.get("blockers", {}) and not current["blockers"][mode]
+            return (
+                not model.standalone_route(self.main.state, self.main.stale)
+                and mode in current.get("blockers", {})
+                and not current["blockers"][mode]
+            )
 
         allowed = mode_available(view)
         allowed = allowed and (view.get("job") or {}).get("state") not in (
@@ -200,12 +205,14 @@ class Zapret2Page(Page):
 
     def edit(self) -> None:
         view = self.view()
-        if not self.can_act("zapret2") or not view.get("can_edit"):
+        if (not self.can_act("zapret2") or not view.get("can_edit")
+                or model.standalone_route(self.main.state, self.main.stale)):
             return
         dialog = SettingsDialog(self, view)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         if (self.can_act("zapret2") and self.view().get("can_edit")
+                and not model.standalone_route(self.main.state, self.main.stale)
                 and self.view().get("config_key") == view.get("config_key")):
             self.main.client.act("zapret2/settings", {
                 "expected": view["config_key"], "settings": dialog.values(),
@@ -226,7 +233,8 @@ class Zapret2Page(Page):
             self.jobs_rows.update_rows([])
             self.results.update_rows([])
             return
-        returning = view.get("mode") == "standalone"
+        returning = model.standalone_route(state, self.main.stale) is not None
+        self.settings_rows.setEnabled(not returning)
         off_question = ("Выйти из режима без VPN? Соединения могут прерваться. "
                         "Для возврата к VPN нужен настроенный сервер. Дождитесь подтверждения "
                         "маршрута в главном окне." if returning else
@@ -297,8 +305,6 @@ class Zapret2Page(Page):
                          key="zapret2", enabled=view["mode"] == "off" and not running,
                          question="Проверить локальные ассеты и сохранить профиль ALT9?"),
         ))])
-        job = view.get("job") or {"state": "idle"}
-        running = job["state"] in ("queued", "running", "restoring")
         controls = [
             self.control("Проверить девять стратегий", "zapret2/job/start", {
                 "expected": view.get("config_key"),
@@ -306,14 +312,14 @@ class Zapret2Page(Page):
                                "fake_seq_split", "fake_md5", "hostfakesplit_md5",
                                "fake_static_md5", "fake_clone_md5"],
                 "rounds": 2, "budget_seconds": 3600,
-            }, key="zapret2", enabled=not running and view["mode"] == "off",
+            }, key="zapret2", enabled=not returning and not running and view["mode"] == "off",
                 question="Запустить два круга HTTPS-проверок до 60 минут? "
                          "Задание временно меняет профиль и включает Selective, "
                          "затем возвращает исходные настройки."),
             self.control("Отменить и вернуть настройки", "zapret2/job/cancel",
                          {"id": job.get("id")}, key="zapret2", enabled=running),
         ]
-        if job.get("restore") == "pass":
+        if not returning and job.get("restore") == "pass":
             controls.append(self.control(
                 "Вернуть исходный профиль", "zapret2/job/reset",
                 {"id": job["id"], "expected": view.get("config_key")}, key="zapret2",

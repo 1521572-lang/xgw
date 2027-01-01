@@ -95,6 +95,70 @@ def test_standalone_status_tracks_the_confirmed_route(tmp_path, qapp, close_qt):
         close_qt(window, window.login, bridge, api)
 
 
+@pytest.mark.parametrize("route", ["standalone", "standalone_pending", "vpn_restoring"])
+def test_standalone_blocks_embedded_posts_and_preserves_return(
+    tmp_path, qapp, close_qt, monkeypatch, route,
+):
+    from docs.helpers.gui_dashboard_demo import preview_state
+
+    sent = []
+
+    def post(self, name, body=None, key=None):
+        sent.append((name, body))
+        return True
+
+    monkeypatch.setattr(client.ApiClient, "act", post)
+    api = GuardedApiClient(None)
+    monkeypatch.setattr(api, "fetch", lambda *_args: False)
+    bridge = XgwBridge(api)
+    bridge.timer.stop()
+    window = XgwWindow(bridge, login.LoginFlow(api.exchange), tmp_path / "session")
+    try:
+        window.show()
+        bridge.link = client.LINK_OK
+        data = preview_state()
+        bridge.on_state(data)
+        window.open_section("subscriptions")
+        page = window.tools.pages["subscriptions"]
+        assert page.add.isEnabled()
+        view = dict(data["zapret2"], gateway_route=route, can_off=True, can_edit=True)
+        view["mode"] = "off" if route == "vpn_restoring" else "standalone"
+        bridge.on_state({**data, "zapret2": view})
+        assert not page.add.isEnabled() and not bridge.can_select
+        for key in ("servers", "devices", "diagnostics", "extra", "subscriptions"):
+            window.open_section(key)
+            assert not window.tools.pages[key].isEnabled()
+        window.open_section("traffic")
+        assert window.tools.pages["traffic"].isEnabled()
+        window.open_section("zapret2")
+        zapret = window.tools.pages["zapret2"]
+        assert zapret.isEnabled() and not zapret.settings_rows.isEnabled()
+        for name in (
+            "pin", "unpin", "sticky", "freepool/pin", "device/route", "direct", "power",
+            "subscription/edit", "add", "servers", "refresh", "scan", "netcheck", "phones/rename",
+            "tailscale/serve", "cores/update", "zapret2/settings", "zapret2/job/start",
+        ):
+            assert not api.act(name, {}, key="open-dialog")
+        assert not api.act("zapret2/mode", {"mode": "selective"})
+        assert not api.act("zapret2/mode", {"mode": "off", "expected": "old"})
+        assert not sent
+        restore = {"mode": "off", "expected": view["config_key"]}
+        assert api.act("zapret2/mode", restore) is (route != "vpn_restoring")
+        assert sent == ([] if route == "vpn_restoring" else [("zapret2/mode", restore)])
+        view["job"] = {"state": "running", "id": "test-job"}
+        bridge.on_state({**data, "zapret2": view})
+        assert not api.act("zapret2/mode", restore)
+        assert not api.act("zapret2/job/cancel", {"id": "previous"})
+        assert api.act("zapret2/job/cancel", {"id": "test-job"})
+        assert sent[-1] == ("zapret2/job/cancel", {"id": "test-job"})
+        bridge.on_state(data)
+        window.open_section("subscriptions")
+        assert page.add.isEnabled() and bridge.can_select
+        assert api.act("refresh")
+    finally:
+        close_qt(window, window.login, bridge, api)
+
+
 def test_map_tracks_a_pin_change_and_restoration_from_gateway_state(tmp_path, qapp, close_qt):
     api = GuardedApiClient(None)
     bridge = XgwBridge(api)

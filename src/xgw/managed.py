@@ -1134,8 +1134,7 @@ def split_links(text: str) -> list[str]:
 
 
 def add_links(path: Path, text: str, *, taken: set[str]) -> int:
-    """Добавляет ссылки серверов (vless://, vmess://, trojan://, ss://); возвращает,
-    сколько добавлено. Ссылка, которую XGW не разбирает, не принимается."""
+    """Возвращает число добавленных ссылок. Каждую ссылку проверяет парсер XGW."""
 
     def change(data: dict) -> int:
         known = set(taken) | set(data["links"])

@@ -20,14 +20,28 @@ class GuardedApiClient(api.ApiClient):
 
     def act(self, name, body=None, key=None):
         if self.bridge is not None:
-            zapret = self.bridge.state.get("zapret2") or {}
-            standalone = zapret.get("mode") == "standalone" or zapret.get("without_vpn")
-            if self.bridge.stale or (standalone and name in
-                                    ("pin", "unpin", "freepool/pin", "sticky")):
-                self.bridge.message = "Действие недоступно: проверьте связь и текущий режим."
+            if self.bridge.stale or (
+                self.bridge.vpn_paused and not self._can_restore(name, body or {})
+            ):
+                self.bridge.show_message("Действие недоступно: проверьте связь и текущий режим.")
                 self.bridge.gateway_changed.emit()
                 return False
         return super().act(name, body, key)
+
+    def _can_restore(self, name, body):
+        view = self.bridge.state["zapret2"]
+        job = view.get("job") or {}
+        running = job.get("state") in ("queued", "running", "restoring")
+        if name == "zapret2/job/cancel":
+            return running and bool(job.get("id")) and body.get("id") == job["id"]
+        return (
+            name == "zapret2/mode"
+            and body.get("mode") == "off"
+            and view.get("can_off") is True
+            and view.get("gateway_route") != "vpn_restoring"
+            and not running
+            and body.get("expected") == view.get("config_key")
+        )
 
 
 class XgwBridge(VpnUiBridge):
@@ -81,10 +95,12 @@ class XgwBridge(VpnUiBridge):
                                        ("power", "pin", "unpin", "freepool/pin"))
 
     @property
+    def vpn_paused(self):
+        return model.standalone_route(self.state, self.stale) is not None
+
+    @property
     def can_select(self):
-        zapret = self.state.get("zapret2") or {}
-        return (not self.stale and not self.busy and zapret.get("mode") != "standalone"
-                and not zapret.get("without_vpn"))
+        return not self.stale and not self.busy and not self.vpn_paused
 
     def on_state(self, state):
         self.state, self.received = state, time.monotonic()

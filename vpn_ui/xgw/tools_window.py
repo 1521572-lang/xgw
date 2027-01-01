@@ -27,6 +27,8 @@ PAGES = {
 RAIL_WIDE = 220
 RAIL_COMPACT = 56
 COMPACT_BREAK = 760
+STALE_NOTICE = "Нет свежих данных шлюза. Изменения недоступны."
+PAUSED_NOTICE = "Изменения доступны после возврата к VPN. Запросить возврат можно в zapret2."
 
 
 class ToolsWindow(QtWidgets.QFrame):
@@ -318,15 +320,21 @@ QStatusBar#ToolsStatusBar {{
         page = self.pages.get(self.key)
         if page is None or not self.isVisible():
             return
-        # Отключается вся страница, включая прежние обрабоки меню, при потере связи.
-        page.setEnabled(not self.stale and not self.bridge.busy)
+        # Статистика доступна для чтения, а в zapret2 остаётся управление возвратом.
+        paused = self.bridge.vpn_paused
+        page.setEnabled(
+            not self.stale and not self.bridge.busy
+            and (not paused or self.key in ("traffic", "zapret2"))
+        )
         if self.key == "traffic":
             page.refresh()
         else:
             page.show_state(self.state)
         if self.stale:
-            self.statusBar().showMessage("Нет свежих данных шлюза. Изменения недоступны.")
-        elif self.statusBar().currentMessage() == "Нет свежих данных шлюза. Изменения недоступны.":
+            self.statusBar().showMessage(STALE_NOTICE)
+        elif paused and self.key != "traffic":
+            self.statusBar().showMessage(PAUSED_NOTICE)
+        elif self.statusBar().currentMessage() in (STALE_NOTICE, PAUSED_NOTICE):
             self.statusBar().clearMessage()
 
     def action_done(self, key, ok, text):

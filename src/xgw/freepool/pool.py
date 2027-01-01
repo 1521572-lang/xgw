@@ -348,12 +348,10 @@ class FreePool:
     def _prune_candidates(self) -> None:
         """Итоги проверок вариантов, которых нет ни в одном снимке, — убрать: списки GitHub
         меняются каждые несколько часов, и candidates.json рос бы без конца."""
-        state = self.store.candidates()
         current = {variant.variant_id for variant in self.variants()}
-        kept = {key: value for key, value in state.items()
-                if key.startswith("_") or key in current}
-        if len(kept) < len(state):
-            self.store.save_candidates(kept)
+        self.store.discard_candidates(
+            lambda key, _record: not key.startswith("_") and key not in current,
+        )
 
     # --- кандидаты и проверки -------------------------------------------------------------
 
@@ -499,9 +497,9 @@ class FreePool:
                 < pool.provider_handshakes_per_hour)
 
     def _note_handshake(self, provider: str) -> None:
-        state = self.store.candidates()
-        state["_handshakes"] = {"items": [*self.handshakes(), [self.clock(), provider]]}
-        self.store.save_candidates(state)
+        with self.store.edit_candidates() as state:
+            now = self.clock()
+            state["_handshakes"] = {"items": [*self._handshakes(state, now), [now, provider]]}
 
     def _lan(self) -> tuple[str, ...]:
         from ..net import lan
@@ -637,11 +635,21 @@ class FreePool:
         туннелей за сутки (_tunnels), который, в отличие от итогов по вариантам, не теряет
         записи серверов, ушедших из списка VPN Gate (отчёт М2в.1: сводка показывала 2–3 попытки
         при 18 настоящих). Отмена сохраняет учёт уже прочитанных байтов и прежнюю пригодность."""
-        cancelled = outcome.verdict == "CANCELLED"
-        if cancelled and not outcome.bytes_used:
+        if outcome.verdict == "CANCELLED" and not outcome.bytes_used:
             return
+        with self.store.edit_candidates() as state:
+            self._record_result(state, variant, outcome, tunnel=tunnel)
+        if outcome.verdict == "CANCELLED":
+            return
+        self.log.info("бесплатный пул: проверка %s (%s, %s) — %s%s%s", variant.name[:48],
+                      variant.backend, variant.transport, outcome.verdict,
+                      f", выход {outcome.egress_country}" if outcome.egress_country else "",
+                      f"; изнутри: {outcome.diagnosis}" if outcome.diagnosis else "")
+
+    def _record_result(
+        self, state: dict[str, dict], variant: Variant, outcome: probing.Outcome, *, tunnel: bool,
+    ) -> None:
         now = self.clock()
-        state = self.store.candidates()
         # Трафик проверок серверов списков — отдельно: в бюджет суток он не входит.
         key = "_list_ledger" if variant.provider in providers.LIST_PROVIDERS else "_ledger"
         ledger = state.get(key) or {"items": []}
@@ -650,8 +658,7 @@ class FreePool:
         if outcome.bytes_used:
             ledger["items"].append([now, outcome.bytes_used])
         state[key] = ledger
-        if cancelled:
-            self.store.save_candidates(state)
+        if outcome.verdict == "CANCELLED":
             return
         if tunnel:
             state["_tunnels"] = {"items": [
@@ -700,11 +707,6 @@ class FreePool:
                     "failures": failures, "until": now + delay, "country": country,
                 }
         state[variant.variant_id] = record
-        self.store.save_candidates(state)
-        self.log.info("бесплатный пул: проверка %s (%s, %s) — %s%s%s", variant.name[:48],
-                      variant.backend, variant.transport, outcome.verdict,
-                      f", выход {outcome.egress_country}" if outcome.egress_country else "",
-                      f"; изнутри: {outcome.diagnosis}" if outcome.diagnosis else "")
 
     # --- сводка ---------------------------------------------------------------------------
 

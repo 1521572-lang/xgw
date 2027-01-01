@@ -2254,6 +2254,27 @@ def test_bad_input_is_refused_with_a_reason(rig, user, text):
     assert not rig.store_path.exists()
 
 
+@pytest.mark.parametrize("link", [
+    "tuic://2dd61d93-75d8-4da4-ac0e-6aece7eac365:pw@tuic.example:8443?sni=t.example#T",
+    "anytls://pw@any.example:443?sni=a.example#A",
+    *[
+        f"{scheme}://{'A' * 43}=@203.0.113.7:51820?publickey={'B' * 43}=&address=10.0.0.2/32"
+        for scheme in ("wireguard", "wg")
+    ],
+    links.SOCKS,
+], ids=["tuic", "anytls", "wireguard", "wg", "socks"])
+def test_panel_accepts_supported_server_link_without_a_second_scheme(rig, user, link):
+    result = user.act("add", {"text": f"  {link}\n"})
+    assert result["ok"] and rig.saved()["links"] == [link]
+    assert link not in json.dumps(user.state())
+    assert not user.act("add", {"text": link})["ok"]
+
+
+def test_panel_rejects_malformed_new_link_without_partial_write(rig, user):
+    assert not user.act("add", {"text": "anytls://pw@any.example:443\nwg://invalid"})["ok"]
+    assert not rig.store_path.exists()
+
+
 def test_server_links_are_added_and_removed(rig, user):
     result = user.act("add", {"text": f"{links.VLESS_REALITY}\n{links.VMESS}\n"})
     assert result["ok"] and result["text"] == "Добавлено серверов: 2"

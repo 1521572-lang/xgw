@@ -232,11 +232,8 @@ def pin(
             "tag": tag, "name": name, "until": None if forever else now + (ttl or 0),
             "since": now, "down": None,
         }
-        store.set_meta(pinning.META, pinning.dumps(record))
-        store.add_event(
-            "pin",
-            f"[{source}:set] «{name}» выбран вручную" + ("" if forever else f" на {ttl_text}")
-        )
+        detail = f"[{source}:set] «{name}» выбран вручную" + ("" if forever else f" на {ttl_text}")
+        store.set_meta_with_event(pinning.META, pinning.dumps(record), "pin", detail)
     daemon_up = status.read_status(paths, max(3.0 * cfg.watchdog.interval_s, 180.0)) is not None
     notes: tuple[str, ...] = ()
     if not daemon_up:
@@ -266,8 +263,9 @@ def unpin(cfg: config.Config, paths: Paths, *, source: Literal["cli", "panel"]) 
     except ApiError as exc:
         return Outcome(1, str(exc))
     with open_store(paths) as store:
-        store.set_meta(pinning.META, "")
-        store.add_event("pin", f"[{source}:unpin] команда возврата к автовыбору выполнена")
+        store.set_meta_with_event(
+            pinning.META, "", "pin", f"[{source}:unpin] команда возврата к автовыбору выполнена",
+        )
     if cfg.speed.sticky:
         return Outcome(
             0, "автовыбор: через минуту шлюз снова закрепит основной сервер — самый быстрый "

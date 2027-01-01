@@ -297,6 +297,36 @@ def test_catalog_writes_compact_json_and_rotates_verified_bytes(tmp_path, monkey
     assert store.variants("vpnbook") == [variant]
 
 
+def test_candidate_update_keeps_concurrent_handshake_and_ledger(tmp_path, monkeypatch):
+    paths = Paths(tmp_path)
+    worker = pool.FreePool(Config(), paths, clock=lambda: 100.0)
+    store = PoolStore(paths)
+    store.save_candidates({"_ledger": {"items": [[90, 12]]}})
+    waiting = threading.Event()
+    try_lock = path_module._try_lock
+
+    def watch_attempt(handle):
+        try:
+            try_lock(handle)
+        except BlockingIOError:
+            waiting.set()
+            raise
+
+    monkeypatch.setattr(path_module, "_try_lock", watch_attempt)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        with store.edit_candidates() as state:
+            state["_ledger"]["items"].append([100, 34])
+            task = executor.submit(worker._note_handshake, "vpngate")
+            assert waiting.wait(5)
+        task.result(timeout=5)
+
+    assert store.candidates() == {
+        "_ledger": {"items": [[90, 12], [100, 34]]},
+        "_handshakes": {"items": [[100, "vpngate"]]},
+    }
+    assert (store.dir / "candidates.lock").stat().st_mode & 0o777 == 0o600
+
+
 def test_concurrent_catalog_commit_rejects_an_older_poll_after_the_writer(tmp_path, monkeypatch):
     store = PoolStore(Paths(tmp_path))
     assert store.commit(ProviderResult("vpnbook", Status.SUCCESS, retrieved_at=100))

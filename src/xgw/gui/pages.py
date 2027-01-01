@@ -796,7 +796,7 @@ class SubscriptionsPage(QWidget):
         frame, card = _card()
         card.addWidget(label("Добавить", name="cardTitle", wrap=False))
         card.addWidget(label("Вставьте адрес подписки (https://…) или ссылки серверов "
-                             "(vless://, vmess://, trojan://, ss://) — по одной в строке.",
+                             "по одной в строке.",
                              name="muted"))
         self.text = QPlainTextEdit()
         self.text.setPlaceholderText("https://… или vless://…")

@@ -10,6 +10,7 @@ from threading import Barrier
 import pytest
 
 from xgw import store as store_module
+from xgw.paths import file_lock
 from xgw.store import SCHEMA_VERSION, Store, SubscriptionCache
 
 
@@ -83,7 +84,8 @@ def test_subscription_cache_roundtrip(tmp_path):
     assert cached.saved_at > 0
     assert cache.load("другая/подписка").body == b"second"
     files = sorted(path.name for path in (tmp_path / "cache").iterdir())
-    assert len(files) == 4 and all("/" not in name and ".." not in name for name in files)
+    assert len(files) == 6 and all("/" not in name and ".." not in name for name in files)
+    assert sum(name.endswith(".lock") for name in files) == 2
 
 
 def test_subscription_cache_is_private(tmp_path):
@@ -91,6 +93,60 @@ def test_subscription_cache_is_private(tmp_path):
     cache.save("main", b"secret links")
     for path in (tmp_path / "cache").iterdir():
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+def test_subscription_cache_keeps_pair_if_metadata_write_fails(tmp_path, monkeypatch):
+    cache = SubscriptionCache(tmp_path)
+    cache.save("main", b"first", {"total": 100})
+    before = cache.load("main")
+
+    def fail(*args, **kwargs):
+        raise OSError("metadata write failed")
+
+    monkeypatch.setattr(store_module, "atomic_write_json", fail)
+    with pytest.raises(OSError, match="metadata write failed"):
+        cache.save("main", b"second", {"total": 200})
+    assert cache.load("main") == before
+
+
+def test_subscription_cache_serializes_save_load_and_forget(tmp_path, monkeypatch):
+    cache = SubscriptionCache(tmp_path)
+    cache.save("main", b"first")
+    lock, = tmp_path.glob("*.lock")
+    real_lock = file_lock
+    monkeypatch.setattr(
+        store_module, "file_lock", lambda path, **kwargs: real_lock(path, timeout=0, mode=0o600),
+    )
+    with file_lock(lock):
+        assert cache.load("main") is None
+        with pytest.raises(OSError, match="занята"):
+            cache.save("main", b"second")
+        with pytest.raises(OSError, match="занята"):
+            cache.forget("main")
+        assert cache.saved_at("main") > 0
+    assert cache.load("main").body == b"first"
+    cache.forget("main")
+    assert cache.load("main") is None and cache.saved_at("main") == 0
+
+
+@pytest.mark.parametrize("server", [False, True])
+def test_dns_writers_read_current_state_inside_lock(tmp_path, server, monkeypatch):
+    cache = store_module.ServerHostCache(tmp_path) if server else store_module.HostCache(tmp_path)
+    read = "records" if server else "_load"
+    original = getattr(cache, read)
+
+    def check_lock():
+        with pytest.raises(store_module.LockTimeout), file_lock(
+            cache.path.with_suffix(".lock"), timeout=0,
+        ):
+            pytest.fail("чтение без блокировки")
+        return original()
+
+    monkeypatch.setattr(cache, read, check_lock)
+    for host in ("one.example", "two.example"):
+        cache.remember(host, ["203.0.113.9"] if server else "203.0.113.9")
+    monkeypatch.setattr(cache, read, original)
+    assert set(cache.addresses()) == {"one.example", "two.example"}
 
 
 def test_scans_are_keyed_by_probe_tag(tmp_path):
