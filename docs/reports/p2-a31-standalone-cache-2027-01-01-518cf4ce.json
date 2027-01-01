@@ -1,0 +1,648 @@
+{
+  "schema": 1,
+  "job_id": "p2-a31-standalone-cache-2027-01-01-518cf4ce",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "vm_status": "PASS",
+  "ci_status": "FAIL",
+  "meaning": "VM functional checks pass: FOCUS 16/16 in 5 files (LINKS 6, STANDALONE 3, PIN 2, CACHE 5), REGRESSION 97/97 in 13 files (47 A31-P1.4, 33 build_release, 17 interaction), WEB 46+13, UNIT 5575 passed/96 skipped (5671), coverage 88.79%/83.16%, SUMMARY ok=true; LINT/LINT_DIFF blocked (no ruff in image). GitHub Actions run 53138448476 on full candidate SHA (workflow_dispatch) FAILED only at required Ruff 0.17.5: 1 new SIM102 at vpn_ui/xgw/backend.py:22:9 (nested if inside GuardedApiClient.act; parent had 0). Other CI steps passed: both Node checks, unit+coverage (5575+96, 88.75%/83.11%) and artifact upload (18401831150, 370619 B, 9 files). A31-P2.1.5 (FreePool core launch isolation) is NOT_RUN. Reproducible required-check defect -> FAIL.",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "HOST_READY": "BLOCKED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "packages_installed": 0,
+  "task_sha": "c3e475ffc03d71b1e2ddd4ebc39d1afb9c382ca4",
+  "task_sha256": "1b2c92094084070dcc3b28f61240273217faf32b0e0ac50293f31249c4a5abf5",
+  "candidate_sha": "518cf4ceb0066239d0c3421487f363e054651466",
+  "candidate": "518cf4ceb0066239d0c3421487f363e054651466",
+  "parent": "88c6569f6d673c1a05b81a88452dd84287fb481f",
+  "ruff_base": "dff423ce5174162f87b7d5c1a11f3628862491a5",
+  "ci_base": "c77d96f12ec1a8c1a1d9b95b15cfa009187b12e5",
+  "fix": "06f661de6f1ca6ba8780c9b37f51ce3033ac53bf",
+  "reads": "071472cf0f94203e264b7ef0f201a4662603921c",
+  "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "first": "c0c2a53cc964197d3ad1db2bad1719ec3de3b640",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "bundle_ref": "refs/heads/codex/a31-standalone-cache-20270101",
+  "bundle_sha256": "64f8c6ba86d23b5640cf5dd5d132369479d895b94caae14816107946c0a5bb46",
+  "docs_head": "ef5f60424799ded4d49fd0e6390a35af6478c3f2",
+  "previous_report": "6793263ebc8a586f1181c4929857834afe50e459",
+  "previous_report_md_sha256": "c490a06999260b5fbf4b71e1ccb07135a4356db527787d3fe874a6369688918c",
+  "previous_report_json_sha256": "1958265dfd5b7a1886d307be824e0febb4d1c22288dd5bbf875635dd64e081bd",
+  "started_at_utc": "2027-01-01T10:41:40Z",
+  "finished_at_utc": "2027-01-01T12:39:10Z",
+  "model": "deepseek-v4.1-flash",
+  "versions": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "runner": "2.338.2",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "coverage": "7.10.7",
+    "pyqt6": "6.6.1",
+    "qt": "6.4.2",
+    "node": "18.19.1",
+    "ruff": null,
+    "ruff_ci": "0.17.5",
+    "image_sha256": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b"
+  },
+  "inputs": {
+    "files": {
+      "candidate.tar": "87ca4e648a258d6f00a4a6584f52672600ab304bb71bb8d4cdb9440f7b47c1b2",
+      "parent.tar": "08dcd40ac652f93c0a0f3640e371ccce03c8c7ec9ebca5e2410cb6eb626e1df4",
+      "files": "560601b09763a3d27036a4543a11c4495efc853f8d7f81caec0a20e0e6808e63"
+    },
+    "sources_sha256": "367d9cef18002dc33e7726a6033028254b70888982f3a0a54b32cc4bcc90ba2b",
+    "inputs_sha256": "4feb4114afafea623be507630c7fbaca165eea6113262cf86f7bd69c67a163fd",
+    "sources_lines": 109,
+    "inputs_lines": 3
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "PASS",
+    "ENVIRONMENT": "PASS",
+    "LINT": "BLOCKED",
+    "LINT_DIFF": "BLOCKED",
+    "WEB_READS": "PASS",
+    "WEB_REFRESH": "PASS",
+    "FOCUS": "PASS",
+    "REGRESSION": "PASS",
+    "UNIT": "PASS",
+    "SUMMARY": "PASS",
+    "CI": "FAIL",
+    "CONTRACT": "FAIL",
+    "SHUTDOWN": "PASS",
+    "OVERALL": "FAIL",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "HOST_READY": "BLOCKED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN"
+  },
+  "phases": {
+    "PIN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "rc": 0,
+      "lines": 109
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "count": 3
+    },
+    "ENVIRONMENT": {
+      "status": "PASS",
+      "rc": 0,
+      "env_sha256": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89"
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": 127,
+      "reason": "ruff: command not found"
+    },
+    "LINT_DIFF": {
+      "status": "BLOCKED",
+      "rc": 127,
+      "reason": "ruff: command not found"
+    },
+    "WEB_READS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 46,
+      "passed": 46
+    },
+    "WEB_REFRESH": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 13,
+      "passed": 13
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 16,
+      "passed": 16,
+      "seconds": 21.04
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 97,
+      "passed": 97,
+      "seconds": 128.07,
+      "files": 13
+    },
+    "UNIT": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 5671,
+      "passed": 5575,
+      "failed": 0,
+      "skipped": 96,
+      "error": 0,
+      "unit_seconds": 5592.24,
+      "line_coverage": {
+        "covered": 44920,
+        "total": 50591,
+        "percent": 88.79
+      },
+      "branch_coverage": {
+        "covered": 14408,
+        "total": 17326,
+        "percent": 83.16
+      }
+    },
+    "SUMMARY": {
+      "status": "PASS",
+      "rc": 0,
+      "ok": true,
+      "required": "9/9 passed"
+    },
+    "CI": {
+      "status": "FAIL",
+      "rc": 1,
+      "run_id": 53138448476,
+      "conclusion": "failure",
+      "failed_step": "Check Python with Ruff",
+      "ruff_errors": 1
+    },
+    "CONTRACT": {
+      "status": "FAIL",
+      "rc": 1,
+      "rows": {
+        "LINKS": "PASS",
+        "STANDALONE": "PASS",
+        "PIN": "PASS",
+        "CACHE": "PASS",
+        "WEB": "PASS",
+        "CI": "FAIL"
+      }
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0,
+      "qemu_rc": 0,
+      "image_check_exit": 0,
+      "guest_power_down": true,
+      "disk_io_errors_before": 0,
+      "disk_io_errors_after": 0,
+      "reasons": []
+    },
+    "OVERALL": {
+      "status": "FAIL",
+      "rc": 1,
+      "first_error": "CI run 53138448476 failed: Check Python with Ruff reported 1 new SIM102 at vpn_ui/xgw/backend.py:22:9"
+    }
+  },
+  "criteria": [
+    {
+      "id": "LINKS",
+      "verdict": "PASS",
+      "evidence": "FOCUS: panel принимает tuic, anytls, wireguard, wg и socks по отдельности (5 схем + отказ при ошибке второй строки = 6 случаев); дубликат и отсутствие исходной ссылки в состоянии проверены; REGRESSION: 5 случаев test_panel, включая добавление/удаление ссылок и конкурентную правку"
+    },
+    {
+      "id": "STANDALONE",
+      "verdict": "PASS",
+      "evidence": "FOCUS: 3 случая standalone/standalone_pending/vpn_restoring; выбор сервера и пять разделов заблокированы, статистика доступна, старый диалог не обходит запрет POST (GuardedApiClient), возврат только с актуальной ревизией/can_off кроме restoring и активной проверки, отмена только текущего задания; REGRESSION: test_standalone_status_tracks_the_confirmed_route; в UNIT группа test_vpn_ui_window — 12 случаев"
+    },
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "FOCUS: 2 случая pin/unpin с намеренным отказом вставки события в SQLite — метаданные и журнал откатываются; штатная запись и событие сохраняются вместе; вызовы ядра подменены; REGRESSION: test_pin_and_unpin и test_pin_api_error"
+    },
+    {
+      "id": "CACHE",
+      "verdict": "PASS",
+      "evidence": "FOCUS: 4 случая test_store (DNS-писатели читают состояние под блокировкой; подписка сохраняется/читается/удаляется под одной блокировкой; пара восстанавливается при отказе записи метаданных; saved_at читается без записи) и 1 freepool_sources (параллельное рукопожатие и журнал байтов); REGRESSION: 3 test_store, 2 test_engine, 4 freepool-случая, включая отмену с трафиком и пустой каталог без создания файлов"
+    },
+    {
+      "id": "WEB",
+      "verdict": "PASS",
+      "evidence": "VM WEB_READS 46/46 и WEB_REFRESH 13/13 (Node 18.19.1, 0 fail/skip); CI шаги Check panel reads и Check zapret2 panel refresh — success"
+    },
+    {
+      "id": "CI",
+      "verdict": "FAIL",
+      "evidence": "Run 53138448476 (workflow_dispatch, codex/a31-standalone-cache-20270101, полный SHA 518cf4ce...) — failure: Ruff 0.17.5 нашёл 1 новое замечание SIM102 в vpn_ui/xgw/backend.py:22:9 (вложенный if в GuardedApiClient.act); остальные шаги (install/checkout, оба Node, unit+coverage, upload artifact) — success; у родителя 0 (run 53123434358). Остаток: 0; новых: 1"
+    }
+  ],
+  "ci": {
+    "run_id": 53138448476,
+    "run_url": "https://github.com/1521572-lang/xgw/actions/runs/53138448476",
+    "workflow": "Unit and Qt",
+    "event": "workflow_dispatch",
+    "head_sha": "518cf4ceb0066239d0c3421487f363e054651466",
+    "head_branch": "codex/a31-standalone-cache-20270101",
+    "status": "completed",
+    "conclusion": "failure",
+    "created_at": "2027-01-01T12:28:22Z",
+    "updated_at": "2027-01-01T12:35:51Z",
+    "job_id": 164550558362,
+    "job_started_at": "2027-01-01T12:28:27Z",
+    "job_completed_at": "2027-01-01T12:35:50Z",
+    "steps": [
+      {
+        "number": 1,
+        "name": "Set up job",
+        "conclusion": "success"
+      },
+      {
+        "number": 2,
+        "name": "Run actions/checkout",
+        "conclusion": "success"
+      },
+      {
+        "number": 3,
+        "name": "Install test dependencies",
+        "conclusion": "success"
+      },
+      {
+        "number": 4,
+        "name": "Check Python with Ruff",
+        "conclusion": "failure"
+      },
+      {
+        "number": 5,
+        "name": "Check panel reads",
+        "conclusion": "success"
+      },
+      {
+        "number": 6,
+        "name": "Check zapret2 panel refresh",
+        "conclusion": "success"
+      },
+      {
+        "number": 7,
+        "name": "Run unit and GUI tests with coverage",
+        "conclusion": "success"
+      },
+      {
+        "number": 8,
+        "name": "Upload JUnit and coverage",
+        "conclusion": "success"
+      }
+    ],
+    "artifact": {
+      "id": 18401831150,
+      "name": "xgw-unit-results",
+      "size_bytes": 370619,
+      "expired": false,
+      "hashes": {
+        "coverage.xml": "58650fe7448e7321bd74c3fc2a7c6e200677d8ea046f90079980e31e408df6c3",
+        "junit-test_gui_poll.xml": "b1acef8ff2a5806cdd64589a7731747d7d32de8cbb37285f980f3853abaae8b2",
+        "junit-test_gui_qt.xml": "117f29e422397e7cc5fd6a0e27027e5657b6f10a1a953f4833f2f1f1b178778c",
+        "junit-test_vpn_ui_dashboard.xml": "d577a9069c3f8e20ffbbfcf9b47a390893174506c6b586261ab6ac129a721809",
+        "junit-test_vpn_ui_map_visibility.xml": "429213d2c25bc89b330b3cb548188e30e64c4ebe84d4d81e269d65780b747cd1",
+        "junit-test_vpn_ui_sidebar.xml": "1159e8955528124c40d14d8e1f7fa899e5d4bbc1f74821a1bfd01ee815e24189",
+        "junit-test_vpn_ui_window.xml": "7e19a5572a546326d641d97a19fb4029e1ac995895d8b1649b9682ea9d7f8807",
+        "junit-unit.xml": "60d9146baef52c6091b3b15fca5ec591cb99cf39119853ddf8c6e5355243a64e",
+        "junit.xml": "8d65ddb9f5555664b42c30a6dca2329c6edbc3a9b48968f9ed5ad8abf2f8fc58"
+      }
+    },
+    "runner": {
+      "version": "2.338.2",
+      "os": "Ubuntu 24.04.5",
+      "image": "20261129.29.1"
+    },
+    "tool_versions": {
+      "python": "3.12.3",
+      "sqlite": "3.45.1",
+      "pytest": "8.4.2",
+      "coverage": "7.10.7",
+      "pyqt6": "6.6.1",
+      "qt": "6.4.2",
+      "ruff": "0.17.5",
+      "node": "18.19.1 (Ubuntu 24.04 package)"
+    },
+    "unit": {
+      "unit_passed": 5355,
+      "unit_skipped": 96,
+      "unit_total": 5451,
+      "qt_passed": 220,
+      "total_passed": 5575,
+      "total_skipped": 96,
+      "total": 5671,
+      "failed": 0,
+      "error": 0,
+      "gui_pass": {
+        "test_gui_poll": 12,
+        "test_gui_qt": 58,
+        "test_vpn_ui_dashboard": 93,
+        "test_vpn_ui_map_visibility": 1,
+        "test_vpn_ui_sidebar": 44,
+        "test_vpn_ui_window": 12
+      },
+      "seconds": 354.63
+    },
+    "coverage": {
+      "lines_covered": 44901,
+      "lines_valid": 50591,
+      "lines_percent": 88.75,
+      "branches_covered": 14400,
+      "branches_valid": 17326,
+      "branches_percent": 83.11
+    },
+    "ruff": {
+      "errors": 1,
+      "fixable": 0,
+      "rules": {
+        "SIM102": 1
+      },
+      "files": {
+        "vpn_ui/xgw/backend.py": 1
+      },
+      "findings": [
+        {
+          "rule": "SIM102",
+          "file": "vpn_ui/xgw/backend.py",
+          "line": 22,
+          "column": 9,
+          "message": "Use a single `if` statement instead of nested `if` statements",
+          "status": "new",
+          "parent_had": null
+        }
+      ],
+      "output": "Found 1 error.",
+      "parent": {
+        "run_id": 53123434358,
+        "errors": 0,
+        "conclusion": "success"
+      },
+      "fixed": 0,
+      "remaining": 0,
+      "new": 1
+    },
+    "artifact_hashes": {
+      "coverage.xml": "58650fe7448e7321bd74c3fc2a7c6e200677d8ea046f90079980e31e408df6c3",
+      "junit-test_gui_poll.xml": "b1acef8ff2a5806cdd64589a7731747d7d32de8cbb37285f980f3853abaae8b2",
+      "junit-test_gui_qt.xml": "117f29e422397e7cc5fd6a0e27027e5657b6f10a1a953f4833f2f1f1b178778c",
+      "junit-test_vpn_ui_dashboard.xml": "d577a9069c3f8e20ffbbfcf9b47a390893174506c6b586261ab6ac129a721809",
+      "junit-test_vpn_ui_map_visibility.xml": "429213d2c25bc89b330b3cb548188e30e64c4ebe84d4d81e269d65780b747cd1",
+      "junit-test_vpn_ui_sidebar.xml": "1159e8955528124c40d14d8e1f7fa899e5d4bbc1f74821a1bfd01ee815e24189",
+      "junit-test_vpn_ui_window.xml": "7e19a5572a546326d641d97a19fb4029e1ac995895d8b1649b9682ea9d7f8807",
+      "junit-unit.xml": "60d9146baef52c6091b3b15fca5ec591cb99cf39119853ddf8c6e5355243a64e",
+      "junit.xml": "8d65ddb9f5555664b42c30a6dca2329c6edbc3a9b48968f9ed5ad8abf2f8fc58"
+    }
+  },
+  "commits": {
+    "candidate": "518cf4ceb0066239d0c3421487f363e054651466",
+    "parent": "88c6569f6d673c1a05b81a88452dd84287fb481f",
+    "ruff_base": "dff423ce5174162f87b7d5c1a11f3628862491a5",
+    "ci_base": "c77d96f12ec1a8c1a1d9b95b15cfa009187b12e5",
+    "fix": "06f661de6f1ca6ba8780c9b37f51ce3033ac53bf",
+    "reads": "071472cf0f94203e264b7ef0f201a4662603921c",
+    "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+    "first": "c0c2a53cc964197d3ad1db2bad1719ec3de3b640",
+    "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e"
+  },
+  "changed_files": [
+    "src/xgw/actions.py",
+    "src/xgw/freepool/pool.py",
+    "src/xgw/freepool/store.py",
+    "src/xgw/gui/pages.py",
+    "src/xgw/gui/zapret2.py",
+    "src/xgw/managed.py",
+    "src/xgw/store.py",
+    "src/xgw/watch/panel.py",
+    "tests/test_cli_commands.py",
+    "tests/test_freepool_sources.py",
+    "tests/test_panel.py",
+    "tests/test_store.py",
+    "tests/test_vpn_ui_window.py",
+    "vpn_ui/xgw/backend.py",
+    "vpn_ui/xgw/tools_window.py"
+  ],
+  "ancestry": {
+    "content": "0\t1\n0\t2\n0\t3\n0\t4\n0\t5\n0\t6\n0\t7\n0\t8\n0\t9\n",
+    "sha256": "c8925ae4bd430d7799fd7d1686f4c44a07e56701f18a70ad108d836c9f7c244f",
+    "parent_to_candidate": "0\t1",
+    "ruff_base_to_candidate": "0\t2",
+    "ci_to_candidate": "0\t3",
+    "fix_to_candidate": "0\t4",
+    "reads_to_candidate": "0\t5",
+    "android_to_candidate": "0\t6",
+    "first_to_candidate": "0\t7",
+    "base_to_candidate": "0\t8",
+    "target_to_candidate": "0\t9"
+  },
+  "a31_p2_1_5": "NOT_RUN",
+  "focus": {
+    "cases": 16,
+    "files": 5,
+    "seconds": 21.04,
+    "by_module": {
+      "test_panel": 6,
+      "test_vpn_ui_window": 3,
+      "test_cli_commands": 2,
+      "test_store": 4,
+      "test_freepool_sources": 1
+    }
+  },
+  "regression": {
+    "cases": 97,
+    "files": 13,
+    "seconds": 128.07,
+    "by_file": {
+      "test_acceptance_gate": 20,
+      "test_release_provenance": 21,
+      "test_release_ci_summary": 6,
+      "test_build_release": 33,
+      "test_panel": 5,
+      "test_cli_commands": 2,
+      "test_engine": 2,
+      "test_store": 3,
+      "test_vpn_ui_window": 1,
+      "test_freepool_cancel": 1,
+      "test_freepool_background": 1,
+      "test_freepool_sources": 1,
+      "test_freepool_candidates": 1
+    }
+  },
+  "unit_groups": {
+    "unit": {
+      "total": 5451,
+      "passed": 5355,
+      "failed": 0,
+      "skipped": 96,
+      "error": 0
+    },
+    "test_gui_poll": {
+      "passed": 12,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_gui_qt": {
+      "passed": 58,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_dashboard": {
+      "passed": 93,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_map_visibility": {
+      "passed": 1,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_sidebar": {
+      "passed": 44,
+      "skipped": 0,
+      "failed": 0
+    },
+    "test_vpn_ui_window": {
+      "passed": 12,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "unit_skips": {
+    "total": 96,
+    "by_reason": {
+      "no XGW_XRAY_BIN": 46,
+      "root/nft/dnsmasq/systemd isolation": 27,
+      "Xray/Sing-box/root required": 10,
+      "qemu-img is required": 13
+    }
+  },
+  "coverage": {
+    "vm": {
+      "lines": [
+        44920,
+        50591
+      ],
+      "lines_percent": 88.79,
+      "branches": [
+        14408,
+        17326
+      ],
+      "branches_percent": 83.16
+    },
+    "ci_published": {
+      "lines": [
+        44901,
+        50591
+      ],
+      "lines_percent": 88.75,
+      "branches": [
+        14400,
+        17326
+      ],
+      "branches_percent": 83.11
+    },
+    "thresholds": {
+      "lines_required": 85.0,
+      "branches_required": 80.0,
+      "both_met": true
+    },
+    "note": "CI and VM differ by 19 lines and 8 branches (runner/platform variation); both exceed thresholds"
+  },
+  "local_notes": [
+    "VM limit 10800 s; actual 6175 s (unit batch 5592.24 s); no local command corrections or source/test changes",
+    "GitHub Actions dispatched exactly once (workflow_dispatch) after VM shutdown because no run existed for the candidate SHA",
+    "CI log and 9-file artifact downloaded and hashed for evidence; raw logs/junit/xml remain private",
+    "LINT/LINT_DIFF were BLOCKED locally (no ruff); CI installed ruff 0.17.5 and failed on 1 new SIM102, which is the confirmed defect",
+    "pyproject.toml, unit.yml and tests/requirements-ci.txt are unchanged in this candidate (verified by A)"
+  ],
+  "read_only": true,
+  "sudo_used": false,
+  "configs_read": false,
+  "db_read": false,
+  "post_requests": 0,
+  "network_probes": 0,
+  "limitations": [
+    "isolated Ubuntu 24.04 VM plus one GitHub Actions run; no live gateway/Tailscale/VPN checks",
+    "CI is the authoritative Ruff check because ruff is absent in the VM image",
+    "A31-P2.1.5 FreePool core launch isolation is NOT_RUN by card scope"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "junit_private": true,
+    "xml_private": true,
+    "ci_log_private": true,
+    "gateway_untouched": true,
+    "published_raw_logs": false,
+    "published_raw_junit": false,
+    "published_paths": false
+  },
+  "artifact_hashes": {
+    "./FOCUS.log": "efc5ccda8599cf9142328d04e887e40f1398d13841d8aa1dd0c8469df855b5d3",
+    "./LINT.log": "855c3ea14507594d72719d537a7d4ed3f7b0e9bc50b6b29db2701b839ef9cb7d",
+    "./LINT_DIFF.log": "855c3ea14507594d72719d537a7d4ed3f7b0e9bc50b6b29db2701b839ef9cb7d",
+    "./REGRESSION.log": "3cdfe6eae52ce8bb3b67e9948f57e4968a540da148608d311499eee8a30f301f",
+    "./SUMMARY.log": "0da8fae0778c2cc60732786ff4668cc184064163cbd54291f9e206af8c14e485",
+    "./UNIT.log": "c643788972711ca50d0b82341cdd9eecec84714c8500b8ee1fa2616a9a2d6b6e",
+    "./WEB_READS.log": "6c1b126f18b3998a8cfb8d605fd46c9efd831539f72a65edc9e0d61750017690",
+    "./WEB_REFRESH.log": "356691b7b0dff20b40843fbf2f00eb9a4dbf51b04b0321aec0df5732a333232c",
+    "./environment.txt": "cac36309941694c3c293429999a83aeaa4a5e26ca75b58f66db7d065295ccd89",
+    "./focus.xml": "0639af4fa67321a2e808e0066f0a10be63b4c5fc4fc63b95a456ca1505a9ef2f",
+    "./phases": "b02a37f08590ce0f353d6e795374279b81ec259fbc5be114d31f05ee8f19ec43",
+    "./regression.xml": "7c1e274ec24db799eea916c19085050be90764c88f4b2e8dd7f25fb14c66c9d6",
+    "./unit/coverage.xml": "038b344fd30fdf6108fe541954d97db0404ec34d99a8e93aa77b1049c10491f8",
+    "./unit/junit-test_gui_poll.xml": "c6d9699b665435ace75c8aa0f18b3544c4f6617acacc376a13682f78b95dfdae",
+    "./unit/junit-test_gui_qt.xml": "77c4feef4de904d9d50769c261eb4d8cbff6fb8018e1a6175936ccc6f78dca24",
+    "./unit/junit-test_vpn_ui_dashboard.xml": "cdb63c430bf4b8e8f3f5e4fdcf71ebbab47122d3da1f0c3ac61c28c92addd47f",
+    "./unit/junit-test_vpn_ui_map_visibility.xml": "903abfdf76fca1d8ffd76807e1d86bbccd73f9e6c2549a7c178676cdae6e8287",
+    "./unit/junit-test_vpn_ui_sidebar.xml": "4b4896fe9fbfa256144281cebd629c9681c78e226daaa5bc3fc7076ea2ffb6ca",
+    "./unit/junit-test_vpn_ui_window.xml": "28117a743e8aacfab71ddc24c3297237aa50f47ed7172e0f273a5456af372d5a",
+    "./unit/junit-unit.xml": "2040d7cb422bce3c0984cfdf2047d5c0c0446473473d062219b2fdb7412d24b6",
+    "./unit/junit.xml": "379cb93bf61f7ae65a041769bf4c2861ade16305f945702e6d7110c48e71602e",
+    "SHA256SUMS": "4560ba6e26df1ffa2eb7b9359c4b9879abdf533e6998547e484c30c8bb9d654b",
+    "sources.sha256": "367d9cef18002dc33e7726a6033028254b70888982f3a0a54b32cc4bcc90ba2b",
+    "inputs.sha256": "4feb4114afafea623be507630c7fbaca165eea6113262cf86f7bd69c67a163fd",
+    "ancestry.txt": "c8925ae4bd430d7799fd7d1686f4c44a07e56701f18a70ad108d836c9f7c244f",
+    "A.log": "5a5d6e94b22dc6cd34938d8069d043afdbf7f37f0d7dff8374888542c62eac34",
+    "vm-serial.log": "0cb25558ed2248f9752557709401197d62a421f3b98d89c249b0b0e187a9093d",
+    "IMAGE-CHECK.log": "93c5e8ca8056ca857f9083bfa5ba621d71b5627318bd2390e3e283dc9044de78",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305",
+    "ci-run.log": "1a995dfc6d27352542d6ec3327f9dc474c96052f216e53f1f04efd5f35dc0985",
+    "ci-run-view.json": "9c52487ecd4c86306d0d05d60919e2df21461a0f874fb907c674eb639ab15366",
+    "ci-ruff.json": "82915f161849cc959b45ff574d4609321fc0d559577f74ae40df384b173a751e",
+    "ci-artifact/coverage.xml": "58650fe7448e7321bd74c3fc2a7c6e200677d8ea046f90079980e31e408df6c3",
+    "ci-artifact/junit-test_gui_poll.xml": "b1acef8ff2a5806cdd64589a7731747d7d32de8cbb37285f980f3853abaae8b2",
+    "ci-artifact/junit-test_gui_qt.xml": "117f29e422397e7cc5fd6a0e27027e5657b6f10a1a953f4833f2f1f1b178778c",
+    "ci-artifact/junit-test_vpn_ui_dashboard.xml": "d577a9069c3f8e20ffbbfcf9b47a390893174506c6b586261ab6ac129a721809",
+    "ci-artifact/junit-test_vpn_ui_map_visibility.xml": "429213d2c25bc89b330b3cb548188e30e64c4ebe84d4d81e269d65780b747cd1",
+    "ci-artifact/junit-test_vpn_ui_sidebar.xml": "1159e8955528124c40d14d8e1f7fa899e5d4bbc1f74821a1bfd01ee815e24189",
+    "ci-artifact/junit-test_vpn_ui_window.xml": "7e19a5572a546326d641d97a19fb4029e1ac995895d8b1649b9682ea9d7f8807",
+    "ci-artifact/junit-unit.xml": "60d9146baef52c6091b3b15fca5ec591cb99cf39119853ddf8c6e5355243a64e",
+    "ci-artifact/junit.xml": "8d65ddb9f5555664b42c30a6dca2329c6edbc3a9b48968f9ed5ad8abf2f8fc58"
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "21 outputs plus SHA256SUMS",
+    "focus.xml/regression.xml",
+    "unit JUnit and coverage XML",
+    "CI artifact xgw-unit-results (9 files)",
+    "CI run log and JSON",
+    "logs"
+  ]
+}
