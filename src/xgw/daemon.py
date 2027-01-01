@@ -74,7 +74,7 @@ from .watch.notify import Notifier
 from .watch.scan import RESERVE_CANDIDATES, RESERVE_RECHECK
 from .watch.states import Signals, State, StateMachine, action_text
 from .xraycore import binary, metrics
-from .xraycore.api import ApiError
+from .xraycore.api import ApiError, BalancerInfo
 from .xraycore.service import SystemdXrayService, XrayServiceError, measurement_generation
 from .xraycore.traffic_rpc import FreshTraffic
 
@@ -684,6 +684,24 @@ class ShutdownTiming:
             }, separators=(",", ":")))
 
 
+@dataclasses.dataclass
+class _TickReads:
+    """Снимки живут один шаг, включая обе публикации состояния."""
+
+    inventory: engine.Inventory | None = None
+    nodes: dict[str, ServerNode] = dataclasses.field(default_factory=dict)
+    speeds: dict[str, dict] | None = None
+    scans: dict[str, dict] | None = None
+    scan_revision: int = -1
+    fresh: dict[str, dict] | None = None
+    trials: set[str] = dataclasses.field(default_factory=set)
+    fresh_after: float = 0.0
+    oldest: float = 0.0
+    selected: tuple[str, bool] | None = None
+    selection_known: bool = False
+    balancer: BalancerInfo | None = None
+
+
 class Daemon:
     def __init__(
         self,
@@ -748,6 +766,7 @@ class Daemon:
             paths.db_file, cfg.notify.min_interval_min, sinks=sinks, logger=self.log
         )
         self.store = Store(paths.db_file)
+        self._tick_reads: _TickReads | None = None
         # Проверочные хосты (0.1.18, ТЗ R3): собственные пробы шлюза ходят по кругу —
         # probe.url и probe.urls; счётчики и паузы переживают перезапуск демона (META).
         self.hosts = probehosts.ProbeHosts(cfg, clock=wall)
@@ -1841,6 +1860,13 @@ class Daemon:
 
     def tick(self) -> State:
         """Один шаг watchdog. За шаг применяется не больше одного изменения конфига."""
+        self._tick_reads = _TickReads()
+        try:
+            return self._run_tick()
+        finally:
+            self._tick_reads = None
+
+    def _run_tick(self) -> State:
         self._tick_spent = {}
         self._tick_detail_spent = {}
         self._rotation_decision = RotationDecision.NOT_EVALUATED
@@ -2362,7 +2388,7 @@ class Daemon:
         туннель жив: провал не засчитывается (VPN_IMPROVEMENT_PLAN §2.3)."""
         if not downlinks:
             return False
-        selected = self._selected()
+        selected = self._tick_selected()
         if selected is None:
             return False
         tag = selected[0]
@@ -2387,7 +2413,7 @@ class Daemon:
     ) -> str | None:
         """Тег выбранного сейчас участника, которого observatory считает мёртвым, хотя
         через него с прошлого шага идёт трафик (не меньше busy_bytes за busy_window_s)."""
-        selected = self._selected()
+        selected = self._tick_selected()
         if selected is None:
             return None
         tag = selected[0]
@@ -2635,10 +2661,33 @@ class Daemon:
             user_agent=self.cfg.probe.user_agent,
         )
 
+    def _tick_selected(self) -> tuple[str, bool] | None:
+        """Диагностика одного шага видит один выбор, включая пустой ответ."""
+        reads = self._tick_reads
+        if reads is None:
+            return self._selected()
+        if not reads.selection_known:
+            reads.selected = self._selected()
+            reads.selection_known = True
+        return reads.selected
+
+    def _selection_changed(self) -> None:
+        if self._tick_reads is not None:
+            self._tick_reads.selection_known = False
+            self._tick_reads.balancer = None
+
+    def _balancer_state(self) -> BalancerInfo:
+        reads = self._tick_reads
+        if reads is None:
+            return self.api.balancer_state(BALANCER_TAG)
+        if reads.balancer is None:
+            reads.balancer = self.api.balancer_state(BALANCER_TAG)
+        return reads.balancer
+
     def _selected(self) -> tuple[str, bool] | None:
         """(тег сервера, через который сейчас идёт трафик; закреплён ли он вручную)."""
         try:
-            info = self.api.balancer_state(BALANCER_TAG)
+            info = self._balancer_state()
         except ApiError as exc:
             self.log.info("выбор балансировщика не узнать: %s", exc)
             return None
@@ -2813,7 +2862,7 @@ class Daemon:
         только если хоть одна проба получила probe.url: тогда адрес отвечает, что бы ни
         показали остальные."""
         password, _ports = builder.probe_state(applied)
-        verdicts = {tag: entry["verdict"] for tag, entry in self.store.scans().items()}
+        verdicts = {tag: entry["verdict"] for tag, entry in self._scan_rows().items()}
         nodes = target.sample(view, verdicts, skip=self._costly_spares(view))
         if not password or not nodes:
             self._diag_partial = {}
@@ -2900,6 +2949,7 @@ class Daemon:
         if self.down_ticks < ROLLBACK_AFTER or self.rolled_back:
             return False
         self.rolled_back = True
+        self._selection_changed()
         outcome = self.applier.rollback("Xray не отвечает после перезапуска")
         if outcome.mode == "unchanged":
             # Откатывать нечего (last-good нет или он и есть текущий конфиг):
@@ -2920,7 +2970,7 @@ class Daemon:
         неясным, заново проверяем правила. Событие — только при смене текста."""
         home = self.cfg.routing.home_country.upper()
         via_xray = self._exit_via_xray()
-        selected = self._selected() if via_xray == home else None
+        selected = self._tick_selected() if via_xray == home else None
         if selected is not None:
             tag, pinned = selected
             member = self._member_by_tag(tag)
@@ -3641,6 +3691,7 @@ class Daemon:
         """Событие по итогу применения; True — рабочий конфиг изменился."""
         if outcome.mode == "unchanged":
             return False
+        self._selection_changed()
         bad = outcome.mode in ("rejected", "rollback", "failed")
         self.notifier.event("apply", f"{reason}: {engine.describe(outcome)}", notify=bad)
         if outcome.mode in ("api", "restart"):
@@ -3825,7 +3876,7 @@ class Daemon:
         массовой блокировке они проверяются первыми."""
         if self.inventory is None:
             return set()
-        nodes = {node.fingerprint: node for node in self.inventory.nodes}
+        nodes = self._nodes_by_fingerprint()
         members = [info for info in view if info.role == "proxy" and info.fingerprint in nodes]
         if not members:
             return set()
@@ -3997,7 +4048,7 @@ class Daemon:
             return False
         if self.wall() - self._rebalance_at < REBALANCE_EVERY:
             return False
-        known = {node.fingerprint: node for node in self.inventory.nodes}
+        known = self._nodes_by_fingerprint()
         members = [info for info in view if info.role == "proxy"]
         if not members or any(info.fingerprint not in known for info in members):
             return False
@@ -4248,7 +4299,7 @@ class Daemon:
         if not (self.dead_since or self.bad_members or home):
             self._rotation_decision = RotationDecision.NO_TARGETS
             return False
-        by_fingerprint = {node.fingerprint: node for node in self.inventory.nodes}
+        by_fingerprint = self._nodes_by_fingerprint()
         members = [info for info in view if info.role == "proxy"]
         if any(info.fingerprint not in by_fingerprint for info in members):
             self._rotation_decision = RotationDecision.MEMBERS_UNMAPPED
@@ -5598,6 +5649,16 @@ class Daemon:
         self._scan_minutes = minutes
         return minutes
 
+    def _scan_rows(self) -> dict[str, dict]:
+        reads = self._tick_reads
+        if reads is None:
+            return self.store.scans()
+        if reads.scans is None or reads.scan_revision != self.store.scan_revision:
+            reads.scans = self.store.scans()
+            reads.scan_revision = self.store.scan_revision
+            reads.fresh = None
+        return reads.scans
+
     def _fresh_scans(self) -> dict[str, dict]:
         """Сканы по probe-тегам. «Прошедший последний скан»: результат старше двух
         периодов скана не в счёт."""
@@ -5605,10 +5666,20 @@ class Daemon:
         # Скан сервера, который сейчас проверяется в другом профиле обхода, получен ещё в
         # прежнем профиле — по нему сервер не ставится ни участником, ни резервным выходом.
         trial = {item.probe_tag for item in self._profile_trial.values()}
-        return {
-            tag: entry for tag, entry in self.store.scans().items()
+        rows = self._scan_rows()
+        reads = self._tick_reads
+        # Срок может истечь и внутри длинного шага. При откате часов пересчитываем.
+        if (reads is not None and reads.fresh is not None and trial == reads.trials
+                and reads.fresh_after <= fresh_after <= reads.oldest):
+            return reads.fresh
+        fresh = {
+            tag: entry for tag, entry in rows.items()
             if entry["ts"] >= fresh_after and tag not in trial
         }
+        if reads is not None:
+            reads.fresh, reads.trials, reads.fresh_after = fresh, trial, fresh_after
+            reads.oldest = min((entry["ts"] for entry in fresh.values()), default=float("inf"))
+        return fresh
 
     def _stranded(self, view: list[NodeInfo]) -> bool:
         """Мёртвого участника заменить некем: ни один запасной с рейтингом выше 0 не годен
@@ -5689,9 +5760,7 @@ class Daemon:
         а там до него дойдёт очередь. Работает при fragment.mode = "auto"."""
         if self.cfg.fragment.mode != "auto" or info.role != "spare" or self.inventory is None:
             return
-        node = next(
-            (node for node in self.inventory.nodes if node.fingerprint == info.fingerprint), None,
-        )
+        node = self._node(info)
         if node is None:
             return
         fingerprint, now = info.fingerprint, self.wall()
@@ -5914,11 +5983,20 @@ class Daemon:
                 steps.pop(trial.profile, None)
         self._save_profiles()
 
+    def _nodes_by_fingerprint(self) -> dict[str, ServerNode]:
+        inventory = self.inventory
+        if inventory is None:
+            return {}
+        reads = self._tick_reads
+        if reads is not None and reads.inventory is inventory:
+            return reads.nodes
+        nodes = {node.fingerprint: node for node in inventory.nodes}
+        if reads is not None:
+            reads.inventory, reads.nodes = inventory, nodes
+        return nodes
+
     def _node_of(self, fingerprint: str) -> ServerNode | None:
-        if self.inventory is None:
-            return None
-        return next((node for node in self.inventory.nodes if node.fingerprint == fingerprint),
-                    None)
+        return self._nodes_by_fingerprint().get(fingerprint)
 
     def _calm_due(self, fingerprint: str, profile: str, since: float) -> bool:
         """Пора ли пробовать сервер на базовом профиле. Дробление в Xray — после
@@ -6087,11 +6165,12 @@ class Daemon:
         """Серверы для белых списков: множитель x100 и выше в имени («для LTE»)."""
         if self.inventory is None:
             return []
-        names = {node.fingerprint: node.name for node in self.inventory.nodes}
+        nodes = self._nodes_by_fingerprint()
         pattern = self.cfg.filters.multiplier_regex
         return [
             info for info in view if info.role in ("proxy", "spare")
-            and cost.multiplier(names.get(info.fingerprint, ""), pattern) >= WHITELIST_MULTIPLIER
+            and info.fingerprint in nodes
+            and cost.multiplier(nodes[info.fingerprint].name, pattern) >= WHITELIST_MULTIPLIER
         ]
 
     def _whitelist_offer(self, view: list[NodeInfo]) -> dict | None:
@@ -6101,7 +6180,7 @@ class Daemon:
         if not servers or self.inventory is None:
             return None
         scans = self._fresh_scans()
-        nodes = {node.fingerprint: node for node in self.inventory.nodes}
+        nodes = self._nodes_by_fingerprint()
 
         def rank(info: NodeInfo) -> tuple:
             entry = scans.get(info.probe_tag) or {}
@@ -6403,7 +6482,7 @@ class Daemon:
                 failed[key] = {**record, "steps": steps}
         self._failed_steps = failed
         if self.inventory is not None:
-            known = {node.fingerprint for node in self.inventory.nodes}
+            known = self._nodes_by_fingerprint().keys()
             switched = {key: when for key, when in switched.items() if key in known}
             self._profile_switched = dict(switched)
             self._escalated = {
@@ -6977,7 +7056,7 @@ class Daemon:
         if self.inventory is None:
             return False
         prices = self._prices()
-        known = {node.fingerprint for node in self.inventory.nodes}
+        known = self._nodes_by_fingerprint().keys()
         if not any(info.role == "proxy" for info in view) or any(
                 info.fingerprint not in known for info in view):
             return False  # состав ядра не сопоставлен с подпиской
@@ -7029,7 +7108,7 @@ class Daemon:
         if waiting and self.wall() - started < RESERVE_ROUND_WAIT:
             return False
         self.reserve_round = None
-        scans = self.store.scans()
+        scans = self._scan_rows()
         passed = [
             info for info in candidates
             if info.probe_tag in tags and info.probe_tag in scans
@@ -7050,7 +7129,7 @@ class Daemon:
         self._reserve_note = ""
         if best.tag == current:
             return False
-        node = next(node for node in self.inventory.nodes if node.fingerprint == best.fingerprint)
+        node = self._nodes_by_fingerprint()[best.fingerprint]
         price = cost.describe(prices.get(best.fingerprint, 1.0))
         self.notifier.event(
             "reserve",
@@ -7066,9 +7145,7 @@ class Daemon:
         if self.inventory is None:
             return None
         fingerprint = builder.reserve_fingerprint(applied, self.inventory.nodes)
-        return next(
-            (node for node in self.inventory.nodes if node.fingerprint == fingerprint), None
-        )
+        return self._node_of(fingerprint)
 
     def _reserve_label(self, applied: dict | None) -> str:
         """« «имя» (x1)» — для событий; резервный не опознан — пусто."""
@@ -7204,7 +7281,8 @@ class Daemon:
     def _hold_pin(self, tag: str) -> None:
         """Закрепляет выбранный в ядре, если закрепление сбросилось или указывает не на него."""
         try:
-            if self.api.balancer_state(BALANCER_TAG).override != tag:
+            if self._balancer_state().override != tag:
+                self._selection_changed()
                 self.api.pin(BALANCER_TAG, tag)
         except ApiError as exc:
             self.log.error("выбранный вручную сервер %s не закреплён: %s", tag, exc)
@@ -7212,8 +7290,9 @@ class Daemon:
     def _release_pin(self, tag: str) -> bool:
         """Снимает закрепление ядра, если оно — на этом сервере; False — ядро не ответило."""
         try:
-            override = self.api.balancer_state(BALANCER_TAG).override
+            override = self._balancer_state().override
             if override and pinning.same_server(override, tag):
+                self._selection_changed()
                 self.api.unpin(BALANCER_TAG)
         except ApiError as exc:
             self.log.error("закрепление сервера %s не снято: %s", tag, exc)
@@ -7358,8 +7437,7 @@ class Daemon:
 
     def _node(self, info: NodeInfo):
         """Узел подписки (имя, страна, подписка) по отпечатку; None — не сопоставлен."""
-        nodes = self.inventory.nodes if self.inventory is not None else ()
-        return next((node for node in nodes if node.fingerprint == info.fingerprint), None)
+        return self._node_of(info.fingerprint)
 
     @staticmethod
     def _speed_key(info: NodeInfo) -> str:
@@ -7837,7 +7915,7 @@ class Daemon:
                 extra = max(0, after - before - result.bytes_read)
                 background = round(extra * 8 / span / speedguard.MB, 3)
         total = result.mbps if result.mbps is None else round(result.mbps + background, 3)
-        records = self._speeds()
+        records = self._speeds().copy()
         records[self._speed_key(info)] = {
             "mbps": total, "bytes": result.bytes_read, "seconds": result.seconds,
             "error": result.error, "ts": self.wall(),
@@ -8086,7 +8164,7 @@ class Daemon:
             self.guard.spend(result.bytes_read)
             self._own_traffic += result.bytes_read
             self._own_by_tag[info.tag] = self._own_by_tag.get(info.tag, 0) + result.bytes_read
-            records = self._speeds()
+            records = self._speeds().copy()
             records[self._speed_key(info)] = {
                 "mbps": result.mbps, "bytes": result.bytes_read, "seconds": result.seconds,
                 "error": result.error, "ts": self.wall(),
@@ -8118,7 +8196,7 @@ class Daemon:
     def _guard_fresh(self, info: NodeInfo, password: str) -> bool:
         """Свежая быстрая GET-проба кандидата (57 КБ): старше одного периода сканов —
         проверить сейчас (ТЗ R6.2)."""
-        scan_entry = self.store.scans().get(info.probe_tag) or {}
+        scan_entry = self._scan_rows().get(info.probe_tag) or {}
         if (
             scan_entry.get("verdict") == "OK"
             and self.wall() - float(scan_entry.get("ts") or 0)
@@ -8194,11 +8272,18 @@ class Daemon:
         }
 
     def _speeds(self) -> dict[str, dict]:
+        reads = self._tick_reads
+        if reads is not None and reads.speeds is not None:
+            return reads.speeds
         try:
             records = json.loads(self.store.get_meta("speed") or "{}")
         except json.JSONDecodeError:
-            return {}
-        return records if isinstance(records, dict) else {}
+            records = {}
+        if not isinstance(records, dict):
+            records = {}
+        if reads is not None:
+            reads.speeds = records
+        return records
 
     def _save_speeds(self, records: dict[str, dict]) -> None:
         oldest = self.wall() - SPEED_KEEP
@@ -8207,6 +8292,8 @@ class Daemon:
             if isinstance(value, dict) and float(value.get("ts") or 0) >= oldest
         }
         self.store.set_meta("speed", json.dumps(kept))
+        if self._tick_reads is not None:
+            self._tick_reads.speeds = kept
 
     def _load_main(self) -> dict | None:
         try:
@@ -8233,7 +8320,8 @@ class Daemon:
         """Закрепляет основной в ядре, если там закреплено не оно: перезапуск Xray и adrules
         закрепление сбрасывают."""
         try:
-            if self.api.balancer_state(BALANCER_TAG).override != tag:
+            if self._balancer_state().override != tag:
+                self._selection_changed()
                 self.api.pin(BALANCER_TAG, tag)
                 self.notifier.event(
                     "main_override", "[balancer:set] основной сервер закреплён в Xray",
@@ -8250,7 +8338,8 @@ class Daemon:
         if self._main_pinned is False or self._manual_active():
             return
         try:
-            if self._main_pinned or self.api.balancer_state(BALANCER_TAG).override:
+            if self._main_pinned or self._balancer_state().override:
+                self._selection_changed()
                 self.api.unpin(BALANCER_TAG)
                 self.notifier.event("main_override", "[balancer:unpin] Xray снова выбирает сервер")
             self._main_pinned = False
@@ -8355,9 +8444,11 @@ class Daemon:
             life, why = current
             self._lifecycle_changed(life, why)
             capture = {**capture, "lifecycle": str(life), "lifecycle_reason": why}
+        selection = self._selection_status(view)
         snapshot = status.collect_status(
             self.cfg, self.paths, view,
             observatory=observatory, xray_ok=xray_ok, state=str(state),
+            scan_rows=self._scan_rows(), speed_rows=self._speeds(),
             action=self.action, since=self.state_since,
             dead_since=self.dead_since, xray_version=self.xray_version, daemon=True,
             capture=capture, probe_target=self.probe_target,
@@ -8386,7 +8477,7 @@ class Daemon:
             snapshot["refresh_wait"] = refresh_wait
         if speed_wait := self.speed_wait:
             snapshot["speed_wait"] = speed_wait
-        snapshot["selection"] = self._selection_status(view)  # разные пути запаса (п. 341)
+        snapshot["selection"] = selection
         snapshot["selection"]["rotation_decision"] = self._rotation_decision.value
         snapshot["media"] = self._media_status()  # выход для видео YouTube (п. 348, 353)
         snapshot["zapret2"] = self._zapret2_status(xray_ok)

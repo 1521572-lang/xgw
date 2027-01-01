@@ -320,11 +320,46 @@ def test_failed_serve_leaves_the_host_closed(ts_rig):
 def test_renamed_gateway_keeps_the_panel_on_its_new_name(ts_rig):
     _ts_act(ts_rig, "serve", {"on": True})
     ts_rig.fake.name = "home.tailnet-1.ts.net"
+    ts_rig.daemon.poke.clear()
+    before = ts_rig.store_path.read_bytes()
+    for _ in range(2):
+        _card(ts_rig)
+        assert ts_rig.store_path.read_bytes() == before
+        assert not ts_rig.daemon.poke.is_set()
+    assert ts_rig.saved()["tailscale"]["serve"] == NAME
+    ts_rig.panel._sync_tailnet_name(ts_rig.panel._ts_sync_stop)
+    assert ts_rig.daemon.poke.is_set()
     assert _card(ts_rig)["serve"]["url"] == "https://home.tailnet-1.ts.net:8443/"
     assert ts_rig.saved()["tailscale"]["serve"] == "home.tailnet-1.ts.net"
     renamed = "home.tailnet-1.ts.net:8443"
     assert ts_rig.client.request("GET", "/api/state", host=renamed)[0].status == 200
     assert ts_rig.client.request("GET", "/api/state", host=HOST)[0].status == 403
+
+
+def test_rename_keeps_disabled_services_off_and_preserves_a_newer_edit(ts_rig):
+    path = ts_rig.store_path
+    managed.set_tailscale_serve(path, NAME)
+    managed.set_tailscale_funnel(path, NAME)
+    assert managed.rename_tailscale(path, "home.tailnet-1.ts.net", serve=NAME, funnel=NAME)
+    saved = ts_rig.saved()["tailscale"]
+    assert saved["serve"] == saved["funnel"] == "home.tailnet-1.ts.net"
+    managed.set_tailscale_serve(path, "")
+    assert not managed.rename_tailscale(
+        path, NAME, serve="home.tailnet-1.ts.net", funnel="home.tailnet-1.ts.net",
+    )
+    assert managed.rename_tailscale(path, NAME, serve="", funnel="home.tailnet-1.ts.net")
+    saved = ts_rig.saved()["tailscale"]
+    assert not saved["serve"] and saved["funnel"] == NAME
+
+
+def test_stopped_sync_does_not_commit_a_late_tailnet_reply(ts_rig):
+    _ts_act(ts_rig, "serve", {"on": True})
+    ts_rig.fake.name = "home.tailnet-1.ts.net"
+    ts_rig.daemon.poke.clear()
+    ts_rig.panel._ts_sync_stop.set()
+    ts_rig.panel._sync_tailnet_name(ts_rig.panel._ts_sync_stop)
+    assert ts_rig.saved()["tailscale"]["serve"] == NAME
+    assert not ts_rig.daemon.poke.is_set()
 
 
 def test_route_switch_goes_to_the_config(ts_rig):

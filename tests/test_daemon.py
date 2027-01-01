@@ -4706,6 +4706,102 @@ def test_watchdog_wakes_at_pool_region_deadline(daemon, monkeypatch):
     assert starts == [0, 6] and sleeps == [4, 20]
 
 
+def test_one_scan_query_and_speed_snapshot_for_both_publications(daemon, monkeypatch):
+    _started(daemon)
+    queries = []
+    original = Store.scans
+
+    def counted(store):
+        queries.append(store.path)
+        return original(store)
+
+    monkeypatch.setattr(Store, "scans", counted)
+    meta = Mock(wraps=daemon.store.get_meta)
+    monkeypatch.setattr(daemon.store, "get_meta", meta)
+    snapshots = []
+
+    def during_checks(*_args):
+        snapshots.append(daemon.status()["watchdog"]["phase"])
+        assert daemon._fresh_scans() is daemon._fresh_scans()
+        assert daemon._speeds() is daemon._speeds()
+        assert daemon._nodes_by_fingerprint() is daemon._nodes_by_fingerprint()
+
+    daemon._scan_step = during_checks
+    daemon.tick()
+    assert snapshots == ["checks"]
+    assert daemon.status()["watchdog"]["phase"] == "complete"
+    assert queries == [daemon.store.path]
+    assert meta.call_args_list.count(call("speed")) == 1
+    assert daemon._tick_reads is None
+    daemon.tick()
+    assert queries == [daemon.store.path] * 2
+    assert meta.call_args_list.count(call("speed")) == 2
+
+
+def test_tick_refreshes_written_rows_and_expires_scans_without_another_query(daemon, monkeypatch):
+    _started(daemon)
+    now = daemon.wall()
+    tag = "test-snapshot"
+    daemon.store.save_scan(tag, "OK", 123, 0.1, ts=now)
+    rows = Mock(wraps=daemon.store.scans)
+    monkeypatch.setattr(daemon.store, "scans", rows)
+
+    def exercise():
+        assert tag in daemon._fresh_scans()
+        daemon._profile_trial["test"] = SimpleNamespace(probe_tag=tag)
+        assert tag not in daemon._fresh_scans()
+        daemon._profile_trial.clear()
+        assert tag in daemon._fresh_scans()
+        daemon.t += daemon._scan_minutes * 120 + 121
+        assert tag not in daemon._fresh_scans()
+        assert rows.call_count == 1
+        daemon.store.save_scan(tag, "SLOW", 222, 0.5, ts=daemon.wall())
+        assert daemon._fresh_scans()[tag]["verdict"] == "SLOW"
+        daemon.store.prune_scans(set())
+        assert not daemon._fresh_scans()
+        daemon._speeds()
+        daemon._save_speeds({tag: {"ts": daemon.wall(), "mbps": 17}})
+        assert daemon._speeds()[tag]["mbps"] == 17
+        first = daemon.inventory.nodes[0]
+        assert daemon._node_of(first.fingerprint) is first
+        daemon.inventory = _inventory()
+        assert daemon._node_of(first.fingerprint) is daemon.inventory.nodes[0]
+        raise RuntimeError("interrupted tick")
+
+    monkeypatch.setattr(daemon, "_run_tick", exercise)
+    with pytest.raises(RuntimeError, match="interrupted tick"):
+        daemon.tick()
+    assert daemon._tick_reads is None
+    assert rows.call_count == 3
+
+
+def test_balancer_observation_is_shared_only_until_a_pin_or_the_next_tick(daemon, monkeypatch):
+    _started(daemon)
+    selected = Mock(wraps=daemon._selected)
+    state = Mock(wraps=daemon.api.balancer_state)
+    monkeypatch.setattr(daemon, "_selected", selected)
+    monkeypatch.setattr(daemon.api, "balancer_state", state)
+
+    def observe():
+        assert daemon._tick_selected() is None
+        assert daemon._tick_selected() is None
+        assert selected.call_count == 1 and state.call_count == 1
+        daemon._pin_main("new-tag")
+        assert state.call_count == 1
+        assert daemon._tick_selected()[0] == "new-tag"
+        assert state.call_count == 2
+
+    daemon.api.state = BalancerInfo(override=None, selects=())
+    monkeypatch.setattr(daemon, "_run_tick", observe)
+    daemon.tick()
+    daemon.api.down = True
+    monkeypatch.setattr(daemon, "_run_tick", daemon._tick_selected)
+    assert daemon.tick() is None
+    daemon.api.down = False
+    assert daemon.tick()[0] == "new-tag"
+    assert selected.call_count == 4 and state.call_count == 4
+
+
 def test_fresh_health_is_published_before_optional_work_without_faking_new_observation(daemon):
     _started(daemon)
     checkpoints = []

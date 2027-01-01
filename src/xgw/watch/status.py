@@ -489,6 +489,8 @@ def collect_status(
     whitelist: dict | None = None,
     free_pool: dict | None = None,
     guard: dict | None = None,
+    scan_rows: dict[str, dict] | None = None,
+    speed_rows: dict[str, dict] | None = None,
 ) -> dict:
     """Снимок состояния для status.json. observatory=None — метрики недоступны.
     probe_target — предупреждение «не отвечает сам probe.url» (пусто — отвечает).
@@ -529,13 +531,14 @@ def collect_status(
                         names[node["tag"]] = node["name"]
                         origins[node["tag"]] = node["source"]
                 if "scans" in tables:
-                    scans = store.scans()
+                    scans = store.scans() if scan_rows is None else scan_rows
                 if "meta" in tables:
                     sub_errors = _load_json(store.get_meta("sub_errors")) or {}
                     quotas = _load_json(store.get_meta("quota")) or {}
                     pin = pinning.read(store.get_meta(pinning.META), now)
                     main = _load_json(store.get_meta("main")) or None
-                    speeds = _load_json(store.get_meta("speed")) or {}
+                    speeds = (speed_rows if speed_rows is not None
+                              else _load_json(store.get_meta("speed")) or {})
                     summary = _load_json(store.get_meta("nodes_summary")) or {}
                     probe_size = measured_probe_size(store, cfg.probe.url)
                     resolver_check = resolving.loads(store.get_meta(resolving.META))

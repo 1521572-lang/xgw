@@ -122,6 +122,7 @@ def _valid_pending_scan(item: _ScanBody) -> bool:
 class Store:
     def __init__(self, path: Path, *, read_only: bool = False) -> None:
         self.path = path
+        self.scan_revision = 0  # номер изменения сканов на этом соединении
         self._read_only = read_only
         self._indexes_ensured = False
         self._scan_pending = path.with_name(f"{path.name}.scan-pending")
@@ -411,6 +412,7 @@ class Store:
             (probe_tag, verdict, bytes_read, seconds, error, time.time() if ts is None else ts),
         )
         self.conn.commit()
+        self.scan_revision += 1
 
     def scans(self) -> dict[str, dict]:
         rows = self.conn.execute("SELECT * FROM scans").fetchall()
@@ -502,6 +504,7 @@ class Store:
         if stale:
             self.conn.executemany("DELETE FROM scans WHERE probe_tag = ?", stale)
             self.conn.commit()
+            self.scan_revision += 1
 
     def dump_state(self) -> str:
         return json.dumps(

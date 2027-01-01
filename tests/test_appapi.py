@@ -796,6 +796,23 @@ def _phones(rig) -> dict:
     return rig.client.state()["phones"]
 
 
+def test_get_state_cannot_move_the_public_phone_endpoint(card_rig):
+    rig = card_rig
+    result = _act(rig, "phones/pair")
+    assert result["ok"]
+    before = rig.store_path.read_bytes()
+    rig.daemon.poke.clear()
+    rig.fake.name = "renamed.tailnet-1.ts.net"
+    for _ in range(2):
+        _phones(rig)
+        assert rig.store_path.read_bytes() == before
+        assert not rig.daemon.poke.is_set()
+    rig.panel._sync_tailnet_name(rig.panel._ts_sync_stop)
+    assert rig.saved()["tailscale"]["funnel"] == rig.fake.name
+    assert not rig.saved()["tailscale"]["serve"]
+    assert rig.daemon.poke.is_set()
+
+
 def test_one_button_turns_funnel_on_and_shows_the_qr(card_rig):
     fake = card_rig.fake
     result = _act(card_rig, "phones/pair")

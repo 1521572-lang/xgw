@@ -850,6 +850,24 @@ def set_tailscale_serve(path: Path, name: str) -> bool:
     return _update(path, change)
 
 
+def rename_tailscale(path: Path, name: str, *, serve: str, funnel: str) -> bool:
+    """Обновить оба ранее включённых сервиса, если за время опроса их не перенастроили."""
+    name = name.strip().lower().rstrip(".")
+    if not name or not _TS_NAME_RE.fullmatch(name):
+        raise ManagedError("неверное имя шлюза в tailnet")
+
+    def change(data: dict) -> bool:
+        current = data["tailscale"]
+        if (current["serve"], current["funnel"]) != (serve, funnel):
+            return False
+        if all(not old or old == name for old in (serve, funnel)):
+            return False
+        current.update(serve=name if serve else "", funnel=name if funnel else "")
+        return True
+
+    return _update(path, change)
+
+
 def set_tailscale_funnel(path: Path, name: str) -> bool:
     """Запоминает, что XGW включил Funnel для этого имени (API приложения); пусто —
     выключил. True — что-то изменилось."""

@@ -325,6 +325,8 @@ class Panel:
         self._server: httpbound.BoundedServer | None = None
         self._thread: threading.Thread | None = None
         self._ts_card: tuple[float, dict | None] = (0.0, None)
+        self._ts_sync_stop = threading.Event()
+        self._ts_sync_thread: threading.Thread | None = None
         self._ts_jobs: dict[str, ts.Job] = {}  # «login», «serve», «funnel» — фоновые команды
         self._ts_running: frozenset[str] = frozenset()  # какие из них шли при прошлом опросе
         self.phones = Phones(paths)
@@ -423,8 +425,18 @@ class Panel:
                 self.log.error("API приложения не запущен (порт %d): %s", self.app_port, exc)
             else:
                 self.app_api = api
+        self._ts_sync_stop = threading.Event()
+        self._ts_sync_thread = threading.Thread(
+            target=self._watch_tailnet_name, args=(self._ts_sync_stop,),
+            name="xgw-tailnet-name", daemon=True,
+        )
+        self._ts_sync_thread.start()
 
     def stop(self) -> None:
+        self._ts_sync_stop.set()
+        if self._ts_sync_thread is not None:
+            self._ts_sync_thread.join(timeout=1)
+            self._ts_sync_thread = None
         self._netcheck.close()
         if self._owns_desync_jobs:
             self.desync_jobs.stop()
@@ -1133,18 +1145,6 @@ class Panel:
         if state.backend == "Running":
             card["serve"]["live"], card["funnel"]["live"] = ts.serve_live(
                 self.port, self.app_api.port if self.app_api is not None else None, self.runner)
-            if public and state.dns_name and state.dns_name != public:
-                with contextlib.suppress(managed.ManagedError, OSError):
-                    managed.set_tailscale_funnel(
-                        managed.path_for(self.config_path), state.dns_name)
-                    self._wake()
-                public = state.dns_name
-            if serving and state.dns_name and state.dns_name != serving:
-                # Шлюз переименовали в консоли tailnet: Serve отвечает уже по новому имени.
-                with contextlib.suppress(managed.ManagedError, OSError):
-                    managed.set_tailscale_serve(managed.path_for(self.config_path), state.dns_name)
-                    self._wake()
-                serving = state.dns_name
         if serving:
             card["serve"]["url"] = tailnet_address(serving)
         elif state.dns_name:
@@ -1155,6 +1155,33 @@ class Panel:
             card["cgnat"] = ts.provider_cgnat(cfg, self.runner, skip=(lan.lan_interface(cfg),))
         card["override_dns"] = ts.override_dns(self.runner)
         return card
+
+    def _watch_tailnet_name(self, stop: threading.Event) -> None:
+        while not stop.wait(TS_TTL):
+            try:
+                self._sync_tailnet_name(stop)
+            except (managed.ManagedError, OSError) as exc:
+                self.log.warning("Не удалось обновить имя Tailscale: %s", exc)
+
+    def _sync_tailnet_name(self, stop: threading.Event) -> None:
+        """Переименование шлюза отслеживается и без открытой страницы панели."""
+        cfg = self.cfg.managed
+        serve, funnel = cfg.tailscale_serve, cfg.tailscale_funnel
+        if not (serve or funnel) or self.which("tailscale") is None:
+            return
+        state = ts.status(self.runner)
+        if state is None or state.backend != "Running" or not state.dns_name:
+            return
+        if all(not name or name == state.dns_name for name in (serve, funnel)):
+            return
+        with self._lock:
+            if stop.is_set():
+                return
+            if managed.rename_tailscale(
+                managed.path_for(self.config_path), state.dns_name, serve=serve, funnel=funnel,
+            ):
+                self._ts_card = (0.0, None)
+                self._wake()
 
     def _tailscale(self, step: str, body: dict, store_path: Path) -> actions.Outcome:
         """Кнопки карточки «Tailscale»: каждая меняет одну настройку и только по нажатию."""
