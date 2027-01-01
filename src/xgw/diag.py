@@ -41,10 +41,10 @@ from .net.capture import Capture
 from .paths import Paths
 from .sbcore import binary as sbbinary
 from .store import Store
-from .watch import scan, status, target
 from .watch import checks as probes
 from .watch import hosts as probehosts
 from .watch import resolvers as resolving
+from .watch import scan, status, target
 from .xraycore import binary, metrics
 
 OK, WARN, FAIL = "OK", "WARN", "FAIL"

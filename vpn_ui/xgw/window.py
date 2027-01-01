@@ -113,16 +113,29 @@ class XgwWindow(MainWindow):
 
     def eventFilter(self, watched, event):
         kind = event.type()
-        if (kind == QtCore.QEvent.Type.ToolTip and isinstance(watched, QtWidgets.QWidget)
-                and watched.window() is self and watched.toolTip()):
+        hover_help = (
+            kind == QtCore.QEvent.Type.ToolTip
+            and isinstance(watched, QtWidgets.QWidget)
+            and watched.window() is self
+            and watched.toolTip()
+        )
+        if hover_help or (
+            watched in self._keyboard_tooltip_widgets
+            and (
+                kind in (
+                    QtCore.QEvent.Type.Hide,
+                    QtCore.QEvent.Type.Move,
+                    QtCore.QEvent.Type.Resize,
+                    QtCore.QEvent.Type.ParentChange,
+                )
+                or (
+                    kind == QtCore.QEvent.Type.ToolTipChange
+                    and watched is self._keyboard_tooltip_widgets[0]
+                    and watched.toolTip() != self._keyboard_tooltip.text()
+                )
+            )
+        ):
             self._hide_control_help()
-        elif watched in self._keyboard_tooltip_widgets:
-            if (kind in (QtCore.QEvent.Type.Hide, QtCore.QEvent.Type.Move,
-                         QtCore.QEvent.Type.Resize, QtCore.QEvent.Type.ParentChange)
-                    or (kind == QtCore.QEvent.Type.ToolTipChange
-                        and watched is self._keyboard_tooltip_widgets[0]
-                        and watched.toolTip() != self._keyboard_tooltip.text())):
-                self._hide_control_help()
         return super().eventFilter(watched, event)
 
     def _show_control_help(self) -> None:

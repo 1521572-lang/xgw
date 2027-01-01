@@ -14,8 +14,8 @@ from test_daemon import Harness, _started
 
 from xgw import engine
 from xgw.config import Config
-from xgw.generator import profiles, validate
 from xgw.generator import fragment as fragmenting
+from xgw.generator import profiles, validate
 from xgw.generator.builder import (
     applied_nodes,
     build,
