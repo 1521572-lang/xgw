@@ -20,6 +20,7 @@ from . import config, engine
 from . import pin as pinning
 from .generator import builder, validate
 from .generator.builder import BALANCER_TAG
+from .model import blocked_server_name
 from .net import cmd, dnsmasq
 from .net.capture import Capture, CaptureError
 from .paths import LockTimeout, Paths
@@ -221,13 +222,27 @@ def pin(
             2, f"{tag} — такого сервера нет ни в работе, ни среди запасных; в работе: "
             f"{', '.join(members) or 'нет'} (все — xgw servers)",
         )
-    try:
-        engine.make_api(paths, xray_bin).pin(BALANCER_TAG, tag)
-    except ApiError as exc:
-        return Outcome(1, str(exc))
-    now = time.time()
+    inventory, complete = engine.load_inventory_snapshot(paths)
+    excluded = engine.excluded_inventory_ids(inventory)
     with open_store(paths) as store:
-        name = next((row["name"] for row in store.all_nodes() if row["tag"] == tag), "") or tag
+        row = next((row for row in store.all_nodes() if row["tag"] == tag), {})
+        name = row.get("name") or tag
+        key = row.get("fingerprint") or next(info.fingerprint for info in view if info.tag == tag)
+        if cfg.managed.mobile_lists is not True and (
+                blocked_server_name(name) or blocked_server_name(tag)
+                or any(fp.startswith(key) for fp in excluded)):
+            return Outcome(2, "Группа «Мобильный интернет» (белые списки) отключена для VPN.")
+        candidates = [item for item in inventory
+                      if isinstance(item.get("fingerprint"), str)
+                      and item["fingerprint"].startswith(key)]
+        if (complete or candidates) and not any(
+                item.get("skip") != "retained" for item in candidates):
+            return Outcome(2, "Сервер отсутствует в текущем списке подписки.")
+        try:
+            engine.make_api(paths, xray_bin).pin(BALANCER_TAG, tag)
+        except ApiError as exc:
+            return Outcome(1, str(exc))
+        now = time.time()
         record = {
             "tag": tag, "name": name, "until": None if forever else now + (ttl or 0),
             "since": now, "down": None,

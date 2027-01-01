@@ -53,6 +53,43 @@ def test_server_focus_rehearsal_runs_from_installed_prefix(
     assert phases == expected_phases
 
 
+SUBSCRIPTION_MODULES = (
+    ("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),
+    ("vpn_ui/xgw/catalog.py", "installed catalog differs"),
+    ("src/xgw/model.py", r"installed src/xgw/model\.py differs"),
+    ("src/xgw/gui/listing.py", r"installed src/xgw/gui/listing\.py differs"),
+    ("vpn_ui/xgw/backend.py", r"installed vpn_ui/xgw/backend\.py differs"),
+)
+SUBSCRIPTION_CHOICES = (
+    ("PACKED_SUBSCRIPTION_COUNT",
+     "test_subscription_picker_never_counts_enabled_rows_as_live", (), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_MAP",
+     "test_subscription_map_tracks_fresh_replies_and_label_changes", (), release.TEST_FILE),
+)
+SUBSCRIPTION_INPUT = SUBSCRIPTION_CHOICES + (
+    ("PACKED_SUBSCRIPTION_PICKER",
+     "test_subscription_picker_shows_both_catalogs_with_one_reply", (), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_INPUT",
+     "test_subscription_input_reaches_second_catalog",
+     ("live-keyboard", "live-mouse", "stale-keyboard",
+      "stale-mouse", "unmeasured-keyboard", "unmeasured-mouse"), release.TEST_FILE),
+)
+SUBSCRIPTION_SWITCH = SUBSCRIPTION_INPUT + (
+    ("PACKED_SUBSCRIPTION_SWITCH",
+     "test_other_subscription_switches_without_opening_popup",
+     ("mouse", "keyboard"), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_IDENTITY",
+     "test_other_subscription_tracks_identity_across_refresh",
+     (), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_NAME",
+     "test_other_subscription_fits_and_keeps_literal_name",
+     (), release.TEST_FILE),
+    ("PACKED_SUBSCRIPTION_DIRECTORY",
+     "test_subscription_directory_distinguishes_mobile_only_from_hidden",
+     (), release.TEST_FILE),
+)
+
+
 @pytest.mark.parametrize(("enabled", "xcb_rc", "expected"), [
     (False, 0, 0), (True, 0, 0), (True, 77, 77), (True, 1, 1),
 ])
@@ -119,6 +156,32 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         (("PACKED_RECENT_MAP", "test_map_markers_follow_visible_recent_servers",
           ("history", "search", "source", "new-session"), release.TEST_FILE),),
         id="recent",
+    ),
+    pytest.param(
+        "subscription_choices", SUBSCRIPTION_MODULES, SUBSCRIPTION_CHOICES,
+        id="subscription-choices",
+    ),
+    pytest.param(
+        "subscription_input", SUBSCRIPTION_MODULES,
+        SUBSCRIPTION_INPUT,
+        id="subscription-input",
+    ),
+    pytest.param(
+        "subscription_switch", SUBSCRIPTION_MODULES, SUBSCRIPTION_SWITCH,
+        id="subscription-switch",
+    ),
+    pytest.param(
+        "subscription_refresh", SUBSCRIPTION_MODULES,
+        SUBSCRIPTION_SWITCH + (
+            ("PACKED_SUBSCRIPTION_PRESS", "test_other_subscription_refresh_during_press",
+             tuple(f"{change}-{method}" for change in
+                   ("details", "reorder", "replacement", "hidden", "third", "manual")
+                   for method in ("mouse", "keyboard")), release.TEST_FILE),
+            ("PACKED_SUBSCRIPTION_POPUP", "test_subscription_popup_refresh_during_choice",
+             tuple(f"{change}-{method}" for change in ("details", "reorder", "replacement", "hidden")
+                   for method in ("mouse", "keyboard")), release.TEST_FILE),
+        ),
+        id="subscription-refresh",
     ),
     pytest.param(
         "source_refresh", (("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),),
@@ -197,6 +260,32 @@ def test_asset_handover_rehearsal_runs_from_installed_prefix(
         ),
         id="search-return-focus",
     ),
+    pytest.param(
+        "freepool_reply_latency", (
+            ("vpn_ui/xgw/sidebar.py", "installed sidebar differs"),
+            ("vpn_ui/xgw/catalog.py", "installed catalog differs"),
+        ),
+        (("PACKED_FREEPOOL_REPLY", "test_pool_sidebar_defaults_to_fresh_replies",
+          (), release.TEST_FILE),),
+        id="freepool-reply-latency",
+    ),
+    pytest.param(
+        "youtube_selective",
+        tuple((f"src/xgw/{name}", f"installed {name} differs") for name in (
+            "gui/operations.py", "gui/zapret2.py", "ui/zapret2.css", "ui/zapret2.html",
+            "ui/zapret2.js", "watch/zapret2_control.py", "watch/zapret2_management.py",
+        )),
+        (
+            ("PACKED_YOUTUBE_PRIMARY",
+             "test_zapret2_primary_keeps_vpn_and_separates_gateway_actions", (),
+             "tests/test_gui_qt.py"),
+            ("PACKED_YOUTUBE_PRESETS", "test_zapret2_youtube_presets_only_edit_the_draft",
+             (), "tests/test_gui_qt.py"),
+            ("PACKED_YOUTUBE_PREVIEW", "test_preview_renders_zapret2_on_open_and_refresh",
+             ("dark", "light"), release.TEST_FILE),
+        ),
+        id="youtube-selective",
+    ),
 ])
 def test_gui_rehearsals_check_installed_modules(
     monkeypatch, tmp_path, enabled, xcb_rc, expected, option, modules, groups,
@@ -211,9 +300,15 @@ def test_gui_rehearsals_check_installed_modules(
             source.parent.mkdir(parents=True, exist_ok=True)
             source.write_bytes(body)
 
+    def installed_path(prefix, module):
+        lib = prefix / "opt/xgw/lib"
+        if module.startswith("src/"):
+            return lib / module.removeprefix("src/")
+        return lib / "xgw/_desktop" / module
+
     def stage(source, prefix, _env):
         for module, _ in modules:
-            installed = prefix / "opt/xgw/lib/xgw/_desktop" / module
+            installed = installed_path(prefix, module)
             installed.parent.mkdir(parents=True, exist_ok=True)
             installed.write_bytes(
                 b"# drift\n" if module == drift else (source / module).read_bytes(),
@@ -223,6 +318,10 @@ def test_gui_rehearsals_check_installed_modules(
               *, test_file=release.TEST_FILE):
         phases.append((phase, platform))
         assert (checks / test_file).is_file()
+        for name in ("tests/test_gui_qt.py", "tests/panel_demo.py", "tests/fake_tailscale.py",
+                     "tests/test_zapret2_panel.py", "docs/helpers/gui_dashboard_demo.py"):
+            assert (checks / name).is_file() == (enabled and option == "youtube_selective")
+        assert not (checks / "src").exists() and not (checks / "vpn_ui").exists()
         assert (checks / release.SIDEBAR_TEST_FILE).is_file() == (
             enabled and any(path == release.SIDEBAR_TEST_FILE for _, _, _, path in groups)
         )
@@ -230,7 +329,7 @@ def test_gui_rehearsals_check_installed_modules(
             assert test_file == release.TEST_FILE
             return 0
         for module, _ in modules:
-            assert (prefix / "opt/xgw/lib/xgw/_desktop" / module).read_bytes() == body
+            assert installed_path(prefix, module).read_bytes() == body
         stem = phase.removesuffix("_X11")
         expected_cases = {phase_stem: (node, cases, path)
                           for phase_stem, node, cases, path in groups}
@@ -245,7 +344,7 @@ def test_gui_rehearsals_check_installed_modules(
         for module, diagnostic in modules:
             drift = module
             with pytest.raises(ValueError, match=diagnostic):
-                release.rehearse(archive, "sum", tmp_path / Path(module).stem, **{option: enabled})
+                release.rehearse(archive, "sum", tmp_path / Path(module).name, **{option: enabled})
         assert not phases
         return
     assert release.rehearse(archive, "sum", tmp_path / "logs", **{option: enabled}) == expected

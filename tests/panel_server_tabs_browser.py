@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
@@ -22,6 +23,30 @@ def open_demo(
 ) -> tuple[list[str], list[str], list[str]]:
     base = f"http://127.0.0.1:{panel.port}"
     reads, writes, errors = [], [], []
+    assets = {}
+    responses = {}
+    target = base + "/?login=" + new_login(panel.paths)
+    if baseline is not None:
+        # page.route only sees the first URL in a redirect chain. Keep the
+        # real session cookie, then navigate to the control as a fresh request.
+        login = page.request.get(target, max_redirects=0)
+        try:
+            if login.status != 303 or login.headers.get("location") != "/":
+                raise ValueError(f"unexpected demo login response: {login.status}")
+        finally:
+            login.dispose()
+        target = base + "/"
+        assets[target] = (baseline / "index.html", "text/html")
+        assets[base + "/app.js"] = (baseline / "app.js", "text/javascript")
+        # Older release checks supply only the HTML and script.
+        if (baseline / "app.css").is_file():
+            assets[base + "/app.css"] = (baseline / "app.css", "text/css")
+
+        def capture(response):
+            if response.url in assets:
+                responses[response.url] = response
+
+        page.on("response", capture)
 
     def route_demo(route):
         request = route.request
@@ -31,20 +56,22 @@ def open_demo(
         elif request.method not in ("GET", "HEAD"):
             writes.append(request.method)
             route.abort()
-        elif baseline and url.path == "/" and not url.query:
-            route.fulfill(path=baseline / "index.html", content_type="text/html; charset=utf-8")
-        elif baseline and url.path == "/app.js":
-            route.fulfill(path=baseline / "app.js",
-                          content_type="text/javascript; charset=utf-8")
+        elif request.url in assets:
+            path, mime = assets[request.url]
+            route.fulfill(path=path, content_type=f"{mime}; charset=utf-8")
         elif url.path == "/api/state":
             response = route.fetch()
-            state = response.json()
+            try:
+                status = response.status
+                state = response.json()
+            finally:
+                response.dispose()
             state["free_pool"] = pool_state if pool_state is not None else {
                 "mode": "observe", "summary": {"region": "EU", "computed_at": 42},
             }
             if state_overrides is not None:
                 state.update(state_overrides)
-            route.fulfill(status=response.status, json=state)
+            route.fulfill(status=status, json=state)
         elif url.path == "/api/pool":
             reads.append(url.path)
             status, data = (pool_read(len(reads)) if pool_read is not None
@@ -56,7 +83,18 @@ def open_demo(
     page.on("pageerror", lambda error: errors.append(type(error).__name__))
     page.route("**/*", route_demo)
     with page.expect_response(lambda response: response.url == base + "/api/state" and response.ok):
-        page.goto(base + "/?login=" + new_login(panel.paths), wait_until="domcontentloaded")
+        page.goto(target, wait_until="domcontentloaded")
+    if baseline is not None:
+        digests = []
+        for address, (path, _) in assets.items():
+            response = responses.get(address)
+            if response is None or response.status != 200:
+                raise ValueError(f"missing baseline response: {path.name}")
+            actual = response.body()
+            if actual != path.read_bytes():
+                raise ValueError(f"wrong baseline response: {path.name}")
+            digests.append(f"{path.name}={hashlib.sha256(actual).hexdigest()}")
+        print(f"BASELINE_ASSETS=PASS FILES={len(assets)}", *digests, flush=True)
     return reads, writes, errors
 
 
@@ -206,17 +244,150 @@ def check_pool_status(page, panel) -> None:
     print("POOL_STATUS=PASS UNAVAILABLE=PASS EMPTY=PASS FOCUS=PASS", flush=True)
 
 
+def check_pool_replies(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    page.set_viewport_size({"width": 390, "height": 800})
+    times = {"now": 20000, "updated": 19910}
+    flow = {"all": True, "tag": "main", "server": "Участник", "manual": "down", "servers": [
+        {"id": "live", "alive": True, "delay_ms": 23, "tag": "main", "mbps": 17},
+        {"id": "down", "alive": False, "delay_ms": 1, "tag": "other"},
+    ]}
+    summary = {"region": "EU", "computed_at": 1, "traffic": flow}
+    row = {"source": "vpnbook", "protocol": "vless", "checked_at": 19996, "verdict": "OK",
+           "delay_ms": 40, "why": ""}
+    data = {"mode": "on", "region": "EU", "servers": [
+        {**row, "id": "old", "name": "Устаревший", "checked_at": 9199, "why": "давно"},
+        {**row, "id": "edge", "name": "На границе", "checked_at": 9200},
+        {**row, "id": "live-id", "name": "Участник", "delay_ms": 99, "checked_at": 100},
+        {**row, "id": "down-id", "name": "Молчит"},
+        {**row, "id": "waiting", "name": "Ожидает", "verdict": "", "checked_at": None,
+         "delay_ms": None, "why": "ещё не проверен"},
+        {**row, "id": "slow", "name": "Другой источник", "source": "vpngate",
+         "verdict": "SLOW", "delay_ms": 12, "why": "нет допуска"},
+    ]}
+    reads, writes, errors = open_demo(
+        page, panel, baseline, pool_read=lambda _: (200, data),
+        pool_state={"mode": "on", "summary": summary, "pin": "down-id"},
+        state_overrides=times,
+    )
+    tab = page.locator("#tab-pool")
+    tab.click()
+    groups = page.locator("#pool-groups")
+    rows = groups.locator("li.server")
+    replies, catalog = page.locator("#pool-replies"), page.locator("#pool-all")
+    if baseline is not None:
+        expect(rows).to_have_count(6)
+        expect(groups.get_by_text("Устаревший", exact=True)).to_be_visible()
+        expect(replies).to_have_count(0)
+        assert reads == ["/api/pool"] and not writes and not errors
+        print("POOL_REPLIES_BASELINE=REPRODUCED OLD_VISIBLE=YES", flush=True)
+        return
+
+    expect(replies).to_have_attribute("aria-pressed", "true")
+    expect(replies).to_have_text("Отвечают (3)")
+    expect(catalog).to_have_text("Все (6)")
+    expect(rows).to_have_count(3)
+    expect(rows.locator(".delay")).to_have_text(["12 мс", "23 мс", "40 мс"])
+    expect(rows.first).to_contain_text("VPN Gate")
+    expect(rows.first.locator("button")).to_have_count(0)
+    expect(rows.locator(".speed")).to_have_text(["17 Мбит/с"])
+    expect(groups.get_by_role("button", name="Автовыбор")).to_be_visible()
+    for button in (replies, catalog):
+        button.focus()
+        tip = page.locator(f"#{button.get_attribute('aria-describedby')}")
+        expect(tip).to_be_visible()
+        bounds = tip.bounding_box()
+        assert bounds and 0 <= bounds["x"] < bounds["x"] + bounds["width"] <= 390
+        page.keyboard.press("Escape")
+        expect(tip).to_be_hidden()
+        expect(button).to_be_focused()
+    page.keyboard.press("Space")
+    expect(catalog).to_have_attribute("aria-pressed", "true")
+    expect(rows).to_have_count(6)
+    expect(groups.locator(".group")).to_have_count(2)
+    expect(groups.get_by_text("Ожидает", exact=True)).to_be_hidden()
+    groups.locator(".pool-more:visible > summary").first.click()
+    expect(groups.get_by_text("Ожидает", exact=True)).to_be_visible()
+    replies.click()
+    expect(rows).to_have_count(3)
+    choice = groups.get_by_role("button", name="Выбрать На границе")
+    choice.focus()
+    expect(choice).to_be_focused()
+    times["now"] += 1
+    expect(replies).to_have_text("Отвечают (1)", timeout=15_000)
+    expect(tab).to_be_focused()
+    expect(rows.locator(".delay")).to_have_text(["12 мс"])
+    times["now"] += 10800
+    expect(replies).to_have_text("Отвечают (0)", timeout=15_000)
+    expect(groups).to_contain_text("Свежих замеров задержки пока нет")
+    expect(groups.get_by_role("button", name="Автовыбор")).to_be_visible()
+    assert reads == ["/api/pool"] and not writes and not errors
+    print("POOL_REPLIES=PASS ORDER=PASS AGE=PASS PIN=PASS CATALOG=PASS "
+          "MOBILE_TIPS=PASS POOL_READS=1 NO_WRITES=PASS", flush=True)
+
+
+def check_pool_tooltip_focus(page, panel, baseline: Path | None = None) -> None:
+    from playwright.sync_api import expect
+
+    page.set_viewport_size({"width": 390, "height": 800})
+    reads, writes, errors = open_demo(page, panel, baseline)
+    page.locator("#tab-pool").click()
+    replies, catalog = page.locator("#pool-replies"), page.locator("#pool-all")
+    first, second = page.locator("#pool-replies-tip"), page.locator("#pool-all-tip")
+    expect(replies).to_be_visible()
+    replies.focus()
+    expect(first).to_be_visible()
+    # Keep the pointer over the next button while dismissing the current tip.
+    catalog.hover()
+    expect(replies).to_be_focused()
+    expect(second).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(first).to_be_hidden()
+    expect(second).to_be_hidden()
+    expect(replies).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(catalog).to_be_focused()
+    expect(page.locator("#pool-all:hover")).to_have_count(1)
+    expect(replies).to_have_attribute("aria-pressed", "true")
+    if baseline is not None:
+        expect(second).to_be_hidden()
+        assert reads == ["/api/pool"] and not writes and not errors
+        print("POOL_TOOLTIP_BASELINE=REPRODUCED HOVERED_FOCUS=HIDDEN", flush=True)
+        return
+
+    expect(second).to_be_visible()
+    expect(first).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(second).to_be_hidden()
+    expect(catalog).to_be_focused()
+    page.keyboard.press("Shift+Tab")
+    expect(replies).to_be_focused()
+    expect(first).to_be_visible()
+    expect(second).to_be_hidden()
+    page.keyboard.press("Tab")
+    expect(catalog).to_be_focused()
+    expect(page.locator("#pool-all:hover")).to_have_count(1)
+    expect(second).to_be_visible()
+    expect(first).to_be_hidden()
+    expect(catalog).to_have_attribute("aria-pressed", "false")
+    assert reads == ["/api/pool"] and not writes and not errors
+    print("POOL_TOOLTIP_FOCUS=PASS ESCAPE=PASS TAB_RETURN=PASS POOL_READS=1 NO_WRITES=PASS",
+          flush=True)
+
+
 def check_pool_focus_refresh(page, panel, baseline: Path | None = None) -> None:
     from playwright.sync_api import expect
 
     summary = {"region": "EU", "computed_at": 1, "traffic": {"all": True}}
     data = {"mode": "observe", "region": "EU", "servers": [{
         "id": "test-eu-1", "name": "Первый", "source": "vpngate", "protocol": "sstp",
-        "verdict": "OK", "checked_at": 1, "delay_ms": 10,
+        "verdict": "OK", "checked_at": 19999, "delay_ms": 10,
     }]}
     reads, writes, errors = open_demo(
         page, panel, baseline,
         pool_read=lambda _: (200, data), pool_state={"mode": "observe", "summary": summary},
+        state_overrides={"now": 20000, "updated": 20000},
     )
     tab = page.locator("#tab-pool")
     choice = page.get_by_role("button", name="Выбрать Первый")
@@ -453,6 +624,10 @@ def main() -> None:
                         help="Directory of extracted release assets for byte comparison over HTTP")
     parser.add_argument("--pool-focus-baseline", type=Path,
                         help="Directory with the panel resources before the focus fix")
+    parser.add_argument("--pool-replies-baseline", type=Path,
+                        help="Directory with the panel resources before the response filter")
+    parser.add_argument("--pool-tooltip-baseline", type=Path,
+                        help="Directory with the filter before the tooltip focus fix")
     parser.add_argument("--subscription-focus-baseline", type=Path,
                         help="Directory with the panel assets before subscription focus retention")
     parser.add_argument("--source-focus-baseline", type=Path,
@@ -460,7 +635,8 @@ def main() -> None:
     parser.add_argument("--device-focus-baseline", type=Path,
                         help="Also test device and recording list focus against these older assets")
     args = parser.parse_args()
-    baselines = (args.baseline, args.pool_focus_baseline, args.subscription_focus_baseline,
+    baselines = (args.baseline, args.pool_focus_baseline, args.pool_replies_baseline,
+                 args.pool_tooltip_baseline, args.subscription_focus_baseline,
                  args.source_focus_baseline, args.device_focus_baseline)
     for baseline in baselines:
         if baseline is not None:
@@ -476,38 +652,49 @@ def main() -> None:
                 engine = getattr(playwright, args.browser)
                 with closing(engine.launch()) as browser:
                     print(f"BROWSER={engine.name} VERSION={browser.version}", flush=True)
-                    with closing(browser.new_context()) as context:
-                        check_baseline(context.new_page(), panel, args.baseline)
-                    with closing(browser.new_context()) as context:
-                        check_candidate(context.new_page(), panel, args.reference_ui)
-                    with closing(browser.new_context()) as context:
-                        check_action_tooltips(context.new_page(), panel)
-                    with closing(browser.new_context()) as context:
-                        check_pool_status(context.new_page(), panel)
-                    if args.pool_focus_baseline is not None:
-                        with closing(browser.new_context()) as context:
-                            check_pool_focus_refresh(context.new_page(), panel,
-                                                     args.pool_focus_baseline)
-                    with closing(browser.new_context()) as context:
-                        check_pool_focus_refresh(context.new_page(), panel)
-                    if args.subscription_focus_baseline is not None:
-                        with closing(browser.new_context()) as context:
-                            check_subscription_focus_refresh(context.new_page(), panel,
-                                                             args.subscription_focus_baseline)
-                    with closing(browser.new_context()) as context:
-                        check_subscription_focus_refresh(context.new_page(), panel)
-                    if args.source_focus_baseline is not None:
-                        for check in (check_subscription_dialog_focus, check_link_dialog_focus):
+                    failures = []
+
+                    def run(check, *params, control=False):
+                        # A broken control must not mask the candidate in another context.
+                        role = "BASELINE" if control else "CANDIDATE"
+                        case = f"CASE={check.__name__} ROLE={role}"
+                        try:
                             with closing(browser.new_context()) as context:
-                                check(context.new_page(), panel, args.source_focus_baseline)
-                            with closing(browser.new_context()) as context:
-                                check(context.new_page(), panel)
-                    if args.device_focus_baseline is not None:
-                        with closing(browser.new_context()) as context:
-                            check_device_focus_refresh(context.new_page(), panel,
-                                                       args.device_focus_baseline)
-                        with closing(browser.new_context()) as context:
-                            check_device_focus_refresh(context.new_page(), panel)
+                                page = context.new_page()
+                                try:
+                                    check(page, panel, *params)
+                                finally:
+                                    page.unroute_all(behavior="wait")
+                        except Exception as exc:
+                            exc.add_note(case)
+                            failures.append(exc)
+                            print(f"{case} RESULT=FAIL ERROR={type(exc).__name__}", flush=True)
+                        else:
+                            print(f"{case} RESULT=PASS", flush=True)
+
+                    run(check_baseline, args.baseline, control=True)
+                    run(check_candidate, args.reference_ui)
+                    run(check_action_tooltips)
+                    run(check_pool_status)
+                    for check, baseline in (
+                        (check_pool_replies, args.pool_replies_baseline),
+                        (check_pool_tooltip_focus, args.pool_tooltip_baseline),
+                        (check_pool_focus_refresh, args.pool_focus_baseline),
+                        (check_subscription_focus_refresh, args.subscription_focus_baseline),
+                    ):
+                        if baseline is not None:
+                            run(check, baseline, control=True)
+                        run(check)
+                    for check, baseline in (
+                        (check_subscription_dialog_focus, args.source_focus_baseline),
+                        (check_link_dialog_focus, args.source_focus_baseline),
+                        (check_device_focus_refresh, args.device_focus_baseline),
+                    ):
+                        if baseline is not None:
+                            run(check, baseline, control=True)
+                            run(check)
+                    if failures:
+                        raise ExceptionGroup("Browser checks failed", failures)
         finally:
             panel.stop()
 

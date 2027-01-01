@@ -16,8 +16,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .. import fetch, nfqws2, priority, rating, zapret2
-from ..config import Config, service_ports
-from ..model import ServerNode
+from ..config import Config, ConfigError, check_dns_protection, secure_resolver, service_ports
+from ..model import ServerNode, blocked_server_name
 from ..net import sysctl
 from ..net.tun import MTU as tun_mtu
 from ..parsers import convert
@@ -28,10 +28,13 @@ from . import singbox as singboxing
 
 PROBE_USER = "xgw"
 BALANCER_TAG = "auto"
+DNS_PROXY = "xgw-dns-proxy"
+DNS_DIRECT = "xgw-dns-direct"
 # Бесплатный пул (веха М2б.1): устройства с «Бесплатные серверы» в панели — балансировщиком
 # «pool» из допущенных серверов пула (freepool/traffic.py). Все они мертвы или их нет —
 # выход «block»: у такого устройства закрыто, а не подписка и не прямой WAN (R05).
 POOL_BALANCER = "pool"
+_POOL_CARRIER_INBOUNDS = ("http-in", "socks-in")
 YOUTUBE_BALANCER = "youtube"  # выход для видео (п. 348); есть, только пока есть план
 POOL_PREFIX = "pool-"
 # API Xray — Unix-сокет в каталоге службы xgw-xray (RuntimeDirectory), а не порт на 127.0.0.1:
@@ -117,6 +120,59 @@ def _is_ipv6(address: str) -> bool:
         return False
 
 
+def excluded_tags(
+    config: Mapping | None, blocked: set[str], known: Mapping[str, str], *,
+    all_subscription_routes: bool = False,
+) -> set[str]:
+    """Match applied and saved routes, including old short tags and chained outbounds."""
+    if not isinstance(config, Mapping):
+        return set()
+    rows = {row["tag"]: row for row in config.get("outbounds") or ()
+            if isinstance(row, dict) and isinstance(row.get("tag"), str)
+            and row.get("protocol") != "blackhole"}
+    denied = set()
+    for tag in rows:
+        match = _TAG_RE.fullmatch(tag)
+        key = known.get(tag) or (match.group(3) if match else "")
+        if (all_subscription_routes and match and match.group(1) in ("proxy", "spare")):
+            denied.add(tag)
+        elif (blocked_server_name(tag) or key in blocked
+                or (key and len(key) < 8 and any(fp.startswith(key) for fp in blocked))):
+            denied.add(tag)
+    if not denied:
+        return denied
+    # An old generation may have a different chain than the current subscription.
+    while True:
+        children = {tag for tag, row in rows.items() if tag not in denied
+                    and any(parent in denied for parent in _upstream_tags(row))}
+        if not children:
+            return denied
+        denied.update(children)
+
+
+def label_exclusions(nodes: Sequence[ServerNode]) -> set[str]:
+    """Reject aliases of a forbidden endpoint and all paths through a forbidden dialer."""
+    blocked = {node.fingerprint for node in nodes
+               if blocked_server_name(node.name) or blocked_server_name(node.keep_tag)}
+    if not blocked:
+        return blocked
+    dependents: dict[str, set[str]] = defaultdict(set)
+    tags: dict[str, set[str]] = defaultdict(set)
+    for node in nodes:
+        if node.keep_tag:
+            tags[node.fingerprint].add(node.keep_tag)
+        for dialer in _upstream_tags(node.outbound):
+            dependents[dialer].add(node.fingerprint)
+    pending = list(blocked)
+    while pending:
+        for tag in tags.get(pending.pop(), ()):
+            for child in dependents.get(tag, ()):
+                if child not in blocked:
+                    blocked.add(child)
+                    pending.append(child)
+    return blocked
+
+
 def skip_reason(
     node: ServerNode, cfg: Config, include_re=None, exclude_re=None,
     dead: Collection[str] = (), served: Collection[str] | None = None,
@@ -131,6 +187,8 @@ def skip_reason(
     сервер закреплён за Xray, нет sing-box, а при served — сервера нет среди тех, что
     sing-box сейчас ведёт).
     """
+    if cfg.managed.mobile_lists is not True and blocked_server_name(node.name):
+        return "filter"
     if excluded is not None:
         if node.fingerprint in excluded:
             return "excluded"
@@ -210,9 +268,17 @@ def select_nodes(
 
     chains: list[ServerNode] = []
     chain_tags: set[str] = set()
+    forbidden = label_exclusions(nodes) if cfg.managed.mobile_lists is not True else set()
     unique: dict[str, ServerNode] = {}
     for node in nodes:
+        if node.fingerprint in forbidden:
+            if not node.keep_tag:
+                stats["total"] += 1
+                stats["filter"] += 1
+            continue
         if node.keep_tag:
+            if node.fingerprint in excluded:
+                continue
             if node.keep_tag not in chain_tags:
                 chain_tags.add(node.keep_tag)
                 chains.append(node)
@@ -297,6 +363,12 @@ def select_nodes(
         members=members, spares=spares, chains=chains, warnings=warnings, stats=stats,
         reserve=backup, scores=rated,
     )
+
+
+def _upstream_tags(outbound: dict) -> tuple[str, ...]:
+    proxy = outbound.get("proxySettings")
+    tag = proxy.get("tag") if isinstance(proxy, dict) else None
+    return tuple(value for value in (_dialer(outbound), tag) if isinstance(value, str) and value)
 
 
 def _dialer(outbound: dict) -> str | None:
@@ -391,15 +463,13 @@ def pool_outbound_keys(
 def _referenced_chains(nodes: Sequence[ServerNode], chains: list[ServerNode]) -> list[ServerNode]:
     by_tag = {node.keep_tag: node for node in chains}
     needed: set[str] = set()
-    queue = [tag for tag in (_dialer(node.outbound) for node in nodes) if tag]
+    queue = [tag for node in nodes for tag in _upstream_tags(node.outbound)]
     while queue:
         tag = queue.pop()
         if tag in needed or tag not in by_tag:
             continue
         needed.add(tag)
-        nested = _dialer(by_tag[tag].outbound)
-        if nested:
-            queue.append(nested)
+        queue.extend(_upstream_tags(by_tag[tag].outbound))
     return [node for node in chains if node.keep_tag in needed]
 
 
@@ -528,7 +598,7 @@ def member_fingerprints(config: Mapping | None, nodes: Sequence[ServerNode]) -> 
         return []
     result: list[str] = []
     for outbound in config.get("outbounds") or []:
-        if not isinstance(outbound, Mapping):
+        if not isinstance(outbound, Mapping) or outbound.get("protocol") == "blackhole":
             continue
         match = _TAG_RE.match(str(outbound.get("tag") or ""))
         if not match or match.group(1) != "proxy":
@@ -657,8 +727,17 @@ def applied_whole(config: Mapping | None) -> bool:
     http-in и socks-in в балансировщик подписки. Оно собирается только при pool_all."""
     routing = config.get("routing") if isinstance(config, Mapping) else None
     rules = routing.get("rules") if isinstance(routing, Mapping) else None
-    return any(isinstance(rule, Mapping) and "http-in" in (rule.get("inboundTag") or [])
-               and rule.get("balancerTag") == BALANCER_TAG for rule in rules or [])
+    for rule in rules or []:
+        # Несущий канал охватывает оба входа целиком. Ограничения по порту, источнику
+        # или домену встречаются и в обычном режиме подписок.
+        if not isinstance(rule, Mapping) or rule.keys() != {"type", "inboundTag", "balancerTag"}:
+            continue
+        tags = rule["inboundTag"]
+        if (rule["type"] == "field" and rule["balancerTag"] == BALANCER_TAG
+                and isinstance(tags, (list, tuple)) and len(tags) == len(_POOL_CARRIER_INBOUNDS)
+                and all(tag in tags for tag in _POOL_CARRIER_INBOUNDS)):
+            return True
+    return False
 
 
 def applied_nodes(config: Mapping | None, nodes: Sequence[ServerNode] = ()) -> list[NodeInfo]:
@@ -674,7 +753,7 @@ def applied_nodes(config: Mapping | None, nodes: Sequence[ServerNode] = ()) -> l
     if not isinstance(config, Mapping):
         return result
     for outbound in config.get("outbounds") or []:
-        if not isinstance(outbound, Mapping):
+        if not isinstance(outbound, Mapping) or outbound.get("protocol") == "blackhole":
             continue
         match = _TAG_RE.match(str(outbound.get("tag") or ""))
         if not match or match.group(1) not in ("proxy", "spare"):
@@ -769,6 +848,57 @@ def device_routes(
         for ip, fingerprint in sorted(cfg.managed.routes.items())
         if fingerprint in tags and ip not in down
     ]
+
+
+def encrypted_dns_servers(config: Mapping | None) -> bool:
+    """Проверяем фактические серверы Xray, включая резервные. Пустой список даст localhost."""
+    dns = config.get("dns") if isinstance(config, Mapping) else None
+    servers = dns.get("servers") if isinstance(dns, Mapping) else None
+    if not isinstance(servers, list) or not servers:
+        return False
+    for server in servers:
+        address = server.get("address") if isinstance(server, Mapping) else server
+        if not isinstance(address, str) or not secure_resolver(address):
+            return False
+    return True
+
+
+def _dns_rules(suppress_discovery: bool) -> list[dict]:
+    rules = [{"action": "hijack", "qType": "1,28"}, {"action": "return", "rCode": 5}]
+    if suppress_discovery:
+        # Отвечаем до выбора семейства в app/dns, включая AAAA при UseIPv4.
+        rules.insert(0, {
+            "action": "return", "qType": "1,28",
+            "domain": [f"full:{name}" for name in DOH_DISCOVERY_NAMES], "rCode": 3,
+        })
+    return rules
+
+
+def protected_dns_capture(config: Mapping, cfg: Config, tags: list[str]) -> bool:
+    """Старое поколение с открытым DNS нельзя использовать для строгого перехвата."""
+    if not encrypted_dns_servers(config):
+        return False
+    outbounds = config.get("outbounds")
+    expected = {"rules": _dns_rules(cfg.dns.suppress_doh_discovery)}
+    if not isinstance(outbounds, list) or not any(
+        isinstance(out, dict) and out.get("tag") == "dns-out"
+        and out.get("protocol") == "dns" and out.get("settings") == expected
+        for out in outbounds
+    ):
+        return False
+    routing = config.get("routing")
+    rules = routing.get("rules") if isinstance(routing, Mapping) else None
+    if not isinstance(rules, list):
+        return False
+    for rule in rules:
+        if not isinstance(rule, dict) or not isinstance(rule.get("inboundTag"), list):
+            return False
+        if any(tag in rule["inboundTag"] for tag in tags):
+            return all(tag in rule["inboundTag"] for tag in tags) and rule == {
+                "type": "field", "inboundTag": rule["inboundTag"], "port": "53",
+                "outboundTag": "dns-out",
+            }
+    return False
 
 
 def _dns_server(entry: str) -> tuple[str, int | None]:
@@ -1022,6 +1152,10 @@ def build(
     if ipv6 is None:
         ipv6 = cfg.network.ipv6_proxy and sysctl.ipv6_usable()
     ipv6 = ipv6 and cfg.capture.local
+    try:
+        check_dns_protection(cfg)
+    except ConfigError as exc:
+        raise BuildError(str(exc)) from exc
     standalone = cfg.zapret2.mode == "standalone"
     if standalone:
         selection = Selection()
@@ -1031,7 +1165,9 @@ def build(
     password = probe_password or secrets.token_urlsafe(24)
 
     ordered = list(selection.members) + list(selection.spares)
-    taken = {node.fingerprint for node in ordered}
+    if cfg.managed.mobile_lists is not True and label_exclusions([*ordered, *selection.chains]):
+        raise BuildError("в составе VPN есть сервер с запрещённой меткой")
+    taken = {node.fingerprint for node in ordered} | label_exclusions(pool)
     pooled = [node for node in pool if node.fingerprint not in taken]
     all_nodes = [*ordered, *pooled]
     every = _describe_probe_nodes(
@@ -1103,13 +1239,7 @@ def build(
         outbounds.append(fragmenting.noise_outbound(cfg))
     # Встроенный резолвер обрабатывает A/AAAA. Прочие типы получают REFUSED,
     # чтобы исходный пакет не пересылался напрямую.
-    dns_rules = [{"action": "hijack", "qType": "1,28"}, {"action": "return", "rCode": 5}]
-    if cfg.dns.suppress_doh_discovery:
-        # Отвечаем до выбора семейства в app/dns, включая AAAA при UseIPv4.
-        dns_rules.insert(0, {
-            "action": "return", "qType": "1,28",
-            "domain": [f"full:{name}" for name in DOH_DISCOVERY_NAMES], "rCode": 3,
-        })
+    dns_rules = _dns_rules(cfg.dns.suppress_doh_discovery)
     outbounds.extend(
         [
             {
@@ -1211,6 +1341,9 @@ def build(
     )
 
     direct_dns = [_dns_server(server) for server in cfg.dns.direct_servers]
+    direct_names = [*cfg.routing.direct_domains, *(TS_CONTROL if pool_all else ())]
+    to_pool = {"balancerTag": POOL_BALANCER} if pool_infos else {"outboundTag": "block"}
+    rest = to_pool if pool_all else {"balancerTag": BALANCER_TAG}
     rules: list[dict] = [
         {"type": "field", "inboundTag": [info.probe_tag], "outboundTag": info.tag}
         for info in every
@@ -1219,8 +1352,14 @@ def build(
         rules.append(
             {"type": "field", "inboundTag": capture_tags, "port": "53", "outboundTag": "dns-out"}
         )
-    # Запросы к прямым серверам DNS (и DoH к ним) — выходом direct, мимо VPN.
-    direct_ips = [ip for ip in map(dns_server_ip, cfg.dns.direct_servers) if ip]
+    # У DoH два независимых маршрута даже при одинаковом IP. Тег ставит DNS-клиент
+    # Xray. Обычный HTTPS к тому же адресу этим исключением не пользуется.
+    if any(secure_resolver(v) for v in cfg.dns.proxy_servers):
+        rules.append({"type": "field", "inboundTag": [DNS_PROXY], **rest})
+    if direct_names and any(secure_resolver(v) for v in cfg.dns.direct_servers):
+        rules.append({"type": "field", "inboundTag": [DNS_DIRECT], "outboundTag": "direct"})
+    direct_ips = [ip for v in cfg.dns.direct_servers
+                  if not secure_resolver(v) and (ip := dns_server_ip(v))]
     if direct_ips:
         rules.append({"type": "field", "ip": direct_ips, "outboundTag": "direct"})
     rules.append({"type": "field", "ip": ["geoip:private"], "outboundTag": "direct"})
@@ -1248,7 +1387,6 @@ def build(
         )
     # Серверов пула нет — закрыто: через подписку трафик пула не идёт (R05, решение заказчика
     # 29.10.2026).
-    to_pool = {"balancerTag": POOL_BALANCER} if pool_infos else {"outboundTag": "block"}
     # Устройства через бесплатный пул (М2б.1) — тоже после прямых доменов.
     if pool_devices and not pool_all:
         rules.append({"type": "field", "source": list(pool_devices), **to_pool})
@@ -1257,10 +1395,9 @@ def build(
         # бесплатные серверы tailscaled (tailscale.route = "vpn" или DERP напрямую не отвечает —
         # тогда он идёт через Xray) терял управление и DERP, а с ними удалённый доступ к шлюзу —
         # до перезагрузки (отчёт m2b2fix, дефект 1). Имена — по сниффингу (TLS, HTTP).
-        rules.append({"type": "field", "inboundTag": ["http-in", "socks-in"],
+        rules.append({"type": "field", "inboundTag": list(_POOL_CARRIER_INBOUNDS),
                       "balancerTag": BALANCER_TAG})
         rules.append({"type": "field", "domain": list(TS_CONTROL), "balancerTag": BALANCER_TAG})
-    rest = to_pool if pool_all else {"balancerTag": BALANCER_TAG}
     if cfg.routing.cloudflare_tcp_ports:
         rules.append({
             "type": "field", "network": "tcp",
@@ -1291,7 +1428,6 @@ def build(
     dns_servers: list[object] = []
     # Весь дом через пул: имена Tailscale — прямыми серверами DNS, как прямые домены, а не через
     # бесплатные серверы: без них tailscaled не находит управление и DERP (отчёт m2b2fix).
-    direct_names = [*cfg.routing.direct_domains, *(TS_CONTROL if pool_all else ())]
     if direct_names:
         for address, port in direct_dns:
             entry: dict = {
@@ -1301,8 +1437,13 @@ def build(
             }
             if port is not None:
                 entry["port"] = port
+            if secure_resolver(address):
+                entry["tag"] = DNS_DIRECT
             dns_servers.append(entry)
     for address, port in map(_dns_server, cfg.dns.proxy_servers):
+        if secure_resolver(address):
+            dns_servers.append({"address": address, "tag": DNS_PROXY})
+            continue
         if pool_all and "://" not in address:
             # Весь дом через пул (М2б.2): DNS — по TCP («tcp://», DNS-over-TCP через маршрутизацию
             # Xray, app/dns/nameserver.go). Проверки пула меряют только TCP, а бесплатный сервер

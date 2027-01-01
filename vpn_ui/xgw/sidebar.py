@@ -10,7 +10,7 @@ from ..qt import Qt, QtCore, QtGui, QtWidgets, Signal
 from ..theme import svg_loader
 from ..theme.tokens import Metrics
 from ..views.sidebar_view import NavButton, SearchBox
-from .catalog import POOL, Source, filtered
+from .catalog import MOBILE, POOL, Source, filtered
 from .locations import Locations
 from .overview import SECTION_INFO
 
@@ -98,8 +98,11 @@ class ServerDetails(QtWidgets.QFrame):
         width = min(340, max(180, room - 8))
         self.setFixedWidth(width)
         self.title.setText(item.name)
-        self.metrics.setText(f"{country_name(item.country)} · {model.mbps_text(item.speed)} · "
-                             f"Рейтинг {rating_text(item.rating)}")
+        metric = (f"Задержка пробы {model.ms_text(item.delay)}" if item.pool
+                  else f"Рейтинг {rating_text(item.rating)}")
+        self.metrics.setText(
+            f"{country_name(item.country)} · {model.mbps_text(item.speed)} · {metric}"
+        )
         self.body.setText(item.detail)
         # QLabel с переносом рассчитывает высоту по реальной ширине, а не sizeHint.
         padding = self.layout().contentsMargins()
@@ -132,6 +135,43 @@ def rating_text(value):
     return "—" if value is None else f"{value:.2f}".replace(".", ",")
 
 
+class _OtherSubscription(QtWidgets.QPushButton):
+    """Keep the other configured subscription visible when the picker is closed."""
+
+    def __init__(self):
+        super().__init__()
+        self.source_id = ""
+        self._label = ""
+        self.setObjectName("SidebarLink")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
+        self.setAutoDefault(False)
+        self.hide()
+
+    def set_target(self, source: Source | None):
+        identifier = source.id if source else ""
+        if self.source_id != identifier:
+            # A refresh during a press must not redirect the click to a different source.
+            self.setDown(False)
+            self.source_id = identifier
+        label = f"{source.position} · {source.name}" if source else ""
+        if label != self._label:
+            self._label = label
+            self.setAccessibleName(f"Выбрать подписку {label}" if label else "")
+            self.setToolTip(self.accessibleName())
+            self._fit_label()
+        self.setVisible(source is not None)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_label()
+
+    def _fit_label(self):
+        text = self.fontMetrics().elidedText(
+            self._label, Qt.TextElideMode.ElideRight, max(0, self.width() - 32))
+        self.setText(text.replace("&", "&&"))
+
+
 class Sidebar(QtWidgets.QFrame):
     expand_requested = Signal()
     activated = Signal()
@@ -151,6 +191,10 @@ class Sidebar(QtWidgets.QFrame):
         self._rows = {}
         self._sort_column = 0
         self._descending = False
+        self._pool_source = False
+        self._mobile_source = False
+        self._inactive_source_sort = (2, False)
+        self._subscription_filter = 1
         self.info = ServerDetails(parent)
         self.info.installEventFilter(self)
         self.hover_timer = QtCore.QTimer(self, singleShot=True, interval=160)
@@ -196,12 +240,15 @@ class Sidebar(QtWidgets.QFrame):
             QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.source_picker.activated.connect(lambda index: self.sources.setCurrentRow(index))
         column.addWidget(self.source_picker)
+        self.other_subscription = _OtherSubscription()
+        self.other_subscription.clicked.connect(self._select_other_subscription)
+        column.addWidget(self.other_subscription)
         self.source_header = QtWidgets.QWidget()
         head = QtWidgets.QHBoxLayout(self.source_header)
         head.setContentsMargins(0, 0, 0, 0)
-        title = QtWidgets.QLabel("Источники")
-        title.setObjectName("ListHeader")
-        head.addWidget(title)
+        self.source_title = QtWidgets.QLabel("Источники")
+        self.source_title.setObjectName("ListHeader")
+        head.addWidget(self.source_title)
         head.addStretch()
         manage = QtWidgets.QPushButton("Изменить")
         manage.setObjectName("SidebarLink")
@@ -224,12 +271,26 @@ class Sidebar(QtWidgets.QFrame):
         self.source_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.source_note.installEventFilter(self)
         column.addWidget(self.source_note)
+        self.mobile_toggle = QtWidgets.QPushButton()
+        self.mobile_toggle.setObjectName("SidebarLink")
+        self.mobile_toggle.setToolTip("Общее разрешение для мобильных списков всех подписок.")
+        self.mobile_toggle.clicked.connect(self._toggle_mobile)
+        self.mobile_toggle.hide()
+        column.addWidget(self.mobile_toggle)
         self.filter = QtWidgets.QTabBar()
         self.filter.setObjectName("ServerFilter")
         self.filter.setDrawBase(False)
         self.filter.setExpanding(False)
-        for title, value in (("Все", "all"), ("Доступные", "usable"), ("Выбранные", "chosen")):
+        self.filter.setUsesScrollButtons(True)
+        for title, value in (("Все", "all"), ("Отвечают", "responding"), ("Выбранные", "chosen")):
             self.filter.setTabData(self.filter.addTab(title), value)
+        self._responding_tab = self.filter.addTab("Отвечают")
+        self.filter.setTabData(self._responding_tab, "responding")
+        self.filter.setTabToolTip(self._responding_tab,
+                                  "Серверы со свежим замером задержки шлюзом.")
+        self.filter.setTabVisible(self._responding_tab, False)
+        self.filter.setTabToolTip(1, "Живые участники и запасные со свежей успешной проверкой.")
+        self.filter.setCurrentIndex(self._subscription_filter)
         self.filter.setAccessibleName("Состояние серверов")
         self.filter.currentChanged.connect(self.render)
         column.addWidget(self.filter)
@@ -372,7 +433,8 @@ class Sidebar(QtWidgets.QFrame):
 
     def reveal_country(self, code):
         self.search.edit.clear()
-        self.filter.setCurrentIndex(0)
+        if self._pool_source:
+            self.filter.setCurrentIndex(self._responding_tab)
         self.set_group("countries")
         self.locations.reveal(code)
 
@@ -458,12 +520,13 @@ class Sidebar(QtWidgets.QFrame):
         labels = QtGui.QFontMetrics(font)
         value_width = self.servers.fontMetrics().horizontalAdvance("999999,99") + 8
         # Reserve the same space for the sort icon in both states.
-        for column, title in enumerate(("Мбит/с", "Рейтинг"), start=1):
+        extra_metric = "Задержка" if self._pool_source else "Рейтинг"
+        for column, title in enumerate(("Мбит/с", extra_metric), start=1):
             header.resizeSection(column, max(value_width, labels.horizontalAdvance(title) + 32))
 
     def update_headings(self, count):
         palette = theme.palette()
-        key = (count, self._sort_column, self._descending, palette.name)
+        key = (count, self._sort_column, self._descending, palette.name, self._pool_source)
         if key == getattr(self, "_heading_key", None):
             return
         self._heading_key = key
@@ -471,7 +534,8 @@ class Sidebar(QtWidgets.QFrame):
         icon_name = "ChevronDownFilled" if self._descending else "ChevronUpFilled"
         direction = "По убыванию" if self._descending else "По возрастанию"
         marker = QtGui.QIcon(svg_loader.icon_pixmap(icon_name, palette.text, 12))
-        for column, title in enumerate((f"Серверы ({count})", "Мбит/с", "Рейтинг")):
+        extra_metric = "Задержка" if self._pool_source else "Рейтинг"
+        for column, title in enumerate((f"Серверы ({count})", "Мбит/с", extra_metric)):
             active = column == self._sort_column
             header.setText(column, title)
             header.setIcon(column, marker if active else QtGui.QIcon())
@@ -480,7 +544,8 @@ class Sidebar(QtWidgets.QFrame):
     def sort_by_column(self, column):
         if column not in (0, 1, 2):
             return
-        self._descending = not self._descending if column == self._sort_column else column != 0
+        descending = column == 1 or (column == 2 and not self._pool_source)
+        self._descending = not self._descending if column == self._sort_column else descending
         self._sort_column = column
         self.render()
 
@@ -488,6 +553,30 @@ class Sidebar(QtWidgets.QFrame):
         self.search.edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
         if select_query:
             self.search.edit.selectAll()
+
+    def _toggle_mobile(self):
+        if self._source != MOBILE or self.bridge.stale or self.bridge.busy:
+            return
+        on = self.bridge.state.get("mobile_lists") is not True
+        session = self.bridge.client.session
+        if on:
+            buttons = QtWidgets.QMessageBox.StandardButton
+            result = QtWidgets.QMessageBox.question(
+                self, listing.MOBILE_TITLE, listing.MOBILE_CONFIRM,
+                buttons.Yes | buttons.Cancel, buttons.Cancel,
+            )
+            if result != buttons.Yes:
+                return
+        if (self._source == MOBILE and self.bridge.client.session == session
+                and self.bridge.state.get("mobile_lists") is not on):
+            self.bridge.send("mobile-lists", {"on": on, "confirmed": on})
+
+    def _select_other_subscription(self):
+        target = self.other_subscription.source_id
+        if target:
+            index = self.source_picker.findData(target)
+            if index >= 0:
+                self.sources.setCurrentRow(index)
 
     def source_changed(self, current, _previous=None):
         self.hide_details()
@@ -730,16 +819,20 @@ class Sidebar(QtWidgets.QFrame):
                 self.servers.takeTopLevelItem(self.servers.indexOfTopLevelItem(row))
                 self.servers.insertTopLevelItem(index, row)
             row.setText(0, f"{item.name}\n{country_name(item.country)}")
-            row.setToolTip(0, f"{item.name}\nСтрана по IP: {country_name(item.country)}")
+            country_label = "Страна" if item.pool else "Страна по IP"
+            row.setToolTip(0, f"{item.name}\n{country_label}: {country_name(item.country)}")
             speed = model.mbps_text(item.speed).removesuffix(" Мбит/с")
             row.setText(1, speed)
-            row.setText(2, rating_text(item.rating))
+            metric = model.ms_text(item.delay) if item.pool else rating_text(item.rating)
+            row.setText(2, metric)
+            row.setToolTip(2, "Задержка по пробе шлюза"
+                           if item.pool and item.delay is not None else "")
             row.setData(0, Qt.ItemDataRole.AccessibleTextRole,
                         f"{item.name}, {country_name(item.country)}")
             row.setData(1, Qt.ItemDataRole.AccessibleTextRole,
                         f"Скорость {model.mbps_text(item.speed)}")
-            row.setData(2, Qt.ItemDataRole.AccessibleTextRole,
-                        f"Рейтинг {rating_text(item.rating)}")
+            label = "Задержка пробы" if item.pool else "Рейтинг"
+            row.setData(2, Qt.ItemDataRole.AccessibleTextRole, f"{label} {metric}")
             active = item.chosen or item.active
             font = row.font(0)
             font.setWeight(QtGui.QFont.Weight.DemiBold if active else QtGui.QFont.Weight.Normal)
@@ -769,8 +862,8 @@ class Sidebar(QtWidgets.QFrame):
                 self.sources.clear()
                 self.source_picker.clear()
             for index, source in enumerate(updated):
-                label = source.name
-                if source.detail.startswith("включено "):
+                label = f"{source.position} · {source.name}" if source.position else source.name
+                if source.detail.startswith(("отвечают ", "включено ")):
                     label += "  ·  " + source.detail.split(" · ", 1)[0]
                 if rebuild:
                     self.source_picker.addItem(label, source.id)
@@ -794,26 +887,67 @@ class Sidebar(QtWidgets.QFrame):
 
     def render(self, *_args):
         sources = self.bridge.sources
+        subs = self.bridge.state.get("subscriptions")
+        title = f"Подписки ({len(subs)})" if isinstance(subs, list) else "Источники"
+        if self.source_title.text() != title:
+            self.source_title.setText(title)
         self._update_sources(sources)
         source = next((item for item in sources if item.id == self._source), None)
         detail = source.detail if source else "Добавьте подписку или ссылку сервера"
         self.source_picker.setCurrentIndex(self.sources.currentRow())
-        self.source_picker.setToolTip(detail)
+        other = None
+        if self.group != "subscriptions" and source and source.position:
+            alternatives = [item for item in sources if item.position and item.id != source.id]
+            if len(alternatives) == 1:
+                other = alternatives[0]
+        self.other_subscription.set_target(other)
+        tooltip = detail
+        if source and source.position:
+            tooltip = "Откройте список, чтобы выбрать другую подписку.\n" + detail
+        self.source_picker.setToolTip(tooltip)
         self.source_note.setVisible(self.group == "subscriptions" or self._source == POOL
                                     or not source or source.error or not any(
                                         e.source == self._source for e in self.bridge.entries))
         if self.source_note.text() != detail:
             self.source_note.setText(detail)
             self._fit_source_note()
-        order = ("name", "speed", "rating")[self._sort_column]
         pool_source = self._source == POOL
-        self.filter.setTabText(1, "Допущенные" if pool_source else "Доступные")
-        self.filter.setTabData(1, "admitted" if pool_source else "usable")
-        self.filter.setTabToolTip(1, "Допуск по правилам пула. Ручной выбор зависит от режима."
-                                  if pool_source else "Можно выбрать или уже выбраны")
+        mobile = self._source == MOBILE
+        self.mobile_toggle.setVisible(mobile)
+        if mobile:
+            allowed = self.bridge.state.get("mobile_lists") is True
+            self.mobile_toggle.setText("Запретить для VPN" if allowed else "Разрешить для VPN")
+            self.mobile_toggle.setEnabled(not self.bridge.stale and not self.bridge.busy)
+        # Show the separate group even when none of its rows may be probed.
+        # Restore the normal subscription filter when returning to other sources.
+        if mobile != self._mobile_source:
+            with QtCore.QSignalBlocker(self.filter):
+                if mobile and not self._pool_source:
+                    self._subscription_filter = self.filter.currentIndex()
+                if not self._pool_source:
+                    self.filter.setCurrentIndex(0 if mobile else self._subscription_filter)
+            self._mobile_source = mobile
+        if pool_source != self._pool_source:
+            self._pool_source = pool_source
+            previous_sort = (self._sort_column, self._descending)
+            self._sort_column, self._descending = self._inactive_source_sort
+            self._inactive_source_sort = previous_sort
+            with QtCore.QSignalBlocker(self.filter):
+                if pool_source:
+                    self._subscription_filter = self.filter.currentIndex()
+                self.filter.setTabVisible(self._responding_tab, pool_source)
+                self.filter.setCurrentIndex(self._responding_tab if pool_source else
+                                            0 if mobile else self._subscription_filter)
+            self.filter.setTabText(1, "Допущенные" if pool_source else "Отвечают")
+            self.filter.setTabData(1, "admitted" if pool_source else "responding")
+            self.filter.setTabToolTip(1, "Допуск по правилам пула. Ручной выбор зависит от режима."
+                                      if pool_source else "Живые участники и проверенные запасные.")
+            self.sort.menu().actions()[2].setText("По задержке" if pool_source else "По рейтингу")
+            self.size_metric_columns()
+        order = ("name", "speed", "delay" if pool_source else "rating")[self._sort_column]
         query = self.search.edit.text()
-        entries = filtered(self.bridge.entries, self._source, query,
-                           self.filter.tabData(self.filter.currentIndex()), order,
+        status_filter = self.filter.tabData(self.filter.currentIndex())
+        entries = filtered(self.bridge.entries, self._source, query, status_filter, order,
                            country_name=country_name, descending=self._descending)
         if self.group == "recent":
             by_key = {(e.source, e.id): e for e in entries}
@@ -838,7 +972,8 @@ class Sidebar(QtWidgets.QFrame):
             self.markers_changed.emit(markers)
         if self.group == "countries":
             self.count.setText(f"Страны ({len(markers)})")
-            title = ("Название", "Скорость", "Рейтинг")[self._sort_column]
+            metric = "Задержка" if pool_source else "Рейтинг"
+            title = ("Название", "Скорость", metric)[self._sort_column]
             self.sort.setText(title + (" ↓" if self._descending else " ↑"))
         elif self.group == "recent":
             self.count.setText(f"За этот сеанс ({len(entries)})")
@@ -854,6 +989,9 @@ class Sidebar(QtWidgets.QFrame):
             message = "Загрузка бесплатного пула…"
         elif self.group == "recent":
             message = "В этом источнике нет недавних подключений по выбранному фильтру."
+        elif status_filter == "responding" and not query.strip():
+            message = ("Свежих замеров задержки пока нет. Каталог доступен во вкладке «Все»."
+                       if pool_source else "Нет свежих ответов. Откройте «Все» для проверки.")
         elif query.strip() and len(sources) > 1:
             message = "Совпадений в текущем источнике нет. Выберите другой источник слева."
         else:

@@ -659,7 +659,11 @@ def _variants():
     tun = _tun(wan_if="wan0")
     tun_only = Config(network=Network(ipv6="proxy"))
     tun_only.capture.method = "tun"
+    strict = _cfg(bypass_hosts=["192.168.50.20"])
+    strict.dns.protection = "strict"
     return {
+        "DNS strict": (strict, True),
+        "DNS strict без перехвата": (strict, False),
         "TUN": (tun, True),
         "TUN без LAN, с IPv6": (tun_only, True),
         "IPv6 машины": (ipv6, True),
@@ -688,10 +692,13 @@ def test_real_nft_accepts_rules(name):
 
 def _blocked_variants():
     full = _cfg(wan_if="wan0", bypass_hosts=["192.168.50.64/28"])
+    strict = _cfg()
+    strict.dns.protection = "strict"
     lan_only = _cfg()
     lan_only.capture.local = False
     return {
         "blocked: шлюз": _cfg(),
+        "blocked: DNS strict": strict,
         "blocked: всё сразу": full,
         "blocked: только эта машина": Config(),
         "blocked: LAN без своей машины": lan_only,
@@ -1253,3 +1260,39 @@ def test_guard_lets_only_root_reach_the_os_connectivity_check():
     assert "skuid 0" not in nft.render_guard(plain)
     off, _ = nft.build_rules(cfg, capture=False, time_uids=(), conncheck=(("198.51.100.7",), 80))
     assert off.conncheck4 == ()
+
+
+def test_rustdesk_kernel_offload_keeps_both_transports_in_capture(tmp_path):
+    cfg = _cfg(wan_if="wan0")
+    cfg.routing.kernel_direct = True
+    cfg.managed.kernel_devices = ["192.168.50.20"]
+    cfg.routing.direct_ips = ["5.5.5.0/24"]
+    cfg.zapret2.mode = "selective"
+    ports = ("tcp dport != { 53, 21115-21119 }", "udp dport != { 53, 21116 }")
+    mark = "ct mark set ct mark or 0x20000000"
+    local = [f"ip daddr @direct4 {port} {mark} return" for port in ports]
+    device = 'iifname "lan0" oifname "wan0" ip saddr @direct_lan4 ip daddr @direct4'
+    for mode in ("reject", "proxy"):
+        cfg.network.quic_mode = mode
+        rules, _ = nft.build_rules(cfg, capture=True, time_uids=(), geoip=tmp_path / "geoip.dat")
+        text = nft.render(rules)
+        assert rules.rustdesk_capture
+        digest = nft.direct_digest(rules.direct4, True, True)
+        assert digest != nft.direct_digest(rules.direct4, True)
+        # Only forward has a separate QUIC allowance, restricted to UDP/443.
+        quic = [f"{device} udp dport 443 counter {mark} accept"] if mode == "reject" else []
+        expected = {
+            "output": local,
+            "containers": local,
+            "prerouting": [f'iifname "lan0" ip saddr @direct_lan4 {rule}' for rule in local],
+            "forward": quic + [f"{device} {port} counter {mark} accept" for port in ports],
+        }
+        for name, entries in expected.items():
+            assert [line for line in _chain(text, name) if "@direct4" in line] == entries, name
+        if _ROOT and _NFT:
+            result = subprocess.run(
+                ["nft", "-c", "-f", "-"], input=text, capture_output=True, text=True, timeout=30
+            )
+            assert not result.returncode, result.stderr
+    cfg.zapret2.mode = "off"
+    assert "21115" not in _render(cfg)

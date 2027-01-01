@@ -29,7 +29,7 @@ run() {
   shift
   "$@" >"$D/$label.out" 2>"$D/$label.err"
   rc=$?
-  printf '%s\t%s\n' "$label" "$rc" | tee -a "$D/steps.tsv"
+  printf '%s\t%s\n' "$label" "$rc" | tee -a "$D/steps.tsv" || return 2
   return "$rc"
 }
 
@@ -44,10 +44,9 @@ vpn_status() {
   systemctl is-active --quiet xgw.service || return
   systemctl is-active --quiet xgw-xray.service || return
   timeout -k 2 12 env PYTHONPATH=/opt/xgw/lib "$PY" -B -P -m xgw.desync.client status |
-    "$PY" -I -c 'import json, sys
-v = json.load(sys.stdin)
-assert v["fresh"] and v["policy_matched"]
-assert v["mode"] == v["engine_mode"] == v["state"] == "off"'
+    xgw_python -c 'import json, sys
+from docs.helpers.selective_admission import off
+raise SystemExit(0 if off(json.load(sys.stdin)) else 2)'
 }
 
 http_port() {
@@ -113,7 +112,15 @@ assert json.load(sys.stdin)["client_zapret2_rule"] is False' <"$D/route-before.o
 }
 
 flow() {
-  local bounds boot pid begin end
+  local bounds boot pid begin end file
+  # Never skip the verdict on a successful player exit with missing evidence.
+  # There is no reason to collect a private journal in this case.
+  for file in "$D/play-seek.out" "$D/play-samples.jsonl"; do
+    if [[ ! -f $file || -L $file || ! -s $file ]]; then
+      printf '%s\n' '{"ok":false,"state":"inconclusive","reason":"missing_playback_evidence"}'
+      return 2
+    fi
+  done
   bounds=$("$PY" -I - "$D/route-before.out" "$D/route-after.out" <<'PY'
 import json, math, sys
 from pathlib import Path
@@ -130,7 +137,9 @@ PY
   timeout -k 2 12 sudo -n journalctl -q --no-pager -b "$boot" -u xgw-xray.service "_PID=$pid" \
     --since "@$begin" --until "@$end" -n 5000 -o json \
     --output-fields=MESSAGE,_PID,_BOOT_ID,_SYSTEMD_UNIT >"$D/route-journal.jsonl" || return
+  # A diagnostic match alone can be partial, mixed, or unrelated to a seek.
   xgw_python -m docs.helpers.selective_flow_evidence --player "$D/play-samples.jsonl" \
+    --seek-summary "$D/play-seek.out" --expect-route subscription \
     --before "$D/route-before.out" --after "$D/route-after.out" <"$D/route-journal.jsonl"
 }
 
@@ -171,7 +180,7 @@ if run route-tools stage_snapshot_tools && run route-tools-check snapshot_tool -
     rc=2
   fi
   wait "$player_job" || rc=2
-  if [[ $route_after_ok == 1 && -s "$D/play-samples.jsonl" ]]; then
+  if [[ $route_after_ok == 1 ]]; then
     run flow-seek flow || rc=2
   fi
 else

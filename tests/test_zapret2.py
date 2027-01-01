@@ -119,6 +119,13 @@ def test_selected_route_scope_and_priorities():
     at = next(i for i, r in enumerate(routed) if r.get("outboundTag") == z.OUT
               and r.get("inboundTag") != [z.PROBE])
     assert routed[at]["network"] == "tcp" and routed[at]["port"] == "443"
+    assert routed[at]["domain"] == cfg.zapret2.domains
+    assert {"domain:youtube.com", "domain:googlevideo.com"} <= set(routed[at]["domain"])
+    assert routed[-1] == rules[-1] == {
+        "type": "field", "network": "tcp,udp", "balancerTag": builder.BALANCER_TAG,
+    }
+    assert [r for r in routed if r.get("inboundTag") != [z.PROBE] and r is not routed[at]
+            and not r.get("ruleTag", "").startswith("xgw-rustdesk-")] == rules
     assert set(routed[at]["inboundTag"]) == {"tproxy-in", "tproxy-in6", "tun-in"}
     assert at > max(i for i, r in enumerate(routed) if r.get("source")
                     or r.get("outboundTag") == "direct")
@@ -128,8 +135,68 @@ def test_selected_route_scope_and_priorities():
     assert z.patch(target, cfg, enabled=True) == target
     assert not diff_configs(original, target).restart_reasons
     assert not diff_configs(target, z.patch(target, cfg)).restart_reasons
+    assert z.patch(target, cfg) == z.patch(original, cfg)
     cfg.zapret2.mode = "off"
     assert z.patch(target, cfg) == original
+
+
+@pytest.mark.parametrize("scope", [{"source": ["192.168.50.5"]}, {"inboundTag": ["http-in"]}])
+def test_selective_priority_preserves_scoped_tcp_rules(scope):
+    cfg, original, _ = setup()
+    rules = original["routing"]["rules"]
+    ports = {"type": "field", "network": "tcp", "port": "443", "balancerTag": "auto"}
+    scoped = {**ports, **scope}
+    rules[-1:-1] = [scoped, ports]
+    routed = z.patch(original, cfg, enabled=True)["routing"]["rules"]
+    at = next(i for i, rule in enumerate(routed)
+              if rule.get("outboundTag") == z.OUT and rule.get("inboundTag") != [z.PROBE])
+    assert routed[at - 1] == scoped and routed[at + 1] == ports
+
+
+@pytest.mark.parametrize("tags", [["http-in"], ["http-in", "socks-in"]], ids=["http", "both"])
+def test_selective_controller_preserves_scoped_inbounds_on_fallback(tags):
+    h = Harness()
+    scoped = {"type": "field", "inboundTag": tags, "network": "tcp", "port": "443",
+              "balancerTag": "auto"}
+    h.current["routing"]["rules"].insert(-1, scoped)
+    original = copy.deepcopy(h.current)
+    assert not builder.applied_whole(original)
+    h.activate()
+    assert scoped in h.current["routing"]["rules"]
+    h.runtime.up = False
+    h.step(3)
+    assert h.controller.view["reason"] == "worker_down"
+    assert not z.active(h.current) and h.current == z.patch(original, h.cfg)
+    h.cfg.zapret2.mode = "off"
+    h.step(4)
+    assert h.current == original
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_selective_priority_keeps_whole_house_on_the_pool_or_blocked(available):
+    cfg, _, nodes = setup()
+    cfg.routing.cloudflare_tcp_ports = ["443"]
+    whole = builder.build(
+        cfg, builder.Selection(members=nodes.members), hosts={}, pool_all=True,
+        pool=nodes.spares[:1] if available else [], probe_password="P" * 32,
+    ).config
+    expected = {"balancerTag": "pool"} if available else {"outboundTag": "block"}
+    assert builder.applied_whole(whole)
+    assert whole["routing"]["rules"][-1] == {"type": "field", "network": "tcp,udp", **expected}
+    assert z.patch(whole, cfg, enabled=True) == whole and not z.active(whole)
+
+
+@pytest.mark.parametrize("tail", [None, "direct", "block"])
+def test_selective_priority_requires_a_subscription_default(tail):
+    cfg, original, _ = setup()
+    rules = original["routing"]["rules"]
+    rules.pop()
+    rules.append({"type": "field", "network": "tcp", "port": "443", "balancerTag": "auto"})
+    if tail:
+        rules.append({"type": "field", "network": "tcp,udp", "outboundTag": tail})
+    with pytest.raises(ValueError, match="нет общего правила маршрутизации"):
+        z.patch(original, cfg, enabled=True)
+    assert not z.active(original)
 
 
 def test_build_reserves_probe_port_and_starts_without_direct_rule():
@@ -1107,3 +1174,39 @@ def test_busy_queue_is_not_taken(monkeypatch):
         runtime.start(cfg)
     assert all(call[0] != "systemd-run" for call in calls)
     assert all("stop" not in call for call in calls)
+
+
+@pytest.mark.parametrize("direct", [False, True])
+def test_rustdesk_policy_is_scoped_and_keeps_source_routes(direct):
+    cfg, base, _ = setup()
+    assert cfg.routing.rustdesk_direct is False
+    cfg.routing.rustdesk_direct = direct
+    rules = base["routing"]["rules"]
+    device = {"type": "field", "source": ["192.168.50.10"], "outboundTag": "proxy-nl-1234"}
+    pool = {"type": "field", "source": ["192.168.50.11"], "balancerTag": "pool"}
+    geo = {"type": "field", "ip": ["geoip:ru"], "outboundTag": "direct"}
+    rules[-1:-1] = [geo, device, pool]
+    target = z.patch(base, cfg, enabled=True)
+    assert z.patch(target, cfg, enabled=True) == target
+    for current in (target, z.patch(target, cfg), z.patch(target, cfg, probe=False)):
+        routed = current["routing"]["rules"]
+        service = [r for r in routed if r.get("ruleTag", "").startswith("xgw-rustdesk-")]
+        assert len(service) == len({r["ruleTag"] for r in service}) == 6
+        private = next(i for i, r in enumerate(routed) if r.get("ip") == ["geoip:private"]
+                       and r.get("outboundTag") == "direct")
+        assert private < routed.index(service[0]) < routed.index(service[-1]) < routed.index(geo)
+        for row in service:
+            assert set(row["inboundTag"]) == {"tproxy-in", "tproxy-in6", "tun-in"}
+            assert row["port"] == {"tcp": "21115-21119", "udp": "21116"}[row["network"]]
+        for offset in (0, 1):
+            assert service[offset]["outboundTag"] == device["outboundTag"]
+            assert service[offset + 2]["balancerTag"] == "pool"
+            general = service[offset + 4]
+            assert "source" not in general
+            if direct:
+                assert general["outboundTag"] == "direct" and "balancerTag" not in general
+            else:
+                assert general["balancerTag"] == builder.BALANCER_TAG
+                assert "outboundTag" not in general
+    cfg.zapret2.mode = "off"
+    assert z.patch(target, cfg) == base

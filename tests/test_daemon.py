@@ -103,6 +103,9 @@ class FakeApplier:
             self.paths.xray_config_file.write_text(json.dumps(config), encoding="utf-8")
         return ApplyOutcome(self.api_only_mode)
 
+    def retire_routes(self, config, *, base):
+        return self.apply_api_only(config, base=base)
+
     def rollback(self, reason):
         self.rollbacks.append(reason)
         return ApplyOutcome(self.rollback_mode, detail=reason)
@@ -2107,17 +2110,19 @@ def test_stop_during_a_subscription_poll_ends_it_at_once(daemon, monkeypatch, nf
     daemon._collect = lambda via_xray: Daemon._collect(daemon, via_xray)
     monkeypatch.setattr(engine, "healthy_http_in", lambda _cfg: None)
     stop = threading.Event()
+    shutdown = ShutdownTiming(stop)
     asked: list[str] = []
     timing: dict[str, float | bool] = {}
 
     def fake(url, **kwargs):
         asked.append(url)
-        stop.set()  # SIGTERM пришёл, пока ждали ответа
+        shutdown.request()  # тот же отсчёт от первого сигнала, что у CLI
         cancel = kwargs.get("cancel")
         timing["cancel_set"] = cancel is not None and cancel.is_set()
         began = time.monotonic()
         cancelled = cancel is not None and cancel.wait(5)
         timing["cancel_wait_s"] = time.monotonic() - began
+        timing["cancelled"] = cancelled
         if cancelled:
             raise fetch.Cancelled
         raise fetch.FetchError("timed out")
@@ -2135,16 +2140,35 @@ def test_stop_during_a_subscription_poll_ends_it_at_once(daemon, monkeypatch, nf
     monkeypatch.setattr(engine.fetch, "fetch_subscription", fake)
     inventory_before = engine.inventory_file(daemon.paths).read_bytes()
     daemon.next_refresh = 0.0
+    sequence = daemon._loop_sequence
     started = time.monotonic()
-    assert _run_once(daemon, stop) == [1]
-    timing["total_s"] = time.monotonic() - started
-    assert timing["total_s"] < 2, timing
-    assert timing["cancel_set"], timing
+    daemon.run(stop, shutdown=shutdown)
+    returned = time.monotonic()
+    # Запуск шага до сигнала и повторное открытие SQLite тестом учитываем отдельно.
+    daemon.store = Store(daemon.paths.db_file)
+    reopened = time.monotonic()
+    assert shutdown.requested_at is not None
+    stop_s = returned - shutdown.requested_at
+    timing.update(
+        before_stop_s=shutdown.requested_at - started, stop_s=stop_s,
+        reopen_s=reopened - returned, total_s=reopened - started,
+    )
+    details = {
+        "engine": nfq_engine, **timing, "phases_s": shutdown.phases,
+        "failed_phases": shutdown.failed_phases,
+    }
+    print("POLL_STOP", json.dumps(details, sort_keys=True))
+    assert daemon._loop_sequence == sequence + 1 and daemon._tick_failed_at is None, details
+    assert not shutdown.failed_phases, details
+    phases = {"finish_tick", "retire_desync", "background", "usage", "diary", "store"}
+    assert phases <= shutdown.phases.keys() and "nfqws2_close_s" in timing, details
+    assert timing["cancel_set"] and timing["cancelled"], details
     assert asked == ["https://subs.example.org/a"]
     assert daemon.applied == [] and daemon._sub_failing_since is None
     assert daemon.store.get_meta("sub_errors") in (None, "", "{}")
     assert not any(event.startswith("subscription") for event in daemon.events())
     assert engine.inventory_file(daemon.paths).read_bytes() == inventory_before
+    assert 0 <= stop_s < 2, details
 
 
 def test_stop_leaves_a_pending_config_for_the_next_start(daemon):
@@ -4260,6 +4284,32 @@ def test_high_spare_that_answers_again_returns_by_rating(daemon):
     assert spare.fingerprint in members
     assert any("рейтинг" in event and event.startswith("rotation: в работу")
                for event in daemon.events())
+
+
+@pytest.mark.parametrize(("state", "grace_offset", "expected"), [
+    (State.DEGRADED, 0, 7), (State.ALL_DEAD, 0, 0),
+    (State.RESERVE, -1, None), (State.RESERVE, 0, 0),
+])
+def test_no_plan_context_planner_delay_by_state(daemon, monkeypatch, state, grace_offset, expected):
+    from xgw import daemon as daemon_module
+
+    _started(daemon)
+    daemon.cfg.filters.rotate_after_min = 7
+    daemon.state_since = daemon.wall() - (daemon_module.RESERVE_GRACE + grace_offset)
+    daemon.next_rescan = daemon.t + 3600
+    for tag in daemon.tags("proxy"):
+        daemon.dead_since[tag] = daemon.wall() - 10
+    delays = []
+
+    def capture(alive, dead_since, verdicts, seconds, members, pairs, cfg, now, **options):
+        delays.append(cfg.filters.rotate_after_min)
+        return None
+
+    monkeypatch.setattr(daemon_module, "plan_rotation", capture)
+    assert not daemon._rotate(daemon.view(), {}, state, daemon.t)
+    assert delays == ([] if expected is None else [expected])
+    assert daemon._rotation_decision == ("reserve_grace" if expected is None else "no_plan")
+    assert daemon.cfg.filters.rotate_after_min == 7
 
 
 def test_brief_reserve_does_not_bring_in_new_members(daemon):

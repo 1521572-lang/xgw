@@ -80,10 +80,19 @@ def test_preview_renders_zapret2_on_open_and_refresh(dashboard, theme):
     page = window.tools.pages["zapret2"]
     assert page.isVisible()
     assert page.status_note.text() == "zapret2 · Выключен"
+    primary = page.status.items["mode"].buttons[0]
+    assert primary.text() == "YouTube через zapret2 + VPN"
+    assert page.advanced.isHidden()
+    page.more.click()
+    assert page.advanced.isVisible()
     assert page.results_note.text() == "Результатов проверок пока нет."
     window.bridge.on_state({**data, "updated": time.time()})
     window.tools.refresh()
     assert page.status_note.text() == "zapret2 · Выключен"
+    assert page.advanced.isVisible()
+    assert primary is page.status.items["mode"].buttons[0]
+    page.more.click()
+    assert page.advanced.isHidden()
     assert page.jobs_note.text()
 
 
@@ -151,8 +160,13 @@ def test_map_markers_follow_visible_recent_servers(dashboard, scenario):
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar
     first, second = [row["tag"] for row in data["servers"][:2]]
-    servers = [{**row, "endpoint_country": "PL"} if row.get("tag") == "spare-pl-f6f6" else row
-               for row in data["servers"]]
+    # The fixture's wall clock moves to today. This scenario needs a responding
+    # spare outside recent history, not a scan from the original capture date.
+    servers = [
+        dict(row, endpoint_country="PL", scanned=data["now"] - 60)
+        if row.get("tag") == "spare-pl-f6f6" else row
+        for row in data["servers"]
+    ]
     changed = {**data, "servers": servers, "pin": {"tag": second, "until": None}}
     bridge.on_state(changed)
     assert bridge.recent == [("sub:main", second), ("sub:main", first)]
@@ -233,6 +247,641 @@ def test_degraded_gateway_keeps_confirmed_vpn_details(dashboard):
     assert card.pill.isVisible() and card.pill.text() == "VLESS"
 
 
+def test_subscription_picker_never_counts_enabled_rows_as_live(dashboard):
+    window, data = dashboard
+    pane = window.sidebar
+    pane.set_group("subscriptions")
+    rows = [
+        dict(source="main", name=f"NL {i}", tag=f"spare-nl-{i:04x}", fingerprint=f"{i:08x}",
+             verdict="OK", status="spare", scanned=data["now"] - (1 if i < 15 else 7200))
+        for i in range(126)
+    ]
+    rows[-1].update(status="disabled")
+    state = dict(data, servers=rows, members=[], spares=[], pin=None, main=None, removed=[])
+    window.bridge.on_state(state)
+    assert pane.source_picker.currentText().endswith("отвечают 15")
+    assert pane.servers.topLevelItemCount() == 15
+    window.bridge.on_link(client.LINK_OFFLINE, "")
+    assert pane.servers.topLevelItemCount() == 0
+    assert not any(item.choosable for item in window.bridge.entries)
+    window.bridge.on_link(client.LINK_OK, "")
+    window.bridge.on_state(dict(state, servers=[dict(row, name="Белые списки") for row in rows]))
+    assert not window.bridge.entries
+    pane.filter.setCurrentIndex(0)
+    assert pane.servers.topLevelItemCount() == 0
+
+
+def test_subscription_map_tracks_fresh_replies_and_label_changes(dashboard):
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    # Synthetic applied subset. Keep label exclusions distinct from expired
+    # results, which can remain in the management view but cannot be selected.
+    now = int(data["now"])
+    rows = [
+        dict(source="main", fingerprint=f"{i:08x}", tag=f"spare-{i:04x}",
+             name=f"Белые списки {i}" if i < 116 else f"Server {i}",
+             endpoint_country="NL" if i < 116 else "DE" if i == 124 else "PL",
+             status="spare", verdict="OK", scanned=now - (3601 if i == 124 else 3600))
+        for i in range(125)
+    ]
+    state = dict(data, servers=rows, now=now, updated=now, members=[], spares=[],
+                 pin=None, main=None, removed=[])
+    bridge.on_state(state)
+    visible = {row["tag"] for row in rows[116:124]}
+    assert set(pane.locations.rows) == visible
+    assert window.map.markers == ["PL"]
+    assert pane.source_picker.currentText().endswith("отвечают 8")
+    assert {entry.id for entry in bridge.entries if entry.choosable} == visible
+
+    # Only the observation ages out. The gateway snapshot is still current.
+    state = dict(state, now=now + 1, updated=now + 1)
+    bridge.on_state(state)
+    assert not pane.locations.rows and not window.map.markers
+    assert pane.source_picker.currentText().endswith("отвечают 0")
+    assert len(bridge.entries) == 9 and not any(e.choosable for e in bridge.entries)
+    bridge.select(rows[-1]["tag"])  # the dashboard fixture rejects any POST
+
+    fresh = dict(rows[-1], scanned=now + 1, verdict="SLOW")
+    bridge.on_state(dict(state, servers=[*rows[:-1], fresh]))
+    assert list(pane.locations.rows) == [fresh["tag"]]
+    assert window.map.markers == ["DE"]
+    assert pane.source_picker.currentText().endswith("отвечают 1")
+    bridge.on_state(dict(state, servers=[*rows[:-1], dict(fresh, name="Белые списки №9")]))
+    assert not pane.locations.rows and not window.map.markers
+    pane.set_group("subscriptions")
+    pane.filter.setCurrentIndex(0)
+    assert set(pane._rows) == visible
+    assert not any(e.choosable for e in bridge.entries)
+
+
+def _click_subscription(picker, qapp, *, source):
+    # Repeated windows can place the popup under the previous click. Move the
+    # pointer to the opener first, then cross the other row before the target.
+    button = Qt.MouseButton.LeftButton
+    arrow = QtCore.QPoint(picker.width() - 9, picker.height() // 2)
+    picker.window().activateWindow()
+    picker.setFocus()
+    qapp.processEvents()
+    QTest.mouseMove(picker, arrow)
+    try:
+        QTest.mouseClick(picker, button, pos=arrow)
+        qapp.processEvents()
+        view = picker.view()
+        popup = view.window()
+        assert QTest.qWaitForWindowExposed(popup.windowHandle())
+        assert qapp.activePopupWidget() == popup and view.isVisible()
+        viewport = view.viewport()
+
+        def hover(row, source):
+            index = view.model().index(row, 0)
+            assert index.data(Qt.ItemDataRole.UserRole) == source
+            point = view.visualRect(index).center()
+            assert viewport.rect().contains(point)
+            QTest.mouseMove(viewport, point)
+            qapp.processEvents()
+            assert view.indexAt(point) == index
+            return point
+
+        row = picker.findData(source)
+        assert row in (0, 1)
+        other = 1 - row
+        hover(other, picker.itemData(other))
+        center = hover(row, source)
+        # On X11 hovering need not change the selection. Check the actual click
+        # target here and let the caller check the activation and resulting catalog.
+        assert view.indexAt(center).data(Qt.ItemDataRole.UserRole) == source
+        QTest.mouseClick(viewport, button, pos=center, delay=qapp.doubleClickInterval() + 50)
+        qapp.processEvents()
+        assert picker.currentData() == source
+        assert not popup.isVisible()
+    finally:
+        picker.hidePopup()
+        qapp.processEvents()
+
+
+@pytest.mark.parametrize("method", ["keyboard", "mouse"])
+@pytest.mark.parametrize("reply", ["live", "stale", "unmeasured"])
+def test_subscription_input_reaches_second_catalog(dashboard, qapp, method, reply):
+    """Choose the smaller catalog with real Qt events, even without recent replies."""
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    picker = pane.source_picker
+    first = [
+        dict(source="primary", name=f"NL {i}", endpoint_country="NL",
+             tag=f"spare-nl-{i:04x}", fingerprint=f"{i:08x}", status="spare",
+             verdict="OK", scanned=data["now"] - (1 if i < 15 else 7200))
+        for i in range(125)
+    ]
+    second = dict(source="backup", name="FI", endpoint_country="FI", status="spare",
+                  tag="spare-fi-ffff", fingerprint="ffffffff")
+    if reply != "unmeasured":
+        second.update(verdict="OK", scanned=data["now"] - (1 if reply == "live" else 7200))
+    state = dict(data, sources=["primary", "backup", "manual"],
+                 subscriptions=[{"name": "primary", "servers": 125},
+                                {"name": "backup", "servers": 1}],
+                 servers=[*first, second], members=[], spares=[], pin=None, main=None, removed=[])
+    bridge.on_state(state)
+    qapp.processEvents()
+    assert picker.isVisible() and picker.isEnabled()
+    assert picker.currentData() == "sub:primary"
+    assert set(pane.locations.rows) == {row["tag"] for row in first[:15]}
+    initial = picker.currentText()
+    activated = []
+    picker.activated.connect(activated.append)
+    picker.setFocus()
+    if method == "keyboard":
+        QTest.keyClick(picker, Qt.Key.Key_Down)
+    else:
+        _click_subscription(picker, qapp, source="sub:backup")
+    qapp.processEvents()
+    assert activated == [1] and picker.currentData() == "sub:backup"
+    assert not picker.view().isVisible()
+    assert set(pane.locations.rows) == ({second["tag"]} if reply == "live" else set())
+    selected = picker.currentText()
+    fresh = dict(second, verdict="OK", scanned=data["now"])
+    bridge.on_state(dict(state, servers=[*first, fresh]))
+    qapp.processEvents()
+    assert picker.currentData() == "sub:backup" and set(pane.locations.rows) == {second["tag"]}
+    pane.set_group("subscriptions")
+    assert pane.sources.currentItem().text() == "backup"
+    assert pane.servers.topLevelItemCount() == 1
+    assert activated == [1]
+    assert initial.startswith("1/2 · primary") and initial.endswith("отвечают 15")
+    assert selected.startswith("2/2 · backup")
+    assert selected.endswith("отвечают 1" if reply == "live" else "отвечают 0")
+    assert picker.currentText().endswith("отвечают 1")
+
+
+def test_subscription_picker_shows_both_catalogs_with_one_reply(dashboard):
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    picker = pane.source_picker
+    rows = [dict(data["servers"][0], source="primary", status="member", alive=True,
+                 responding=True),
+            dict(data["servers"][1], source="backup", status="member", alive=False,
+                 responding=False)]
+    state = dict(data, sources=["primary", "backup", "manual"],
+                 subscriptions=[{"name": "primary", "servers": 1},
+                                {"name": "backup", "servers": 1}],
+                 servers=rows, members=[], spares=[], pin=None, main=None, removed=[])
+    bridge.on_state(state)
+    assert picker.currentText() == "1/2 · primary  ·  отвечают 1"
+    assert "другую подписку" in picker.toolTip()
+    assert picker.itemText(1) == "2/2 · backup  ·  отвечают 0"
+    assert picker.itemText(picker.findData("sub:manual")) == "Отдельные ссылки"
+    assert picker.itemText(picker.findData(POOL)).startswith("Бесплатный пул")
+    picker.activated.emit(1)
+    assert picker.currentData() == "sub:backup" and not pane.locations.rows
+    assert "в каталоге 1" in pane.source_note.text()
+    live = dict(rows[1], alive=True, responding=True)
+    bridge.on_state(dict(state, servers=[rows[0], live]))
+    assert picker.currentText() == "2/2 · backup  ·  отвечают 1"
+    assert set(pane.locations.rows) == {live["tag"]}
+    pane.set_group("subscriptions")
+    assert pane.sources.currentItem().text() == "backup"
+    bridge.on_state(dict(state, subscriptions=[{"name": "backup"}], sources=["backup"],
+                         servers=[], hidden_subscriptions=[{"name": "primary"}]))
+    assert picker.currentText() == "backup" and pane.source_note.text() == "Серверов нет"
+    assert "другую подписку" not in picker.toolTip()
+
+
+def _select_catalog(pane, source):
+    row = pane.source_picker.findData(source)
+    assert row >= 0, f"missing catalog in fixture: {source}"
+    pane.sources.setCurrentRow(row)
+
+
+def _two_catalogs(dashboard):
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("countries")
+    pane.filter.setCurrentIndex(1)
+    rows = [dict(data["servers"][0], source="primary", status="member", alive=True,
+                 responding=True),
+            dict(data["servers"][1], source="backup", status="member", alive=False,
+                 responding=False)]
+    state = dict(data, sources=["primary", "backup", "manual"],
+                 subscriptions=[{"name": "primary", "servers": 1},
+                                {"name": "backup", "servers": 1}],
+                 servers=rows, members=[], spares=[], pin=None, main=None, removed=[])
+    bridge.on_state(state)
+    _select_catalog(pane, "sub:primary")
+    assert getattr(pane, "other_subscription", None) is not None, (
+        "missing second subscription button"
+    )
+    return window, state
+
+
+@pytest.mark.parametrize("method", ["mouse", "keyboard"])
+def test_other_subscription_switches_without_opening_popup(dashboard, qapp, method):
+    window, _ = _two_catalogs(dashboard)
+    pane = window.sidebar
+    picker, switch = pane.source_picker, pane.other_subscription
+    qapp.processEvents()
+    assert picker.isVisible() and switch.isVisible() and switch.isEnabled()
+    assert picker.currentText().startswith("1/2 · primary")
+    assert switch.text() == "2/2 · backup" and "backup" in switch.accessibleName()
+    assert picker.geometry().bottom() < switch.geometry().top()
+    assert switch.geometry().bottom() < pane.filter.geometry().top()
+    assert not picker.view().isVisible()
+    changed = []
+    pane.sources.currentRowChanged.connect(changed.append)
+    pane.search.edit.setText("NL")
+    if method == "mouse":
+        QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    else:
+        switch.setFocus()
+        QTest.keyClick(switch, Qt.Key.Key_Space)
+    qapp.processEvents()
+    assert changed == [1] and not picker.view().isVisible()
+    assert picker.currentData() == "sub:backup" and not pane.search.edit.text()
+    assert picker.currentText().endswith("отвечают 0") and not pane.locations.rows
+    assert switch.text() == "1/2 · primary"
+    assert pane.filter.currentIndex() == 1
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    qapp.processEvents()
+    assert changed == [1, 0] and picker.currentData() == "sub:primary"
+    assert switch.text() == "2/2 · backup"
+
+
+def _refresh_catalogs(bridge, state, refresh):
+    primary, backup = state["subscriptions"]
+    if refresh == "details":
+        bridge.on_state(dict(state, subscriptions=[primary, dict(backup, error="refresh")]))
+    elif refresh == "reorder":
+        bridge.on_state(dict(state, subscriptions=[backup, primary],
+                             sources=["backup", "primary", "manual"]))
+    elif refresh == "replacement":
+        bridge.on_state(dict(state, subscriptions=[primary, {"name": "new"}],
+                             sources=["primary", "new", "manual"], servers=state["servers"][:1]))
+    elif refresh == "hidden":
+        bridge.on_state(dict(state, subscriptions=[primary], sources=["primary", "manual"],
+                             servers=state["servers"][:1], hidden_subscriptions=[backup]))
+    elif refresh == "third":
+        bridge.on_state(dict(state, subscriptions=[primary, backup, {"name": "third"}],
+                             sources=["primary", "backup", "third", "manual"]))
+    else:
+        raise ValueError(refresh)
+
+
+@pytest.mark.parametrize("method", ["mouse", "keyboard"])
+@pytest.mark.parametrize("refresh", ["details", "reorder", "replacement", "hidden"])
+def test_subscription_popup_refresh_during_choice(dashboard, qapp, method, refresh, record_property):
+    """A pending choice in the open list must never activate a different source."""
+    window, state = _two_catalogs(dashboard)
+    pane, bridge = window.sidebar, window.bridge
+    picker = pane.source_picker
+    pane.search.edit.setText("NL")
+    window.activateWindow()
+    picker.setFocus()
+    qapp.processEvents()
+    assert picker.currentData() == "sub:primary"
+    activated = []
+    picker.activated.connect(lambda row: activated.append(picker.itemData(row)))
+
+    def record_choice(name):
+        record_property(name, json.dumps({
+            "activated": activated,
+            "visible": picker.view().isVisible(),
+            "source": picker.currentData(),
+            "search": pane.search.edit.text(),
+            "row": pane.sources.currentRow(),
+            "index": picker.currentIndex(),
+            "filter": pane.filter.currentIndex(),
+        }))
+
+    button = Qt.MouseButton.LeftButton
+    QTest.mouseMove(picker, picker.rect().center())
+    try:
+        picker.showPopup()
+        qapp.processEvents()
+        view = picker.view()
+        popup = view.window()
+        assert QTest.qWaitForWindowExposed(popup.windowHandle())
+        assert qapp.activePopupWidget() == popup and view.isVisible()
+        viewport = view.viewport()
+        target = view.model().index(1, 0)
+        assert target.data(Qt.ItemDataRole.UserRole) == "sub:backup"
+        if method == "mouse":
+            point = view.visualRect(target).center()
+            QTest.mouseMove(viewport, view.visualRect(view.model().index(0, 0)).center())
+            QTest.mouseMove(viewport, point)
+            qapp.processEvents()
+            assert view.indexAt(point) == target
+            QTest.mousePress(viewport, button, pos=point, delay=qapp.doubleClickInterval() + 50)
+        else:
+            QTest.keyClick(view, Qt.Key.Key_Down)
+            assert view.currentIndex() == target
+        assert popup.isVisible() and not activated
+
+        _refresh_catalogs(bridge, state, refresh)
+        qapp.processEvents()
+        assert picker.currentData() == "sub:primary" and not activated
+        assert pane.search.edit.text() == "NL"
+        if refresh == "details":
+            assert popup.isVisible()
+        if popup.isVisible():
+            if method == "mouse":
+                QTest.mouseRelease(viewport, button, pos=point)
+            else:
+                QTest.keyClick(view, Qt.Key.Key_Return)
+            qapp.processEvents()
+        record_choice("popup_choice")
+        if refresh == "details":
+            assert activated == ["sub:backup"] and not popup.isVisible()
+        elif refresh == "reorder":
+            # A rebuilt list may cancel the pending choice or preserve it by id.
+            assert activated in ([], ["sub:backup"])
+        else:
+            assert not activated
+            assert picker.findData("sub:backup") == -1
+        assert picker.currentData() == ("sub:backup" if activated else "sub:primary")
+        assert pane.sources.currentRow() == picker.currentIndex()
+        assert pane.search.edit.text() == ("" if activated else "NL")
+        assert pane.filter.currentIndex() == 1
+    finally:
+        picker.hidePopup()
+        qapp.processEvents()
+
+    if activated:
+        return
+
+    # A cancelled gesture must leave the refreshed catalog usable. Restore the
+    # hidden source before making a new choice, just as a later snapshot would.
+    if refresh == "hidden":
+        bridge.on_state(state)
+        qapp.processEvents()
+    source = "sub:new" if refresh == "replacement" else "sub:backup"
+    row = picker.findData(source)
+    assert row in (0, 1) and row != picker.currentIndex()
+    assert not activated and picker.currentData() == "sub:primary"
+    assert pane.search.edit.text() == "NL"
+    if method == "mouse":
+        _click_subscription(picker, qapp, source=source)
+    else:
+        picker.setFocus()
+        try:
+            picker.showPopup()
+            qapp.processEvents()
+            view = picker.view()
+            assert qapp.activePopupWidget() == view.window()
+            assert view.currentIndex().row() == picker.currentIndex()
+            QTest.keyClick(view, Qt.Key.Key_Up if row == 0 else Qt.Key.Key_Down)
+            assert view.currentIndex().data(Qt.ItemDataRole.UserRole) == source
+            QTest.keyClick(view, Qt.Key.Key_Return)
+            qapp.processEvents()
+            assert not view.isVisible()
+        finally:
+            picker.hidePopup()
+            qapp.processEvents()
+    record_choice("popup_retry")
+    assert activated == [source] and picker.currentData() == source
+    assert pane.sources.currentRow() == picker.currentIndex() == row
+    assert not pane.search.edit.text() and pane.filter.currentIndex() == 1
+
+
+@pytest.mark.parametrize("method", ["mouse", "keyboard"])
+@pytest.mark.parametrize("refresh", [
+    "details", "reorder", "replacement", "hidden", "third", "manual",
+])
+def test_other_subscription_refresh_during_press(dashboard, qapp, method, refresh):
+    """A refresh between press and release must not redirect a subscription choice."""
+    window, state = _two_catalogs(dashboard)
+    pane, bridge = window.sidebar, window.bridge
+    picker, switch = pane.source_picker, pane.other_subscription
+    pane.search.edit.setText("NL")
+    window.activateWindow()
+    switch.setFocus()
+    qapp.processEvents()
+    assert switch.isVisible() and switch.source_id == "sub:backup"
+    assert picker.currentData() == "sub:primary"
+    # clicked carries only the checked flag. The selection handler has already
+    # updated the button to point back to the other subscription by this time.
+    clicks = []
+    selections = []
+    switch.clicked.connect(clicks.append)
+    pane.sources.currentRowChanged.connect(lambda index: selections.append(picker.itemData(index)))
+    if method == "mouse":
+        QTest.mousePress(switch, Qt.MouseButton.LeftButton)
+    else:
+        QTest.keyPress(switch, Qt.Key.Key_Space)
+    assert switch.isDown()
+
+    if refresh == "manual":
+        _select_catalog(pane, "sub:manual")
+    else:
+        _refresh_catalogs(bridge, state, refresh)
+    qapp.processEvents()
+    selected = "sub:manual" if refresh == "manual" else "sub:primary"
+    assert picker.currentData() == selected
+    assert not clicks
+    assert selections == (["sub:manual"] if refresh == "manual" else [])
+    same_target = refresh in ("details", "reorder")
+    assert switch.isDown() == same_target
+    if same_target:
+        assert switch.source_id == "sub:backup"
+    if method == "mouse":
+        QTest.mouseRelease(switch, Qt.MouseButton.LeftButton)
+    else:
+        QTest.keyRelease(switch, Qt.Key.Key_Space)
+    qapp.processEvents()
+    assert not switch.isDown() and not picker.view().isVisible()
+    assert pane.filter.currentIndex() == 1
+    if same_target:
+        assert len(clicks) == 1 and selections == ["sub:backup"]
+        assert picker.currentData() == "sub:backup" and not pane.search.edit.text()
+        assert switch.source_id == "sub:primary"
+    else:
+        assert not clicks and picker.currentData() == selected
+        assert selections == (["sub:manual"] if refresh == "manual" else [])
+        assert pane.search.edit.text() == ("" if refresh == "manual" else "NL")
+        if refresh == "replacement":
+            assert switch.isVisible() and switch.source_id == "sub:new"
+            QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+            assert len(clicks) == 1 and selections == ["sub:new"]
+            assert picker.currentData() == "sub:new" and not pane.search.edit.text()
+            assert switch.source_id == "sub:primary"
+        else:
+            assert switch.isHidden() and not switch.source_id
+    assert pane.sources.currentRow() == picker.currentIndex()
+
+
+def test_other_subscription_tracks_identity_across_refresh(dashboard, qapp):
+    window, state = _two_catalogs(dashboard)
+    pane, bridge = window.sidebar, window.bridge
+    picker, switch = pane.source_picker, pane.other_subscription
+    qapp.processEvents()
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    assert picker.currentData() == "sub:backup"
+    # Reorder the subscriptions while keeping the separate manual source selectable.
+    reordered = dict(state, subscriptions=state["subscriptions"][::-1],
+                     sources=["backup", "primary", "manual"])
+    bridge.on_state(reordered)
+    qapp.processEvents()
+    assert picker.currentData() == "sub:backup" and switch.text() == "2/2 · primary"
+    pane.set_group("subscriptions")
+    assert not switch.isVisible() and pane.sources.currentItem().text() == "backup"
+    pane.set_group("countries")
+    assert switch.isVisible() and picker.currentData() == "sub:backup"
+    _select_catalog(pane, "sub:manual")
+    assert not switch.isVisible() and picker.currentData() == "sub:manual"
+    _select_catalog(pane, "sub:backup")
+    assert switch.isVisible()
+    bridge.on_state(dict(reordered, sources=["backup", "primary"]))
+    qapp.processEvents()
+    assert picker.findData("sub:manual") == -1
+    assert picker.currentData() == "sub:backup" and switch.text() == "2/2 · primary"
+    bridge.on_state(dict(state, subscriptions=state["subscriptions"][1:], sources=["backup"],
+                         servers=state["servers"][1:], hidden_subscriptions=[{"name": "primary"}]))
+    assert picker.currentData() == "sub:backup" and picker.findData("sub:primary") == -1
+    assert switch.isHidden() and not switch.accessibleName() and not switch.toolTip()
+    switch.click()
+    assert picker.currentData() == "sub:backup"
+    bridge.on_state(dict(state, subscriptions=[*state["subscriptions"], {"name": "third"}],
+                         sources=["backup", "primary", "third"]))
+    assert picker.findData("sub:third") >= 0 and not switch.isVisible()
+
+
+def test_other_subscription_fits_and_keeps_literal_name(dashboard, qapp):
+    window, state = _two_catalogs(dashboard)
+    pane, bridge = window.sidebar, window.bridge
+    switch = pane.other_subscription
+    name = "FI & NL " + "длинное название " * 12
+    bridge.on_state(dict(state, subscriptions=[state["subscriptions"][0], {"name": name}],
+                         servers=state["servers"][:1], sources=["primary", name]))
+    for width in (280, 200, 280):
+        window.sidebar_width = width
+        window._place()
+        qapp.processEvents()
+        assert switch.isVisible() and switch.geometry().right() < pane.width()
+        assert switch.text().startswith("2/2 · FI && NL")
+        assert switch.fontMetrics().horizontalAdvance(switch.text()) <= switch.width()
+        assert name in switch.accessibleName() and name in switch.toolTip()
+        assert switch.shortcut().isEmpty()
+        assert pane.locations.height() > 0
+    pane.set_compact(True)
+    assert not switch.isVisible()
+    pane.set_compact(False)
+    qapp.processEvents()
+    assert switch.isVisible()
+    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+    assert pane.source_picker.currentData() == "sub:" + name
+    assert switch.text() == "1/2 · primary"
+
+
+def test_subscription_directory_distinguishes_mobile_only_from_hidden(dashboard):
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("subscriptions")
+    mobile = dict(source="primary", sources=["primary", "backup"], fingerprint="1234abcd",
+                  name="Белые списки", tag="proxy-pl-1234", status="member", alive=True)
+    state = dict(data, sources=["primary", "backup", "manual"],
+                 subscriptions=[{"name": "primary"}, {"name": "backup"}],
+                 servers=[dict(data["servers"][0], source="primary")],
+                 members=[], spares=[], mobile_servers=[mobile], mobile_lists=False)
+    bridge.on_state(state)
+    assert pane.source_title.text() == "Подписки (2)"
+    assert [pane.sources.item(i).text() for i in range(2)] == ["primary", "backup"]
+    pane.sources.setCurrentRow(1)
+    assert pane.source_picker.currentData() == "sub:backup"
+    assert "Мобильный интернет: 1" in pane.source_note.text()
+    assert not pane._rows and not any(entry.choosable for entry in bridge.entries
+                                      if entry.id == mobile["tag"])
+    bridge.on_state(dict(state, sources=["primary"], subscriptions=[{"name": "primary"}],
+                         hidden_subscriptions=[{"name": "backup"}]))
+    assert pane.source_title.text() == "Подписки (1)"
+    assert pane.source_picker.findData("sub:backup") == -1
+
+
+def test_mobile_group_stays_separate_and_restores_subscription_filter(dashboard, monkeypatch):
+    from vpn_ui.xgw.catalog import MOBILE
+
+    window, data = dashboard
+    pane, bridge = window.sidebar, window.bridge
+    pane.set_group("subscriptions")
+    mobile = dict(source="A", sources=["A", "B"], name="БЕЛ. списки", fingerprint="1234abcd",
+                  status="member", tag="proxy-xx-1234", alive=True, endpoint_country="PL")
+    state = dict(data, mobile_servers=[mobile], mobile_lists=False)
+    bridge.on_state(state)
+    normal = pane.source_picker.currentText()
+    assert pane.source_picker.findData(MOBILE) >= 0
+    pane.sources.setCurrentRow(pane.source_picker.findData(MOBILE))
+    assert pane.filter.currentIndex() == 0 and len(pane._rows) == 1
+    assert not window.map.markers and not pane.mobile_toggle.isHidden()
+    assert not pane.choose.isEnabled()
+    calls = []
+    monkeypatch.setattr(bridge, "send", lambda name, body: calls.append((name, body)))
+    box = QtWidgets.QMessageBox
+    monkeypatch.setattr(box, "question", lambda *args: box.StandardButton.Cancel)
+    pane.mobile_toggle.click()
+    assert not calls
+    monkeypatch.setattr(box, "question", lambda *args: box.StandardButton.Yes)
+    pane.mobile_toggle.click()
+    assert calls == [("mobile-lists", {"on": True, "confirmed": True})]
+    bridge.on_state(dict(state, mobile_lists=True))
+    assert window.map.markers == ["PL"]
+    assert next(item for item in bridge.entries if item.source == MOBILE).choosable
+    pane.mobile_toggle.click()
+    assert calls[-1] == ("mobile-lists", {"on": False, "confirmed": False})
+    bridge.on_state(state)
+    pane.sources.setCurrentRow(pane.source_picker.findData("sub:main"))
+    assert pane.filter.currentIndex() == 1 and pane.source_picker.currentText() == normal
+    assert pane.mobile_toggle.isHidden() and mobile["tag"] not in pane._rows
+
+
+@pytest.mark.parametrize("case", ["legacy_name", "legacy_alias", "legacy_selected", "retired",
+                                  "mobile_pin", "mobile_main", "mobile_selected"])
+def test_hidden_server_cannot_be_current(dashboard, case):
+    from vpn_ui.xgw.catalog import MOBILE
+    from vpn_ui.xgw.overview import overview
+
+    window, data = dashboard
+    bridge = window.bridge
+    first = data["servers"][0]
+    tag = first["tag"]
+    row = dict(first, name="Старый сервер", endpoint_country="PL")
+    state = dict(data, servers=[row], pin={"tag": tag, "until": None}, main=None)
+    if case in ("legacy_name", "legacy_selected"):
+        row["name"] = "Бел. списки"
+        if case == "legacy_selected":
+            state["pin"] = None
+            row["selected"] = True
+    elif case == "legacy_alias":
+        state["servers"].append(dict(row, name="Белые списки", source="other", tag="proxy-pl-1234"))
+    elif case == "retired":
+        row["skip"] = "retained"
+    else:
+        state.update(servers=[], mobile_servers=[row], mobile_lists=False)
+        if case != "mobile_pin":
+            state["pin"] = None
+            state["main"] = {"tag": tag} if case == "mobile_main" else None
+            row["selected"] = True
+
+    bridge.on_state(state)
+    assert not bridge.active_id and bridge.connection.server_id == "auto"
+    assert bridge.map_country() == "" and window.map.focus_code == ""
+    assert overview(state, False).server == "Автовыбор XGW"
+    assert not any(entry.id == tag for entry in bridge.entries)
+    if case.startswith("mobile_"):
+        bridge.on_state(dict(state, mobile_lists=True))
+        assert bridge.map_country() == "PL" and window.map.focus_code == "PL"
+        if case != "mobile_selected":
+            assert bridge.active_id == tag and bridge.recent[0] == (MOBILE, tag)
+            assert overview(bridge.state, False).server == row["name"]
+        bridge.on_state(state)
+        assert not bridge.active_id and not bridge.map_country()
+        assert window.map.focus_code == ""
+        assert not any(entry.id == tag for entry in bridge.entries)
+
+    bridge.on_state(data)
+    assert bridge.active_id == tag and window.map.focus_code == "NL"
+    assert bridge.recent[0] == ("sub:main", tag)
+
+
 def test_header_click_sorts_speed_and_keeps_selection(dashboard):
     window, data = dashboard
     pane = window.sidebar
@@ -240,6 +889,10 @@ def test_header_click_sorts_speed_and_keeps_selection(dashboard):
     QtWidgets.QApplication.processEvents()
     tree = pane.servers
     header = tree.header()
+    assert pane.filter.tabData(pane.filter.currentIndex()) == "responding"
+    assert "proxy-de-b2b2" in pane._rows
+    assert len(pane._rows) < sum(row["source"] == "main" for row in data["servers"])
+    pane.filter.setCurrentIndex(0)
     # The main subscription includes a measured spare between the two live servers.
     active, spare, selected = "proxy-nl-a1a1", "spare-pl-f6f6", "proxy-de-b2b2"
     source = [row for row in data["servers"] if row["source"] == "main"]
@@ -345,6 +998,7 @@ def test_pool_sidebar_discards_previous_selection(dashboard, monkeypatch, mode, 
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar
     requests = open_pool(window, data, monkeypatch)
+    pane.filter.setCurrentIndex(0)
     requests.pop()(pool_catalog("observe", "EU", "before"), "")
     assert pane.servers.topLevelItemCount() == 1
     bridge.pool_at -= 31
@@ -366,6 +1020,7 @@ def test_pool_sidebar_keeps_read_warning_until_success(dashboard, monkeypatch, f
     window, data = dashboard
     bridge, pane = window.bridge, window.sidebar
     requests = open_pool(window, data, monkeypatch)
+    pane.filter.setCurrentIndex(0)
     requests.pop()(pool_catalog("observe", "EU", "before"), "")
     bridge.on_state({**data, "free_pool": {"mode": "observe", "summary": {
         "region": "EU", "computed_at": 10,
@@ -393,6 +1048,45 @@ def test_pool_sidebar_keeps_read_warning_until_success(dashboard, monkeypatch, f
     bridge.on_state(data)
     bridge.fetch_pool()
     assert not pane._rows and not requests
+
+
+def test_pool_sidebar_defaults_to_fresh_replies(dashboard, monkeypatch):
+    window, data = dashboard
+    bridge, pane = window.bridge, window.sidebar
+    requests = open_pool(window, data, monkeypatch)
+    pane.search.edit.clear()
+    now = data["now"]
+    fresh = {"source": "mahdibland", "country": "DE", "checked_at": now - 60,
+             "verdict": "OK", "why": "", "delay_ms": 125}
+    rows = [
+        dict(fresh, id="alpha", name="Альфа"),
+        dict(fresh, id="fast", name="Быстрый", delay_ms=42, verdict="SLOW",
+             why="выход вне выбранных регионов"),
+        dict(fresh, id="old", name="Старый", delay_ms=20, checked_at=now - 4 * 3600,
+             why="ждёт новой проверки"),
+        dict(fresh, id="failed", name="Отказ", verdict="TIMEOUT", why="не прошёл проверку"),
+        dict(fresh, id="pending", name="В очереди", verdict="", checked_at=None,
+             delay_ms=None, why="ещё не проверялся"),
+    ]
+    response = {"mode": "observe", "region": "EU", "servers": rows}
+    requests.pop()(response, "")
+    assert pane.filter.tabData(pane.filter.currentIndex()) == "responding"
+    assert pane.servers.headerItem().text(2) == "Задержка"
+    assert [pane.servers.topLevelItem(i).text(2) for i in range(2)] == ["42 мс", "125 мс"]
+    assert set(pane._rows) == {"pool:alpha", "pool:fast"}
+    pane.servers.setCurrentItem(pane._rows["pool:fast"])
+    assert not pane.choose.isEnabled()
+    pane.filter.setCurrentIndex(1)
+    assert set(pane._rows) == {"pool:alpha"}
+    pane.filter.setCurrentIndex(0)
+    assert pane.servers.topLevelItemCount() == len(rows)
+    assert pane._rows["pool:old"].text(2) == "—"
+    pane.filter.setCurrentIndex(pane._responding_tab)
+    bridge.on_state({**bridge.state, "now": now + 4 * 3600})
+    assert not pane._rows and "Свежих замеров" in pane.empty.text()
+    pane.sources.setCurrentRow(0)
+    assert pane.filter.tabData(pane.filter.currentIndex()) == "responding"
+    assert pane.servers.headerItem().text(2) == "Рейтинг"
 
 
 def test_minimize_discards_wan_samples_until_two_fresh_readings(dashboard):

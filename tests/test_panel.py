@@ -21,13 +21,14 @@ from xgw.freepool import pool as pooling
 from xgw.freepool import traffic as fptraffic
 from xgw.freepool.models import ProviderResult, Status, Variant
 from xgw.freepool.store import PoolStore
+from xgw.generator.builder import applied_nodes
 from xgw.net import dnsmasq
 from xgw.net.capture import Capture
 from xgw.net.cmd import CommandError
 from xgw.paths import Paths, atomic_write_json, atomic_write_text
 from xgw.store import Store, SubscriptionCache
 from xgw.watch import panel as panel_module
-from xgw.watch import status
+from xgw.watch import panel_netcheck, status, status_page
 from xgw.watch.panel import Panel
 
 TOKEN = "panel-token-for-tests"
@@ -958,54 +959,136 @@ def test_state_reads_pin_and_probe_budget_once_per_request(rig, user, monkeypatc
     now = time.time()
     day = int(now // zapret2.PROBE_DAY_SECONDS)
     monkeypatch.setattr(time, "time", lambda: now)
-    open_db = rig.panel._open_db
     opened, queries, closed = [], [], []
 
-    class Reader:
-        def __init__(self):
-            self.conn = open_db()
+    class Reader(Store):
+        def __init__(self, path, *, read_only):
+            assert read_only
+            super().__init__(path, read_only=read_only)
             opened.append(self)
-
-        def execute(self, query, args):
-            queries.append((query, args))
-            return self.conn.execute(query, args)
+            self.conn.set_trace_callback(queries.append)
 
         def close(self):
-            self.conn.close()
+            super().close()
             closed.append(self)
 
-    monkeypatch.setattr(rig.panel, "_open_db", Reader)
+    def extra_reader():
+        raise AssertionError("unexpected second connection for metadata")
+
+    def meta_queries():
+        return [sql for sql in queries if " AS probe_budget" in sql]
+
+    monkeypatch.setattr(panel_netcheck, "Store", Reader)
+    monkeypatch.setattr(rig.panel, "_open_db", extra_reader)
     with actions.open_store(rig.paths) as store:
         store.set_meta("pin", json.dumps({"tag": "proxy-nl-aaaa"}))
         store.set_meta(zapret2.BUDGET, json.dumps({"day": day, "bytes": 128}))
         first = user.state()
         assert first["pin"]["tag"] == "proxy-nl-aaaa"
         assert first["zapret2"]["probe_budget"]["spent_bytes"] == 128
-        assert opened == closed and len(opened) == len(queries) == 1
-        assert queries[0][1] == ("pin", zapret2.BUDGET)
+        assert opened == closed and len(opened) == len(meta_queries()) == 1
+        query, = meta_queries()
+        assert "'pin'" in query and f"'{zapret2.BUDGET}'" in query
+        assert queries.index("BEGIN") < queries.index(query) < queries.index("COMMIT")
 
         store.set_meta("pin", json.dumps({"tag": "proxy-de-bbbb"}))
         store.set_meta(zapret2.BUDGET, json.dumps({"day": day, "bytes": 256}))
         second = user.state()
         assert second["pin"]["tag"] == "proxy-de-bbbb"
         assert second["zapret2"]["probe_budget"]["spent_bytes"] == 256
-    assert opened == closed and len(opened) == len(queries) == 2
+    assert opened == closed and len(opened) == len(meta_queries()) == 2
 
 
 def test_state_keeps_missing_meta_distinct_from_a_sqlite_failure(rig, user, monkeypatch):
-    original = rig.panel._open_db
-
-    def busy():
+    def busy(conn):
+        assert conn.in_transaction
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(rig.panel, "_open_db", busy)
-    unavailable = user.state()
+    with monkeypatch.context() as patch:
+        patch.setattr(rig.panel, "_read_state_meta", busy)
+        unavailable = user.state()
     assert unavailable["pin"] is None
     assert unavailable["zapret2"]["probe_budget"] is None
-    monkeypatch.setattr(rig.panel, "_open_db", original)
+    assert "events_read_failed" not in unavailable
+    assert "read_failed" not in unavailable["netcheck"]
     empty = user.state()
     assert empty["pin"] is None
     assert empty["zapret2"]["probe_budget"]["spent_bytes"] == 0
+
+
+def test_state_does_not_reopen_or_replay_metadata_when_snapshot_fails(rig, user, monkeypatch):
+    with actions.open_store(rig.paths) as store:
+        store.set_meta("pin", json.dumps({"tag": "proxy-nl-aaaa"}))
+    assert user.state()["pin"]["tag"] == "proxy-nl-aaaa"
+
+    def blocked(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    def extra_reader():
+        raise AssertionError("unexpected fallback connection")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(panel_netcheck, "Store", blocked)
+        patch.setattr(rig.panel, "_open_db", extra_reader)
+        failed = user.state()
+    assert failed["pin"] is None and failed["zapret2"]["probe_budget"] is None
+    assert failed["events_read_failed"] and failed["netcheck"]["read_failed"]
+    assert user.state()["pin"]["tag"] == "proxy-nl-aaaa"
+
+
+@pytest.mark.parametrize("journal", ["delete", "wal"])
+def test_state_keeps_one_snapshot_while_writer_commits(rig, user, monkeypatch, journal):
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
+    day = int(now // zapret2.PROBE_DAY_SECONDS)
+    events_read, resume = threading.Event(), threading.Event()
+    recent_events = Store.recent_events
+
+    def pause_after_events(reader, limit):
+        rows = recent_events(reader, limit)
+        assert reader.conn.in_transaction
+        events_read.set()
+        assert resume.wait(10)
+        return rows
+
+    def update(conn, tag, spent):
+        conn.execute("BEGIN IMMEDIATE")
+        conn.executemany("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", [
+            ("pin", json.dumps({"tag": tag})),
+            (zapret2.BUDGET, json.dumps({"day": day, "bytes": spent})),
+        ])
+        conn.execute("INSERT INTO events (ts, kind, detail) VALUES (?, 'fixture', ?)", (now, tag))
+
+    with actions.open_store(rig.paths) as store:
+        writer = store.conn
+        assert writer.execute(f"PRAGMA journal_mode={journal}").fetchone()[0] == journal
+        writer.execute("PRAGMA busy_timeout=0")
+        update(writer, "proxy-nl-aaaa", 128)
+        writer.commit()
+        with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=1) as clients:
+            patch.setattr(Store, "recent_events", pause_after_events)
+            request = clients.submit(user.state)
+            try:
+                assert events_read.wait(10)
+                update(writer, "proxy-de-bbbb", 256)
+                if journal == "delete":
+                    # Keep the writer pending until the HTTP reader releases its snapshot.
+                    with pytest.raises(sqlite3.OperationalError) as failed:
+                        writer.commit()
+                    assert failed.value.sqlite_errorcode == sqlite3.SQLITE_BUSY
+                    assert writer.in_transaction
+                else:
+                    writer.commit()
+            finally:
+                resume.set()
+            first = request.result(timeout=10)
+        if journal == "delete":
+            writer.commit()
+    second = user.state()
+    for data, tag, spent in ((first, "proxy-nl-aaaa", 128), (second, "proxy-de-bbbb", 256)):
+        assert data["events"][0]["detail"] == data["pin"]["tag"] == tag
+        assert data["zapret2"]["probe_budget"]["spent_bytes"] == spent
+        assert "events_read_failed" not in data and "read_failed" not in data["netcheck"]
 
 
 @pytest.mark.parametrize("broken", ["pin", zapret2.BUDGET])
@@ -3421,6 +3504,30 @@ def test_state_carries_the_probe_budget_the_node_summary_and_the_probe_url_warni
         assert text in script
 
 
+def test_state_counts_applied_servers_after_mobile_retirement(rig, user):
+    # Снимок ThinkCentre после переноса двух участников и части запасных.
+    previous = {"members": 5, "spares": 243, "dropped": 6, "duplicates": 4}
+    with actions.open_store(rig.paths) as store:
+        store.set_meta("nodes_summary", json.dumps(previous))
+
+    outbounds = [
+        {"tag": f"{role}-nl-{index:04x}", "protocol": "vless" if index < active else "blackhole"}
+        for role, total, active in (("proxy", 5, 3), ("spare", 243, 58))
+        for index in range(total)
+    ]
+    snapshot = status.collect_status(
+        config.Config(), rig.paths, applied_nodes({"outbounds": outbounds}),
+        observatory=None, xray_ok=True, daemon=True,
+    )
+    status.write_status(rig.paths, snapshot)
+    state = user.state()
+    assert len(state["members"]) == 3 and len(state["spares"]) == 58
+    assert state["nodes"] == {**previous, "members": 3, "spares": 58}
+    line = "Узлов: 3 активных, 58 запасных"
+    assert line in status.render_status(snapshot)
+    assert line in status_page.render_page(snapshot, [])
+
+
 def test_state_shows_speeds_of_members_and_spares(rig, user):
     """Скорость — у серверов в работе и у запасных, которых замерили, пока они были в
     работе."""
@@ -3866,3 +3973,68 @@ def test_server_country_uses_applied_xray_and_singbox_addresses(rig, user, monke
     geodat.countries(preferred)
     rows = {row["name"]: row for row in user.state()["servers"]}
     assert rows["DE-1"]["endpoint_country"] == "BE"
+
+
+def test_mobile_group_consent_and_aliases_across_subscriptions(rig, user):
+    path = engine.inventory_file(rig.paths)
+    rows = engine.load_inventory(rig.paths)
+    first = rows[0]
+    alias = dict(first, source="other", name="БЕЛ. списки")
+    rows[1]["name"] = "Списки для мобильного интернета"
+    rows[2]["name"] = "Whitelist"
+    assert managed.set_servers(rig.store_path, [rows[1]["fingerprint"]], "disabled")
+    assert managed.set_servers(rig.store_path, [rows[2]["fingerprint"]], "removed")
+    atomic_write_json(path, {"complete": True, "servers": [*rows, alias]})
+    rig.panel._wake()
+    state = user.state()
+    assert state["mobile_lists"] is False
+    mobile = {row["fingerprint"]: row for row in state["mobile_servers"]}
+    assert set(mobile) == {first["fingerprint"], rows[1]["fingerprint"]}
+    assert set(mobile[first["fingerprint"]]["sources"]) == {first["source"], "other"}
+    assert mobile[rows[1]["fingerprint"]]["status"] == "disabled"
+    assert all(not row.get("tag") and not row.get("responding") for row in mobile.values())
+    assert not any(row["fingerprint"] in mobile for row in state["servers"])
+    assert not user.act("mobile-lists", {"on": True})["ok"]
+    assert not user.act("mobile-lists", {"on": True, "confirmed": 1})["ok"]
+    assert not user.act("device", {"mac": PHONE, "server": first["fingerprint"]})["ok"]
+    assert user.act("mobile-lists", {"on": True, "confirmed": True})["ok"]
+    state = user.state()
+    assert state["mobile_lists"] is True
+    assert sum(row.get("responding") is True for row in state["mobile_servers"]) == 1
+    assert not any(row["fingerprint"] in mobile for row in state["servers"])
+    assert user.act("mobile-lists", {"on": False})["ok"]
+    state = user.state()
+    assert not state["mobile_lists"] and not any(r.get("tag") for r in state["mobile_servers"])
+    assert rig.saved()["disabled"] == [rows[1]["fingerprint"]]
+    assert rig.saved()["removed"] == [rows[2]["fingerprint"]]
+
+
+def test_subscription_replies_require_fresh_health_and_exclude_old_labels(rig, user):
+    snapshot = _snapshot()
+    snapshot["members"][1]["name"] = "Обход белых списков"
+    snapshot["whitelist"] = {"offer": snapshot["members"][1]}
+    status.write_status(rig.paths, snapshot)
+    state = user.state()
+    assert state["whitelist"]["offer"] is None
+    by_name = {s["name"]: s for s in state["servers"]}
+    assert "DE-1" not in by_name
+    assert by_name["NL-1"]["responding"] and by_name["FI-1"]["responding"]
+    snapshot["spares"][0]["scanned"] = time.time() - 86400
+    snapshot["members"][0]["alive"] = False
+    status.write_status(rig.paths, snapshot)
+    assert not any(row.get("responding") for row in user.state()["servers"])
+    snapshot = _snapshot()
+    snapshot["xray"]["ok"] = False
+    status.write_status(rig.paths, snapshot)
+    assert not any(row.get("responding") for row in user.state()["servers"])
+
+
+def test_current_feed_wins_over_old_core_but_incomplete_feed_can_fall_back(rig, user):
+    path = engine.inventory_file(rig.paths)
+    active, removed, retained, *_ = engine.load_inventory(rig.paths)
+    retained["skip"] = "retained"
+    saved = {"complete": True, "servers": [active, retained]}
+    atomic_write_json(path, saved)
+    assert [row["name"] for row in user.state()["servers"]] == [active["name"]]
+    atomic_write_json(path, dict(saved, complete=False))
+    assert {row["name"] for row in user.state()["servers"]} == {active["name"], removed["name"]}

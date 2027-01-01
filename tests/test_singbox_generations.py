@@ -123,6 +123,22 @@ def test_preview_cli_plans_a_rotation_without_writing(gateway, monkeypatch, caps
     assert not w.paths.lock_file.exists() and not p.state_path(w.paths).exists()
 
 
+def test_dns_projection_prepare_rejects_resolver_drift_before_start(gateway, monkeypatch):
+    w = gateway
+    w.xray["dns"] = {"servers": ["192.0.2.1"], "queryStrategy": "UseIPv4"}
+    atomic_write_json(w.paths.xray_config_file, w.xray)
+    original = w.paths.xray_config_file.read_bytes()
+    proposed = copy.deepcopy(w.xray)
+    proposed["dns"]["servers"] = [{"address": "https://192.0.2.1/dns-query", "tag": "xgw-dns-proxy"}]
+    monkeypatch.setattr(p, "start", lambda *_args: pytest.fail("unexpected candidate start"))
+    with pytest.raises(ValueError) as failure:
+        g.prepare(w.core, w.old, proposed)
+    assert str(failure.value) == "смена поколения потребовала бы перезапуска Xray: секция dns"
+    assert w.paths.xray_config_file.read_bytes() == original
+    assert w.core.read() == w.old and not p.read(w.paths)["pending"] and not w.api.calls
+    assert w.alive == {p.LEGACY}
+
+
 def test_prepare_reports_restart_sections_before_starting_candidate(gateway, monkeypatch):
     w = gateway
     proposed = copy.deepcopy(w.xray)
@@ -269,7 +285,11 @@ def test_preview_and_direct_bridge_use_member_tag_country(
         gateway, monkeypatch, capsys, other_name, resolved):
     w = gateway
     cfg = w.core.cfg
-    xray = w.xray | {"outbounds": [{"tag": "proxy-nl-aabb", "protocol": "blackhole"}]}
+    # A retired tag with the same prefix must not make the live member ambiguous.
+    xray = w.xray | {"outbounds": [
+        {"tag": "proxy-nl-aabb", "protocol": "vless"},
+        {"tag": "proxy-de-aabb", "protocol": "blackhole", "settings": {}},
+    ]}
     atomic_write_json(w.paths.xray_config_file, xray)
     atomic_write_json(cli.engine.inventory_file(w.paths), {"servers": [
         {"fingerprint": "aabb1122", "core": "dual", "name": "NL private member"},

@@ -693,6 +693,11 @@ def collect_status(
                 }
             )
 
+    # Исключённые маршруты могут исчезнуть до очередной сборки подписок.
+    # Статистику разбора берём из БД, состав — из того же снимка, что и списки.
+    if summary:
+        summary.update(members=len(members), spares=len(spares))
+
     plan = scan_plan(cfg, members, spares)
     servers = set(cfg.managed.routes.values())
     devices = sum(1 for entry in spares if entry.get("fingerprint") in servers)
@@ -806,6 +811,9 @@ def render_tspu(status: dict) -> list[str]:
     if status.get("tailscale_via_vpn"):
         lines.append("Tailscale: временно через VPN — серверы DERP напрямую не отвечают")
     results = (status.get("resolvers") or {}).get("results") or []
+    if resolving.conflict(results):
+        lines.append("bootstrap-DNS: ответы расходятся. DoH/DoT вернул адрес, "
+                     "другой резолвер сообщил об отсутствии имени или IPv4.")
     dead = [item for item in results if not item.get("ok")]
     if dead:
         lines.append(

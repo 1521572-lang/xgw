@@ -1,7 +1,7 @@
 "use strict";
 
 const modes = {
-  off: "Выключен", standalone: "Без VPN", selective: "Выбранные домены с возвратом на VPN",
+  off: "Выключен", standalone: "Весь шлюз без VPN",
   compare: "Сравнение с VPN",
 };
 const phases = {
@@ -54,13 +54,32 @@ let openingSettings = false;
 let generation = 0;
 let refreshAfterReply = false;
 
+function selectiveAction(card) {
+  const youtube = card?.youtube_scope === true;
+  const scope = youtube ? "сайт и видео YouTube" : "выбранные HTTPS-домены";
+  const returning = card?.mode === "standalone" || card?.gateway_route === "vpn_restoring";
+  return {
+    label: (youtube ? "YouTube" : "Домены") + " через zapret2 + VPN",
+    detail: (returning ? "Для возврата к VPN нужен настроенный сервер. " +
+      "Дождитесь подтверждения маршрута на главной странице. " : "") +
+      "После успешной проверки " + scope + " пойдут через zapret2 с домашнего IP. " +
+      "Остальной трафик по умолчанию идёт через VPN-серверы подписок. " +
+      "Исключения, правила устройств и пула сохраняются. " +
+      "При сбое zapret2 новые соединения вернутся на VPN.",
+  };
+}
+
 function controls() {
   const usable = online && !busy && !needsLogin && !openingSettings && latest;
   const job = latest?.job;
   const running = ["queued", "running", "restoring"].includes(job?.state);
   for (const button of document.querySelectorAll("[data-mode]")) {
     const mode = button.dataset.mode;
-    if (mode === "off") {
+    if (mode === "selective") {
+      const {label, detail} = selectiveAction(latest);
+      button.textContent = label;
+      button.title = detail;
+    } else if (mode === "off") {
       button.textContent = latest?.mode === "standalone"
         ? "Запросить возврат к VPN" : "Выключить выбранный режим";
     }
@@ -111,8 +130,11 @@ for (const [id, action, fields] of [
   ["job-pin", "job/pin", () => ({id: latest.job.id, candidate: jobWinner(latest.job)})],
 ]) {
   el(id)?.addEventListener("click", () => {
-    if (!confirm("Применить выбранное действие zapret2? Проверка стратегий меняет маршруты " +
-      "на время задания. Для возврата используйте отмену.")) return;
+    const warning = action === "import"
+      ? "Сохранить профиль Flowseal ALT9? Он работает только в режиме «Весь шлюз без VPN»."
+      : "Применить выбранное действие zapret2? Проверка стратегий меняет маршруты " +
+        "на время задания. Для возврата используйте отмену.";
+    if (!window.confirm(warning)) return;
     command(action, {...fields(), expected: latest.config_key});
   });
 }
@@ -235,19 +257,22 @@ for (const button of document.querySelectorAll("[data-mode]")) {
     if (button.disabled || !latest) return;
     const mode = button.dataset.mode;
     const expected = latest.config_key;
+    const selective = selectiveAction(latest);
     const warning = {
       standalone: "Переключить весь шлюз на интернет без VPN? Выбранные домены пойдут через " +
         "zapret2, остальные напрямую. VPN-соединения прервутся, правила VPN для устройств " +
-        "и пула будут приостановлены. При сбое выбранные домены блокируются.",
-      selective: "Направлять выбранные домены через домашний IP после проверки? При отказе " +
-        "новые соединения вернутся на VPN. Доступность видео проверяется отдельно.",
+        "и пула будут приостановлены. При сбое выбранные домены блокируются, " +
+        "VPN автоматически не включается.",
+      selective: "Включить режим «" + selective.label + "»? " + selective.detail,
       off: latest.mode === "standalone"
         ? "Выйти из режима без VPN? Соединения могут прерваться. Для возврата к VPN нужен " +
           "настроенный сервер. Дождитесь подтверждения маршрута на главной странице."
         : "Выключить обработку выбранных доменов? Если общий движок настроен на auto, " +
           "он возобновит работу. Смена режима может прервать соединения.",
     }[mode];
-    if (window.confirm(warning)) command("mode", {mode, expected});
+    if (window.confirm(warning) && !button.disabled && latest?.config_key === expected) {
+      command("mode", {mode, expected});
+    }
   });
 }
 el("edit-settings").addEventListener("click", () => {
@@ -363,9 +388,11 @@ function render(payload) {
   if (draftKey !== null && draftKey !== card.config_key) {
     put("settings-revision", "Настройки шлюза изменились. Эта форма хранит прежнюю ревизию.");
   }
-  put("mode-blockers", Object.entries(card.blockers ?? {})
-    .filter(([mode, reasons]) => mode !== "compare" && reasons.length)
-    .map(([mode, reasons]) => modes[mode] + ": " + reasons.join(" ")).join("\n"));
+  const selective = selectiveAction(card);
+  const reasons = card.blockers?.selective ?? [];
+  put("mode-blockers", reasons.length
+    ? "Режим «" + selective.label + "» недоступен. " + reasons.join(" ") : "");
+  if (el("standalone-blockers")) put("standalone-blockers", (card.blockers?.standalone ?? []).join(" "));
   controls();
   const confirmed = card.fresh === true && card.policy_matched === true;
   const evidence = confirmed ? card.evidence ?? {} : {};
@@ -378,7 +405,7 @@ function render(payload) {
   } else {
     put("mode", card.gateway_route === "standalone" ? "Весь шлюз без VPN"
       : card.source === "engine" && card.engine_mode === "auto"
-        ? "Общий обработчик" : modes[card.mode] || "—");
+        ? "Общий обработчик" : card.mode === "selective" ? selective.label : modes[card.mode] || "—");
   }
   put("profile", card.configured_strategy);
   put("running", confirmed ? card.strategy : null);

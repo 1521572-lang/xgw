@@ -560,6 +560,30 @@ def test_window_wrap_around_midnight():
     assert not in_restart_window("04:00-05:00", datetime.time(6, 0))
 
 
+@pytest.mark.parametrize("replaced", [False, True], ids=["same-id", "new-ids"])
+def test_mobile_routes_cannot_return_from_last_good_after_revocation(env, replaced):
+    from xgw import engine
+    from xgw.generator import builder
+    from xgw.paths import atomic_write_json
+
+    paths, current = env
+    node = builder.applied_nodes(current)[0]
+    atomic_write_json(engine.inventory_file(paths), {"complete": replaced, "servers": [
+        {"fingerprint": "00000000" if replaced else node.fingerprint, "name": "бел. списки"},
+    ]})
+    atomic_write_json(paths.last_good_file, current)
+    safe = copy.deepcopy(current)
+    for row in safe["outbounds"]:
+        if row.get("tag") == node.tag:
+            row.update(protocol="blackhole", settings={})
+    atomic_write_json(paths.xray_config_file, safe)
+    service = StubService()
+    applier = _applier(paths, StubApi(service=service), service)
+    result = applier.rollback("test")
+    assert result.mode == "failed" and service.restarts == 0
+    assert _on_disk(paths) == safe
+
+
 def test_rollback_to_last_good_when_new_config_does_not_start(env):
     paths, current = env
     original = json.dumps(current, indent=2).replace("\n", "\r\n").encode("utf-8")

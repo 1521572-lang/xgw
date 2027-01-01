@@ -478,6 +478,118 @@ def _window(client, tmp_path):
     return window.MainWindow(client, flow, tmp_path / "gui.json")
 
 
+def test_zapret2_primary_keeps_vpn_and_separates_gateway_actions(qapp):
+    from test_zapret2_panel import fixture, view
+
+    from xgw.gui.zapret2 import Zapret2Page
+
+    sent = []
+    client = SimpleNamespace(
+        session=object(), session_generation=1, actions=SimpleNamespace(busy=lambda _: False),
+        act=lambda name, body, *, key: sent.append((name, body, key)),
+    )
+    card = view(*fixture(engine="off", state="off"))
+    card.update(config_key="first", blockers={"selective": [], "standalone": ["Только без VPN"]})
+    main = SimpleNamespace(state={"zapret2": card}, stale=False, client=client)
+    page = Zapret2Page(main)
+    page.resize(760, 600)
+    page.show()
+    try:
+        page.show_state(main.state)
+        qapp.processEvents()
+        primary, off = page.status.items["mode"].buttons
+        assert primary.text() == primary.accessibleName() == "YouTube через zapret2 + VPN"
+        assert primary.objectName() == "primary" and primary.isEnabled()
+        assert "домашнего IP" in primary.toolTip()
+        assert "VPN-серверы подписок" in primary.accessibleDescription()
+        assert page.advanced.isHidden() and page.mode_note.isHidden()
+        assert not sent
+        page.confirm = lambda *_: False
+        primary.click()
+        assert not sent
+
+        def reconfigured(*_):
+            card["config_key"] = "second"
+            return True
+
+        page.confirm = reconfigured
+        primary.click()
+        assert not sent
+        page.show_state(main.state)
+        page.confirm = lambda *_: True
+        primary.click()
+        assert sent == [("zapret2/mode", {"mode": "selective", "expected": "second"}, "zapret2")]
+        sent.clear()
+
+        card["blockers"] = {"selective": ["Нужна проверка CDN"], "standalone": []}
+        card["youtube_scope"] = False
+        page.show_state(main.state)
+        assert primary.text() == "Домены через zapret2 + VPN"
+        assert "YouTube" not in primary.toolTip()
+        assert not primary.isEnabled() and "проверка CDN" in page.mode_note.text()
+        primary.click()
+        page.more.click()
+        direct = page.advanced.items["standalone"].buttons[0]
+        assert direct.isVisible() and "весь шлюз" in direct.toolTip()
+        assert not sent
+        direct.click()
+        assert sent == [("zapret2/mode", {"mode": "standalone", "expected": "second"}, "zapret2")]
+        sent.clear()
+        card.update(mode="standalone", gateway_route="standalone")
+        page.show_state(main.state)
+        page.more.click()
+        assert page.advanced.isHidden() and off.text() == "Запросить возврат к VPN"
+        off.click()
+        assert sent == [("zapret2/mode", {"mode": "off", "expected": "second"}, "zapret2")]
+        sent.clear()
+        card.update(mode="off", gateway_route="vpn_restoring")
+        card.pop("youtube_scope")
+        card["blockers"]["selective"] = []
+        page.show_state(main.state)
+        assert not off.isEnabled() and primary.text() == "Домены через zapret2 + VPN"
+        assert "нужен настроенный сервер" in primary.toolTip()
+        card["job"] = {"state": "running"}
+        page.show_state(main.state)
+        assert not primary.isEnabled() and not direct.isEnabled()
+        card.pop("job")
+        main.stale = True
+        page.show_state(main.state)
+        assert not primary.isEnabled() and not direct.isEnabled() and not sent
+    finally:
+        page.close()
+        page.deleteLater()
+        qapp.processEvents()
+
+
+def test_zapret2_youtube_presets_only_edit_the_draft(qapp):
+    from xgw.desync import schema
+    from xgw.gui.zapret2 import SettingsDialog
+
+    original = ["domain:example.org"]
+    preset = list(schema.YOUTUBE_DOMAINS)
+    dialog = SettingsDialog(None, {"domains": original, "youtube_domains": preset})
+    try:
+        dialog.show()
+        assert dialog.use_youtube.isHidden() and dialog.use_page.isHidden()
+        dialog.transport.setChecked(True)
+        assert dialog.use_youtube.isVisible() and dialog.use_page.isVisible()
+        assert dialog.values()["domains"] == original and "probe_urls" not in dialog.values()
+        dialog.use_youtube.click()
+        dialog.use_page.click()
+        assert dialog.values()["domains"] == preset
+        assert dialog.values()["probe_urls"] == ["https://www.youtube.com/t/terms", ""]
+        dialog.accept()
+        assert dialog.isVisible() and dialog.error.text()
+        dialog.clear_urls.setChecked(True)
+        assert not dialog.use_page.isEnabled() and dialog.values()["probe_urls"] == []
+        dialog.reject()
+        assert original == ["domain:example.org"]
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+        qapp.processEvents()
+
+
 def test_zapret2_queue_losses_are_visible_and_clear_on_stale_data(qapp):
     from xgw.config import Config
     from xgw.gui.zapret2 import Zapret2Page
@@ -914,6 +1026,65 @@ def test_status_word_hint_covers_the_row_and_closing_quits(qapp, demo, tmp_path)
     win.close()
     faulthandler.cancel_dump_traceback_later()  # в тесте процесс не завершать
     assert quits == [1]
+
+
+def test_builtin_keeps_empty_subscription_until_hidden(qapp, close_qt):
+    from xgw.gui.pages import ServersPage, SubscriptionsPage
+
+    client = SimpleNamespace(session=object(), actions=SimpleNamespace(busy=lambda _: False))
+    main = SimpleNamespace(client=client)
+    page, manage = ServersPage(main), SubscriptionsPage(main)
+    state = dict(subscriptions=[{"name": "primary"}, {"name": "backup"}],
+                 sources=["primary", "backup"], servers=[])
+    try:
+        page.show_state(state)
+        manage.show_state(state)
+        assert not page.groups["backup"].isHidden()
+        assert not page.groups["backup"].group.items
+        assert manage.title.text() == "Подписки (2)"
+        assert manage.cards[1][1]["name"].text() == "backup"
+        state.update(subscriptions=[{"name": "primary"}], sources=["primary"],
+                     hidden_subscriptions=[{"name": "backup"}])
+        page.show_state(state)
+        manage.show_state(state)
+        assert page.groups["backup"].isHidden() and manage.cards[1][0].isHidden()
+        assert manage.title.text() == "Подписки (1) · убрано: 1"
+        assert not manage.hidden_rows[0][0].isHidden()
+        assert manage.hidden_rows[0][1].text() == "backup"
+    finally:
+        close_qt(page, manage)
+
+
+def test_builtin_mobile_group_is_separate_and_requires_confirmation(qapp, close_qt):
+    from xgw.gui.pages import ServersPage
+
+    calls = []
+    client = SimpleNamespace(session=object(), actions=SimpleNamespace(busy=lambda _: False),
+                             act=lambda name, body, **kw: calls.append((name, body)))
+    page = ServersPage(SimpleNamespace(client=client))
+    row = dict(name="бел. списки", sources=["A", "B"], source="A", fingerprint="1234abcd",
+               status="member", tag="proxy-nl-1234", alive=True)
+    state = dict(now=100, updated=100, mobile_lists=False, mobile_servers=[row])
+    try:
+        page.show_state(state)
+        assert not page.groups
+        page.subscription_filter.button(2).click()
+        card, = page.groups["mobile:"].cards
+        assert "A, B" in card.name.text() and card.choose.isHidden()
+        page.confirm = lambda *_: False
+        page.mobile_toggle.click()
+        assert calls == []
+        page.confirm = lambda *_: True
+        page.mobile_toggle.click()
+        assert calls == [("mobile-lists", {"on": True, "confirmed": True})]
+        page.show_state(dict(state, mobile_lists=True))
+        assert not card.choose.isHidden()
+        page.mobile_toggle.click()
+        assert calls[-1] == ("mobile-lists", {"on": False, "confirmed": False})
+        page.show_state(dict(state, mobile_servers=[]))
+        assert page.mobile_toggle.isHidden() and page.subscription_filter.checkedId() == 0
+    finally:
+        close_qt(page)
 
 
 def test_servers_page_reports_why_speed_measurement_is_waiting(qapp):

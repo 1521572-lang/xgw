@@ -169,6 +169,7 @@ def test_vanished_entry_is_held_as_a_copy_until_a_new_entry_takes_its_pair():
     assert (kept.vanished, kept.copies) == (1, 1)
     twins = reality.copies(tracked)
     assert len(twins) == 1 and twins[0] not in two
+    assert twins[0].retained and not any(node.retained for node in two)
     assert _both(twins[0]) == (("a1.example.org", "aa11"), ("a1.example.org", "aa11"))
     assert [_both(node)[0][0] for node in two] == ["a0.example.org", "a2.example.org"]
     kept, tracked = reality.stabilize(_group("y", ["NL-1", "NL-3"]), known, now=120.0)

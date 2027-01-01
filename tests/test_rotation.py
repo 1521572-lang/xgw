@@ -80,6 +80,36 @@ def test_dead_too_recently_not_rotated():
     assert rotation is None
 
 
+@pytest.mark.parametrize(("age", "delay", "urgent", "verdict", "expected"), [
+    (287, None, False, "OK", False),
+    (899.9, None, False, "OK", False),
+    (900, None, False, "OK", True),
+    (900.1, None, False, "SLOW", True),
+    (287, 4, False, "OK", True),
+    (287, 5, False, "OK", False),
+    (6.9, None, True, "OK", True),
+    (900, None, False, "FROZEN", False),
+])
+def test_no_plan_delay_planner_with_one_measured_spare(age, delay, urgent, verdict, expected):
+    cfg = Config()
+    assert cfg.filters.rotate_after_min == 15
+    if delay is not None:
+        cfg.filters.rotate_after_min = delay
+    member = _info("proxy-a-1111", "a")
+    spare = _info("spare-c-3333", "c", "spare")
+    node = _node("33333333", "C")
+    plan = plan_rotation(
+        alive={member.tag: False}, dead_since={member.tag: 1000.0},
+        scans={spare.tag: verdict}, scan_seconds={spare.tag: 0.1},
+        members=[member], spares=[(spare, node)], cfg=cfg, now=1000.0 + age,
+        urgent={member.tag} if urgent else (),
+    )
+    if expected:
+        assert plan is not None and plan.replacements == [(member.tag, node)]
+    else:
+        assert plan is None
+
+
 def test_rotation_picks_ok_before_slow():
     cfg = Config()
     members = [_info("proxy-a-1111", "a")]

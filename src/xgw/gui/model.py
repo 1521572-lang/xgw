@@ -293,7 +293,8 @@ def main_server(state: dict | None) -> MainServer | None:
     """Основной сервер или закреплённый вручную, со строкой из списка серверов."""
     if not state or standalone_route(state, False):
         return None
-    rows = {str(row.get("tag") or ""): row for row in _list(state.get("servers"))
+    mobile = _list(state.get("mobile_servers")) if state.get("mobile_lists") is True else []
+    rows = {str(row.get("tag") or ""): row for row in [*_list(state.get("servers")), *mobile]
             if isinstance(row, dict)}
     pin = _dict(state.get("pin"))
     main = _dict(state.get("main"))

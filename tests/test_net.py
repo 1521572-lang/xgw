@@ -488,6 +488,22 @@ def test_quic_buffer_opt_in_works_when_one_key_is_missing(gateway):
     assert sysctl.quic_buffer_size(read_limit, proc) == 65536
 
 
+def test_strict_dns_waits_for_the_applied_generation_and_recovers(gateway):
+    from pathlib import Path
+
+    gateway.cfg.dns.protection = "strict"
+    assert gateway.effective_mode() == "blocked"
+    assert "DNS strict" in gateway.inbound_problem()
+    golden = Path(__file__).parent / "fixtures/golden/full_config.json"
+    applied = json.loads(golden.read_text(encoding="utf-8"))
+    fakexray.write(gateway.paths, applied)
+    assert gateway.effective_mode() == "on"
+    dns_out = next(out for out in applied["outbounds"] if out["tag"] == "dns-out")
+    dns_out["settings"]["rules"].pop()
+    fakexray.write(gateway.paths, applied)
+    assert gateway.effective_mode() == "blocked"
+
+
 def test_enable_refuses_without_applied_tproxy_inbound(gateway):
     """Пока применённый конфиг Xray без inbound'а перехвата, включать его нельзя:
     правила отправили бы весь трафик на порт, который никто не слушает, и при

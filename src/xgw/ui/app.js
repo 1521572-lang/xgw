@@ -30,6 +30,7 @@
     TIMEOUT: ["bad", "тайм-аут"],
   };
   const SKIPS = {
+    label: "группа «Мобильный интернет» отключена для VPN",
     filter: "не используется: отсеян фильтром имён из config.toml",
     junk: "не используется: служебная запись подписки",
     ipv6: "не используется: адрес IPv6",
@@ -60,6 +61,7 @@
   const RECORD_SECONDS = 300; // запись трафика устройства — 5 минут, остановить можно раньше
 
   let state = null;
+  let subsRepliesOnly = true;
   let acting = false;
   let timer = 0;
   let stateRequest = null;
@@ -81,6 +83,7 @@
   let poolAt = null;
   let poolLoading = false;
   let poolErrorKey = null;
+  let poolRepliesOnly = true;
   // Расход трафика (/api/traffic, usage.py) — тоже отдельно: раз в минуту и при смене периода.
   const USAGE_KEY = "xgw-usage-days";
   const USAGE_REFRESH_MS = 60000;
@@ -342,7 +345,7 @@
     const stale = !s.updated || s.now - s.updated > STALE_S;
     renderChip(s, stale);
     renderHero(s, stale);
-    draw("servers", [s.servers, s.sources, s.pin, s.subscriptions.length, s.links.length, s.state, s.reserve, s.stranded, s.class_warning, s.whitelist, s.sticky, (s.busy || {}).speed_one, Math.floor(s.now / 60)], () => renderServers(s));
+    draw("servers", [s.servers, s.mobile_servers, s.mobile_lists, s.sources, s.pin, s.subscriptions.length, s.links.length, s.state, s.reserve, s.stranded, s.class_warning, s.whitelist, s.sticky, (s.busy || {}).speed_one, Math.floor(s.now / 60)], () => renderServers(s));
     draw("main", [s.main, s.sticky, s.pin, s.members.length, (s.budget || {}).speed_mb], () => renderMain(s));
     draw("guard", [s.guard, Math.floor(s.now / 60)], () => renderGuard(s));
     draw("removed", s.removed, () => renderRemoved(s));
@@ -352,7 +355,7 @@
     // а время и размер меняются в метке — иначе кнопка «Остановить» уплывала бы из-под мыши.
     const recording = (s.records || {}).active;
     // Выбор сервера устройства — из включённых: строки перерисовываются, когда их набор меняется.
-    const routable = s.servers.filter((row) => ["member", "spare", "waiting"].includes(row.status))
+    const routable = deviceServers(s)
       .map((row) => [row.fingerprint, row.name, row.multiplier || 0]);
     // Метка «бесплатные серверы» в строках устройств — по режиму пула и тому, закрыт ли он.
     const flow = poolFlow(s);
@@ -367,7 +370,7 @@
     renderCores(s);
     draw("netcheck", [s.netcheck, Math.floor(s.now / 60)], () => renderNetcheck(s));
     wantPool(s);
-    draw("pool", [s.free_pool, poolAt, tab, Math.floor(s.now / 60)], () => renderPool(s));
+    drawPool(s);
     wantUsage();
     setBusy($("netcheck-run"), Boolean((s.netcheck || {}).running));
     draw("notes", [s.nodes, s.budget, s.probe_target, s.subscriptions.map((sub) => sub.name), s.probe_hosts, s.resolvers, s.tailscale_via_vpn, Math.floor(s.now / 60)], () => renderNotes(s));
@@ -442,6 +445,10 @@
       ? s.resolvers.results.filter((item) => typeof item?.entry === "string" && typeof item.ok === "boolean")
       : [];
     const dead = resolvers.filter((item) => !item.ok);
+    if (resolvers.some((item) => item.ok && item.answer === "negative")
+        && resolvers.some((item) => item.ok && item.answer === "address" && /^(https|tls):\/\//.test(item.entry))) {
+      netLines.push("Ответы DNS расходятся. По DoH/DoT получен адрес, другой резолвер вернул NXDOMAIN или пустой ответ.");
+    }
     if (dead.length) {
       netLines.push(`bootstrap-DNS: не отвечают ${dead.length} из ${resolvers.length} (${dead.map((item) => item.entry).join(", ")}) — резолвер пробует их последними.`);
     }
@@ -675,8 +682,8 @@
       if (server) {
         $("current-label").textContent = "Бесплатный сервер";
         $("current-name").textContent = plain(server) + (flow.country ? ` (${flow.country})` : "")
-          + (flow.mbps !== null && flow.mbps !== undefined ? ` · ${mbps(flow.mbps)}` : "")
-          + (flow.delay_ms ? ` · ${flow.delay_ms} мс` : "");
+          + (positive(flow.mbps) ? ` · ${mbps(flow.mbps)}` : "")
+          + (positive(flow.delay_ms) ? ` · ${flow.delay_ms} мс` : "");
         $("current-name").title = plain(server);
       }
       $("unpin").hidden = true;
@@ -868,7 +875,7 @@
 
   // Пока шлюз не сопоставил сервер с подпиской, у него нет полного отпечатка —
   // отключить или убрать такой сервер нельзя (это длится до первого опроса подписок).
-  const editable = (server) => server.fingerprint.length === 8;
+  const editable = (server) => !server.mobileLocked && server.fingerprint.length === 8;
   const serverAction = (server, action) =>
     JSON.stringify([server.source, server.fingerprint || server.tag, action]);
 
@@ -944,7 +951,7 @@
   // «Автовыбор». Выбрать можно и запасной; перестанет отвечать — шлюз временно уведёт
   // трафик на автовыбор и вернётся к нему, когда он ответит.
   function chooseNode(server, pinned) {
-    if (pinned || (server.status !== "member" && server.status !== "spare")) return null;
+    if (pinned || server.responding !== true) return null;
     return el("button", {
       class: "btn small-btn choose", type: "button", text: "Выбрать",
       "data-list-action": serverAction(server, "pin"),
@@ -1104,8 +1111,27 @@
     const list = $("groups");
     const previous = focusedListItem(list);
     renderReserve(s);
-    const used = s.servers.filter((server) => server.status !== "skipped");
-    $("members-count").textContent = used.length ? String(used.length) : "";
+    const replies = s.servers.filter((row) => row.responding === true);
+    const visible = subsRepliesOnly ? replies : s.servers;
+    const mobile = s.mobile_servers || [];
+    const allowed = s.mobile_lists === true;
+    $("mobile-box").hidden = !allowed && !mobile.length;
+    $("mobile-count").textContent = mobile.length + (allowed ? " · разрешены для VPN" : " · отключены для VPN");
+    $("mobile-toggle").textContent = allowed ? "Запретить для VPN" : "Разрешить для VPN";
+    fill($("mobile-servers"), mobile.map((server) => {
+      const origin = (server.sources || [server.source]).map(sourceName).join(", ");
+      const name = [origin, server.name].filter(Boolean).join(" · ");
+      return serverRow(allowed ? { ...server, name } : {
+        name, fingerprint: server.fingerprint, source: server.source,
+        status: server.status === "disabled" ? "disabled" : "skipped",
+        skip: "label", mobileLocked: true, responding: false,
+      }, s);
+    }), "В мобильной группе пока нет серверов.");
+    $("subs-replies").textContent = `Отвечают (${replies.length})`;
+    $("subs-all").textContent = `Все (${s.servers.length})`;
+    $("subs-replies").setAttribute("aria-pressed", String(subsRepliesOnly));
+    $("subs-all").setAttribute("aria-pressed", String(!subsRepliesOnly));
+    $("members-count").textContent = String(replies.length);
     const ranked = s.servers.some((server) => (server.priority || "medium") !== "medium");
     // С 0.2.0 приоритет — вес в рейтинге, а не фильтр (issue #2).
     $("tier-note").hidden = !ranked;
@@ -1136,18 +1162,19 @@
     for (const server of s.servers) if (!sources.includes(server.source)) sources.push(server.source);
     const nodes = [];
     for (const source of sources) {
-      const servers = s.servers.filter((server) => server.source === source);
+      const servers = visible.filter((server) => server.source === source);
+      if (subsRepliesOnly && !servers.length) continue;
       const node = groupNode(source);
       node.servers = servers;
       const on = servers.filter((server) => ["member", "spare", "waiting"].includes(server.status)).length;
       const off = servers.filter((server) => server.status === "disabled").length;
       node.querySelector(".group-name").textContent = sourceName(source);
       node.querySelector(".group-count").textContent = servers.length
-        ? `включено ${on} из ${servers.length}` : "серверов нет";
+        ? `отвечают ${servers.filter((row) => row.responding === true).length}` : "серверов нет";
       const [enableAll, disableAll] = node.querySelectorAll(".group-tools .btn");
       enableAll.hidden = !off;
       disableAll.hidden = on < 2;
-      node.querySelector(".group-tools").hidden = !off && on < 2;
+      node.querySelector(".group-tools").hidden = subsRepliesOnly || (!off && on < 2);
       fill(node.querySelector("ul"), servers.map((server) => serverRow(server, s)),
         "Серверы этой подписки ещё не получены.");
       nodes.push(node);
@@ -1157,11 +1184,16 @@
     restoreListFocus(list, previous, tab === "subs" && $("tab-subs"));
     const hasSources = s.subscriptions.length || s.links.length;
     $("servers-empty").hidden = nodes.length > 0;
-    $("servers-empty").textContent = hasSources
+    $("servers-empty").textContent = !s.servers.length && mobile.length
+      ? "Обычных серверов нет. Мобильные показаны отдельно."
+      : subsRepliesOnly && s.servers.length
+      ? "Нет свежих ответов. Проверьте запасные или откройте «Все»."
+      : hasSources
       ? "Серверы ещё не получены. Обычно это занимает до минуты; если не появятся — смотрите события ниже."
       : "Серверов пока нет. Добавьте подписку — вставьте её адрес в поле «Подписки».";
     $("pin-note").hidden = !s.pin;
-    const pinRow = s.pin ? s.servers.find((server) => sameServer(server.tag, s.pin.tag)) : null;
+    const pinRow = s.pin ? [...s.servers, ...(allowed ? mobile : [])]
+      .find((server) => sameServer(server.tag, s.pin.tag)) : null;
     const pinName = s.pin ? plain((pinRow && pinRow.name) || s.pin.name || s.pin.tag) : "";
     $("pin-note").textContent = !s.pin ? ""
       : s.pin.down
@@ -1350,6 +1382,12 @@
     restoreListFocus(list, previous, $("add-text"));
   }
 
+  function deviceServers(s) {
+    const mobile = s.mobile_lists === true ? (s.mobile_servers || []) : [];
+    const ordinary = s.servers.filter((row) => ["member", "spare", "waiting"].includes(row.status));
+    return [...ordinary, ...mobile.filter((row) => row.responding === true)];
+  }
+
   function renderDevices(s) {
     const devices = $("devices");
     const files = $("records");
@@ -1360,10 +1398,11 @@
     $("devices-note").textContent = s.lan.gateway ? `сеть ${s.lan.interface}, шлюз ${s.lan.gateway}` : "";
     const records = s.records || { files: [] };
     // Свой сервер устройства (Ф4): из включённых серверов; лимитированные — с пометкой.
-    const choices = s.servers.filter((row) => ["member", "spare", "waiting"].includes(row.status))
+    const choices = deviceServers(s)
       .map((row) => ({
         fingerprint: row.fingerprint,
-        label: row.multiplier ? `${row.name} · лимит ×${row.multiplier}` : row.name,
+        label: (row.mobile ? "Мобильный интернет · " : "")
+          + (row.multiplier ? `${row.name} · лимит ×${row.multiplier}` : row.name),
       }));
     const direct = s.kernel_direct || {};
     // Бесплатный пул (М2б.1): выбор есть, пока наблюдение включено (пул проверяет серверы).
@@ -1881,8 +1920,9 @@
         : flow.members ? "все серверы пула молчат" : "допущенных серверов нет";
       return `Через бесплатные серверы: ${names} — закрыто: ${reason}. ${back}`;
     }
-    const rate = flow.mbps !== null && flow.mbps !== undefined ? `, ${mbps(flow.mbps)}` : "";
-    return `Через бесплатные серверы: ${names} — сервер «${flow.server || "?"}»${flow.country ? ` (${flow.country})` : ""}${rate}, задержка ${flow.delay_ms || 0} мс; живых ${flow.alive || 0} из ${flow.members || 0}.`;
+    const rate = positive(flow.mbps) ? `, ${mbps(flow.mbps)}` : "";
+    const delay = positive(flow.delay_ms) ? `, задержка ${flow.delay_ms} мс` : "";
+    return `Через бесплатные серверы: ${names} — сервер «${flow.server || "?"}»${flow.country ? ` (${flow.country})` : ""}${rate}${delay}. Живых ${flow.alive || 0} из ${flow.members || 0}.`;
   }
 
   function poolSelection(s) {
@@ -2005,6 +2045,43 @@
     return POOL_VERDICTS[row.verdict] || ["bad", row.backend === "sstp" ? "отказ туннеля" : "отказ"];
   }
   const poolWorks = (row) => row.verdict === "OK" || row.verdict === "SLOW";
+  const POOL_FRESH_S = 3 * 3600; // freepool.traffic.FRESH, как в каталоге Qt
+  const positive = (value) => Number.isFinite(value) && value > 0;
+  const recent = (at, now, limit) => positive(at) && positive(now) && at <= now && now - at <= limit;
+
+  function poolItem(row, flow) {
+    const live = flow?.servers?.find((item) => item.id && row.id?.startsWith(item.id)) || null;
+    return { row, live, current: Boolean(live?.tag && !flow.closed && live.tag === flow.tag) };
+  }
+
+  // Ответ на пробу не меняет допуск, ручной выбор и маршруты. Не сортируем
+  // и не строим DOM для тысяч непроверенных строк, пока не запрошены «Все».
+  function poolReplies(s, rows) {
+    const flow = poolFlow(s);
+    const fresh = recent(s.updated, s.now, STALE_S);
+    const replies = [];
+    for (const row of rows) {
+      const measured = poolWorks(row) && positive(row.delay_ms) && recent(row.checked_at, s.now, POOL_FRESH_S);
+      if (!measured && !flow?.servers?.length) continue;
+      const item = poolItem(row, flow);
+      if (item.live && item.live.alive !== true) continue;
+      if (fresh && positive(item.live?.delay_ms)) {
+        replies.push({ ...item, reply: item.live.delay_ms });
+      } else if (measured) {
+        replies.push({ row, live: fresh ? item.live : null, current: fresh && item.current, reply: row.delay_ms });
+      }
+    }
+    return replies;
+  }
+
+  function drawPool(s) {
+    const rows = tab === "pool" && poolList ? poolList.servers : [];
+    const replies = poolReplies(s, rows);
+    // Срок пробы может закончиться между обновлениями одной и той же сводки.
+    const key = [s.free_pool, poolAt, tab, poolRepliesOnly, Math.floor(s.now / 60),
+      replies.map((item) => [item.row.id, item.reply, Boolean(item.live)])];
+    draw("pool", key, () => renderPool(s, replies));
+  }
 
   // Порядок строк: через какой идут устройства, остальные в работе, допущенные, рабочие,
   // прочие проверенные; внутри — по задержке, затем свежие проверки первыми.
@@ -2025,12 +2102,13 @@
       if (!live.alive) {
         return el("span", { class: "delay bad", text: "нет ответа", title: "Сервер в работе у устройств, но пробы ядра Xray не проходит" });
       }
-      return live.delay_ms
-        ? el("span", { class: `delay ${delayTone(live.delay_ms)}`, text: `${live.delay_ms} мс`, title: "Задержка по пробам ядра Xray: сервер в работе у устройств" })
-        : el("span", { class: "delay none", text: "жив" });
+      if (positive(live.delay_ms)) {
+        return el("span", { class: `delay ${delayTone(live.delay_ms)}`, text: `${live.delay_ms} мс`, title: "Задержка по пробам ядра Xray: сервер в работе у устройств" });
+      }
+      if (!item.reply) return el("span", { class: "delay none", text: "жив" });
     }
     const [tone, text] = poolVerdict(row);
-    if (row.delay_ms !== null && row.delay_ms !== undefined) {
+    if (positive(row.delay_ms)) {
       return el("span", {
         class: `delay ${delayTone(row.delay_ms)}`, text: `${row.delay_ms} мс`,
         title: `Время пробы целиком при проверке ${stamp(row.checked_at, s.now)}: ${text}`,
@@ -2043,7 +2121,7 @@
   // занятом канале бледнее.
   function poolSpeed(item, s) {
     const live = item.live;
-    if (!live || live.mbps === null || live.mbps === undefined) return null;
+    if (!positive(live?.mbps)) return null;
     const busy = Boolean(live.speed_busy);
     return el("span", {
       class: `speed${busy ? " old" : ""}`, text: mbps(live.mbps),
@@ -2056,6 +2134,7 @@
     const row = item.row;
     const failed = Boolean(row.checked_at) && !poolWorks(row);
     const parts = [];
+    if (item.reply) parts.push(POOL_SOURCES[row.source] || row.source);
     if (item.current) parts.push("через него сейчас идут устройства");
     else if (item.live) parts.push("в работе у устройств: подхватит трафик, если текущий перестанет отвечать");
     else if (!row.why) parts.push("допущен к трафику устройств");
@@ -2104,7 +2183,7 @@
     const tone = live ? (live.alive ? "ok" : "bad") : verdictTone === "none" ? "" : verdictTone;
     const classes = ["server"];
     if (item.current || pinned) classes.push("selected");
-    if (!row.checked_at) classes.push("off");
+    if (!row.checked_at && !item.reply) classes.push("off");
     return el("li", { class: classes.join(" ") },
       el("span", { class: `dot ${tone}` }),
       title,
@@ -2154,28 +2233,46 @@
     return node;
   }
 
-  // Серверы пула по источникам, как серверы подписок: в шапке источника — итог его опроса.
-  function renderPoolGroups(s, sum) {
+  function renderPoolGroups(s, sum, replies) {
     const list = $("pool-groups");
     const previous = focusedListItem(list);
+    $("pool-filter").hidden = !sum || !poolList;
     if (!sum || !poolList) {
+      poolGroups.clear();
       list.replaceChildren();
       restoreListFocus(list, previous, tab === "pool" && $("tab-pool"));
       return;
     }
-    const rows = poolList.servers || [];
+    const rows = poolList.servers;
+    $("pool-replies").textContent = `Отвечают (${replies.length})`;
+    $("pool-all").textContent = `Все (${rows.length})`;
+    $("pool-replies").setAttribute("aria-pressed", String(poolRepliesOnly));
+    $("pool-all").setAttribute("aria-pressed", String(!poolRepliesOnly));
+    if (poolRepliesOnly) {
+      poolGroups.clear();
+      const servers = el("ul", { class: "list servers" });
+      replies.sort((a, b) => a.reply - b.reply || (b.row.checked_at || 0) - (a.row.checked_at || 0));
+      fill(servers, replies.map((item) => poolRow(item, s)), rows.length
+        ? "Свежих замеров задержки пока нет. Полный каталог доступен по кнопке «Все»." : "");
+      list.replaceChildren(servers);
+      const pin = s.free_pool.pin;
+      if (pin && !replies.some((item) => item.row.id === pin)) {
+        list.append(el("div", { class: "note" }, "Для выбранного вручную сервера нет свежего замера. ",
+          poolChoose({ id: pin }, s, true)));
+      }
+      restoreListFocus(list, previous, $("tab-pool"));
+      return;
+    }
+    // В полном каталоге сохраняем группы источников и их раскрытие при опросе.
     const flow = sum.traffic || null;
-    const live = (flow && flow.servers) || [];
     const known = sum.sources || [];
     const sources = known.map((src) => src.id);
     for (const row of rows) if (!sources.includes(row.source)) sources.push(row.source);
     const nodes = [];
     for (const source of sources) {
       const src = known.find((item) => item.id === source) || {};
-      const items = rows.filter((row) => row.source === source).map((row) => {
-        const hit = live.find((item) => item.id && row.id.startsWith(item.id)) || null;
-        return { row, live: hit, current: Boolean(hit && flow && !flow.closed && hit.tag === flow.tag) };
-      }).sort(poolOrder);
+      const items = rows.filter((row) => row.source === source)
+        .map((row) => poolItem(row, flow)).sort(poolOrder);
       const checked = items.filter((item) => item.row.checked_at);
       const waiting = items.filter((item) => !item.row.checked_at);
       // Не прошедшие проверку — свёрнуты (отзыв заказчика к вкладке, 30.10: сотни «тайм-аутов»
@@ -2209,7 +2306,7 @@
     restoreListFocus(list, previous, tab === "pool" && $("tab-pool"));
   }
 
-  function renderPool(s) {
+  function renderPool(s, replies) {
     const pool = s.free_pool || { mode: "off" };
     const on = pool.mode !== "off";
     const sum = on ? pool.summary || null : null;
@@ -2244,7 +2341,7 @@
       ? `SSTP (VPN Gate) — ${sum.sstp || 0} (туннелем не проверить: ${sum.tunnel_backend}; адрес открыт — ${sum.reachable_tunnel || 0}, закрыт — ${sum.closed})`
       : `SSTP (VPN Gate) — ${sum.sstp || 0}, туннелем за сутки: попыток ${sum.tunnel_attempts || 0}, поднялось ${sum.tunnels_up || 0}${failures ? ` (отказы: ${failures})` : ""}, подключений за час ${sum.handshakes_hour || 0}${sum.handshakes_free_at ? `; суточный предел ${sum.handshakes_day_limit} подключений занят — новые проверки туннелем после ${day(sum.handshakes_free_at)} ${clock(sum.handshakes_free_at)}` : ""}`;
     $("pool-text").textContent = `${house ? "Весь дом через бесплатные серверы" : "Наблюдение"} (регион ${sum.region}): найдено ${sum.found}: из списков GitHub — ${sum.lists || 0}, ключей Outline — ${sum.outline ?? sum.supported_now}, ${tunnels}. Проверено ${sum.checked}, пригодно ${sum.ready}${regionsText ? ` (${regionsText})` : ""}. Трафик проверок за сутки — ${sum.spent_mb} из ${sum.budget_mb} МБ; серверы списков GitHub — ${sum.lists_spent_mb || 0} МБ, без предела.`;
-    if (tab === "pool") renderPoolGroups(s, sum); // сотни строк — только на открытой вкладке
+    if (tab === "pool") renderPoolGroups(s, sum, replies);
   }
 
   // --- расход трафика (usage.py) ----------------------------------------------
@@ -2502,6 +2599,18 @@
   $("phones-add").addEventListener("click", () => act("phones/pair", {}, $("phones-add")));
   $("cores-check").addEventListener("click", () => act("cores/check", {}, $("cores-check")));
   $("netcheck-run").addEventListener("click", () => act("netcheck", {}, $("netcheck-run")));
+  for (const id of ["subs-replies", "subs-all"]) {
+    $(id).addEventListener("click", () => {
+      subsRepliesOnly = id === "subs-replies";
+      if (state) renderServers(state);
+    });
+  }
+  for (const id of ["pool-replies", "pool-all"]) {
+    $(id).addEventListener("click", () => {
+      poolRepliesOnly = id === "pool-replies";
+      if (state) drawPool(state);
+    });
+  }
   $("pool-toggle").addEventListener("click", () => act("freepool/mode", {
     mode: ((state || {}).free_pool || {}).mode === "off" ? "observe" : "off" }, $("pool-toggle")));
   // Весь дом через пул (М2б.2) — с подтверждением; возврат в режим подписок — сразу.
@@ -2578,6 +2687,10 @@
 
   const actionHelp = document.querySelectorAll(".action-help");
   for (const wrapper of actionHelp) {
+    wrapper.addEventListener("focusin", (event) => {
+      // Escape мог закрыть подсказку под мышью, пока фокус был на другой кнопке.
+      if (!wrapper.contains(event.relatedTarget)) delete wrapper.dataset.dismissed;
+    });
     wrapper.addEventListener("pointerleave", () => {
       if (!wrapper.matches(":focus-within")) delete wrapper.dataset.dismissed;
     });
@@ -2598,6 +2711,19 @@
   $("kernel-direct").addEventListener("click", () => {
     const on = $("kernel-direct").getAttribute("aria-checked") !== "true";
     act("direct", { on }, $("kernel-direct"));
+  });
+  $("mobile-toggle").addEventListener("click", () => {
+    if (!state || acting) return;
+    const on = state.mobile_lists !== true;
+    const send = () => {
+      if (state && state.mobile_lists !== on) {
+        act("mobile-lists", { on, confirmed: on }, $("mobile-toggle"));
+      }
+    };
+    if (!on) send();
+    else confirmRemove("Разрешить группу «Мобильный интернет» для VPN?",
+      "Шлюз сможет автоматически выбирать эти серверы из всех подписок. Они могут быстрее расходовать квоту. Отключённые и убранные серверы останутся исключены.",
+      send, "Разрешить", "primary", $("mobile-toggle"));
   });
   $("sticky").addEventListener("click", () => {
     const on = $("sticky").getAttribute("aria-checked") !== "true";

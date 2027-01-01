@@ -113,6 +113,8 @@
   border-color: var(--primary);
 }
 .zm-actions button:disabled { cursor: not-allowed; opacity: .55; }
+.zm-advanced summary { cursor: pointer; color: var(--text); font-weight: 600; }
+.zm-advanced summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 #settings-form[hidden] { display: none; }
 #settings-fields { min-width: 0; margin-top: 1rem; border: 1px solid var(--line); border-radius: 10px; }
 #settings-fields label { display: grid; gap: .35rem; margin: .8rem 0; }

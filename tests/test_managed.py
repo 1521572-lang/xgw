@@ -33,6 +33,7 @@ def test_no_file_means_nothing_added(conf):
     assert managed.load(managed.path_for(conf)) == (
         {"subscriptions": [], "links": [], "disabled": [], "removed": [], "devices": [],
          "routes": [], "priority": {}, "sticky": None, "kernel_direct": None,
+         "mobile_lists": False,
          "kernel_devices": [], "core": {},
          "tailscale": {"serve": "", "route": None, "funnel": "", "direct": []},
          "free_pool_mode": None, "free_pool_pin": "", "free_pool_selection": None,
@@ -94,6 +95,7 @@ def test_junk_inside_the_file_is_ignored(conf):
         # средний не хранится; неизвестный уровень и чужой отпечаток отброшены
         "priority": {"aaaa1111": "high", "eeee5555": "low"},
         "sticky": None,  # переключатель основного сервера в панели не трогали
+        "mobile_lists": False,
         "kernel_direct": None,  # и российские адреса мимо Xray — тоже
         "kernel_devices": [],
         "core": {},  # ядро за серверами не закрепляли
@@ -495,6 +497,21 @@ def test_old_telegram_keys_in_config_toml_are_explained(conf):
         for key in ("telegram_bot_token", "telegram_chat_id", "commands", "telegram_api")
     ]
     assert not hasattr(cfg.notify, "telegram_bot_token")
+
+
+@pytest.mark.parametrize("value", [None, 1, "true", {}, False, True])
+def test_mobile_lists_requires_explicit_boolean_consent_and_survives_reload(conf, value):
+    _save(conf, {"mobile_lists": value, "disabled": ["abcd1234"]})
+    path = managed.path_for(conf)
+    assert config.load(conf)[0].managed.mobile_lists is (value is True)
+    with pytest.raises(managed.ManagedError):
+        managed.set_mobile_lists(path, 1)
+    managed.set_mobile_lists(path, True)
+    assert config.load(conf)[0].managed.mobile_lists is True
+    assert not managed.set_mobile_lists(path, True)
+    assert managed.set_mobile_lists(path, False)
+    current = config.load(conf)[0].managed
+    assert current.mobile_lists is False and current.disabled == ["abcd1234"]
 
 
 def test_sticky_switch_is_stored_and_merged_into_the_config(conf):

@@ -404,6 +404,7 @@ if [[ $MODE != resume ]]; then
     if [[ $MODE == cdn-pair && $direct_revision == confirmed ]]; then
       run pair-verdict "$PY" -B -P -m docs.helpers.standalone_cdn_compare evaluate \
         "$D/direct-cdn.out" "$D/off-cdn.out" "$D/direct-route.out" "$D/off-route.out" \
+        --target "$format" \
         --queue-before "$D/direct-queue-before.out" --queue-after "$D/direct-queue-after.out" \
         "${direct_retry_args[@]}" || true
       cat "$D/pair-verdict.out"

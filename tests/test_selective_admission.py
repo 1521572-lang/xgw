@@ -123,7 +123,8 @@ def test_standalone_uses_a_confirmed_revision_and_can_restore_off(tmp_path, monk
         else:
             mode = body["mode"]
             card.update(mode=mode, state="active" if mode == "standalone" else "off",
-                        without_vpn=True, config_key=mode)
+                        without_vpn=mode == "standalone", config_key=mode,
+                        gateway_route="standalone" if mode == "standalone" else None)
         return {"ok": True, "config_key": card["config_key"]}
 
     def observations(_client, key, _deadline):
@@ -178,6 +179,7 @@ def test_probe_pair_requires_full_ranges_at_the_same_public_peer(
         assert target == url and size == 65536
         calls.append(peer)
         return {"ok": True, "status": 206, "bytes": 65536, "remote_ip": "1.1.1.1",
+                "curl_rc": 0, "content_range_ok": True,
                 **(first_override if peer is None else pinned_override)}
 
     monkeypatch.setattr(headless_playback, "probe", probe)

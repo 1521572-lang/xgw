@@ -239,8 +239,27 @@
       <p id="guard-note" class="note" role="status" hidden></p>
       <p id="probe-note" class="note bad" role="alert" hidden></p>
       <p id="pin-note" class="note" hidden></p>
+      <div class="mode-tabs" role="group" aria-label="Серверы подписок">
+        <span class="action-help">
+          <button id="subs-replies" class="mode-tab" type="button" aria-pressed="true" aria-controls="groups"
+                  aria-describedby="subs-replies-tip">Отвечают</button>
+          <span id="subs-replies-tip" class="action-tooltip" role="tooltip">Работающие участники и запасные со свежей успешной проверкой.</span>
+        </span>
+        <span class="action-help">
+          <button id="subs-all" class="mode-tab" type="button" aria-pressed="false" aria-controls="groups"
+                  aria-describedby="subs-all-tip">Все</button>
+          <span id="subs-all-tip" class="action-tooltip" role="tooltip">Показать также недоступные, отключённые и ожидающие проверки серверы.</span>
+        </span>
+      </div>
       <div id="groups"></div>
       <p id="servers-empty" class="muted empty-text" hidden></p>
+      <details id="mobile-box" class="group" hidden>
+        <summary><span class="group-name">Мобильный интернет</span>
+          <span id="mobile-count" class="group-count muted small"></span></summary>
+        <button id="mobile-toggle" class="btn" type="button"
+                title="Общее разрешение для мобильных списков всех подписок"></button>
+        <ul id="mobile-servers" class="list servers"></ul>
+      </details>
       <p id="budget-note" class="budget-note muted small" hidden></p>
       <p id="network-note" class="muted small" hidden></p>
       <details id="removed-box" class="group removed" hidden>
@@ -261,6 +280,18 @@
       </div>
       <p id="pool-text" class="muted small"></p>
       <p id="pool-flow" class="note" role="status" hidden></p>
+      <div id="pool-filter" class="mode-tabs" role="group" aria-label="Список бесплатных серверов" hidden>
+        <span class="action-help">
+          <button id="pool-replies" class="mode-tab" type="button" aria-pressed="true" aria-controls="pool-groups"
+                  aria-describedby="pool-replies-tip">Отвечают</button>
+          <span id="pool-replies-tip" class="action-tooltip" role="tooltip">Сначала наименьшая задержка. Учитываются ответы Xray и успешные пробы шлюза за последние 3 часа. Допуск к трафику проверяется отдельно.</span>
+        </span>
+        <span class="action-help">
+          <button id="pool-all" class="mode-tab" type="button" aria-pressed="false" aria-controls="pool-groups"
+                  aria-describedby="pool-all-tip">Все</button>
+          <span id="pool-all-tip" class="action-tooltip" role="tooltip">Полный каталог по источникам, включая отказы и серверы в очереди на проверку.</span>
+        </span>
+      </div>
       <p id="pool-empty" class="muted empty-text" role="status" hidden></p>
       <div id="pool-groups"></div>
     </section>

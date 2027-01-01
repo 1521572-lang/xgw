@@ -26,6 +26,7 @@ from xgw.desync.schema import youtube_cdn_expiry
 PROPERTIES = ("time-pos", "height", "paused-for-cache", "cache-speed", "demuxer-cache-time",
               "demuxer-cache-duration", "seeking")
 PLAYBACK_SECONDS = (120, 300, 900)
+SEEK_FORWARD = 480
 
 
 def number(value):
@@ -69,6 +70,23 @@ def tls_events(stderr):
     return events if any(events.values()) else None
 
 
+def exact_content_range(header, first, last):
+    """A known complete length must cover the last byte, including nonzero seeks."""
+    if first < 0 or last < first:
+        return False
+    span = re.fullmatch(
+        rf"bytes {first}-{last}/([0-9]{{1,20}}|\*)", header.strip(" \t"), re.ASCII | re.I,
+    )
+    return span is not None and (span[1] == "*" or int(span[1]) > last)
+
+
+def complete_range(result, size):
+    """Use the same evidence for curl output, a repeated probe and saved samples."""
+    fields = result.get("curl_rc"), result.get("status"), result.get("bytes")
+    return (all(type(value) is int for value in fields) and fields == (0, 206, size)
+            and result.get("content_range_ok") is True)
+
+
 def probe(url, size, *, peer=None, range_request=True, observe_tls=False, capture_redirect=False):
     # Pass the signed URL through stdin. stdout includes only explicit metrics.
     output = ('{"status":"%{http_code}","bytes":%{size_download},"tcp":%{time_connect},'
@@ -103,15 +121,14 @@ def probe(url, size, *, peer=None, range_request=True, observe_tls=False, captur
     result["status"] = int(result.get("status") or 0)
     if result.get("remote_ip"):
         result["remote_ip"] = str(ipaddress.ip_address(result["remote_ip"]))
-    result["ok"] = (proc.returncode == 0 and result.get("status") in (200, 206)
-                    and result.get("bytes", 0) > 0)
     result["curl_rc"] = proc.returncode
     if range_request:
         header, _, headers = headers.partition("\n")
-        span = re.fullmatch(rf"bytes 0-{size - 1}/([0-9]{{1,20}}|\*)", header.strip())
-        result["content_range_ok"] = span is not None and (
-            span[1] == "*" or int(span[1]) >= size
-        )
+        result["content_range_ok"] = exact_content_range(header, 0, size - 1)
+        result["ok"] = complete_range(result, size)
+    else:
+        result["ok"] = (proc.returncode == 0 and result["status"] in (200, 206)
+                        and result.get("bytes", 0) > 0)
     if capture_redirect and 0 < len(headers) <= 32768:
         result["redirect_url"] = headers
     if observe_tls:
@@ -122,7 +139,7 @@ def probe(url, size, *, peer=None, range_request=True, observe_tls=False, captur
 def probe_pair(url):
     """Require one complete Range response and repeat on the same IPv4 peer."""
     def full_range(result):
-        return result["ok"] and (result["status"], result["bytes"]) == (206, 65536)
+        return result.get("ok") is True and complete_range(result, 65536)
 
     first = probe(url, 65536)
     if not full_range(first):
@@ -256,8 +273,61 @@ def playback_acceptance(rows, required):
     }
 
 
-def replay(summary_path, samples_path):
+def _seek_evidence(logged, start, summary):
+    """Reconstruct the first eligible request and landing from the private samples."""
+    if any(row.get("eligible_phase") is not (index >= start)
+           or ("seek" in row and index != start) for index, row in enumerate(logged)):
+        return "invalid_phase"
+    times = [row.get("mono") for row in logged]
+    if not all(map(number, times)) or any(b <= a for a, b in pairwise(times)):
+        return "invalid_timeline"
+
+    # capture() asks once, at the first advancing 720p frame at or after five seconds.
+    request = None
+    for index in range(1, start + 1):
+        row = logged[index]
+        position, previous = row.get("time-pos"), logged[index - 1].get("time-pos")
+        if (row.get("height") != 720 or row.get("seeking") is not False
+                or row.get("paused-for-cache") is not False
+                or not number(position) or not number(previous) or position <= previous):
+            continue
+        if request is None:
+            if position < 5 or index == start:
+                continue
+            cached = row.get("demuxer-cache-time")
+            if not number(cached) or cached < 0:
+                return "cache_unknown"
+            target = max(position + SEEK_FORWARD, cached + 5)
+            request = {"from": position, "cached_until": cached, "target": target}
+            continue
+        if (position <= request["cached_until"]
+                or abs(position - request["target"]) >= 3):
+            continue
+        if index != start:
+            return "earlier_landing"
+        expected = {**request, "landed": position}
+        for record in (row.get("seek"), summary.get("seek")):
+            if not isinstance(record, dict) or any(
+                not number(record.get(key)) or record[key] != value
+                for key, value in expected.items()
+            ):
+                return "seek_mismatch"
+        if (summary.get("seek_observed") is not True
+                or summary.get("seek_target") != request["target"]):
+            return "summary_mismatch"
+        return "verified"
+    return "request_missing" if request is None else "landing_unconfirmed"
+
+
+def replay(summary_path, samples_path, *, require_seek_window=None):
     """Recompute strict playback and cache metrics from a private recorded phase."""
+    result, _ = replay_with_samples(summary_path, samples_path,
+                                    require_seek_window=require_seek_window)
+    return result
+
+
+def replay_with_samples(summary_path, samples_path, *, require_seek_window=None):
+    """Return the exact rows used for replay so a route check need not reopen the file."""
     private_path(summary_path)
     private_path(samples_path)
     with summary_path.open("rb") as stream:
@@ -270,6 +340,8 @@ def replay(summary_path, samples_path):
     if (type(required) is not int or required not in PLAYBACK_SECONDS
             or (bitrate is not None and (not number(bitrate) or bitrate <= 0))):
         raise ValueError("summary_metrics")
+    if require_seek_window is not None and required != require_seek_window:
+        raise ValueError("seek_window_mismatch")
     logged = read_log(samples_path)
     rows = [row for row in logged if row.get("eligible_phase") is True]
     if not rows or logged[-len(rows):] != rows:
@@ -281,7 +353,15 @@ def replay(summary_path, samples_path):
     fields = ("acceptance", "samples", "seek_observed", "cache_min_seconds", "cache_read_median_Bps")
     differing_fields = [name for name in fields if result[name] != previous[name]]
     result.update(ok=not differing_fields, differing_fields=differing_fields)
-    return result
+    if require_seek_window is not None:
+        evidence = _seek_evidence(logged, len(logged) - len(rows), previous)
+        # A reproducible failed window is useful for diagnostics, never for acceptance.
+        completed = (not differing_fields and previous.get("outcome") == "elapsed"
+                     and previous.get("ok") is True
+                     and previous["acceptance"].get("ok") is True and result["acceptance"]["ok"])
+        result.update(seek_evidence=evidence, playback_verified=completed,
+                      ok=evidence == "verified" and completed)
+    return result, logged
 
 
 def player_sockets(pid):
@@ -298,8 +378,33 @@ def player_sockets(pid):
         return []
 
 
-def capture(url, duration, output, required, seek, *, peers=False):
+def _socket_read(pid):
+    start = time.time()
+    sockets = player_sockets(pid)
+    return {"socket_start_unix": start, "sockets": sockets, "socket_unix": time.time()}
+
+
+def _extra_reads(pid, tick, deadline):
+    """Sample between playback ticks, skipping missed slots after a slow ss call."""
+    reads = []
+    for slot in range(1, 10):
+        target = tick + slot / 10
+        now = time.monotonic()
+        if target >= deadline:
+            break
+        if target < now:
+            continue
+        time.sleep(target - now)
+        if time.monotonic() >= deadline:
+            break
+        reads.append(_socket_read(pid))
+    return reads
+
+
+def capture(url, duration, output, required, seek, *, peers=False, fast_peers=False):
     """Return one phase. Begin timing only after playback starts or the seek lands."""
+    if fast_peers and (not peers or seek is None):
+        raise ValueError("fast_peers_requires_seek")
     rows, target, previous = [], None, None
     seek_request = None
     outcome = "elapsed"
@@ -333,9 +438,7 @@ def capture(url, duration, output, required, seek, *, peers=False):
                     row.update(mono=tick, unix=time.time())
                     if peers and tick - started < 180:
                         row["capture_started_unix"] = capture_started_unix
-                        row["socket_start_unix"] = time.time()
-                        row["sockets"] = player_sockets(proc.pid)
-                        row["socket_unix"] = time.time()
+                        row.update(_socket_read(proc.pid))
                     if not rows:
                         position = row["time-pos"]
                         if (number(position) and row["height"] == 720 and row["seeking"] is False
@@ -363,6 +466,9 @@ def capture(url, duration, output, required, seek, *, peers=False):
                     else:
                         rows.append(row)
                     row["eligible_phase"] = bool(rows)
+                    if fast_peers and rows and tick - rows[0]["mono"] < 20:
+                        deadline = min(tick + 1, started + 180, rows[0]["mono"] + 20)
+                        row["socket_reads"] = _extra_reads(proc.pid, tick, deadline)
                     log.write(json.dumps(row, allow_nan=False) + "\n")
                     log.flush()
                     if rows and tick - rows[0]["mono"] >= required + 15:
@@ -395,20 +501,27 @@ def main():
     commands.add_parser("probe-pair", help="Check a 64 KiB range twice on the same IPv4 peer")
     play = commands.add_parser("play")
     play.add_argument("--seconds", type=int, choices=PLAYBACK_SECONDS, required=True)
-    play.add_argument("--seek-forward", type=int, choices=(480,))
+    play.add_argument("--seek-forward", type=int, choices=(SEEK_FORWARD,))
     play.add_argument("--samples", type=Path, required=True)
     play.add_argument("--peers", action="store_true",
                       help="Record private TCP endpoints and counters for the first 180 s")
+    play.add_argument("--fast-peers", action="store_true",
+                      help="With --peers and --seek-forward, sample sockets at up to 10 Hz "
+                           "for the first 20 s after the seek lands")
     play.add_argument("--strict", action="store_true",
                       help="Apply the complete-window playback and stall acceptance limits")
     saved = commands.add_parser("replay", help="Recompute saved strict playback without loading media")
     saved.add_argument("--samples", type=Path, required=True)
+    saved.add_argument("--require-seek-window", type=int, choices=PLAYBACK_SECONDS,
+                       help="Require a verified 480 s seek beyond cache and this playback duration")
     args = parser.parse_args()
+    if args.action == "play" and args.fast_peers and not (args.peers and args.seek_forward):
+        parser.error("--fast-peers requires --peers and --seek-forward")
     try:
         if os.name != "posix":
             raise ValueError("dependencies")
         if args.action == "replay":
-            result = replay(args.source, args.samples)
+            result = replay(args.source, args.samples, require_seek_window=args.require_seek_window)
             print(json.dumps(result, allow_nan=False))
             return 0 if result["ok"] else 2
         if not shutil.which("curl" if args.action in ("probe", "probe-pair") else "mpv"):
@@ -424,7 +537,8 @@ def main():
             if duration < args.seconds + 65 + (args.seek_forward or 0):
                 raise ValueError("duration")
             rows, target, outcome = capture(url, duration, args.samples, args.seconds,
-                                            args.seek_forward, peers=args.peers)
+                                            args.seek_forward, peers=args.peers,
+                                            fast_peers=args.fast_peers)
             result = measure(rows, args.seconds, bitrate)
             if args.strict:
                 result["acceptance"] = playback_acceptance(rows, args.seconds)
@@ -433,7 +547,7 @@ def main():
             result.update(outcome=outcome, seek_target=target, samples=len(rows),
                           seek_observed=seek_evidence is not None, seek=seek_evidence)
             result["ok"] = result["ok"] and outcome == "elapsed"
-    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, subprocess.SubprocessError):
         result = {"ok": False, "error": ("invalid_replay" if args.action == "replay"
                                         else "invalid_format_or_runtime")}
     print(json.dumps(result, allow_nan=False))

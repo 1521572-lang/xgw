@@ -24,11 +24,12 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import stat
 import sys
 import tarfile
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlencode
@@ -1271,9 +1272,46 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     local_rollback = os.environ.get("XGW_TEST_RELEASE_LOCAL_UNIT_ROLLBACK") == "1"
     unit_transition = os.environ.get("XGW_TEST_RELEASE_UNIT_TRANSITION") == "1" or local_rollback
     sidebar_check = os.environ.get("XGW_TEST_RELEASE_GUI_SIDEBAR") == "1"
+    gui_catalog = os.environ.get("XGW_TEST_RELEASE_GUI_CATALOG") == "1"
     gui_assets = os.environ.get("XGW_TEST_RELEASE_GUI_ASSETS") == "1"
     gui_window = os.environ.get("XGW_TEST_RELEASE_GUI_WINDOW") == "1"
     gui_locations = os.environ.get("XGW_TEST_RELEASE_GUI_LOCATIONS") == "1"
+    youtube_ui = os.environ.get("XGW_TEST_RELEASE_YOUTUBE_SELECTIVE") == "1"
+    panel_snapshot = os.environ.get("XGW_TEST_RELEASE_PANEL_SNAPSHOT") == "1"
+    freepool_web = os.environ.get("XGW_TEST_RELEASE_FREEPOOL_WEB") == "1"
+    selective_routes = os.environ.get("XGW_TEST_RELEASE_SELECTIVE_ROUTES") == "1"
+    if selective_routes:
+        assert freepool_web
+        route_probe = (REPO / "docs/helpers/release_selective_probe.py").read_text(encoding="utf-8")
+    pool_replies = os.environ.get("XGW_TEST_RELEASE_POOL_REPLIES") == "1"
+    mobile_group = os.environ.get("XGW_TEST_RELEASE_MOBILE_GROUP") == "1"
+    status_only = os.environ.get("XGW_TEST_RELEASE_STATUS_ONLY") == "1"
+    subscription_picker = os.environ.get("XGW_TEST_RELEASE_SUBSCRIPTION_PICKER") == "1"
+    hidden_subscription = os.environ.get("XGW_TEST_RELEASE_SUBSCRIPTION_HIDDEN") == "1"
+    assert not hidden_subscription or subscription_picker
+    assert not (status_only and subscription_picker)
+    status_pair = status_only or subscription_picker
+    if subscription_picker:
+        picker_probe = (REPO / "docs/helpers/release_subscription_probe.py").read_text(
+            encoding="utf-8")
+    if status_pair:
+        assert mobile_group and gui_assets
+    if mobile_group:
+        assert pool_replies and panel_snapshot
+        mobile_probe = (REPO / "docs/helpers/release_mobile_probe.py").read_text(encoding="utf-8")
+    if pool_replies:
+        assert selective_routes and gui_catalog
+        pool_probe = (REPO / "docs/helpers/release_pool_replies_probe.py").read_text(
+            encoding="utf-8")
+    if freepool_web:
+        assert panel_snapshot and os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1"
+    if panel_snapshot:
+        from docs.helpers import release_panel_snapshot as snapshot_check
+
+        assert youtube_ui
+    if youtube_ui:
+        assert os.environ.get("XGW_TEST_RELEASE_PANEL_HTTP") == "1"
+        assert gui_catalog and gui_assets and sidebar_check
     assert not installed_code.exists()
     release = box.share / "archive"
     previous = box.share / "previous"
@@ -1286,6 +1324,26 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
     if (previous_source / "src/xgw/gui/proton-files.txt").is_file():
         shutil.copytree(previous_source / "vpn_ui", previous / "vpn_ui")
     shutil.copyfile(previous_source / "config.example.toml", previous / "config.example.toml")
+    previous_bundle = previous_source / zapret2_bundle.RELATIVE
+    if previous_bundle.is_dir():
+        shutil.copytree(previous_bundle, previous / zapret2_bundle.RELATIVE)
+    if status_pair:
+        from docs.helpers import install_code_readiness as readiness
+
+        old = readiness.manifest(previous)
+        new = readiness.manifest(release)
+        assert old.keys() == new.keys() and len(old) == 636
+        changed = {readiness.PACKAGE / "watch/status.py"}
+        if subscription_picker:
+            from docs.helpers import release_web_rollback as audit
+
+            changed.update(readiness.PACKAGE / name for name in ("gui/listing.py", "gui/pages.py"))
+            desktop = readiness.PACKAGE / "_desktop"
+            changed.update(desktop / path for path in audit.PICKER_FILES.values())
+            changed.update(desktop / "vpn_ui/xgw" / name for name in ("sidebar.py", "catalog.py"))
+        if hidden_subscription:
+            changed.add(readiness.PACKAGE / "watch/panel.py")
+        assert {name for name in old if old[name] != new[name]} == changed
 
     def put_cores():
         accepted = {}
@@ -1416,43 +1474,125 @@ def test_release_archive_install_upgrade_and_restore(request, tmp_path):
             return
         panel_url = f"http://127.0.0.1:{PANEL_PORT}"
 
-        def check_asset(name, url, kind, *options):
-            expected = (source / "src/xgw/ui" / name).read_bytes()
-            assert expected and (installed_code / "ui" / name).read_bytes() == expected, (
-                phase, name
-            )
-            response_body = box.share / f"served-{name}"
+        def check_assets(assets, *options):
+            outputs = []
+            requests = []
+            for name, url, kind in assets:
+                expected = (source / "src/xgw/ui" / name).read_bytes()
+                assert expected and (installed_code / "ui" / name).read_bytes() == expected, (
+                    phase, name,
+                )
+                response_body = box.share / f"served-{phase}-{name}"
+                requests.extend(("--output", str(response_body), url))
+                outputs.append((name, kind, response_body, expected))
             response = box.run(
                 "curl", "--noproxy", "*", "--fail", "--silent", "--show-error",
                 "--retry", "5", "--retry-connrefused", "--retry-max-time", "15",
-                "--max-time", "10", "--output", str(response_body), "--write-out", "%{http_code}",
-                *options, url, check=False, timeout=30,
+                "--max-time", "10", "--write-out", "%{http_code}\n",
+                *options, *requests, check=False, timeout=30 * len(outputs),
             )
-            status = response.stdout.strip()
-            assert response.returncode == 0 and status == "200", (
-                phase, name, response.returncode, status
+            statuses = response.stdout.strip().splitlines()
+            assert response.returncode == 0 and statuses == ["200"] * len(outputs), (
+                phase, response.returncode, statuses,
             )
-            assert response_body.read_bytes() == expected, (phase, name)
-            digest = hashlib.sha256(expected).hexdigest()
-            print(f"RELEASE_PANEL_{kind} {phase} SHA256={digest}", flush=True)
+            for name, kind, response_body, expected in outputs:
+                assert response_body.read_bytes() == expected, (phase, name)
+                digest = hashlib.sha256(expected).hexdigest()
+                print(f"RELEASE_PANEL_{kind} {phase} SHA256={digest}", flush=True)
 
-        check_asset("app.js", f"{panel_url}/app.js", "JS")
+        static = [("app.js", f"{panel_url}/app.js", "JS")]
+        if freepool_web:
+            static.append(("app.css", f"{panel_url}/app.css", "CSS"))
+        if youtube_ui:
+            static.extend([
+                ("zapret2.js", f"{panel_url}/zapret2.js", "ZAPRET2_JS"),
+                ("zapret2.css", f"{panel_url}/zapret2.css", "ZAPRET2_CSS"),
+            ])
+        check_assets(static)
         login = _xgw(gw, "panel", timeout=30)
         assert login.returncode == 0, (phase, "one-time panel URL")
         urls = [word for word in login.stdout.split() if word.startswith(f"{panel_url}/?login=")]
         assert len(urls) == 1, (phase, "one-time panel URL")
-        check_asset("index.html", urls[0], "HTML", "--location", "--max-redirs", "1",
-                    "--cookie-jar", "/dev/null")
+        # Fetch both pages in the same visit, without persisting the fixture's login.
+        pages = [("index.html", urls[0], "HTML")]
+        if youtube_ui:
+            pages.append(("zapret2.html", f"{panel_url}/zapret2", "ZAPRET2_HTML"))
+        check_assets(pages, "--location", "--max-redirs", "1", "--cookie-jar", "/dev/null")
 
     gui_stamps = {}
+    marker_day = None
 
     def check_installed_interfaces(source, phase):
         check_panel_http(source, phase)
-        if not (sidebar_check or gui_assets or gui_window or gui_locations):
+        if youtube_ui:
+            panel_state = _panel_state(gw)
+            card = panel_state["zapret2"]
+            assert card["mode"] == "off" and card["without_vpn"] is False, phase
+            if source == release or status_pair:
+                assert card["youtube_scope"] is True, phase
+            else:
+                assert "youtube_scope" not in card, phase
+            scope = "TRUE" if source == release or status_pair else "ABSENT"
+            print(f"RELEASE_YOUTUBE_SCOPE {phase} SCOPE={scope} MODE=off", flush=True)
+            if status_pair:
+                nodes = panel_state["nodes"]
+                counts = {key: len(panel_state[key]) for key in ("members", "spares")}
+                matched = all(nodes.get(key) == value for key, value in counts.items())
+                if source == release:
+                    assert matched and counts["members"] > 0, phase
+                print(f"RELEASE_STATUS_COUNTS {phase} {'MATCH' if matched else 'STALE'}",
+                      flush=True)
+        if gui_catalog:
+            from docs.helpers import install_code_readiness as readiness
+
+            expected_files = readiness.manifest(source)
+            assert readiness.installed_matches(expected_files, box.root), phase
+            bundle = zapret2_bundle.RELATIVE
+            assert zapret2_bundle.validate(paths.opt / bundle) == (
+                zapret2_bundle.validate(source / bundle)
+            ), phase
+            with closing(sqlite3.connect(paths.db_file.as_uri() + "?mode=ro", uri=True)) as db:
+                assert db.execute("PRAGMA quick_check").fetchall() == [("ok",)], phase
+                if panel_snapshot:
+                    assert (marker_day is None) == (phase == "FRESH"), phase
+                    rows = dict(db.execute(
+                        "SELECT key, value FROM meta WHERE key IN (?, ?)",
+                        (snapshot_check.BUDGET_KEY, snapshot_check.CHECK_KEY),
+                    ))
+                    marker = snapshot_check.verify(panel_state, rows, marker_day)
+                    print(f"RELEASE_PANEL_SNAPSHOT {phase} META={marker} PIN=EMPTY EVENTS=OK",
+                          flush=True)
+            print(f"RELEASE_FILES {phase} MATCH={len(expected_files)} BUNDLE=MATCH DB=OK",
+                  flush=True)
+        if not (sidebar_check or gui_assets or gui_window or gui_locations or gui_catalog):
             return
         files = {}
         if sidebar_check:
             files["SIDEBAR"] = ("vpn_ui/xgw/sidebar.py", "_desktop/vpn_ui/xgw/sidebar.py")
+        if gui_catalog:
+            files["GUI_CATALOG"] = ("vpn_ui/xgw/catalog.py", "_desktop/vpn_ui/xgw/catalog.py")
+        if youtube_ui:
+            for label, name in (
+                ("GUI_OPERATIONS", "gui/operations.py"),
+                ("GUI_ZAPRET2", "gui/zapret2.py"),
+                ("ZAPRET2_CONTROL", "watch/zapret2_control.py"),
+                ("ZAPRET2_MANAGEMENT", "watch/zapret2_management.py"),
+            ):
+                files[label] = (f"src/xgw/{name}", name)
+        if panel_snapshot:
+            files["PANEL_CODE"] = ("src/xgw/watch/panel.py", "watch/panel.py")
+            files["PANEL_NETCHECK"] = ("src/xgw/watch/panel_netcheck.py", "watch/panel_netcheck.py")
+        if subscription_picker:
+            for label, path in audit.PICKER_FILES.items():
+                files[label] = (path, "_desktop/" + path)
+        if status_pair:
+            files["STATUS"] = ("src/xgw/watch/status.py", "watch/status.py")
+        if selective_routes:
+            files["ROUTE_BUILDER"] = ("src/xgw/generator/builder.py", "generator/builder.py")
+            files["ROUTE_SELECTIVE"] = ("src/xgw/zapret2.py", "zapret2.py")
+        if pool_replies:
+            files["GUI_LISTING"] = ("src/xgw/gui/listing.py", "gui/listing.py")
+            files["GUI_PAGES"] = ("src/xgw/gui/pages.py", "gui/pages.py")
         if gui_window:
             files["GUI_WINDOW"] = ("vpn_ui/xgw/window.py", "_desktop/vpn_ui/xgw/window.py")
         if gui_locations:
@@ -1500,8 +1640,20 @@ observed = {
 }
 for label, module in (
     ("SIDEBAR", "vpn_ui.xgw.sidebar"),
+    ("GUI_CATALOG", "vpn_ui.xgw.catalog"),
+    ("GUI_BACKEND", "vpn_ui.xgw.backend"),
+    ("GUI_OVERVIEW", "vpn_ui.xgw.overview"),
+    ("GUI_LISTING", "xgw.gui.listing"),
+    ("GUI_PAGES", "xgw.gui.pages"),
     ("GUI_WINDOW", "vpn_ui.xgw.window"),
     ("GUI_LOCATIONS", "vpn_ui.xgw.locations"),
+    ("GUI_OPERATIONS", "xgw.gui.operations"),
+    ("GUI_ZAPRET2", "xgw.gui.zapret2"),
+    ("ZAPRET2_CONTROL", "xgw.watch.zapret2_control"),
+    ("ZAPRET2_MANAGEMENT", "xgw.watch.zapret2_management"),
+    ("PANEL_CODE", "xgw.watch.panel"),
+    ("PANEL_NETCHECK", "xgw.watch.panel_netcheck"),
+    ("STATUS", "xgw.watch.status"),
 ):
     if label not in paths:
         continue
@@ -1526,13 +1678,41 @@ print(json.dumps(observed))
         )
         if gui_assets:
             stamp = observed.pop("STAMP")
-            if source == release:
+            if source == release or gui_catalog:
                 assert isinstance(stamp, str) and re.fullmatch(r"[a-f0-9]{16}", stamp), phase
                 assert gui_stamps.setdefault(source, stamp) == stamp, phase
+                if gui_catalog and source == previous:
+                    assert stamp != gui_stamps[release], phase
             else:
                 assert stamp is None, phase
             print(f"RELEASE_GUI_STAMP {phase} {stamp or 'LEGACY'}", flush=True)
         assert observed == expected, phase
+        if selective_routes:
+            policy = box.run("python3", "-I", "-B", "-c", route_probe, timeout=30).stdout.strip()
+            assert policy == ("R2" if source == release or status_pair else "V020"), phase
+            print(f"RELEASE_ROUTE_POLICY {phase} {policy}", flush=True)
+        if pool_replies:
+            replies = box.run("python3", "-I", "-B", "-c", pool_probe, timeout=30).stdout.strip()
+            assert replies == ("FRESH_ONLY" if source == release or status_pair else "V020"), phase
+            print(f"RELEASE_POOL_REPLIES {phase} {replies}", flush=True)
+        if mobile_group:
+            policy = box.run("python3", "-I", "-B", "-c", mobile_probe, timeout=30).stdout.strip()
+            if source == release or status_pair:
+                assert policy == "LOCKED" and panel_state["mobile_lists"] is False, phase
+                assert panel_state["mobile_servers"] == [], phase
+            else:
+                assert policy == "V020" and "mobile_lists" not in panel_state, phase
+                assert "mobile_servers" not in panel_state, phase
+            print(f"RELEASE_MOBILE_GROUP {phase} {policy}", flush=True)
+        if subscription_picker:
+            result = box.run("python3", "-I", "-B", "-c", picker_probe, timeout=30).stdout.strip()
+            assert result == ("NUMBERED" if source == release else "LEGACY"), phase
+            print(f"RELEASE_SUBSCRIPTION_PICKER {phase} {result}", flush=True)
+        if hidden_subscription:
+            result = box.run("python3", "-I", "-B", "-c", picker_probe, "--hidden",
+                             timeout=30).stdout.strip()
+            assert result == ("FILTERED" if source == release else "LEGACY"), phase
+            print(f"RELEASE_HIDDEN_SUBSCRIPTION {phase} {result}", flush=True)
         for label, checksum in observed.items():
             state = "ABSENT" if checksum is None else f"SHA256={checksum}"
             print(f"RELEASE_{label} {phase} {state}", flush=True)
@@ -1553,7 +1733,7 @@ print(json.dumps(observed))
                                check=False, timeout=60)
             details = rejected.stdout + rejected.stderr
             assert rejected.returncode == 1 and asset.name in details, details
-            if phase == "REJECTED":
+            if asset.parent == release / "src/xgw/ui":
                 assert "веб-панели" in details, details
         finally:
             asset.write_bytes(contents)
@@ -1593,6 +1773,19 @@ print(json.dumps(observed))
     put_cores()
     install(previous)
     check_gui(previous)
+    if panel_snapshot:
+        # Only seed the existing DB in the nested stand. Never replace pre-existing rows.
+        root = box.root
+        if (root != machine_mod.BASE / "root" or not root.is_mount()
+                or root.parent.parent != Path("/var/lib") or not root.parent.name.startswith("xgw-")
+                or paths.db_file.resolve(strict=True) != root / "var/lib/xgw/state.db"):
+            pytest.fail("panel fixture requires the mounted disposable stand")
+        marker_day = int(time.time() // snapshot_check.DAY_SECONDS)
+        uri = paths.db_file.as_uri() + "?mode=rw"
+        with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db, db:
+            db.executemany("INSERT INTO meta (key, value) VALUES (?, ?)",
+                           snapshot_check.markers(marker_day).items())
+        print("RELEASE_PANEL_FIXTURE_SEEDED", flush=True)
     check_installed_interfaces(previous, "PREVIOUS")
     if unit_transition:
         model_local_fragments()
@@ -1607,9 +1800,22 @@ print(json.dumps(observed))
     if os.environ.get("XGW_TEST_RELEASE_PANEL_GATE") == "1":
         check_rejected_asset(release / "src/xgw/ui/index.html", "REJECTED",
                              "RELEASE_INCOMPLETE_PANEL_REJECTED")
+    if freepool_web:
+        for suffix in ("css", "js"):
+            label = f"PANEL_{suffix.upper()}"
+            check_rejected_asset(release / "src/xgw/ui" / f"app.{suffix}",
+                                 f"REJECTED_{label}", f"RELEASE_INCOMPLETE_{label}_REJECTED")
+    if youtube_ui:
+        for suffix in ("html", "css", "js"):
+            label = f"ZAPRET2_{suffix.upper()}"
+            check_rejected_asset(release / "src/xgw/ui" / f"zapret2.{suffix}",
+                                 f"REJECTED_{label}", f"RELEASE_INCOMPLETE_{label}_REJECTED")
     if sidebar_check:
         check_rejected_asset(release / "vpn_ui/xgw/sidebar.py", "REJECTED_SIDEBAR",
                              "RELEASE_INCOMPLETE_GUI_REJECTED")
+    if gui_catalog:
+        check_rejected_asset(release / "vpn_ui/xgw/catalog.py", "REJECTED_GUI_CATALOG",
+                             "RELEASE_INCOMPLETE_GUI_CATALOG_REJECTED")
     if gui_assets:
         check_rejected_asset(release / "vpn_ui/assets/map_points.json", "REJECTED_GUI_MAP",
                              "RELEASE_INCOMPLETE_GUI_MAP_REJECTED")

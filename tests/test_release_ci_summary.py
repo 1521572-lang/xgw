@@ -69,6 +69,7 @@ def test_release_summary_enforces_previous_cases(
     rc = summary.main()
     result = json.loads(capsys.readouterr().out)
     assert rc == expected_rc and result["ok"] == (expected_rc == 0)
+    assert "focus" not in result
     if scenario == "without-baseline":
         assert "baseline" not in result
     else:
@@ -78,3 +79,189 @@ def test_release_summary_enforces_previous_cases(
             "new_skips": ["tests.test_example::test_previous"] if scenario == "new-skip" else [],
             "added_tests": ["tests.test_example::test_added"] if scenario == "added" else [],
         }
+
+
+@pytest.mark.parametrize("scenario", [
+    "pass", "missing", "other-parameter", "other-module", "skipped-full", "skipped-focus",
+    "failed-focus", "duplicate", "empty", "malformed", "missing-baseline-case",
+])
+def test_focused_cases_must_pass_in_both_runs(tmp_path, monkeypatch, capsys, scenario):
+    suites = {name: [(name, "test_retained", False)] for name in summary.QT_SUITES}
+    suites["unit"] = [(module, test, False) for module, test in summary.REQUIRED]
+    previous = ("test_example", "test_previous", False)
+    suites["unit"].append(previous)
+    baseline = tmp_path / "baseline"
+    _write_reports(baseline, suites)
+
+    unit = ("test_example", "test_check[one]", False)
+    gui = ("test_gui_qt", "test_dialog[light]", False)
+    suites["unit"].append(unit)
+    if scenario == "missing-baseline-case":
+        suites["unit"].remove(previous)
+    if scenario == "other-parameter":
+        suites["test_gui_qt"].append(("test_gui_qt", "test_dialog[dark]", False))
+    elif scenario == "other-module":
+        suites["test_vpn_ui_window"].append(("test_vpn_ui_window", gui[1], False))
+    elif scenario != "missing":
+        suites["test_gui_qt"].append((*gui[:2], scenario == "skipped-full"))
+    current = tmp_path / "current"
+    _write_reports(current, suites)
+
+    first, second = tmp_path / "unit.xml", tmp_path / "qt.xml"
+    ET.ElementTree(_suite("unit", [unit])).write(first)
+    focused = _suite("gui", [(*gui[:2], scenario == "skipped-focus")])
+    if scenario == "failed-focus":
+        focused.set("failures", "1")
+        ET.SubElement(focused[0], "failure", message="private details")
+    elif scenario == "duplicate":
+        focused = _suite("unit", [unit])
+    elif scenario == "empty":
+        focused = _suite("gui", [])
+    ET.ElementTree(focused).write(second)
+    if scenario == "malformed":
+        second.write_text("<testsuite>")
+
+    monkeypatch.setattr(sys, "argv", [
+        "release_ci_summary", str(current), "--baseline", str(baseline / "junit.xml"),
+        "--require-passed", str(first), "--require-passed", str(second),
+    ])
+    monkeypatch.chdir(tmp_path)
+    assert summary.main() == (0 if scenario == "pass" else 2)
+    output = capsys.readouterr().out
+    assert "private details" not in output and str(tmp_path) not in output
+    result = json.loads(output)
+    assert result["ok"] is (scenario == "pass")
+    if scenario in ("duplicate", "empty", "malformed"):
+        assert result["error"] == "invalid_or_inconsistent_release_reports"
+        return
+    identity = "tests.test_gui_qt::test_dialog[light]"
+    missing = scenario in ("missing", "other-parameter", "other-module")
+    assert result["focus"] == {
+        "ok": scenario in ("pass", "missing-baseline-case"),
+        "reports": 2,
+        "cases": 2,
+        "missing_tests": [identity] if missing else [],
+        "focus_not_passed": [identity] if scenario in ("skipped-focus", "failed-focus") else [],
+        "combined_not_passed": [identity] if scenario == "skipped-full" else [],
+    }
+    assert bool(result["baseline"]["missing_tests"]) is (scenario == "missing-baseline-case")
+
+
+@pytest.mark.parametrize(("scenario", "expected"), [
+    ("complete", 2), ("zero", 0), ("count-low", 1), ("count-high", 3),
+    ("omitted", 2), ("new-skip", 2), ("skip-focus", 2), ("skip-full", 2),
+    ("missing-both", 2), ("no-baseline", 2), ("no-focus", 2), ("negative", -1),
+    ("legacy", None), ("recovered-skip", 2),
+])
+def test_added_cases_require_focus(tmp_path, monkeypatch, capsys, scenario, expected):
+    suites = {name: [(name, "test_retained", False)] for name in summary.QT_SUITES}
+    prior = ("test_panel", "test_snapshot[previous]", False)
+    first = ("test_panel", "test_snapshot[delete]", False)
+    second = ("test_panel", "test_snapshot[wal]", False)
+    suites["unit"] = [(module, test, False) for module, test in summary.REQUIRED]
+    suites["unit"].append((*prior[:2], scenario == "recovered-skip"))
+    baseline, current = tmp_path / "baseline", tmp_path / "current"
+    _write_reports(baseline, suites)
+
+    suites["unit"][-1] = prior
+    focus = [prior]
+    if scenario != "zero":
+        suites["unit"].append(first)
+        focus.append(first)
+    if scenario not in ("zero", "missing-both"):
+        skipped = scenario in ("new-skip", "skip-full", "legacy")
+        suites["unit"].append((*second[:2], skipped))
+    _write_reports(current, suites)
+
+    args = ["release_ci_summary", str(current)]
+    if scenario != "no-baseline":
+        args.extend(("--baseline", str(baseline / "junit.xml")))
+    if scenario != "no-focus":
+        path = tmp_path / "focus.xml"
+        ET.ElementTree(_suite("first", focus)).write(path)
+        args.extend(("--require-passed", str(path)))
+        if scenario not in ("zero", "omitted", "new-skip", "legacy", "missing-both"):
+            path = tmp_path / "other.xml"
+            other = _suite("other", [(*second[:2], scenario == "skip-focus")])
+            ET.ElementTree(other).write(path)
+            args.extend(("--require-passed", str(path)))
+    if expected is not None:
+        args.extend(("--require-added-in-focus", str(expected)))
+    monkeypatch.setattr(sys, "argv", args)
+    monkeypatch.chdir(tmp_path)
+    ok = scenario in ("complete", "zero", "legacy", "recovered-skip")
+    assert summary.main() == (0 if ok else 2)
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is ok
+    if scenario in ("no-baseline", "no-focus", "negative"):
+        assert result["error"] == "invalid_or_inconsistent_release_reports"
+        return
+    assert result["baseline"]["new_skips"] == []
+    details = result["focus"]
+    if scenario == "legacy":
+        assert "added" not in details
+        return
+    identity = "tests.test_panel::test_snapshot[wal]"
+    assert details["ok"] is ok
+    assert details["added"] == {
+        "expected": expected,
+        "actual": {"zero": 0, "missing-both": 1}.get(scenario, 2),
+        "not_in_focus": [identity] if scenario in ("omitted", "new-skip") else [],
+    }
+    assert details["focus_not_passed"] == ([identity] if scenario == "skip-focus" else [])
+    assert details["combined_not_passed"] == ([identity] if scenario == "skip-full" else [])
+
+
+@pytest.mark.parametrize("scenario", [
+    "match", "different-param", "different-module", "duplicate", "empty", "malformed",
+    "no-baseline", "no-focus", "skip", "omitted", "wrong-count", "extra",
+])
+def test_pinned_additions(tmp_path, monkeypatch, capsys, scenario):
+    suites = {name: [(name, "test_retained", False)] for name in summary.QT_SUITES}
+    suites["unit"] = [(module, test, False) for module, test in summary.REQUIRED]
+    baseline, current = tmp_path / "baseline", tmp_path / "current"
+    _write_reports(baseline, suites)
+    first = ("test_routes", "test_rule[http-in]", False)
+    second = ("test_routes", "test_rule[both]", False)
+    suites["unit"].extend([first, (*second[:2], scenario == "skip")])
+    _write_reports(current, suites)
+    focus = [first] if scenario == "omitted" else [first, second]
+    report = tmp_path / "focus.xml"
+    ET.ElementTree(_suite("focus", focus)).write(report)
+
+    one = "tests.test_routes::test_rule[http-in]"
+    two = "tests.test_routes::test_rule[both]"
+    expected = {
+        "different-param": "tests.test_routes::test_rule[socks-in]",
+        "different-module": "tests.test_other::test_rule[both]",
+        "duplicate": one,
+        "malformed": "test_rule[both]",
+    }.get(scenario, two)
+    names = [expected, one]
+    if scenario == "extra":
+        names = [one]
+    path = tmp_path / "added.txt"
+    path.write_text("" if scenario == "empty" else "\n".join(names) + "\n", encoding="utf-8")
+    args = ["release_ci_summary", str(current), "--require-added-list", str(path)]
+    if scenario != "no-baseline":
+        args.extend(("--baseline", str(baseline / "junit.xml")))
+    if scenario != "no-focus":
+        args.extend(("--require-passed", str(report)))
+    if scenario == "wrong-count":
+        args.extend(("--require-added-in-focus", "1"))
+    monkeypatch.setattr(sys, "argv", args)
+    assert summary.main() == (0 if scenario == "match" else 2)
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is (scenario == "match")
+    if scenario in ("no-baseline", "no-focus", "empty", "malformed", "duplicate"):
+        assert result["error"] == "invalid_or_inconsistent_release_reports"
+        return
+    details = result["focus"]
+    replaced = scenario in ("different-param", "different-module")
+    assert details["added"] == {
+        "actual": 2, "expected": 1 if scenario in ("extra", "wrong-count") else 2,
+        "missing": [expected] if replaced else [],
+        "unexpected": [two] if replaced or scenario == "extra" else [],
+        "not_in_focus": [two] if scenario == "omitted" else [],
+    }
+    assert details["combined_not_passed"] == ([two] if scenario == "skip" else [])

@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QInputDialog, QSizePolicy, QVBoxLayout,
 
 from . import listing
 from .pages import _button, _card, _scroll, confirm
-from .widgets import label, set_text
+from .widgets import label, set_text, tip, tone
 
 
 def plain(text: str = "", *, name: str = ""):
@@ -26,6 +26,8 @@ class Control:
     text: str
     invoke: Callable[[], None]
     enabled: bool = True
+    tooltip: str = ""
+    primary: bool = False
 
 
 class Item(QWidget):
@@ -65,6 +67,10 @@ class Item(QWidget):
             if button.text() != control.text:
                 button.setText(control.text)
                 button.setAccessibleName(control.text)
+            tip(button, control.tooltip)
+            if button.accessibleDescription() != control.tooltip:
+                button.setAccessibleDescription(control.tooltip)
+            tone(button, "primary" if control.primary and control.enabled else "", "objectName")
             button.setEnabled(control.enabled)
             button.show()
         for button in self.buttons[len(controls):]:
@@ -168,6 +174,7 @@ class Page(QWidget):
 
     def control(self, text: str, name: str, body: dict | None = None, *,
                 key: str = "", question: str = "", enabled: bool = True,
+                tooltip: str = "", primary: bool = False,
                 still_valid: Callable[[], bool] | None = None) -> Control:
         key = key or name
 
@@ -183,7 +190,7 @@ class Page(QWidget):
             if self.can_act(key) and (still_valid is None or still_valid()):
                 client.act(name, body or {}, key=key)
 
-        return Control(text, send, enabled and self.can_act(key))
+        return Control(text, send, enabled and self.can_act(key), tooltip, primary)
 
     def link(self, text: str, url: str) -> Control:
         target = QUrl(url)

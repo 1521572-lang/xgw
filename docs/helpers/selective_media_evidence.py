@@ -34,19 +34,30 @@ def read_rows(stream):
     return rows
 
 
+def _socket_reads(rows, start, end, owner):
+    for row in rows:
+        # A missing read or an ineligible phase interrupts the chain of counters.
+        valid = row.get("eligible_phase") is True if owner is None else row.get("state") == "read"
+        left, right = row.get("socket_start_unix"), row.get("socket_unix")
+        if not valid or not number(left) or not number(right) or not start <= left <= right <= end:
+            yield None
+            continue
+        samples = row.get("sockets", [])
+        counts = Counter(sample["socket"] for sample in samples)
+        yield left, right, {s["socket"]: s for s in samples if counts[s["socket"]] == 1}
+
+
 def read_intervals(rows, start, end, *, owner=None):
     """Only use socket reads fully inside the independently observed interval."""
     flows = {}
-    for before, after in pairwise(rows):
-        if owner is not None and any(row.get("state") != "read" for row in (before, after)):
+    for before, after in pairwise(_socket_reads(rows, start, end, owner)):
+        if before is None or after is None:
             continue
-        t0 = before.get("socket_start_unix")
-        t1 = after.get("socket_unix")
-        if (not number(t0) or not number(t1) or not start <= t0 < t1 <= end
-                or t1 - t0 > 2.5):
+        t0, left, old = before
+        right, t1, new = after
+        if left > right or not 0 < t1 - t0 <= 2.5:
             continue
-        old = {row["socket"]: row for row in before.get("sockets", [])}
-        for row in after.get("sockets", []):
+        for row in new.values():
             first = old.get(row["socket"])
             if not first or first["peer_ip"] != row["peer_ip"]:
                 continue
@@ -130,14 +141,13 @@ def analyze(player, sockets, gateway):
                   if started is not None and last < started]
     baseline = [max((row[i] for row in background if row[i] is not None), default=None)
                 for i in range(3)]
-    playback = [row for row in player if row.get("eligible_phase") is True]
     unmatched_reasons = Counter()
     unmatched_windows = []
     for start, end, _, pid, values, groups in windows:
         if started is None or end <= started:
             continue
         counters["comparable_windows"] += 1
-        client_flows = read_intervals(playback, max(start, started), end)
+        client_flows = read_intervals(player, max(start, started), end)
         marked_flows = read_intervals(sockets, max(start, started), end, owner=pid)
         if not correlated(client_flows, marked_flows):
             continue

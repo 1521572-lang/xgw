@@ -1215,3 +1215,135 @@ def test_the_button_works_without_background_speed_measurements(daemon):
     assert daemon.speed_one_pending() == []
     _step(daemon)
     assert daemon.measured[measured:] == [second]
+
+
+@pytest.mark.parametrize("transition", ["reset", "new_choice", "unpin"])
+def test_rustdesk_zapret_change_preserves_only_current_vpn(daemon, monkeypatch, transition):
+    first, second = _start(daemon)
+    daemon._save_pin({"tag": first, "until": None})
+    daemon.api.pin("auto", first)
+    base = engine.read_json(daemon.paths.xray_config_file)
+    daemon.cfg.zapret2.mode = "selective"
+    target = zapret2.patch(base, daemon.cfg, enabled=True)
+    original = daemon.applier.apply_api_only
+
+    def change(*args, **kwargs):
+        outcome = original(*args, **kwargs)
+        daemon.api.unpin("auto")
+        if transition == "new_choice":
+            daemon.api.pin("auto", second)
+        elif transition == "unpin":
+            daemon._save_pin(None)
+        return outcome
+
+    monkeypatch.setattr(daemon.applier, "apply_api_only", change)
+    assert daemon._zapret2_apply(target, base)
+    expected = {"reset": first, "new_choice": second, "unpin": None}
+    assert daemon.api.state.override == expected[transition]
+
+
+def test_mobile_groups_persist_after_refresh_and_revoke_stale_routes(daemon):
+    from xgw.generator import builder
+
+    original = daemon.source
+    node, *others = original.nodes
+    mobile = replace(node, name="БЕЛ. списки", source="mobile")
+    daemon.source = replace(original, nodes=[mobile, *others])
+    daemon.cfg.managed.mobile_lists = True
+    _start(daemon)
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    info = next(row for row in builder.applied_nodes(applied, daemon.source.nodes)
+                if row.fingerprint == node.fingerprint)
+    daemon._save_pin({"tag": info.tag, "until": None, "name": "старое имя"})
+    daemon.api.pin("auto", info.tag)
+    atomic_write_json(daemon.paths.pending_config_file, applied)
+    assert any(row.get("mobile") for row in engine.load_inventory(daemon.paths))
+    successor = _make(daemon.paths, source=daemon.source)
+    try:
+        successor.t = daemon.t
+        successor.api = daemon.api
+        successor.adopt(daemon)
+        assert successor.refresh_pending and successor.inventory is None
+        successor.tick()
+        assert not successor.paths.pending_config_file.exists()
+        assert successor._pin() is None and successor.api.state.override != info.tag
+        for _ in range(3):
+            _step(successor)
+        assert all(n.fingerprint != node.fingerprint for n in successor.inventory.nodes)
+        successor._save_inventory(successor.inventory)
+        rows = engine.load_inventory(successor.paths)
+        assert any(row["fingerprint"] == node.fingerprint and row.get("mobile") for row in rows)
+        assert info.tag not in successor.tags("proxy") + successor.tags("spare")
+    finally:
+        successor.store.close()
+
+
+@pytest.mark.parametrize("renamed", [True, False], ids=["relabeled", "replaced"])
+def test_mobile_only_feed_cannot_reuse_old_pin_or_create_direct_route(daemon, renamed):
+    first, _second = _start(daemon)
+    old_tags = {node.tag for node in daemon.view()}
+    assert first in old_tags
+    daemon._save_pin({"tag": first, "name": "старое имя", "until": None})
+    daemon.api.pin("auto", first)
+    old = engine.read_json(daemon.paths.xray_config_file)
+    atomic_write_json(daemon.paths.pending_config_file, old)
+    daemon.source = replace(daemon.source, nodes=[
+        replace(node, name="Список для LTE",
+                fingerprint=node.fingerprint if renamed else f"{index:08x}")
+        for index, node in enumerate(daemon.source.nodes)
+    ])
+    daemon.request_refresh()
+    _step(daemon)
+    _step(daemon)
+    # tags() enumerates raw outbounds. Only applied_nodes() excludes the
+    # blackhole placeholders required by the existing routing rules.
+    assert not daemon.view()
+    assert daemon._pin() is None and daemon.api.state.override is None
+    assert not daemon.paths.pending_config_file.exists()
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    by_tag = {row["tag"]: row for row in applied["outbounds"]}
+    assert all(by_tag[tag] == {"tag": tag, "protocol": "blackhole", "settings": {}}
+               for tag in old_tags)
+    assert applied["routing"] == old["routing"]
+    assert not daemon.status()["members"] and not daemon.status()["spares"]
+    assert daemon.status()["state"] == "ALL_DEAD"
+    assert daemon._sub_failing_since is None
+    rows = engine.load_inventory(daemon.paths)
+    assert rows and all(row.get("mobile") for row in rows)
+    # A fresh process must reach the same decision before the next feed arrives.
+    restarted = _make(daemon.paths, source=daemon.source)
+    try:
+        restarted.t = daemon.t
+        restarted.tick()
+        assert not restarted.view() and restarted._pin() is None
+        assert restarted.status()["state"] == "ALL_DEAD"
+    finally:
+        restarted.store.close()
+
+
+def test_label_during_partial_refresh_retires_old_pin_and_pending_config(daemon):
+    from types import SimpleNamespace
+
+    from xgw.generator import builder
+
+    first, second = _start(daemon)
+    daemon._save_pin({"tag": first, "until": None})
+    daemon.api.pin("auto", first)
+    base = engine.read_json(daemon.paths.xray_config_file)
+    atomic_write_json(daemon.paths.pending_config_file, base)
+    inventory = daemon.inventory
+    view = builder.applied_nodes(base, inventory.nodes)
+    key = next(info.fingerprint for info in view if info.tag == first)
+    node = next(n for n in inventory.nodes if n.fingerprint == key)
+    partial = engine.Inventory([replace(node, name="Белые списки")], complete=False)
+    daemon._fetch = SimpleNamespace(error=None, inventory=partial, urgent=False, asked=False)
+    assert daemon._refresh_done(daemon.clock(), urgent=False)
+    assert daemon.api.state.override is None and daemon._pin() is None
+    assert not daemon.paths.pending_config_file.exists()
+    assert all(n.fingerprint != key for n in daemon.inventory.nodes)
+    applied = engine.read_json(daemon.paths.xray_config_file)
+    by_tag = {row["tag"]: row for row in applied["outbounds"]}
+    assert by_tag[first]["protocol"] == "blackhole"
+    assert by_tag[second]["protocol"] != "blackhole"
+    assert first not in {n.tag for n in builder.applied_nodes(applied)}
+    assert not daemon._retire_excluded({key}, applied)

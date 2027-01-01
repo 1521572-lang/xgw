@@ -6,16 +6,21 @@ import argparse
 import json
 import re
 import sys
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
 from xgw.apply.applier import ApplyOutcome
 from xgw.engine import describe
 from xgw.generator.diff import RESTART_SECTIONS
+from xgw.watch.states import State
 
 from .background_build import log_body
 
 UNIT = "xgw.service"
+HEALTH_STATES = frozenset(state.value for state in State)
+# The notifier repeats the destination as the event kind. Ignore free-form detail.
+HEALTH_TRANSITION = re.compile(r"^(\w+): (\w+) → \1: ")
 EVENTS = {
     "build_started": "сборка конфига начата —",
     "build_discarded": "устаревшая сборка конфига отброшена без применения",
@@ -35,7 +40,33 @@ RELATED_APPLY = {
     "apply: профиль обхода: ": "profile_apply",
 }
 RELATED_OUTCOMES = {**OUTCOMES, "unchanged": describe(ApplyOutcome("unchanged"))}
+# _report() includes the build reason before the outcome. Keep unknown text
+# private even when it contains a recognizable outcome or another prefix.
+APPLY_SOURCES = {
+    ROTATION_APPLY: "rotation",
+    **RELATED_APPLY,
+    "apply: обновление подписки: ": "subscription",
+    "apply: изменение настроек: ": "settings",
+    "apply: отложенный перезапуск: ": "pending_restart",
+    "apply: смена резервного сервера: ": "reserve",
+    "apply: перевод запасного в работу: ": "promotion",
+    "apply: замена придушенного участника: ": "throttled",
+    "apply: смена адреса проб ядра: ": "probe_target",
+    "apply: свой сервер устройства: ": "device",
+    "apply: появился Docker: контейнерам нужен inbound TUN: ": "docker_tun",
+    "apply: конфиг sing-box (окно перезапуска): ": "singbox_window",
+    "apply: sing-box снова работает: ": "singbox_recovered",
+    "apply: sing-box не поднимается: ": "singbox_failed",
+    "apply: Возврат к поколениям sing-box: ": "singbox_generation",
+    "apply: zapret2: маршрут: ": "zapret2_route",
+    "apply: YouTube: выход для видео: ": "youtube_route",
+}
 PREPARE_WARNING = EVENTS["generation_prepare_failed"] + " "
+PREPARE_ABORT = "поколение sing-box не подготовлено; прежнее сохранено"
+PREPARE_SOURCES = {
+    f"config: {prefix.removeprefix('apply: ')}{PREPARE_ABORT}": source
+    for prefix, source in APPLY_SOURCES.items()
+}
 XRAY_RESTART_REQUIRED = "смена поколения потребовала бы перезапуска Xray"
 XRAY_RESTART_SECTION_LABELS = {
     **{f"секция {name}": name for name in (*RESTART_SECTIONS, "dns")},
@@ -109,6 +140,103 @@ class _RotationErrorSpacing:
         }
 
 
+def _profile_notice(body: str) -> str | None:
+    """Classify daemon notices by their action, never by the private server label."""
+    if not body.startswith(("profile: ", "fragment: ")):
+        return None
+    _, separator, action = body.partition(") ")
+    if not separator:
+        return "other"
+    if action.startswith("в работе не отвечает"):
+        return "member_failure"
+    if action.startswith("не отвечает на профиле «") and "» — пробую «" in action:
+        return "next_trial"
+    if action.startswith("не отвечает ни на одном профиле — возвращён «"):
+        return "exhausted"
+    if action.startswith("на профиле «") and "» не отвечает — возвращён «" in action:
+        return "failed_recheck"
+    if action.startswith("отвечает на профиле «") and "» — он закреплён " in action:
+        return "kept"
+    if action.startswith(("отвечает и на профиле «", "отвечает и без ")):
+        return "base_restored"
+    if action.startswith(("отвечает только с дроблением ", "отвечает только с нарезкой ")):
+        return "kept"
+    if action.startswith(("не отвечает и с дроблением ", "без дробления ", "без нарезки ")):
+        # Older Xray notices do not distinguish a failed recheck from an exhausted ladder.
+        return "fragment_return"
+    return "other"
+
+
+class _AssemblyIntervals:
+    """Pair only visible build boundaries. Log gaps are not a health window."""
+
+    def __init__(self):
+        self.started = self.closed = self.last_stamp = None
+        self.source = None
+        self.gaps = []
+        self.pairs = {}
+        self.unpaired = self.ambiguous = self.regressions = 0
+        self.durations = {"build_finished": [], "build_discarded": []}
+        self.after_discard = []
+        self.last_close = None
+
+    def observe(self, stamp: int, event: str | None, source: str | None) -> None:
+        if self.last_stamp is not None and stamp < self.last_stamp:
+            self.regressions += 1
+            self.started = self.closed = None
+        self.last_stamp = stamp
+        if event == "build_started":
+            if self.started is not None:
+                self.unpaired += 1
+            if self.closed is not None:
+                self.gaps.append(stamp - self.closed)
+                if self.last_close == "build_discarded":
+                    self.after_discard.append(stamp - self.closed)
+            self.started, self.closed, self.source = stamp, None, None
+        elif event in ("build_finished", "build_discarded"):
+            if self.started is None:
+                self.unpaired += 1
+                self.closed = None
+                return
+            if event == "build_finished":
+                label = self.source or "unknown"
+                self.pairs[label] = self.pairs.get(label, 0) + 1
+            self.durations[event].append(stamp - self.started)
+            self.last_close = event
+            self.started, self.closed = None, stamp
+        elif source is not None and self.started is not None:
+            self.source = source if self.source is None else "ambiguous"
+            if self.source == "ambiguous":
+                self.ambiguous += 1
+
+    def summary(self) -> dict:
+        return {
+            "finished_by_source": self.pairs, "unpaired_boundaries": self.unpaired,
+            "open_at_end": self.started is not None, "ambiguous_applies": self.ambiguous,
+            "clock_regressions": self.regressions, "gaps": len(self.gaps),
+            "gaps_at_least_300s": sum(gap >= 300_000_000 for gap in self.gaps),
+            "min_gap_us": min(self.gaps, default=None), "max_gap_us": max(self.gaps, default=None),
+        }
+
+    def activity(self) -> dict:
+        """Only paired durations and interior gaps count. Edges remain unknown."""
+        durations = {
+            outcome: {"count": len(values), "total_us": sum(values),
+                      "min_us": min(values, default=None), "max_us": max(values, default=None)}
+            for outcome, values in self.durations.items()
+        }
+        return {
+            "durations": durations,
+            "gap_buckets": {
+                "under_60s": sum(gap < 60_000_000 for gap in self.gaps),
+                "from_60_to_under_300s": sum(60_000_000 <= gap < 300_000_000 for gap in self.gaps),
+                "at_least_300s": sum(gap >= 300_000_000 for gap in self.gaps),
+            },
+            "after_discard": {"count": len(self.after_discard),
+                              "max_gap_us": max(self.after_discard, default=None)},
+        }
+
+
 def _xray_restart_labels(reason: str) -> set[str | None]:
     prefix = XRAY_RESTART_REQUIRED + ": "
     if not reason.startswith(prefix):
@@ -122,14 +250,66 @@ def _apply_mode(value: str, descriptions: dict[str, str]) -> str | None:
                  if value == text or value.startswith((text + ":", text + " ("))), None)
 
 
+def _preparation_history(timeline: list[dict]) -> dict:
+    """Attribute a refusal only to a visible, unambiguous build with a terminal notice.
+
+    A rating proposal alone is insufficient. A newer request can replace it before
+    preparation, and a failed resume can still be followed by a normal apply.
+    """
+    attempts = []
+    started = None
+    pending = []
+    applied = False
+    previous = None
+    for row in timeline:
+        stamp = row["offset_us"]
+        if previous is not None and stamp < previous:
+            return {"status": "CLOCK_REGRESSION", "attempts": [], "by_source": {}}
+        previous = stamp
+        event = row["event"]
+        if event == "build_started":
+            started, pending, applied = stamp, [], False
+        elif event == "generation_prepare_failed":
+            attempt = {"start_us": started, "failed_us": stamp, "terminal_us": None,
+                       "source": None, "outcome": "unconfirmed"}
+            attempts.append(attempt)
+            if started is not None:
+                pending.append(attempt)
+        elif event == "apply" and started is not None:
+            applied = True
+        elif event in ("build_finished", "build_discarded", "preparation_aborted"):
+            for attempt in pending:
+                attempt["terminal_us"] = stamp
+                if event == "build_discarded":
+                    attempt["outcome"] = "discarded"
+                elif event == "build_finished":
+                    attempt["outcome"] = "finished"
+                elif len(pending) == 1 and not applied and row["source"] != "other":
+                    attempt.update(outcome="aborted", source=row["source"])
+            started, pending, applied = None, [], False
+    return {
+        "status": "OBSERVED", "attempts": attempts,
+        "by_source": dict(Counter(item["source"] for item in attempts if item["source"])),
+    }
+
+
 def summarize(
     lines: Iterable[str], invocation: str, *, window: tuple[int, int] | None = None,
     include_spacing: bool = False, include_event_ages: bool = False,
     include_restart_sections: bool = False, include_related_changes: bool = False,
+    include_apply_sources: bool = False, include_assembly_intervals: bool = False,
+    include_profile_history: bool = False, include_timeline: bool = False,
+    include_preparation_history: bool = False,
 ) -> dict:
     """Count events for one invocation, optionally in a half-open microsecond interval."""
     if include_event_ages and window is None:
         raise ValueError("event ages require a fixed window")
+    if (include_timeline or include_preparation_history) and window is None:
+        raise ValueError("timeline requires a fixed window")
+    if (include_assembly_intervals or include_profile_history) and window is None:
+        raise ValueError("assembly intervals require a fixed window")
+    intervals = _AssemblyIntervals() if include_assembly_intervals or include_profile_history else None
+    notices = Counter()
     latest = dict.fromkeys((*EVENTS, "xray_restart_required")) if include_event_ages else None
     counts = dict.fromkeys(EVENTS, 0)
     outcomes = dict.fromkeys(APPLY_MODES, 0)
@@ -147,6 +327,11 @@ def summarize(
          for name in RELATED_APPLY.values()} if include_related_changes else None
     )
     rating_proposals = 0
+    sources: dict[str, dict[str, int]] = {}
+    classify_applies = (include_apply_sources or include_timeline or include_preparation_history
+                        or intervals is not None)
+    timeline = []
+    failure_timeline = [] if include_timeline and include_restart_sections else None
     for line in lines:
         try:
             row = json.loads(line)
@@ -171,6 +356,42 @@ def summarize(
             first = timestamp if first is None else min(first, timestamp)
             last = timestamp if last is None else max(last, timestamp)
         body = log_body(row["MESSAGE"])
+        if failure_timeline is not None and (match := HEALTH_TRANSITION.match(body)):
+            current, previous = match.groups()
+            if previous in HEALTH_STATES and current in HEALTH_STATES and previous != current:
+                failure_timeline.append({
+                    "offset_us": timestamp - window[0], "event": "health_transition",
+                    "previous": previous, "current": current,
+                })
+        if include_profile_history:
+            action = _profile_notice(body)
+            if action is not None:
+                notices[action] += 1
+        source = None
+        if classify_applies and body.startswith("apply: "):
+            source, outcome = "other", "unknown"
+            for prefix, label in APPLY_SOURCES.items():
+                if body.startswith(prefix):
+                    source = label
+                    mode = _apply_mode(body.removeprefix(prefix), RELATED_OUTCOMES)
+                    outcome = mode or "unknown"
+                    break
+            bucket = sources.setdefault(source, {})
+            bucket[outcome] = bucket.get(outcome, 0) + 1
+        event = next((name for name, prefix in EVENTS.items() if body.startswith(prefix)), None)
+        if include_timeline or include_preparation_history:
+            # Only relative times and classified labels leave the journal reader.
+            if include_preparation_history and body.startswith("config: ") and body.endswith(PREPARE_ABORT):
+                timeline.append({"offset_us": timestamp - window[0], "event": "preparation_aborted",
+                                 "source": PREPARE_SOURCES.get(body, "other")})
+            elif source is not None:
+                timeline.append({"offset_us": timestamp - window[0], "event": "apply",
+                                 "source": source, "outcome": outcome})
+            elif event is not None or body.startswith(RATING_PROPOSAL):
+                timeline.append({"offset_us": timestamp - window[0],
+                                 "event": event or "rating_rebalance_proposed"})
+        if intervals is not None:
+            intervals.observe(timestamp, event, source)
         if related_applies is not None:
             if body.startswith(RATING_PROPOSAL):
                 rating_proposals += 1
@@ -186,7 +407,6 @@ def summarize(
                 outcomes[mode] += 1
                 last_event = "rotation_apply_" + mode
             continue
-        event = next((name for name, prefix in EVENTS.items() if body.startswith(prefix)), None)
         if event is not None:
             counts[event] += 1
             last_event = event
@@ -196,8 +416,18 @@ def summarize(
                 kind = next((kind for kind, text in PREPARE_REASONS if reason.startswith(text)),
                             "other")
                 failures[kind] += 1
+                if failure_timeline is not None:
+                    failure_timeline.append({
+                        "offset_us": timestamp - window[0], "event": event, "reason": kind,
+                    })
                 if include_restart_sections and kind == "xray_restart_required":
-                    for section in _xray_restart_labels(reason):
+                    labels = _xray_restart_labels(reason)
+                    if failure_timeline is not None:
+                        failure_timeline[-1].update(
+                            sections=sorted(label for label in labels if label is not None),
+                            unclassified_section=None in labels,
+                        )
+                    for section in labels:
                         if section is None:
                             unclassified_restart_records += 1
                         else:
@@ -237,6 +467,18 @@ def summarize(
     if related_applies is not None:
         result["related_changes"] = {"rating_rebalance_proposals": rating_proposals,
                                      **related_applies}
+    if include_apply_sources:
+        result["apply_sources"] = sources
+    if include_timeline:
+        result["timeline"] = timeline
+    if include_preparation_history:
+        result["preparation_history"] = _preparation_history(timeline)
+    if failure_timeline is not None:
+        result["failure_timeline"] = failure_timeline
+    if intervals is not None:
+        result["assembly_intervals"] = intervals.summary()
+    if include_profile_history:
+        result["profile_history"] = {**intervals.activity(), "notices": dict(notices)}
     return result
 
 

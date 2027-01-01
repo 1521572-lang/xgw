@@ -117,7 +117,7 @@ def load(path: Path) -> tuple[dict, str]:
     empty: dict = {
         "subscriptions": [], "links": [], "disabled": [], "removed": [], "devices": [],
         "routes": [], "priority": {}, "sticky": None, "kernel_direct": None,
-        "kernel_devices": [], "core": {},
+        "kernel_devices": [], "core": {}, "mobile_lists": False,
         "tailscale": {"serve": "", "route": None, "funnel": "", "direct": []},
         "free_pool_mode": None, "free_pool_pin": "", "free_pool_selection": None,
         "hidden_subscriptions": [],
@@ -185,6 +185,7 @@ def load(path: Path) -> tuple[dict, str]:
         "core": _core(raw.get("core")),
         # Основной сервер (speed.sticky) включён или выключен переключателем в панели.
         "sticky": raw["sticky"] if isinstance(raw.get("sticky"), bool) else None,
+        "mobile_lists": raw.get("mobile_lists") is True,
         # Российские адреса мимо Xray: у самой машины и контейнеров (routing.kernel_direct) и
         # у устройств сети ({mac, ip, name}, адрес закрепляется арендой) — переключатели в панели.
         "kernel_direct": raw["kernel_direct"] if isinstance(raw.get("kernel_direct"), bool)
@@ -775,6 +776,20 @@ def set_core(path: Path, fingerprints: list[str], core: str) -> bool:
         if cores == before:
             return False
         data["core"] = dict(list(cores.items())[-MAX_SERVERS:])
+        return True
+
+    return _update(path, change)
+
+
+def set_mobile_lists(path: Path, value: bool) -> bool:
+    """Only explicit consent enables mobile-list endpoints across subscriptions."""
+    if not isinstance(value, bool):
+        raise ManagedError("ожидается true или false")
+
+    def change(data: dict) -> bool:
+        if data["mobile_lists"] is value:
+            return False
+        data["mobile_lists"] = value
         return True
 
     return _update(path, change)

@@ -77,8 +77,8 @@ def default_tls_context() -> ssl.SSLContext:
         context = ssl.create_default_context()
         _tls_cache = (stamp, context)
         return context
-# Шифрованные резолверы: ответ DoH (https://) и DoT (tls://) подписан сертификатом резолвера,
-# и провайдер его не подменит. Обычный udp:// провайдер перехватывает на порту 53 и на имя
+# У DoH и DoT сертификат удостоверяет сервер TLS. Это не проверка DNSSEC.
+# Обычный udp:// провайдер перехватывает на порту 53 и на имя
 # из реестра блокировок отвечает адресом заглушки — для доменов подписок такие резолверы не
 # спрашиваются вовсе (0.2.0, п. 1.1 рекомендаций к аудиту).
 ENCRYPTED_SCHEMES = ("https://", "tls://")
@@ -901,15 +901,17 @@ def _dns_query(name: str, qtype: int = 1) -> bytes:
     except UnicodeError as exc:
         raise ResolveError(f"недопустимое имя: {name}") from exc
     labels = ascii_name.split(b".")
-    if not ascii_name or any(not label or len(label) > 63 for label in labels):
+    if len(ascii_name) > 253 or any(not label or len(label) > 63 for label in labels):
         raise ResolveError(f"недопустимое имя: {name}")
     qname = b"".join(bytes([len(label)]) + label for label in labels) + b"\x00"
     return header + qname + struct.pack(">HH", qtype, 1)
 
 
-def _skip_name(payload: bytes, offset: int) -> int:
+def _read_name(payload: bytes, offset: int) -> tuple[tuple[bytes, ...], int]:
     end: int | None = None
     jumps = 0
+    labels = []
+    size = 1
     while True:
         if offset >= len(payload):
             raise ResolveError("битый DNS-ответ: обрезано имя")
@@ -919,43 +921,88 @@ def _skip_name(payload: bytes, offset: int) -> int:
                 raise ResolveError("битый DNS-ответ: обрезан указатель")
             if end is None:
                 end = offset + 2
-            offset = ((length & 0x3F) << 8) | payload[offset + 1]
+            pointer = ((length & 0x3F) << 8) | payload[offset + 1]
+            if not 12 <= pointer < offset:
+                raise ResolveError("битый DNS-ответ: неверный указатель")
+            offset = pointer
             jumps += 1
-            if jumps > 8:
+            if jumps > 32:
                 raise ResolveError("битый DNS-ответ: зацикленное имя")
             continue
         offset += 1
         if length == 0:
-            return end if end is not None else offset
+            return tuple(labels), end if end is not None else offset
+        size += length + 1
+        if length > 63 or size > 255 or offset + length > len(payload):
+            raise ResolveError("битый DNS-ответ: неверная длина имени")
+        labels.append(payload[offset:offset + length].lower())
         offset += length
+
+
+def _skip_name(payload: bytes, offset: int) -> int:
+    return _read_name(payload, offset)[1]
+
+
+def _matches_query(payload: bytes, query: bytes) -> bool:
+    # Вопрос один, перед ним нет имён для сжатия. Сверяем до разбора RCODE, в том числе
+    # для NXDOMAIN, иначе чужой отрицательный ответ отправит сервер в карантин.
+    return (len(payload) >= len(query) and payload[:2] == query[:2]
+            and payload[2] & 0xF8 == 0x80 and payload[4:6] == b"\x00\x01"
+            and payload[12:len(query)].lower() == query[12:].lower())
 
 
 def _parse_a_answers(payload: bytes) -> list[str]:
     """Адреса IPv4 из ответа. Пустой список — имя есть, но A-записей у него нет."""
     if len(payload) < 12:
         raise ResolveError("битый DNS-ответ: короче заголовка")
+    if payload[2] & 0xFA != 0x80:
+        raise ResolveError("битый DNS-ответ: неподходящие флаги или обрезанный ответ")
     rcode = payload[3] & 0x0F
-    if rcode == 3:
-        raise NoSuchDomain("такого имени нет (NXDOMAIN)")
-    if rcode:
+    if rcode not in (0, 3):
         # SERVFAIL, REFUSED и прочее — сбой резолвера, а не сведения о домене.
         raise ResolveError(f"резолвер ответил ошибкой (RCODE {rcode})")
-    qdcount, ancount = struct.unpack(">HH", payload[4:8])
-    offset = 12
-    for _ in range(qdcount):
-        offset = _skip_name(payload, offset) + 4
-    ips: list[str] = []
-    for _ in range(ancount):
-        offset = _skip_name(payload, offset)
+    qdcount, ancount, nscount, arcount = struct.unpack(">HHHH", payload[4:12])
+    if qdcount != 1:
+        raise ResolveError("битый DNS-ответ: ожидался один вопрос")
+    name, offset = _read_name(payload, 12)
+    offset += 4
+    aliases = {}
+    addresses = {}
+    for index in range(ancount + nscount + arcount):
+        owner, offset = _read_name(payload, offset)
         if offset + 10 > len(payload):
             raise ResolveError("битый DNS-ответ: обрезана запись")
-        rtype, _rclass, _ttl, rdlength = struct.unpack(">HHIH", payload[offset : offset + 10])
+        rtype, rclass, _ttl, rdlength = struct.unpack(">HHIH", payload[offset : offset + 10])
         offset += 10
-        rdata = payload[offset : offset + rdlength]
+        start = offset
         offset += rdlength
-        if rtype == 1 and rdlength == 4 and len(rdata) == 4:
-            ips.append(socket.inet_ntoa(rdata))
-    return ips
+        if offset > len(payload):
+            raise ResolveError("битый DNS-ответ: обрезаны данные")
+        if index >= ancount:
+            continue
+        if rclass != 1:
+            raise ResolveError("битый DNS-ответ: неверный класс ответа")
+        if rtype == 1:
+            if rdlength != 4:
+                raise ResolveError("битый DNS-ответ: неверная длина A")
+            addresses.setdefault(owner, []).append(socket.inet_ntoa(payload[start:offset]))
+        elif rtype == 5:
+            target, end = _read_name(payload, start)
+            if end != offset or aliases.setdefault(owner, target) != target:
+                raise ResolveError("битый DNS-ответ: неверный CNAME")
+    if offset != len(payload):
+        raise ResolveError("битый DNS-ответ: длина не совпадает с заголовком")
+    seen = set()
+    while name in aliases:
+        if name in seen or name in addresses:
+            raise ResolveError("битый DNS-ответ: противоречивый CNAME")
+        seen.add(name)
+        name = aliases[name]
+    if addresses and (name not in addresses or rcode == 3):
+        raise ResolveError("битый DNS-ответ: A не соответствует вопросу или RCODE")
+    if rcode == 3:
+        raise NoSuchDomain("такого имени нет (NXDOMAIN)")
+    return addresses.get(name, [])
 
 
 def doh_query(
@@ -964,6 +1011,8 @@ def doh_query(
     proxy: tuple[str, int] | AuthenticatedProxy | None = None,
 ) -> list[str]:
     parts = urlsplit(bootstrap_url)
+    if parts.scheme != "https" or not parts.hostname or parts.username is not None:
+        raise ResolveError("для DoH нужен HTTPS без учётных данных")
     path = parts.path or "/dns-query"
     wire = _dns_query(name)
     encoded = base64.urlsafe_b64encode(wire).rstrip(b"=").decode("ascii")
@@ -973,13 +1022,17 @@ def doh_query(
         # Проба закреплена за одним TLS-резолвером и служебным входом VPN.
         result = _request_once(url, headers, timeout, None, proxy=proxy, cancel=cancel,
                                max_body=65535)
-        if result.body[:2] != wire[:2] and result.status == 200:
-            raise ResolveError("ответ DoH на чужой запрос")
     else:
         result = fetch_url(url, headers=headers, timeout=timeout, mark=mark,
-                           retries=0, cancel=cancel, proxy=proxy)
+                           retries=0, cancel=cancel, proxy=proxy, max_body=65535,
+                           follow_redirects=False)
     if result.status != 200:
-        raise ResolveError(f"DoH {masking.mask_url(bootstrap_url)}: HTTP {result.status}")
+        raise ResolveError(f"DoH: HTTP {result.status}")
+    if not _matches_query(result.body, wire):
+        raise ResolveError("ответ DoH на чужой запрос")
+    media_type = result.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if media_type != "application/dns-message":
+        raise ResolveError("неверный тип ответа DoH")
     return _parse_a_answers(result.body)
 
 
@@ -998,7 +1051,7 @@ def plain_dns(
                 raise TimeoutError("нет ответа DNS")
             data, peer = wait_io(sock, lambda: sock.recvfrom(4096), remaining, cancel)
             # Чужие и подложенные датаграммы пропускаем: сверяем отправителя и ID запроса.
-            if peer[0] == server and data[:2] == wire[:2]:
+            if peer == (server, port) and _matches_query(data, wire):
                 return _parse_a_answers(data)
     finally:
         sock.close()
@@ -1047,7 +1100,7 @@ def dot_query(
     finally:
         with contextlib.suppress(OSError):
             sock.close()
-    if payload[:2] != wire[:2]:
+    if not _matches_query(payload, wire):
         raise ResolveError("ответ DoT на чужой запрос")
     return _parse_a_answers(payload)
 
@@ -1073,8 +1126,8 @@ def resolve_domain(
     public_only — адреса служебных сетей (is_bogon) отбрасываются: ответ из одних таких —
     подмена, резолвер считается отказавшим, и спрашивается следующий.
 
-    NoSuchDomain — адресов нет ни у кого, и хотя бы один резолвер ответил
-    определённо (NXDOMAIN или пустой ответ); прочие сбои — ResolveError. cancel — см. fetch_url.
+    NoSuchDomain — нет адресов и получен NXDOMAIN либо пустой ответ. При наличии DoH/DoT
+    учитываем только их отрицательные ответы. Прочие сбои — ResolveError. cancel — см. fetch_url.
     proxy — шифрованные резолверы спрашиваются через CONNECT-туннель; о прямой доступности
     резолвера такой ответ не говорит, поэтому память RESOLVER_PAUSE он не меняет.
     """
@@ -1084,6 +1137,7 @@ def resolve_domain(
     went_down = resolver_failed if proxy is None else (lambda _entry: None)
     answered = resolver_answered if proxy is None else (lambda _entry: None)
     entries = encrypted(bootstrap) if proxy is not None else bootstrap
+    has_tls = bool(encrypted(entries))
     for entry in resolver_order(entries):
         if cancel is not None and cancel.is_set():
             raise Cancelled
@@ -1111,11 +1165,15 @@ def resolve_domain(
             answered(entry)
             if ips:
                 return sorted(set(ips), key=ipaddress.ip_address)
-            absent = absent or "у имени нет адреса IPv4"
+            if not has_tls or entry.startswith(ENCRYPTED_SCHEMES):
+                absent = absent or "у имени нет адреса IPv4"
             errors.append(f"{masking.mask_url(entry)}: пустой ответ")
         except NoSuchDomain as exc:
             answered(entry)  # ответил — определённо, а не сбой
-            absent = str(exc)
+            # Если зашифрованные резолверы молчат, один UDP-ответ не подтверждает
+            # отсутствие имени. ResolveError позволяет движку проверить имя через VPN.
+            if not has_tls or entry.startswith(ENCRYPTED_SCHEMES):
+                absent = str(exc)
             errors.append(f"{masking.mask_url(entry)}: {exc}")
         except Cancelled:
             raise

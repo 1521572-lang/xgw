@@ -334,16 +334,50 @@ def standalone_route(config: dict, *, enabled: bool) -> dict:
     return result
 
 
+_RUSTDESK_PREFIX = "xgw-rustdesk-"
+RUSTDESK_TCP = "21115-21119"
+RUSTDESK_UDP = "21116"
+
+
+def _rustdesk_routes(rules: list[dict], cfg: Config, balancer: str) -> None:
+    """Keep ID, NAT test and relay on the same policy even across GeoIP regions."""
+    # The private-address boundary identifies the generated gateway layout. Do
+    # not infer a place to insert exceptions in a partial or foreign ruleset.
+    boundary = next((i for i, row in enumerate(rules)
+                     if row.get("ip") == ["geoip:private"]
+                     and row.get("outboundTag") == "direct"), None)
+    if boundary is None:
+        return
+    # Preserve more specific device assignments ahead of this port policy.
+    targets = [row for row in rules[boundary + 1:]
+               if row.keys() in ({"type", "source", "outboundTag"},
+                                 {"type", "source", "balancerTag"})]
+    targets.append({"type": "field", **({"outboundTag": "direct"}
+                    if cfg.routing.rustdesk_direct is True else {"balancerTag": balancer})})
+    rules[boundary + 1:boundary + 1] = [
+        {**target, "ruleTag": f"{_RUSTDESK_PREFIX}{index}-{network}",
+         "inboundTag": ["tproxy-in", "tproxy-in6", "tun-in"],
+         "network": network, "port": port}
+        for index, target in enumerate(targets)
+        for network, port in (("tcp", RUSTDESK_TCP), ("udp", RUSTDESK_UDP))
+    ]
+
+
 def patch(config: dict, cfg: Config, *, enabled: bool = False, probe: bool = True) -> dict:
     """Статические вход/выход и временное правило. Полная сборка всегда начинает с VPN."""
     from .generator import builder
 
     result = copy.deepcopy(config)
     rules = [r for r in result["routing"]["rules"]
-             if r.get("outboundTag") != OUT and r.get("inboundTag") != [PROBE]]
+             if r.get("outboundTag") != OUT and r.get("inboundTag") != [PROBE]
+             and not re.fullmatch(_RUSTDESK_PREFIX + r"[0-9]+-(tcp|udp)",
+                                  str(r.get("ruleTag", "")))]
     result["routing"]["rules"] = rules
     result["inbounds"] = [i for i in result["inbounds"] if i.get("tag") != PROBE]
     result["outbounds"] = [o for o in result["outbounds"] if o.get("tag") != OUT]
+    selective = cfg.zapret2.mode == "selective" and not builder.applied_whole(config)
+    if selective:
+        _rustdesk_routes(rules, cfg, builder.BALANCER_TAG)
     if not probe or not cfg.zapret2.probe_enabled:
         return result
     password, _ = builder.probe_state(config)
@@ -362,14 +396,26 @@ def patch(config: dict, cfg: Config, *, enabled: bool = False, probe: bool = Tru
          "network": "tcp", "port": "443", "outboundTag": OUT},
         {"type": "field", "inboundTag": [PROBE], "outboundTag": "block"},
     ]
-    if enabled and cfg.zapret2.mode == "selective" and not builder.applied_whole(config):
-        # Прямые исключения, устройства и пул главнее. Служебные входы не включены.
-        at = next((n for n, r in enumerate(rules) if
-                   r.get("balancerTag") == builder.YOUTUBE_BALANCER
-                   or (cfg.routing.proxy_domains and r.get("domain") == cfg.routing.proxy_domains)
-                   or r.get("network") == "tcp,udp"), None)
-        if at is None:
+    if enabled and selective:
+        # У Xray выигрывает первое совпадение. Идём от общего выхода подписки назад
+        # только по общим правилам builder.build. Дополнительные TCP-порты могут
+        # включать 443 в диапазоне. Исключения и правила устройств остаются выше.
+        at = len(rules) - 1
+        default = {"type": "field", "network": "tcp,udp", "balancerTag": builder.BALANCER_TAG}
+        if rules[at] != default:
             raise ValueError("нет общего правила маршрутизации")
+        while at > 0:
+            rule = rules[at - 1]
+            media = (rule.keys() == {"type", "domain", "balancerTag"}
+                     and rule["balancerTag"] == builder.YOUTUBE_BALANCER)
+            proxy = (rule.keys() == {"type", "domain", "balancerTag"}
+                     and rule["balancerTag"] == builder.BALANCER_TAG
+                     and rule["domain"] == cfg.routing.proxy_domains)
+            ports = (rule.keys() == {"type", "network", "port", "balancerTag"}
+                     and rule["network"] == "tcp" and rule["balancerTag"] == builder.BALANCER_TAG)
+            if not (media or proxy or ports):
+                break
+            at -= 1
         rules.insert(at, {
             "type": "field", "inboundTag": ["tproxy-in", "tproxy-in6", "tun-in"],
             "domain": list(cfg.zapret2.domains), "network": "tcp", "port": "443",

@@ -714,7 +714,7 @@ a.icon-btn { text-decoration: none; }
   cursor: pointer;
 }
 .mode-tab:hover { color: var(--text); }
-.mode-tab[aria-selected="true"] {
+.mode-tab[aria-selected="true"], .mode-tab[aria-pressed="true"] {
   background: color-mix(in srgb, var(--primary) 20%, transparent);
   color: var(--link);
 }
@@ -722,6 +722,11 @@ a.icon-btn { text-decoration: none; }
 .head-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
 
 /* Бесплатные серверы — по источникам, как серверы подписок; в шапке источника — итог опроса. */
+#pool-filter { margin-block: .7rem; box-shadow: none; }
+#pool-filter .action-help { flex: 1 1 0; min-width: 0; }
+#pool-filter .action-tooltip { inset-block: auto 100%; }
+#pool-replies-tip { inset-inline: 0 auto; }
+#pool-filter .mode-tab { padding-inline: .35rem; font-size: .9rem; }
 #pool-groups > .group:first-child { border-top: 0; }
 .group > summary > .tag { align-self: center; }
 .group-note { margin-bottom: .3rem; white-space: normal; }

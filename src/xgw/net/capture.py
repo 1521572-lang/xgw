@@ -388,6 +388,12 @@ class Capture:
         config = self._applied()
         if config is None:
             return f"рабочего конфига Xray ещё нет ({self.paths.xray_config_file})"
+        if self.cfg.dns.protection == "strict":
+            tags = ([TPROXY_TAG] if rules.tproxy else []) + ([TUN_TAG] if rules.tun else [])
+            if rules.capture6 and not rules.tun:
+                tags.append(TPROXY6_TAG)
+            if not builder.protected_dns_capture(config, self.cfg, tags):
+                return "DNS strict: в применённом конфиге Xray не подтверждены перехват и DoH"
         listed = config.get("inbounds")
         inbounds = [item for item in listed if isinstance(item, dict)] if isinstance(
             listed, list) else []
@@ -514,7 +520,8 @@ class Capture:
                 self._forwarding_on()  # the barrier must exist before enabling forwarding
             self._routes_down(rules)
             # Какой набор direct4 загружен (Ф6): loaded() сверяет отпечаток, а не тысячи сетей.
-            digest = nft.direct_digest(rules.direct4, rules.direct_local) if rules.direct4 else None
+            digest = (nft.direct_digest(rules.direct4, rules.direct_local, rules.rustdesk_capture)
+                      if rules.direct4 else None)
             if self._state().get("direct4") != digest:
                 self._save(direct4=digest)
         except (cmd.CommandError, OSError) as exc:
@@ -1010,7 +1017,7 @@ class Capture:
             return False  # network.block_quic переключили
         if nft.has_set(text, nft.DIRECT_SET) != bool(rules.direct4) or (
                 rules.direct4 and state.get("direct4")
-                != nft.direct_digest(rules.direct4, rules.direct_local)):
+                != nft.direct_digest(rules.direct4, rules.direct_local, rules.rustdesk_capture)):
             return False  # разгрузку переключили, сменились geoip.dat или direct_ips
         if nft.has_set(text, nft.DIRECT_LAN_SET) != bool(rules.direct_lan) or (
                 rules.direct_lan

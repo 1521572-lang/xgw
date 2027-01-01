@@ -1,7 +1,7 @@
 """Сводка главного экрана из подтверждённого API; без сетевых действий и Qt."""
 from dataclasses import dataclass
 
-from xgw.gui import model
+from xgw.gui import listing, model
 
 # The drawer, shortcut bar and embedded navigation describe the same destinations.
 SECTION_INFO = {
@@ -133,6 +133,21 @@ def _member_probe_summary(state: dict) -> str:
     return " ".join(parts)
 
 
+def current_server(state: dict) -> tuple[model.MainServer | None, dict]:
+    """Resolve the current server against the same exclusions as the catalog."""
+    main = model.main_server(state)
+    rows = listing.subscription_rows(state)
+    if state.get("mobile_lists") is True:
+        rows.extend(listing.mobile_rows(state))
+    if main is not None:
+        row = next((row for row in rows if row.get("tag") == main.tag), None)
+        return (main, row) if row is not None else (None, {})
+    # A balancer may have several selected members. Only a single eligible
+    # row supplies a country when the panel has no explicit main server.
+    selected = [row for row in rows if row.get("selected")]
+    return None, selected[0] if len(selected) == 1 else {}
+
+
 def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
     tone, status = model.shield(state or None, stale, acting=busy)
     if stale or not state:
@@ -170,11 +185,10 @@ def overview(state: dict, stale: bool, busy: bool = False) -> Overview:
                         "Бесплатный пул · автовыбор XGW")
     warning = model.STATES["DEGRADED"][1] if state.get("state") == "DEGRADED" else ""
     warning_detail = _member_probe_summary(state) if warning else ""
-    main = model.main_server(state)
+    main, row = current_server(state)
     if main is None:
         return Overview(status, tone, "Автовыбор XGW", "Единый активный сервер не указан",
                         warning=warning, warning_detail=warning_detail)
-    row = next((row for row in state.get("servers", []) if row.get("tag") == main.tag), {})
     source = str(row.get("source") or "")
     source = "Отдельная ссылка" if source == "manual" else source
     selection = "Выбран вручную" if main.pinned else "Автовыбор XGW"

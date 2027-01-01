@@ -29,7 +29,7 @@ class Bridge(QtCore.QObject):
         self.state = {}
         self.sources = [Source("sub:A", "Подписка", "")]
         self.entries = [Entry(str(index), "sub:A", f"Имя {index:02d}", "VLESS · 22 мс", "NL",
-                              "member", False, True, 100 - index, 22, rating=0.75)
+                              "member", False, True, 100 - index, 22, rating=0.75, responding=True)
                         for index in range(30)]
         self.sent = []
         self.message = ""

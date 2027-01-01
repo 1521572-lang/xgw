@@ -10,7 +10,7 @@ from ..core.bridge import VpnUiBridge
 from ..core.state import ConnectionState, ServerNode
 from ..qt import QtCore, Signal
 from .catalog import POOL, catalog
-from .overview import WanSample
+from .overview import WanSample, current_server
 
 
 class GuardedApiClient(api.ApiClient):
@@ -92,7 +92,7 @@ class XgwBridge(VpnUiBridge):
     @property
     def busy(self):
         return bool(self.waiting) or any(self.client.actions.busy(key) for key in
-                                       ("power", "pin", "unpin", "freepool/pin"))
+                                       ("power", "pin", "unpin", "freepool/pin", "mobile-lists"))
 
     @property
     def vpn_paused(self):
@@ -124,6 +124,7 @@ class XgwBridge(VpnUiBridge):
                 ("on" if target.get("on") else "off")) or
                 (key == "pin" and (pin or {}).get("tag") == target.get("tag")) or
                 (key == "unpin" and "pin" in state and pin is None) or
+                (key == "mobile-lists" and state.get("mobile_lists") is target.get("on")) or
                 (key == "freepool/pin" and "pin" in pool and pool["pin"] == target.get("id")))
             if not self.client.actions.busy(key) and matched:
                 self.waiting.pop(key)
@@ -157,7 +158,7 @@ class XgwBridge(VpnUiBridge):
         self.wan_changed.emit(None)
 
     def on_action(self, key, ok, text):
-        if key not in ("power", "pin", "unpin", "freepool/pin"):
+        if key not in ("power", "pin", "unpin", "freepool/pin", "mobile-lists"):
             return  # Ответы страниц выводятся в их собственном окне.
         self.show_message("Команда принята; ожидаю состояние шлюза." if ok and key in self.waiting
                           else text)
@@ -255,7 +256,9 @@ class XgwBridge(VpnUiBridge):
             self.pool_at = 0
 
     def render(self, *, remember=False):
-        self.sources, self.entries = catalog(self.state, self.pool)
+        # A lost panel connection freezes the last snapshot's own "now" clock.
+        state_for_lists = dict(self.state, updated=None) if self.stale else self.state
+        self.sources, self.entries = catalog(state_for_lists, self.pool)
         nodes = [ServerNode(item.id, item.name, country_code=item.country, protocol="",
                             available=item.choosable or item.chosen) for item in self.entries]
         if nodes != self.servers:
@@ -273,17 +276,17 @@ class XgwBridge(VpnUiBridge):
             state = ConnectionState.CONNECTED
         else:
             state = ConnectionState.DISCONNECTED
-        main = model.main_server(self.state) if self.state else None
         self.active_id = ""
         if (state is ConnectionState.CONNECTED and self._confirmed_vpn()
-                and not model.pool_house(self.state) and main):
-            self.active_id = main.tag
-        if remember and self.active_id:
-            # Resolve shortcuts against the current catalog. Never store names or credentials.
-            current = next((e for e in self.entries if e.id == self.active_id), None)
-            if current:
-                key = (current.source, current.id)
-                self.recent = [key, *(item for item in self.recent if item != key)][:12]
+                and not model.pool_house(self.state)):
+            main = model.main_server(self.state)
+            current = next((e for e in self.entries if main and e.id == main.tag), None)
+            if current is not None:
+                self.active_id = current.id
+                if remember:
+                    # Keep shortcut keys only, never names or credentials.
+                    key = (current.source, current.id)
+                    self.recent = [key, *(item for item in self.recent if item != key)][:12]
         self.update_connection_state(state, self.active_id or "auto", power.sub)
         self.gateway_changed.emit()
 
@@ -304,14 +307,7 @@ class XgwBridge(VpnUiBridge):
         if model.pool_house(state):
             flow = model.pool_flow(state) or {}
             return str(flow.get("endpoint_country") or "").upper()
-        main = model.main_server(state)
-        servers = state.get("servers") or []
-        if main is not None:
-            row = next((row for row in servers if row.get("tag") == main.tag), {})
-        else:
-            selected = [row for row in servers if row.get("selected")]
-            # Балансировщик может использовать несколько серверов одновременно.
-            row = selected[0] if len(selected) == 1 else {}
+        _, row = current_server(state)
         return str(row.get("endpoint_country") or "").upper()
 
     def close(self):

@@ -61,7 +61,7 @@ from .generator import fragment as fragmenting
 from .generator import profiles as profiling
 from .generator import singbox as singboxing
 from .generator.builder import BALANCER_TAG, POOL_BALANCER, NodeInfo
-from .model import ServerNode
+from .model import ServerNode, blocked_server_name
 from .net import cmd, conncheck, sysctl, tun
 from .net.capture import capture_inbounds
 from .paths import Paths, atomic_write_json
@@ -1133,6 +1133,10 @@ class Daemon:
         # Новые серверы подписки, ждущие пачки (_hold_new), и когда пачка входила последней.
         self._new_waiting: set[str] = set()
         self._new_admitted_at: float | None = None
+        self._excluded_labels: set[str] | None = None
+        self._mobile_only = False
+        # Preserve the unfiltered feed for panel rewrites, never for a rebuild.
+        self._panel_inventory: engine.Inventory | None = None
         self._inventory_full: engine.Inventory | None = None  # с ждущими — для панели
         # Отпечатки, которые sing-box вёл за последние сутки (wall): вернувшаяся запись
         # подписки отличается в строке состава от нового сервера.
@@ -1551,7 +1555,12 @@ class Daemon:
             self._build.discard = True
             self._build.wake = self.poke
             previous._build = None
-        same = engine.sources_key(previous.cfg) == engine.sources_key(self.cfg)
+        consent_changed = previous.cfg.managed.mobile_lists != self.cfg.managed.mobile_lists
+        same = (not consent_changed
+                and engine.sources_key(previous.cfg) == engine.sources_key(self.cfg))
+        if consent_changed:
+            # Discard both the old admission decision and its in-flight request.
+            self._request("refresh")
         if previous._fetch is not None and same:
             self._fetch = previous._fetch
             self.next_refresh = previous.next_refresh
@@ -1574,6 +1583,9 @@ class Daemon:
         self._new_waiting = set(previous._new_waiting)
         self._new_admitted_at = previous._new_admitted_at
         self._inventory_full = previous._inventory_full
+        self._excluded_labels = previous._excluded_labels
+        self._mobile_only = previous._mobile_only
+        self._panel_inventory = previous._panel_inventory
         self._rebuild_asked = True
         if previous.cfg.managed.routes != self.cfg.managed.routes:
             # Свой сервер устройства (Ф4) выбран в панели — его ждут сразу. С 0.2.0 это только
@@ -1912,6 +1924,16 @@ class Daemon:
 
             return standalone.tick(self, applied, now)
         self._standalone_exiting = False
+        if self.cfg.managed.mobile_lists is True:
+            self._excluded_labels = set()
+            self._mobile_only = False
+        elif self._excluded_labels is None:
+            rows, complete = engine.load_inventory_snapshot(self.paths)
+            self._mobile_only = engine.mobile_only_inventory(rows, complete)
+            self._excluded_labels = engine.excluded_inventory_ids(rows)
+            self._excluded_labels.update(engine.excluded_inventory_ids(self.store.all_nodes()))
+        if self._excluded_labels and self._retire_excluded(self._excluded_labels, applied):
+            applied = engine.read_json(self.paths.xray_config_file)
         if applied is None:
             # Блокировку ставим до ожидания сети даже на первом шаге и при повреждении
             # конфига. Состояние процесса Xray по одному файлу определить нельзя.
@@ -1941,6 +1963,10 @@ class Daemon:
         decision = self.machine.update(signals)
         state = decision.state
         self.action = decision.action
+        if self._mobile_only and not members and state is State.HEALTHY:
+            # A running Xray with only blackholes cannot carry subscription traffic.
+            self.machine.state = state = State.ALL_DEAD
+            self.action = "Все серверы в группе «Мобильный интернет». Для VPN она отключена."
         if state is State.DEGRADED:
             self.action = self._degraded_action(self._stranded(view))
         self._observe(view, observatory or {})
@@ -3339,14 +3365,54 @@ class Daemon:
         assert inventory is not None
         self._rebuild_spent = (0.0, 0.0)
         self._save_errors(inventory)
+        retired = False
         if inventory.nodes:
+            blocked = (set() if self.cfg.managed.mobile_lists is True
+                       else builder.label_exclusions(inventory.nodes))
+            if not inventory.complete:
+                blocked.update(self._excluded_labels or ())
+            else:
+                # The provider may replace every endpoint at once. In that case
+                # none of the previously applied fingerprints match the new list.
+                visible = [node for node in inventory.nodes
+                           if not node.keep_tag and not node.retained]
+                self._mobile_only = bool(visible) and all(n.fingerprint in blocked for n in visible)
+            self._excluded_labels = blocked
+            self._panel_inventory = inventory if blocked else None
             self._save_inventory(inventory)
+            if blocked:
+                # A partial refresh cannot re-admit a previously forbidden endpoint.
+                # A new Inventory also invalidates any running build of the old one.
+                def clean(previous: engine.Inventory) -> engine.Inventory:
+                    return dataclasses.replace(previous, nodes=[
+                        node for node in previous.nodes if node.fingerprint not in blocked
+                    ])
+
+                if self.inventory is not None:
+                    self.inventory = clean(self.inventory)
+                if self._inventory_full is not None:
+                    self._inventory_full = clean(self._inventory_full)
+                if self._build is not None:
+                    self._build.discard = True
+                inventory = clean(inventory)
+                base = engine.read_json(self.paths.xray_config_file)
+                retired = self._retire_excluded(blocked, base)
+                urgent = urgent or retired
+            if self._mobile_only and inventory.complete:
+                # This is a successful refresh. Keep the complete inventory for the
+                # panel and wait for a new feed or an explicit change of consent.
+                self.inventory = inventory
+                self._inventory_full = None
+                self._new_waiting.clear()
+                self._sub_failing_since, self._sub_alerted = None, False
+                self._rebuild_asked = False
+                return retired
         first_start = not self.paths.xray_config_file.exists()
         if not inventory.nodes and not engine.has_sources(self.cfg):
             # Подписок и ссылок нет вовсе — это не сбой: их добавят в панели. Ядро,
             # если оно уже работало, остаётся на прежних серверах.
             self.next_refresh = now + jitter(SUBSCRIPTION_RETRY)
-            return False
+            return retired
         if not inventory.nodes or not (inventory.complete or first_start):
             # Неполный список применять нельзя: из ядра пропали бы серверы подписки,
             # которую сейчас не удалось получить.
@@ -3356,7 +3422,7 @@ class Daemon:
             # Повторить скорее, чем через refresh_minutes, но не на каждом шаге:
             # у запроса подписки и так три повтора с паузами.
             self.next_refresh = min(self.next_refresh, now + jitter(SUBSCRIPTION_RETRY))
-            return False
+            return retired
         self.inventory = self._hold_new(inventory, admit=job.urgent or urgent or job.asked)
         if inventory.complete:
             self._sub_failing_since, self._sub_alerted = None, False
@@ -3365,7 +3431,40 @@ class Daemon:
         # Отчёты youtube3 и audit6: шаг с обновлением подписки длится 80–110 с — где именно время.
         # Опрос с 0.2.0 — в фоне, вне шага; сборка и применение — в шаге.
         self.log.info("обновление подписки: опрос %.0f с; сборка запрошена отдельно", job.spent)
-        return changed
+        return changed or retired
+
+    def _retire_excluded(self, blocked: set[str], base: dict | None) -> bool:
+        """Stop new connections even if a partial refresh prevents a normal rebuild."""
+        # Avoid a database read on every tick if no applied or pending route matches.
+        pending = self.paths.pending_config_file
+        deferred = engine.read_json(pending) if pending.exists() else None
+
+        def excluded(config, known):
+            return builder.excluded_tags(config, blocked, known,
+                                         all_subscription_routes=self._mobile_only)
+
+        if not (excluded(base, {}) or excluded(deferred, {})):
+            return False
+        stored = {row["tag"]: row["fingerprint"] for row in self.store.all_nodes()}
+        if excluded(deferred, stored):
+            # An old deferred restart must never restore a forbidden endpoint.
+            pending.unlink(missing_ok=True)
+        banned = excluded(base, stored)
+        if not base or not banned:
+            return False
+        pin = self._pin()
+        if pin and any(pinning.same_server(tag, pin["tag"]) for tag in banned):
+            self._release_pin(pin["tag"])
+            self._save_pin(None)
+        if self.main and self.main.get("tag") in banned:
+            self._release_main()
+        replacement = {"protocol": "blackhole", "settings": {}}
+        patched = {**base, "outbounds": [
+            {"tag": row["tag"], **replacement} if row.get("tag") in banned else row
+            for row in base["outbounds"]
+        ]}
+        outcome = self.applier.retire_routes(patched, base=base)
+        return self._report(outcome, "исключение серверов группы «Мобильный интернет»")
 
     def _hold_new(self, inventory: engine.Inventory, *, admit: bool) -> engine.Inventory:
         """Новые серверы подписки (отпечатков не было в прошлом списке) — в работу пачкой,
@@ -3716,10 +3815,11 @@ class Daemon:
         self.notifier.event("subscription", text, notify=alert)
 
     def _save_inventory(self, inventory: engine.Inventory) -> None:
-        if inventory is self.inventory and self._inventory_full is not None:
-            inventory = self._inventory_full  # серверы, ждущие пачки (_hold_new), панель видит
+        if inventory is self.inventory:
+            inventory = self._panel_inventory or self._inventory_full or inventory
         try:
-            engine.save_inventory(self.paths, self.cfg, inventory)
+            engine.save_inventory(self.paths, self.cfg, inventory,
+                                  excluded_labels=self._excluded_labels)
         except OSError as exc:  # список нужен только панели
             self.log.error("список серверов не записан: %s", exc)
 
@@ -5306,10 +5406,35 @@ class Daemon:
     def _zapret2_apply(self, patched: dict, base: dict) -> bool:
         if self._desync_retired or (self.stopping and zapret2.active(patched)):
             return False
-        return self._report(
-            self.applier.apply_api_only(patched, base=base, source=ApplySource.ZAPRET2_ROUTE),
-            "zapret2: маршрут",
-        )
+
+        # adrules replaces the balancer too. Restore a live override here, before
+        # the next watchdog tick, to avoid changing IP between ID and relay calls.
+        def choice():
+            pin = self._manual_pin()
+            if pin and not pin.get("down"):
+                return pin
+            return self.main if self._main_pinned and self.cfg.speed.sticky else None
+
+        prior = copy.copy(choice())
+        tag = prior.get("tag") if prior and (
+            self.cfg.managed.mobile_lists is True or not blocked_server_name(prior.get("name"))
+        ) else None
+        if tag and any(info.tag == tag for info in builder.applied_nodes(patched)):
+            try:
+                if self.api.balancer_state(BALANCER_TAG).override != tag:
+                    tag = None
+            except ApiError:
+                tag = None
+        else:
+            tag = None
+        outcome = self.applier.apply_api_only(patched, base=base, source=ApplySource.ZAPRET2_ROUTE)
+        if tag and outcome.mode in ("api", "rollback") and choice() == prior:
+            try:
+                if not self.api.balancer_state(BALANCER_TAG).override and choice() == prior:
+                    self.api.pin(BALANCER_TAG, tag)
+            except ApiError as exc:
+                self.log.error("zapret2: не удалось вернуть закрепление VPN: %s", exc)
+        return self._report(outcome, "zapret2: маршрут")
 
     def _media_apply(self, now: float) -> bool:
         """Правило видео — прямо в работающее ядро, только через API (п. 350). Через общую сборку
@@ -6178,6 +6303,7 @@ class Daemon:
         return [
             info for info in view if info.role in ("proxy", "spare")
             and info.fingerprint in nodes
+            and not blocked_server_name(nodes[info.fingerprint].name)
             and cost.multiplier(nodes[info.fingerprint].name, pattern) >= WHITELIST_MULTIPLIER
         ]
 
@@ -7214,6 +7340,14 @@ class Daemon:
         if pin is None:
             return
         name = pin.get("name") or pin["tag"]
+        if self.cfg.managed.mobile_lists is not True and (
+                blocked_server_name(name) or blocked_server_name(pin["tag"])
+                or any(fp.startswith(pin["tag"].rpartition("-")[2])
+                       for fp in self._excluded_labels or ()
+                       if builder.TAG_RE.fullmatch(pin["tag"]))):
+            self._release_pin(pin["tag"])
+            self._save_pin(None)
+            return
         if not pinning.active(pin, self.wall()):
             if self._release_pin(pin["tag"]):
                 self._save_pin(None)
@@ -8407,6 +8541,8 @@ class Daemon:
             # Пакеты устройств сети гибнут до Xray: мимо VPN они не уходят, но и не идут.
             return Lifecycle.BLOCKED, str(info["lan_problem"])
         tags = [info.tag for info in view if info.role == "proxy"]
+        if self._mobile_only and not tags:
+            return Lifecycle.BLOCKED, "Группа «Мобильный интернет» отключена для VPN"
         _alive, _dead, unknown = metrics.count_members(observatory or {}, tags)
         if tags and unknown >= len(tags):
             return Lifecycle.CONNECTING, "Xray ещё не проверил ни одного сервера"

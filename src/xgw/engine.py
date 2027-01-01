@@ -32,6 +32,7 @@ from .generator import profiles as profiling
 from .generator import singbox as singboxing
 from .model import (
     ServerNode,
+    blocked_server_name,
     country_from_name,
     needs_hysteria_migration,
     raw_to_node,
@@ -148,7 +149,8 @@ def inventory_file(paths: Paths) -> Path:
     return paths.var / "inventory.json"
 
 
-def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory) -> None:
+def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory, *,
+                   excluded_labels: set[str] | None = None) -> None:
     """Список всех серверов подписок — для панели: и тех, что в конфиг не попали.
 
     В нём только имя, протокол, источник и страна IP; адресов и ключей нет.
@@ -162,12 +164,20 @@ def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory) -> No
     include_re = re.compile(cfg.filters.include_regex) if cfg.filters.include_regex else None
     exclude_re = re.compile(cfg.filters.exclude_regex) if cfg.filters.exclude_regex else None
     excluded = frozenset(cfg.managed.disabled) | frozenset(cfg.managed.removed)
+    forbidden = builder.label_exclusions(inventory.nodes)
+    forbidden.update(excluded_labels or ())
+    current = {node.fingerprint for node in inventory.nodes if not node.retained}
     for node in inventory.nodes:
-        if node.keep_tag:
+        if node.keep_tag or (node.retained and node.fingerprint in current):
             continue  # звенья цепочек — не самостоятельные серверы
         reason = builder.skip_reason(
             node, cfg, include_re, exclude_re, dead=dead, served=served, excluded=excluded,
         )
+        mobile = node.fingerprint in forbidden
+        if node.retained:
+            reason = "retained"
+        elif mobile and cfg.managed.mobile_lists is not True:
+            reason = "label"
         row = {
             "fingerprint": node.fingerprint,
             "name": node.name,
@@ -176,30 +186,37 @@ def save_inventory(paths: Paths, cfg: config.Config, inventory: Inventory) -> No
             "core": node.capability,
             "skip": "" if reason == "excluded" else reason,
         }
+        if mobile:
+            row["mobile"] = True
         if not reason or reason == "excluded":
             code = countries.lookup(node.address)
             if code:
                 row["endpoint_country"] = code
         servers.append(row)
     atomic_write_json(
-        inventory_file(paths), {"saved": time.time(), "servers": servers}, mode=0o600
+        inventory_file(paths), {"saved": time.time(), "servers": servers,
+                                "complete": inventory.complete}, mode=0o600
     )
 
 
-def _read_inventory_rows(path: Path) -> tuple[dict, ...]:
-    servers = (read_json(path) or {}).get("servers")
+def _read_inventory_rows(path: Path) -> tuple[tuple[dict, ...], bool]:
+    data = read_json(path) or {}
+    servers = data.get("servers")
     if not isinstance(servers, list):
         raise ValueError("Инвентарь не содержит список серверов")
-    return tuple(dict(item) for item in servers if isinstance(item, dict))
+    rows = tuple(dict(item) for item in servers if isinstance(item, dict))
+    return rows, data.get("complete") is True
 
 
 @functools.lru_cache(maxsize=4)
-def _read_inventory_cached(path: Path, _stamp: tuple[int, int, int]) -> tuple[dict, ...]:
+def _read_inventory_cached(
+    path: Path, _stamp: tuple[int, int, int],
+) -> tuple[tuple[dict, ...], bool]:
     # Ошибка чтения не должна оставаться в кеше до следующей записи файла.
     return _read_inventory_rows(path)
 
 
-def _inventory_rows(paths: Paths) -> tuple[dict, ...] | None:
+def _inventory_snapshot(paths: Paths) -> tuple[tuple[dict, ...], bool] | None:
     path = inventory_file(paths)
     try:
         try:
@@ -211,9 +228,31 @@ def _inventory_rows(paths: Paths) -> tuple[dict, ...] | None:
         return None
 
 
+def load_inventory_snapshot(paths: Paths) -> tuple[list[dict], bool]:
+    """Read completeness and rows from the same generation. Legacy files lack the marker."""
+    rows, complete = _inventory_snapshot(paths) or ((), False)
+    return [dict(item) for item in rows], complete
+
+
 def load_inventory(paths: Paths) -> list[dict]:
-    rows = _inventory_rows(paths)
-    return [dict(item) for item in rows] if rows is not None else []
+    return load_inventory_snapshot(paths)[0]
+
+
+def excluded_inventory_ids(rows: list[dict]) -> set[str]:
+    """Also recognise inventory saved by older versions before the label policy."""
+    return {row["fingerprint"] for row in rows
+            if isinstance(row.get("fingerprint"), str) and row["fingerprint"]
+            and (row.get("mobile") is True or row.get("skip") == "label"
+                 or blocked_server_name(row.get("name")) or blocked_server_name(row.get("tag")))}
+
+
+def mobile_only_inventory(rows: list[dict], complete: bool) -> bool:
+    """A complete mobile-only refresh supersedes the whole old subscription roster."""
+    if not complete:
+        return False
+    active = [row for row in rows if row.get("skip") != "retained"]
+    blocked = excluded_inventory_ids(active)
+    return bool(active) and all(row.get("fingerprint") in blocked for row in active)
 
 
 def _inventory_core(cfg: config.Config, node: dict) -> str | None:
@@ -284,9 +323,10 @@ def _singbox_members(
 
 
 def _singbox_inventory(paths: Paths) -> list[dict] | None:
-    rows = _inventory_rows(paths)
-    if rows is None:
+    snapshot = _inventory_snapshot(paths)
+    if snapshot is None:
         return None
+    rows, _ = snapshot
     return [
         dict(row) for row in rows
         if isinstance(row.get("fingerprint"), str)

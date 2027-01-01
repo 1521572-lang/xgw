@@ -13,7 +13,11 @@ MAX_BYTES = 16 * 1024 * 1024
 
 def read(path: Path, checkout: Path) -> dict:
     with path.open("rb") as stream:
-        raw = stream.read(MAX_BYTES + 1)
+        return parse_junit(stream.read(MAX_BYTES + 1), checkout)
+
+
+def parse_junit(raw: bytes, checkout: Path) -> dict:
+    """Validate the same bytes a caller has hashed for a retained report."""
     if len(raw) > MAX_BYTES:
         raise ValueError("junit_size")
     root = ET.fromstring(raw)
@@ -71,7 +75,10 @@ def read(path: Path, checkout: Path) -> dict:
 
 
 def read_coverage(path: Path) -> dict[str, tuple[int, int]]:
-    root = ET.parse(path).getroot()
+    return coverage_counts(ET.parse(path).getroot())
+
+
+def coverage_counts(root: ET.Element) -> dict[str, tuple[int, int]]:
     if root.tag != "coverage":
         raise ValueError("coverage_root")
     counts = {}
