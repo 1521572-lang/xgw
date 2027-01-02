@@ -23,15 +23,48 @@ MAX_ARCHIVE_BYTES = 80 * 1024 * 1024
 DECEMBER_PATCH_FLOORS = {26: 12, 27: 5}
 
 
-def december_bulletin_status(go_version: str) -> str:
+# https://groups.google.com/g/golang-announce/c/m-SiZ8ZdQyI/m/aUSQXs10AQAJ
+# GO-2026-7038 applies only to Go 1.27. The other five cover both lines.
+DECEMBER_ADVISORIES = {
+    "GO-2026-7037": (26, 27),
+    "GO-2026-7038": (27,),
+    "GO-2026-7039": (26, 27),
+    "GO-2026-7049": (26, 27),
+    "GO-2026-7051": (26, 27),
+    "GO-2026-7052": (26, 27),
+}
+
+
+def _december_version(go_version: str) -> tuple[int, int] | None:
     match = re.fullmatch(r"go1\.([0-9]{1,2})\.(0|[1-9][0-9]{0,2})", go_version)
     if not match:
-        return "unknown"
+        return None
     minor, patch = (int(value) for value in match.groups())
-    floor = DECEMBER_PATCH_FLOORS.get(minor)
-    if floor is None:
+    if minor not in DECEMBER_PATCH_FLOORS:
+        return None
+    return minor, patch
+
+
+def december_bulletin_status(go_version: str) -> str:
+    version = _december_version(go_version)
+    if version is None:
         return "unknown"
+    minor, patch = version
+    floor = DECEMBER_PATCH_FLOORS[minor]
     return "below_bulletin_floor" if patch < floor else "meets_bulletin_floor"
+
+
+def december_advisories(go_version: str) -> dict[str, str]:
+    """Classify the Go version alone. This says nothing about call paths in the application."""
+    version = _december_version(go_version)
+    if version is None:
+        return dict.fromkeys(DECEMBER_ADVISORIES, "unknown")
+    minor, patch = version
+    below_floor = patch < DECEMBER_PATCH_FLOORS[minor]
+    return {
+        report: "in_range" if below_floor and minor in lines else "outside_range"
+        for report, lines in DECEMBER_ADVISORIES.items()
+    }
 
 
 def inventory(go: Path, version: str, arch: str, archive: Path) -> dict[str, str]:
@@ -106,6 +139,8 @@ def main() -> int:
     parser.add_argument("version", choices=VERSIONS)
     parser.add_argument("architecture", choices=MACHINES)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("--december-scope", action="store_true",
+                        help="диапазоны версий Go по шести сообщениям от 8 декабря 2026 года")
     args = parser.parse_args()
     try:
         result = inventory(args.go, args.version, args.architecture, args.archive)
@@ -119,7 +154,10 @@ def main() -> int:
     except (ValueError, binary.BinaryError) as exc:
         print(exc, file=sys.stderr)
         return 1
-    print(json.dumps(result, sort_keys=True))
+    output: dict[str, object] = dict(result)
+    if args.december_scope:
+        output["december_advisories"] = december_advisories(result["go_version"])
+    print(json.dumps(output, sort_keys=True))
     return 0
 
 

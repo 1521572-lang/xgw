@@ -29,6 +29,42 @@ def test_december_bulletin_status(version, expected):
     assert reader.december_bulletin_status(version) == expected
 
 
+@pytest.mark.parametrize(("version", "in_range", "unknown"), [
+    ("go1.26.11", 5, False),
+    ("go1.26.12", 0, False),
+    ("go1.27.4", 6, False),
+    ("go1.27.5", 0, False),
+    ("go1.27rc1", 0, True),
+    ("go1.28.0", 0, True),
+])
+def test_december_advisory_ranges(version, in_range, unknown):
+    scope = reader.december_advisories(version)
+    assert set(scope) == {
+        "GO-2026-7037", "GO-2026-7038", "GO-2026-7039", "GO-2026-7049",
+        "GO-2026-7051", "GO-2026-7052",
+    }
+    assert list(scope.values()).count("in_range") == in_range
+    assert list(scope.values()).count("unknown") == (6 if unknown else 0)
+    if version == "go1.26.11":
+        assert scope["GO-2026-7038"] == "outside_range"
+
+
+@pytest.mark.parametrize("with_scope", [False, True])
+def test_cli_reports_version_scope_only_when_requested(monkeypatch, capsys, with_scope):
+    argv = ["singbox_go_inventory.py", "--go", "/test/go", "1.14.9", "amd64", "archive"]
+    if with_scope:
+        argv.append("--december-scope")
+    monkeypatch.setattr(reader.sys, "argv", argv)
+    monkeypatch.setattr(reader, "inventory", lambda *_: {"go_version": "go1.26.11"})
+    assert reader.main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["go_version"] == "go1.26.11"
+    if with_scope:
+        assert report["december_advisories"] == reader.december_advisories("go1.26.11")
+    else:
+        assert set(report) == {"go_version"}
+
+
 @pytest.fixture
 def reviewed_archive(tmp_path, monkeypatch):
     version = "1.14.9"
