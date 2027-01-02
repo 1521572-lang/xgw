@@ -1,0 +1,434 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-android-release-2027-01-02-d0773996",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "meaning": "Release-gate stage verified on synthetic SDK answers. 16/16 extracted files match; payload 710 lines unchanged (97049210…); pytest 55/55: UPDATE 35/35 (18 prior + 17 new) and INPUTS 20/20; CLI 10/10 in separate Python processes with two shim executables outside the candidate tree (comparison/owner/max rc0 PASS; missing rc2 ERROR before SDK; bad_pin rc1 REFUSED EXPECTED_CERTIFICATE; historical v8 debug cert rc1 REFUSED DEBUG_CERTIFICATE; debug/test flags rc1 REFUSED RELEASE_FLAGS; over 2100000001 rc1 REFUSED RELEASE_VERSION_CODE; same 8 rc1 REFUSED VERSION_CODE). Release success carries release=checked and expected_cert=matched; historical debug cert of v8 is refused; no fingerprint was printed/compared. LINT BLOCKED (no ruff). 55/55 pytest required by the card satisfied; CLI 10/10 separately. VM 160 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS 4 lines SHA 3aabe3da…, SHA256SUMS.sha256 SHA 3e24570e…. Only synthetic scenarios confirmed: CI=NOT_RUN, APK_BUILD=NOT_RUN, REAL_SIGNING=NOT_RUN, PHONE=NOT_RUN.",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "LIVE_SYSTEMD": "NOT_RUN",
+  "LIVE_FREEPOOL": "NOT_RUN",
+  "LIVE_SINGBOX": "NOT_RUN",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "APK_BUILD": "NOT_RUN",
+  "REAL_SIGNING": "NOT_RUN",
+  "PHONE": "NOT_RUN",
+  "task_sha": "90fd070ec3b50524fa8cf92bd851f667282c7341",
+  "task_sha256": "ff361cae5464ffa3e28c651dff4558cc1c2a533f7a5bbdcd3fed5c7884b40db9",
+  "docs_head": "b39d8cb239705a99a20e73572269dc32c88211b6",
+  "candidate_sha": "d07739968b72668c21426b65332ef863d25ed1c2",
+  "candidate": "d07739968b72668c21426b65332ef863d25ed1c2",
+  "parent": "4ebbdae97d16b3d9e2f821bc0bce4b20deb42f3f",
+  "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+  "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+  "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+  "bundle_ref": "refs/heads/codex/a31-android-release-20270102",
+  "bundle_sha256": "f85a14f9e19ebefb08a93bf7e2550e63541a2e949bb9780b2dd6dbf93979a88b",
+  "previous_report": "fcba79f2df96e5faad3b0d3969ba02467b41541b",
+  "previous_report_md_sha256": "fd852b17464eedd6adeb9ae426a4487f7a7487b6a678366427ea67ee7d11bc5f",
+  "previous_report_json_sha256": "414c39561e1bcf533923e3d60abbacaf630ca9f27008ad4d35b4215f71528598",
+  "previous_task": "60660a66898f97fc4849d753ed3cb2742ecb5eea",
+  "previous_task_sha256": "8dea963fd3b8deb90546d2d2c11c114ac40a163dcfa954a540a3ef0a79ab4eec",
+  "previous_bundle_sha256": "51ae9c41a3e47e6afdc4f6ae97675dd041199221c3c0bc25d49b39975c41267f",
+  "started_at_utc": "2027-01-02T14:22:30Z",
+  "finished_at_utc": "2027-01-02T14:28:40Z",
+  "model": "deepseek-v4.1-flash",
+  "inputs": {
+    "files": {
+      "candidate.tar": {
+        "sha256": "ad75574c1b040a6d125f856b8a7f789f18b66405ff10976329d8d6256efae955",
+        "bytes": 52787200
+      },
+      "files": {
+        "sha256": "9ceadbd9fcb929feb80115cbe4867e4a2d611b667ecffc26dabb01e5a3316ad6",
+        "bytes": 88
+      }
+    },
+    "sources_sha256": "e4920f5d42d3044d189ab1fa16d1aea96bb428026fbf17c57e9599442d1c3ffa",
+    "sources_lines": 20,
+    "inputs_sha256": "a198f83feaf020af68ea1048a671e1f3aea5ad75a6883914f20f37519a25c159",
+    "inputs_lines": 2
+  },
+  "changed_files": [
+    "android/RELEASE-SIGNING.md",
+    "android/verify_apk_update.py",
+    "tests/test_verify_apk_update.py"
+  ],
+  "ancestry": {
+    "content": "parent 4ebbdae97d16b3d9e2f821bc0bce4b20deb42f3f 0\t1\nandroid 7e48111c6db91672cbf7bc45e98efbfb5cf418af 0\t160\nmerge 07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26 0\t10\norig 6cd6d8fac0125ae696a16a660d57695b785c3c57 0\t151\nbase 8bc9b21a6b4089cb8712f4e84e3675d34babbe4c 0\t162\ntarget 30bff0adb238e87b833bdc267fc7cb5741235d5e 0\t163\nsub 58b3281389036fa42a25a8b5f7aa589df1578e8a 0\t23\nold cf36f302f41e354e34f79e7bc19fec073bdd0abf 0\t103\n",
+    "sha256": "bb1263f780fc023ad2228397e7ed1b52be2fa855e8c71ece6c809a264b1891bd",
+    "lines": 8
+  },
+  "payload": {
+    "lines": 710,
+    "sha256": "9704921034ea9a28fad8a88c66bfdf931887c84c4ad446b2b7a2c2b764b9179e",
+    "unchanged_from_parent": true,
+    "core": 209,
+    "gui": 431,
+    "upstream": 70,
+    "source_check_lines": 16
+  },
+  "tests": {
+    "UPDATE": {
+      "cases": 35,
+      "passed": 35,
+      "failed": 0,
+      "skipped": 0,
+      "prior": 18,
+      "new": 17,
+      "module": "test_verify_apk_update"
+    },
+    "INPUTS": {
+      "cases": 20,
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "module": "test_android_offline_inputs"
+    },
+    "pytest_total": {
+      "cases": 55,
+      "passed": 55,
+      "failed": 0,
+      "skipped": 0
+    },
+    "CLI": {
+      "cases": 10,
+      "passed": 10
+    }
+  },
+  "cli": {
+    "rows": [
+      {
+        "name": "comparison",
+        "release": false,
+        "pin": null,
+        "rc": 0,
+        "marker": "PASS",
+        "note": "прежний режим сравнения; прежний формат ответа; debug-флаг у прежней сборки допустим"
+      },
+      {
+        "name": "owner",
+        "release": true,
+        "pin": "owner (upper-case)",
+        "rc": 0,
+        "marker": "PASS",
+        "note": "отпечаток владельца в верхнем регистре нормализован; release=checked и expected_cert=matched"
+      },
+      {
+        "name": "missing",
+        "release": true,
+        "pin": null,
+        "rc": 2,
+        "marker": "ERROR",
+        "note": "без отпечатка — отказ до обращения к SDK"
+      },
+      {
+        "name": "bad_pin",
+        "release": true,
+        "pin": "неверный",
+        "rc": 1,
+        "marker": "REFUSED EXPECTED_CERTIFICATE",
+        "note": "отпечаток владельца не совпал"
+      },
+      {
+        "name": "historical",
+        "release": true,
+        "pin": "исторический отладочный v8",
+        "rc": 1,
+        "marker": "REFUSED DEBUG_CERTIFICATE",
+        "note": "отпечаток известного отладочного сертификата версии 8 отклонён в режиме выпуска"
+      },
+      {
+        "name": "debug",
+        "release": true,
+        "pin": "owner",
+        "rc": 1,
+        "marker": "REFUSED RELEASE_FLAGS",
+        "note": "android:debuggable=true у кандидата"
+      },
+      {
+        "name": "test",
+        "release": true,
+        "pin": "owner",
+        "rc": 1,
+        "marker": "REFUSED RELEASE_FLAGS",
+        "note": "android:testOnly=1 у кандидата"
+      },
+      {
+        "name": "max",
+        "release": true,
+        "pin": "owner",
+        "rc": 0,
+        "marker": "PASS",
+        "note": "верхняя граница versionCode 2 100 000 000"
+      },
+      {
+        "name": "over",
+        "release": true,
+        "pin": "owner",
+        "rc": 1,
+        "marker": "REFUSED RELEASE_VERSION_CODE",
+        "note": "2 100 000 001 — за верхней границей"
+      },
+      {
+        "name": "same",
+        "release": true,
+        "pin": "owner",
+        "rc": 1,
+        "marker": "REFUSED VERSION_CODE",
+        "note": "versionCode 8 не больше прежнего 8"
+      }
+    ],
+    "total": 10,
+    "passed": 10,
+    "note": "10 separate Python processes; two shim executables outside the candidate tree; no paths, manifest contents, logs or fingerprints published"
+  },
+  "release_policy": {
+    "doc_sha256": "88ceae87157b966d2085ac26f803d5b6e2f9b2681d757663b6099db54243f144",
+    "version_range": "code in 9..2_100_000_000",
+    "historical_debug_fingerprint": "known v8 debug certificate fingerprint present in policy; value not published; refusals verified via CLI historical/bad_pin/missing cases",
+    "checks": [
+      "fingerprint presence required before SDK (missing → rc2 ERROR)",
+      "owner fingerprint normalized and matched (owner → rc0 PASS)",
+      "wrong pin → REFUSED EXPECTED_CERTIFICATE",
+      "historical debug v8 cert → REFUSED DEBUG_CERTIFICATE",
+      "debuggable/testOnly flags → REFUSED RELEASE_FLAGS",
+      "max 2100000000 → PASS; 2100000001 → REFUSED RELEASE_VERSION_CODE",
+      "same version 8 → REFUSED VERSION_CODE"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "Задача 90fd070e, бандл f85a14f9, родители/merge/orig/base/target/android/old, предыдущий отчёт fcba79f2 (MD fd852b17…/JSON 414c3956…), ТЗ 60660a66 (8dea963f…) и бандл 51ae9c41… сверены; 20 источников (16 файлов кандидата + 4 свидетельства), 2 входа, 3 пути, ancestry 8 строк bb1263f7…"
+    },
+    {
+      "id": "SOURCES",
+      "verdict": "PASS",
+      "evidence": "20/20 источников по Git; 16/16 распакованных файлов (source-check.log 16 строк); gradle-wrapper.jar и properties, RELEASE-SIGNING.md, verify_apk_update.py, manifest/build.gradle, тесты — совпали"
+    },
+    {
+      "id": "PAYLOAD",
+      "verdict": "PASS",
+      "evidence": "Ведомость 710 строк, SHA 97049210…, без изменений от родителя; 209 ядра + 431 интерфейс + 70 zapret2; android/app и android/gradle, README, config.py, src, packaging, vpn_ui, third_party не изменены"
+    },
+    {
+      "id": "UPDATE",
+      "verdict": "PASS",
+      "evidence": "tests/test_verify_apk_update.py: 35/35 passed, 0 skip/fail — 18 прежних + 17 новых. Покрыты границы 9 и 2 100 000 000, versionCodeMajor, неизвестный атрибут-ресурс, отсутствие и дублирование application, три флага сборки, смена сертификата, прежний сертификат версии 8; в режиме выпуска ограничения применяются к кандидату; без отпечатка отказ до SDK"
+    },
+    {
+      "id": "INPUTS",
+      "verdict": "PASS",
+      "evidence": "tests/test_android_offline_inputs.py: 20/20 passed, 0 skip/fail — независимая инвентаризация всех Android-входов на фиктивных файлах; полная сборка остаётся заблокированной"
+    },
+    {
+      "id": "PYTEST",
+      "verdict": "PASS",
+      "evidence": "55/55 pytest-случаев: UPDATE 35 + INPUTS 20; 0 failed/skipped"
+    },
+    {
+      "id": "CLI",
+      "verdict": "PASS",
+      "evidence": "10/10 отдельных процессов Python с двумя подставными исполняемыми файлами вне дерева кандидата: коды и метки совпали (таблица ниже); успешный release-ответ содержит release=checked и expected_cert=matched; пути, содержимое манифеста, журналы и отпечатки не публикуются"
+    },
+    {
+      "id": "LINT",
+      "verdict": "BLOCKED",
+      "evidence": "ruff отсутствует в VM и на хосте; фаза не запускалась"
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (ELAPSED_S=160), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; SHA256SUMS (4 строки, SHA 3aabe3da…) и SHA256SUMS.sha256 (SHA 3e24570e…) проверены в VM и на хосте"
+    }
+  ],
+  "phases": {
+    "PIN": {
+      "status": "PASS"
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "lines": 20
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 20,
+      "passed": 20
+    },
+    "PAYLOAD": {
+      "status": "PASS",
+      "lines": 710,
+      "sha256": "9704921034ea9a28fad8a88c66bfdf931887c84c4ad446b2b7a2c2b764b9179e"
+    },
+    "UPDATE": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 35,
+      "passed": 35,
+      "prior": 18,
+      "new": 17
+    },
+    "CLI": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 10,
+      "passed": 10
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "reason": "ruff absent in VM and host"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "PASS",
+    "PAYLOAD": "PASS",
+    "UPDATE": "PASS",
+    "CLI": "PASS",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "LIVE_SYSTEMD": "NOT_RUN",
+    "LIVE_FREEPOOL": "NOT_RUN",
+    "LIVE_SINGBOX": "NOT_RUN",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "gateway_touched": false,
+    "prep_network_used": false,
+    "test_network": "none",
+    "APK_BUILD": "NOT_RUN",
+    "REAL_SIGNING": "NOT_RUN",
+    "PHONE": "NOT_RUN"
+  },
+  "commits": {
+    "candidate": "d07739968b72668c21426b65332ef863d25ed1c2",
+    "parent": "4ebbdae97d16b3d9e2f821bc0bce4b20deb42f3f",
+    "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+    "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+    "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+    "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+    "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+    "previous_report": "fcba79f2df96e5faad3b0d3969ba02467b41541b",
+    "previous_task": "60660a66898f97fc4849d753ed3cb2742ecb5eea"
+  },
+  "artifact_hashes": {
+    "logs.sha256": "8c86b21ab10b99350e96fa461dab5b6e6d7f9d98e561f2d7103e2799f885f062",
+    "payload.sha256": "9704921034ea9a28fad8a88c66bfdf931887c84c4ad446b2b7a2c2b764b9179e",
+    "phases": "3ef2b8690f5c2095313e002103d032325363dce7aee676da2f4ede230199cc0f",
+    "summary": "f1975d4be82298da23f93f1f04af07292cc200af207642c1ac43d385cdef782c",
+    "SHA256SUMS": "3aabe3da742374a3ba28903bcfbfa6f698157ebf55f0d1b9b1cda2e3e876350d",
+    "SHA256SUMS.sha256": "3e24570e0be979db9a7505948f50d318ac904907810cd13a8561dc1e0da29a22",
+    "logs/CLI.log": "8fd1a042e492475d2e725ec78c0253b588595dcc596f5062e3cfee43ed02c217",
+    "logs/INPUTS.log": "9eca02030fde8333553030548f16fa6ad21098f71b5ef2f5ad279df41892f85d",
+    "logs/INPUTS.xml": "ffeb68292173bc2eaaca1e06c2aab3add0f8ed37ba3ae16fe5fae73899c182d0",
+    "logs/UPDATE.log": "e5b63115d22e1e89f0b8bf3032eccb30c4d7133bbb8993c2ea2196e8e4bbf0b2",
+    "logs/UPDATE.xml": "a64a09e0f3def2dcd3c5cbff5c375f4538742558c4839317c07b31a0fcdb1a1d",
+    "logs/inputs.log": "76f4d81784f95831b78de49cd8d4b01b4bc265418572e61e432139c6bd771450",
+    "logs/source-check.log": "3e8e7ee601f90d771cebb1bae1561594a4ed839e544dc31a4e4b73b4aad817f0",
+    "A.log": "b98ec8939e38e576e3426e130b915e41bffd35f194f52966525d6227c4197dc0",
+    "vm-serial.log": "016f441b22b030c7fe956de25f02a0a239b32dc8bb48b7a61827a40cf03f2624",
+    "IMAGE-CHECK.log": "89c466059da5780849d39790a20338a18557306f43475b9e0ca503b0d1abfea5",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 160,
+    "guest_start_utc": "2027-01-02T14:24:56Z",
+    "guest_end_utc": "2027-01-02T14:25:50Z",
+    "vm_started_utc": "2027-01-02T14:23:18Z",
+    "vm_ended_utc": "2027-01-02T14:25:58Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate"
+  },
+  "first_failures": [],
+  "local_notes": [
+    "Только VM; код проекта и инструменты Android на хосте не запускались; на хосте — Git, SHA, перенос и управление VM",
+    "Проверены только синтетические сценарии с подставными apksigner/apkanalyzer и фиктивными APK; реальные APK, ключи, сертификаты и телефон не использовались",
+    "Отпечатки сертификатов, пути, содержимое манифеста и журналы не публиковались; в отчёте только метки, коды и классы решений",
+    "LINT: ruff отсутствует; APK_BUILD/REAL_SIGNING/PHONE=NOT_RUN; CI=NOT_RUN; сеть только lo; -nic none"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM с синтетическими ответами SDK и фиктивными файлами; реальная сборка APK, реальная подпись, установка и совместимость на телефоне не проверялись",
+    "CLI-подмены подтверждают договорённость с интерфейсом apksigner/apkanalyzer, а не поведение реального SDK",
+    "Исторический отладочный сертификат версии 8 и отпечаток владельца не публикуются; проверка выполнена по маркерам отказа"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "fingerprints_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "6 deliver files (logs.sha256, payload.sha256, phases, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "results-copy (0700/0400)",
+    "raw CLI/UPDATE/INPUTS logs and JUnit XML (private)",
+    "VM serial log, image check, shutdown JSON"
+  ]
+}
