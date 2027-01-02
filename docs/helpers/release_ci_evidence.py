@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .acceptance_test_gate import MAX_BYTES, coverage_counts, parse_junit
+from .acceptance_test_gate import MAX_BYTES, coverage_counts, coverage_shortfalls, parse_junit
 from .release_ci_summary import POOL_QT_SUITE, SUITES, outcome_counts
 
 
@@ -111,10 +111,10 @@ def evidence(args: argparse.Namespace) -> dict:
         raise ValueError("missing_report")
 
     junit = _read(args.reports / "junit.xml")
-    coverage = _read(args.reports / "coverage.xml")
+    coverage_xml = _read(args.reports / "coverage.xml")
     fields: dict = {
         "junit_sha256": hashlib.sha256(junit).hexdigest(),
-        "coverage_sha256": hashlib.sha256(coverage).hexdigest(),
+        "coverage_sha256": hashlib.sha256(coverage_xml).hexdigest(),
     }
     if args.manifest is not None:
         raw = _read(args.manifest)
@@ -138,13 +138,15 @@ def evidence(args: argparse.Namespace) -> dict:
 
     total = outcome_counts(parse_junit(junit, Path.cwd()))
     issues = ["junit_failures"] if total["failure"] or total["error"] else []
+    coverage = coverage_counts(ET.fromstring(coverage_xml))
+    issues.extend(f"coverage_{metric}" for metric in coverage_shortfalls(coverage))
     if args.check_report is not None:
         report = json.loads(_read(args.check_report), object_pairs_hook=_unique_fields)
         issues.extend(check_report(fields, report, args.qemu_exit_utc, args.cutoff_utc))
     return {
         **fields,
         "total": total,
-        "coverage": coverage_counts(ET.fromstring(coverage)),
+        "coverage": coverage,
         "ok": not issues,
         "issues": issues,
     }

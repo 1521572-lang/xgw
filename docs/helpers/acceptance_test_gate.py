@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 MAX_BYTES = 16 * 1024 * 1024
+COVERAGE_MINIMUMS = {"lines": 85, "branches": 80}
 
 
 def read(path: Path, checkout: Path) -> dict:
@@ -94,13 +95,19 @@ def coverage_counts(root: ET.Element) -> dict[str, tuple[int, int]]:
     return counts
 
 
+def coverage_shortfalls(coverage: dict[str, tuple[int, int]]) -> list[str]:
+    """Compare absolute counts from the combined report before rounding for display."""
+    return [
+        metric for metric, minimum in COVERAGE_MINIMUMS.items()
+        if coverage[metric][0] * 100 < coverage[metric][1] * minimum
+    ]
+
+
 def check_coverage_thresholds(coverage: dict[str, tuple[int, int]]) -> None:
-    """Check each metric on the combined report before rounding for display."""
     failures = []
-    for metric, minimum in (("lines", 85), ("branches", 80)):
+    for metric in coverage_shortfalls(coverage):
         covered, total = coverage[metric]
-        if covered * 100 < total * minimum:
-            failures.append(f"{metric} {covered}/{total} below {minimum}%")
+        failures.append(f"{metric} {covered}/{total} below {COVERAGE_MINIMUMS[metric]}%")
     if failures:
         raise ValueError("Coverage threshold failed: " + ", ".join(failures))
 

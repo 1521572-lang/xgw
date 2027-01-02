@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from .acceptance_test_gate import MAX_BYTES, compare, read, read_coverage
+from .acceptance_test_gate import MAX_BYTES, compare, coverage_shortfalls, read, read_coverage
 
 POOL_QT_SUITE = "test_gui_pool_replies"
 QT_SUITES = (
@@ -144,6 +144,11 @@ def release_summary(
         "coverage": coverage,
         "required": regressions,
     }
+    shortfalls = coverage_shortfalls(coverage)
+    if shortfalls:
+        result["ok"] = False
+        result["coverage_shortfalls"] = shortfalls
+
     added_tests = None
     if baseline is not None:
         delta = compare(combined, read(baseline, checkout))

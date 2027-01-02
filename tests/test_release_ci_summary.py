@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
+from docs.helpers import release_ci_evidence as evidence
 from docs.helpers import release_ci_summary as summary
 
 
@@ -28,9 +29,44 @@ def _write_reports(reports, suites):
         combined.append(suite)
     ET.ElementTree(combined).write(reports / "junit.xml", encoding="utf-8")
     (reports / "coverage.xml").write_text(
-        '<coverage lines-covered="2" lines-valid="3" branches-covered="1" branches-valid="2"/>',
+        '<coverage lines-covered="85" lines-valid="100" branches-covered="80" branches-valid="100"/>',
         encoding="utf-8",
     )
+
+
+@pytest.mark.parametrize(("lines", "branches", "shortfalls"), [
+    (85000, 80000, []),
+    (84999, 100000, ["lines"]),
+    (100000, 79999, ["branches"]),
+    (84999, 79999, ["lines", "branches"]),
+])
+def test_release_reports_share_ci_thresholds(
+    tmp_path, monkeypatch, capsys, lines, branches, shortfalls,
+):
+    suites = {name: [(name, "test_retained", False)] for name in summary.QT_SUITES}
+    suites["unit"] = [(module, test, False) for module, test in summary.REQUIRED]
+    reports = tmp_path / "current"
+    _write_reports(reports, suites)
+    # Misleading rates must not mask a one-count shortfall.
+    (reports / "coverage.xml").write_text(
+        f'<coverage lines-covered="{lines}" lines-valid="100000" line-rate="1" '
+        f'branches-covered="{branches}" branches-valid="100000" branch-rate="1"/>',
+        encoding="utf-8",
+    )
+    expected_rc = 2 if shortfalls else 0
+    monkeypatch.setattr(sys, "argv", ["release_ci_summary", str(reports)])
+    assert summary.main() == expected_rc
+    result = json.loads(capsys.readouterr().out)
+    assert result["ok"] is (not shortfalls)
+    assert result.get("coverage_shortfalls", []) == shortfalls
+
+    assert evidence.main([str(reports)]) == expected_rc
+    retained = json.loads(capsys.readouterr().out)
+    assert retained["ok"] == result["ok"]
+    assert retained["issues"] == [f"coverage_{metric}" for metric in shortfalls]
+    assert retained["coverage"] == result["coverage"] == {
+        "lines": [lines, 100000], "branches": [branches, 100000],
+    }
 
 
 @pytest.mark.parametrize(("scenario", "expected_rc"), [

@@ -216,6 +216,21 @@ def test_report_binding(xml_pair, capsys, scenario, issues):
     assert _run(xml_pair, capsys, *args, rc=2 if issues else 0)["issues"] == issues
 
 
+def test_low_coverage_keeps_junit_failure_and_hashes(xml_pair, capsys):
+    junit = (
+        b'<testsuite failures="1"><testcase classname="a" name="one">'
+        b'<failure message="x"/></testcase></testsuite>'
+    )
+    coverage = COVERAGE.replace(b"44787", b"1")
+    (xml_pair / "junit.xml").write_bytes(junit)
+    (xml_pair / "coverage.xml").write_bytes(coverage)
+
+    result = _run(xml_pair, capsys, rc=2)
+    assert result["issues"] == ["junit_failures", "coverage_lines"]
+    assert result["junit_sha256"] == _sha(junit)
+    assert result["coverage_sha256"] == _sha(coverage)
+
+
 @pytest.mark.parametrize("scenario", ["missing", "malformed", "bad-count", "failure"])
 def test_invalid_or_failed_run_is_not_accepted(xml_pair, capsys, scenario):
     if scenario == "missing":
