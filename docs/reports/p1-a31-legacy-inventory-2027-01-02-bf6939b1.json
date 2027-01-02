@@ -1,0 +1,415 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-legacy-inventory-2027-01-02-bf6939b1",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "result": "PASS",
+  "meaning": "Legacy Qt inventory verification accepted. REPRO on parent 959d8ecd with candidate test file: 7 cases, 2 controls pass (wrong manifest SHA and correct SHA + wrong JUnit hash both rejected rc=2) and 5 target failures, rc=1: legacy flag without manifest returns 0 instead of 2; exact old inventory returns 0 but no inventory key; missing unit returns 0; extra modern FreePool group returns 0; unpinned focus XML returns 0. FOCUS candidate 7/7 pass, 0 skip, rc=0: legacy without manifest → 2 invalid_ci_evidence; pinned legacy inventory without focus pins → 0 ok=true, groups=7, focus=0, expected=9, missing=unexpected=changed=0; missing-unit → 2 manifest_inventory missing=1; modern and unpinned-focus → 2 manifest_inventory unexpected=1 (others zero); same manifest without legacy/selection flags → 0 and no inventory; wrong manifest SHA → 2 manifest_sha256; correct SHA + wrong JUnit hash → 2 manifest_junit; both without inventory; no private filenames/paths in output. REGRESSION 155/155: acceptance_gate 32, evidence 39, summary 63, provenance 21; FOCUS∩REGRESSION=0; 162 unique cases. LINT BLOCKED (ruff 0.17.5 absent; not downloaded). Inputs 4/4 (manifest a425b1c8…); changed 2 paths (docs/helpers/release_ci_evidence.py, tests/test_release_ci_evidence.py); 199 paths; src/helpers/packaging/.github/summary/merge unchanged. VM 81 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS f81c4031…, SHA256SUMS.sha256 93c8ef03…. HOST_SUDO=SKIPPED, APPLY=SKIPPED, CI=NOT_RUN, LIVE_GATEWAY=NOT_RUN, update_started=false.",
+  "HOST_SUDO": "SKIPPED",
+  "APPLY": "SKIPPED",
+  "CI": "NOT_RUN",
+  "LIVE_GATEWAY": "NOT_RUN",
+  "update_started": false,
+  "ANDROID": "DEFERRED_NOT_TOUCHED",
+  "task_sha": "6729841a93cb41be77a678813dfd3d894a00f51a",
+  "task_sha256": "7a199a79acc01989172a4de337653243a2a006d9e6921ebda62eadab6a8d7f46",
+  "docs_head": "8b2af51d8a914d62923d8dd671cf834b2f21c3bd",
+  "candidate_sha": "bf6939b1a4f065fb79308fdd7b44d7fba4a01d00",
+  "candidate": "bf6939b1a4f065fb79308fdd7b44d7fba4a01d00",
+  "parent": "959d8ecdbf88f46e2dd71ff89ccf3e02dffd0c68",
+  "bundle_ref": "refs/heads/codex/a31-legacy-inventory-20270102",
+  "bundle_sha256": "07ef6cee18eb59bcca66ecb8c5caa6890c8726def9f4805abcc907bbd15f43b9",
+  "previous_report": "c0be023130385e4ba5b65f6238c12b3b35b40558",
+  "previous_report_md_sha256": "486637e472f8b9ed1b6d7f7160a1d92c563e04eafefd8e88d86764db1eb7222a",
+  "previous_report_json_sha256": "3631278dd6935d9f97cbd8d68185fd6d8ecbb183970e900b0259b5cf5534ae11",
+  "previous_task": "8fb674ffad3330334a477a7d9fe7aa0d6cb1ecdb",
+  "previous_task_sha256": "80e055d41ed4c83d723e7f3ff09da8874cd13c55d5377c6a4b0ced660bdd6f29",
+  "previous_plan": "807d44cd040d8672dbffa8b73156ae2d5561e7b5",
+  "previous_bundle_sha256": "9563da8e38fda28a91c921e2f2001c099c994dfdafbee5f64e549791f8dcc249",
+  "prior_report": "abcec647a2038230d12d40909ff4955a03c15e08",
+  "prior_report_md_sha256": "1a45fe22f6951b5f4acd6ecfc633ba56b50c5e02b8aae697a4a7da782df5f472",
+  "prior_report_json_sha256": "6b5cc7cf4ff68e4ae016d9ae0c9a38d250fdcbd4085f0de608f25542d142dd73",
+  "prior_task": "6a4e8c4adb6f8a06390f64b91b8fec5271e622a7",
+  "prior_task_sha256": "5cf2b51c9eb308e232065a5b04d48c7bfe75c20cd271909fee6c460d82fec977",
+  "prior_bundle_sha256": "bc8f261bf930a44ec008affa2fce6d116f5de1db385d290bedd142fdedbff075",
+  "started_at_utc": "2027-01-02T20:52:45Z",
+  "finished_at_utc": "2027-01-02T20:57:35Z",
+  "model": "deepseek-v4.1-flash",
+  "changed_files": [
+    "docs/helpers/release_ci_evidence.py",
+    "tests/test_release_ci_evidence.py"
+  ],
+  "changed_sha256": "cb246607269f4557ef23daba65a20c4985c21d24dc6b93b2d465d522a921c4f8",
+  "changed_lines": 2,
+  "paths_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+  "paths_count": 199,
+  "inputs": {
+    "files": {
+      "parent.tar": {
+        "sha256": "b4d244772c6b7522178d41d4b3e5e2f0073643a491cc9727c5f7a760b9c187f3",
+        "expected_sha256": "b4d244772c6b7522178d41d4b3e5e2f0073643a491cc9727c5f7a760b9c187f3",
+        "bytes": 4300800,
+        "status": "MATCH"
+      },
+      "candidate.tar": {
+        "sha256": "810be8e44da0ffc3ee25e42a42baf4845dfe08e0bbc5232c0096e3248c4d15be",
+        "expected_sha256": "810be8e44da0ffc3ee25e42a42baf4845dfe08e0bbc5232c0096e3248c4d15be",
+        "bytes": 4300800,
+        "status": "MATCH"
+      },
+      "changed": {
+        "sha256": "cb246607269f4557ef23daba65a20c4985c21d24dc6b93b2d465d522a921c4f8",
+        "expected_sha256": "cb246607269f4557ef23daba65a20c4985c21d24dc6b93b2d465d522a921c4f8",
+        "bytes": 70,
+        "status": "MATCH"
+      },
+      "paths": {
+        "sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+        "expected_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+        "bytes": 4957,
+        "status": "MATCH"
+      }
+    },
+    "inputs_sha256": "a425b1c8e4df2e54aacd3a6aafd121cd7361d3a35af6e3bb909710fafeb31fff",
+    "inputs_lines": 4,
+    "manifest_bytes": 303
+  },
+  "input_manifest_sha256": "a425b1c8e4df2e54aacd3a6aafd121cd7361d3a35af6e3bb909710fafeb31fff",
+  "input_manifest_lines": 4,
+  "tool_versions": {
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "ruff": null,
+    "ruff_expected": "0.17.5"
+  },
+  "phases": {
+    "REPRO": {
+      "status": "EXPECTED_FAIL",
+      "rc": 1,
+      "cases": 7,
+      "passed": 2,
+      "failed": 5,
+      "skipped": 0
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 155,
+      "passed": 155,
+      "modules": {
+        "test_acceptance_gate": 32,
+        "test_release_ci_evidence": 39,
+        "test_release_ci_summary": 63,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "reason": "ruff 0.17.5 absent; not downloaded"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "REPRO": "EXPECTED_FAIL",
+    "FOCUS": "PASS",
+    "REGRESSION": "PASS",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_GATEWAY": "NOT_RUN",
+    "update_started": false,
+    "ANDROID": "DEFERRED_NOT_TOUCHED",
+    "FULL_UNIT": "NOT_RUN",
+    "QT": "NOT_RUN",
+    "NODE": "NOT_RUN",
+    "ACTIONS": "NOT_RUN"
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "TASK_SHA 6729841a (sha256 7a199a79…), бандл 07ef6cee…, candidate bf6939b1, parent 959d8ecd, ref; docs_head 8b2af51d…; предыдущий отчёт c0be0231 (MD 486637e4…/JSON 3631278d…), ТЗ 8fb674ff (SHA 80e055d4…), план 807d44cd, бандл 9563da8e…; prior abcec647/6a4e8c4a; 2 изменённых пути; 199 путей; 4 входа (ведомость a425b1c8…)"
+    },
+    {
+      "id": "REPRO",
+      "verdict": "PASS",
+      "evidence": "Родитель 959d8ecd с одним тестовым файлом кандидата, фильтр test_legacy_inventory: 7 случаев, 2 успешных контроля и 5 целевых падений, rc=1. Родитель без ведомости (legacy) → 0 вместо 2; точный старый состав → 0, но inventory отсутствует; пропуск unit → 0 вместо 2; лишняя новая группа FreePool → 0 вместо 2; лишний незафиксированный фокусный XML → 0 вместо 2. Контроли: неверный SHA ведомости и верный SHA + неверный JUnit-хеш отклоняются с rc=2 и на родителе. Импорт/окружение не участвовали."
+    },
+    {
+      "id": "FOCUS",
+      "verdict": "PASS",
+      "evidence": "Кандидат: 7/7 passed, 0 skip/fail, rc=0; все 7 идентификаторов REPRO входят в FOCUS. legacy без ведомости → 2/invalid_ci_evidence; точный старый состав без фокусных пинов → 0/ok=true, groups=7, focus=0, expected=9, missing=unexpected=changed=0; missing-unit → 2/manifest_inventory с missing=1; modern и unpinned-focus → 2/manifest_inventory с unexpected=1; остальные счётчики нулевые. Та же ведомость без обоих флагов выбора состава → 0 без inventory. Неверный SHA ведомости → manifest_sha256; верный SHA + неверный JUnit → manifest_junit; оба rc=2 без inventory. Приватных имён/путей в выводе нет."
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "155/155 passed, 0 skip/fail: test_acceptance_gate 32, test_release_ci_summary 63, test_release_ci_evidence 39, test_release_ci_provenance 21. Пересечение FOCUS с REGRESSION — 0; на кандидате 162 уникальных случая. Покрыты современная полная ведомость с фокусными хешами, перестановка/замена хешей, пропуск/добавление записи, прежний режим с фокусным XML до FreePool, пороги 85/80 и блок объединения JUnit."
+    },
+    {
+      "id": "UNIQUE",
+      "verdict": "PASS",
+      "evidence": "7 FOCUS + 155 REGRESSION = 162 уникальных случая; пересечение пусто; все 7 идентификаторов REPRO совпали с FOCUS."
+    },
+    {
+      "id": "SOURCE",
+      "verdict": "PASS",
+      "evidence": "Изменены только docs/helpers/release_ci_evidence.py и tests/test_release_ci_evidence.py; src, packaging, .github, summary, acceptance_gate, run_unit_ci и остальные тесты не затронуты. Проверка имён групп по ведомости (evidence) отделена от чтения групповых XML и сверки случаев (summary)."
+    },
+    {
+      "id": "LINT",
+      "verdict": "BLOCKED",
+      "evidence": "ruff 0.17.5 отсутствует в VM и на хосте; не скачивался; LINT не запускался. Остальные обязательные фазы прошли — PASS допустим при BLOCKED только в LINT."
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (81 с), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; phases/logs.sha256/summary и обе ведомости проверены на хосте"
+    }
+  ],
+  "tests": {
+    "REPRO": {
+      "cases": 7,
+      "passed": 2,
+      "failed": 5,
+      "skipped": 0,
+      "returncode": 1,
+      "expected": "2 controls pass + 5 target failures",
+      "modules": {
+        "test_release_ci_evidence": 7
+      },
+      "detail": [
+        {
+          "id": "test_legacy_inventory_requires_manifest",
+          "outcome": "FAIL",
+          "reason": "assert 0 == 2: evidence.main([... '--legacy-qt-groups']) вернул 0 без ведомости",
+          "parent_defect": "legacy-без-ведомости проходил без проверки состава"
+        },
+        {
+          "id": "test_legacy_inventory_without_focus[complete-0-0]",
+          "outcome": "FAIL",
+          "reason": "KeyError: 'inventory' при rc=0",
+          "parent_defect": "точный старый состав принят, но inventory не возвращён"
+        },
+        {
+          "id": "test_legacy_inventory_without_focus[missing-unit-1-0]",
+          "outcome": "FAIL",
+          "reason": "assert 0 == 2: пропуск unit принят",
+          "parent_defect": "отсутствие unit не обнаружено"
+        },
+        {
+          "id": "test_legacy_inventory_without_focus[modern-0-1]",
+          "outcome": "FAIL",
+          "reason": "assert 0 == 2: лишняя новая группа FreePool принята",
+          "parent_defect": "новая группа test_gui_pool_replies не обнаружена"
+        },
+        {
+          "id": "test_legacy_inventory_without_focus[unpinned-focus-0-1]",
+          "outcome": "FAIL",
+          "reason": "assert 0 == 2: незафиксированный фокусный XML принят",
+          "parent_defect": "лишний private.xml в ведомости не обнаружен"
+        },
+        {
+          "id": "test_legacy_inventory_checks_pins_before_group_names[False]",
+          "outcome": "PASS",
+          "reason": "неверный SHA-256 ведомости → rc=2, приоритет отказа сохранён",
+          "parent_defect": "—"
+        },
+        {
+          "id": "test_legacy_inventory_checks_pins_before_group_names[True]",
+          "outcome": "PASS",
+          "reason": "верный SHA ведомости + другой хеш JUnit → rc=2, приоритет отказа сохранён",
+          "parent_defect": "—"
+        }
+      ]
+    },
+    "FOCUS": {
+      "cases": 7,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "returncode": 0,
+      "modules": {
+        "test_release_ci_evidence": 7
+      },
+      "same_ids_as_repro": 7,
+      "case_names": [
+        "test_legacy_inventory_requires_manifest",
+        "test_legacy_inventory_without_focus[complete-0-0]",
+        "test_legacy_inventory_without_focus[missing-unit-1-0]",
+        "test_legacy_inventory_without_focus[modern-0-1]",
+        "test_legacy_inventory_without_focus[unpinned-focus-0-1]",
+        "test_legacy_inventory_checks_pins_before_group_names[False]",
+        "test_legacy_inventory_checks_pins_before_group_names[True]"
+      ],
+      "expectations": {
+        "test_legacy_inventory_requires_manifest": "legacy без ведомости → rc=2, invalid_ci_evidence",
+        "test_legacy_inventory_without_focus[complete-0-0]": "0, ok=true, groups=7, focus=0, expected=9, missing=unexpected=changed=0",
+        "test_legacy_inventory_without_focus[missing-unit-1-0]": "rc=2, issues=['manifest_inventory'], missing=1, unexpected=changed=0",
+        "test_legacy_inventory_without_focus[modern-0-1]": "rc=2, issues=['manifest_inventory'], unexpected=1, missing=changed=0",
+        "test_legacy_inventory_without_focus[unpinned-focus-0-1]": "rc=2, issues=['manifest_inventory'], unexpected=1, missing=changed=0",
+        "test_legacy_inventory_checks_pins_before_group_names[False]": "неверный SHA ведомости → rc=2, manifest_sha256, без inventory",
+        "test_legacy_inventory_checks_pins_before_group_names[True]": "верный SHA + неверный JUnit → rc=2, manifest_junit, без inventory"
+      }
+    },
+    "REGRESSION": {
+      "cases": 155,
+      "passed": 155,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_acceptance_gate": 32,
+        "test_release_ci_evidence": 39,
+        "test_release_ci_summary": 63,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "unique_cases": 162,
+    "focus_regression_overlap": 0,
+    "focus_in_regression": 0,
+    "lint": "BLOCKED",
+    "lint_reason": "ruff 0.17.5 absent in VM and host; not downloaded"
+  },
+  "behavior": {
+    "legacy_requires_manifest": "explicit --legacy-qt-groups now forces inventory check; --manifest and --manifest-sha256 are mandatory; absent manifest → rc2 issues=['invalid_ci_evidence'] (ValueError missing_manifest caught in main)",
+    "legacy_expected_inventory": "without focus pins: groups=7 (SUITES minus test_gui_pool_replies), focus=0, expected=9 (7 groups + unit-qt/junit.xml + unit-qt/coverage.xml), missing=unexpected=changed=0",
+    "refusal_priority": "manifest presence/shape checked first; manifest SHA-256 before parsing; parsed manifest entries bind junit.xml/coverage.xml hashes before group inventory; focus pins validated before group names; wrong manifest SHA → manifest_sha256, correct SHA + wrong JUnit hash → manifest_junit, both rc2 without inventory",
+    "no_manifest_pin_mode": "manifest pin alone without --legacy-qt-groups/--focus-sha256 keeps the ordinary two-total hash check (rc0, no inventory)",
+    "no_private_names": "inventory counts only categories and counts; no private filenames/paths in output"
+  },
+  "consumer_distinction": {
+    "evidence": "validates group names only via pinned manifest inventory (hash labels); does not parse group XML content for structure",
+    "summary": "reads actual group XML files (junit-<suite>.xml), validates case membership/uniqueness and agreement with combined junit.xml; two separate mechanisms",
+    "legacy_mode": "--legacy-qt-groups expects pre-FreePool set without test_gui_pool_replies; ordinary mode expects all 8 groups"
+  },
+  "artifact_hashes": {
+    "phases": "17b78836db3833c7299d971b68060a87f5c26d617dcff27449369c8d775cc774",
+    "logs.sha256": "ca60f5dba184e352ddb66a4ab97d898ee4da46b60e672da8393445fe433bcbdc",
+    "summary": "c9c3af3aad4a587783030a5a1ab14b72fdf22bc09c10fbf4744f1709cd7c06ff",
+    "SHA256SUMS": "f81c4031a6e576dbec06ff2ac57a26578191176d8b731a6d0de3e0a8212f380b",
+    "SHA256SUMS.sha256": "93c8ef030b201468e66417c40f05cb11dbfcd70e9cde1bdf892c470e709c72e1",
+    "inputs/parent.tar": {
+      "sha256": "b4d244772c6b7522178d41d4b3e5e2f0073643a491cc9727c5f7a760b9c187f3",
+      "expected_sha256": "b4d244772c6b7522178d41d4b3e5e2f0073643a491cc9727c5f7a760b9c187f3",
+      "bytes": 4300800,
+      "status": "MATCH"
+    },
+    "inputs/candidate.tar": {
+      "sha256": "810be8e44da0ffc3ee25e42a42baf4845dfe08e0bbc5232c0096e3248c4d15be",
+      "expected_sha256": "810be8e44da0ffc3ee25e42a42baf4845dfe08e0bbc5232c0096e3248c4d15be",
+      "bytes": 4300800,
+      "status": "MATCH"
+    },
+    "inputs/changed": {
+      "sha256": "cb246607269f4557ef23daba65a20c4985c21d24dc6b93b2d465d522a921c4f8",
+      "expected_sha256": "cb246607269f4557ef23daba65a20c4985c21d24dc6b93b2d465d522a921c4f8",
+      "bytes": 70,
+      "status": "MATCH"
+    },
+    "inputs/paths": {
+      "sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+      "expected_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+      "bytes": 4957,
+      "status": "MATCH"
+    },
+    "inputs/SHA256SUMS": "a425b1c8e4df2e54aacd3a6aafd121cd7361d3a35af6e3bb909710fafeb31fff",
+    "A.log": "e0ff5f2b68b989691872a2b02717e84026252ee0984b0457ef628715cc51bdc6",
+    "vm-serial.log": "2028ca8b4d89d239b0a3bded20011811cf829986e50b86320d3aa9c284f76c4f",
+    "IMAGE-CHECK.log": "888a097fdf57ac351fb6ea77f3918115c27e684355823029e78b5edc348bd180",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "logs_sha256_content": "83b105f2d6a9b3788c2f9af1f6e707d9bca7e22f16179207340734c3c9df88af  FOCUS.log\na73835b3d98d3f390cc05eee47ea2e8546d191a7770f9759463daaa7e7c9dee6  REGRESSION.log\n7fa91c10fe47786144b77f162a9703432e02e4f8979bf53503a715bb6292b8f1  REPRO.log\n9f8fadfe685ef0a26cd366dfd8758f5c9ecf317f0a235faafe36b5f76739b5bd  FOCUS.xml\n13c965c2de291633d981e191d473ed542765a441d96f6a8f6ea29b3e641c77ab  REGRESSION.xml\nf97bc23398c2ed30f085b94148f7c313449fca12e7ebfc48220158260ca8b873  REPRO.xml",
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 81,
+    "guest_start_utc": "2027-01-02T20:54:14Z",
+    "guest_end_utc": "2027-01-02T20:54:32Z",
+    "vm_started_utc": "2027-01-02T20:53:28Z",
+    "vm_ended_utc": "2027-01-02T20:54:49Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "workdir": "data disk per project layout",
+    "ruff": "absent (LINT BLOCKED)"
+  },
+  "first_failures": [
+    {
+      "where": "REPRO (parent 959d8ecd, expected reproduction)",
+      "first": "test_legacy_inventory_requires_manifest: legacy without manifest returns 0 instead of 2",
+      "others": [
+        "exact legacy inventory: KeyError inventory at rc0",
+        "missing-unit: rc0 instead of 2",
+        "modern extra FreePool group: rc0 instead of 2",
+        "unpinned focus XML: rc0 instead of 2"
+      ]
+    }
+  ],
+  "residue": [
+    "LINT BLOCKED until ruff 0.17.5 is available",
+    "Full Unit, Qt, Node and Actions not rerun by design",
+    "APK build/phone/Android deferred and untouched"
+  ],
+  "local_notes": [
+    "Только VM; тесты и потребители запускались в гостевой VM; на хосте — Git, чтение свойств Data, SHA, подготовка входов, управление VM и публикация",
+    "REPRO — ожидаемые 5 падений и 2 контроля родителя; FOCUS 7/7; REGRESSION 155/155",
+    "ruff не найден, не скачивался; LINT=BLOCKED; полные Unit/Qt/Node/Actions не повторялись",
+    "Рабочий каталог, VM-диски и временные файлы на Data; собственный временный каталог legacy-… удалён после проверки; сырые логи/XML оставлены в VM"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM без сети; синтетические ведомости/XML и подмена gh; реальные CI/Actions и файлы реальных прогонов не использовались",
+    "Проверялась узкая выборка потребителей и регрессия; её покрытие не является покрытием всего XGW",
+    "LINT не выполнялся (ruff 0.17.5 отсутствует); сборка APK и Android не затрагивались"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "saved_privately": [
+    "5 result files (phases, logs.sha256, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "host logs and A.log",
+    "VM serial log, image check, shutdown JSON",
+    "copies of input manifest and changed/paths lists"
+  ]
+}
