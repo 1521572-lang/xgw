@@ -248,3 +248,10 @@ def test_invalid_or_failed_run_is_not_accepted(xml_pair, capsys, scenario):
     assert result["issues"] == [
         "junit_failures" if scenario == "failure" else "invalid_ci_evidence"
     ]
+
+
+def test_junit_totals_reject_hidden_collection_error(xml_pair, capsys):
+    junit = b'<testsuites errors="1">' + JUNIT + b'</testsuites>'
+    (xml_pair / "junit.xml").write_bytes(junit)
+    result = _run(xml_pair, capsys, rc=2)
+    assert result == {"ok": False, "issues": ["invalid_ci_evidence"]}

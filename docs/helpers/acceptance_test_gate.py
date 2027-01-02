@@ -6,10 +6,17 @@ import argparse
 import hashlib
 import json
 import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 
 MAX_BYTES = 16 * 1024 * 1024
 COVERAGE_MINIMUMS = {"lines": 85, "branches": 80}
+JUNIT_COUNTER_ERRORS = {
+    "tests": "junit_unrepresented_case",
+    "skipped": "junit_unrepresented_skip",
+    "errors": "junit_unrepresented_error",
+    "failures": "junit_unrepresented_error",
+}
 
 
 def read(path: Path, checkout: Path) -> dict:
@@ -32,14 +39,13 @@ def parse_junit(raw: bytes, checkout: Path) -> dict:
         identity = group + "::" + name
         if identity in result:
             raise ValueError("junit_duplicate")
-        failures = [child for child in case if child.tag in ("failure", "error")]
-        skipped = case.find("skipped")
-        if len(failures) > 1 or (failures and skipped is not None):
+        outcomes = [child for child in case if child.tag in ("failure", "error", "skipped")]
+        if len(outcomes) > 1:
             raise ValueError("junit_outcome")
-        outcome = "passed"
+        outcome = outcomes[0].tag if outcomes else "passed"
         signature = None
-        if failures:
-            failure = failures[0]
+        if outcome in ("failure", "error"):
+            failure = outcomes[0]
             # Only the caller-supplied checkout prefix is normalized. Assertion
             # values, IPs, error codes and other differences remain significant.
             message = failure.get("message")
@@ -48,31 +54,44 @@ def parse_junit(raw: bytes, checkout: Path) -> dict:
             for prefix in (str(checkout.resolve()), checkout.resolve().as_posix()):
                 message = message.replace(prefix, "<CHECKOUT>")
             signature = hashlib.sha256(message.encode()).hexdigest()
-            outcome = failure.tag
-        elif skipped is not None:
-            outcome = "skipped"
         result[identity] = {"outcome": outcome, "signature": signature}
     if not result:
         raise ValueError("junit_empty")
-    for suite in (root, *root.iterfind(".//testsuite")):
-        declared_tests = suite.get("tests")
-        declared_skips = suite.get("skipped")
-        if declared_tests is None and declared_skips is None:
-            continue
-        cases = list(suite.iter("testcase"))
-        if declared_tests is not None and int(declared_tests) != len(cases):
-            raise ValueError("junit_unrepresented_case")
-        if declared_skips is not None and int(declared_skips) != sum(
-            case.find("skipped") is not None for case in cases
-        ):
-            raise ValueError("junit_unrepresented_skip")
-    # A collection/internal error outside a testcase cannot be ignored.
-    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
-    for attribute, outcome in (("errors", "error"), ("failures", "failure")):
-        recorded = sum(r["outcome"] == outcome for r in result.values())
-        if sum(int(s.get(attribute, "0")) for s in suites) != recorded:
-            raise ValueError("junit_unrepresented_error")
+    _check_junit_totals(root, len(result))
     return result
+
+
+def _check_junit_totals(root: ET.Element, case_count: int) -> None:
+    """Compare each group's declarations with its own cases, including descendants."""
+    suites = [node for node in root.iter() if node.tag in ("testsuite", "testsuites")]
+    totals = {}
+    # Children precede their parents. Merge actual cases, never the declared subtotals.
+    for suite in reversed(suites):
+        counts = Counter()
+        for case in suite.findall("testcase"):
+            counts["tests"] += 1
+            if case.find("skipped") is not None:
+                counts["skipped"] += 1
+            elif case.find("error") is not None:
+                counts["errors"] += 1
+            elif case.find("failure") is not None:
+                counts["failures"] += 1
+        # A direct failure still needs its own suite counter, even if a parent has one.
+        for metric in ("errors", "failures"):
+            if counts[metric] and metric not in suite.attrib:
+                raise ValueError("junit_unrepresented_error")
+        for child in suite:
+            if child in totals:
+                counts.update(totals.pop(child))
+        for metric, reason in JUNIT_COUNTER_ERRORS.items():
+            value = suite.get(metric)
+            if value is None:
+                continue
+            if not (value.isascii() and value.isdecimal()) or int(value) != counts[metric]:
+                raise ValueError(reason)
+        totals[suite] = counts
+    if totals[root]["tests"] != case_count:
+        raise ValueError("junit_unrepresented_case")
 
 
 def read_coverage(path: Path) -> dict[str, tuple[int, int]]:

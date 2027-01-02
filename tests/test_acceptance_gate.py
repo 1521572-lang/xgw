@@ -140,3 +140,79 @@ def test_coverage_thresholds_reject_each_shortfall_before_rounding(lines, branch
     coverage = {"lines": (lines, 100000), "branches": (branches, 100000)}
     with pytest.raises(ValueError, match=metric):
         gate.check_coverage_thresholds(coverage)
+
+
+@pytest.mark.parametrize("counter", ["errors", "failures"])
+def test_junit_totals_reject_unrecorded_root_outcome(tmp_path, counter):
+    report = (
+        f'<testsuites {counter}="1"><testsuite errors="0" failures="0">'
+        '<testcase classname="mod" name="pass"/></testsuite></testsuites>'
+    )
+    with pytest.raises(ValueError, match="junit_unrepresented_error"):
+        gate.parse_junit(report.encode(), tmp_path)
+
+
+@pytest.mark.parametrize(("counter", "tag"), [("errors", "error"), ("failures", "failure")])
+def test_junit_totals_reject_shift_between_siblings(tmp_path, counter, tag):
+    report = (
+        f'<testsuites {counter}="1"><testsuite {counter}="1">'
+        '<testcase classname="mod" name="pass"/></testsuite>'
+        f'<testsuite {counter}="0"><testcase classname="mod" name="broken">'
+        f'<{tag} message="bad"/></testcase></testsuite></testsuites>'
+    )
+    with pytest.raises(ValueError, match="junit_unrepresented_error"):
+        gate.parse_junit(report.encode(), tmp_path)
+
+
+def test_junit_totals_accept_nested_faults_once(tmp_path):
+    report = (
+        b'<testsuites tests="3" errors="1" failures="1" skipped="1">'
+        b'<testsuite tests="3" errors="1" failures="1"><testsuite tests="2" errors="1">'
+        b'<testcase classname="a" name="one"><error message="setup"/></testcase>'
+        b'<testcase classname="a" name="two"><skipped/></testcase></testsuite>'
+        b'<testsuite failures="1"><testcase classname="b" name="three">'
+        b'<failure message="assert"/></testcase></testsuite></testsuite></testsuites>'
+    )
+    cases = gate.parse_junit(report, tmp_path)
+    assert {node: row["outcome"] for node, row in cases.items()} == {
+        "a::one": "error", "a::two": "skipped", "b::three": "failure",
+    }
+
+
+@pytest.mark.parametrize(("attribute", "reason"), [
+    ('tests="2"', "junit_unrepresented_case"),
+    ('skipped="1"', "junit_unrepresented_skip"),
+])
+def test_junit_totals_check_nested_containers(tmp_path, attribute, reason):
+    report = (
+        f'<testsuites tests="1"><testsuites {attribute}><testsuite tests="1">'
+        '<testcase classname="mod" name="pass"/></testsuite></testsuites></testsuites>'
+    )
+    with pytest.raises(ValueError, match=reason):
+        gate.parse_junit(report.encode(), tmp_path)
+
+
+def test_junit_totals_reject_duplicate_skip(tmp_path):
+    report = (
+        b'<testsuite skipped="1"><testcase classname="mod" name="ambiguous">'
+        b'<skipped/><skipped/></testcase></testsuite>'
+    )
+    with pytest.raises(ValueError, match="junit_outcome"):
+        gate.parse_junit(report, tmp_path)
+
+
+@pytest.mark.parametrize(("counter", "tag"), [("errors", "error"), ("failures", "failure")])
+def test_junit_leaf_requires_its_own_fault_counter(tmp_path, counter, tag):
+    report = (
+        f'<testsuites {counter}="1"><testsuite><testcase classname="a" name="one">'
+        f'<{tag} message="failed"/></testcase></testsuite></testsuites>'
+    )
+    with pytest.raises(ValueError, match="junit_unrepresented_error"):
+        gate.parse_junit(report.encode(), tmp_path)
+
+
+@pytest.mark.parametrize("value", ["-1", "0_0"])
+def test_junit_declared_counts_are_unsigned_decimal(tmp_path, value):
+    report = f'<testsuite errors="{value}"><testcase classname="a" name="one"/></testsuite>'
+    with pytest.raises(ValueError, match="junit_unrepresented_error"):
+        gate.parse_junit(report.encode(), tmp_path)

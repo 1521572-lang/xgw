@@ -301,3 +301,20 @@ def test_pinned_additions(tmp_path, monkeypatch, capsys, scenario):
         "not_in_focus": [two] if scenario == "omitted" else [],
     }
     assert details["combined_not_passed"] == ([two] if scenario == "skip" else [])
+
+
+def test_junit_totals_reject_inconsistent_combined_report(tmp_path, monkeypatch, capsys):
+    suites = {name: [(name, "test_retained", False)] for name in summary.QT_SUITES}
+    suites["unit"] = [(module, test, False) for module, test in summary.REQUIRED]
+    reports = tmp_path / "current"
+    _write_reports(reports, suites)
+    combined = reports / "junit.xml"
+    tree = ET.parse(combined)
+    tree.getroot().set("failures", "1")
+    tree.write(combined, encoding="utf-8")
+
+    monkeypatch.setattr(sys, "argv", ["release_ci_summary", str(reports)])
+    assert summary.main() == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "ok": False, "error": "invalid_or_inconsistent_release_reports",
+    }
