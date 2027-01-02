@@ -1,0 +1,546 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-singbox-go-meta-2027-01-02-476af1e2",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "result": "PASS",
+  "meaning": "GO_TOOL and four META phases closed. GO_TOOL: go1.26.12 linux/amd64 accepted (go_version go1.26.12). All four archives read via the audited reader return rc=0, status PASS, mismatches=[]: 1.14.7 amd64/arm64 built with go1.26.11, commit 36c518d82febfc36a2ce65ab5557ab14948e9afa; 1.14.9 amd64/arm64 built with go1.26.11, commit 45705f2fd5aaece9b64ee55802b5ec04e658c6a0; all below_bulletin_floor; each has five in_range (GO-2026-7037, 7039, 7049, 7051, 7052) and GO-2026-7038 outside_range. This matches the prior inventory; version metadata does not establish call reachability on the gateway. Inputs 7/7 matched (input manifest 3e1896b2…); runner 94d32665…; supply and helpers unchanged from parent; reader.log empty (SHA e3b0c442…); READER_RC=0. INVENTORY, PROFILES, PROFILE_SHAPE, PINS and packaging re-check NOT_RUN per card; LINT remains BLOCKED; Android deferred and untouched. VM 77 s, shutdown PASS, image 56c6af44… unchanged; meta SHA256SUMS af0ae472…, SHA256SUMS.sha256 1e97161a…. HOST_SUDO=SKIPPED, APPLY=SKIPPED, LIVE_GATEWAY=NOT_RUN, CI=NOT_RUN, update_started=false.",
+  "HOST_SUDO": "SKIPPED",
+  "APPLY": "SKIPPED",
+  "LIVE_GATEWAY": "NOT_RUN",
+  "PHONE": "NOT_RUN",
+  "CI": "NOT_RUN",
+  "update_started": false,
+  "Android": "DEFERRED_NOT_TOUCHED",
+  "task_sha": "8da05bff1194c9848738e40cbf7358c0c1fd0100",
+  "task_sha256": "11b444c0ceaa2643fc4e1a8454d357e1c9da99ea4132104539c38251e3ee16d3",
+  "docs_head": "3c30bee3acfe656244c9f92e2b7115312b547304",
+  "candidate_sha": "476af1e2b927544ec6ec71856aecf67a229aa23f",
+  "candidate": "476af1e2b927544ec6ec71856aecf67a229aa23f",
+  "parent": "4ebbdae97d16b3d9e2f821bc0bce4b20deb42f3f",
+  "bundle_ref": "refs/heads/codex/thinkcentre-data-storage-20270102",
+  "bundle_sha256": "5d4975707b108cb3a5803b6028043112e553196b67ac18b2a4c05931bc4be57f",
+  "runner_sha256": "94d326654f1be99aa89adc63a25978364c0f31b29eb8e9b201cc8fced80d6b80",
+  "runner_path": "docs/handoff/artifacts/thinkcentre_go_meta.py",
+  "reader_sha256": "5457d96af18387ebb56e31433570cbdbd1880a9d76fe67dfc126f3bc66d76eb0",
+  "previous_report": "329d8a4ff794356eb2f8265491b2370c55245e33",
+  "previous_report_md_sha256": "ae5b430a688383ef07cc14110f8089cdd2233696835ce3ec55924b840168a9a6",
+  "previous_report_json_sha256": "28cb4db484031b01a84ba81761f10c7f864f78ab54e91ca34ec6f6c179ed2a84",
+  "previous_task": "39c9bc2bac44403d41f78bd288397078947bb9de",
+  "previous_task_sha256": "047074f8a7b02e79cb390fbe769de98c4d4f5f5171a641d4ac5b32ec572b54b1",
+  "previous_bundle_sha256": "5d4975707b108cb3a5803b6028043112e553196b67ac18b2a4c05931bc4be57f",
+  "previous_plan": "db0a910bcd5ec7211d183062f0a4965a03c3d70f",
+  "scope_report": "fcba79f2df96e5faad3b0d3969ba02467b41541b",
+  "scope_report_md_sha256": "fd852b17464eedd6adeb9ae426a4487f7a7487b6a678366427ea67ee7d11bc5f",
+  "scope_report_json_sha256": "414c39561e1bcf533923e3d60abbacaf630ca9f27008ad4d35b4215f71528598",
+  "scope_task": "60660a66898f97fc4849d753ed3cb2742ecb5eea",
+  "scope_task_sha256": "8dea963fd3b8deb90546d2d2c11c114ac40a163dcfa954a540a3ef0a79ab4eec",
+  "scope_bundle_sha256": "51ae9c41a3e47e6afdc4f6ae97675dd041199221c3c0bc25d49b39975c41267f",
+  "scope_plan": "316c52310828b536e8a1c71dd9f7c5365e212892",
+  "started_at_utc": "2027-01-02T17:10:50Z",
+  "finished_at_utc": "2027-01-02T17:16:07Z",
+  "model": "deepseek-v4.1-flash",
+  "files": [
+    "AGENTS.md",
+    "docs/helpers/thinkcentre_data.sh"
+  ],
+  "inputs": {
+    "files": {
+      "candidate.tar": {
+        "sha256": "9b916f6b1f116f720a5b50de73df5a2c5740498bbbc0d58a7dc4d0ce28b7dce9",
+        "expected_sha256": "9b916f6b1f116f720a5b50de73df5a2c5740498bbbc0d58a7dc4d0ce28b7dce9",
+        "bytes": 4208640,
+        "status": "MATCH"
+      },
+      "thinkcentre_go_meta.py": {
+        "sha256": "94d326654f1be99aa89adc63a25978364c0f31b29eb8e9b201cc8fced80d6b80",
+        "expected_sha256": "94d326654f1be99aa89adc63a25978364c0f31b29eb8e9b201cc8fced80d6b80",
+        "bytes": 3118,
+        "status": "MATCH"
+      },
+      "go1.26.12.linux-amd64.tar.gz": {
+        "sha256": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
+        "expected_sha256": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
+        "bytes": 67114759,
+        "status": "MATCH"
+      },
+      "sing-box-1.14.7-linux-amd64.tar.gz": {
+        "sha256": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+        "expected_sha256": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+        "bytes": 32006206,
+        "status": "MATCH"
+      },
+      "sing-box-1.14.7-linux-arm64.tar.gz": {
+        "sha256": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
+        "expected_sha256": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
+        "bytes": 29416390,
+        "status": "MATCH"
+      },
+      "sing-box-1.14.9-linux-amd64.tar.gz": {
+        "sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+        "expected_sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+        "bytes": 32066841,
+        "status": "MATCH"
+      },
+      "sing-box-1.14.9-linux-arm64.tar.gz": {
+        "sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+        "expected_sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+        "bytes": 29467651,
+        "status": "MATCH"
+      }
+    },
+    "sources_sha256": null,
+    "inputs_sha256": "3e1896b29988411abacb69d5caf341f8637767f856da857f2758290526f8be1e",
+    "inputs_lines": 7,
+    "manifest_bytes": 668
+  },
+  "input_manifest_sha256": "3e1896b29988411abacb69d5caf341f8637767f856da857f2758290526f8be1e",
+  "input_manifest_lines": 7,
+  "go_tool": {
+    "status": "PASS",
+    "rc": 0,
+    "expected": "go version go1.26.12 linux/amd64",
+    "archive_sha256": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
+    "go_version": "go1.26.12"
+  },
+  "meta": {
+    "GO_TOOL": {
+      "rc": 0,
+      "status": "PASS"
+    },
+    "META-1.14.7-amd64": {
+      "metadata": {
+        "architecture": "amd64",
+        "archive_sha256": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+        "december_advisories": {
+          "GO-2026-7037": "in_range",
+          "GO-2026-7038": "outside_range",
+          "GO-2026-7039": "in_range",
+          "GO-2026-7049": "in_range",
+          "GO-2026-7051": "in_range",
+          "GO-2026-7052": "in_range"
+        },
+        "december_bulletin_status": "below_bulletin_floor",
+        "go_version": "go1.26.11",
+        "sing_box_version": "1.14.7",
+        "source_commit": "36c518d82febfc36a2ce65ab5557ab14948e9afa"
+      },
+      "mismatches": [],
+      "rc": 0,
+      "status": "PASS"
+    },
+    "META-1.14.7-arm64": {
+      "metadata": {
+        "architecture": "arm64",
+        "archive_sha256": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
+        "december_advisories": {
+          "GO-2026-7037": "in_range",
+          "GO-2026-7038": "outside_range",
+          "GO-2026-7039": "in_range",
+          "GO-2026-7049": "in_range",
+          "GO-2026-7051": "in_range",
+          "GO-2026-7052": "in_range"
+        },
+        "december_bulletin_status": "below_bulletin_floor",
+        "go_version": "go1.26.11",
+        "sing_box_version": "1.14.7",
+        "source_commit": "36c518d82febfc36a2ce65ab5557ab14948e9afa"
+      },
+      "mismatches": [],
+      "rc": 0,
+      "status": "PASS"
+    },
+    "META-1.14.9-amd64": {
+      "metadata": {
+        "architecture": "amd64",
+        "archive_sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+        "december_advisories": {
+          "GO-2026-7037": "in_range",
+          "GO-2026-7038": "outside_range",
+          "GO-2026-7039": "in_range",
+          "GO-2026-7049": "in_range",
+          "GO-2026-7051": "in_range",
+          "GO-2026-7052": "in_range"
+        },
+        "december_bulletin_status": "below_bulletin_floor",
+        "go_version": "go1.26.11",
+        "sing_box_version": "1.14.9",
+        "source_commit": "45705f2fd5aaece9b64ee55802b5ec04e658c6a0"
+      },
+      "mismatches": [],
+      "rc": 0,
+      "status": "PASS"
+    },
+    "META-1.14.9-arm64": {
+      "metadata": {
+        "architecture": "arm64",
+        "archive_sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+        "december_advisories": {
+          "GO-2026-7037": "in_range",
+          "GO-2026-7038": "outside_range",
+          "GO-2026-7039": "in_range",
+          "GO-2026-7049": "in_range",
+          "GO-2026-7051": "in_range",
+          "GO-2026-7052": "in_range"
+        },
+        "december_bulletin_status": "below_bulletin_floor",
+        "go_version": "go1.26.11",
+        "sing_box_version": "1.14.9",
+        "source_commit": "45705f2fd5aaece9b64ee55802b5ec04e658c6a0"
+      },
+      "mismatches": [],
+      "rc": 0,
+      "status": "PASS"
+    }
+  },
+  "meta_table": [
+    {
+      "id": "META-1.14.7-amd64",
+      "rc": 0,
+      "status": "PASS",
+      "mismatches": [],
+      "archive_sha256": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+      "go_version": "go1.26.11",
+      "sing_box_version": "1.14.7",
+      "architecture": "amd64",
+      "source_commit": "36c518d82febfc36a2ce65ab5557ab14948e9afa",
+      "december_bulletin_status": "below_bulletin_floor",
+      "december_advisories": {
+        "GO-2026-7037": "in_range",
+        "GO-2026-7038": "outside_range",
+        "GO-2026-7039": "in_range",
+        "GO-2026-7049": "in_range",
+        "GO-2026-7051": "in_range",
+        "GO-2026-7052": "in_range"
+      }
+    },
+    {
+      "id": "META-1.14.7-arm64",
+      "rc": 0,
+      "status": "PASS",
+      "mismatches": [],
+      "archive_sha256": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
+      "go_version": "go1.26.11",
+      "sing_box_version": "1.14.7",
+      "architecture": "arm64",
+      "source_commit": "36c518d82febfc36a2ce65ab5557ab14948e9afa",
+      "december_bulletin_status": "below_bulletin_floor",
+      "december_advisories": {
+        "GO-2026-7037": "in_range",
+        "GO-2026-7038": "outside_range",
+        "GO-2026-7039": "in_range",
+        "GO-2026-7049": "in_range",
+        "GO-2026-7051": "in_range",
+        "GO-2026-7052": "in_range"
+      }
+    },
+    {
+      "id": "META-1.14.9-amd64",
+      "rc": 0,
+      "status": "PASS",
+      "mismatches": [],
+      "archive_sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+      "go_version": "go1.26.11",
+      "sing_box_version": "1.14.9",
+      "architecture": "amd64",
+      "source_commit": "45705f2fd5aaece9b64ee55802b5ec04e658c6a0",
+      "december_bulletin_status": "below_bulletin_floor",
+      "december_advisories": {
+        "GO-2026-7037": "in_range",
+        "GO-2026-7038": "outside_range",
+        "GO-2026-7039": "in_range",
+        "GO-2026-7049": "in_range",
+        "GO-2026-7051": "in_range",
+        "GO-2026-7052": "in_range"
+      }
+    },
+    {
+      "id": "META-1.14.9-arm64",
+      "rc": 0,
+      "status": "PASS",
+      "mismatches": [],
+      "archive_sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+      "go_version": "go1.26.11",
+      "sing_box_version": "1.14.9",
+      "architecture": "arm64",
+      "source_commit": "45705f2fd5aaece9b64ee55802b5ec04e658c6a0",
+      "december_bulletin_status": "below_bulletin_floor",
+      "december_advisories": {
+        "GO-2026-7037": "in_range",
+        "GO-2026-7038": "outside_range",
+        "GO-2026-7039": "in_range",
+        "GO-2026-7049": "in_range",
+        "GO-2026-7051": "in_range",
+        "GO-2026-7052": "in_range"
+      }
+    }
+  ],
+  "meta_rc": {
+    "1.14.7-amd64": 0,
+    "1.14.7-arm64": 0,
+    "1.14.9-amd64": 0,
+    "1.14.9-arm64": 0
+  },
+  "mismatches": {
+    "META-1.14.7-amd64": [],
+    "META-1.14.7-arm64": [],
+    "META-1.14.9-amd64": [],
+    "META-1.14.9-arm64": []
+  },
+  "reader_rc": 0,
+  "reader_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "reader_log_empty": true,
+  "tests": {
+    "inventory": "NOT_RUN",
+    "profiles": "NOT_RUN",
+    "profile_shape": "NOT_RUN",
+    "pins": "NOT_RUN",
+    "packaging_recheck": "NOT_RUN",
+    "lint": "BLOCKED",
+    "lint_reason": "ruff absent"
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "TASK_SHA 8da05bff (sha256 11b444c0…16d3), бандл 5d497570…, candidate 476af1e2, parent 4ebbdae9, ref; docs_head 3c30bee3…; отчёт/ТЗ Data (329d8a4f/39c9bc2b) и scope (fcba79f2/60660a66) с контрольными суммами; 7 входов; 2 пути diff (AGENTS.md, docs/helpers/thinkcentre_data.sh); runner 94d32665…; input manifest 3e1896b2…"
+    },
+    {
+      "id": "GO_TOOL",
+      "verdict": "PASS",
+      "evidence": "go1.26.12.linux-amd64.tar.gz SHA 625e6b3f… совпал; распакованный Go сообщил ровно go version go1.26.12 linux/amd64; metadata.GO_TOOL: rc=0, status=PASS"
+    },
+    {
+      "id": "META_713_AMD64",
+      "verdict": "PASS",
+      "evidence": "META-1.14.7-amd64: rc=0, PASS, mismatches=[]; go1.26.11, commit 36c518d8…, amd64, below_bulletin_floor; 5 in_range (7037/7039/7049/7051/7052), GO-2026-7038 outside_range"
+    },
+    {
+      "id": "META_713_ARM64",
+      "verdict": "PASS",
+      "evidence": "META-1.14.7-arm64: rc=0, PASS, mismatches=[]; go1.26.11, commit 36c518d8…, arm64, below_bulletin_floor; 5 in_range, GO-2026-7038 outside_range"
+    },
+    {
+      "id": "META_719_AMD64",
+      "verdict": "PASS",
+      "evidence": "META-1.14.9-amd64: rc=0, PASS, mismatches=[]; go1.26.11, commit 45705f2f…, amd64, below_bulletin_floor; 5 in_range, GO-2026-7038 outside_range"
+    },
+    {
+      "id": "META_719_ARM64",
+      "verdict": "PASS",
+      "evidence": "META-1.14.9-arm64: rc=0, PASS, mismatches=[]; go1.26.11, commit 45705f2f…, arm64, below_bulletin_floor; 5 in_range, GO-2026-7038 outside_range"
+    },
+    {
+      "id": "PACKAGING",
+      "verdict": "PASS",
+      "evidence": "7/7 входов совпали по SHA и длине; input manifest 3e1896b2…; candidate.tar 4208640 Б; src/xgw и helpers не изменены относительно родителя; go1.26.12 и 4 архива sing-box взяты из Data-кэша без скачивания"
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (77 с), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; metadata.json/ summary / SHA256SUMS / SHA256SUMS.sha256 проверены на хосте"
+    },
+    {
+      "id": "SCOPE",
+      "verdict": "NOT_RUN",
+      "evidence": "INVENTORY 23, PROFILES 4, PROFILE_SHAPE, PINS 16 и проверка поставки пропущены по карточке (приняты ранее, fcba79f2); LINT=BLOCKED (ruff отсутствует); Android отложен"
+    }
+  ],
+  "phases": {
+    "GO_TOOL": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "META-1.14.7-amd64": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "META-1.14.7-arm64": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "META-1.14.9-amd64": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "META-1.14.9-arm64": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "INVENTORY": {
+      "status": "NOT_RUN"
+    },
+    "PROFILES": {
+      "status": "NOT_RUN"
+    },
+    "PROFILE_SHAPE": {
+      "status": "NOT_RUN"
+    },
+    "PINS": {
+      "status": "NOT_RUN"
+    },
+    "PACKAGING_CHECK": {
+      "status": "NOT_RUN",
+      "note": "supply accepted earlier; inputs and changed paths verified"
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "reason": "ruff absent"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "GO_TOOL": "PASS",
+    "META-1.14.7-amd64": "PASS",
+    "META-1.14.7-arm64": "PASS",
+    "META-1.14.9-amd64": "PASS",
+    "META-1.14.9-arm64": "PASS",
+    "INVENTORY": "NOT_RUN",
+    "PROFILES": "NOT_RUN",
+    "PROFILE_SHAPE": "NOT_RUN",
+    "PINS": "NOT_RUN",
+    "PACKAGING_CHECK": "NOT_RUN",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_GATEWAY": "NOT_RUN",
+    "PHONE": "NOT_RUN",
+    "update_started": false,
+    "Android": "DEFERRED_NOT_TOUCHED"
+  },
+  "output_manifest": {
+    "SHA256SUMS_content": "256f71b97aaacd122719ef2a8d069b63d5a6cf70475ef6ee45cb665b34611808  metadata.json\nd7703ea461eb9e2980067384b7daa41b7b8ff12f0c23c404e403d96ceb3ef0e9  summary",
+    "SHA256SUMS_sha256": "af0ae472245ae5ca3bd67680e4301876a067c7ff84453812459b51556a3c9167",
+    "SHA256SUMS.sha256_content": "af0ae472245ae5ca3bd67680e4301876a067c7ff84453812459b51556a3c9167  SHA256SUMS",
+    "SHA256SUMS.sha256_file_sha256": "1e97161afe471b5f49d17e72ad856d3829dff224366c935a5ceeb847c19f845a"
+  },
+  "logs_sha256_content": "1f21a68383060c9dc4892615ec6e181e4ce5a69ef73c233aeea391701c9b8d9b  A.log\nacff72a6af82bcb1654002bf42f78a5d6a6f00e2588ec0055cf39d51995dfcbc  vm-serial.log\n8a1ab8aec0e0a3b18b39465f3b3e564af70eb86fb23e876f2e0ebc68baa6a778  IMAGE-CHECK.log\nb766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305  SHUTDOWN.json",
+  "logs_sha256_sha256": "6a7372fa8e57a2aee41b0e4e8c82771b67ab43b0f87c3a0506d1d98f17bc05bf",
+  "artifact_hashes": {
+    "metadata.json": "256f71b97aaacd122719ef2a8d069b63d5a6cf70475ef6ee45cb665b34611808",
+    "summary": "d7703ea461eb9e2980067384b7daa41b7b8ff12f0c23c404e403d96ceb3ef0e9",
+    "SHA256SUMS": "af0ae472245ae5ca3bd67680e4301876a067c7ff84453812459b51556a3c9167",
+    "SHA256SUMS.sha256": "1e97161afe471b5f49d17e72ad856d3829dff224366c935a5ceeb847c19f845a",
+    "inputs/candidate.tar": {
+      "sha256": "9b916f6b1f116f720a5b50de73df5a2c5740498bbbc0d58a7dc4d0ce28b7dce9",
+      "expected_sha256": "9b916f6b1f116f720a5b50de73df5a2c5740498bbbc0d58a7dc4d0ce28b7dce9",
+      "bytes": 4208640,
+      "status": "MATCH"
+    },
+    "inputs/thinkcentre_go_meta.py": {
+      "sha256": "94d326654f1be99aa89adc63a25978364c0f31b29eb8e9b201cc8fced80d6b80",
+      "expected_sha256": "94d326654f1be99aa89adc63a25978364c0f31b29eb8e9b201cc8fced80d6b80",
+      "bytes": 3118,
+      "status": "MATCH"
+    },
+    "inputs/go1.26.12.linux-amd64.tar.gz": {
+      "sha256": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
+      "expected_sha256": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
+      "bytes": 67114759,
+      "status": "MATCH"
+    },
+    "inputs/sing-box-1.14.7-linux-amd64.tar.gz": {
+      "sha256": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+      "expected_sha256": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+      "bytes": 32006206,
+      "status": "MATCH"
+    },
+    "inputs/sing-box-1.14.7-linux-arm64.tar.gz": {
+      "sha256": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
+      "expected_sha256": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
+      "bytes": 29416390,
+      "status": "MATCH"
+    },
+    "inputs/sing-box-1.14.9-linux-amd64.tar.gz": {
+      "sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+      "expected_sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+      "bytes": 32066841,
+      "status": "MATCH"
+    },
+    "inputs/sing-box-1.14.9-linux-arm64.tar.gz": {
+      "sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+      "expected_sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+      "bytes": 29467651,
+      "status": "MATCH"
+    },
+    "inputs/SHA256SUMS": "3e1896b29988411abacb69d5caf341f8637767f856da857f2758290526f8be1e",
+    "logs.sha256": "6a7372fa8e57a2aee41b0e4e8c82771b67ab43b0f87c3a0506d1d98f17bc05bf",
+    "reader.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "A.log": "1f21a68383060c9dc4892615ec6e181e4ce5a69ef73c233aeea391701c9b8d9b",
+    "vm-serial.log": "acff72a6af82bcb1654002bf42f78a5d6a6f00e2588ec0055cf39d51995dfcbc",
+    "IMAGE-CHECK.log": "8a1ab8aec0e0a3b18b39465f3b3e564af70eb86fb23e876f2e0ebc68baa6a778",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 77,
+    "guest_start_utc": "2027-01-02T17:12:39Z",
+    "guest_end_utc": "2027-01-02T17:12:51Z",
+    "vm_started_utc": "2027-01-02T17:11:56Z",
+    "vm_ended_utc": "2027-01-02T17:13:13Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "go_env": "env -i with GOENV=off, GOTOOLCHAIN=local, GOWORK=off, GOPROXY=off, GOSUMDB=off, GOTELEMETRY=off, GOFLAGS=''",
+    "workdir": "data disk per project layout",
+    "tools": "only pinned Go 1.26.12 from input and system Python 3.12; no sing-box execution"
+  },
+  "first_failures": [],
+  "residue": [],
+  "local_notes": [
+    "Только VM; код приёмки и Go запускались в гостевой VM; на хосте — Git, чтение свойств Data, SHA, подготовка входов, управление VM и публикация",
+    "Пять архивов взяты из Data-кэша (XGW_INPUT_CACHE), без скачивания; все 7 входов совпали по SHA и длине; input manifest 3e1896b2…",
+    "Go распакован в гостевом временном каталоге; sing-box не запускался — только чтение Go BuildInfo через go version -m -json для копии без права исполнения; reader.log пуст (e3b0c442…)",
+    "Рабочий каталог, VM-диски и временные файлы на Data; после проверки и переноса результатов собственный временный каталог go-meta-… удалён",
+    "Android отложен и не затрагивался; LINT остаётся BLOCKED; INVENTORY/PROFILES/PROFILE_SHAPE/PINS/поставка в этом задании NOT_RUN"
+  ],
+  "limitations": [
+    "Подтверждены только сведения Go BuildInfo: версия Go, ревизия, архитектура и классификации бюллетеня; достижимость конкретных вызовов на шлюзе не проверялась",
+    "sing-box не запускался, arm64 не эмулировался, сетевые проверки и проверки уязвимостей не выполнялись",
+    "INVENTORY, PROFILES, PROFILE_SHAPE, PINS, LINT и поставка в этом проходе не перепроверялись (приняты ранее / LINT заблокирован)"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "raw_logs_published": false,
+    "archives_not_published": true,
+    "gateway_untouched": true,
+    "Android_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "saved_privately": [
+    "4 result files (metadata.json, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "input manifest and metadata copy",
+    "host logs and logs.sha256",
+    "VM serial log, image check, shutdown JSON",
+    "reader.log empty in VM"
+  ]
+}
