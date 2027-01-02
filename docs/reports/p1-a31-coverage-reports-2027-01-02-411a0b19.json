@@ -1,0 +1,515 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-coverage-reports-2027-01-02-411a0b19",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "result": "PASS",
+  "meaning": "Release coverage-report thresholds verified. REPRO on parent helpers with the two candidate test modules: 5 cases, 1 boundary pass and 4 expected failures (three summary cases return rc=0 instead of 2 for 84999/100000, 100000/79999, 84999/79999; evidence returns 2 but keeps only junit_failures and loses coverage_lines while hashes are preserved) — parent defect reproduced. FOCUS on candidate: 5/5 pass, identical IDs to REPRO; boundary 85000/80000 accepts (rc0 ok), single/multiple shortfalls return rc2 with lines, branches or both; the fifth case keeps junit_failures + coverage_lines and both XML hashes; absolute counters before rounding, 1.0 ratios in XML do not change the result. REGRESSION 121/121 pass: acceptance_gate 20, evidence 37, summary 43, provenance 21; unique pairs 126, FOCUS/REGRESSION overlap 0. LINT BLOCKED (ruff 0.17.5 absent; not downloaded); this is the only blocked item and PASS is allowed. Inputs 4/4 (manifest a8d4bf21…); changed 5 paths; 198 paths; supply and CI scripts unchanged. VM 79 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS cd550764…, SHA256SUMS.sha256 73b4a2a5…. HOST_SUDO=SKIPPED, APPLY=SKIPPED, CI=NOT_RUN, LIVE_GATEWAY=NOT_RUN, update_started=false.",
+  "HOST_SUDO": "SKIPPED",
+  "APPLY": "SKIPPED",
+  "CI": "NOT_RUN",
+  "LIVE_GATEWAY": "NOT_RUN",
+  "update_started": false,
+  "ANDROID": "DEFERRED_NOT_TOUCHED",
+  "task_sha": "d3b4636866ce562185ace1c2bc788521fd402e98",
+  "task_sha256": "81c4ec28fd207e7aa4ef7526937146d28babf8a1def8dbf35caf578e0fa295b0",
+  "docs_head": "a2f1c752aca65cf660ca27f3ed1bba828b5754e5",
+  "candidate_sha": "411a0b1927332282c16768d0599fcb4f80cac8bc",
+  "candidate": "411a0b1927332282c16768d0599fcb4f80cac8bc",
+  "parent": "476af1e2b927544ec6ec71856aecf67a229aa23f",
+  "bundle_ref": "refs/heads/codex/a31-ci-coverage-reports-20270102",
+  "bundle_sha256": "acc04798708a9baa2b4a5d61027cf7b19b9d1981ca7cda9827a34e50a5a4c8d6",
+  "previous_report": "8091d4e003084780fb5900538eb513c8c46b7918",
+  "previous_report_md_sha256": "af96528c67a85f52a02232e103746e882ecaaa28fdf4152aa50fa2524fab5943",
+  "previous_report_json_sha256": "bbf8a09d4bf29d750a7856456e714945db67cbcc173faefa71b6a7edec8ba622",
+  "previous_task": "8da05bff1194c9848738e40cbf7358c0c1fd0100",
+  "previous_task_sha256": "11b444c0ceaa2643fc4e1a8454d357e1c9da99ea4132104539c38251e3ee16d3",
+  "previous_plan": "3c30bee3acfe656244c9f92e2b7115312b547304",
+  "previous_bundle_sha256": "5d4975707b108cb3a5803b6028043112e553196b67ac18b2a4c05931bc4be57f",
+  "prior_report": "329d8a4ff794356eb2f8265491b2370c55245e33",
+  "prior_task": "39c9bc2bac44403d41f78bd288397078947bb9de",
+  "started_at_utc": "2027-01-02T17:41:25Z",
+  "finished_at_utc": "2027-01-02T17:46:18Z",
+  "model": "deepseek-v4.1-flash",
+  "changed_files": [
+    "docs/helpers/acceptance_test_gate.py",
+    "docs/helpers/release_ci_evidence.py",
+    "docs/helpers/release_ci_summary.py",
+    "tests/test_release_ci_evidence.py",
+    "tests/test_release_ci_summary.py"
+  ],
+  "changed_sha256": "69877c240e5ceefeb3d2686418d85cb078ba8f28c62f63214623a93433394e8f",
+  "changed_lines": 5,
+  "paths_sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+  "paths_count": 198,
+  "inputs": {
+    "files": {
+      "parent.tar": {
+        "sha256": "4249d36d15b0247166a159f05bd2eaa5830207f2cf1e81dcc9b23d85e031812b",
+        "expected_sha256": "4249d36d15b0247166a159f05bd2eaa5830207f2cf1e81dcc9b23d85e031812b",
+        "bytes": 4280320,
+        "status": "MATCH"
+      },
+      "candidate.tar": {
+        "sha256": "bccbba4f8183b54f08b13bed0057a7a2ac260af066edbcf0038406967d18176a",
+        "expected_sha256": "bccbba4f8183b54f08b13bed0057a7a2ac260af066edbcf0038406967d18176a",
+        "bytes": 4280320,
+        "status": "MATCH"
+      },
+      "changed": {
+        "sha256": "69877c240e5ceefeb3d2686418d85cb078ba8f28c62f63214623a93433394e8f",
+        "expected_sha256": "69877c240e5ceefeb3d2686418d85cb078ba8f28c62f63214623a93433394e8f",
+        "bytes": 175,
+        "status": "MATCH"
+      },
+      "paths": {
+        "sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+        "expected_sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+        "bytes": 4936,
+        "status": "MATCH"
+      }
+    },
+    "inputs_sha256": "a8d4bf21efdbe1830a44c7f7819d8f1019a6fd8e9a7dc826b11f998db794feb3",
+    "inputs_lines": 4,
+    "manifest_bytes": 303
+  },
+  "input_manifest_sha256": "a8d4bf21efdbe1830a44c7f7819d8f1019a6fd8e9a7dc826b11f998db794feb3",
+  "input_manifest_lines": 4,
+  "tool_versions": {
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "ruff": null,
+    "ruff_expected": "0.17.5"
+  },
+  "phases": {
+    "REPRO": {
+      "status": "EXPECTED_FAIL",
+      "rc": 1,
+      "cases": 5,
+      "passed": 1,
+      "failed": 4,
+      "skipped": 0,
+      "meaning": "воспроизведение дефекта родителя; не FAIL кандидата"
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 5,
+      "passed": 5
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 121,
+      "passed": 121,
+      "modules": {
+        "test_acceptance_gate": 20,
+        "test_release_ci_evidence": 37,
+        "test_release_ci_summary": 43,
+        "test_release_provenance": 21
+      }
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "reason": "ruff 0.17.5 absent; not downloaded"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "REPRO": "EXPECTED_FAIL",
+    "FOCUS": "PASS",
+    "REGRESSION": "PASS",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_GATEWAY": "NOT_RUN",
+    "update_started": false,
+    "ANDROID": "DEFERRED_NOT_TOUCHED",
+    "FULL_UNIT": "NOT_RUN",
+    "NODE": "NOT_RUN",
+    "ACTIONS": "NOT_RUN"
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "TASK_SHA d3b46368 (sha256 81c4ec28…), бандл acc04798…, candidate 411a0b19, parent 476af1e2, ref; docs_head a2f1c752…; предыдущий отчёт 8091d4e0 (MD af96528c…/JSON bbf8a09d…), ТЗ 8da05bff (SHA 11b444c0…), план 3c30bee3, бандл 5d497570…; 5 изменённых путей; 198 путей; 4 входа (ведомость a8d4bf21…)"
+    },
+    {
+      "id": "REPRO",
+      "verdict": "PASS",
+      "evidence": "Родительские три помощника + два новых модуля тестов: 5 случаев, 1 успех на границе и 4 целевых падения ровно как ожидалось. Три случая summary возвращает 0 вместо 2 (84999/100000, 100000/79999, 84999/79999); четвёртый — evidence возвращает 2, но сохраняет только junit_failures и теряет coverage_lines; хеши обоих XML сохранены. Импорт/отсутствие XML/пропуски не причины. Контрольный успех 85000/80000 принят."
+    },
+    {
+      "id": "FOCUS",
+      "verdict": "PASS",
+      "evidence": "Кандидат: 5/5 passed, 0 skip/fail; идентификаторы FOCUS совпадают с REPRO (5/5). Граница 85000/80000 → rc=0, ok=true; 84999/100000 → rc=2 (lines); 100000/79999 → rc=2 (branches); 84999/79999 → rc=2 (lines+branches); пятый случай сохраняет обе причины junit_failures и coverage_lines и хеши обоих XML. Коэффициенты 1,0 в XML не меняют результат: решение по абсолютным счётчикам до округления."
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "121/121 passed, 0 skip/fail: test_acceptance_gate 20, test_release_ci_evidence 37, test_release_ci_summary 43, test_release_provenance 21. Уникальных пар classname+name: 126 (FOCUS 5 + REGRESSION 121), пересечение FOCUS и REGRESSION = 0. Покрыты неполный/некорректный XML, старые группы Qt, манифест, хеши отчёта, время, baseline/focus, отказы .sha256 до gh."
+    },
+    {
+      "id": "LINT",
+      "verdict": "BLOCKED",
+      "evidence": "ruff 0.17.5 отсутствует в VM (и на хосте); инструмент не скачивался; LINT не запускался. Остальные обязательные фазы прошли, поэтому итог PASS возможен при BLOCKED только в LINT."
+    },
+    {
+      "id": "SCOPE",
+      "verdict": "PASS",
+      "evidence": "Порог применяется к общему отчёту проекта; проверка узкой выборки не является покрытием всего XGW. Полный Unit, Node и Actions не повторялись; изменены 3 вспомогательных модуля и 2 файла тестов; src/vpn_ui/packaging/.github/tests/run_unit_ci.sh не менялись."
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (79 с), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; phases/logs.sha256/summary и обе ведомости проверены на хосте"
+    }
+  ],
+  "REPRO": [
+    {
+      "name": "85000/80000 (boundary)",
+      "rc": 0,
+      "expected": 0,
+      "outcome": "PASS",
+      "note": "точная граница 85% строк и 80% ветвей принята"
+    },
+    {
+      "name": "84999/100000",
+      "rc": 0,
+      "expected": 2,
+      "outcome": "FAIL",
+      "note": "summary вернул 0 вместо 2; причина lines"
+    },
+    {
+      "name": "100000/79999",
+      "rc": 0,
+      "expected": 2,
+      "outcome": "FAIL",
+      "note": "summary вернул 0 вместо 2; причина branches"
+    },
+    {
+      "name": "84999/79999",
+      "rc": 0,
+      "expected": 2,
+      "outcome": "FAIL",
+      "note": "summary вернул 0 вместо 2; обе метрики"
+    },
+    {
+      "name": "junit failure + low coverage (evidence)",
+      "rc": 2,
+      "expected": 2,
+      "outcome": "FAIL",
+      "note": "evidence вернул 2, но в причинах только junit_failures; coverage_lines потеряна (хеши обоих XML сохранены)"
+    }
+  ],
+  "FOCUS": [
+    {
+      "name": "85000/80000",
+      "rc": 0,
+      "ok": true,
+      "shortfalls": []
+    },
+    {
+      "name": "84999/100000",
+      "rc": 2,
+      "ok": false,
+      "shortfalls": [
+        "lines"
+      ]
+    },
+    {
+      "name": "100000/79999",
+      "rc": 2,
+      "ok": false,
+      "shortfalls": [
+        "branches"
+      ]
+    },
+    {
+      "name": "84999/79999",
+      "rc": 2,
+      "ok": false,
+      "shortfalls": [
+        "lines",
+        "branches"
+      ]
+    },
+    {
+      "name": "junit failure + low coverage",
+      "rc": 2,
+      "ok": false,
+      "shortfalls": [
+        "junit_failures",
+        "coverage_lines"
+      ],
+      "hashes": true
+    }
+  ],
+  "tests": {
+    "REPRO": {
+      "cases": 5,
+      "passed": 1,
+      "failed": 4,
+      "skipped": 0,
+      "returncode": 1,
+      "expected": "1 boundary pass + 4 target failures",
+      "modules": {
+        "test_release_ci_summary": 4,
+        "test_release_ci_evidence": 1
+      },
+      "detail": [
+        {
+          "name": "85000/80000 (boundary)",
+          "rc": 0,
+          "expected": 0,
+          "outcome": "PASS",
+          "note": "точная граница 85% строк и 80% ветвей принята"
+        },
+        {
+          "name": "84999/100000",
+          "rc": 0,
+          "expected": 2,
+          "outcome": "FAIL",
+          "note": "summary вернул 0 вместо 2; причина lines"
+        },
+        {
+          "name": "100000/79999",
+          "rc": 0,
+          "expected": 2,
+          "outcome": "FAIL",
+          "note": "summary вернул 0 вместо 2; причина branches"
+        },
+        {
+          "name": "84999/79999",
+          "rc": 0,
+          "expected": 2,
+          "outcome": "FAIL",
+          "note": "summary вернул 0 вместо 2; обе метрики"
+        },
+        {
+          "name": "junit failure + low coverage (evidence)",
+          "rc": 2,
+          "expected": 2,
+          "outcome": "FAIL",
+          "note": "evidence вернул 2, но в причинах только junit_failures; coverage_lines потеряна (хеши обоих XML сохранены)"
+        }
+      ]
+    },
+    "FOCUS": {
+      "cases": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "returncode": 0,
+      "modules": {
+        "test_release_ci_summary": 4,
+        "test_release_ci_evidence": 1
+      },
+      "detail": [
+        {
+          "name": "85000/80000",
+          "rc": 0,
+          "ok": true,
+          "shortfalls": []
+        },
+        {
+          "name": "84999/100000",
+          "rc": 2,
+          "ok": false,
+          "shortfalls": [
+            "lines"
+          ]
+        },
+        {
+          "name": "100000/79999",
+          "rc": 2,
+          "ok": false,
+          "shortfalls": [
+            "branches"
+          ]
+        },
+        {
+          "name": "84999/79999",
+          "rc": 2,
+          "ok": false,
+          "shortfalls": [
+            "lines",
+            "branches"
+          ]
+        },
+        {
+          "name": "junit failure + low coverage",
+          "rc": 2,
+          "ok": false,
+          "shortfalls": [
+            "junit_failures",
+            "coverage_lines"
+          ],
+          "hashes": true
+        }
+      ],
+      "same_ids_as_repro": 5
+    },
+    "REGRESSION": {
+      "cases": 121,
+      "passed": 121,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_acceptance_gate": 20,
+        "test_release_ci_evidence": 37,
+        "test_release_ci_summary": 43,
+        "test_release_provenance": 21
+      }
+    },
+    "unique_pairs": 126,
+    "focus_regression_overlap": 0,
+    "lint": "BLOCKED",
+    "lint_reason": "ruff 0.17.5 absent in VM and host; not downloaded"
+  },
+  "coverage_notes": {
+    "matrix": "100000 lines and 100000 branches",
+    "thresholds": "lines >= 85% and branches >= 80%, absolute counters before rounding; 1.0 ratios in XML do not change result",
+    "scope_warning": "coverage of this narrow selection is not coverage of all XGW; full Unit, Node and Actions not rerun",
+    "common_code": "both report interfaces use the same gate module; final coverage.xml checked by the same thresholds"
+  },
+  "repro_first_failures": [
+    {
+      "case": "tests.test_release_ci_summary::test_release_reports_share_ci_thresholds[84999-100000-shortfalls1]",
+      "message": "assert 0 == 2 (summary.main returned rc=0 instead of 2; lines shortfall)"
+    },
+    {
+      "case": "tests.test_release_ci_summary::test_release_reports_share_ci_thresholds[100000-79999-shortfalls2]",
+      "message": "assert 0 == 2 (summary.main returned rc=0 instead of 2; branches shortfall)"
+    },
+    {
+      "case": "tests.test_release_ci_summary::test_release_reports_share_ci_thresholds[84999-79999-shortfalls3]",
+      "message": "assert 0 == 2 (summary.main returned rc=0 instead of 2; both shortfalls)"
+    },
+    {
+      "case": "tests.test_release_ci_evidence::test_low_coverage_keeps_junit_failure_and_hashes",
+      "message": "reasons ['junit_failures'] != ['junit_failures','coverage_lines']; coverage_lines cause lost; both XML hashes retained"
+    }
+  ],
+  "artifact_hashes": {
+    "phases": "17b78836db3833c7299d971b68060a87f5c26d617dcff27449369c8d775cc774",
+    "logs.sha256": "2e4b5c01bb8e8758f8a8860455f18aa00e545faf1db1bb504909d96d91119a54",
+    "summary": "7356a77b3a2b574afb84a2f59308d66fcbb65c058d2929bb5e928a7fc06cd5f4",
+    "SHA256SUMS": "cd550764ef2eb60f44ef30283251da763b6a87ec4c8484c1f78a2587f8f5237d",
+    "SHA256SUMS.sha256": "73b4a2a5db34f399d7b901f3e674c35b6f5b645a29c2e3726f6da11fc88872fa",
+    "inputs/parent.tar": {
+      "sha256": "4249d36d15b0247166a159f05bd2eaa5830207f2cf1e81dcc9b23d85e031812b",
+      "expected_sha256": "4249d36d15b0247166a159f05bd2eaa5830207f2cf1e81dcc9b23d85e031812b",
+      "bytes": 4280320,
+      "status": "MATCH"
+    },
+    "inputs/candidate.tar": {
+      "sha256": "bccbba4f8183b54f08b13bed0057a7a2ac260af066edbcf0038406967d18176a",
+      "expected_sha256": "bccbba4f8183b54f08b13bed0057a7a2ac260af066edbcf0038406967d18176a",
+      "bytes": 4280320,
+      "status": "MATCH"
+    },
+    "inputs/changed": {
+      "sha256": "69877c240e5ceefeb3d2686418d85cb078ba8f28c62f63214623a93433394e8f",
+      "expected_sha256": "69877c240e5ceefeb3d2686418d85cb078ba8f28c62f63214623a93433394e8f",
+      "bytes": 175,
+      "status": "MATCH"
+    },
+    "inputs/paths": {
+      "sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+      "expected_sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+      "bytes": 4936,
+      "status": "MATCH"
+    },
+    "inputs/SHA256SUMS": "a8d4bf21efdbe1830a44c7f7819d8f1019a6fd8e9a7dc826b11f998db794feb3",
+    "A.log": "92b654c670d8fc3ba5044ec31e116e9afe17ae69df4b632b74e0b8497a01f663",
+    "vm-serial.log": "af6cfff804326c0c5a21205144ce1d318aaf191423c1149c8e8e48eed3bcfdc3",
+    "IMAGE-CHECK.log": "6af7fedc72a25e747b1c38e776bb1ddc5689fe26ed98dab0e8f4530a57138d16",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "logs_sha256_content": "7b47516496ea86bf2778913c8bff3d5a2d39ed069703db401a5995e692021856  FOCUS.log\n785aa38b5e480e32fde5a6e56dcc212e582039768071bb300823ac17645fc93d  REGRESSION.log\n13c41b3ea9be7bc746e448c7b173175d7807c774e52c860a18e2166dfc3027c2  REPRO.log\n7a9ea7aac632eb2c5c38bff3f5526624adfda6949cbfb99dbc223f2bc43d8414  FOCUS.xml\n937dbb67324c59ee0327e86dafd3c451316ef9d8ee16739e1b9be7a74bf297a0  REGRESSION.xml\n86c852d8f3ef00e761f3d2cc8ad4b238f13972b3c3780f75050b1f059f45e31e  REPRO.xml",
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 79,
+    "guest_start_utc": "2027-01-02T17:42:49Z",
+    "guest_end_utc": "2027-01-02T17:42:58Z",
+    "vm_started_utc": "2027-01-02T17:42:05Z",
+    "vm_ended_utc": "2027-01-02T17:43:24Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "workdir": "data disk per project layout",
+    "ruff": "absent (LINT BLOCKED)"
+  },
+  "first_failures": [
+    {
+      "where": "REPRO (parent helpers, expected reproduction)",
+      "error": "3 summary cases return 0 instead of 2 and evidence drops coverage_lines",
+      "classification": "parent defect reproduced as required; candidate FOCUS 5/5 passes",
+      "fix": "none needed in this task"
+    }
+  ],
+  "residue": [
+    "LINT BLOCKED until ruff 0.17.5 is available",
+    "Full Unit, Node and Actions not rerun by design",
+    "APK build/phone/Android deferred and untouched"
+  ],
+  "local_notes": [
+    "Только VM; тесты и помощники запускались в гостевой VM; на хосте — Git, чтение свойств Data, SHA, подготовка входов, управление VM и публикация",
+    "В VM две чистые копии из parent.tar/candidate.tar; в родителя скопированы только два новых модуля тестов; REPRO/REGRESSION — ожидаемые результаты",
+    "ruff не найден, не скачивался; LINT=BLOCKED; полный Unit/Node/Actions не повторялись",
+    "Рабочий каталог, VM-диски и временные файлы на Data; собственный временный каталог coverage-… удалён после проверки и переноса отчёта",
+    "Сырые логи и XML оставлены в VM; опубликованы только обезличенные счётчики, имена тестов, хеши и ведомости"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM без сети; синтетические coverage.xml и подмена gh; реальные CI/Actions не запускались",
+    "Проверялась узкая выборка четырёх модулей; её покрытие не является покрытием всего XGW",
+    "LINT не выполнялся (ruff 0.17.5 отсутствует); сборка APK и Android не затрагивались"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "saved_privately": [
+    "5 result files (phases, logs.sha256, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "host logs and A.log",
+    "VM serial log, image check, shutdown JSON",
+    "copies of input manifest and changed/paths lists"
+  ]
+}
