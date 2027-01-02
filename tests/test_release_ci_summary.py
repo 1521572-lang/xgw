@@ -323,7 +323,7 @@ def test_junit_totals_reject_inconsistent_combined_report(tmp_path, monkeypatch,
     }
 
 
-def _merge_ci_reports(reports):
+def _merge_ci_reports(reports, *, order=summary.SUITES):
     """Run only the CI report producer on synthetic files, never the CI test runner."""
     runner = Path(__file__).with_name("run_unit_ci.sh")
     script = runner.read_text(encoding="utf-8")
@@ -333,7 +333,7 @@ def _merge_ci_reports(reports):
     assert found and "<<'PY'" in tail.partition("\n")[0]
     program, end, _ = tail.split("\n", 1)[1].partition("\nPY\n")
     assert end
-    inputs = [reports / f"junit-{name}.xml" for name in summary.SUITES]
+    inputs = [reports / f"junit-{name}.xml" for name in order]
     return subprocess.run(
         [sys.executable, "-B", "-c", program, str(reports), *map(str, inputs)],
         cwd=runner.resolve().parents[1], capture_output=True, text=True, timeout=30, check=False,
@@ -418,6 +418,53 @@ def test_ci_junit_merge_keeps_order_and_supports_consumers(
     assert merged["ok"] and retained["ok"]
     assert merged["total"] == retained["total"]
     assert merged["coverage"] == retained["coverage"]
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_ci_junit_merge_uses_inventory_order_for_qt_first_inputs(merge_reports, split):
+    unit = merge_reports / "junit-unit.xml"
+    original = ET.parse(unit).getroot()
+    wrapper = ET.Element("testsuites", tests=original.get("tests"), errors="0", failures="0")
+    if split:
+        # Keep a direct case beside a named subgroup, including its diagnostics.
+        first = original.find("testcase")
+        original.remove(first)
+        original.set("tests", str(len(original)))
+        original.set("name", "partition")
+        ET.SubElement(original, "system-out").text = "retained output"
+        wrapper.append(first)
+    wrapper.append(original)
+    ET.ElementTree(wrapper).write(unit, encoding="utf-8")
+    before = unit.read_bytes()
+
+    result = _merge_ci_reports(merge_reports, order=(*summary.QT_SUITES, "unit"))
+    assert result.returncode == 0, result.stderr
+    root = ET.parse(merge_reports / "junit.xml").getroot()
+    assert [group.get("name") for group in root] == list(summary.SUITES)
+    assert all(group.tag == "testsuite" for group in root)
+    assert unit.read_bytes() == before
+    if split:
+        assert root[0].find("testcase") is not None
+        assert root[0].findtext("testsuite[@name='partition']/system-out") == "retained output"
+    else:
+        assert root[0].find("testsuite") is None
+    assert summary.release_summary(merge_reports, Path.cwd())["ok"]
+
+
+@pytest.mark.parametrize("repeat", [False, True])
+def test_ci_junit_merge_requires_exact_inputs(merge_reports, repeat):
+    current = merge_reports / "junit.xml"
+    before = current.read_bytes()
+    order = list(summary.QT_SUITES)
+    if repeat:
+        order[-1] = order[0]
+        order.append("unit")
+
+    result = _merge_ci_reports(merge_reports, order=order)
+    assert result.returncode != 0
+    assert "Unexpected JUnit input groups" in result.stderr
+    assert current.read_bytes() == before
+    assert not (merge_reports / ".junit.xml.tmp").exists()
 
 
 def test_ci_junit_merge_rejects_duplicate_between_inputs(merge_reports):

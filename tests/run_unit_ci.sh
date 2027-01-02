@@ -112,18 +112,25 @@ from pathlib import Path
 from docs.helpers.acceptance_test_gate import (
     check_coverage_thresholds, read, read_coverage, read_junit_document,
 )
-from docs.helpers.release_ci_summary import QT_SUITES
+from docs.helpers.release_ci_summary import QT_SUITES, SUITES
 
 reports = Path(sys.argv[1])
 checkout = Path.cwd()
 combined = ET.Element("testsuites")
-for filename in sys.argv[2:]:
-    # Validate the wrapper before flattening it: its declared totals would be lost.
-    root, _ = read_junit_document(Path(filename), checkout)
-    if root.tag == "testsuite":
-        combined.append(root)
-    else:
-        combined.extend(root)
+# Qt runs first, but the published report uses the same order as the release inventory.
+inputs = {reports / f"junit-{name}.xml": name for name in SUITES}
+if len(sys.argv[2:]) != len(inputs) or set(map(Path, sys.argv[2:])) != inputs.keys():
+    raise SystemExit("Unexpected JUnit input groups")
+for path, name in inputs.items():
+    # Validate all declared totals before changing any wrapper.
+    root, _ = read_junit_document(path, checkout)
+    if root.tag == "testsuites" and len(root) == 1 and root[0].tag == "testsuite":
+        root = root[0]
+    # One top-level suite per input, even for nested or split pytest reports.
+    # Preserve child suites, their metadata and any direct cases.
+    root.tag = "testsuite"
+    root.set("name", name)
+    combined.append(root)
 junit = reports / "junit.xml"
 staged = reports / ".junit.xml.tmp"
 try:
