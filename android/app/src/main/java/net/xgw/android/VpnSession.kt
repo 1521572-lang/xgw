@@ -30,6 +30,7 @@ internal class VpnSession(
     private val stop = CountDownLatch(1)
     val stopping: Boolean get() = stop.count == 0L
     private var pid = 0
+    private var launching = false
     private var reloading = false
     private var runner: Thread? = null // только в последовательной очереди lifecycle
 
@@ -39,10 +40,23 @@ internal class VpnSession(
         }
     }
 
-    @Synchronized fun started(child: Int) {
+    /** До чтения метаданных: с этого момента текущий запуск уже может взять старый файл. */
+    @Synchronized fun beginLaunch(): Boolean {
+        if (stopping) return false
+        launching = true
+        return true
+    }
+
+    /** Пока Native.start возвращал pid, мог прийти STOP или новый проверенный конфиг. */
+    @Synchronized fun started(child: Int): Boolean {
+        launching = false
         pid = child
-        // STOP мог прийти, пока Native.start ещё не вернул pid.
-        if (stopping) force(child)
+        when {
+            stopping -> force(child)
+            reloading -> terminate(child)
+            else -> return true
+        }
+        return false
     }
 
     @Synchronized fun exited() {
@@ -58,9 +72,10 @@ internal class VpnSession(
     fun reload() {
         lifecycle.execute {
             synchronized(this) {
-                if (!stopping && pid > 0 && !reloading) {
+                // Между попытками следующий запуск и так прочитает новый файл.
+                if (!stopping && (launching || pid > 0) && !reloading) {
                     reloading = true
-                    terminate(pid)
+                    if (pid > 0) terminate(pid)
                 }
             }
         }

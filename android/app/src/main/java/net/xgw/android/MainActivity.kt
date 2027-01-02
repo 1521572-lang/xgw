@@ -226,7 +226,10 @@ class MainActivity : Activity() {
             "список серверов не сохранён: ${exc.message ?: exc.javaClass.simpleName}"
         }
         if (problem.isNotEmpty()) return JSONObject().put("ok", false).put("status", 200).put("error", problem)
-        if (XgwVpn.state == "on") XgwVpn.send(this, XgwVpn.RELOAD)
+        // Список мог измениться между чтением конфига и публикацией состояния «on».
+        when (XgwVpn.state) {
+            "starting", "on" -> XgwVpn.send(this, XgwVpn.RELOAD)
+        }
         return JSONObject().put("ok", true).put("status", 200).put("servers", xray.info()?.optInt("servers") ?: 0)
     }
 

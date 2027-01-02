@@ -78,7 +78,13 @@ class XgwVpn : VpnService() {
                 return START_NOT_STICKY
             }
             RELOAD -> {
-                active?.reload()
+                // Запоздалое обновление после STOP не должно оживлять службу.
+                val session = active
+                if (session == null) {
+                    stopSelfResult(startId)
+                    return START_NOT_STICKY
+                }
+                session.reload()
                 return START_STICKY
             }
         }
@@ -150,7 +156,7 @@ class XgwVpn : VpnService() {
     /** Поток Xray: запуск, ожидание, перезапуск. PR_SET_PDEATHSIG в xgwrun.c — к этому потоку. */
     private fun loop(session: VpnSession, fd: Int) {
         var failures = 0
-        while (!session.stopping) {
+        while (session.beginLaunch()) {
             val started = SystemClock.elapsedRealtime()
             val servers = xray.info()?.optInt("servers") ?: 0
             val argv = arrayOf(xray.exe, "run", "-config", xray.config.path)
@@ -159,8 +165,8 @@ class XgwVpn : VpnService() {
                 fail(session, "Xray не запустился (ошибка ${-child})")
                 return
             }
-            session.started(child)
-            publish(session, "on", "", servers)
+            // Устаревший процесс тоже надо дождаться, но показывать его включённым нельзя.
+            if (session.started(child)) publish(session, "on", "", servers)
             val code = try {
                 Native.waitFor(child)
             } finally {

@@ -129,4 +129,122 @@ class VpnSessionTest {
         executor.submit {}.get(3, TimeUnit.SECONDS)
         assertEquals(listOf(7), signals)
     }
+
+    @Test(timeout = 8000) fun reloadDuringNativeStartRetiresLateChildOnce() {
+        val signals = mutableListOf<Int>()
+        val session = VpnSession(lifecycle, { signals.add(it) }, {})
+        assertTrue(session.beginLaunch())
+        session.reload()
+        session.reload()
+        executor.submit {}.get(3, TimeUnit.SECONDS)
+        assertTrue(signals.isEmpty())
+        assertFalse(session.started(71))
+        assertEquals(listOf(71), signals)
+        session.exited()
+        assertTrue(session.wasReloaded())
+        assertFalse(session.wasReloaded())
+        assertTrue(session.beginLaunch())
+        assertTrue(session.started(72))
+        session.exited()
+        assertFalse(session.wasReloaded())
+        assertEquals(listOf(71), signals)
+    }
+
+    @Test(timeout = 8000) fun reloadBeforeLaunchAndBetweenAttemptsNeedsNoSignal() {
+        val signals = mutableListOf<Int>()
+        val session = VpnSession(lifecycle, { signals.add(it) }, {})
+        for (child in listOf(81, 82)) {
+            session.reload()
+            executor.submit {}.get(3, TimeUnit.SECONDS)
+            assertTrue(session.beginLaunch())
+            assertTrue(session.started(child))
+            session.exited()
+            assertFalse(session.wasReloaded())
+        }
+        assertTrue(signals.isEmpty())
+    }
+
+    @Test(timeout = 8000) fun stopWinsOverReloadDuringLaunch() {
+        val signals = mutableListOf<String>()
+        val session = VpnSession(lifecycle, { signals.add("term:$it") }, { signals.add("kill:$it") })
+        assertTrue(session.beginLaunch())
+        session.reload()
+        executor.submit {}.get(3, TimeUnit.SECONDS)
+        session.shutdown()
+        assertFalse(session.started(91))
+        session.exited()
+        assertFalse(session.beginLaunch())
+        assertEquals(listOf("kill:91"), signals)
+    }
+
+    @Test(timeout = 8000) fun lateReloadDoesNotSignalAnotherSession() {
+        val signals = mutableListOf<Int>()
+        val previous = VpnSession(lifecycle, { signals.add(it) }, {})
+        assertTrue(previous.beginLaunch())
+        assertTrue(previous.started(101))
+        previous.exited()
+        previous.shutdown()
+        val next = VpnSession(lifecycle, { signals.add(it) }, {})
+        assertTrue(next.beginLaunch())
+        previous.reload()
+        executor.submit {}.get(3, TimeUnit.SECONDS)
+        assertTrue(next.started(101))
+        assertFalse(next.wasReloaded())
+        next.exited()
+        assertTrue(signals.isEmpty())
+    }
+
+    @Test(timeout = 8000) fun repeatedUpdatesDuringRestartRetireEachObsoleteChildOnce() {
+        val signals = mutableListOf<Int>()
+        val session = VpnSession(lifecycle, { signals.add(it) }, {})
+        for (child in listOf(111, 112)) {
+            assertTrue(session.beginLaunch())
+            session.reload()
+            executor.submit {}.get(3, TimeUnit.SECONDS)
+            assertFalse(session.started(child))
+            session.reload()
+            executor.submit {}.get(3, TimeUnit.SECONDS)
+            session.exited()
+            assertTrue(session.wasReloaded())
+        }
+        assertTrue(session.beginLaunch())
+        assertTrue(session.started(113))
+        session.exited()
+        assertFalse(session.wasReloaded())
+        assertEquals(listOf(111, 112), signals)
+    }
+
+    @Test(timeout = 8000) fun backgroundSaveWhileWorkerIsStartingReachesNextLaunch() {
+        val readingOld = CountDownLatch(1)
+        val releaseStart = CountDownLatch(1)
+        val ready = CountDownLatch(1)
+        val signals = mutableListOf<Int>()
+        val published = mutableListOf<Int>()
+        val session = VpnSession(lifecycle, { signals.add(it) }, {})
+        try {
+            session.start(busy::countDown) {
+                if (!it.beginLaunch()) return@start
+                readingOld.countDown()
+                if (!releaseStart.ready()) return@start
+                if (it.started(121)) published.add(121)
+                it.exited()
+                if (!it.wasReloaded() || !it.beginLaunch()) return@start
+                if (it.started(122)) published.add(122)
+                ready.countDown()
+                it.pause(60_000)
+                it.exited()
+            }
+            assertTrue(readingOld.ready())
+            session.reload()
+            executor.submit {}.get(3, TimeUnit.SECONDS)
+            releaseStart.countDown()
+            assertTrue(ready.ready())
+            assertEquals(listOf(121), signals)
+            assertEquals(listOf(122), published)
+        } finally {
+            releaseStart.countDown()
+            session.shutdown()
+            executor.submit {}.get(3, TimeUnit.SECONDS)
+        }
+    }
 }
