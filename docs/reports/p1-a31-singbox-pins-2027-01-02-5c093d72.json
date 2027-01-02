@@ -1,0 +1,424 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-singbox-pins-2027-01-02-5c093d72",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "meaning": "Version- and architecture-specific sing-box SHA-256 binding verified. Parent with SINGBOX_VERSION switched to 1.14.9 before import loses the 1.14.7 pair (REPRO=PASS OLD_PINS_LOST=2 BASE_MISMATCH=2). Candidate keeps all four hashes for both bases: DEFAULT BASE=1.14.7 PINS=PASS CHECKED=4; ALTERNATE BASE=1.14.9 PINS=PASS CHECKED=4; each hash rejects the other version and the other architecture, both with API digest present and absent. Payload: 710 lines each; only src/xgw/sbcore/binary.py changed (e701376e… → 2366209a…); parent 143026fc…, candidate 97049210…; source-check 23/23. FOCUS 4/4; REGRESSION 317/317 (0 skipped, 0 failed; unique 317); 9 excluded cases (4+4+1) requiring real Xray/systemd; config.SINGBOX_VERSION stays 1.14.7 on disk. VM 455 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS 6 lines SHA 5e79af37…, SHA256SUMS.sha256 SHA 7d1fc1d6…. LINT BLOCKED (no ruff). CI=NOT_RUN.",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "LIVE_SYSTEMD": "NOT_RUN",
+  "LIVE_FREEPOOL": "NOT_RUN",
+  "LIVE_SINGBOX": "NOT_RUN",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "task_sha": "aceeb6f62ea803640548d51adca894d990e254d5",
+  "task_sha256": "a4fcad7b141e0a64e47cabac5feb874af1d13e8840209efa2dd8809e7edb3bc7",
+  "docs_head": "13c7cd03038a70c712441669a461afb47e1443cf",
+  "candidate_sha": "5c093d72bb13ee4ec0e7fbf39b75bfc6ddac4ed6",
+  "candidate": "5c093d72bb13ee4ec0e7fbf39b75bfc6ddac4ed6",
+  "parent": "d0762d1cb6b209aec479836b2a49ddade05e1f2d",
+  "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+  "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+  "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+  "bundle_ref": "refs/heads/codex/a31-singbox-pins-20270102",
+  "bundle_sha256": "e8eb7d1089d939b96d3ab4f434b46e9c9d0b0b5086f68526b0c1ce0305d2348a",
+  "previous_report": "52ff1b9b537f4da8a38d4dd3489a8ab889094007",
+  "previous_report_md_sha256": "45b05835a16aea657c45dc24292d9be62875b36ba8801b76db00db29994f7310",
+  "previous_report_json_sha256": "6d1ce2b61f0d6b9590c4f02ca0f936a4d83c24af1ef9989a2931ab44a12593ec",
+  "previous_task": "584b0b7219d00ad32404a50ff070890231e6d4e7",
+  "previous_task_sha256": "cbfd845ab4aba1c99d9faeeb25f508a3f5b98efd61b9e343c7535b1761c3b9ca",
+  "previous_bundle_sha256": "f68fe2ac9b27a349757ae06564d77a340d10006ba51a6d081289e7cc6380e87c",
+  "go_report": "65b54bfdf6ba412c7b0ea39782a70c3d9120eb0f",
+  "go_report_md_sha256": "544482f3fa51080362e160b419648358db500578dc4ca3443c4f79973ea3b7c0",
+  "go_task": "fb2b88c19931f6e49a6d7e896b4a0a494c7ecfbd",
+  "go_bundle_sha256": "c10b8541be435228b65aee977833f0b105f03360ea45b9c0445743a059755ae1",
+  "sb_report": "9cde32f3980b75b3f9ec69232f3d65d6cfa72760",
+  "sb_report_md_sha256": "d8411734b441da418d261f80816159ab6e4a5ed29eb89e057d8aa676c7eeb52a",
+  "sb_task": "ab03a0c1f0346aa6b27f6a182d75133df7d20efc",
+  "sb_bundle_sha256": "8ae53679918f0bfc22d69232bd9b25afc898b5abb1603963d46a8da67a0c28b5",
+  "started_at_utc": "2027-01-02T13:22:10Z",
+  "finished_at_utc": "2027-01-02T13:34:35Z",
+  "model": "deepseek-v4.1-flash",
+  "inputs": {
+    "files": {
+      "candidate.tar": {
+        "sha256": "de5647ecd2f2a3afe353315f3fcc8ee3cd7752277b516979a7607aceaf5178c8",
+        "bytes": 52776960
+      },
+      "parent.tar": {
+        "sha256": "ebe2bdbbcb031a1599026833c3b8231854162ebc4d0a518eddca20c886c4ec5c",
+        "bytes": 52776960
+      },
+      "files": {
+        "sha256": "81c85a2c1f57046c61c51c76e588d8c050081e8aa098ff070a0120a733ef2d06",
+        "bytes": 45
+      }
+    },
+    "sources_sha256": "432dee63ac537b4dfcd92a5b2afd5f1161684fdfeef1eda41fa09397ec889d72",
+    "sources_lines": 33,
+    "inputs_sha256": "3e9f8bdb097827987bfb059d6842481028519ec7b648ffdb6634a9007db64c99",
+    "inputs_lines": 3
+  },
+  "changed_files": [
+    "src/xgw/sbcore/binary.py",
+    "tests/test_cores.py"
+  ],
+  "ancestry": {
+    "content": "parent d0762d1cb6b209aec479836b2a49ddade05e1f2d 0\t1\nandroid 7e48111c6db91672cbf7bc45e98efbfb5cf418af 0\t158\nmerge 07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26 0\t8\norig 6cd6d8fac0125ae696a16a660d57695b785c3c57 0\t149\nbase 8bc9b21a6b4089cb8712f4e84e3675d34babbe4c 0\t160\ntarget 30bff0adb238e87b833bdc267fc7cb5741235d5e 0\t161\nsub 58b3281389036fa42a25a8b5f7aa589df1578e8a 0\t21\nold cf36f302f41e354e34f79e7bc19fec073bdd0abf 0\t101\n",
+    "sha256": "10984935ff77e5d9308ab581a49dbd4db6cb3225b9a07ea65582504185ab0861",
+    "lines": 8
+  },
+  "payload": {
+    "parent": {
+      "lines": 710,
+      "sha256": "143026fc0bc4c39664a9cb89a20aa21105d412f4cc972e4cf98bb3a3e64f37cd"
+    },
+    "candidate": {
+      "lines": 710,
+      "sha256": "9704921034ea9a28fad8a88c66bfdf931887c84c4ad446b2b7a2c2b764b9179e"
+    },
+    "diff": {
+      "lines": 2,
+      "old": "e701376eafe1fa3d62d09084752d5e86029d1e3a2b5e50bb524ab7e51cf40b2e  src/xgw/sbcore/binary.py",
+      "new": "2366209a91821ddeeef9a0706a0e1673eeda129333143b92e1c9b69955801421  src/xgw/sbcore/binary.py",
+      "diff_sha256": "a80f6196156dc5e3bbb65170ac0f030f37382b2dedf0a1475d4a8dbdf5d23cee",
+      "only_change": "src/xgw/sbcore/binary.py"
+    },
+    "source_check_lines": 23,
+    "core_files": 209,
+    "gui_files": 431,
+    "upstream_files": 70
+  },
+  "pins": {
+    "expected": {
+      "1.14.7": {
+        "x86_64": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+        "aarch64": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a"
+      },
+      "1.14.9": {
+        "x86_64": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+        "aarch64": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505"
+      }
+    },
+    "repro": "REPRO=PASS OLD_PINS_LOST=2 BASE_MISMATCH=2",
+    "default": "PINS=PASS BASE=1.14.7 CHECKED=4",
+    "alternate": "PINS=PASS BASE=1.14.9 CHECKED=4",
+    "current_base": "1.14.7",
+    "config_py_unchanged": true,
+    "test_release_go": "Go 1.26.11 for both versions and both architectures (prior inventory; reference only)"
+  },
+  "tests": {
+    "focus": {
+      "cases": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_cores": 4
+      },
+      "names": [
+        "test_reviewed_singbox_digest_is_bound_to_release_and_architecture[1.14.7-x86_64-f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a]",
+        "test_reviewed_singbox_digest_is_bound_to_release_and_architecture[1.14.7-aarch64-281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a]",
+        "test_reviewed_singbox_digest_is_bound_to_release_and_architecture[1.14.9-x86_64-24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33]",
+        "test_reviewed_singbox_digest_is_bound_to_release_and_architecture[1.14.9-aarch64-4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505]"
+      ]
+    },
+    "regression": {
+      "cases": 317,
+      "passed": 317,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_cores": 137,
+        "test_diag": 1,
+        "test_install": 3,
+        "test_singbox": 34,
+        "test_singbox_attestation": 12,
+        "test_singbox_generation_helper": 1,
+        "test_singbox_generation_stream": 13,
+        "test_singbox_generations": 101,
+        "test_singbox_go_inventory": 15
+      }
+    },
+    "unique": {
+      "cases": 317,
+      "passed": 317,
+      "failed": 0,
+      "skipped": 0
+    },
+    "excluded": {
+      "count": 9,
+      "functions": [
+        "test_boot_recovery_with_restricted_systemd_unit (2 cores × 2 phases = 4)",
+        "test_boot_recovers_xray_transition_with_restricted_systemd_unit (4 stages = 4)",
+        "test_xray_precheck_with_the_real_binary (1)"
+      ],
+      "deselected": [
+        "tests/test_cores.py::test_boot_recovery_with_restricted_systemd_unit",
+        "tests/test_cores.py::test_boot_recovers_xray_transition_with_restricted_systemd_unit",
+        "tests/test_cores.py::test_xray_precheck_with_the_real_binary"
+      ]
+    }
+  },
+  "criteria": [
+    {
+      "id": "PIN_SOURCES_INPUTS",
+      "verdict": "PASS",
+      "evidence": "Задача aceeb6f6, бандл e8eb7d10, родители/merge/orig/база/цель/android/old, прежние отчёт/ТЗ/бандлы (52ff1b9b/584b0b72), Go-инвентаризация (65b54bfd/fb2b88c1) и аттестации (9cde32f3/ab03a0c1) сверены; 33 источника, 3 входа, 2 пути, ancestry 8 строк 10984935…"
+    },
+    {
+      "id": "PAYLOAD",
+      "verdict": "PASS",
+      "evidence": "Обе ведомости по 710 строк: родитель 143026fc…, кандидат 97049210…; 209 ядра + 431 интерфейс + 70 zapret2; source-check 23/23; ровно одно изменение в поставке — src/xgw/sbcore/binary.py (e701376e… → 2366209a…); android/config.py/README не изменены"
+    },
+    {
+      "id": "REPRO",
+      "verdict": "PASS",
+      "evidence": "На родителе при подмене константы на 1.14.9 до импорта: REPRO=PASS OLD_PINS_LOST=2 BASE_MISMATCH=2 — пара 1.14.7 потеряна, PINNED_SHA256 не равен REVIEWED_SHA256[1.14.9]; воспроизведён исходный дефект"
+    },
+    {
+      "id": "DEFAULT",
+      "verdict": "PASS",
+      "evidence": "Кандидат, база 1.14.7: PINS=PASS BASE=1.14.7 CHECKED=4; все четыре хеша (1.14.7/1.14.9 × x86_64/aarch64) сверены с таблицей и с ожиданием при наличии/отсутствии digest; PINNED_SHA256 — это REVIEWED_SHA256[1.14.7]"
+    },
+    {
+      "id": "ALTERNATE",
+      "verdict": "PASS",
+      "evidence": "Кандидат, подмена на 1.14.9 до импорта: PINS=PASS BASE=1.14.9 CHECKED=4; все четыре хеша сохранены и сверены; PINNED_SHA256 — это REVIEWED_SHA256[1.14.9]; config.py в файлах остаётся 1.14.7"
+    },
+    {
+      "id": "FOCUS",
+      "verdict": "PASS",
+      "evidence": "test_reviewed_singbox_digest_is_bound_to_release_and_architecture: 4/4 passed (1.14.7/1.14.9 × x86_64/aarch64), 0 skip/fail; каждый хеш отклоняет другую версию и другую архитектуру"
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "317/317 passed, 0 skipped/failed: test_cores 137, test_singbox 34, attestation 12, go_inventory 15, generations 101, generation_stream 13, generation_helper 1, install 3, diag 1; уникальных 317 (FOCUS 4 входят в test_cores и не удваиваются)"
+    },
+    {
+      "id": "EXCLUDED",
+      "verdict": "PASS",
+      "evidence": "Исключено 9 случаев, требующих реального Xray/systemd: test_boot_recovery_with_restricted_systemd_unit (2 ядра × 2 фазы = 4), test_boot_recovers_xray_transition_with_restricted_systemd_unit (4 стадии), test_xray_precheck_with_the_real_binary (1); пропусков в выбранных тестах нет"
+    },
+    {
+      "id": "BASE_UNCHANGED",
+      "verdict": "PASS",
+      "evidence": "config.SINGBOX_VERSION в исходниках = 1.14.7; cmp parent/src/xgw/config.py и candidate/src/xgw/config.py — совпадают; смена базы и живое переключение поколений не выполнялись"
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (ELAPSED_S=455), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; SHA256SUMS (6 строк, SHA 5e79af37…) и SHA256SUMS.sha256 (SHA 7d1fc1d6…) проверены в VM и на хосте"
+    }
+  ],
+  "phases": {
+    "PIN": {
+      "status": "PASS"
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "lines": 33
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "count": 3
+    },
+    "PAYLOAD": {
+      "status": "PASS",
+      "parent_lines": 710,
+      "candidate_lines": 710,
+      "change": "src/xgw/sbcore/binary.py"
+    },
+    "REPRO": {
+      "status": "PASS",
+      "rc": 0,
+      "output": "REPRO=PASS OLD_PINS_LOST=2 BASE_MISMATCH=2"
+    },
+    "DEFAULT": {
+      "status": "PASS",
+      "rc": 0,
+      "output": "PINS=PASS BASE=1.14.7 CHECKED=4"
+    },
+    "ALTERNATE": {
+      "status": "PASS",
+      "rc": 0,
+      "output": "PINS=PASS BASE=1.14.9 CHECKED=4"
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 4,
+      "passed": 4,
+      "skipped": 0,
+      "failed": 0
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 317,
+      "passed": 317,
+      "skipped": 0,
+      "failed": 0
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "reason": "ruff absent in VM and host"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "PASS",
+    "PAYLOAD": "PASS",
+    "REPRO": "PASS",
+    "DEFAULT": "PASS",
+    "ALTERNATE": "PASS",
+    "FOCUS": "PASS",
+    "REGRESSION": "PASS",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "LIVE_SYSTEMD": "NOT_RUN",
+    "LIVE_FREEPOOL": "NOT_RUN",
+    "LIVE_SINGBOX": "NOT_RUN",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "gateway_touched": false,
+    "prep_network_used": false,
+    "test_network": "none"
+  },
+  "commits": {
+    "candidate": "5c093d72bb13ee4ec0e7fbf39b75bfc6ddac4ed6",
+    "parent": "d0762d1cb6b209aec479836b2a49ddade05e1f2d",
+    "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+    "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+    "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+    "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+    "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+    "previous_report": "52ff1b9b537f4da8a38d4dd3489a8ab889094007",
+    "previous_task": "584b0b7219d00ad32404a50ff070890231e6d4e7",
+    "go_report": "65b54bfdf6ba412c7b0ea39782a70c3d9120eb0f",
+    "go_task": "fb2b88c19931f6e49a6d7e896b4a0a494c7ecfbd",
+    "sb_report": "9cde32f3980b75b3f9ec69232f3d65d6cfa72760",
+    "sb_task": "ab03a0c1f0346aa6b27f6a182d75133df7d20efc"
+  },
+  "artifact_hashes": {
+    "candidate-payload.sha256": "9704921034ea9a28fad8a88c66bfdf931887c84c4ad446b2b7a2c2b764b9179e",
+    "logs.sha256": "f772cf9f9d225d6b79fdbf4ff480db36544a1692bee083060f9bf0be45963ae2",
+    "parent-payload.sha256": "143026fc0bc4c39664a9cb89a20aa21105d412f4cc972e4cf98bb3a3e64f37cd",
+    "payload.diff": "a80f6196156dc5e3bbb65170ac0f030f37382b2dedf0a1475d4a8dbdf5d23cee",
+    "phases": "fde589adc9a31500df24c436932971ee8eba04f25a730b3052d04b9641607293",
+    "summary": "44fdc27ddddee601a4537e5212f861a1d20767317d3243112cae4e1261165da0",
+    "SHA256SUMS": "5e79af3717e27a2eb7d3e14198e289dcf3d7e34467558499fccba3e931b4c771",
+    "SHA256SUMS.sha256": "7d1fc1d63e25b10fd0d2fb042fc387590e9628fe86976e7ce8f4d815dc2428d2",
+    "logs/ALTERNATE.log": "94f380980f52dca2ee5b56d572d7e4160993890587fcd252fe86d22d361d4fa4",
+    "logs/DEFAULT.log": "09b3cc04b920e165cf879ed803ae3f89afeb84b7653810f9a77f33f06dc718f9",
+    "logs/FOCUS.log": "08b9e644f381ed82d355377c2afe484b3c22e489fd07dcb3e2d36ed2e539e7c0",
+    "logs/FOCUS.xml": "6173ca3e4e174577a62dc2795856f3504d1c1e5ed9cb9ae3ae961f8362e22780",
+    "logs/REGRESSION.log": "ec4f97f7c8fe2ac3472def528cb48555747daada1ff72f33ac6dedad85e01f81",
+    "logs/REGRESSION.xml": "285598b5c9b52575a29caf09cbdccde294f455cf75600358fc2fdadcddd86447",
+    "logs/REPRO.log": "aca3a61d8dfe2eea7cbf01ca9293bffbbe296b786b42070049b02bae20cb6387",
+    "logs/source-check.log": "88607feabc653665330d79729bbc5fe9a79ed765c41784a49857b7dd80b08edc",
+    "A.log": "0e8346250b2ee275268f020eb4cd7e9ad24ca3ff0b3326ed3acba7af8de2d3f8",
+    "vm-serial.log": "d1b5df0a1366a321212bd01632e911c680a66447e2ac0ed7c546211970b7e921",
+    "IMAGE-CHECK.log": "8d57f87d4a57a675789a8400682e5409a3ad44f3aed7b552afd2e708c28fc54e",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 455,
+    "guest_start_utc": "2027-01-02T13:25:12Z",
+    "guest_end_utc": "2027-01-02T13:30:50Z",
+    "vm_started_utc": "2027-01-02T13:23:26Z",
+    "vm_ended_utc": "2027-01-02T13:31:01Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate"
+  },
+  "first_failures": [],
+  "local_notes": [
+    "Только VM; код проекта и инструменты Android на хосте не запускались; на хосте — Git, SHA, перенос и управление VM",
+    "REPRO — ожидаемое воспроизведение исходного дефекта на родителе; DEFAULT/ALTERNATE/FOCUS/REGRESSION на кандидате прошли",
+    "payload.diff очищен от заголовков с временными путями VM перед доставкой; содержательная часть — только две строки binary.py; сырые логи/XML оставлены локально",
+    "Для смены версии в памяти Python выставлялся config.SINGBOX_VERSION до импорта xgw.sbcore.binary; файлы config.py не менялись",
+    "CI=NOT_RUN; сеть только lo; -nic none; ядра и systemd не запускались"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM с синтетическими данными и локальными подменами; реальные ядра, systemd, VPN и сеть не затрагивались",
+    "Выбор 1.14.9 смоделирован подменой константы до импорта в отдельном процессе; живая смена базовой версии/поколений и установка требуют отдельного решения владельца и окна",
+    "Go-инвентаризация 1.26.11 и аттестации относятся к ранее проверенным архивам и использованы как справочные; новых сборок не было"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "8 deliver files (6 payload/diff/phases/summary + SHA256SUMS + SHA256SUMS.sha256)",
+    "results-copy (0700/0400)",
+    "raw logs and JUnit XML (private)",
+    "VM serial log, image check, shutdown JSON"
+  ]
+}
