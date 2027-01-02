@@ -104,7 +104,16 @@ def _check_junit_totals(root: ET.Element, case_count: int) -> None:
 
 
 def read_coverage(path: Path) -> dict[str, tuple[int, int]]:
-    return coverage_counts(ET.parse(path).getroot())
+    # Apply the same raw input limit as the retained CI evidence reader.
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("coverage_size")
+    try:
+        root = ET.fromstring(raw)
+    except LookupError as exc:
+        raise ValueError("coverage_encoding") from exc
+    return coverage_counts(root)
 
 
 def coverage_counts(root: ET.Element) -> dict[str, tuple[int, int]]:
@@ -113,8 +122,10 @@ def coverage_counts(root: ET.Element) -> dict[str, tuple[int, int]]:
     counts = {}
     for metric in ("lines", "branches"):
         try:
-            covered = int(root.attrib[f"{metric}-covered"])
-            total = int(root.attrib[f"{metric}-valid"])
+            values = (root.attrib[f"{metric}-covered"], root.attrib[f"{metric}-valid"])
+            if not all(value.isascii() and value.isdecimal() for value in values):
+                raise ValueError("invalid_decimal_counter")
+            covered, total = map(int, values)
         except (KeyError, ValueError) as exc:
             raise ValueError(f"coverage_{metric}_counters") from exc
         if not 0 <= covered <= total or total == 0:
@@ -182,4 +193,3 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

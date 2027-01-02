@@ -349,6 +349,63 @@ def merge_reports(tmp_path):
     return reports
 
 
+@pytest.mark.parametrize(("old", "new"), [
+    ('lines-covered="85"', 'lines-covered="8_5"'),
+    ('lines-valid="100"', 'lines-valid="+100"'),
+    ('branches-covered="80"', 'branches-covered="80 "'),
+    ('branches-valid="100"', 'branches-valid="&#xFF11;00"'),
+    ("", "oversize"),
+    ("", "unknown-encoding"),
+], ids=["separator", "sign", "space", "unicode", "oversize", "encoding"])
+def test_coverage_xml_contract_rejects_invalid_input(merge_reports, monkeypatch, capsys, old, new):
+    path = merge_reports / "coverage.xml"
+    raw = path.read_bytes()
+    if new == "oversize":
+        raw = raw.ljust(MAX_BYTES + 1)
+    elif new == "unknown-encoding":
+        raw = b'<?xml version="1.0" encoding="x-unknown-coverage"?>' + raw
+    else:
+        assert old.encode() in raw
+        raw = raw.replace(old.encode(), new.encode())
+    path.write_bytes(raw)
+
+    monkeypatch.setattr(sys, "argv", ["release_ci_summary", str(merge_reports)])
+    assert summary.main() == 2
+    assert json.loads(capsys.readouterr().out) == {
+        "ok": False, "error": "invalid_or_inconsistent_release_reports",
+    }
+    assert evidence.main([str(merge_reports)]) == 2
+    assert json.loads(capsys.readouterr().out) == {"ok": False, "issues": ["invalid_ci_evidence"]}
+
+
+@pytest.mark.parametrize(("lines", "padded", "rc"), [
+    ("085", False, 0),
+    ("085", True, 0),
+    ("084", False, 2),
+])
+def test_coverage_xml_contract_keeps_exact_limits(
+    merge_reports, monkeypatch, capsys, lines, padded, rc,
+):
+    path = merge_reports / "coverage.xml"
+    raw = (
+        f'<coverage lines-covered="{lines}" lines-valid="0100" '
+        'branches-covered="080" branches-valid="0100"/>'
+    ).encode()
+    path.write_bytes(raw.ljust(MAX_BYTES) if padded else raw)
+
+    monkeypatch.setattr(sys, "argv", ["release_ci_summary", str(merge_reports)])
+    assert summary.main() == rc
+    merged = json.loads(capsys.readouterr().out)
+    assert evidence.main([str(merge_reports)]) == rc
+    retained = json.loads(capsys.readouterr().out)
+    assert merged["ok"] == retained["ok"] == (rc == 0)
+    assert merged["coverage"] == retained["coverage"] == {
+        "lines": [int(lines), 100], "branches": [80, 100],
+    }
+    assert merged.get("coverage_shortfalls", []) == (["lines"] if rc else [])
+    assert retained["issues"] == (["coverage_lines"] if rc else [])
+
+
 @pytest.mark.parametrize(("attribute", "reason"), [
     ('errors="1"', "junit_unrepresented_error"),
     ('failures="1"', "junit_unrepresented_error"),
