@@ -1,0 +1,520 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-singbox-go-scope-2027-01-02-4ebbdae9",
+  "status": "BLOCKED",
+  "overall": "BLOCKED",
+  "full_pass": false,
+  "vm_status": "PARTIAL",
+  "ci_status": "NOT_RUN",
+  "meaning": "Independent Go-scope checks pass, but the four-archive metadata phase is BLOCKED by missing inputs. PASS: PIN; PAYLOAD 710 lines SHA 97049210… unchanged from parent; INVENTORY 23/23 (8 new; Go 1.26.11: 5 in_range + 7038 outside_range because 1.27-only; 1.27.4: 6; 1.26.12 and 1.27.5: 0; unsupported/prerelease unknown; CLI with/without --december-scope; mocked versions); PROFILES 4/4; PROFILE_SHAPE (MAIN loopback+Clash+secret+socks, NEXT loopback+Clash+secret+mixed, PROBE loopback+secret+http without Clash; no explicit UI/reverse_proxy; different controllers); PINS 16/16; UNIQUE 43/43 (0 skip/fail). BLOCKED: INPUTS 2/7 (missing go1.26.12.linux-amd64.tar.gz and four sing-box 1.14.7/1.14.9 × amd64/arm64 archives); GO_TOOL and four META readings not run; LINT (no ruff). Prior inventory reference: all four archives were built with go1.26.11 (commits 36c518d8… / 45705f2f…) — not re-verified here. VM 166 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS 4 lines SHA 2d143c3f…, SHA256SUMS.sha256 SHA 40ba87ac…. CI=NOT_RUN.",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "LIVE_SYSTEMD": "NOT_RUN",
+  "LIVE_FREEPOOL": "NOT_RUN",
+  "LIVE_SINGBOX": "NOT_RUN",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "task_sha": "60660a66898f97fc4849d753ed3cb2742ecb5eea",
+  "task_sha256": "8dea963fd3b8deb90546d2d2c11c114ac40a163dcfa954a540a3ef0a79ab4eec",
+  "docs_head": "316c52310828b536e8a1c71dd9f7c5365e212892",
+  "candidate_sha": "4ebbdae97d16b3d9e2f821bc0bce4b20deb42f3f",
+  "candidate": "4ebbdae97d16b3d9e2f821bc0bce4b20deb42f3f",
+  "parent": "5c093d72bb13ee4ec0e7fbf39b75bfc6ddac4ed6",
+  "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+  "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+  "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+  "bundle_ref": "refs/heads/codex/a31-singbox-go-scope-20270102",
+  "bundle_sha256": "51ae9c41a3e47e6afdc4f6ae97675dd041199221c3c0bc25d49b39975c41267f",
+  "previous_report": "fce6c7788dd0d94f4147ab9aa1fa2c0cecf6103e",
+  "previous_report_md_sha256": "1d3e6b57c2ea50c2aa7723dfb0c1483c0186247dd0a5fb82768a1ad1bcdb255f",
+  "previous_report_json_sha256": "143836e42d9d77e615f07e05f333a7e4bed820b1fea33a61f4b9eab5975537a9",
+  "previous_task": "aceeb6f62ea803640548d51adca894d990e254d5",
+  "previous_task_sha256": "a4fcad7b141e0a64e47cabac5feb874af1d13e8840209efa2dd8809e7edb3bc7",
+  "previous_bundle_sha256": "e8eb7d1089d939b96d3ab4f434b46e9c9d0b0b5086f68526b0c1ce0305d2348a",
+  "go_report": "65b54bfdf6ba412c7b0ea39782a70c3d9120eb0f",
+  "go_report_md_sha256": "544482f3fa51080362e160b419648358db500578dc4ca3443c4f79973ea3b7c0",
+  "go_report_json_sha256": null,
+  "go_task": "fb2b88c19931f6e49a6d7e896b4a0a494c7ecfbd",
+  "go_bundle_sha256": "c10b8541be435228b65aee977833f0b105f03360ea45b9c0445743a059755ae1",
+  "sb_report": "9cde32f3980b75b3f9ec69232f3d65d6cfa72760",
+  "sb_report_md_sha256": "d8411734b441da418d261f80816159ab6e4a5ed29eb89e057d8aa676c7eeb52a",
+  "sb_report_json_sha256": null,
+  "sb_task": "ab03a0c1f0346aa6b27f6a182d75133df7d20efc",
+  "sb_bundle_sha256": "8ae53679918f0bfc22d69232bd9b25afc898b5abb1603963d46a8da67a0c28b5",
+  "started_at_utc": "2027-01-02T13:52:20Z",
+  "finished_at_utc": "2027-01-02T14:00:50Z",
+  "model": "deepseek-v4.1-flash",
+  "inputs": {
+    "files": {
+      "candidate.tar": {
+        "sha256": "5b5f24a61bac87e3fbeda440ad139babf1b7ff45c6a350a2a1297c5e20c826a7",
+        "expected_sha256": "5b5f24a61bac87e3fbeda440ad139babf1b7ff45c6a350a2a1297c5e20c826a7",
+        "bytes": 52776960,
+        "status": "MATCH",
+        "present": true
+      },
+      "files": {
+        "sha256": "1611c6dbd64c36ad169a592c0455e90ff39da215f59dda304127247f5f41d103",
+        "expected_sha256": "1611c6dbd64c36ad169a592c0455e90ff39da215f59dda304127247f5f41d103",
+        "bytes": 72,
+        "status": "MATCH",
+        "present": true
+      },
+      "go1.26.12.linux-amd64.tar.gz": {
+        "sha256": null,
+        "expected_sha256": "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f",
+        "bytes": null,
+        "status": "MISSING",
+        "present": false
+      },
+      "sing-box-1.14.7-linux-amd64.tar.gz": {
+        "sha256": null,
+        "expected_sha256": "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+        "bytes": null,
+        "status": "MISSING",
+        "present": false
+      },
+      "sing-box-1.14.7-linux-arm64.tar.gz": {
+        "sha256": null,
+        "expected_sha256": "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
+        "bytes": null,
+        "status": "MISSING",
+        "present": false
+      },
+      "sing-box-1.14.9-linux-amd64.tar.gz": {
+        "sha256": null,
+        "expected_sha256": "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
+        "bytes": null,
+        "status": "MISSING",
+        "present": false
+      },
+      "sing-box-1.14.9-linux-arm64.tar.gz": {
+        "sha256": null,
+        "expected_sha256": "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
+        "bytes": null,
+        "status": "MISSING",
+        "present": false
+      }
+    },
+    "sources_sha256": "f78d131bfa7173b64ec3d9fd75b876a17bac9f9858f03b1ab01d4853d0378b14",
+    "sources_lines": 41,
+    "inputs_sha256": "1fbaef836b52dcb0ac6dd7d27b0ef2bfea9f61cdeda898d0924b74be2d919ab2",
+    "inputs_lines": 7
+  },
+  "changed_files": [
+    "docs/helpers/singbox_go_inventory.py",
+    "tests/test_singbox_go_inventory.py"
+  ],
+  "ancestry": {
+    "content": "parent 5c093d72bb13ee4ec0e7fbf39b75bfc6ddac4ed6 0\t1\nandroid 7e48111c6db91672cbf7bc45e98efbfb5cf418af 0\t159\nmerge 07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26 0\t9\norig 6cd6d8fac0125ae696a16a660d57695b785c3c57 0\t150\nbase 8bc9b21a6b4089cb8712f4e84e3675d34babbe4c 0\t161\ntarget 30bff0adb238e87b833bdc267fc7cb5741235d5e 0\t162\nsub 58b3281389036fa42a25a8b5f7aa589df1578e8a 0\t22\nold cf36f302f41e354e34f79e7bc19fec073bdd0abf 0\t102\n",
+    "sha256": "575e5a8d87c284f7f819588bc65f7e996232414bfa2115ac3b3ae51bcc595d87",
+    "lines": 8
+  },
+  "payload": {
+    "lines": 710,
+    "sha256": "9704921034ea9a28fad8a88c66bfdf931887c84c4ad446b2b7a2c2b764b9179e",
+    "unchanged_from_parent": true,
+    "core": 209,
+    "gui": 431,
+    "upstream": 70,
+    "source_check_lines": 31
+  },
+  "go_scope": {
+    "bulletin": "Go 8 Dec 2026",
+    "floor": {
+      "1.26": "1.26.12",
+      "1.27": "1.27.5"
+    },
+    "table": [
+      {
+        "id": "GO-2026-7037",
+        "topic": "Разбор форм, MIME и обратный HTTP-прокси",
+        "lines": "26/27",
+        "go_1_26_11": "in_range"
+      },
+      {
+        "id": "GO-2026-7038",
+        "topic": "Обработка ошибок JSON в ветке Go 1.27",
+        "lines": "27 only",
+        "go_1_26_11": "outside_range"
+      },
+      {
+        "id": "GO-2026-7039",
+        "topic": "Обработка имён полей multipart",
+        "lines": "26/27",
+        "go_1_26_11": "in_range"
+      },
+      {
+        "id": "GO-2026-7049",
+        "topic": "HTTP-клиент с HTTPS-прокси",
+        "lines": "26/27",
+        "go_1_26_11": "in_range"
+      },
+      {
+        "id": "GO-2026-7051",
+        "topic": "Преобразование имён IDNA в HTTP",
+        "lines": "26/27",
+        "go_1_26_11": "in_range"
+      },
+      {
+        "id": "GO-2026-7052",
+        "topic": "Обратный прокси и заголовки после тела ответа",
+        "lines": "26/27",
+        "go_1_26_11": "in_range"
+      }
+    ],
+    "matrix": {
+      "1.26.11": "5 in_range, 1 outside_range (7038)",
+      "1.27.4": "6 in_range",
+      "1.26.12": "0 in_range (meets floor)",
+      "1.27.5": "0 in_range (meets floor)",
+      "other": "unknown for unsupported/prerelease"
+    },
+    "checked_by": "INVENTORY tests (mocked Go versions; 23 cases incl. 8 new; CLI with and without --december-scope); reachability on gateway not proven"
+  },
+  "profiles": {
+    "MAIN": "LOOPBACK=YES CLASH=YES SECRET=YES INBOUND=socks",
+    "NEXT": "LOOPBACK=YES CLASH=YES SECRET=YES INBOUND=mixed",
+    "PROBE": "LOOPBACK=YES CLASH=NO SECRET=YES INBOUND=http",
+    "explicit_ui_or_reverse_proxy": "NO in MAIN, NEXT, PROBE",
+    "note": "synthetic in-memory configs; contents not published; main and next have different clash_api controllers/ports"
+  },
+  "tests": {
+    "inventory": {
+      "cases": 23,
+      "passed": 23,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_singbox_go_inventory": 23
+      },
+      "new": 8
+    },
+    "profiles": {
+      "cases": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_singbox": 2,
+        "test_singbox_generations": 1,
+        "test_freepool": 1
+      }
+    },
+    "pins": {
+      "cases": 16,
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_singbox_attestation": 12,
+        "test_cores": 4
+      }
+    },
+    "profile_shape": {
+      "rc": 0,
+      "lines": [
+        "LOOPBACK=YES CLASH=YES SECRET=YES INBOUND=socks",
+        "LOOPBACK=YES CLASH=YES SECRET=YES INBOUND=mixed",
+        "LOOPBACK=YES CLASH=NO SECRET=YES INBOUND=http"
+      ]
+    },
+    "unique": {
+      "cases": 43,
+      "passed": 43,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "ТЗ 60660a66, бандл 51ae9c41, родители/merge/orig/база/цель/android/old, прежние отчёты/ТЗ/бандлы (fce6c778/aceeb6f6, Go fb2b88c1, reviewed ab03a0c1) сверены; 41 источник, 7 входов, 2 пути, ancestry 8 строк 575e5a8d…"
+    },
+    {
+      "id": "INPUTS",
+      "verdict": "BLOCKED",
+      "evidence": "Присутствуют 2 из 7 входов (candidate.tar, files); отсутствуют go1.26.12.linux-amd64.tar.gz и четыре архива sing-box 1.14.7/1.14.9 × amd64/arm64; в ведомости 7 строк, missing = null"
+    },
+    {
+      "id": "PAYLOAD",
+      "verdict": "PASS",
+      "evidence": "Ведомость 710 строк, SHA 97049210…; 209 ядра + 431 интерфейс + 70 zapret2; source-check 31/31; поставка не менялась относительно родителя; android/config.py/README не затронуты"
+    },
+    {
+      "id": "INVENTORY",
+      "verdict": "PASS",
+      "evidence": "test_singbox_go_inventory: 23/23 passed, 0 skip/fail (8 новых), включая 23 проверки диапазонов/статусов/CLI с подменами; Go 1.26.11 → 5 in_range, 7038 outside_range; 1.27.4 → 6; 1.26.12/1.27.5 → 0; неизвестные/предрелизы → unknown"
+    },
+    {
+      "id": "PROFILES",
+      "verdict": "PASS",
+      "evidence": "4/4 passed (0 skip/fail): test_config_has_a_bridge_per_variant_and_nothing_else, test_ports_password_and_secret_survive_a_rebuild, test_prepare_api_switch_drain_and_next_generation, test_singbox_probe_config_mirrors_the_bridge"
+    },
+    {
+      "id": "PROFILE_SHAPE",
+      "verdict": "PASS",
+      "evidence": "MAIN: loopback+Clash+secret+/socks; NEXT: loopback+Clash+secret+/mixed; PROBE: loopback+secret+/http без Clash; контроллеры/порты MAIN и NEXT различаются; external_ui/external_ui_download_url/reverse_proxy отсутствуют во всех трёх; конфиги не публикуются"
+    },
+    {
+      "id": "PINS",
+      "verdict": "PASS",
+      "evidence": "16/16 passed (test_singbox_attestation 12 + test_cores 4), 0 skip/fail"
+    },
+    {
+      "id": "UNIQUE",
+      "verdict": "PASS",
+      "evidence": "43 уникальных случая (23 INVENTORY + 4 PROFILES + 16 PINS), 43 passed, 0 failed/skipped; пересечений нет"
+    },
+    {
+      "id": "GO_TOOL",
+      "verdict": "BLOCKED",
+      "evidence": "Нет локального go1.26.12.linux-amd64.tar.gz (SHA 625e6b3f…); чтение метаданных Go и GO_TOOL не выполнялись; установка Go не производилась"
+    },
+    {
+      "id": "META",
+      "verdict": "BLOCKED",
+      "evidence": "Нет четырёх архивов sing-box (f75e976e…/281d1ac1…/24cadd90…/4b5430e1…); META-1.14.7/1.14.9 × amd64/arm64 не выполнялись. Справочно по прошлой инвентаризации: все четыре — go1.26.11, commit 36c518d8… (1.14.7) и 45705f2f… (1.14.9); повторно не подтверждено"
+    },
+    {
+      "id": "LINT",
+      "verdict": "BLOCKED",
+      "evidence": "ruff отсутствует в VM и на хосте; фаза не запускалась"
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (ELAPSED_S=166), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; SHA256SUMS (4 строки, SHA 2d143c3f…) и SHA256SUMS.sha256 (SHA 40ba87ac…) проверены в VM и на хосте"
+    }
+  ],
+  "phases": {
+    "PIN": {
+      "status": "PASS"
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "lines": 41
+    },
+    "INPUTS": {
+      "status": "BLOCKED",
+      "present": 2,
+      "missing": 5
+    },
+    "PAYLOAD": {
+      "status": "PASS",
+      "lines": 710,
+      "sha256": "9704921034ea9a28fad8a88c66bfdf931887c84c4ad446b2b7a2c2b764b9179e"
+    },
+    "INVENTORY": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 23,
+      "passed": 23
+    },
+    "PROFILES": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 4,
+      "passed": 4
+    },
+    "PINS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 16,
+      "passed": 16
+    },
+    "PROFILE_SHAPE": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "reason": "ruff absent"
+    },
+    "GO_TOOL": {
+      "status": "BLOCKED",
+      "reason": "go1.26.12.linux-amd64.tar.gz missing"
+    },
+    "META": {
+      "status": "BLOCKED",
+      "reason": "four sing-box archives missing"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "BLOCKED",
+      "rc": 1
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "BLOCKED",
+    "PAYLOAD": "PASS",
+    "INVENTORY": "PASS",
+    "PROFILES": "PASS",
+    "PINS": "PASS",
+    "PROFILE_SHAPE": "PASS",
+    "LINT": "BLOCKED",
+    "GO_TOOL": "BLOCKED",
+    "META": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "BLOCKED",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "LIVE_SYSTEMD": "NOT_RUN",
+    "LIVE_FREEPOOL": "NOT_RUN",
+    "LIVE_SINGBOX": "NOT_RUN",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "gateway_touched": false,
+    "prep_network_used": false,
+    "test_network": "none"
+  },
+  "commits": {
+    "candidate": "4ebbdae97d16b3d9e2f821bc0bce4b20deb42f3f",
+    "parent": "5c093d72bb13ee4ec0e7fbf39b75bfc6ddac4ed6",
+    "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+    "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+    "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+    "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+    "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+    "previous_report": "fce6c7788dd0d94f4147ab9aa1fa2c0cecf6103e",
+    "previous_task": "aceeb6f62ea803640548d51adca894d990e254d5",
+    "go_report": "65b54bfdf6ba412c7b0ea39782a70c3d9120eb0f",
+    "go_task": "fb2b88c19931f6e49a6d7e896b4a0a494c7ecfbd",
+    "sb_report": "9cde32f3980b75b3f9ec69232f3d65d6cfa72760",
+    "sb_task": "ab03a0c1f0346aa6b27f6a182d75133df7d20efc"
+  },
+  "blocked": {
+    "missing_inputs": [
+      "go1.26.12.linux-amd64.tar.gz",
+      "sing-box-1.14.7-linux-amd64.tar.gz",
+      "sing-box-1.14.7-linux-arm64.tar.gz",
+      "sing-box-1.14.9-linux-amd64.tar.gz",
+      "sing-box-1.14.9-linux-arm64.tar.gz"
+    ],
+    "phases": [
+      "GO_TOOL",
+      "META",
+      "LINT"
+    ],
+    "reason": "local Go/sing-box archives are not present on the host (removed after the earlier inventory); the task requires four verified archives for PASS"
+  },
+  "artifact_hashes": {
+    "logs.sha256": "4f8df9557a68377443213f4d6da4b9f643769d95ff22fd077247c682b6410857",
+    "payload.sha256": "9704921034ea9a28fad8a88c66bfdf931887c84c4ad446b2b7a2c2b764b9179e",
+    "phases": "dd0755606329b324fd27e492ae6d207afcd63a34cfc05f8f3cf338f9a6166a12",
+    "summary": "80ec2c947a73c3b1935f94d6d6570d52fc33034700f573be7840931fbaabdda0",
+    "SHA256SUMS": "2d143c3fb834f163b3b4bd482e2f64fa43ddb4fe98ee5cabfc3ee1906bf1e4e1",
+    "SHA256SUMS.sha256": "40ba87ac70e53dda835dce6b85b56b09e08c443f7cd87617d6730ae5c831bdec",
+    "logs/INVENTORY.log": "a774b3d33573d41d8327b72d5fdccceb9c48c05a4afd1673fb55af31db858917",
+    "logs/INVENTORY.xml": "b2bc0fc6956fbc198984236fbf1ebef903d3192b3f888e8bc3d21d314316ca52",
+    "logs/PINS.log": "b8630de2fdcfceab045255e256602e2fa00f1229a5ad01bb91261bc0dcb9b237",
+    "logs/PINS.xml": "e271dfe95e6b78c4049c90e2fa34db1b5d600e38a31b037543f5c75aedb5d408",
+    "logs/PROFILES.log": "5e17f7d29002e6d1f8092eafa2d5bc21305563187a1abc518f49b482c1b2a89f",
+    "logs/PROFILES.xml": "66cf73f558daec20dcf4c2c5caddbb240e8d09c283a90974fb59019bc9b72982",
+    "logs/PROFILE_SHAPE.log": "d459e0939ac9394da58569c175ff0cd1bde86b0dbcaa7561cec4aa05703d5edc",
+    "logs/inputs.log": "558158a58173886af42e63fb82609c9c15f7188c7f9e52db21de9ca65c19d9c7",
+    "logs/source-check.log": "519a6260b11ea0b65be44e9bf7538f7367f24ada7866ba87581b8622bf72dad4",
+    "A.log": "75973dc7d3cb7884c245259b515fd792083cbffa461e1ced5eb3f894fb2ee76a",
+    "vm-serial.log": "0a36ec31858f40075eede81f21c786c7df0d8b0c81ccb65daf4989e2927375d8",
+    "IMAGE-CHECK.log": "0ce3c406d71ea2746daacac22d542ed139895912b95c11e07eb4d25c0d91e126",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 166,
+    "guest_start_utc": "2027-01-02T13:55:57Z",
+    "guest_end_utc": "2027-01-02T13:56:47Z",
+    "vm_started_utc": "2027-01-02T13:54:11Z",
+    "vm_ended_utc": "2027-01-02T13:56:57Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate"
+  },
+  "first_failures": [
+    {
+      "where": "A (host, extraction)",
+      "error": "trailing `~~~` line executed after all A assertions",
+      "cause": "local extraction included the closing fence",
+      "classification": "local script extraction, not product",
+      "fix": "all A checks had already passed; used the produced pin; no product change"
+    }
+  ],
+  "local_notes": [
+    "Только VM; код проекта и Go/sing-box на хосте не запускались; на хосте — Git, SHA, перенос и управление VM",
+    "Архивы Go 1.26.12 и четыре sing-box отсутствуют на хосте (удалены после прошлой инвентаризации); INPUTS 2/7, поэтому GO_TOOL/META BLOCKED, D не выполнялась",
+    "INVENTORY 23/23 и PROFILES 4/4 выполнены с подменами; PROFILE_SHAPE — только синтетические конфиги в памяти, содержимое не публиковалось",
+    "A: закрывающая строка `~~~` попала в локальный скрипт; все проверки A прошли до неё; использован пин oeOZDJrH",
+    "LINT: ruff отсутствует; CI=NOT_RUN; сеть только lo; -nic none"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM с синтетическими данными и подменами; реальные ядра, Go-тулчейн, sing-box, VPN, шлюз и сеть не запускались",
+    "Диапазоны Go подтверждены тестами с подменами по таблице бюллетеня; достижимость вызовов на шлюзе не проверялась",
+    "Метаданные четырёх архивов не перечитаны: входы отсутствуют; сведения go1.26.11/коммитов — справочные из прошлой инвентаризации",
+    "Смена базовой версии, живое окно и установка требуют отдельных решений владельца"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "6 deliver files (logs.sha256, payload.sha256, phases, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "results-copy (0700/0400)",
+    "raw logs and JUnit XML (private)",
+    "VM serial log, image check, shutdown JSON"
+  ]
+}
