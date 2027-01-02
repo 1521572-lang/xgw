@@ -1,0 +1,406 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-junit-groups-2027-01-02-959d8ecd",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "result": "PASS",
+  "meaning": "Nested JUnit group fix accepted. REPRO on parent 6be7a239 with candidate test file: 6 cases, 1 pass (flat) and exactly 5 target failures, rc=1 — nested input yields None instead of unit; two Qt-first cases start with test_gui_poll instead of unit (nested variant adds partition); missing unit is accepted with rc=0; repeated/skipped path yields junit_duplicate instead of 'Unexpected JUnit input groups'. FOCUS candidate 15/15 pass, 0 skip, rc=0; all 6 REPRO IDs included; every SUITES entry gets exactly one named top-level testsuite in order (unit first, then QT_SUITES); nested sections and direct cases preserved, partition output present; exact input group set enforced before XML publish; wrapper errors/failures → junit_unrepresented_error, tests/skipped → junit_unrepresented_case/junit_unrepresented_skip; old junit.xml preserved byte-for-byte on refusals; empty/oversize → junit_empty/junit_size without output; flat and nested valid inputs give GUI_PASS, summary/evidence rc0 ok, equal total/coverage; duplicate between Qt groups and malformed XML rejected with old result preserved; 84/80 retains valid XML and fails coverage; tmp file cleaned on duplicate and success. REGRESSION 140/140: acceptance_gate 32, evidence 39, summary 48, provenance 21; FOCUS∩REGRESSION=0; 155 unique cases. LINT BLOCKED (ruff 0.17.5 absent; not downloaded). Inputs 4/4 (manifest f6ccdc42…); changed 2 paths (tests/run_unit_ci.sh, tests/test_release_ci_summary.py); 199 paths; src/helpers/packaging/.github unchanged. VM 74 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS 8429498e…, SHA256SUMS.sha256 d2c8a90d…. HOST_SUDO=SKIPPED, APPLY=SKIPPED, CI=NOT_RUN, LIVE_GATEWAY=NOT_RUN, update_started=false.",
+  "HOST_SUDO": "SKIPPED",
+  "APPLY": "SKIPPED",
+  "CI": "NOT_RUN",
+  "LIVE_GATEWAY": "NOT_RUN",
+  "update_started": false,
+  "ANDROID": "DEFERRED_NOT_TOUCHED",
+  "task_sha": "8fb674ffad3330334a477a7d9fe7aa0d6cb1ecdb",
+  "task_sha256": "80e055d41ed4c83d723e7f3ff09da8874cd13c55d5377c6a4b0ced660bdd6f29",
+  "docs_head": "807d44cd040d8672dbffa8b73156ae2d5561e7b5",
+  "candidate_sha": "959d8ecdbf88f46e2dd71ff89ccf3e02dffd0c68",
+  "candidate": "959d8ecdbf88f46e2dd71ff89ccf3e02dffd0c68",
+  "parent": "6be7a239c5e9e1f7feff4384cb43e309e875f627",
+  "bundle_ref": "refs/heads/codex/a31-junit-groups-20270102",
+  "bundle_sha256": "9563da8e38fda28a91c921e2f2001c099c994dfdafbee5f64e549791f8dcc249",
+  "previous_report": "abcec647a2038230d12d40909ff4955a03c15e08",
+  "previous_report_md_sha256": "1a45fe22f6951b5f4acd6ecfc633ba56b50c5e02b8aae697a4a7da782df5f472",
+  "previous_report_json_sha256": "6b5cc7cf4ff68e4ae016d9ae0c9a38d250fdcbd4085f0de608f25542d142dd73",
+  "previous_task": "6a4e8c4adb6f8a06390f64b91b8fec5271e622a7",
+  "previous_task_sha256": "5cf2b51c9eb308e232065a5b04d48c7bfe75c20cd271909fee6c460d82fec977",
+  "previous_plan": "287341b1ca351515e7608861e35227418c0d107d",
+  "previous_bundle_sha256": "bc8f261bf930a44ec008affa2fce6d116f5de1db385d290bedd142fdedbff075",
+  "prior_report": "eead9489ff5fcbae2aaf9e11bf5e1358a770bc48",
+  "prior_report_md_sha256": "ab03d15deb3d30fdbee0dd28580972d66d19ab6b1df4b174277a3339758c4478",
+  "prior_report_json_sha256": "d85acb254ef996bdd7f8da5f3d56d88ac92c017ff5153272462ee0146dcaa5ae",
+  "prior_task": "3cba148c87d5e5761caca18d03dd529f719db35c",
+  "prior_task_sha256": "b5d30425ea8b7e187e2192d30270960bc56d304286a2ec56ae9e0b8074724736",
+  "prior_bundle_sha256": "8d261e690b17f455777c29919cc1baef1a95286715dd4877daa8a8e91589ec18",
+  "started_at_utc": "2027-01-02T20:31:35Z",
+  "finished_at_utc": "2027-01-02T20:36:43Z",
+  "model": "deepseek-v4.1-flash",
+  "changed_files": [
+    "tests/run_unit_ci.sh",
+    "tests/test_release_ci_summary.py"
+  ],
+  "changed_sha256": "d4526f2cdbd0786c6f6434567718e9ab78d746c448fd2a42460fa1c96547288f",
+  "changed_lines": 2,
+  "paths_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+  "paths_count": 199,
+  "inputs": {
+    "files": {
+      "parent.tar": {
+        "sha256": "6bd9fbcbfd8f7b5745675e40ef37b47f5f67d1c7b864f0d3b93340ca9fe84b6d",
+        "expected_sha256": "6bd9fbcbfd8f7b5745675e40ef37b47f5f67d1c7b864f0d3b93340ca9fe84b6d",
+        "bytes": 4300800,
+        "status": "MATCH"
+      },
+      "candidate.tar": {
+        "sha256": "b4d244772c6b7522178d41d4b3e5e2f0073643a491cc9727c5f7a760b9c187f3",
+        "expected_sha256": "b4d244772c6b7522178d41d4b3e5e2f0073643a491cc9727c5f7a760b9c187f3",
+        "bytes": 4300800,
+        "status": "MATCH"
+      },
+      "changed": {
+        "sha256": "d4526f2cdbd0786c6f6434567718e9ab78d746c448fd2a42460fa1c96547288f",
+        "expected_sha256": "d4526f2cdbd0786c6f6434567718e9ab78d746c448fd2a42460fa1c96547288f",
+        "bytes": 54,
+        "status": "MATCH"
+      },
+      "paths": {
+        "sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+        "expected_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+        "bytes": 4957,
+        "status": "MATCH"
+      }
+    },
+    "inputs_sha256": "f6ccdc426833d9de8674265eff325d5168ed73086a64fb63a5bb8c81a9c6a90d",
+    "inputs_lines": 4,
+    "manifest_bytes": 303
+  },
+  "input_manifest_sha256": "f6ccdc426833d9de8674265eff325d5168ed73086a64fb63a5bb8c81a9c6a90d",
+  "input_manifest_lines": 4,
+  "tool_versions": {
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "ruff": null,
+    "ruff_expected": "0.17.5"
+  },
+  "phases": {
+    "REPRO": {
+      "status": "EXPECTED_FAIL",
+      "rc": 1,
+      "cases": 6,
+      "passed": 1,
+      "failed": 5,
+      "skipped": 0
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 15,
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 140,
+      "passed": 140,
+      "modules": {
+        "test_acceptance_gate": 32,
+        "test_release_ci_evidence": 39,
+        "test_release_ci_summary": 48,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "reason": "ruff 0.17.5 absent; not downloaded"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "REPRO": "EXPECTED_FAIL",
+    "FOCUS": "PASS",
+    "REGRESSION": "PASS",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_GATEWAY": "NOT_RUN",
+    "update_started": false,
+    "ANDROID": "DEFERRED_NOT_TOUCHED",
+    "FULL_UNIT": "NOT_RUN",
+    "QT": "NOT_RUN",
+    "NODE": "NOT_RUN",
+    "ACTIONS": "NOT_RUN"
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "TASK_SHA 8fb674ff (sha256 80e055d4…), бандл 9563da8e…, candidate 959d8ecd, parent 6be7a239, ref; docs_head 807d44cd…; предыдущий отчёт abcec647 (MD 1a45fe22…/JSON 6b5cc7cf…), ТЗ 6a4e8c4a (SHA 5cf2b51c…), план 287341b1, бандл bc8f261b…; prior eead9489/3cba148c; 2 изменённых пути; 199 путей; 4 входа (ведомость f6ccdc42…)"
+    },
+    {
+      "id": "REPRO",
+      "verdict": "PASS",
+      "evidence": "Родитель 6be7a239 с одним тестовым файлом кандидата, фильтр из шести случаев: 1 успех (плоский вход) и 5 целевых падений, rc=1. Вложенный вход: [None, …] вместо ['unit', …]; два случая с Qt впереди: первая группа 'test_gui_poll' вместо 'unit' (в вложенном варианте лишняя группа 'partition'); без unit — rc=0 и записан общий файл; при повторе/пропуске — junit_duplicate вместо 'Unexpected JUnit input groups'. Импорт/тайм-ауты не участвовали."
+    },
+    {
+      "id": "FOCUS",
+      "verdict": "PASS",
+      "evidence": "Кандидат: 15/15 passed, 0 skip/fail, rc=0. Все 6 идентификаторов REPRO входят в FOCUS (6/6). Для любого порядка входов каждый элемент SUITES — ровно одна именованная testsuite верхнего уровня: сначала unit, затем Qt в порядке QT_SUITES; вложенные секции, прямые случаи и вывод partition сохранены. Пропуск/повтор пути → 'Unexpected JUnit input groups' до публикации XML. errors/failures → junit_unrepresented_error, tests/skipped → junit_unrepresented_case/junit_unrepresented_skip. Старый junit.xml сохраняется побайтно при отказах. Пустой/слишком большой вход → junit_empty/junit_size без итогового файла. Плоский и вложенный корректные входы: порядок групп, GUI_PASS, summary и evidence rc0/ok=true, total и coverage совпадают. Дубликат между Qt-группами и оборванный XML отклоняются с сохранением прежнего файла; при 84/80 корректный XML сохраняется, проверка покрытия — ошибка. .junit.xml.tmp убирается и при дубликате, и на успехе."
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "140/140 passed, 0 skip/fail: test_acceptance_gate 32, test_release_ci_evidence 39, test_release_ci_summary 48, test_release_ci_provenance 21. Пересечение FOCUS с REGRESSION — 0; на кандидате 155 уникальных случаев. Покрыты прежние отказы на несогласованных итогах (rc=2 у обеих команд), границы 85/80, сохранность исходного JUnit, проверка фокусных XML и ведомостей."
+    },
+    {
+      "id": "CONSUMERS",
+      "verdict": "PASS",
+      "evidence": "summary читает junit-<suite>.xml для всех 8 SUITES, общий junit.xml и coverage.xml; валидирует принадлежность и уникальность случаев по группам и совпадение групп с общим файлом; focus передаётся как --require-passed XML и сверяется по classname::name в обоих прогонах. evidence читает junit.xml и coverage.xml; с --manifest/--manifest-sha256 сначала сверяет SHA-256 ведомости, затем инвентаризует unit-qt/junit-<suite>.xml, unit-qt/junit.xml, unit-qt/coverage.xml и пины --focus-sha256 LABEL=SHA (unit-qt/LABEL.xml), считая missing/unexpected/changed. --legacy-qt-groups исключает test_gui_pool_replies из обязательных групп для старых ведомостей; прежний режим legacy-qt-groups проходит."
+    },
+    {
+      "id": "UNIQUE",
+      "verdict": "PASS",
+      "evidence": "15 FOCUS + 140 REGRESSION = 155 уникальных случаев; пересечение пусто; 6 идентификаторов REPRO совпали с FOCUS; ни один случай не потерян и не удвоен."
+    },
+    {
+      "id": "LINT",
+      "verdict": "BLOCKED",
+      "evidence": "ruff 0.17.5 отсутствует в VM и на хосте; не скачивался; LINT не запускался. Остальные обязательные фазы прошли — PASS допустим при BLOCKED только в LINT."
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (74 с), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; phases/logs.sha256/summary и обе ведомости проверены на хосте"
+    }
+  ],
+  "tests": {
+    "REPRO": {
+      "cases": 6,
+      "passed": 1,
+      "failed": 5,
+      "skipped": 0,
+      "returncode": 1,
+      "expected": "1 flat pass + 5 target failures",
+      "modules": {
+        "test_release_ci_summary": 6
+      },
+      "detail": [
+        {
+          "id": "test_ci_junit_merge_keeps_order_and_supports_consumers[False]",
+          "outcome": "PASS",
+          "note": "плоский вход: порядок/имена верны, потребители ok"
+        },
+        {
+          "id": "test_ci_junit_merge_keeps_order_and_supports_consumers[True]",
+          "outcome": "FAIL",
+          "reason": "assert [None, 'test_…sidebar', …] == ['unit', 'test_…sidebar', …]; index 0 None != unit",
+          "parent_defect": "вложенный вход даёт безымянную обёртку вместо unit"
+        },
+        {
+          "id": "test_ci_junit_merge_uses_inventory_order_for_qt_first_inputs[False]",
+          "outcome": "FAIL",
+          "reason": "first group 'test_gui_poll' != 'unit'",
+          "parent_defect": "Qt-входы первыми, unit не первым"
+        },
+        {
+          "id": "test_ci_junit_merge_uses_inventory_order_for_qt_first_inputs[True]",
+          "outcome": "FAIL",
+          "reason": "first group 'test_gui_poll' != 'unit'; лишняя группа 'partition'",
+          "parent_defect": "Qt-входы с прямым случаем и вложенной секцией не нормализованы"
+        },
+        {
+          "id": "test_ci_junit_merge_requires_exact_inputs[False]",
+          "outcome": "FAIL",
+          "reason": "rc=0 вместо отказа при отсутствии unit",
+          "parent_defect": "прежний сборщик пишет общий файл без unit"
+        },
+        {
+          "id": "test_ci_junit_merge_requires_exact_inputs[True]",
+          "outcome": "FAIL",
+          "reason": "junit_duplicate вместо 'Unexpected JUnit input groups'",
+          "parent_defect": "повтор/пропуск пути обнаруживается только после чтения"
+        }
+      ]
+    },
+    "FOCUS": {
+      "cases": 15,
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "returncode": 0,
+      "modules": {
+        "test_release_ci_summary": 15
+      },
+      "same_ids_as_repro": 6,
+      "case_names": [
+        "test_ci_junit_merge_repro_wrapper_counters[errors=\"1\"-junit_unrepresented_error]",
+        "test_ci_junit_merge_repro_wrapper_counters[failures=\"1\"-junit_unrepresented_error]",
+        "test_ci_junit_merge_repro_wrapper_counters[tests=\"0\"-junit_unrepresented_case]",
+        "test_ci_junit_merge_repro_wrapper_counters[skipped=\"1\"-junit_unrepresented_skip]",
+        "test_ci_junit_merge_repro_incomplete_input[empty-suite]",
+        "test_ci_junit_merge_repro_incomplete_input[oversize-group]",
+        "test_ci_junit_merge_keeps_order_and_supports_consumers[False]",
+        "test_ci_junit_merge_keeps_order_and_supports_consumers[True]",
+        "test_ci_junit_merge_uses_inventory_order_for_qt_first_inputs[False]",
+        "test_ci_junit_merge_uses_inventory_order_for_qt_first_inputs[True]",
+        "test_ci_junit_merge_requires_exact_inputs[False]",
+        "test_ci_junit_merge_requires_exact_inputs[True]",
+        "test_ci_junit_merge_rejects_duplicate_between_inputs",
+        "test_ci_junit_merge_rejects_malformed_input",
+        "test_ci_junit_merge_retains_valid_xml_on_coverage_shortfall"
+      ]
+    },
+    "REGRESSION": {
+      "cases": 140,
+      "passed": 140,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_acceptance_gate": 32,
+        "test_release_ci_evidence": 39,
+        "test_release_ci_summary": 48,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "unique_cases": 155,
+    "focus_regression_overlap": 0,
+    "focus_in_regression": 0,
+    "lint": "BLOCKED",
+    "lint_reason": "ruff 0.17.5 absent in VM and host; not downloaded"
+  },
+  "merge_behavior": {
+    "order": "inputs keyed by SUITES order (unit first, then QT_SUITES); exact set/order-independent membership checked before any XML write; wrong/missing/duplicate path raises 'Unexpected JUnit input groups'",
+    "normalization": "validated tree: single testsuites wrapper with one testsuite child unwrapped; root forced to testsuite with name=<group from SUITES>; one top-level named suite per input",
+    "preservation": "nested child suites, direct cases, metadata and partition output preserved",
+    "publish": "staged .junit.xml.tmp validated for size and duplicate case IDs, then atomic replace; tmp removed in finally; old junit.xml preserved on refusal; valid XML retained on coverage shortfall 84/80"
+  },
+  "consumers": {
+    "summary": "reads junit-<suite>.xml for all 8 SUITES + combined junit.xml + coverage.xml; validates per-group case membership/uniqueness and group-vs-combined agreement; focus given as --require-passed XML files and compared by classname::name in both runs; no checksum manifest/focus pins",
+    "evidence": "reads junit.xml + coverage.xml; with --manifest and --manifest-sha256 verifies manifest SHA-256 first; inventory expects unit-qt/junit-<suite>.xml (8 groups), unit-qt/junit.xml, unit-qt/coverage.xml and --focus-sha256 LABEL=SHA pins (unit-qt/LABEL.xml); compares pins and counts missing/unexpected/changed; --legacy-qt-groups excludes test_gui_pool_replies from required groups for old manifests (legacy-qt-groups mode passes)",
+    "legacy": "legacy-qt-groups regression passes; old manifests without test_gui_pool_replies remain auditable"
+  },
+  "prior_report_note": "Предыдущий отчёт abcec647 в вводной фразе неточно говорил о неизменности CI-скриптов: tests/run_unit_ci.sh входил в 3 изменённых пути (в JSON changed_files это было указано верно). В настоящем отчёте состав изменений указан точно: 2 пути — tests/run_unit_ci.sh и tests/test_release_ci_summary.py.",
+  "artifact_hashes": {
+    "phases": "17b78836db3833c7299d971b68060a87f5c26d617dcff27449369c8d775cc774",
+    "logs.sha256": "5d8c1e3f01f6c9760c795162320705cd4542ad6b6d78ef9d2a368d4105325f60",
+    "summary": "751689c355a17b1e5258e5b7fda1a6c67c9154f9472667f0791642852ce0269a",
+    "SHA256SUMS": "8429498ed2f343a36f62b5b7d72f3bc2720fe8bb9419feb44a0eff33879fd1d6",
+    "SHA256SUMS.sha256": "d2c8a90d9ab8328e7b1f16d18538e43a7b45a66e49aec6f48fbbd31ad5288313",
+    "inputs/parent.tar": {
+      "sha256": "6bd9fbcbfd8f7b5745675e40ef37b47f5f67d1c7b864f0d3b93340ca9fe84b6d",
+      "expected_sha256": "6bd9fbcbfd8f7b5745675e40ef37b47f5f67d1c7b864f0d3b93340ca9fe84b6d",
+      "bytes": 4300800,
+      "status": "MATCH"
+    },
+    "inputs/candidate.tar": {
+      "sha256": "b4d244772c6b7522178d41d4b3e5e2f0073643a491cc9727c5f7a760b9c187f3",
+      "expected_sha256": "b4d244772c6b7522178d41d4b3e5e2f0073643a491cc9727c5f7a760b9c187f3",
+      "bytes": 4300800,
+      "status": "MATCH"
+    },
+    "inputs/changed": {
+      "sha256": "d4526f2cdbd0786c6f6434567718e9ab78d746c448fd2a42460fa1c96547288f",
+      "expected_sha256": "d4526f2cdbd0786c6f6434567718e9ab78d746c448fd2a42460fa1c96547288f",
+      "bytes": 54,
+      "status": "MATCH"
+    },
+    "inputs/paths": {
+      "sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+      "expected_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+      "bytes": 4957,
+      "status": "MATCH"
+    },
+    "inputs/SHA256SUMS": "f6ccdc426833d9de8674265eff325d5168ed73086a64fb63a5bb8c81a9c6a90d",
+    "A.log": "0faeab23863dba3f9be7574c3e7b1cb69a0a67b2bcaa71c7213c37a3bddd5ce3",
+    "vm-serial.log": "777529849f4db4cf9e5496c5292c291ef51d31511eed83b38ca5267def541998",
+    "IMAGE-CHECK.log": "5ceda06fbdee8afb534d57b635d80e04d7407cd90f55c4f81f0f26dc34120c7f",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "logs_sha256_content": "4fe11e345a647e84cf4f6b8fcd6b1cdbf167c4c68aa9aa7d36a823318c50d311  FOCUS.log\n7be739c671687c52d9972d0cda79e2572bcb5635d47dbb7f05efe8814696d13d  REGRESSION.log\n96f62e265eac2b4ad3da742f51593af72f28a7563da1ab02c2a9e192de27a7ed  REPRO.log\na13af4f92a33012ca1bcd1a8c2bc83ea5a4fe924cdafae498fa29c1f847ddaeb  FOCUS.xml\nfa79ffb952a758de5f6a754008790c9418089845e673af2d809d7de75a6411d6  REGRESSION.xml\nfb27da0eb9d4951184d4f1135aa16c415a2d2b0fcd73fd9768cfb6ed83566d3c  REPRO.xml",
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 74,
+    "guest_start_utc": "2027-01-02T20:32:43Z",
+    "guest_end_utc": "2027-01-02T20:33:07Z",
+    "vm_started_utc": "2027-01-02T20:32:03Z",
+    "vm_ended_utc": "2027-01-02T20:33:17Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "workdir": "data disk per project layout",
+    "ruff": "absent (LINT BLOCKED)"
+  },
+  "first_failures": [
+    {
+      "where": "REPRO (parent 6be7a239, expected reproduction)",
+      "first": "nested case: group names [None, …] instead of ['unit', …]",
+      "others": [
+        "Qt-first [False]/[True]: first group test_gui_poll instead of unit; nested variant adds partition",
+        "missing unit [False]: rc0 and combined file written",
+        "repeated/skipped path [True]: junit_duplicate instead of Unexpected JUnit input groups"
+      ]
+    }
+  ],
+  "residue": [
+    "LINT BLOCKED until ruff 0.17.5 is available",
+    "Full Unit, Qt, Node and Actions not rerun by design",
+    "APK build/phone/Android deferred and untouched"
+  ],
+  "local_notes": [
+    "Только VM; тесты и сборщик запускались в гостевой VM; на хосте — Git, чтение свойств Data, SHA, подготовка входов, управление VM и публикация",
+    "REPRO — ожидаемые 5 падений и 1 успех родителя; FOCUS 15/15; REGRESSION 140/140",
+    "ruff не найден, не скачивался; LINT=BLOCKED; полные Unit/Qt/Node/Actions не повторялись",
+    "Рабочий каталог, VM-диски и временные файлы на Data; собственный временный каталог groups-… удалён после проверки; сырые логи/XML оставлены в VM"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM без сети; синтетические JUnit XML и подмена gh; реальные CI/Actions не запускались",
+    "Проверялась узкая выборка четырёх модулей; её покрытие не является покрытием всего XGW",
+    "LINT не выполнялся (ruff 0.17.5 отсутствует); сборка APK и Android не затрагивались"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "saved_privately": [
+    "5 result files (phases, logs.sha256, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "host logs and A.log",
+    "VM serial log, image check, shutdown JSON",
+    "copies of input manifest and changed/paths lists"
+  ]
+}
