@@ -1,0 +1,334 @@
+{
+  "schema": 1,
+  "job_id": "p1-thinkcentre-data-storage-2027-01-02-476af1e2",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "result": "PASS",
+  "meaning": "ThinkCentre Data storage layout and routing accepted. HOST_LAYOUT=PASS: project-volume UUID+path, root 0700 on a separate mounted volume, required dirs and legacy symlinks resolve to the data volume, installed xgw-project is byte-identical to the candidate helper (dd33dde1…), input manifest 1a6745e7… matched in host and VM. Guest PASS: SYNC=PASS, PATHS=PASS, ENV=PASS, WORK=PASS, REFUSALS=10/10, RECOVERY=PASS; temp file device SAME_AS_DATA=YES and DIFFERENT_FROM_ROOT=YES; DATA_DEV_DIFFERENT_FROM_ROOT=YES; refusal child marker ABSENT. 18 env vars, PYTEST_ADDOPTS cache_dir and tempfile all inside data root; XGW_ROOT/XDG_RUNTIME_DIR preserved. Source diff only 2 paths (AGENTS.md, docs/helpers/thinkcentre_data.sh); supply src/android/vpn_ui/third_party/packaging unchanged; helper ends with exec \"$@\". Host settings/mounts unchanged; Android deferred untouched. VM 77 s, shutdown PASS, image 56c6af44… unchanged; result status d19af3aa…, SHA256SUMS fa12fa3f…. CI=NOT_RUN, HOST_SUDO=SKIPPED, APPLY=SKIPPED, LIVE_GATEWAY=NOT_RUN, PHONE=NOT_RUN, update_started=false.",
+  "HOST_SUDO": "SKIPPED",
+  "APPLY": "SKIPPED",
+  "CI": "NOT_RUN",
+  "LIVE_GATEWAY": "NOT_RUN",
+  "PHONE": "NOT_RUN",
+  "update_started": false,
+  "task_sha": "39c9bc2bac44403d41f78bd288397078947bb9de",
+  "task_sha256": "047074f8a7b02e79cb390fbe769de98c4d4f5f5171a641d4ac5b32ec572b54b1",
+  "docs_head": "db0a910bcd5ec7211d183062f0a4965a03c3d70f",
+  "candidate_sha": "476af1e2b927544ec6ec71856aecf67a229aa23f",
+  "candidate": "476af1e2b927544ec6ec71856aecf67a229aa23f",
+  "parent": "4ebbdae97d16b3d9e2f821bc0bce4b20deb42f3f",
+  "bundle_ref": "refs/heads/codex/thinkcentre-data-storage-20270102",
+  "bundle_sha256": "5d4975707b108cb3a5803b6028043112e553196b67ac18b2a4c05931bc4be57f",
+  "previous_report": "83c0bc3cc2afc5e129504a0e5b443962b75b297b",
+  "previous_report_md_sha256": "d599728edcf0c0b65303c8e9cf5f61191d5e25b8a1c27312db74b4ebb62f5fc3",
+  "previous_report_json_sha256": "565fdbe5f41d7d2027eec42755d64a2a88069e00db25ec0184127c35f81342d0",
+  "previous_task": "4e2b51032e36ddf4eb1c075b4026f7640bd3c90b",
+  "previous_task_sha256": "e86706a90b6625d2bb49382e9098f88ca546baa675fdf3184b8d4f8d6571c504",
+  "previous_bundle_sha256": "5dcfd5b58c143634a3232c61907ee67cc1bb2520237262aaef28eb7382df7c65",
+  "accounted_report": "590a48395bae7b56d7e6230b606977ff931cef3c",
+  "plan_commit": "a86f93ecea36d9cdd88f8530f1ba634f384365a6",
+  "deferred_candidate": "772dcd5a70cedabc48affd464cf2992e0dbec0e1",
+  "deferred_task": "4e2b51032e36ddf4eb1c075b4026f7640bd3c90b",
+  "android": "DEFERRED_BY_OWNER_NOT_TOUCHED",
+  "started_at_utc": "2027-01-02T16:41:30Z",
+  "finished_at_utc": "2027-01-02T16:47:13Z",
+  "model": "deepseek-v4.1-flash",
+  "files": [
+    "AGENTS.md",
+    "docs/helpers/thinkcentre_data.sh"
+  ],
+  "inputs": {
+    "AGENTS.md": {
+      "sha256": "7ed2ee5dc92a1313775385c96d80f0b863e808fed9a68fc38af03a32688a792c",
+      "bytes": 4903
+    },
+    "thinkcentre_data.sh": {
+      "sha256": "dd33dde1fa2577be1be5c0dc09b3c50a9a45986d22a70bdac1631b5f92668cd1",
+      "bytes": 3239
+    },
+    "files": {
+      "sha256": "966b7828072e1f8d3efd22f4e2ccb03c59505620e1d8bca1c6e3d36f1c9b6eeb",
+      "bytes": 43
+    },
+    "SHA256SUMS": {
+      "sha256": "1a6745e7153054b1625209ffd92cb034810d2d0525772584eb137ae7a1858442",
+      "bytes": 234
+    }
+  },
+  "input_manifest_sha256": "1a6745e7153054b1625209ffd92cb034810d2d0525772584eb137ae7a1858442",
+  "helper_sha256": "dd33dde1fa2577be1be5c0dc09b3c50a9a45986d22a70bdac1631b5f92668cd1",
+  "agents_sha256": "7ed2ee5dc92a1313775385c96d80f0b863e808fed9a68fc38af03a32688a792c",
+  "files_sha256": "966b7828072e1f8d3efd22f4e2ccb03c59505620e1d8bca1c6e3d36f1c9b6eeb",
+  "host_layout": {
+    "project_volume": true,
+    "root_mode": "0700",
+    "root_owned_by_user": true,
+    "realpath_canonical": true,
+    "uuid_matches_mounted_volume": true,
+    "separate_device_from_root": true,
+    "required_dirs_on_data": true,
+    "legacy_paths_are_equivalent": [
+      "~/.cache/xgw",
+      "~/zcod/work",
+      "~/zcod/tmp",
+      "~/zcod/work-input-cache"
+    ],
+    "xgw_project_matches_helper": true,
+    "xgw_project_paths_ok": true,
+    "input_manifest_matches_in_vm": true,
+    "host_settings_changed": false
+  },
+  "steps": [
+    {
+      "step": "A",
+      "name": "PIN и HOST_LAYOUT на хосте",
+      "status": "PASS",
+      "detail": "TASK_SHA/TASK_SHA256, бандл 5d497570…, ref, родитель 4ebbdae9…, docs_head db0a910b…, предыдущие отчёты 83c0bc3c и 590a4839; 2 пути files; helper и AGENTS.md совпали; project-volume, режим 0700, UUID, отдельный диск и симлинки проверены; входная ведомость 1a6745e7…; xgw-project --paths отвечает"
+    },
+    {
+      "step": "B",
+      "name": "Автономная проверка в госте",
+      "status": "PASS",
+      "detail": "вход ro, результат rw, tmpfs гостя отдельный; подмена findmnt только в госте (синтетический UUID); --paths, --new-work, 18 переменных окружения, PYTEST_ADDOPTS, tempfile в tmp/xgw, 10 отказов, восстановление; SYNC=PASS, PATHS=PASS, ENV=PASS, WORK=PASS, REFUSALS=10/10, RECOVERY=PASS"
+    },
+    {
+      "step": "SHUTDOWN",
+      "name": "Штатное завершение VM и сверка результатов",
+      "status": "PASS",
+      "detail": "QEMU_RC=0, guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… до и после совпал; status и SHA256SUMS проверены на хосте"
+    }
+  ],
+  "checks": {
+    "SYNC": {
+      "status": "PASS",
+      "detail": "SHA256SUMS входов сверена в VM до исполнения; SHA-256 ведомости 1a6745e7… совпал с хостом; входы ro"
+    },
+    "PATHS": {
+      "status": "PASS",
+      "detail": "--paths вывел TMPDIR и XDG_CACHE_HOME в ожидаемых каталогах на тестовом томе"
+    },
+    "ENV": {
+      "status": "PASS",
+      "detail": "18 переменных указывают внутрь тестового тома и не на его корень; PYTEST_ADDOPTS = -o cache_dir=<том>/cache/xgw/project/pytest; tempfile в <том>/tmp/xgw; XGW_ROOT и XDG_RUNTIME_DIR не изменены"
+    },
+    "WORK": {
+      "status": "PASS",
+      "detail": "--new-work case-001 вернул <том>/work/case-001 с режимом 0700"
+    },
+    "REFUSALS": {
+      "status": "PASS",
+      "passed": 10,
+      "total": 10,
+      "detail": "10/10 отказов с кодом 78, пустым stdout, непустым stderr; дочерняя команда echo не запускалась (метка STARTED отсутствует); в домашнем каталоге не создан cache/xgw"
+    },
+    "RECOVERY": {
+      "status": "PASS",
+      "detail": "после удаления symlink и восстановления tmp каталога helper успешно выполнил true"
+    },
+    "TMP_DEVICE": {
+      "status": "PASS",
+      "same_as_data": "YES",
+      "different_from_root": "YES",
+      "data_different_from_root": "YES",
+      "detail": "временный файл в tmp/xgw лежит на том же устройстве, что тестовый том, и на другом, чем корень гостя"
+    },
+    "CHILD_ON_REFUSAL": {
+      "status": "PASS",
+      "marker": "ABSENT",
+      "detail": "echo STARTED не выполнялся ни при одном отказе"
+    },
+    "SOURCE_CHECK": {
+      "status": "PASS",
+      "detail": "изменены только AGENTS.md и docs/helpers/thinkcentre_data.sh; src, android, vpn_ui, third_party, packaging не изменены; helper завершается exec \"$@\" и не меняет XGW_ROOT/XDG_RUNTIME_DIR; настройки хоста не изменялись"
+    },
+    "HOST_LAYOUT": {
+      "status": "PASS",
+      "detail": "project-volume: UUID+абсолютный путь; каталог 0700, принадлежит пользователю, realpath совпал; UUID совпал с findmnt; устройство отличается от /; work, cache/xgw, tmp/xgw, input-cache на том же устройстве; 4 прежних пути существуют и -ef; xgw-project побайтно совпадает с helper; входная ведомость совпала в хосте и VM"
+    }
+  },
+  "status_lines": [
+    "SYNC=PASS",
+    "PATHS=PASS",
+    "ENV=PASS",
+    "WORK=PASS",
+    "REFUSALS=10/10",
+    "RECOVERY=PASS"
+  ],
+  "refusals": [
+    {
+      "case": "--new-work case-001 (уже существует)",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "--new-work ..",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "--new-work a/b",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "--new-work без имени",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "нет project-volume",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "относительный путь тома",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "неверный UUID",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "путь на системном разделе",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "режим каталога 0755",
+      "rc": 78,
+      "child_started": false
+    },
+    {
+      "case": "tmp указывает symlink в другое место",
+      "rc": 78,
+      "child_started": false
+    }
+  ],
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "TASK_SHA 39c9bc2b (sha256 047074f8…b54b1), бандл 5d497570…, ref и родитель 4ebbdae9… сверены; docs_head db0a910b…; предыдущие отчёты 83c0bc3c (MD d599728e…/JSON 565fdbe5…) и 590a4839; 2 пути files: AGENTS.md, docs/helpers/thinkcentre_data.sh"
+    },
+    {
+      "id": "HOST_LAYOUT",
+      "verdict": "PASS",
+      "evidence": "project-volume (UUID и абсолютный путь), каталог 0700, владелец, realpath, UUID по findmnt, отдельное устройство от /; work, cache/xgw, tmp/xgw, input-cache на устройстве тома; ~/.cache/xgw, ~/zcod/work, ~/zcod/tmp, ~/zcod/work-input-cache дают -ef на цели; ~/.local/bin/xgw-project побайтно равен helper (dd33dde1…); входная ведомость 1a6745e7… совпала"
+    },
+    {
+      "id": "SYNC",
+      "verdict": "PASS",
+      "evidence": "SHA256SUMS входов проверена в VM до исполнения; SHA-256 ведомости 1a6745e7… совпал; 3 входа (AGENTS.md 7ed2ee5d…, thinkcentre_data.sh dd33dde1…, files 966b7828…) и манифест на месте"
+    },
+    {
+      "id": "PATHS",
+      "verdict": "PASS",
+      "evidence": "--paths вывел XGW_DATA_ROOT, XGW_WORK_ROOT, XDG_CACHE_HOME, TMPDIR в ожидаемых каталогах тестового тома"
+    },
+    {
+      "id": "ENV",
+      "verdict": "PASS",
+      "evidence": "все 18 проверенных переменных указывают внутрь тома и не на корень; PYTEST_ADDOPTS ровно -o cache_dir=<том>/cache/xgw/project/pytest; tempfile в tmp/xgw; XGW_ROOT и XDG_RUNTIME_DIR сохранены; TMP_DEVICE: SAME_AS_DATA=YES, DIFFERENT_FROM_ROOT=YES"
+    },
+    {
+      "id": "WORK",
+      "verdict": "PASS",
+      "evidence": "--new-work case-001 создал <том>/work/case-001 с режимом 0700"
+    },
+    {
+      "id": "REFUSALS",
+      "verdict": "PASS",
+      "evidence": "10/10 отказов: код 78, пустой stdout, непустой stderr; дочерняя команда echo не запускалась (STARTED отсутствует); в домашнем каталоге cache/xgw не создан"
+    },
+    {
+      "id": "RECOVERY",
+      "verdict": "PASS",
+      "evidence": "после symlink-подмены tmp и восстановления каталога helper штатно выполнил true"
+    },
+    {
+      "id": "SOURCE_CHECK",
+      "verdict": "PASS",
+      "evidence": "изменены только AGENTS.md и docs/helpers/thinkcentre_data.sh; поставка src/android/vpn_ui/third_party/packaging не изменена; exec \"$@\" передаёт команду и аргументы без изменений; XGW_ROOT/XDG_RUNTIME_DIR helper не трогает"
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (77 с), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; status d19af3aa… и SHA256SUMS fa12fa3f… проверены"
+    }
+  ],
+  "artifact_hashes": {
+    "status": "d19af3aaad3866f19c19ee12a5f9034987e17556555c2af3163f229ab7ccf349",
+    "SHA256SUMS": "fa12fa3f2f18f5f394b07b27b4d689e030bfd1c36b3e001d91d1b8abc3d363ce",
+    "input/AGENTS.md": "7ed2ee5dc92a1313775385c96d80f0b863e808fed9a68fc38af03a32688a792c",
+    "input/thinkcentre_data.sh": "dd33dde1fa2577be1be5c0dc09b3c50a9a45986d22a70bdac1631b5f92668cd1",
+    "input/files": "966b7828072e1f8d3efd22f4e2ccb03c59505620e1d8bca1c6e3d36f1c9b6eeb",
+    "input/SHA256SUMS": "1a6745e7153054b1625209ffd92cb034810d2d0525772584eb137ae7a1858442",
+    "A.log": "479de716123a870976466bf41712c1388062a9e26ab0172bce8eda3c1f4d7729",
+    "vm-serial.log": "234429ed27431ce018199c3157e530c81cccf19db5a0290e81d6ba5827e1f394",
+    "IMAGE-CHECK.log": "55ab482ce7ed0bc955bfd98d08782dc652ccae80f2d0bd3bdd792de14a3b7286",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 77,
+    "guest_start_utc": "2027-01-02T16:43:51Z",
+    "guest_end_utc": "2027-01-02T16:43:55Z",
+    "vm_started_utc": "2027-01-02T16:43:09Z",
+    "vm_ended_utc": "2027-01-02T16:44:26Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "positive_case_fs": "guest tmpfs (separate device from guest root); findmnt stubbed only in guest with synthetic UUID"
+  },
+  "first_failures": [
+    {
+      "where": "A (host)",
+      "error": "первые два запуска A завершились на проверке формата TASK_SHA256",
+      "cause": "локальная опечатка: передан 63-символьный хеш вместо 64-символьного",
+      "classification": "local command correction, not product",
+      "fix": "передан полный TASK_SHA256 047074f8…b54b1; A прошёл; код и настройки не менялись"
+    }
+  ],
+  "local_notes": [
+    "Только VM; поведение helper проверялось в гостевой VM; на хосте — только Git, чтение метаданных места хранения, SHA, перенос входов и управление VM",
+    "Настройки хоста и подключения дисков не изменялись; установленный xgw-project уже совпадал с helper кандидата; host layout проверен чтением",
+    "В гостя не переносились настройки хоста и служебные файлы шлюза; вход только ro; подмена findmnt действует только в гостевой VM и возвращает синтетический UUID",
+    "Android отложен решением владельца; кандидат 772dcd5a и его ветка не затрагивались",
+    "Свои временные каталоги VM и подготовки удалены после проверки путей, переноса отчёта и публикации; рабочие данные и копии пользователя сохранены"
+  ],
+  "limitations": [
+    "Гостевая проверка использует tmpfs гостя как отдельную ФС и синтетический UUID через локальную подмену findmnt; реальные устройства/разделы и реальный UUID в гость не переносились",
+    "HOST_LAYOUT подтверждает фактические метаданные хоста на момент проверки; перенос данных и изменение настроек хоста не выполнялись",
+    "Сборка, CI, доступ к шлюзу, перезапуск, установка, изменение подписок, перемещение старых файлов и Android исключены"
+  ],
+  "preservation": {
+    "host_settings_unchanged": true,
+    "old_images_untouched": true,
+    "gateway_untouched": true,
+    "logs_private": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "saved_privately": [
+    "2 result files (status, SHA256SUMS)",
+    "input files and manifest copy in private work dir",
+    "serial log, A.log, image check, shutdown JSON"
+  ]
+}
