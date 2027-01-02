@@ -103,7 +103,8 @@ def check_report(fields: dict, report: dict, qemu_exit: str, cutoff: str | None)
 def evidence(args: argparse.Namespace) -> dict:
     if (args.manifest is None) != (args.manifest_sha256 is None):
         raise ValueError("incomplete_manifest_pin")
-    if args.focus_sha256 and args.manifest is None:
+    check_inventory = bool(args.focus_sha256) or args.legacy_qt_groups
+    if check_inventory and args.manifest is None:
         raise ValueError("missing_manifest")
     if (args.check_report is None) != (args.qemu_exit_utc is None):
         raise ValueError("incomplete_run_interval")
@@ -128,9 +129,9 @@ def evidence(args: argparse.Namespace) -> dict:
         if mismatches:
             return {"ok": False, "issues": mismatches}
         fields["manifest_entries"] = len(entries)
-        if args.focus_sha256:
+        if check_inventory:
             inventory = _inventory(
-                entries, args.focus_sha256, legacy_qt_groups=args.legacy_qt_groups,
+                entries, args.focus_sha256 or [], legacy_qt_groups=args.legacy_qt_groups,
             )
             fields["inventory"] = inventory
             if any(inventory[key] for key in ("missing", "unexpected", "changed")):
@@ -159,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest-sha256", help="previously published checksum of that list")
     parser.add_argument(
         "--legacy-qt-groups", action="store_true",
-        help="audit a retained manifest from before the separate FreePool Qt group",
+        help="check the pinned pre-FreePool inventory even without focus pins",
     )
     parser.add_argument(
         "--focus-sha256", action="append", metavar="LABEL=SHA256",

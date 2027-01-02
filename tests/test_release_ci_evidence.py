@@ -150,6 +150,54 @@ def test_pre_freepool_manifest_requires_explicit_legacy_layout(xml_pair, capsys,
     assert result["inventory"]["groups"] == len(evidence.SUITES) - int(legacy)
 
 
+def test_legacy_inventory_requires_manifest(xml_pair, capsys):
+    result = _run(xml_pair, capsys, "--legacy-qt-groups", rc=2)
+    assert result == {"ok": False, "issues": ["invalid_ci_evidence"]}
+
+
+@pytest.mark.parametrize(("scenario", "missing", "extra"), [
+    ("complete", 0, 0),
+    ("missing-unit", 1, 0),
+    ("modern", 0, 1),
+    ("unpinned-focus", 0, 1),
+])
+def test_legacy_inventory_without_focus(xml_pair, capsys, scenario, missing, extra):
+    entries = {"unit-qt/junit.xml": _sha(JUNIT), "unit-qt/coverage.xml": _sha(COVERAGE)}
+    for suite in evidence.SUITES:
+        if suite != evidence.POOL_QT_SUITE or scenario == "modern":
+            entries[f"unit-qt/junit-{suite}.xml"] = _sha(suite.encode())
+    if scenario == "missing-unit":
+        del entries["unit-qt/junit-unit.xml"]
+    elif scenario == "unpinned-focus":
+        entries["private.xml"] = "0" * 64
+
+    path = xml_pair / "JUNIT.sha256"
+    path.write_bytes("".join(f"{sha}  {name}\n" for name, sha in entries.items()).encode())
+    pin = ["--manifest", str(path), "--manifest-sha256", _sha(path.read_bytes())]
+    # A manifest pin alone still binds just the retained pair.
+    assert "inventory" not in _run(xml_pair, capsys, *pin)
+    valid = scenario == "complete"
+    result = _run(xml_pair, capsys, *pin, "--legacy-qt-groups", rc=0 if valid else 2)
+    assert result["issues"] == ([] if valid else ["manifest_inventory"])
+    assert result["inventory"] == {
+        "groups": len(evidence.SUITES) - 1, "focus": 0, "expected": len(evidence.SUITES) + 1,
+        "missing": missing, "unexpected": extra, "changed": 0,
+    }
+
+
+@pytest.mark.parametrize("wrong_pin", [False, True])
+def test_legacy_inventory_checks_pins_before_group_names(xml_pair, capsys, wrong_pin):
+    path = xml_pair / "JUNIT.sha256"
+    path.write_bytes((
+        f"{'0' * 64}  unit-qt/junit.xml\n{_sha(COVERAGE)}  unit-qt/coverage.xml\n"
+    ).encode())
+    pin = "f" * 64 if wrong_pin else _sha(path.read_bytes())
+    result = _run(xml_pair, capsys, "--manifest", str(path), "--manifest-sha256", pin,
+                  "--legacy-qt-groups", rc=2)
+    assert result["issues"] == ["manifest_sha256" if wrong_pin else "manifest_junit"]
+    assert "inventory" not in result
+
+
 @pytest.mark.parametrize("scenario", ["no-list", "duplicate", "path", "short", "empty"])
 def test_invalid_focus_pin(xml_pair, capsys, scenario):
     args = []
