@@ -1,0 +1,434 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-coverage-xml-2027-01-02-7c3fbca9",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "result": "PASS",
+  "meaning": "Coverage XML size/format contract accepted. REPRO on parent bf6939b1 with candidate test file: 6/6 target failures, rc=1 — summary accepted 8_5, +100, trailing space and Unicode digit as integers; oversized valid XML padded to MAX_BYTES+1 was read in full and returned 0; unknown declared encoding raised uncaught LookupError (xml.etree.ElementTree, Python 3.12.3; not ParseError). FOCUS candidate 9/9 pass, 0 skip, rc=0: all six invalid inputs return rc=2, ok=false and one valid JSON without traceback (summary error=invalid_or_inconsistent_release_reports; evidence issues=['invalid_ci_evidence']); leading-zero 085/0100 and 080/0100 accepted (rc0, coverage [85,100]/[80,100]); same XML padded exactly to 16 777 216 bytes accepted; 084/0100 and 080/0100 return rc2 with coverage [84,100]/[80,100], summary coverage_shortfalls=['lines'], evidence issues=['coverage_lines'], separating valid below-threshold report from unusable file. REGRESSION 162/162: acceptance_gate 32, evidence 46, summary 63, provenance 21; overlap 0; 171 unique cases. read_coverage applies MAX_BYTES before parse, requires ASCII decimal digits (leading zeros allowed), maps LookupError to coverage_encoding; used by merge and summary; evidence uses coverage_counts on already read/hashed bytes under same limit. LINT BLOCKED (ruff 0.17.5 absent). Inputs 4/4 (manifest 13d8bd2a…); changed 2 paths (docs/helpers/acceptance_test_gate.py, tests/test_release_ci_summary.py); 199 paths; other consumers/src/packaging/.github unchanged. VM 81 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS 952cb57f…, SHA256SUMS.sha256 b77a9e63…. HOST_SUDO=SKIPPED, APPLY=SKIPPED, CI=NOT_RUN, LIVE_GATEWAY=NOT_RUN, update_started=false.",
+  "HOST_SUDO": "SKIPPED",
+  "APPLY": "SKIPPED",
+  "CI": "NOT_RUN",
+  "LIVE_GATEWAY": "NOT_RUN",
+  "update_started": false,
+  "ANDROID": "DEFERRED_NOT_TOUCHED",
+  "task_sha": "ccda7e36a41350fc1cc7857e04601006f139c08b",
+  "task_sha256": "1d8a176021adc028a015bece97f24bf3cec5e4303de020d469c95821936c274c",
+  "docs_head": "68b88b0caf289f55f0352a9e21eb2aaf82dac119",
+  "candidate_sha": "7c3fbca9bbcbd05f99a13c9f0b05948bf822e101",
+  "candidate": "7c3fbca9bbcbd05f99a13c9f0b05948bf822e101",
+  "parent": "bf6939b1a4f065fb79308fdd7b44d7fba4a01d00",
+  "bundle_ref": "refs/heads/codex/a31-coverage-xml-20270102",
+  "bundle_sha256": "676d2703cc906329398af87f5cff7e354b28df454de541725b4a324e83231248",
+  "previous_report": "6d011d7e259ea3fde291ddacb7a476a7f9183b6b",
+  "previous_report_md_sha256": "b30c85911eb2762b5288e09793f2c825d2a9b1d3b5488cec8e3f72bd26dcf669",
+  "previous_report_json_sha256": "9373c000387f6aa2b210f576b7b5ff85e75f9596b7283c61a3d7d5516f32a7c0",
+  "previous_task": "6729841a93cb41be77a678813dfd3d894a00f51a",
+  "previous_task_sha256": "7a199a79acc01989172a4de337653243a2a006d9e6921ebda62eadab6a8d7f46",
+  "previous_plan": "8b2af51d8a914d62923d8dd671cf834b2f21c3bd",
+  "previous_bundle_sha256": "07ef6cee18eb59bcca66ecb8c5caa6890c8726def9f4805abcc907bbd15f43b9",
+  "prior_report": "c0be023130385e4ba5b65f6238c12b3b35b40558",
+  "prior_report_md_sha256": "486637e472f8b9ed1b6d7f7160a1d92c563e04eafefd8e88d86764db1eb7222a",
+  "prior_report_json_sha256": "3631278dd6935d9f97cbd8d68185fd6d8ecbb183970e900b0259b5cf5534ae11",
+  "prior_task": "8fb674ffad3330334a477a7d9fe7aa0d6cb1ecdb",
+  "prior_task_sha256": "80e055d41ed4c83d723e7f3ff09da8874cd13c55d5377c6a4b0ced660bdd6f29",
+  "prior_bundle_sha256": "9563da8e38fda28a91c921e2f2001c099c994dfdafbee5f64e549791f8dcc249",
+  "started_at_utc": "2027-01-02T21:21:20Z",
+  "finished_at_utc": "2027-01-02T21:26:34Z",
+  "model": "deepseek-v4.1-flash",
+  "changed_files": [
+    "docs/helpers/acceptance_test_gate.py",
+    "tests/test_release_ci_summary.py"
+  ],
+  "changed_sha256": "68d586b2c24cc06cb926dccbe0baa5e4bedd9fe36c5099778409e1567b4d3ee7",
+  "changed_lines": 2,
+  "paths_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+  "paths_count": 199,
+  "inputs": {
+    "files": {
+      "parent.tar": {
+        "sha256": "810be8e44da0ffc3ee25e42a42baf4845dfe08e0bbc5232c0096e3248c4d15be",
+        "expected_sha256": "810be8e44da0ffc3ee25e42a42baf4845dfe08e0bbc5232c0096e3248c4d15be",
+        "bytes": 4300800,
+        "status": "MATCH"
+      },
+      "candidate.tar": {
+        "sha256": "b512931362346e854cb34416da9cdd580c98fd5fd1e34f9713c8e74ca8209ffb",
+        "expected_sha256": "b512931362346e854cb34416da9cdd580c98fd5fd1e34f9713c8e74ca8209ffb",
+        "bytes": 4300800,
+        "status": "MATCH"
+      },
+      "changed": {
+        "sha256": "68d586b2c24cc06cb926dccbe0baa5e4bedd9fe36c5099778409e1567b4d3ee7",
+        "expected_sha256": "68d586b2c24cc06cb926dccbe0baa5e4bedd9fe36c5099778409e1567b4d3ee7",
+        "bytes": 70,
+        "status": "MATCH"
+      },
+      "paths": {
+        "sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+        "expected_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+        "bytes": 4957,
+        "status": "MATCH"
+      }
+    },
+    "inputs_sha256": "13d8bd2aecc3b253960c6b7f46f55c203ecf56b5c719df9dc50f424a5d330bf4",
+    "inputs_lines": 4,
+    "manifest_bytes": 303
+  },
+  "input_manifest_sha256": "13d8bd2aecc3b253960c6b7f46f55c203ecf56b5c719df9dc50f424a5d330bf4",
+  "input_manifest_lines": 4,
+  "tool_versions": {
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "xml_parser": "xml.etree.ElementTree (Python 3.12.3)",
+    "ruff": null,
+    "ruff_expected": "0.17.5"
+  },
+  "phases": {
+    "REPRO": {
+      "status": "EXPECTED_FAIL",
+      "rc": 1,
+      "cases": 6,
+      "passed": 0,
+      "failed": 6,
+      "skipped": 0
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 162,
+      "passed": 162,
+      "modules": {
+        "test_acceptance_gate": 32,
+        "test_release_ci_evidence": 46,
+        "test_release_ci_summary": 63,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "reason": "ruff 0.17.5 absent; not downloaded"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "REPRO": "EXPECTED_FAIL",
+    "FOCUS": "PASS",
+    "REGRESSION": "PASS",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_GATEWAY": "NOT_RUN",
+    "update_started": false,
+    "ANDROID": "DEFERRED_NOT_TOUCHED",
+    "FULL_UNIT": "NOT_RUN",
+    "QT": "NOT_RUN",
+    "NODE": "NOT_RUN",
+    "ACTIONS": "NOT_RUN"
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "TASK_SHA ccda7e36 (sha256 1d8a1760…), бандл 676d2703…, candidate 7c3fbca9, parent bf6939b1, ref; docs_head 68b88b0c…; предыдущий отчёт 6d011d7e (MD b30c8591…/JSON 9373c000…), ТЗ 6729841a (SHA 7a199a79…), план 8b2af51d, бандл 07ef6cee…; prior c0be0231/8fb674ff; 2 изменённых пути; 199 путей; 4 входа (ведомость 13d8bd2a…)"
+    },
+    {
+      "id": "REPRO",
+      "verdict": "PASS",
+      "evidence": "Родитель bf6939b1 с файлом tests/test_release_ci_summary.py кандидата и исходным acceptance_test_gate.py: 6/6 целевых падений, rc=1. Summary принял 8_5 (85), +100, '80 ' и Unicode-цифру как целые; корректный XML, дополненный до MAX_BYTES+1, прочитал целиком и вернул 0; неизвестная кодировка дала необработанный LookupError (ElementTree Python 3.12.3, не ParseError). Импорт/ресурсы/тайм-ауты не участвовали."
+    },
+    {
+      "id": "FOCUS",
+      "verdict": "PASS",
+      "evidence": "Кандидат: 9/9 passed, 0 skip/fail, rc=0. Все 6 идентификаторов REPRO входят в FOCUS. На шести некорректных входах обе команды возвращают 2, ok=false и по одному корректному JSON без трассировки: summary error=invalid_or_inconsistent_release_reports, evidence issues=['invalid_ci_evidence']. XML с ведущими нулями 085/0100 и 080/0100 даёт 0 у обеих команд и coverage [85,100]/[80,100]; тот же XML, дополненный пробелами ровно до 16 777 216 Б, также 0. При 084/0100 и 080/0100 обе команды возвращают 2, coverage [84,100]/[80,100]; summary coverage_shortfalls=['lines'], evidence issues=['coverage_lines']; корректный отчёт ниже порога отделён от непригодного файла."
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "162/162 passed, 0 skip/fail: test_acceptance_gate 32, test_release_ci_summary 63, test_release_ci_evidence 46, test_release_ci_provenance 21. Пересечение FOCUS с REGRESSION — 0; на кандидате 171 уникальный случай. Покрыты точные границы 85/80 без округления, старая ведомость Qt, приоритет проверки хешей, порядок публикации общего XML и прежние контракты."
+    },
+    {
+      "id": "CONSISTENCY",
+      "verdict": "PASS",
+      "evidence": "read_coverage теперь применяет MAX_BYTES (16 МиБ) до разбора, требует ASCII-десятичные цифры во всех четырёх счётчиках (ведущие нули допустимы), переводит LookupError в coverage_encoding. read_coverage используется при объединении XML и в summary; evidence применяет coverage_counts к уже прочитанным и хешированным байтам с тем же лимитом."
+    },
+    {
+      "id": "UNIQUE",
+      "verdict": "PASS",
+      "evidence": "9 FOCUS + 162 REGRESSION = 171 уникальный случай; пересечение пусто; 6 идентификаторов REPRO совпали с FOCUS."
+    },
+    {
+      "id": "LINT",
+      "verdict": "BLOCKED",
+      "evidence": "ruff 0.17.5 отсутствует в VM и на хосте; не скачивался; LINT не запускался. Остальные обязательные фазы прошли — PASS допустим при BLOCKED только в LINT."
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (81 с), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; phases/logs.sha256/summary и обе ведомости проверены на хосте"
+    }
+  ],
+  "tests": {
+    "REPRO": {
+      "cases": 6,
+      "passed": 0,
+      "failed": 6,
+      "skipped": 0,
+      "returncode": 1,
+      "expected": "6 target failures",
+      "modules": {
+        "test_release_ci_summary": 6
+      },
+      "detail": [
+        {
+          "id": "test_coverage_xml_contract_rejects_invalid_input[separator]",
+          "strategy": "lines-covered=\"8_5\"",
+          "outcome": "FAIL",
+          "reason": "summary rc=0 вместо 2: int('8_5') в Python принят как 85",
+          "parent_defect": "разделитель _ в счётчике принят"
+        },
+        {
+          "id": "test_coverage_xml_contract_rejects_invalid_input[sign]",
+          "strategy": "lines-valid=\"+100\"",
+          "outcome": "FAIL",
+          "reason": "summary rc=0 вместо 2: int('+100') принят",
+          "parent_defect": "знак + в счётчике принят"
+        },
+        {
+          "id": "test_coverage_xml_contract_rejects_invalid_input[space]",
+          "strategy": "branches-covered=\"80 \"",
+          "outcome": "FAIL",
+          "reason": "summary rc=0 вместо 2: int('80 ') принят",
+          "parent_defect": "пробел после числа принят"
+        },
+        {
+          "id": "test_coverage_xml_contract_rejects_invalid_input[unicode]",
+          "strategy": "branches-valid=\"&#xFF11;00\" (Unicode-цифра)",
+          "outcome": "FAIL",
+          "reason": "summary rc=0 вместо 2: int('１00') принят",
+          "parent_defect": "Unicode-цифра принята"
+        },
+        {
+          "id": "test_coverage_xml_contract_rejects_invalid_input[oversize]",
+          "strategy": "корректный XML + пробелы до MAX_BYTES+1 (16 777 217 Б)",
+          "outcome": "FAIL",
+          "reason": "summary rc=0 вместо 2: read_coverage читал файл до конца без лимита",
+          "parent_defect": "обход лимита 16 МиБ в summary"
+        },
+        {
+          "id": "test_coverage_xml_contract_rejects_invalid_input[encoding]",
+          "strategy": "<?xml version=\"1.0\" encoding=\"x-unknown-coverage\"?>",
+          "outcome": "FAIL",
+          "reason": "необработанный LookupError: unknown encoding: x-unknown-coverage из read_coverage/ElementTree, CLI не вернул JSON",
+          "parent_defect": "неизвестная кодировка не преобразована в штатный отказ; xml.etree.ElementTree (Python 3.12.3) бросил LookupError, не ParseError"
+        }
+      ],
+      "parser_control": "unknown encoding raised LookupError, not ParseError, on Python 3.12.3 xml.etree.ElementTree; separate cause recorded"
+    },
+    "FOCUS": {
+      "cases": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "returncode": 0,
+      "modules": {
+        "test_release_ci_summary": 9
+      },
+      "same_ids_as_repro": 6,
+      "detail": [
+        [
+          "test_coverage_xml_contract_rejects_invalid_input[separator]",
+          "summary rc2 error=invalid_or_inconsistent_release_reports; evidence rc2 issues=[invalid_ci_evidence]; один JSON без трассировки"
+        ],
+        [
+          "test_coverage_xml_contract_rejects_invalid_input[sign]",
+          "то же: 2/2, ok=false, корректный JSON"
+        ],
+        [
+          "test_coverage_xml_contract_rejects_invalid_input[space]",
+          "то же: 2/2, ok=false, корректный JSON"
+        ],
+        [
+          "test_coverage_xml_contract_rejects_invalid_input[unicode]",
+          "то же: 2/2, ok=false, корректный JSON"
+        ],
+        [
+          "test_coverage_xml_contract_rejects_invalid_input[oversize]",
+          "то же: 2/2, ok=false, корректный JSON; лимит MAX_BYTES до разбора"
+        ],
+        [
+          "test_coverage_xml_contract_rejects_invalid_input[encoding]",
+          "то же: 2/2, ok=false, корректный JSON; LookupError преобразован в coverage_encoding"
+        ],
+        [
+          "test_coverage_xml_contract_keeps_exact_limits[085-False-0]",
+          "XML с 085/0100 и 080/0100 (ведущие нули): rc0 у обеих команд, coverage [85,100] и [80,100]"
+        ],
+        [
+          "test_coverage_xml_contract_keeps_exact_limits[085-True-0]",
+          "тот же XML, дополненный пробелами ровно до 16 777 216 Б: rc0 у обеих команд, coverage [85,100] и [80,100]"
+        ],
+        [
+          "test_coverage_xml_contract_keeps_exact_limits[084-False-2]",
+          "084/0100 и 080/0100: rc2 у обеих, coverage [84,100] и [80,100]; summary coverage_shortfalls=['lines'], evidence issues=['coverage_lines']"
+        ]
+      ]
+    },
+    "REGRESSION": {
+      "cases": 162,
+      "passed": 162,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_acceptance_gate": 32,
+        "test_release_ci_evidence": 46,
+        "test_release_ci_summary": 63,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "unique_cases": 171,
+    "focus_regression_overlap": 0,
+    "focus_in_regression": 0,
+    "lint": "BLOCKED",
+    "lint_reason": "ruff 0.17.5 absent in VM and host; not downloaded"
+  },
+  "contract": {
+    "read_coverage": "opens raw bytes, reads MAX_BYTES+1 (16 777 216 limit), rejects oversize with coverage_size, parses bytes, converts LookupError to coverage_encoding, validates coverage counters",
+    "counters": "all four values must satisfy isascii() and isdecimal(); int() then 0 <= covered <= total and total > 0; leading zeros accepted (085 == 85)",
+    "shared_use": "read_coverage used by JUnit merge block and release_ci_summary; release_ci_evidence reads raw bytes under the same limit, hashes them, and passes parsed root to coverage_counts",
+    "limits": "MAX_BYTES = 16 777 216 bytes; exactly MAX_BYTES accepted, MAX_BYTES+1 rejected with rc2",
+    "thresholds": "85% lines and 80% branches by absolute counters before rounding; shortfall returns rc2 with counters [84,100]/[80,100] and reasons coverage_lines"
+  },
+  "artifact_hashes": {
+    "phases": "17b78836db3833c7299d971b68060a87f5c26d617dcff27449369c8d775cc774",
+    "logs.sha256": "3766a285be31d0e4a493fa41b76a5302d0dd17634d9b1369d06482d371902fa5",
+    "summary": "dab713a17af2b3b422f1a2a6da8dc904dcceac335b6a4aa83599190e9d44b7a8",
+    "SHA256SUMS": "952cb57f987b10bd1227814b8f622ead18391a2de3e85d6eb0732c7ef44720ef",
+    "SHA256SUMS.sha256": "b77a9e63a797bd1613b2d77f408737eacac560064d27946aa05f186ae10b3191",
+    "inputs/parent.tar": {
+      "sha256": "810be8e44da0ffc3ee25e42a42baf4845dfe08e0bbc5232c0096e3248c4d15be",
+      "expected_sha256": "810be8e44da0ffc3ee25e42a42baf4845dfe08e0bbc5232c0096e3248c4d15be",
+      "bytes": 4300800,
+      "status": "MATCH"
+    },
+    "inputs/candidate.tar": {
+      "sha256": "b512931362346e854cb34416da9cdd580c98fd5fd1e34f9713c8e74ca8209ffb",
+      "expected_sha256": "b512931362346e854cb34416da9cdd580c98fd5fd1e34f9713c8e74ca8209ffb",
+      "bytes": 4300800,
+      "status": "MATCH"
+    },
+    "inputs/changed": {
+      "sha256": "68d586b2c24cc06cb926dccbe0baa5e4bedd9fe36c5099778409e1567b4d3ee7",
+      "expected_sha256": "68d586b2c24cc06cb926dccbe0baa5e4bedd9fe36c5099778409e1567b4d3ee7",
+      "bytes": 70,
+      "status": "MATCH"
+    },
+    "inputs/paths": {
+      "sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+      "expected_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+      "bytes": 4957,
+      "status": "MATCH"
+    },
+    "inputs/SHA256SUMS": "13d8bd2aecc3b253960c6b7f46f55c203ecf56b5c719df9dc50f424a5d330bf4",
+    "A.log": "92f4aea628decd26c37002361eb544bda46a15d9490c1c49e379d7f5c9d8db1f",
+    "vm-serial.log": "8a9cb4c31692dd3248554022add6ab2cc19d254e100f43a088942ff60efb8d12",
+    "IMAGE-CHECK.log": "379c7503ac72a66d3640b941e9e7343c96e10f376d23795c7819dd4963bb3cc3",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "logs_sha256_content": "93983fb8b8c70ace3a4720095bc8c93dcaab4df54ace244807cd94a862774424  FOCUS.log\n98c053740f6cacf376a47a9ee21e060760e3e4dbd070cc58da5b0bbc307de057  REGRESSION.log\nfbd551748d54b4963bad37a1d989ed0723898e519059d63372853cb304c71153  REPRO.log\nbf0eb6ee68f951d13e3c61fb6202c095ce6efb7b3fd9bf8f7f405519e5e44977  FOCUS.xml\n524709deb806fd18a499699a0b69bfdc549e883b8d1a059d35b7c72aacb7476d  REGRESSION.xml\n55f72ed2bd1ba2e0160322ba24db71e719ccd2f5e46e24187e0a89ad6f139710  REPRO.xml",
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 81,
+    "guest_start_utc": "2027-01-02T21:22:49Z",
+    "guest_end_utc": "2027-01-02T21:23:07Z",
+    "vm_started_utc": "2027-01-02T21:22:03Z",
+    "vm_ended_utc": "2027-01-02T21:23:24Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "xml_parser": "xml.etree.ElementTree (Python 3.12.3)",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "workdir": "data disk per project layout",
+    "ruff": "absent (LINT BLOCKED)"
+  },
+  "first_failures": [
+    {
+      "where": "REPRO (parent bf6939b1, expected reproduction)",
+      "first": "separator 8_5: summary main returns 0 instead of 2",
+      "others": [
+        "sign +100: rc0 instead of 2",
+        "space '80 ': rc0 instead of 2",
+        "Unicode digit: rc0 instead of 2",
+        "oversize MAX_BYTES+1: summary reads full file and returns 0",
+        "unknown encoding: uncaught LookupError (ElementTree, Python 3.12.3)"
+      ]
+    }
+  ],
+  "residue": [
+    "LINT BLOCKED until ruff 0.17.5 is available",
+    "Full Unit, Qt, Node and Actions not rerun by design",
+    "APK build/phone/Android deferred and untouched"
+  ],
+  "local_notes": [
+    "Только VM; тесты и потребители запускались в гостевой VM; на хосте — Git, чтение свойств Data, SHA, подготовка входов, управление VM и публикация",
+    "REPRO — ожидаемые 6 падений родителя, включая отдельный контроль неизвестной кодировки (LookupError, не ParseError); FOCUS 9/9; REGRESSION 162/162",
+    "ruff не найден, не скачивался; LINT=BLOCKED; полные Unit/Qt/Node/Actions не повторялись",
+    "Рабочий каталог, VM-диски и временные файлы на Data; собственный временный каталог coverage-… удалён после проверки; сырые логи/XML оставлены в VM"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM без сети; синтетические coverage.xml и подмена gh; реальные CI/Actions и файлы реальных прогонов не использовались",
+    "Проверялась узкая выборка потребителей и регрессия; её покрытие не является покрытием всего XGW",
+    "LINT не выполнялся (ruff 0.17.5 отсутствует); сборка APK и Android не затрагивались"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "saved_privately": [
+    "5 result files (phases, logs.sha256, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "host logs and A.log",
+    "VM serial log, image check, shutdown JSON",
+    "copies of input manifest and changed/paths lists"
+  ]
+}
