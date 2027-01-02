@@ -61,15 +61,8 @@ class PhoneXray(private val context: Context) {
     fun save(body: JSONObject): String {
         prepare()
         val text = body.optJSONObject("config")?.toString() ?: return "шлюз не прислал конфиг"
-        val part = File.createTempFile("config-", ".json", dir)
-        try {
-            part.writeText(text)
-            val problem = test(part)
-            if (problem.isNotEmpty()) return problem
-            if (!part.renameTo(config)) return "конфиг не сохранён"
-        } finally {
-            part.delete()
-        }
+        val problem = saveCheckedConfig(config, text, ::test)
+        if (problem.isNotEmpty()) return problem
         val servers = body.optJSONArray("servers")?.length() ?: 0
         meta.writeText(JSONObject().put("time", System.currentTimeMillis()).put("servers", servers)
             .put("gateway", body.optString("version")).put("pult", hasPult(text)).toString())

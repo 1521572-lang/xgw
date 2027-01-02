@@ -73,6 +73,29 @@ class VpnSessionTest {
         assertTrue(finished.ready())
     }
 
+    @Test(timeout = 8000) fun refusesAnotherStartWhileTheOldWorkerStillOwnsResources() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val started = CountDownLatch(1)
+        val first = VpnSession(lifecycle, {}, {}, graceMs = 10)
+        first.start(busy::countDown) {
+            it.started(41)
+            entered.countDown()
+            release.await(6, TimeUnit.SECONDS)
+            it.exited()
+        }
+        try {
+            assertTrue(entered.ready())
+            first.shutdown()
+            val next = VpnSession(lifecycle, {}, {})
+            next.start(busy::countDown) { started.countDown() }
+            assertTrue(busy.ready())
+            assertEquals(1L, started.count)
+        } finally {
+            release.countDown()
+        }
+    }
+
     @Test(timeout = 8000) fun queuedStopCancelsLaunch() {
         val gate = CountDownLatch(1)
         val started = CountDownLatch(1)

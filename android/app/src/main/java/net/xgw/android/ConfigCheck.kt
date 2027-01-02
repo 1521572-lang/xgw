@@ -1,8 +1,23 @@
 package net.xgw.android
 
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+
+/** Проверяем именно те байты, которые попадут в config.json. Временный файл
+ * рядом с конфигом позволяет заменить его одним переименованием. */
+internal fun saveCheckedConfig(config: File, text: String, validate: (File) -> String): String {
+    val part = File.createTempFile("config-", ".json", config.parentFile)
+    try {
+        part.writeText(text)
+        val problem = validate(part)
+        if (problem.isNotEmpty()) return problem
+        return if (part.renameTo(config)) "" else "конфиг не сохранён"
+    } finally {
+        part.delete()
+    }
+}
 
 /** Пустой ответ означает успех. Ожидание ядра не зависит от EOF в канале диагностики. */
 internal fun checkConfigProcess(process: Process, timeoutMs: Long = 30_000): String {
