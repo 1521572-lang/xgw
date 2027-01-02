@@ -11,6 +11,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 PACKAGE = "net.xgw.android"
+HISTORICAL_DEBUG_CERT = "85ad9431d3b1aba3893c8b00a714332c0ecb2a300b5ef43ed8e8dcf62603fa75"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 SIGNER_SHA256 = re.compile(
     r"^Signer #(\d+) certificate SHA-256 digest: ([0-9a-f]{64})\s*$", re.IGNORECASE | re.MULTILINE,
@@ -22,6 +23,7 @@ class Apk:
     package: str
     version: int
     certificate: str
+    release_flags_ok: bool
 
 
 def _read(argv: list[str], label: str, description: str) -> str:
@@ -59,7 +61,22 @@ def inspect(path: Path, label: str, apksigner: str, apkanalyzer: str) -> Apk:
     if (root.get("split") or root.find("uses-split") is not None
             or (app is not None and app.get(ANDROID + "isSplitRequired") == "true")):
         raise ValueError(f"{label}: требуется самостоятельный APK")
-    return Apk(package, (major << 32) | version, signers[0][1].lower())
+    release_flags_ok = app is not None and len(root.findall("application")) == 1 and all(
+        app.get(ANDROID + flag, "false") in {"false", "0"}
+        for flag in ("debuggable", "testOnly", "isSplitRequired")
+    )
+    return Apk(package, (major << 32) | version, signers[0][1].lower(), release_flags_ok)
+
+
+def release_refusal(candidate: Apk) -> str | None:
+    """Apply the XGW release signing and Gradle constraints only to the new APK."""
+    if candidate.certificate == HISTORICAL_DEBUG_CERT:
+        return "DEBUG_CERTIFICATE исторический отладочный сертификат"
+    if not 9 <= candidate.version <= 2_100_000_000:
+        return "RELEASE_VERSION_CODE требуется versionCode от 9 до 2100000000"
+    if not candidate.release_flags_ok:
+        return "RELEASE_FLAGS проверьте application, debuggable, testOnly и isSplitRequired"
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -69,10 +86,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--apksigner", default="apksigner")
     parser.add_argument("--apkanalyzer", default="apkanalyzer")
     parser.add_argument(
+        "--release", action="store_true",
+        help="проверить кандидата перед выпуском XGW с обязательным отпечатком владельца",
+    )
+    parser.add_argument(
         "--expected-cert-sha256", help="независимо утверждённый SHA-256 сертификата подписи",
     )
     args = parser.parse_args(argv)
     expected = args.expected_cert_sha256
+    if args.release and expected is None:
+        print("APK_UPDATE=ERROR для --release нужен --expected-cert-sha256", file=sys.stderr)
+        return 2
     if expected is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
         print("APK_UPDATE=ERROR ожидаемый SHA-256 должен содержать 64 hex-символа", file=sys.stderr)
         return 2
@@ -93,9 +117,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"APK_UPDATE=REFUSED VERSION_CODE {previous.version} -> {candidate.version}",
               file=sys.stderr)
     else:
+        if args.release:
+            refusal = release_refusal(candidate)
+            if refusal:
+                print(f"APK_UPDATE=REFUSED {refusal}", file=sys.stderr)
+                return 1
         confirmed = " expected_cert=matched" if expected is not None else ""
+        mode = " release=checked" if args.release else ""
         print(f"APK_UPDATE=PASS package={PACKAGE} "
-              f"versionCode={previous.version}->{candidate.version}{confirmed}")
+              f"versionCode={previous.version}->{candidate.version}{confirmed}{mode}")
         return 0
     return 1
 

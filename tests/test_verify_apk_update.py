@@ -119,3 +119,88 @@ def test_apk_update_decision(tmp_path, monkeypatch, capsys, fault, status, resul
     ]
     if fault in {"bad_signature", "more_signers"}:
         assert len(calls) == 3
+
+
+@pytest.fixture
+def release_pair(tmp_path, monkeypatch):
+    previous, candidate = tmp_path / "old.apk", tmp_path / "new.apk"
+    previous.touch()
+    candidate.touch()
+    digest = "d" * 64
+
+    def setup(version, application, major=0):
+        def read(argv, label, description):
+            if argv[0] == "apksigner":
+                return f"Signer #1 certificate SHA-256 digest: {digest}"
+            is_new = Path(argv[-1]) == candidate
+            body = application if is_new else '<application android:debuggable="true"/>'
+            return (
+                '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+                f'package="{check.PACKAGE}" android:versionCode="{version if is_new else 7}" '
+                f'android:versionCodeMajor="{major if is_new else 0}">{body}</manifest>'
+            )
+
+        monkeypatch.setattr(check, "_read", read)
+        return [str(previous), str(candidate), "--expected-cert-sha256", digest.upper()]
+
+    return setup
+
+
+@pytest.mark.parametrize(("version", "attributes", "status", "reason"), [
+    (9, "", 0, "PASS"),
+    (10, 'android:debuggable="false" android:testOnly="0"', 0, "PASS"),
+    (2_100_000_000, 'android:debuggable="0"', 0, "PASS"),
+    (8, "", 1, "REFUSED RELEASE_VERSION_CODE"),
+    (2_100_000_001, "", 1, "REFUSED RELEASE_VERSION_CODE"),
+    (9, 'android:debuggable="true"', 1, "REFUSED RELEASE_FLAGS"),
+    (9, 'android:debuggable="1"', 1, "REFUSED RELEASE_FLAGS"),
+    (9, 'android:testOnly="true"', 1, "REFUSED RELEASE_FLAGS"),
+    (9, 'android:testOnly="@bool/from_resources"', 1, "REFUSED RELEASE_FLAGS"),
+    (9, 'android:isSplitRequired="1"', 1, "REFUSED RELEASE_FLAGS"),
+])
+def test_release_candidate_manifest(release_pair, capsys, version, attributes, status, reason):
+    args = release_pair(version, f"<application {attributes}/>")
+    assert check.main([*args, "--release"]) == status
+    result = capsys.readouterr()
+    assert f"APK_UPDATE={reason}" in result.out + result.err
+    assert ("expected_cert=matched release=checked" in result.out) == (status == 0)
+    assert args[-1].lower() not in (result.out + result.err).lower()
+    assert check.main(args) == 0
+    assert "release=checked" not in capsys.readouterr().out
+
+
+def test_release_requires_pin_before_reading_files(capsys):
+    assert check.main(["old.apk", "new.apk", "--release"]) == 2
+    assert "APK_UPDATE=ERROR для --release нужен --expected-cert-sha256" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("major", "apps", "reason"), [
+    (0, "", "RELEASE_FLAGS"),
+    (0, "<application/><application/>", "RELEASE_FLAGS"),
+    (1, "<application/>", "RELEASE_VERSION_CODE"),
+])
+def test_release_requires_unambiguous_application(release_pair, capsys, major, apps, reason):
+    args = release_pair(9, apps, major)
+    assert check.main([*args, "--release"]) == 1
+    assert f"APK_UPDATE=REFUSED {reason}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("old_pin", "new_pin", "expected", "reason"), [
+    ("a" * 64, "b" * 64, "b" * 64, "CERTIFICATE"),
+    ("a" * 64, "a" * 64, "b" * 64, "EXPECTED_CERTIFICATE"),
+    (check.HISTORICAL_DEBUG_CERT, check.HISTORICAL_DEBUG_CERT,
+     check.HISTORICAL_DEBUG_CERT, "DEBUG_CERTIFICATE"),
+])
+def test_release_signer_policy(monkeypatch, capsys, old_pin, new_pin, expected, reason):
+    def inspect(path, label, apksigner, apkanalyzer):
+        if path.name == "old.apk":
+            return check.Apk(check.PACKAGE, 8, old_pin, True)
+        return check.Apk(check.PACKAGE, 9, new_pin, True)
+
+    monkeypatch.setattr(check, "inspect", inspect)
+    args = ["old.apk", "new.apk", "--release", "--expected-cert-sha256", expected]
+    assert check.main(args) == 1
+    result = capsys.readouterr()
+    assert not result.out
+    assert f"APK_UPDATE=REFUSED {reason} " in result.err
+    assert all(pin not in result.err.lower() for pin in (old_pin, new_pin, expected))
