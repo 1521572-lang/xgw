@@ -70,6 +70,82 @@ SUBSCRIPTION_PICKER_CHANGES = frozenset({
     SIDEBAR,
 })
 R6_CHANGES = SUBSCRIPTION_PICKER_CHANGES | {PANEL}
+A31_ARCHIVE_NAME = "xgw-0.2.0-linux-x86_64-zapret2.tar.gz"
+A31_ARCHIVE_SHA256 = "1bfa110caa37e43de59d5435f08b2364d9220e7a3add080f8d6c117ef1806710"
+A31_SIDECAR_SHA256 = "55a80f62533935ad6785ddfce13752e818ed114c6aff6609d797ac21048756cb"
+A31_CHANGES = frozenset({
+    Path("opt/xgw/packaging/README.md"),
+    Path("opt/xgw/packaging/verify_release.py"),
+    files.PACKAGE / "actions.py",
+    files.PACKAGE / "apply/applier.py",
+    files.PACKAGE / "apply/singbox_generation.py",
+    files.PACKAGE / "apply/singbox_process.py",
+    files.PACKAGE / "cli.py",
+    files.PACKAGE / "config.py",
+    files.PACKAGE / "cores.py",
+    files.PACKAGE / "cost.py",
+    files.PACKAGE / "daemon.py",
+    files.PACKAGE / "desync/cache.py",
+    files.PACKAGE / "desync/client.py",
+    files.PACKAGE / "desync/experiment.py",
+    files.PACKAGE / "desync/flowseal.py",
+    files.PACKAGE / "desync/monitor_recovery.py",
+    files.PACKAGE / "desync/schema.py",
+    files.PACKAGE / "desync/vpn_control.py",
+    files.PACKAGE / "desync/worker.py",
+    files.PACKAGE / "diag.py",
+    files.PACKAGE / "engine.py",
+    files.PACKAGE / "freepool/pool.py",
+    files.PACKAGE / "freepool/probe.py",
+    files.PACKAGE / "freepool/stats.py",
+    files.PACKAGE / "freepool/store.py",
+    files.PACKAGE / "freepool/traffic.py",
+    files.PACKAGE / "generator/builder.py",
+    files.PACKAGE / "generator/diff.py",
+    files.PACKAGE / "generator/phone.py",
+    files.PACKAGE / "generator/profiles.py",
+    files.PACKAGE / "gui/app.py",
+    files.PACKAGE / "gui/listing.py",
+    files.PACKAGE / "gui/model.py",
+    files.PACKAGE / "gui/operations.py",
+    files.PACKAGE / "gui/pages.py",
+    files.PACKAGE / "gui/theme.py",
+    files.PACKAGE / "gui/traffic.py",
+    files.PACKAGE / "gui/window.py",
+    files.PACKAGE / "gui/zapret2.py",
+    files.PACKAGE / "install.py",
+    files.PACKAGE / "logs.py",
+    files.PACKAGE / "managed.py",
+    files.PACKAGE / "net/lan.py",
+    files.PACKAGE / "nfqws2.py",
+    files.PACKAGE / "parsers/common.py",
+    files.PACKAGE / "parsers/convert.py",
+    files.PACKAGE / "parsers/sbjson.py",
+    files.PACKAGE / "parsers/xray_json.py",
+    files.PACKAGE / "paths.py",
+    files.PACKAGE / "store.py",
+    files.PACKAGE / "uninstall.py",
+    files.PACKAGE / "watch/panel.py",
+    files.PACKAGE / "watch/panel_status_runtime.py",
+    files.PACKAGE / "watch/shadow.py",
+    files.PACKAGE / "watch/standalone.py",
+    files.PACKAGE / "watch/status.py",
+    files.PACKAGE / "watch/status_page.py",
+    files.PACKAGE / "watch/status_snapshot.py",
+    files.PACKAGE / "watch/zapret2_control.py",
+    files.PACKAGE / "watch/zapret2_management.py",
+    files.PACKAGE / "xraycore/binary.py",
+    files.PACKAGE / "xraycore/service.py",
+    files.PACKAGE / "zapret2.py",
+    files.PACKAGE / "_desktop/vpn_ui/main_xgw.py",
+    files.PACKAGE / "_desktop/vpn_ui/xgw/backend.py",
+    files.PACKAGE / "_desktop/vpn_ui/xgw/catalog.py",
+    files.PACKAGE / "_desktop/vpn_ui/xgw/overview.py",
+    files.PACKAGE / "_desktop/vpn_ui/xgw/panels.py",
+    files.PACKAGE / "_desktop/vpn_ui/xgw/sidebar.py",
+    files.PACKAGE / "_desktop/vpn_ui/xgw/tools_window.py",
+    files.PACKAGE / "_desktop/vpn_ui/xgw/window.py",
+})
 R6_PANELS = (
     "957bbe0089eb90b69ba44e541c700a5c8215dfda7d4f89fff6bb9ec0be078956",
     "2c77c5a6d91b40426d235148040a79b1644d73e30e7770612d4b0bced3f4211d",
@@ -672,6 +748,13 @@ def check_archive_changes(baseline: Path, candidate: Path, expected: Set[Path], 
         raise ValueError(f"unexpected {label} sidebar")
 
 
+def check_a31_sidecar(archive: Path) -> None:
+    """Bind the checksum file to the accepted archive name and exact bytes."""
+    sidecar = archive.absolute().with_name(archive.name + ".sha256")
+    if archive.name != A31_ARCHIVE_NAME or files.digest(sidecar) != A31_SIDECAR_SHA256:
+        raise ValueError("unexpected A31 archive name or checksum file")
+
+
 def subscription_baseline_matches(installed: dict, expected_changes: int) -> bool:
     return (
         installed.get("state") == "BASELINE" and installed.get("code_only") is False
@@ -683,14 +766,18 @@ def subscription_baseline_matches(installed: dict, expected_changes: int) -> boo
 
 
 def check_mobile_installation(result: dict, *, status_only: bool = False,
-                              subscription_picker: bool = False, subscription_picker_r6: bool = False) -> None:
+                              subscription_picker: bool = False, subscription_picker_r6: bool = False,
+                              a31: bool = False) -> None:
     """Require the exact installed layout rehearsed for the mobile subscription release."""
     installed = result["installed"]
     units = result["registered_units"]
     reasons = []
     expected_changes = 1 if status_only else 37
-    if subscription_picker or subscription_picker_r6:
+    if a31:
+        expected_changes = len(A31_CHANGES)
+    elif subscription_picker or subscription_picker_r6:
         expected_changes = len(R6_CHANGES if subscription_picker_r6 else SUBSCRIPTION_PICKER_CHANGES)
+    if a31 or subscription_picker or subscription_picker_r6:
         if not subscription_baseline_matches(installed, expected_changes):
             reasons.append("SUBSCRIPTION_PICKER_BASELINE_MISMATCH")
     if (installed["expected"], installed["changed"]) != (636, expected_changes):
@@ -702,6 +789,8 @@ def check_mobile_installation(result: dict, *, status_only: bool = False,
         reasons.append("MOBILE_STATUS_BASELINE_MISMATCH")
     if (units["expected"], units["matched"]) != (10, 10):
         reasons.append("MOBILE_REGISTERED_UNITS_MISMATCH")
+    if a31 and result["release_bundle"].get("source") != "VALID":
+        reasons.append("A31_RELEASE_BUNDLE_INVALID")
     if result["release_bundle"]["target"] != "MATCH":
         reasons.append("MOBILE_RELEASE_BUNDLE_NOT_MATCHED")
     if reasons:
@@ -749,6 +838,8 @@ def main() -> int:
                         help="Require the R2 to R5 update with both subscription labels visible")
     mobile.add_argument("--subscription-picker-r6", action="store_true",
                         help="Require R2 to R6 with both labels and hidden subscriptions filtered")
+    mobile.add_argument("--a31-subscription", action="store_true",
+                        help="Require the accepted R2 and A31 subscription archives and checksum file")
     parser.add_argument("--wait-for-idle-window", action="store_true",
                         help="Restart the strict idle interval after assembly work within the "
                              "original 30 minute limit.")
@@ -791,7 +882,7 @@ def main() -> int:
     if args.follow_member_failure and not args.strict_window:
         parser.error("--follow-member-failure requires --strict-window")
     picker = args.subscription_picker or args.subscription_picker_r5 or args.subscription_picker_r6
-    mobile_check = args.mobile_group or args.mobile_status or picker
+    mobile_check = args.mobile_group or args.mobile_status or picker or args.a31_subscription
     if mobile_check:
         from .release_native_audit import BASE_SHA256, MOBILE_REHEARSAL
 
@@ -808,7 +899,11 @@ def main() -> int:
             parser.error("--subscription-picker-r5 requires the accepted R2 and R5 archives")
         if args.subscription_picker_r6 and pair != (MOBILE_REHEARSAL, SUBSCRIPTION_PICKER_R6_SHA256):
             parser.error("--subscription-picker-r6 requires the accepted R2 and R6 archives")
+        if args.a31_subscription and pair != (MOBILE_REHEARSAL, A31_ARCHIVE_SHA256):
+            parser.error("--a31-subscription requires the accepted R2 and A31 archives")
     try:
+        if args.a31_subscription:
+            check_a31_sidecar(args.archive)
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
             dest = Path(work) / "upgrade"
             dest.mkdir()
@@ -820,7 +915,9 @@ def main() -> int:
                     prepare_archive(args.baseline_archive, args.baseline_sha256, old)
                     baseline = old / "xgw"
                 prepare_archive(args.archive, args.sha256, dest)
-            if picker:
+            if args.a31_subscription:
+                check_archive_changes(baseline, dest / "xgw", A31_CHANGES, "A31")
+            elif picker:
                 sidebars = R5_SIDEBARS if args.subscription_picker_r5 else None
                 changes = R6_CHANGES if args.subscription_picker_r6 else SUBSCRIPTION_PICKER_CHANGES
                 check_archive_changes(baseline, dest / "xgw", changes, "subscription", sidebars=sidebars)
@@ -844,10 +941,13 @@ def main() -> int:
                 result["archives"] = {
                     "baseline_sha256": args.baseline_sha256, "upgrade_sha256": args.sha256,
                 }
+            if args.a31_subscription:
+                result["archives"]["sidecar_sha256"] = A31_SIDECAR_SHA256
             if mobile_check:
                 check_mobile_installation(result, status_only=args.mobile_status,
                                           subscription_picker=picker,
-                                          subscription_picker_r6=args.subscription_picker_r6)
+                                          subscription_picker_r6=args.subscription_picker_r6,
+                                          a31=args.a31_subscription)
     except (OSError, ValueError, EOFError, tarfile.TarError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2

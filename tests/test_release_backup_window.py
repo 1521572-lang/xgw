@@ -167,6 +167,21 @@ def test_r6_backup_handoff_reordered(boundary, r6_readiness):
     _check_reordered(boundary, r6_readiness, backup.sample_after_r6_window)
 
 
+@pytest.fixture
+def a31_readiness(r6_readiness):
+    r6_readiness["archives"].update(
+        upgrade_sha256=backup.window.A31_ARCHIVE_SHA256,
+        sidecar_sha256=backup.window.A31_SIDECAR_SHA256,
+    )
+    r6_readiness["installed"].update(changed=71, matched_candidate=565)
+    return r6_readiness
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+def test_a31_backup_handoff_reordered(boundary, a31_readiness):
+    _check_reordered(boundary, a31_readiness, backup.sample_after_a31_window)
+
+
 def _check_reordered(boundary, readiness, sampler):
     read, row, settings = boundary
     with pytest.raises(backup.runtime.StateError, match="XGW_MEMBERS_CHANGED"):
@@ -205,6 +220,14 @@ def test_r5_backup_handoff_rejects_gate(boundary, r5_readiness, monkeypatch, fau
 ])
 def test_r6_backup_handoff_rejects_gate(boundary, r6_readiness, monkeypatch, fault, reason):
     _check_gate(boundary, r6_readiness, monkeypatch, fault, reason, backup.sample_after_r6_window)
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault,reason", [
+    (fault, reason.replace("R5_", "A31_")) for fault, reason in GATE_FAULTS
+])
+def test_a31_backup_handoff_rejects_gate(boundary, a31_readiness, monkeypatch, fault, reason):
+    _check_gate(boundary, a31_readiness, monkeypatch, fault, reason, backup.sample_after_a31_window)
 
 
 def _check_gate(boundary, gate, monkeypatch, fault, reason, sampler):
@@ -261,6 +284,34 @@ def test_r6_backup_handoff_rejects_layout(boundary, r6_readiness, monkeypatch, f
         read(readiness=r6_readiness, sampler=sampler)
 
 
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault", [
+    "missing_sidecar", "wrong_sidecar", "r6_for_a31", "missing_layout", "overlap", "units", "bundle",
+])
+def test_a31_backup_handoff_rejects_layout(boundary, a31_readiness, monkeypatch, fault):
+    read, _, _ = boundary
+    reason = "A31_BACKUP_LAYOUT_MISMATCH"
+    if fault in ("missing_sidecar", "wrong_sidecar", "r6_for_a31"):
+        reason = "A31_BACKUP_ARCHIVE_MISMATCH"
+    if fault == "missing_sidecar":
+        del a31_readiness["archives"]["sidecar_sha256"]
+    elif fault == "wrong_sidecar":
+        a31_readiness["archives"]["sidecar_sha256"] = "0" * 64
+    elif fault == "r6_for_a31":
+        a31_readiness["archives"]["upgrade_sha256"] = backup.window.SUBSCRIPTION_PICKER_R6_SHA256
+    elif fault == "missing_layout":
+        del a31_readiness["installed"]
+    elif fault == "overlap":
+        a31_readiness["installed"]["matched_candidate"] = 566
+    elif fault == "units":
+        a31_readiness["registered_units"]["matched"] = 9
+    elif fault == "bundle":
+        a31_readiness["release_bundle"]["source"] = "INVALID"
+    monkeypatch.setattr(backup.window, "daemon_identity", lambda: pytest.fail("unexpected read"))
+    with pytest.raises(backup.runtime.StateError, match=reason):
+        read(readiness=a31_readiness, sampler=backup.sample_after_a31_window)
+
+
 DRIFT_FAULTS = [
     ("count", "XGW_MEMBERS_CHANGED"),
     ("replacement", "XGW_MEMBERS_CHANGED"),
@@ -281,6 +332,12 @@ def test_r5_backup_handoff_rejects_drift(boundary, r5_readiness, monkeypatch, fa
 @pytest.mark.parametrize("fault,reason", DRIFT_FAULTS)
 def test_r6_backup_handoff_rejects_drift(boundary, r6_readiness, monkeypatch, fault, reason):
     _check_drift(boundary, r6_readiness, monkeypatch, fault, reason, backup.sample_after_r6_window)
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault,reason", DRIFT_FAULTS)
+def test_a31_backup_handoff_rejects_drift(boundary, a31_readiness, monkeypatch, fault, reason):
+    _check_drift(boundary, a31_readiness, monkeypatch, fault, reason, backup.sample_after_a31_window)
 
 
 def _check_drift(boundary, readiness, monkeypatch, fault, reason, sampler):

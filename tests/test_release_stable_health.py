@@ -156,9 +156,14 @@ def test_r6_strict_window_with_three_members(observe, monkeypatch, scenario, exp
     _check_picker_window(observe, monkeypatch, scenario, expected, last_read, r6=True)
 
 
-def _check_picker_window(observe, monkeypatch, scenario, expected, last_read, *, r6):
+@pytest.mark.parametrize(("scenario", "expected", "last_read"), PICKER_WINDOWS)
+def test_a31_strict_window_with_three_members(observe, monkeypatch, scenario, expected, last_read):
+    _check_picker_window(observe, monkeypatch, scenario, expected, last_read, r6=False, a31=True)
+
+
+def _check_picker_window(observe, monkeypatch, scenario, expected, last_read, *, r6, a31=False):
     """Keep the archive and installation checks coupled to the same health window."""
-    changed = 8 if r6 else 7
+    changed = 71 if a31 else (8 if r6 else 7)
     installed = {
         "state": "BASELINE", "code_only": False, "expected": 636, "changed": changed,
         "matched_baseline": 636, "matched_candidate": 636 - changed,
@@ -200,7 +205,7 @@ def _check_picker_window(observe, monkeypatch, scenario, expected, last_read, *,
     result, times = observe(
         make, after=after, strict=True, wait_for_idle=True, wait_for_members=True
     )
-    check.check_mobile_installation(result, subscription_picker=True, subscription_picker_r6=r6)
+    check.check_mobile_installation(result, subscription_picker=not a31, subscription_picker_r6=r6, a31=a31)
     assert times == list(range(0, last_read + 1, 10))
     assert result["snapshot"]["spares"]["total"] == 58
     assert sum(result["snapshot"]["members"].values()) == 3

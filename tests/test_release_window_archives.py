@@ -5,6 +5,7 @@ import io
 import json
 import sys
 import tarfile
+from pathlib import Path
 
 import pytest
 
@@ -286,6 +287,76 @@ def test_subscription_picker_requires_exact_r2_to_r6_transition(
     _check_picker(monkeypatch, options, mobile_args, capsys, fault, version=6)
 
 
+@pytest.mark.parametrize("fault", (*PICKER_FAULTS, "r6_for_a31", "a31_for_r6",
+"missing_sidecar", "wrong_sidecar", "linked_sidecar", "wrong_name", "invalid_bundle"))
+def test_a31_requires_exact_r2_transition(monkeypatch, options, mobile_args, capsys, fault):
+    from docs.helpers import release_native_audit as native
+
+    mode = "--a31-subscription"
+    mobile_args[mobile_args.index("--mobile-group")] = mode
+    if fault != "wrong_base":
+        monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--baseline-sha256"])
+    if fault != "wrong_candidate":
+        monkeypatch.setattr(check, "A31_ARCHIVE_SHA256", options["--sha256"])
+    if fault == "r6_for_a31":
+        mobile_args[mobile_args.index("--sha256") + 1] = check.SUBSCRIPTION_PICKER_R6_SHA256
+    elif fault == "a31_for_r6":
+        mobile_args[mobile_args.index(mode)] = "--subscription-picker-r6"
+    elif fault == "non_strict":
+        mobile_args.remove("--strict-window")
+    elif fault == "mixed_modes":
+        mobile_args.append("--subscription-picker-r6")
+    monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
+    if fault in ("wrong_base", "wrong_candidate", "non_strict", "mixed_modes", "r6_for_a31", "a31_for_r6"):
+        with pytest.raises(SystemExit) as exc:
+            check.main()
+        assert exc.value.code == 2
+        return
+
+    archive = Path(options["--archive"])
+    sidecar = archive.with_name(archive.name + ".sha256")
+    content = f"{options['--sha256']}  {archive.name}\n".encode()
+    monkeypatch.setattr(check, "A31_SIDECAR_SHA256", hashlib.sha256(content).hexdigest())
+    if fault != "wrong_name":
+        monkeypatch.setattr(check, "A31_ARCHIVE_NAME", archive.name)
+    if fault == "linked_sidecar":
+        target = sidecar.with_suffix(".copy")
+        target.write_bytes(content)
+        sidecar.symlink_to(target)
+    elif fault != "missing_sidecar":
+        sidecar.write_bytes(content if fault != "wrong_sidecar" else b"wrong")
+    if fault in ("missing_sidecar", "wrong_sidecar", "linked_sidecar", "wrong_name"):
+        assert check.main() == 2
+        return
+
+    package = check.files.PACKAGE
+    assert len(check.A31_CHANGES) == 71
+    before = {package / f"part-{i}": "old" for i in range(565)}
+    before.update(dict.fromkeys(check.A31_CHANGES, "old"))
+    after = {**before, **dict.fromkeys(check.A31_CHANGES, "new")}
+    if fault == "wrong_path":
+        after[check.PANEL] = "old"
+        after[package / "part-0"] = "new"
+    elif fault == "extra_change":
+        after[package / "part-0"] = "new"
+    elif fault == "status_only":
+        after = {**before, check.STATUS: "new"}
+    elif fault == "wrong_layout":
+        del before[check.PANEL], after[check.PANEL]
+    elif fault == "renamed":
+        after[package / "renamed.py"] = after.pop(check.PANEL)
+    monkeypatch.setattr(check.files, "manifest", lambda tree: before if tree.parent.name == "baseline" else after)
+    if fault in ("wrong_path", "status_only", "extra_change", "wrong_layout", "renamed"):
+        assert check.main() == 2
+        return
+    evidence = _assert_picker_result(monkeypatch, capsys, fault, changed=71)
+    assert evidence["archives"] == {
+        "baseline_sha256": options["--baseline-sha256"],
+        "upgrade_sha256": options["--sha256"],
+        "sidecar_sha256": check.A31_SIDECAR_SHA256,
+    }
+
+
 def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, version):
     from docs.helpers import release_native_audit as native
 
@@ -383,13 +454,16 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, version):
             assert "unexpected subscription status" in err
         return
 
-    changed = 8 if version == 6 else 7
+    _assert_picker_result(monkeypatch, capsys, fault, changed=8 if version == 6 else 7)
+
+
+def _assert_picker_result(monkeypatch, capsys, fault, *, changed):
     result = {
         "installed": {"state": "BASELINE", "code_only": False, "expected": 636, "changed": changed,
                       "matched_baseline": 636, "matched_candidate": 636 - changed,
                       "missing": 0, "extra": 0, "drift": 0},
         "registered_units": {"expected": 10, "matched": 10},
-        "release_bundle": {"target": "MATCH"},
+        "release_bundle": {"source": "VALID", "target": "MATCH"},
         "blocked_by": [],
         "window_check": {"state": "CHECKS_PASSED", "missing_checks": [],
                          "reload_pending_only": False},
@@ -401,13 +475,15 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, version):
     elif fault == "code_only":
         result["installed"]["code_only"] = True
     elif fault == "incorrect_overlap":
-        result["installed"]["matched_candidate"] = 629 if version == 6 else 635
+        result["installed"]["matched_candidate"] = 637 - changed
     elif fault == "wrong_delta":
         result["installed"]["changed"] = 1
     elif fault == "wrong_units":
         result["registered_units"]["matched"] = 9
     elif fault == "bundle":
         result["release_bundle"]["target"] = "ABSENT"
+    elif fault == "invalid_bundle":
+        result["release_bundle"]["source"] = "INVALID"
     elif fault == "prior_block":
         result["blocked_by"].append("XGW_MEMBERS_UNAVAILABLE")
         result["window_check"]["state"] = "BLOCKED"
@@ -422,3 +498,4 @@ def _check_picker(monkeypatch, options, mobile_args, capsys, fault, *, version):
         assert evidence["blocked_by"] == ["XGW_MEMBERS_UNAVAILABLE"]
     else:
         assert bool(evidence["blocked_by"]) == (fault != "none")
+    return evidence

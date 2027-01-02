@@ -15,37 +15,52 @@ def sample_after_r5_window(
     root: Path, opening: dict, readiness: dict, *, previous: dict | None = None,
 ) -> dict:
     """Use the current strict R2/R5 result at both boundaries of a rollback copy."""
-    return _sample_after_window(root, opening, readiness, previous=previous, r6=False)
+    return _sample_after_window(
+        root, opening, readiness, previous=previous, version="R5",
+        upgrade=window.SUBSCRIPTION_PICKER_R5_SHA256, expected_changes=None,
+    )
 
 
 def sample_after_r6_window(
     root: Path, opening: dict, readiness: dict, *, previous: dict | None = None,
 ) -> dict:
     """Require the R2/R6 archive pair and the complete R2 layout before reading runtime state."""
-    return _sample_after_window(root, opening, readiness, previous=previous, r6=True)
+    return _sample_after_window(
+        root, opening, readiness, previous=previous, version="R6",
+        upgrade=window.SUBSCRIPTION_PICKER_R6_SHA256, expected_changes=len(window.R6_CHANGES),
+    )
+
+
+def sample_after_a31_window(
+    root: Path, opening: dict, readiness: dict, *, previous: dict | None = None,
+) -> dict:
+    """Require the accepted A31 archive and its checksum at both R2 backup boundaries."""
+    return _sample_after_window(
+        root, opening, readiness, previous=previous, version="A31",
+        upgrade=window.A31_ARCHIVE_SHA256, expected_changes=len(window.A31_CHANGES),
+    )
 
 
 def _sample_after_window(
-    root: Path, opening: dict, readiness: dict, *, previous: dict | None, r6: bool,
+    root: Path, opening: dict, readiness: dict, *, previous: dict | None,
+    version: str, upgrade: str, expected_changes: int | None,
 ) -> dict:
     """Use the caller's immediately preceding strict check and pin each private member."""
-    version = "R6" if r6 else "R5"
-    upgrade = window.SUBSCRIPTION_PICKER_R6_SHA256 if r6 else window.SUBSCRIPTION_PICKER_R5_SHA256
-    if readiness.get("archives") != {
-        "baseline_sha256": MOBILE_REHEARSAL,
-        "upgrade_sha256": upgrade,
-    }:
+    archives = {"baseline_sha256": MOBILE_REHEARSAL, "upgrade_sha256": upgrade}
+    if version == "A31":
+        archives["sidecar_sha256"] = window.A31_SIDECAR_SHA256
+    if readiness.get("archives") != archives:
         raise runtime.StateError(f"{version}_BACKUP_ARCHIVE_MISMATCH")
 
-    if r6:
+    if expected_changes is not None:
         installed = readiness.get("installed")
         units = readiness.get("registered_units")
         bundle = readiness.get("release_bundle")
         if (not isinstance(installed, dict)
-                or not window.subscription_baseline_matches(installed, len(window.R6_CHANGES))
+                or not window.subscription_baseline_matches(installed, expected_changes)
                 or not isinstance(units, dict) or (units.get("expected"), units.get("matched")) != (10, 10)
                 or not isinstance(bundle, dict) or (bundle.get("source"), bundle.get("target")) != ("VALID", "MATCH")):
-            raise runtime.StateError("R6_BACKUP_LAYOUT_MISMATCH")
+            raise runtime.StateError(f"{version}_BACKUP_LAYOUT_MISMATCH")
 
     gate = readiness.get("window_check")
     health = readiness.get("health_window")
