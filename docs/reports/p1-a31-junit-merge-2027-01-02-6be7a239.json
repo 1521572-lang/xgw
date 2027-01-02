@@ -1,0 +1,430 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-junit-merge-2027-01-02-6be7a239",
+  "status": "FAIL",
+  "overall": "FAIL",
+  "full_pass": false,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "result": "FAIL",
+  "meaning": "Candidate FAILED FOCUS: 10/11, one nested-input case fails. REPRO on parent produced all 6 target failures (rc=1): false wrapper errors=1, failures=1, tests=0, skipped=1 accepted; empty group disappeared among non-empty; valid XML with 1 trailing byte over MAX_BYTES accepted. FOCUS: 6 REPRO cases now pass; flat input, duplicate-between-inputs, malformed, coverage-shortfall retention pass; nested [True] fails: merged junit.xml group names are [None, 'test_…sidebar', …] instead of ['unit', 'test_…sidebar', …] (first child is the preserved unnamed wrapper). REGRESSION 140/140: acceptance_gate 32, summary 48, evidence 39, provenance 21; overlap 0; 151 unique cases. LINT BLOCKED (ruff 0.17.5 absent). Root cause in candidate merge block: tests/run_unit_ci.sh extends `<testsuites>` root with its children as-is (`combined.extend(root)`), so a nested unnamed `<testsuite>` wrapper remains as a root group instead of validated named groups. Candidate not modified by Flash; report only. Inputs 4/4 (manifest a2d1ef41…); changed 3 paths; 199 paths; src/CI unchanged. VM 81 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS 7647e105…, SHA256SUMS.sha256 81ce4964…. HOST_SUDO=SKIPPED, APPLY=SKIPPED, CI=NOT_RUN, LIVE_GATEWAY=NOT_RUN, update_started=false.",
+  "HOST_SUDO": "SKIPPED",
+  "APPLY": "SKIPPED",
+  "CI": "NOT_RUN",
+  "LIVE_GATEWAY": "NOT_RUN",
+  "update_started": false,
+  "ANDROID": "DEFERRED_NOT_TOUCHED",
+  "task_sha": "6a4e8c4adb6f8a06390f64b91b8fec5271e622a7",
+  "task_sha256": "5cf2b51c9eb308e232065a5b04d48c7bfe75c20cd271909fee6c460d82fec977",
+  "docs_head": "287341b1ca351515e7608861e35227418c0d107d",
+  "candidate_sha": "6be7a239c5e9e1f7feff4384cb43e309e875f627",
+  "candidate": "6be7a239c5e9e1f7feff4384cb43e309e875f627",
+  "parent": "7dfd16c011e2a58ac7de55294a03dbfc894a8ea8",
+  "bundle_ref": "refs/heads/codex/a31-junit-merge-20270102",
+  "bundle_sha256": "bc8f261bf930a44ec008affa2fce6d116f5de1db385d290bedd142fdedbff075",
+  "previous_report": "eead9489ff5fcbae2aaf9e11bf5e1358a770bc48",
+  "previous_report_md_sha256": "ab03d15deb3d30fdbee0dd28580972d66d19ab6b1df4b174277a3339758c4478",
+  "previous_report_json_sha256": "d85acb254ef996bdd7f8da5f3d56d88ac92c017ff5153272462ee0146dcaa5ae",
+  "previous_task": "3cba148c87d5e5761caca18d03dd529f719db35c",
+  "previous_task_sha256": "b5d30425ea8b7e187e2192d30270960bc56d304286a2ec56ae9e0b8074724736",
+  "previous_plan": "9f3b7634250c04751fa1d2ee0dd6026109ffc3fa",
+  "previous_bundle_sha256": "8d261e690b17f455777c29919cc1baef1a95286715dd4877daa8a8e91589ec18",
+  "prior_report": "cad74d9f01eb054bd76343caa56601b2cb334c91",
+  "prior_report_md_sha256": "d154486eaa371a9cbd1a78dff4ec273927c67e949625603cd15ee2221d463100",
+  "prior_report_json_sha256": "bc3e6bcd2ae6f075ac5f5b1bfc0961204b7a24b9ef7ccca2a94ea4217c62d6b3",
+  "prior_task": "d3b4636866ce562185ace1c2bc788521fd402e98",
+  "prior_task_sha256": "81c4ec28fd207e7aa4ef7526937146d28babf8a1def8dbf35caf578e0fa295b0",
+  "prior_bundle_sha256": "acc04798708a9baa2b4a5d61027cf7b19b9d1981ca7cda9827a34e50a5a4c8d6",
+  "started_at_utc": "2027-01-02T20:01:10Z",
+  "finished_at_utc": "2027-01-02T20:06:48Z",
+  "model": "deepseek-v4.1-flash",
+  "changed_files": [
+    "docs/helpers/acceptance_test_gate.py",
+    "tests/run_unit_ci.sh",
+    "tests/test_release_ci_summary.py"
+  ],
+  "changed_sha256": "f5036ecdb9ac8d145227a3b7cbd4a5667e3ae70f2c0efa44ab4b1f9648fb22d4",
+  "changed_lines": 3,
+  "paths_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+  "paths_count": 199,
+  "inputs": {
+    "files": {
+      "parent.tar": {
+        "sha256": "7583065f26302835562b243b5aa30769cea3ca039acea4e32e68a6768c61f71a",
+        "expected_sha256": "7583065f26302835562b243b5aa30769cea3ca039acea4e32e68a6768c61f71a",
+        "bytes": 4290560,
+        "status": "MATCH"
+      },
+      "candidate.tar": {
+        "sha256": "6bd9fbcbfd8f7b5745675e40ef37b47f5f67d1c7b864f0d3b93340ca9fe84b6d",
+        "expected_sha256": "6bd9fbcbfd8f7b5745675e40ef37b47f5f67d1c7b864f0d3b93340ca9fe84b6d",
+        "bytes": 4300800,
+        "status": "MATCH"
+      },
+      "changed": {
+        "sha256": "f5036ecdb9ac8d145227a3b7cbd4a5667e3ae70f2c0efa44ab4b1f9648fb22d4",
+        "expected_sha256": "f5036ecdb9ac8d145227a3b7cbd4a5667e3ae70f2c0efa44ab4b1f9648fb22d4",
+        "bytes": 91,
+        "status": "MATCH"
+      },
+      "paths": {
+        "sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+        "expected_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+        "bytes": 4957,
+        "status": "MATCH"
+      }
+    },
+    "inputs_sha256": "a2d1ef419ab24a42b37555ef1d8ab1137dc10e46f098d844fca87e23c1c327db",
+    "inputs_lines": 4,
+    "manifest_bytes": 303
+  },
+  "input_manifest_sha256": "a2d1ef419ab24a42b37555ef1d8ab1137dc10e46f098d844fca87e23c1c327db",
+  "input_manifest_lines": 4,
+  "tool_versions": {
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "ruff": null,
+    "ruff_expected": "0.17.5"
+  },
+  "phases": {
+    "REPRO": {
+      "status": "EXPECTED_FAIL",
+      "rc": 1,
+      "cases": 6,
+      "passed": 0,
+      "failed": 6
+    },
+    "FOCUS": {
+      "status": "FAIL",
+      "rc": 1,
+      "cases": 11,
+      "passed": 10,
+      "failed": 1,
+      "first_failure": "test_ci_junit_merge_keeps_order_and_supports_consumers[True]"
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 140,
+      "passed": 140,
+      "modules": {
+        "test_acceptance_gate": 32,
+        "test_release_ci_evidence": 39,
+        "test_release_ci_summary": 48,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "reason": "ruff 0.17.5 absent; not downloaded"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "FAIL",
+      "rc": 1
+    }
+  },
+  "outcomes": {
+    "REPRO": "EXPECTED_FAIL",
+    "FOCUS": "FAIL",
+    "REGRESSION": "PASS",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "FAIL",
+    "HOST_SUDO": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_GATEWAY": "NOT_RUN",
+    "update_started": false,
+    "ANDROID": "DEFERRED_NOT_TOUCHED",
+    "FULL_UNIT": "NOT_RUN",
+    "QT": "NOT_RUN",
+    "NODE": "NOT_RUN",
+    "ACTIONS": "NOT_RUN"
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "TASK_SHA 6a4e8c4a (sha256 5cf2b51c…), бандл bc8f261b…, candidate 6be7a239, parent 7dfd16c0, ref; docs_head 287341b1…; предыдущий отчёт eead9489 (MD ab03d15d…/JSON d85acb25…), ТЗ 3cba148c (SHA b5d30425…), план 9f3b7634, бандл 8d261e69…; prior cad74d9f/d3b46368; 3 изменённых пути; 199 путей; 4 входа (ведомость a2d1ef41…)"
+    },
+    {
+      "id": "REPRO",
+      "verdict": "PASS",
+      "evidence": "Родитель 7dfd16c0 с одним тестовым файлом кандидата, фильтр test_ci_junit_merge_repro: 6/6 целевых падений, rc=1. Приняты ложные errors=1, failures=1, tests=0, skipped=1 на обёртке testsuites; пустая группа исчезла среди непустых; корректный XML с хвостом пробелов на 1 байт сверх MAX_BYTES принят. Импорт/тайм-ауты не участвовали."
+    },
+    {
+      "id": "FOCUS",
+      "verdict": "FAIL",
+      "evidence": "Кандидат: 10/11 passed, 1 failed, 0 skipped; rc=1. Шесть REPRO-случаев проходят; плоский вход [False], дубликат между входами, оборванный XML и сохранение XML при 84/80 проходят. Падает test_ci_junit_merge_keeps_order_and_supports_consumers[True]: для корректного вложенного входа имена групп в объединённом junit.xml — [None, 'test_…sidebar', …] вместо ['unit', 'test_…sidebar', …]; index 0: None != 'unit'. Остальные ожидания (GUI_PASS, summary/evidence rc0, total/coverage, уборка .junit.xml.tmp) в этом случае не проверялись из-за падения."
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "140/140 passed, 0 skip/fail: test_acceptance_gate 32, test_release_ci_summary 48, test_release_ci_evidence 39, test_release_ci_provenance 21. Пересечение FOCUS с REGRESSION — 0; на кандидате 151 уникальный случай. Покрыты прежние отказы на несогласованных итогах (rc=2 у обеих команд), границы 85/80, сохранность исходного JUnit, фокусные XML и ведомости."
+    },
+    {
+      "id": "UNIQUE",
+      "verdict": "PASS",
+      "evidence": "11 FOCUS + 140 REGRESSION = 151 уникальный случай; пересечение FOCUS с REGRESSION пусто; 6 идентификаторов REPRO совпали с FOCUS."
+    },
+    {
+      "id": "LINT",
+      "verdict": "BLOCKED",
+      "evidence": "ruff 0.17.5 отсутствует в VM и на хосте; не скачивался; LINT не запускался."
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (81 с), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; phases/logs.sha256/summary и обе ведомости проверены на хосте"
+    }
+  ],
+  "first_failure": {
+    "phase": "FOCUS",
+    "test": "tests.test_release_ci_summary::test_ci_junit_merge_keeps_order_and_supports_consumers[True]",
+    "expected": [
+      "unit",
+      "test_…sidebar",
+      "…"
+    ],
+    "actual": [
+      null,
+      "test_…sidebar",
+      "…"
+    ],
+    "assertion": "assert [group.get(\"name\") for group in root] == list(summary.SUITES) — index 0: None != 'unit'",
+    "location": "tests/test_release_ci_summary.py:411",
+    "cause": "candidate merge block in tests/run_unit_ci.sh appends testsuites children as-is (`combined.extend(root)`): nested input leaves the unnamed wrapper testsuite as a root group, so merged junit.xml does not expose validated named groups in order",
+    "classification": "confirmed candidate defect (reproducible, deterministic); not an import/XML/env/timeout issue",
+    "resolution": "not modified by Flash (verification task); candidate needs to flatten/normalize validated nested groups so root children are named groups in summary.SUITES order"
+  },
+  "tests": {
+    "REPRO": {
+      "cases": 6,
+      "passed": 0,
+      "failed": 6,
+      "skipped": 0,
+      "returncode": 1,
+      "expected": "6 target failures",
+      "modules": {
+        "test_release_ci_summary": 6
+      },
+      "failures": [
+        {
+          "id": "test_ci_junit_merge_repro_wrapper_counters[errors=\"1\"-junit_unrepresented_error]",
+          "reason": "assert 0 != 0: merge rc=0 вместо 2",
+          "parent_defect": "ложный errors=1 на обёртке testsuites принят"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_wrapper_counters[failures=\"1\"-junit_unrepresented_error]",
+          "reason": "assert 0 != 0: merge rc=0 вместо 2",
+          "parent_defect": "ложный failures=1 на обёртке принят"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_wrapper_counters[tests=\"0\"-junit_unrepresented_case]",
+          "reason": "assert 0 != 0: merge rc=0 вместо 2",
+          "parent_defect": "ложный tests=0 на обёртке принят"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_wrapper_counters[skipped=\"1\"-junit_unrepresented_skip]",
+          "reason": "assert 0 != 0: merge rc=0 вместо 2",
+          "parent_defect": "ложный skipped=1 на обёртке принят"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_incomplete_input[empty-suite]",
+          "reason": "assert 0 != 0: merge rc=0 вместо 2",
+          "parent_defect": "пустая группа исчезла среди непустых"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_incomplete_input[oversize-group]",
+          "reason": "assert 0 != 0: merge rc=0 вместо 2",
+          "parent_defect": "корректный XML с хвостом пробелов на 1 байт сверх MAX_BYTES принят"
+        }
+      ]
+    },
+    "FOCUS": {
+      "cases": 11,
+      "passed": 10,
+      "failed": 1,
+      "skipped": 0,
+      "returncode": 1,
+      "expected": "11/11",
+      "modules": {
+        "test_release_ci_summary": 11
+      },
+      "cases_detail": [
+        {
+          "id": "test_ci_junit_merge_repro_wrapper_counters[errors=\"1\"-junit_unrepresented_error]",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_wrapper_counters[failures=\"1\"-junit_unrepresented_error]",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_wrapper_counters[tests=\"0\"-junit_unrepresented_case]",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_wrapper_counters[skipped=\"1\"-junit_unrepresented_skip]",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_incomplete_input[empty-suite]",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_repro_incomplete_input[oversize-group]",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_keeps_order_and_supports_consumers[False]",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_keeps_order_and_supports_consumers[True]",
+          "outcome": "FAIL"
+        },
+        {
+          "id": "test_ci_junit_merge_rejects_duplicate_between_inputs",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_rejects_malformed_input",
+          "outcome": "PASS"
+        },
+        {
+          "id": "test_ci_junit_merge_retains_valid_xml_on_coverage_shortfall",
+          "outcome": "PASS"
+        }
+      ],
+      "same_ids_as_repro": 6,
+      "first_failure": "test_ci_junit_merge_keeps_order_and_supports_consumers[True]"
+    },
+    "REGRESSION": {
+      "cases": 140,
+      "passed": 140,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_acceptance_gate": 32,
+        "test_release_ci_evidence": 39,
+        "test_release_ci_summary": 48,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "unique_cases": 151,
+    "focus_regression_overlap": 0,
+    "focus_in_regression": 0,
+    "lint": "BLOCKED",
+    "lint_reason": "ruff 0.17.5 absent in VM and host; not downloaded"
+  },
+  "contract_notes": {
+    "merge_behavior": "candidate reads each file bounded, verifies totals, writes combined, checks combined size and duplicate case IDs before atomic replace; on coverage shortfall valid XML retained",
+    "regression_scope": "shared XML reading changed, so previous coverage/Qt/provenance cases included; full Unit, Qt, Node and Actions skipped",
+    "expected_vs_actual": "card expected FOCUS 11/11; actual 10/11 because nested wrapper is not flattened"
+  },
+  "artifact_hashes": {
+    "phases": "389da06c5ce21914432534040877174c29f8396b15a2a0510413828dfd0acb3d",
+    "logs.sha256": "b1d067f373f3e4635c46ff57b002fe07a7f1b4c9348b77ecef3a035faeacd946",
+    "summary": "5ffbc7bf022d17b4ddc1b950bcf76e35a910d5f5d5e9b7f0bc3d3718a9b1862a",
+    "SHA256SUMS": "7647e105d5144b2bdd70a83d581b54fc1b8eb33bc449c13dede3f94d73ea75ca",
+    "SHA256SUMS.sha256": "81ce4964c885f6f72f1ff63b90f20c297ecffb4168a598d273ae92a6934d923f",
+    "inputs/parent.tar": {
+      "sha256": "7583065f26302835562b243b5aa30769cea3ca039acea4e32e68a6768c61f71a",
+      "expected_sha256": "7583065f26302835562b243b5aa30769cea3ca039acea4e32e68a6768c61f71a",
+      "bytes": 4290560,
+      "status": "MATCH"
+    },
+    "inputs/candidate.tar": {
+      "sha256": "6bd9fbcbfd8f7b5745675e40ef37b47f5f67d1c7b864f0d3b93340ca9fe84b6d",
+      "expected_sha256": "6bd9fbcbfd8f7b5745675e40ef37b47f5f67d1c7b864f0d3b93340ca9fe84b6d",
+      "bytes": 4300800,
+      "status": "MATCH"
+    },
+    "inputs/changed": {
+      "sha256": "f5036ecdb9ac8d145227a3b7cbd4a5667e3ae70f2c0efa44ab4b1f9648fb22d4",
+      "expected_sha256": "f5036ecdb9ac8d145227a3b7cbd4a5667e3ae70f2c0efa44ab4b1f9648fb22d4",
+      "bytes": 91,
+      "status": "MATCH"
+    },
+    "inputs/paths": {
+      "sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+      "expected_sha256": "c4831f90834069de70b938a83229fcf8cfdb177ed62f844b52d34e0b5fd49e4b",
+      "bytes": 4957,
+      "status": "MATCH"
+    },
+    "inputs/SHA256SUMS": "a2d1ef419ab24a42b37555ef1d8ab1137dc10e46f098d844fca87e23c1c327db",
+    "A.log": "bc76395213bc2b5fbe5c1e5c85ee058ca5bfaddba93bcf0925b43367548c1cf9",
+    "vm-serial.log": "7749fbd6cce6665cc199890877343b0ccc269bbd02e6f19d1d489da49f107383",
+    "IMAGE-CHECK.log": "7a6bc907ac7cfbd1cdab49adde7f0ba6b18650827ba13f79e8b18098b53f1c6b",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "logs_sha256_content": "1ffb2a40e208977b34eacfd5dca816c8d9e03249125192aa98d32a80537ab43e  FOCUS.log\n07b9897d6bf49a5faa51b9ca2aa65f89d2a78a06dd0d726b389684e1fd3c8263  REGRESSION.log\nd6c2a0867c9698636eaab932e0ca8c721d0a18912a41cc08d6b777593c3d87ed  REPRO.log\n7424e42886a1b8149b8eeaaafe6bbcd81ccd405ee5ebab205892e84dc61313f1  FOCUS.xml\n450efb966697839bc06ad92f9ba287b663a6d797f590b3df7b3f809149c01d45  REGRESSION.xml\n6b2f4f3609071855769ee921dbe21b78a50bc1e1f14a4829f0aba481d1ece29e  REPRO.xml",
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 81,
+    "guest_start_utc": "2027-01-02T20:02:50Z",
+    "guest_end_utc": "2027-01-02T20:03:07Z",
+    "vm_started_utc": "2027-01-02T20:02:04Z",
+    "vm_ended_utc": "2027-01-02T20:03:25Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "workdir": "data disk per project layout",
+    "ruff": "absent (LINT BLOCKED)"
+  },
+  "residue": [
+    "FOCUS FAIL needs candidate fix: nested testsuites wrapper must be flattened/normalized so merged root children are named groups in summary.SUITES order; then 11/11 can be re-verified",
+    "LINT BLOCKED until ruff 0.17.5 is available",
+    "Full Unit, Qt, Node and Actions not rerun by design",
+    "APK build/phone/Android deferred and untouched"
+  ],
+  "local_notes": [
+    "Только VM; тесты и сборщик запускались в гостевой VM; на хосте — Git, чтение свойств Data, SHA, подготовка входов, управление VM и публикация",
+    "REPRO — ожидаемые 6 падений родителя; FOCUS — подтверждённый дефект кандидата на вложенном входе; REGRESSION — 140/140",
+    "Код кандидата не изменялся: это приёмочная проверка; отчёт фиксирует FAIL и первую причину",
+    "ruff не найден, не скачивался; LINT=BLOCKED; полные Unit/Qt/Node/Actions не повторялись",
+    "Рабочий каталог, VM-диски и временные файлы на Data; собственный временный каталог merge-… удалён после проверки; сырые логи/XML оставлены в VM"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM без сети; синтетические JUnit XML и подмена gh; реальные CI/Actions не запускались",
+    "Проверялась узкая выборка; её покрытие не является покрытием всего XGW",
+    "LINT не выполнялся (ruff 0.17.5 отсутствует); сборка APK и Android не затрагивались"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "saved_privately": [
+    "5 result files (phases, logs.sha256, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "host logs and A.log",
+    "VM serial log, image check, shutdown JSON",
+    "copies of input manifest and changed/paths lists"
+  ]
+}
