@@ -166,6 +166,9 @@ class Applier:
                     or self.paths.api_dirty_file.exists()
                     or self._read_current() != current):
                 return ApplyOutcome("unchanged")
+            # Проверка конфига и ожидание блокировки могут занять остаток окна.
+            if not in_restart_window(self.cfg.apply.restart_window, self.now_fn()):
+                return ApplyOutcome("unchanged")
             return self._restart(current, current=current, reason="dns.hosts",
                                  source=ApplySource.DAEMON_PENDING)
 

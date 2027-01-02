@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -271,6 +272,55 @@ def test_deferred_hosts_use_latest_config_once_at_restart_window(env):
     assert applier.apply_deferred_hosts().mode == "unchanged"
     assert service.restarts == 1 and _on_disk(paths) == latest
     assert json.loads(paths.last_good_file.read_text(encoding="utf-8")) == new
+
+
+@pytest.mark.parametrize(("window", "start", "finish", "delay"), [
+    ("03:00-03:30", datetime.time(3, 30), datetime.time(3, 30, 1), "validation"),
+    ("03:00-03:30", datetime.time(3, 29), datetime.time(3, 31), "lock"),
+    ("23:30-00:15", datetime.time(23, 59), datetime.time(0, 16), "lock"),
+])
+def test_deferred_hosts_rechecks_window_before_restart(env, monkeypatch, window, start, finish, delay):
+    paths, current = env
+    service = StubService()
+    applier = _applier(paths, StubApi(), service, window=window, now=start)
+    desired = copy.deepcopy(current)
+    desired["dns"]["hosts"]["new.example.com"] = ["203.0.113.98"]
+    assert applier.apply(desired).mode == "api"
+    previous = paths.last_good_file.read_bytes()
+    marker = paths.dns_hosts_pending_file.read_bytes()
+    original_lock = applier._lock
+
+    def validate(config):
+        assert config == desired
+        if delay == "validation":
+            applier.now_fn = lambda: finish
+        return True, ""
+
+    @contextmanager
+    def delayed_lock():
+        with original_lock():
+            if delay == "lock":
+                applier.now_fn = lambda: finish
+            yield
+
+    monkeypatch.setattr(applier, "validator", validate)
+    monkeypatch.setattr(applier, "_lock", delayed_lock)
+    assert applier.apply_deferred_hosts().mode == "unchanged"
+    assert service.restarts == 0
+    assert paths.dns_hosts_pending_file.read_bytes() == marker
+    assert paths.last_good_file.read_bytes() == previous
+    assert not paths.api_dirty_file.exists()
+    assert _on_disk(paths) == desired
+
+    monkeypatch.setattr(applier, "validator", _valid)
+    monkeypatch.setattr(applier, "_lock", original_lock)
+    applier.now_fn = lambda: start
+    assert applier.apply_deferred_hosts().mode == "restart"
+    assert applier.apply_deferred_hosts().mode == "unchanged"
+    assert service.restarts == 1
+    assert not paths.dns_hosts_pending_file.exists()
+    assert paths.last_good_file.read_bytes() == previous
+    assert _on_disk(paths) == desired
 
 
 def test_deferred_hosts_never_overwrite_another_apply(env, monkeypatch):
