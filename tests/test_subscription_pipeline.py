@@ -450,6 +450,7 @@ def test_same_state_subscription_visibility(
         visible_names = [
             parts["name"].text() for frame, parts in manage.cards if not frame.isHidden()
         ]
+        assert visible_names == names
         assert page.subscription_filter.checkedId() == 0
 
         def groups():
