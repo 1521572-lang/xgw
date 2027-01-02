@@ -1,0 +1,453 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-junit-totals-2027-01-02-7dfd16c0",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "result": "PASS",
+  "meaning": "JUnit per-group totals verified. REPRO on parent handler with three candidate test files: filter test_junit_totals yields 10/10 target failures, rc=1 — parent accepts two false root testsuites errors/failures declarations and two sibling shifts, rejects one correct nested report with both fault types, misses two intermediate tests/skipped counters, does not reject duplicate skipped; evidence and summary on consistent data with totals-only error return 0 instead of 2. FOCUS candidate: 14/14 pass, 0 skip; 10 REPRO IDs included; 4 extras (leaf own errors/failures, negative -1, 0_0); 3 nested IDs (error/skipped/failure); sibling shift rejected at correct total; contradictory JUnit returns rc=2 ok=false in both commands, evidence issues=['invalid_ci_evidence'], summary error=invalid_or_inconsistent_release_reports. REGRESSION 126/126: acceptance_gate 20, evidence 38, summary 47, provenance 21; FOCUS∩REGRESSION=0; 140 unique cases; old cases included because shared XML contract changed. LINT BLOCKED (ruff 0.17.5 absent; not downloaded) — only blocked item. Inputs 4/4 (manifest 9cf9b871…); changed 4 paths; 198 paths; src/CI unchanged. VM 78 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS 4cc1a26b…, SHA256SUMS.sha256 88d8a7f0…. HOST_SUDO=SKIPPED, APPLY=SKIPPED, CI=NOT_RUN, LIVE_GATEWAY=NOT_RUN, update_started=false.",
+  "HOST_SUDO": "SKIPPED",
+  "APPLY": "SKIPPED",
+  "CI": "NOT_RUN",
+  "LIVE_GATEWAY": "NOT_RUN",
+  "update_started": false,
+  "ANDROID": "DEFERRED_NOT_TOUCHED",
+  "task_sha": "3cba148c87d5e5761caca18d03dd529f719db35c",
+  "task_sha256": "b5d30425ea8b7e187e2192d30270960bc56d304286a2ec56ae9e0b8074724736",
+  "docs_head": "9f3b7634250c04751fa1d2ee0dd6026109ffc3fa",
+  "candidate_sha": "7dfd16c011e2a58ac7de55294a03dbfc894a8ea8",
+  "candidate": "7dfd16c011e2a58ac7de55294a03dbfc894a8ea8",
+  "parent": "411a0b1927332282c16768d0599fcb4f80cac8bc",
+  "bundle_ref": "refs/heads/codex/a31-junit-totals-20270102",
+  "bundle_sha256": "8d261e690b17f455777c29919cc1baef1a95286715dd4877daa8a8e91589ec18",
+  "previous_report": "cad74d9f01eb054bd76343caa56601b2cb334c91",
+  "previous_report_md_sha256": "d154486eaa371a9cbd1a78dff4ec273927c67e949625603cd15ee2221d463100",
+  "previous_report_json_sha256": "bc3e6bcd2ae6f075ac5f5b1bfc0961204b7a24b9ef7ccca2a94ea4217c62d6b3",
+  "previous_task": "d3b4636866ce562185ace1c2bc788521fd402e98",
+  "previous_task_sha256": "81c4ec28fd207e7aa4ef7526937146d28babf8a1def8dbf35caf578e0fa295b0",
+  "previous_plan": "a2f1c752aca65cf660ca27f3ed1bba828b5754e5",
+  "previous_bundle_sha256": "acc04798708a9baa2b4a5d61027cf7b19b9d1981ca7cda9827a34e50a5a4c8d6",
+  "prior_report": "8091d4e003084780fb5900538eb513c8c46b7918",
+  "prior_report_md_sha256": "af96528c67a85f52a02232e103746e882ecaaa28fdf4152aa50fa2524fab5943",
+  "prior_report_json_sha256": "bbf8a09d4bf29d750a7856456e714945db67cbcc173faefa71b6a7edec8ba622",
+  "prior_task": "8da05bff1194c9848738e40cbf7358c0c1fd0100",
+  "prior_task_sha256": "11b444c0ceaa2643fc4e1a8454d357e1c9da99ea4132104539c38251e3ee16d3",
+  "prior_bundle_sha256": "5d4975707b108cb3a5803b6028043112e553196b67ac18b2a4c05931bc4be57f",
+  "started_at_utc": "2027-01-02T19:31:20Z",
+  "finished_at_utc": "2027-01-02T19:38:47Z",
+  "model": "deepseek-v4.1-flash",
+  "changed_files": [
+    "docs/helpers/acceptance_test_gate.py",
+    "tests/test_acceptance_gate.py",
+    "tests/test_release_ci_evidence.py",
+    "tests/test_release_ci_summary.py"
+  ],
+  "changed_sha256": "ee8b4928dd4ed54a78be670193b8b73f96af2f4b937e9c8695a9043975e90bdc",
+  "changed_lines": 4,
+  "paths_sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+  "paths_count": 198,
+  "inputs": {
+    "files": {
+      "parent.tar": {
+        "sha256": "bccbba4f8183b54f08b13bed0057a7a2ac260af066edbcf0038406967d18176a",
+        "expected_sha256": "bccbba4f8183b54f08b13bed0057a7a2ac260af066edbcf0038406967d18176a",
+        "bytes": 4280320,
+        "status": "MATCH"
+      },
+      "candidate.tar": {
+        "sha256": "140d6900276ab2481d3aeb71217be5e03062a80fcab6a077a81f10a64cff0219",
+        "expected_sha256": "140d6900276ab2481d3aeb71217be5e03062a80fcab6a077a81f10a64cff0219",
+        "bytes": 4290560,
+        "status": "MATCH"
+      },
+      "changed": {
+        "sha256": "ee8b4928dd4ed54a78be670193b8b73f96af2f4b937e9c8695a9043975e90bdc",
+        "expected_sha256": "ee8b4928dd4ed54a78be670193b8b73f96af2f4b937e9c8695a9043975e90bdc",
+        "bytes": 134,
+        "status": "MATCH"
+      },
+      "paths": {
+        "sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+        "expected_sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+        "bytes": 4936,
+        "status": "MATCH"
+      }
+    },
+    "inputs_sha256": "9cf9b871fc314dc9ad779eb8b88fdb3b321b8f90bbf3cd5c5f5b84dff50d4a83",
+    "inputs_lines": 4,
+    "manifest_bytes": 303
+  },
+  "input_manifest_sha256": "9cf9b871fc314dc9ad779eb8b88fdb3b321b8f90bbf3cd5c5f5b84dff50d4a83",
+  "input_manifest_lines": 4,
+  "tool_versions": {
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "ruff": null,
+    "ruff_expected": "0.17.5"
+  },
+  "phases": {
+    "REPRO": {
+      "status": "EXPECTED_FAIL",
+      "rc": 1,
+      "cases": 10,
+      "passed": 0,
+      "failed": 10,
+      "skipped": 0,
+      "meaning": "воспроизведение дефекта родителя; не FAIL кандидата"
+    },
+    "FOCUS": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 14,
+      "passed": 14,
+      "modules": {
+        "test_acceptance_gate": 12,
+        "test_release_ci_evidence": 1,
+        "test_release_ci_summary": 1
+      }
+    },
+    "REGRESSION": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 126,
+      "passed": 126,
+      "modules": {
+        "test_acceptance_gate": 20,
+        "test_release_ci_evidence": 38,
+        "test_release_ci_summary": 47,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "rc": null,
+      "reason": "ruff 0.17.5 absent; not downloaded"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "REPRO": "EXPECTED_FAIL",
+    "FOCUS": "PASS",
+    "REGRESSION": "PASS",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "HOST_SUDO": "SKIPPED",
+    "APPLY": "SKIPPED",
+    "LIVE_GATEWAY": "NOT_RUN",
+    "update_started": false,
+    "ANDROID": "DEFERRED_NOT_TOUCHED",
+    "FULL_UNIT": "NOT_RUN",
+    "QT": "NOT_RUN",
+    "NODE": "NOT_RUN",
+    "ACTIONS": "NOT_RUN"
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "TASK_SHA 3cba148c (sha256 b5d30425…), бандл 8d261e69…, candidate 7dfd16c0, parent 411a0b19, ref; docs_head 9f3b7634…; предыдущий отчёт cad74d9f (MD d154486e…/JSON bc3e6bcd…), ТЗ d3b46368 (SHA 81c4ec28…), план a2f1c752, бандл acc04798…; prior 8091d4e0/8da05bff; 4 изменённых пути; 198 путей; 4 входа (ведомость 9cf9b871…)"
+    },
+    {
+      "id": "REPRO",
+      "verdict": "PASS",
+      "evidence": "Родитель 411a0b19 с тремя тестовыми файлами кандидата, фильтр test_junit_totals: 10/10 целевых падений, rc=1. Приняты 2 ложные декларации errors/failures в корне и 2 перестановки между соседями; отклонён 1 корректный вложенный отчёт с двумя типами отказа; пропущены 2 промежуточных счётчика tests/skipped; не отклонён повторный skipped; evidence и summary на согласованных данных с ошибкой только в итогах вернули 0 вместо 2. Все 10 причин — дефекты родителя; импорт/отсутствие XML/пустая коллекция/посторонние падения не участвовали."
+    },
+    {
+      "id": "FOCUS",
+      "verdict": "PASS",
+      "evidence": "Кандидат: 14/14 passed, 0 skip/fail. 10 идентификаторов REPRO входят в FOCUS (10/10); ещё 4: leaf без собственного errors/failures (2), отрицательный -1 и 0_0 (2). Три идентификатора вложенных итогов (error/skipped/failure); перестановка между соседями отклоняется при правильной общей сумме; противоречивый JUnit: обе команды rc=2, ok=false — evidence возвращает invalid_ci_evidence, summary — invalid_or_inconsistent_release_reports."
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "126/126 passed, 0 skip/fail: test_acceptance_gate 20, test_release_ci_evidence 38, test_release_ci_summary 47, test_release_ci_provenance 21. Пересечение FOCUS с REGRESSION — 0; на кандидате 140 уникальных случаев. Покрыты нормализация сообщений и подписи сбоя, дубликаты, непредставленные исходы, контроль исходного JUnit и фокусных XML, хеши входов, прежние группы Qt, пороги 85/80 (0 на границе, 2 ниже любого порога), обе причины junit_failures+coverage_lines и отказы .sha256 до gh на подменах."
+    },
+    {
+      "id": "UNIQUE",
+      "verdict": "PASS",
+      "evidence": "14 FOCUS + 126 REGRESSION = 140 уникальных случаев; пересечение пусто; 10 идентификаторов REPRO совпали с FOCUS; ни один случай не потерян и не учтён дважды."
+    },
+    {
+      "id": "LINT",
+      "verdict": "BLOCKED",
+      "evidence": "ruff 0.17.5 отсутствует в VM и на хосте; не скачивался; LINT не запускался. Остальные обязательные фазы прошли — PASS допустим при BLOCKED только в LINT."
+    },
+    {
+      "id": "SCOPE",
+      "verdict": "PASS",
+      "evidence": "Общий контракт XML изменён, поэтому прежние случаи включены в регрессию; полные Unit, Qt, Node и Actions не повторялись. Изменены 1 обработчик и 3 модуля тестов; src/vpn_ui/packaging/.github/tests/run_unit_ci.sh не затронуты."
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (78 с), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; phases/logs.sha256/summary и обе ведомости проверены на хосте"
+    }
+  ],
+  "tests": {
+    "REPRO": {
+      "cases": 10,
+      "passed": 0,
+      "failed": 10,
+      "skipped": 0,
+      "returncode": 1,
+      "expected": "10 target failures",
+      "modules": {
+        "test_acceptance_gate": 8,
+        "test_release_ci_evidence": 1,
+        "test_release_ci_summary": 1
+      },
+      "failures": [
+        {
+          "id": "test_junit_totals_reject_unrecorded_root_outcome[errors]",
+          "module": "test_acceptance_gate",
+          "reason": "DID NOT RAISE junit_unrepresented_error",
+          "parent_defect": "ложная декларация errors в корневом testsuites принята"
+        },
+        {
+          "id": "test_junit_totals_reject_unrecorded_root_outcome[failures]",
+          "module": "test_acceptance_gate",
+          "reason": "DID NOT RAISE junit_unrepresented_error",
+          "parent_defect": "ложная декларация failures в корневом testsuites принята"
+        },
+        {
+          "id": "test_junit_totals_reject_shift_between_siblings[errors-error]",
+          "module": "test_acceptance_gate",
+          "reason": "DID NOT RAISE junit_unrepresented_error",
+          "parent_defect": "перестановка errors между соседями принята при той же общей сумме"
+        },
+        {
+          "id": "test_junit_totals_reject_shift_between_siblings[failures-failure]",
+          "module": "test_acceptance_gate",
+          "reason": "DID NOT RAISE junit_unrepresented_error",
+          "parent_defect": "перестановка failures между соседями принята при той же общей сумме"
+        },
+        {
+          "id": "test_junit_totals_accept_nested_faults_once",
+          "module": "test_acceptance_gate",
+          "reason": "ValueError junit_unrepresented_error",
+          "parent_defect": "корректный вложенный отчёт с error и failure отклонён и/или учтён повторно"
+        },
+        {
+          "id": "test_junit_totals_check_nested_containers[tests=\"2\"]",
+          "module": "test_acceptance_gate",
+          "reason": "DID NOT RAISE junit_unrepresented_case",
+          "parent_defect": "ошибочный промежуточный счётчик tests пропущен"
+        },
+        {
+          "id": "test_junit_totals_check_nested_containers[skipped=\"1\"]",
+          "module": "test_acceptance_gate",
+          "reason": "DID NOT RAISE junit_unrepresented_skip",
+          "parent_defect": "ошибочный промежуточный счётчик skipped пропущен"
+        },
+        {
+          "id": "test_junit_totals_reject_duplicate_skip",
+          "module": "test_acceptance_gate",
+          "reason": "DID NOT RAISE junit_outcome",
+          "parent_defect": "повторный skipped в одном случае не отклонён"
+        },
+        {
+          "id": "test_release_ci_evidence::test_junit_totals_reject_hidden_collection_error",
+          "module": "test_release_ci_evidence",
+          "reason": "assert 0 == 2 (evidence.main вернул 0)",
+          "parent_defect": "скрытая ошибка сбора только в итогах принята"
+        },
+        {
+          "id": "test_release_ci_summary::test_junit_totals_reject_inconsistent_combined_report",
+          "module": "test_release_ci_summary",
+          "reason": "assert 0 == 2 (summary.main вернул 0)",
+          "parent_defect": "несогласованный общий JUnit принят"
+        }
+      ]
+    },
+    "FOCUS": {
+      "cases": 14,
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "returncode": 0,
+      "modules": {
+        "test_acceptance_gate": 12,
+        "test_release_ci_evidence": 1,
+        "test_release_ci_summary": 1
+      },
+      "same_ids_as_repro": 10,
+      "extra_cases": [
+        {
+          "id": "test_junit_leaf_requires_its_own_fault_counter[errors-error]",
+          "module": "test_acceptance_gate",
+          "meaning": "прямой сбой без собственного errors отклонён"
+        },
+        {
+          "id": "test_junit_leaf_requires_its_own_fault_counter[failures-failure]",
+          "module": "test_acceptance_gate",
+          "meaning": "прямой сбой без собственного failures отклонён"
+        },
+        {
+          "id": "test_junit_declared_counts_are_unsigned_decimal[-1]",
+          "module": "test_acceptance_gate",
+          "meaning": "отрицательный счётчик отклонён"
+        },
+        {
+          "id": "test_junit_declared_counts_are_unsigned_decimal[0_0]",
+          "module": "test_acceptance_gate",
+          "meaning": "недесятичная запись 0_0 отклонена"
+        }
+      ],
+      "nested_ids": 3,
+      "sibling_shift_rejected": true,
+      "contradictory_junit": {
+        "evidence": {
+          "rc": 2,
+          "ok": false,
+          "issues": [
+            "invalid_ci_evidence"
+          ]
+        },
+        "summary": {
+          "rc": 2,
+          "ok": false,
+          "error": "invalid_or_inconsistent_release_reports"
+        }
+      }
+    },
+    "REGRESSION": {
+      "cases": 126,
+      "passed": 126,
+      "failed": 0,
+      "skipped": 0,
+      "modules": {
+        "test_acceptance_gate": 20,
+        "test_release_ci_evidence": 38,
+        "test_release_ci_summary": 47,
+        "test_release_ci_provenance": 21
+      }
+    },
+    "unique_cases": 140,
+    "focus_regression_overlap": 0,
+    "focus_in_regression": 0,
+    "lint": "BLOCKED",
+    "lint_reason": "ruff 0.17.5 absent in VM and host; not downloaded"
+  },
+  "contract_notes": {
+    "changed_contract": "common JUnit handler now recomputes actual cases per group bottom-up, separately checks tests/skipped/errors/failures, and rejects ambiguous single-case outcomes",
+    "regression_scope": "shared XML contract changed, so previous coverage/Qt/provenance cases are included in REGRESSION; full Unit, Qt, Node and Actions skipped",
+    "old_matrix": "both interfaces return 0 at 85/80 boundary and 2 below any threshold; JUnit-failure + low-coverage case keeps both reasons"
+  },
+  "artifact_hashes": {
+    "phases": "17b78836db3833c7299d971b68060a87f5c26d617dcff27449369c8d775cc774",
+    "logs.sha256": "334a6748ae8c9c868eeb30bc31d251e396b382d6a20256f4abe1fb338a95f24c",
+    "summary": "792a8c3e5b0c22f91f17d0876d506bd7fc00173a0bc86b9b4e2ce9ebf8521862",
+    "SHA256SUMS": "4cc1a26b727ee6f1143d310eb20646e0f52d54258e7376653c913038bc1fb29b",
+    "SHA256SUMS.sha256": "88d8a7f0a5e2470d4ba43add760edbb066a668b25a7013dd84f80f188f866f44",
+    "inputs/parent.tar": {
+      "sha256": "bccbba4f8183b54f08b13bed0057a7a2ac260af066edbcf0038406967d18176a",
+      "expected_sha256": "bccbba4f8183b54f08b13bed0057a7a2ac260af066edbcf0038406967d18176a",
+      "bytes": 4280320,
+      "status": "MATCH"
+    },
+    "inputs/candidate.tar": {
+      "sha256": "140d6900276ab2481d3aeb71217be5e03062a80fcab6a077a81f10a64cff0219",
+      "expected_sha256": "140d6900276ab2481d3aeb71217be5e03062a80fcab6a077a81f10a64cff0219",
+      "bytes": 4290560,
+      "status": "MATCH"
+    },
+    "inputs/changed": {
+      "sha256": "ee8b4928dd4ed54a78be670193b8b73f96af2f4b937e9c8695a9043975e90bdc",
+      "expected_sha256": "ee8b4928dd4ed54a78be670193b8b73f96af2f4b937e9c8695a9043975e90bdc",
+      "bytes": 134,
+      "status": "MATCH"
+    },
+    "inputs/paths": {
+      "sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+      "expected_sha256": "6a6b88e504a07827d8a5fc0aea77d46abc637f261f7c83e7bd19abd9696ba3c2",
+      "bytes": 4936,
+      "status": "MATCH"
+    },
+    "inputs/SHA256SUMS": "9cf9b871fc314dc9ad779eb8b88fdb3b321b8f90bbf3cd5c5f5b84dff50d4a83",
+    "A.log": "589a41ef5308fe54a9da10114f937384bc964ec7100d9954eefcb6fe48ac6850",
+    "vm-serial.log": "2553f726aaa1c54c40b705aa5623968bb4ecc534338dc9e8d46e0b9509ab9c51",
+    "IMAGE-CHECK.log": "4b821d5b99473b0b935f55d361e9e548c015b77deee6a20e4b17415563489307",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "logs_sha256_content": "e8e2d734b7b5f9bd140626e07f050b64232985fcaf78504d9b278e3ee32fb6a8  FOCUS.log\n4b5a9a918a01c8018845a55f873b19bfbb8f6a783671ae602fff96d775258688  REGRESSION.log\naf6f4820a8cbb626a2c4828b0bd182dbf9dfc1b3cb8efa28c64312c0201e5678  REPRO.log\ne1ba17141cb8cfa0dbb9052ce9a7648698064d41f192f9620e5bc915c4bdb208  FOCUS.xml\n37fb24598257d61bd7e1a59e93b503ba84a20e6fd21bbcaa390d3f845f3cdc1b  REGRESSION.xml\n174e610b9791dd80c4228ea9c6cbc72d3a2efdafbda3f096f25feec1da0878b5  REPRO.xml",
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 78,
+    "guest_start_utc": "2027-01-02T19:35:00Z",
+    "guest_end_utc": "2027-01-02T19:35:12Z",
+    "vm_started_utc": "2027-01-02T19:34:17Z",
+    "vm_ended_utc": "2027-01-02T19:35:35Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "workdir": "data disk per project layout",
+    "ruff": "absent (LINT BLOCKED)"
+  },
+  "first_failures": [
+    {
+      "where": "REPRO (parent handler, expected reproduction)",
+      "error": "10 target failures: false root errors/failures accepted, sibling shifts accepted, correct nested report rejected, intermediate tests/skipped counters missed, duplicate skipped not rejected, evidence/summary rc=0 instead of 2",
+      "classification": "parent defects reproduced as required; candidate FOCUS 14/14",
+      "fix": "none needed in this task"
+    }
+  ],
+  "residue": [
+    "LINT BLOCKED until ruff 0.17.5 is available",
+    "Full Unit, Qt, Node and Actions not rerun by design; coverage of the narrow selection is not project-wide coverage",
+    "APK build/phone/Android deferred and untouched"
+  ],
+  "local_notes": [
+    "Только VM; тесты и помощники запускались в гостевой VM; на хосте — Git, чтение свойств Data, SHA, подготовка входов, управление VM и публикация",
+    "REPRO/REGRESSION — ожидаемые результаты; в родителя скопированы только три тестовых файла кандидата; в VM две чистые копии из parent.tar/candidate.tar",
+    "Первый гостевой прогон остановился на строке-ограде ~~~bash, попавшей в локальный скрипт (rc=127); ограда удалена, прогон повторён без изменения карточных команд и кода; продуктовых сбоев нет",
+    "ruff не найден, не скачивался; LINT=BLOCKED; полные Unit/Qt/Node/Actions не повторялись",
+    "Рабочий каталог, VM-диски и временные файлы на Data; собственный временный каталог junit-… удалён после проверки и переноса отчёта; сырые логи/XML оставлены в VM"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM без сети; синтетические JUnit XML и подмена gh; реальные CI/Actions не запускались",
+    "Проверялась узкая выборка четырёх модулей; её покрытие не является покрытием всего XGW",
+    "LINT не выполнялся (ruff 0.17.5 отсутствует); сборка APK и Android не затрагивались"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "saved_privately": [
+    "5 result files (phases, logs.sha256, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "host logs and A.log",
+    "VM serial log, image check, shutdown JSON",
+    "copies of input manifest and changed/paths lists"
+  ]
+}
