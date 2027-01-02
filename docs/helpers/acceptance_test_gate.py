@@ -20,12 +20,21 @@ JUNIT_COUNTER_ERRORS = {
 
 
 def read(path: Path, checkout: Path) -> dict:
+    return read_junit_document(path, checkout)[1]
+
+
+def read_junit_document(path: Path, checkout: Path) -> tuple[ET.Element, dict]:
+    """Return the validated tree and cases from a single bounded read."""
     with path.open("rb") as stream:
-        return parse_junit(stream.read(MAX_BYTES + 1), checkout)
+        return _parse_junit_document(stream.read(MAX_BYTES + 1), checkout)
 
 
 def parse_junit(raw: bytes, checkout: Path) -> dict:
     """Validate the same bytes a caller has hashed for a retained report."""
+    return _parse_junit_document(raw, checkout)[1]
+
+
+def _parse_junit_document(raw: bytes, checkout: Path) -> tuple[ET.Element, dict]:
     if len(raw) > MAX_BYTES:
         raise ValueError("junit_size")
     root = ET.fromstring(raw)
@@ -58,7 +67,7 @@ def parse_junit(raw: bytes, checkout: Path) -> dict:
     if not result:
         raise ValueError("junit_empty")
     _check_junit_totals(root, len(result))
-    return result
+    return root, result
 
 
 def _check_junit_totals(root: ET.Element, case_count: int) -> None:

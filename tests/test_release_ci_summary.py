@@ -1,13 +1,16 @@
 """Verify that the full release comparison enforces the previous test inventory."""
 
 import json
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 
 from docs.helpers import release_ci_evidence as evidence
 from docs.helpers import release_ci_summary as summary
+from docs.helpers.acceptance_test_gate import MAX_BYTES
 
 
 def _suite(name, cases):
@@ -318,3 +321,137 @@ def test_junit_totals_reject_inconsistent_combined_report(tmp_path, monkeypatch,
     assert json.loads(capsys.readouterr().out) == {
         "ok": False, "error": "invalid_or_inconsistent_release_reports",
     }
+
+
+def _merge_ci_reports(reports):
+    """Run only the CI report producer on synthetic files, never the CI test runner."""
+    runner = Path(__file__).with_name("run_unit_ci.sh")
+    script = runner.read_text(encoding="utf-8")
+    # Use the actual report block from each checkout for parent/candidate comparisons.
+    marker = '"${junit_inputs[@]}"'
+    _, found, tail = script.partition(marker)
+    assert found and "<<'PY'" in tail.partition("\n")[0]
+    program, end, _ = tail.split("\n", 1)[1].partition("\nPY\n")
+    assert end
+    inputs = [reports / f"junit-{name}.xml" for name in summary.SUITES]
+    return subprocess.run(
+        [sys.executable, "-B", "-c", program, str(reports), *map(str, inputs)],
+        cwd=runner.resolve().parents[1], capture_output=True, text=True, timeout=30, check=False,
+    )
+
+
+@pytest.fixture
+def merge_reports(tmp_path):
+    suites = {name: [(name, "test_retained", False)] for name in summary.QT_SUITES}
+    suites["unit"] = [(module, test, False) for module, test in summary.REQUIRED]
+    reports = tmp_path / "groups"
+    _write_reports(reports, suites)
+    return reports
+
+
+@pytest.mark.parametrize(("attribute", "reason"), [
+    ('errors="1"', "junit_unrepresented_error"),
+    ('failures="1"', "junit_unrepresented_error"),
+    ('tests="0"', "junit_unrepresented_case"),
+    ('skipped="1"', "junit_unrepresented_skip"),
+])
+def test_ci_junit_merge_repro_wrapper_counters(merge_reports, attribute, reason):
+    unit = merge_reports / "junit-unit.xml"
+    combined = merge_reports / "junit.xml"
+    previous = combined.read_bytes()
+    unit.write_bytes(
+        f'<testsuites {attribute}>'.encode() + unit.read_bytes() + b'</testsuites>'
+    )
+
+    result = _merge_ci_reports(merge_reports)
+    assert result.returncode != 0
+    assert reason in result.stderr
+    assert combined.read_bytes() == previous
+
+
+@pytest.mark.parametrize(("data", "reason"), [
+    (b"<testsuites/>", "junit_empty"),
+    (None, "junit_size"),
+], ids=["empty-suite", "oversize-group"])
+def test_ci_junit_merge_repro_incomplete_input(merge_reports, data, reason):
+    unit = merge_reports / "junit-unit.xml"
+    if data is None:
+        # Valid, but too large before removing insignificant wrapper whitespace.
+        data = unit.read_bytes().ljust(MAX_BYTES + 1)
+    unit.write_bytes(data)
+    combined = merge_reports / "junit.xml"
+    combined.unlink()
+
+    result = _merge_ci_reports(merge_reports)
+    assert result.returncode != 0
+    assert reason in result.stderr
+    assert not combined.exists()
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_ci_junit_merge_keeps_order_and_supports_consumers(
+    merge_reports, monkeypatch, capsys, nested,
+):
+    unit = merge_reports / "junit-unit.xml"
+    if nested:
+        original = ET.parse(unit).getroot()
+        inner = ET.Element("testsuite", tests=original.get("tests"), errors="0", failures="0")
+        inner.append(original)
+        root = ET.Element("testsuites", tests=original.get("tests"), errors="0")
+        root.append(inner)
+        ET.ElementTree(root).write(unit, encoding="utf-8")
+
+    combined = merge_reports / "junit.xml"
+    combined.unlink()
+    result = _merge_ci_reports(merge_reports)
+    assert result.returncode == 0, result.stderr
+    assert "GUI_PASS" in result.stdout
+    root = ET.parse(combined).getroot()
+    assert root.tag == "testsuites"
+    assert [group.get("name") for group in root] == list(summary.SUITES)
+    assert not (merge_reports / ".junit.xml.tmp").exists()
+    monkeypatch.setattr(sys, "argv", ["release_ci_summary", str(merge_reports)])
+    assert summary.main() == 0
+    merged = json.loads(capsys.readouterr().out)
+    assert evidence.main([str(merge_reports)]) == 0
+    retained = json.loads(capsys.readouterr().out)
+    assert merged["ok"] and retained["ok"]
+    assert merged["total"] == retained["total"]
+    assert merged["coverage"] == retained["coverage"]
+
+
+def test_ci_junit_merge_rejects_duplicate_between_inputs(merge_reports):
+    current = merge_reports / "junit.xml"
+    before = current.read_bytes()
+    first, second = (merge_reports / f"junit-{module}.xml" for module in summary.QT_SUITES[:2])
+    second.write_bytes(first.read_bytes())
+    result = _merge_ci_reports(merge_reports)
+    assert result.returncode != 0
+    assert "junit_duplicate" in result.stderr
+    assert current.read_bytes() == before
+    assert not (merge_reports / ".junit.xml.tmp").exists()
+
+
+def test_ci_junit_merge_rejects_malformed_input(merge_reports):
+    (merge_reports / "junit-unit.xml").write_bytes(b"<testsuites>")
+    current = merge_reports / "junit.xml"
+    before = current.read_bytes()
+    result = _merge_ci_reports(merge_reports)
+    assert result.returncode != 0
+    assert "ParseError" in result.stderr
+    assert current.read_bytes() == before
+
+
+def test_ci_junit_merge_retains_valid_xml_on_coverage_shortfall(merge_reports):
+    (merge_reports / "coverage.xml").write_text(
+        '<coverage lines-covered="84" lines-valid="100" '
+        'branches-covered="80" branches-valid="100"/>',
+        encoding="utf-8",
+    )
+    combined = merge_reports / "junit.xml"
+    combined.unlink()
+    result = _merge_ci_reports(merge_reports)
+    assert result.returncode != 0
+    assert "below 85%" in result.stderr
+    assert ET.parse(combined).getroot().tag == "testsuites"
+    assert not (merge_reports / ".junit.xml.tmp").exists()

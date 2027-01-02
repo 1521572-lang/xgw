@@ -109,24 +109,30 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from docs.helpers.acceptance_test_gate import check_coverage_thresholds, read, read_coverage
+from docs.helpers.acceptance_test_gate import (
+    check_coverage_thresholds, read, read_coverage, read_junit_document,
+)
 from docs.helpers.release_ci_summary import QT_SUITES
 
 reports = Path(sys.argv[1])
+checkout = Path.cwd()
 combined = ET.Element("testsuites")
 for filename in sys.argv[2:]:
-    root = ET.parse(filename).getroot()
+    # Validate the wrapper before flattening it: its declared totals would be lost.
+    root, _ = read_junit_document(Path(filename), checkout)
     if root.tag == "testsuite":
         combined.append(root)
-    elif root.tag == "testsuites":
-        combined.extend(root)
     else:
-        raise SystemExit(f"Invalid JUnit root in {Path(filename).name}")
+        combined.extend(root)
 junit = reports / "junit.xml"
 staged = reports / ".junit.xml.tmp"
-ET.ElementTree(combined).write(staged, encoding="utf-8", xml_declaration=True)
-cases = read(staged, Path.cwd())
-staged.replace(junit)
+try:
+    ET.ElementTree(combined).write(staged, encoding="utf-8", xml_declaration=True)
+    # The combined file also has a size limit and a single namespace of case IDs.
+    cases = read(staged, checkout)
+    staged.replace(junit)
+finally:
+    staged.unlink(missing_ok=True)
 executed_gui = Counter()
 for node, case in cases.items():
     module = node.partition("::")[0].rsplit(".", 1)[-1]
