@@ -1,0 +1,413 @@
+{
+  "schema": 1,
+  "job_id": "p0-a31-android-config-2027-01-02-d0762d1c",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "meaning": "JVM block for A31-P0.6 verified: 47/47 guest files match (gradlew.bat CRLF 2848 B d539676c…; Git LF 2766 B 59328c7a… both confirmed); LINKAGE=PASS (source inspection of PhoneXray.save / VpnSession / XgwVpn); JAVA/KOTLIN_VERSION/KOTLIN/JVM_LOCAL all rc 0; 18/18 tests OK (ConfigCheckTest 10, VpnSessionTest 5, PanelPolicyTest 3; 7 new save/restart cases + 11 regression), 0 skipped/failed. VM 264 s, shutdown PASS, image 56c6af44… unchanged; 5 anonymized result files, SHA256SUMS 3 lines SHA 8fa87612…, SHA256SUMS.sha256 SHA 7bb48747…. Gradle/APK/LINT remain BLOCKED per previous report; A31-P0.6 app build and phone check remain open. No failures or defects in this block. CI=NOT_RUN.",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "LIVE_SYSTEMD": "NOT_RUN",
+  "LIVE_FREEPOOL": "NOT_RUN",
+  "LIVE_SINGBOX": "NOT_RUN",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "task_sha": "584b0b7219d00ad32404a50ff070890231e6d4e7",
+  "task_sha256": "cbfd845ab4aba1c99d9faeeb25f508a3f5b98efd61b9e343c7535b1761c3b9ca",
+  "docs_head": "6940677a970803ff632a83cefddb09c56be94566",
+  "candidate_sha": "d0762d1cb6b209aec479836b2a49ddade05e1f2d",
+  "candidate": "d0762d1cb6b209aec479836b2a49ddade05e1f2d",
+  "parent": "edc4bd82cf21da25e6e7bc75483f3bbfa0567aed",
+  "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+  "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+  "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+  "bundle_ref": "refs/heads/codex/a31-android-config-20270102",
+  "bundle_sha256": "f68fe2ac9b27a349757ae06564d77a340d10006ba51a6d081289e7cc6380e87c",
+  "previous_report": "bb22d34bbd1373f50c051156ef571c07a3725c5d",
+  "previous_report_md_sha256": "9e81a1cb2e9cf0554e3ab6e60764539704b8da481b698909ca67d1dfa038ea93",
+  "previous_report_json_sha256": "5b99b359ede4f929b99304803024e9c001bb674ce317464051104f75fe490619",
+  "previous_task": "d13e647d1d2be64fbfcd3a6ee318730bbe0c9858",
+  "previous_task_sha256": "2581a2d212c7977aedab1b0e318340d96d8cda861b77a1c1af8345a6dbf25fe6",
+  "previous_bundle_sha256": "5d9f83cef61f69cea1555902a65731bcaee0f502df7566f554cce23299197dbf",
+  "android_report": "9e4e843b67730c198aa42876749c30f09b58d713",
+  "android_report_md_sha256": "7d1bf249b416771ee2e61d49a735acc251e4fc7663f6b5a198cf1c5d9ed76dcf",
+  "android_report_json_sha256": "55c2deb6c5c6832f4df12af0f383236ab0b9b603afcf8ade72ba0123feeca8af",
+  "android_task": "289b1e64080f4a9270e0cc942499e58f170c96c0",
+  "android_bundle_sha256": "34151bccdd8ef272c97417930eab13881dab2067c0598831040467618c257fdd",
+  "started_at_utc": "2027-01-02T12:52:30Z",
+  "finished_at_utc": "2027-01-02T13:00:43Z",
+  "model": "deepseek-v4.1-flash",
+  "inputs": {
+    "files": {
+      "candidate.tar": {
+        "sha256": "ebe2bdbbcb031a1599026833c3b8231854162ebc4d0a518eddca20c886c4ec5c",
+        "bytes": 52776960
+      },
+      "files": {
+        "sha256": "d5e628d69212d0b3fff31ddd909a1c1823e86ba0f5ea9938dd447ec6a47929fc",
+        "bytes": 233
+      }
+    },
+    "sources_sha256": "7eb9025de8b427cda7423b2bb302ae9141fbd0550d457564a14bde942b239759",
+    "sources_lines": 55,
+    "guest_sha256": "beacfa582d25e0961daf236c293c27361de54a2e05ff455b455ce14fb6aa5db1",
+    "guest_lines": 47,
+    "inputs_sha256": "b4aea6aac8886c6fbe2431568d9c36ac5975b5473c4379d41ce313e39cf9c33b",
+    "inputs_lines": 2
+  },
+  "changed_files": [
+    "android/app/src/main/java/net/xgw/android/ConfigCheck.kt",
+    "android/app/src/main/java/net/xgw/android/PhoneXray.kt",
+    "android/app/src/test/java/net/xgw/android/ConfigCheckTest.kt",
+    "android/app/src/test/java/net/xgw/android/VpnSessionTest.kt"
+  ],
+  "ancestry": {
+    "content": "parent edc4bd82cf21da25e6e7bc75483f3bbfa0567aed 0\t1\nandroid 7e48111c6db91672cbf7bc45e98efbfb5cf418af 0\t157\nmerge 07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26 0\t7\norig 6cd6d8fac0125ae696a16a660d57695b785c3c57 0\t148\nbase 8bc9b21a6b4089cb8712f4e84e3675d34babbe4c 0\t159\ntarget 30bff0adb238e87b833bdc267fc7cb5741235d5e 0\t160\nsub 58b3281389036fa42a25a8b5f7aa589df1578e8a 0\t20\nold cf36f302f41e354e34f79e7bc19fec073bdd0abf 0\t100\n",
+    "sha256": "679eebd06982ad87b8c48937d75212ca947424ae1ea9ae8bca715cea4f375975",
+    "lines": 8
+  },
+  "gradlew_bat": {
+    "git": {
+      "sha256": "59328c7a17f673b1a63040bfb380a0c749e5d6df3406f7f18641060314cd9aa1",
+      "bytes": 2766
+    },
+    "archive": {
+      "sha256": "d539676c48b596afda64c963ec8f7ee56c7b3fe7e3b81d1dbe2d1a1e3dd9e9f8",
+      "bytes": 2848
+    },
+    "both_confirmed": true,
+    "note": "sources.sha256 stores the LF git blob; guest.sha256 stores the CRLF archive file; no normalization applied in this task"
+  },
+  "toolchain": {
+    "jdk": {
+      "version": "OpenJDK 21.0.13.1",
+      "java": "openjdk 21.0.13.1 2026-11-17",
+      "note": "conf/security populated with real files; no broken/out-of-tree links"
+    },
+    "kotlin": {
+      "version": "2.3.20"
+    },
+    "junit": {
+      "version": "4.13.2"
+    },
+    "hamcrest": {
+      "source": "clean org.hamcrest subset (108 classes) from Android Studio testFramework",
+      "path_kind": "local jar"
+    },
+    "gradle": null,
+    "android_sdk_in_vm": false,
+    "ruff": null
+  },
+  "tests": {
+    "cases": 18,
+    "by_class": {
+      "ConfigCheckTest": 10,
+      "VpnSessionTest": 5,
+      "PanelPolicyTest": 3
+    },
+    "jvm_local": "OK (18 tests)",
+    "new": 7,
+    "regression": 11,
+    "names": {
+      "ConfigCheckTest": [
+        "replacesOnlyTheValidatedFile",
+        "rejectedConfigKeepsPreviousFile",
+        "timeoutKeepsPreviousFile",
+        "interruptionKeepsPreviousFile",
+        "startFailureCleansTemporaryFile",
+        "failedRenameCleansTemporaryFile",
+        "noOutputAndNoEof",
+        "keepsDrainingAfterOutputLimit",
+        "successNeedsNoDiagnostic",
+        "interruptionReapsChildAndPreservesFlag"
+      ],
+      "VpnSessionTest": [
+        "stopDoesNotWaitOnCallerAndNextStartWaitsForCleanup",
+        "stopDuringLaunchAndDuringBackoff",
+        "refusesAnotherStartWhileTheOldWorkerStillOwnsResources",
+        "queuedStopCancelsLaunch",
+        "reloadStopsOnlyItsOwnRunningChildOnce"
+      ],
+      "PanelPolicyTest": [
+        "onlyLocalPageAndItsTwoResources",
+        "noNavigationOrAssetAliases",
+        "signedRequestsUseOnlyTheTwoPageOperations"
+      ]
+    }
+  },
+  "linkage": {
+    "status": "PASS",
+    "type": "source inspection",
+    "checks": [
+      "PhoneXray.save: val problem = saveCheckedConfig(config, text, ::test)",
+      "PhoneXray.save: return checkConfigProcess(process)",
+      "PhoneXray.save: if (problem.isNotEmpty()) return problem",
+      "VpnSession: if (previous?.isAlive == true)",
+      "XgwVpn: tun.use { loop(session, it.fd) }",
+      "XgwVpn: session?.shutdown()",
+      "XgwVpn: if (active === session)"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "REPLACEMENT",
+      "verdict": "PASS",
+      "evidence": "ConfigCheckTest.replacesOnlyTheValidatedFile (1 из 6 новых): сохраняет прежний config.json во время валидации, проверяет новый текст, после успеха остаётся ровно один новый config.json; проверено JVM_LOCAL"
+    },
+    {
+      "id": "REJECTIONS",
+      "verdict": "PASS",
+      "evidence": "rejectedConfigKeepsPreviousFile, timeoutKeepsPreviousFile, interruptionKeepsPreviousFile (3 из 6 новых): прежнее содержимое сохранено; после прерывания восстановлен флаг; проверено JVM_LOCAL"
+    },
+    {
+      "id": "FILE_ERRORS",
+      "verdict": "PASS",
+      "evidence": "startFailureCleansTemporaryFile и failedRenameCleansTemporaryFile (2 из 6 новых): при исключении сохранён прежний конфиг, при ошибке переименования каталог остаётся на месте цели, временный файл удалён; проверено JVM_LOCAL"
+    },
+    {
+      "id": "RESTART_REFUSAL",
+      "verdict": "PASS",
+      "evidence": "VpnSessionTest.refusesAnotherStartWhileTheOldWorkerStillOwnsResources (7-й новый случай): повторный запуск отклоняется до освобождения ресурсов старым потоком; проверено JVM_LOCAL"
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "11 прежних случаев прошли: ConfigCheck 4 (noOutputAndNoEof, keepsDrainingAfterOutputLimit, successNeedsNoDiagnostic, interruptionReapsChildAndPreservesFlag), VpnSession 4 (stopDoesNotWaitOnCallerAndNextStartWaitsForCleanup, stopDuringLaunchAndDuringBackoff, queuedStopCancelsLaunch, reloadStopsOnlyItsOwnRunningChildOnce), PanelPolicy 3 (onlyLocalPageAndItsTwoResources, noNavigationOrAssetAliases, signedRequestsUseOnlyTheTwoPageOperations)"
+    },
+    {
+      "id": "LINKAGE",
+      "verdict": "PASS",
+      "evidence": "Проверка исходников (не выполнение): PhoneXray.save → `val problem = saveCheckedConfig(config, text, ::test)`, `return checkConfigProcess(process)`, `if (problem.isNotEmpty()) return problem` — временный файл передаётся в проверку, метаданные пишутся только после успешной замены; VpnSession `if (previous?.isAlive == true)`; XgwVpn `tun.use { loop(session, it.fd) }`, `session?.shutdown()` в onRevoke, `if (active === session)` — защита устаревших уведомлений; LINKAGE=PASS"
+    },
+    {
+      "id": "GUEST",
+      "verdict": "PASS",
+      "evidence": "GUEST=PASS FILES=47: все 47 распакованных файлов сверены по guest.sha256 (включая gradlew.bat CRLF d539676c…, 2848 Б), sources.sha256 — 55 строк по Git (gradlew.bat LF 59328c7a…, 2766 Б); оба хеша и размера подтверждены"
+    },
+    {
+      "id": "JVM",
+      "verdict": "PASS",
+      "evidence": "JAVA 0, KOTLIN_VERSION 0 (kotlinc 2.3.20), KOTLIN 0, JVM_LOCAL 0; `OK (18 tests)`; 18/18 без пропусков и отказов; JVM-тесты выполнены без SDK"
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (ELAPSED_S=264), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; SHA256SUMS (3 строки, SHA 8fa87612…) и SHA256SUMS.sha256 (SHA 7bb48747…) проверены в VM и на хосте"
+    }
+  ],
+  "phases": {
+    "PIN": {
+      "status": "PASS"
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "lines": 55
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "count": 2
+    },
+    "GUEST": {
+      "status": "PASS",
+      "files": 47
+    },
+    "LINKAGE": {
+      "status": "PASS"
+    },
+    "JAVA": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "KOTLIN_VERSION": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "KOTLIN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "JVM_LOCAL": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 18,
+      "passed": 18,
+      "output": "OK (18 tests)"
+    },
+    "GRADLE": {
+      "status": "BLOCKED",
+      "reason": "previous report bb22d34b: missing gradle-9.6.1-bin.zip and module cache"
+    },
+    "APK": {
+      "status": "BLOCKED",
+      "reason": "previous report bb22d34b: missing Gradle/Xray Android ZIPs, cache, SDK/NDK in VM"
+    },
+    "LINT": {
+      "status": "BLOCKED",
+      "reason": "previous report bb22d34b: ruff absent"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "PASS",
+    "GUEST": "PASS",
+    "LINKAGE": "PASS",
+    "JAVA": "PASS",
+    "KOTLIN_VERSION": "PASS",
+    "KOTLIN": "PASS",
+    "JVM_LOCAL": "PASS",
+    "GRADLE": "BLOCKED",
+    "APK": "BLOCKED",
+    "LINT": "BLOCKED",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "LIVE_SYSTEMD": "NOT_RUN",
+    "LIVE_FREEPOOL": "NOT_RUN",
+    "LIVE_SINGBOX": "NOT_RUN",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "gateway_touched": false,
+    "prep_network_used": false,
+    "test_network": "none",
+    "A31_P0_6": "PARTIAL"
+  },
+  "commits": {
+    "candidate": "d0762d1cb6b209aec479836b2a49ddade05e1f2d",
+    "parent": "edc4bd82cf21da25e6e7bc75483f3bbfa0567aed",
+    "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+    "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+    "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+    "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+    "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+    "previous_report": "bb22d34bbd1373f50c051156ef571c07a3725c5d",
+    "previous_task": "d13e647d1d2be64fbfcd3a6ee318730bbe0c9858",
+    "android_report": "9e4e843b67730c198aa42876749c30f09b58d713",
+    "android_task": "289b1e64080f4a9270e0cc942499e58f170c96c0"
+  },
+  "artifact_hashes": {
+    "summary": "19e3a7df5277a9818bf1d7ad8b06ad036f2f42515c4a6d71d2f446e7813ec262",
+    "phases": "243db9c3b837650d1291cba55fdc6146444deafb08cf96b29c68bfc5d5000161",
+    "logs.sha256": "e96c51d0361b2ed747f4b00d0741416321587628daefa8e20f613a99d5e5660e",
+    "SHA256SUMS": "8fa87612b8dd7818862df588b1274c952cf8133be7ffe788ea4abdc777f0657d",
+    "SHA256SUMS.sha256": "7bb4874786d1794bc47e405c2a604df00b2e7447b20ba12b5a135fa8d220693c",
+    "logs/JAVA.log": "1eb0e3f4c2cd02a7c19e5bcd6719dfa8a1f6b0aa17915805af1fa4d27b3bc8f7",
+    "logs/JVM_LOCAL.log": "2bdd8164f2edda80f9139382a5fa23c8ffbe404b93f40612cea76da85fc832a9",
+    "logs/KOTLIN.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/KOTLIN_VERSION.log": "555fba7cc08238106c3efa18885fa2fb41360dbb577a6b585edaa6290c24128d",
+    "logs/guest-check.log": "d5843322d1cb9ff7734da9adc87bb0d53d7bd488b1ffb178c1b89fc785f3d08e",
+    "A.log": "019c02c2e6c951ddb8614e15fbf5a1d277847e244f819613e9ca34f61b0df88a",
+    "vm-serial.log": "a9701be8c07f2c3490bf05a84a52de84867a58d226a9e1d965b964c5462c0b9c",
+    "IMAGE-CHECK.log": "1ee0ef4c39967c772633796f52a1aad93ce8b4bd10a61ba3a59ac66b343b6d90",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 264,
+    "guest_start_utc": "2027-01-02T12:55:35Z",
+    "guest_end_utc": "2027-01-02T12:57:52Z",
+    "vm_started_utc": "2027-01-02T12:53:40Z",
+    "vm_ended_utc": "2027-01-02T12:58:04Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "sqlite": "3.45.1",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "tools_device": "read-only (ro,relatime)"
+  },
+  "previous_phases": {
+    "reference": "bb22d34bbd1373f50c051156ef571c07a3725c5d",
+    "source": "edc4bd82cf21da25e6e7bc75483f3bbfa0567aed",
+    "INVENTORY": "PASS 20/20",
+    "CONTRACTS": "PASS 18 APK + 60 appapi",
+    "XRAY": "PASS 1/1",
+    "PANEL": "PASS",
+    "WEB_READS": "PASS 52/52",
+    "GRADLE": "BLOCKED",
+    "APK": "BLOCKED",
+    "LINT": "BLOCKED"
+  },
+  "first_failures": [],
+  "local_notes": [
+    "Только VM; код проекта и инструменты Android на хосте не запускались; на хосте — Git, SHA, перенос и управление VM",
+    "Комплект JDK 21.0.13.1 / Kotlin 2.3.20 / JUnit 4.13.2 / Hamcrest перенесён из предыдущего прохода на отдельный ro-носитель; JDK conf/security заполнен реальными файлами (без внешних ссылок), Hamcrest — чистый subset org.hamcrest",
+    "В этой задаче gradlew.bat сверялся раздельно: Git LF 2766 Б 59328c7a… по sources.sha256 и архив CRLF 2848 Б d539676c… по guest.sha256; оба хеша подтверждены, нормализация не требовалась",
+    "JVM_LOCAL выполнен одним прогоном: OK (18 tests); KOTLIN.log пуст (успешная компиляция без вывода)",
+    "Gradle/APK/LINT остаются BLOCKED по отчёту bb22d34b; сборка приложения и проверка на телефоне остаются открытыми",
+    "CI=NOT_RUN; сеть только lo; -nic none; APK/ключи не создавались"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM с синтетическими данными и локальными процессами; реальный телефон, шлюз, VPN и сеть не затрагивались",
+    "Проверка LINKAGE — по исходникам, не исполнение Android-компонентов; сборка приложения (Gradle/APK) и проверка на телефоне остаются BLOCKED/открытыми",
+    "Ключи, APK и сырые логи не публиковались; в отчёте только обезличенные счётчики, имена тестов и хеши"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "apk_published": false,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "5 deliver files (summary, phases, logs.sha256, SHA256SUMS, SHA256SUMS.sha256)",
+    "results-copy (0700/0400)",
+    "logs and guest-check.log (private)",
+    "VM serial log, image check, shutdown JSON",
+    "tools-stage and disks (private)"
+  ]
+}
