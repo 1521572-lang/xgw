@@ -129,6 +129,30 @@ def test_the_pinned_singbox_hash_belongs_to_its_own_version_only():
             sbbinary.expected_sha256(pinned, name, *LINUX64)
 
 
+@pytest.mark.parametrize(("version", "machine", "digest"), [
+    ("1.14.7", "x86_64", "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a"),
+    ("1.14.7", "aarch64", "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a"),
+    ("1.14.9", "x86_64", "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33"),
+    ("1.14.9", "aarch64", "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505"),
+])
+def test_reviewed_singbox_digest_is_bound_to_release_and_architecture(version, machine, digest):
+    platform = ("linux", machine)
+    name = sbbinary.asset_name(version, *platform)
+    release = sbbinary.Release(f"v{version}", {name: ("https://s/a", "")})
+    assert sbbinary.expected_sha256(release, name, *platform) == digest
+    assert sbbinary.PINNED_SHA256 is sbbinary.REVIEWED_SHA256[config.SINGBOX_VERSION]
+
+    other_version = "1.14.9" if version == "1.14.7" else "1.14.7"
+    other_machine = "aarch64" if machine == "x86_64" else "x86_64"
+    for wrong in (
+        sbbinary.REVIEWED_SHA256[other_version][platform],
+        sbbinary.REVIEWED_SHA256[version][("linux", other_machine)],
+    ):
+        release.assets[name] = ("https://s/a", wrong)
+        with pytest.raises(BinaryError, match="не совпадает с проверенным"):
+            sbbinary.expected_sha256(release, name, *platform)
+
+
 # --- проверка на GitHub -------------------------------------------------------------
 
 

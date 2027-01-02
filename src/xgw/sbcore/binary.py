@@ -24,21 +24,21 @@ from ..config import SINGBOX_VERSION as PINNED_VERSION
 from ..xraycore.binary import BinaryError, platform_pair, release_assets, require_release_version
 
 RELEASES_API = "https://api.github.com/repos/SagerNet/sing-box/releases"
-PINNED_SHA256 = {
-    ("linux", "x86_64"): "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
-    ("linux", "aarch64"): "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
-}
 REVIEWED_SHA256 = {
-    PINNED_VERSION: PINNED_SHA256,
     "1.14.3": {
         ("linux", "x86_64"): "e2bdf179c15a3652955dc44867e33ca0965c9c9b91b34267dcc5a5d639a5feee",
         ("linux", "aarch64"): "29dae24d76bea3bc62d07dd3e60cfc12003de7debbd6b768df9be9c68360174e",
+    },
+    "1.14.7": {
+        ("linux", "x86_64"): "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a",
+        ("linux", "aarch64"): "281d1ac13395622b14c79db146403fdae6d16b1eb7ac421dfbc29e55a6e0d54a",
     },
     "1.14.9": {
         ("linux", "x86_64"): "24cadd90f6907ea0c5786a7dd61a3bfc1aa6b6fd0c4455fcf8737b57f6018f33",
         ("linux", "aarch64"): "4b5430e10694163a03abe0781213a4e1d9120394c21b65edcd6337d1b3a0d505",
     },
 }
+PINNED_SHA256 = REVIEWED_SHA256[PINNED_VERSION]
 _ARCH = {("linux", "x86_64"): "amd64", ("linux", "aarch64"): "arm64"}
 MAX_BINARY_BYTES = 200 * 1024 * 1024
 
