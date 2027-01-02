@@ -1,0 +1,500 @@
+{
+  "schema": 1,
+  "job_id": "p1-a31-android-reload-2027-01-02-772dcd5a",
+  "status": "PASS",
+  "overall": "PASS",
+  "full_pass": true,
+  "vm_status": "PASS",
+  "ci_status": "NOT_RUN",
+  "meaning": "Reload race fixed and verified on JVM. Parent loses RELOAD before PID: BASELINE SIGNALS=0 RELOAD=false; candidate remembers it from beginLaunch: CANDIDATE SIGNALS=1 RELOAD=true. 46/46 guest files; 54 sources; 3 inputs. LINKAGE=PASS by source inspection: save-before-RELOAD in MainActivity.fetchConfig and both app.js update paths; RELOAD with empty active stops via stopSelfResult/START_NOT_STICKY; beginLaunch before info/Native.start, stale PID publish skipped, waitFor/exited in finally, STOP priority, ordered reload before failure counter; VpnSession signals and waits in lifecycle queue, not on main thread. Tests: ConfigCheckTest 10 (4 prior + 6 save), VpnSessionTest 11 (5 prior + 6 new), PanelPolicyTest 3; 18 prior + 6 new = 24/24, 0 skipped/failed, JUnitCore OK (24 tests). Reload continuation before launch/between attempts leaves next launch without extra restart (reloadBeforeLaunchAndBetweenAttemptsNeedsNoSignal); STOP wins (one force 91); late reload does not signal another session; repeated updates retire obsolete 111/112 once and accept 113; background save during worker start signals 121 and publishes only 122; two RELOAD during native start signal 71 once and accept 72. VM 112 s, shutdown PASS, image 56c6af44… unchanged; SHA256SUMS 3 lines SHA e945ea31…, SHA256SUMS.sha256 SHA 179798e3…. APK build/signing/phone/LIVE_VPN NOT_RUN; GRADLE/APK/LINT remain BLOCKED per previous report. CI=NOT_RUN.",
+  "DIRECTORY": "NOT_RECHECKED",
+  "prior_directory": "TWO_CONFIGURED",
+  "OBSERVATION": "NOT_RUN",
+  "READINESS": "NOT_RUN",
+  "HOST_READY": "BLOCKED",
+  "LIVE_SYSTEMD": "NOT_RUN",
+  "LIVE_FREEPOOL": "NOT_RUN",
+  "LIVE_SINGBOX": "NOT_RUN",
+  "LIVE_RUSTDESK": "NOT_RUN",
+  "LIVE_YOUTUBE": "NOT_RUN",
+  "DAY_SELECTIVE": "NOT_RUN",
+  "APPLY": "SKIPPED",
+  "HOST_SUDO": "SKIPPED",
+  "update_started": false,
+  "install_possible": false,
+  "gateway_touched": false,
+  "prep_network_used": false,
+  "test_network": "none",
+  "APK_BUILD": "NOT_RUN",
+  "REAL_SIGNING": "NOT_RUN",
+  "PHONE": "NOT_RUN",
+  "LIVE_VPN": "NOT_RUN",
+  "GRADLE": "BLOCKED",
+  "APK": "BLOCKED",
+  "LINT": "BLOCKED",
+  "task_sha": "4e2b51032e36ddf4eb1c075b4026f7640bd3c90b",
+  "task_sha256": "e86706a90b6625d2bb49382e9098f88ca546baa675fdf3184b8d4f8d6571c504",
+  "docs_head": "a86f93ecea36d9cdd88f8530f1ba634f384365a6",
+  "candidate_sha": "772dcd5a70cedabc48affd464cf2992e0dbec0e1",
+  "candidate": "772dcd5a70cedabc48affd464cf2992e0dbec0e1",
+  "parent": "d07739968b72668c21426b65332ef863d25ed1c2",
+  "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+  "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+  "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+  "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+  "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+  "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+  "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+  "bundle_ref": "refs/heads/codex/a31-android-reload-20270102",
+  "bundle_sha256": "5dcfd5b58c143634a3232c61907ee67cc1bb2520237262aaef28eb7382df7c65",
+  "previous_report": "590a48395bae7b56d7e6230b606977ff931cef3c",
+  "previous_report_md_sha256": "388deec4340633a69e88d4806c06c091792ecf3b0b8845bbbd5fdc0c7720b8f5",
+  "previous_report_json_sha256": "72475e03886964e310981454e8f672c9bad06be2073413986a4635f736881c35",
+  "previous_task": "90fd070ec3b50524fa8cf92bd851f667282c7341",
+  "previous_task_sha256": "ff361cae5464ffa3e28c651dff4558cc1c2a533f7a5bbdcd3fed5c7884b40db9",
+  "previous_bundle_sha256": "f85a14f9e19ebefb08a93bf7e2550e63541a2e949bb9780b2dd6dbf93979a88b",
+  "android_report": "52ff1b9b537f4da8a38d4dd3489a8ab889094007",
+  "android_report_md_sha256": "45b05835a16aea657c45dc24292d9be62875b36ba8801b76db00db29994f7310",
+  "android_report_json_sha256": "6d1ce2b61f0d6b9590c4f02ca0f936a4d83c24af1ef9989a2931ab44a12593ec",
+  "android_task": "584b0b7219d00ad32404a50ff070890231e6d4e7",
+  "android_task_sha256": "cbfd845ab4aba1c99d9faeeb25f508a3f5b98efd61b9e343c7535b1761c3b9ca",
+  "android_bundle_sha256": "f68fe2ac9b27a349757ae06564d77a340d10006ba51a6d081289e7cc6380e87c",
+  "started_at_utc": "2027-01-02T15:53:30Z",
+  "finished_at_utc": "2027-01-02T16:09:16Z",
+  "model": "deepseek-v4.1-flash",
+  "inputs": {
+    "files": {
+      "candidate.tar": {
+        "sha256": "1b98e9893dfbef87571703c023fe4789e063d01612c76520968e99f6d7bfeacf",
+        "bytes": 52787200
+      },
+      "files": {
+        "sha256": "ad839b681f056298be9a4de610eceb9e5b7c7ab138eb91ec5c67b53ebf00b3a5",
+        "bytes": 226
+      },
+      "previous.kt": {
+        "sha256": "aeff2914e67e4236b68ca6820618f332c20e8cefd4f76402f6d35a2f425b79dc",
+        "bytes": 2977
+      }
+    },
+    "sources_sha256": "85b6c2e4dc3f80cd509bdec55076160ac54bef6df75ddaf017e4da77455c33a0",
+    "sources_lines": 54,
+    "inputs_sha256": "52361d14af23217cc9adf37da2dcda1a876fb78d8f55ba9189ce8a2e82fb4a53",
+    "inputs_lines": 3,
+    "guest_sha256": "6702df6415f0f24016efe6b4955dee684195aa19d9cede9c4907fe8e050dd944",
+    "guest_lines": 46
+  },
+  "changed_files": [
+    "android/app/src/main/java/net/xgw/android/MainActivity.kt",
+    "android/app/src/main/java/net/xgw/android/VpnSession.kt",
+    "android/app/src/main/java/net/xgw/android/XgwVpn.kt",
+    "android/app/src/test/java/net/xgw/android/VpnSessionTest.kt"
+  ],
+  "ancestry": {
+    "content": "parent d07739968b72668c21426b65332ef863d25ed1c2 0\t1\nandroid 7e48111c6db91672cbf7bc45e98efbfb5cf418af 0\t161\nmerge 07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26 0\t11\norig 6cd6d8fac0125ae696a16a660d57695b785c3c57 0\t152\nbase 8bc9b21a6b4089cb8712f4e84e3675d34babbe4c 0\t163\ntarget 30bff0adb238e87b833bdc267fc7cb5741235d5e 0\t164\nsub 58b3281389036fa42a25a8b5f7aa589df1578e8a 0\t24\nold cf36f302f41e354e34f79e7bc19fec073bdd0abf 0\t104\n",
+    "sha256": "ace258335a9f361bc885937e8c3bcbb7958b84aa95cea5a0e4b024eabb1629d4",
+    "lines": 8
+  },
+  "toolchain": {
+    "jdk": {
+      "version": "OpenJDK 21.0.13.1",
+      "java": "openjdk 21.0.13.1 2026-11-17",
+      "path": "data cache tools/jdk",
+      "security": "conf/security populated; no broken/out-of-tree links"
+    },
+    "kotlin": {
+      "version": "2.3.20"
+    },
+    "junit": {
+      "version": "4.13.2"
+    },
+    "hamcrest": {
+      "source": "clean org.hamcrest subset (108 classes) from Android Studio testFramework"
+    },
+    "note": "persistent tool cache /media/.../zcod-data/cache/tools; reused from previous run; no differences"
+  },
+  "tests": {
+    "total": 24,
+    "passed": 24,
+    "failed": 0,
+    "skipped": 0,
+    "jvm_output": "OK (24 tests)",
+    "by_class": {
+      "ConfigCheckTest": 10,
+      "VpnSessionTest": 11,
+      "PanelPolicyTest": 3
+    },
+    "prior": 18,
+    "prior_breakdown": {
+      "ConfigCheckTest": 10,
+      "VpnSessionTest": 5,
+      "PanelPolicyTest": 3
+    },
+    "new": 6,
+    "new_cases": [
+      {
+        "name": "reloadDuringNativeStartRetiresLateChildOnce",
+        "criterion": "Окно запуска",
+        "evidence": "до PID сигналов нет; два RELOAD дают один TERM для 71; первый запуск отклонён, второй для 72 принят; причина считана единожды"
+      },
+      {
+        "name": "reloadBeforeLaunchAndBetweenAttemptsNeedsNoSignal",
+        "criterion": "Между попытками",
+        "evidence": "обновление до старта и во время паузы оставляет следующий запуск без дополнительного перезапуска"
+      },
+      {
+        "name": "stopWinsOverReloadDuringLaunch",
+        "criterion": "Остановка",
+        "evidence": "после STOP ровно один force для 91; новый запуск отклонён"
+      },
+      {
+        "name": "lateReloadDoesNotSignalAnotherSession",
+        "criterion": "Смена сеанса",
+        "evidence": "после закрытия старой сессии даже тот же PID в новой сессии не получает сигнал от старой"
+      },
+      {
+        "name": "repeatedUpdatesDuringRestartRetireEachObsoleteChildOnce",
+        "criterion": "Повтор",
+        "evidence": "устаревшие 111 и 112 получают по одному сигналу, 113 принят"
+      },
+      {
+        "name": "backgroundSaveWhileWorkerIsStartingReachesNextLaunch",
+        "criterion": "Пересечение потоков",
+        "evidence": "фоновое обновление на барьере: запуск 121 получает сигнал, опубликован только 122; настоящий рабочий поток и очередь, не таймеры"
+      }
+    ],
+    "names": {
+      "ConfigCheckTest": [
+        "replacesOnlyTheValidatedFile",
+        "rejectedConfigKeepsPreviousFile",
+        "timeoutKeepsPreviousFile",
+        "interruptionKeepsPreviousFile",
+        "startFailureCleansTemporaryFile",
+        "failedRenameCleansTemporaryFile",
+        "noOutputAndNoEof",
+        "keepsDrainingAfterOutputLimit",
+        "successNeedsNoDiagnostic",
+        "interruptionReapsChildAndPreservesFlag"
+      ],
+      "VpnSessionTest": [
+        "stopDoesNotWaitOnCallerAndNextStartWaitsForCleanup",
+        "stopDuringLaunchAndDuringBackoff",
+        "refusesAnotherStartWhileTheOldWorkerStillOwnsResources",
+        "queuedStopCancelsLaunch",
+        "reloadStopsOnlyItsOwnRunningChildOnce",
+        "reloadDuringNativeStartRetiresLateChildOnce",
+        "reloadBeforeLaunchAndBetweenAttemptsNeedsNoSignal",
+        "stopWinsOverReloadDuringLaunch",
+        "lateReloadDoesNotSignalAnotherSession",
+        "repeatedUpdatesDuringRestartRetireEachObsoleteChildOnce",
+        "backgroundSaveWhileWorkerIsStartingReachesNextLaunch"
+      ],
+      "PanelPolicyTest": [
+        "onlyLocalPageAndItsTwoResources",
+        "noNavigationOrAssetAliases",
+        "signedRequestsUseOnlyTheTwoPageOperations"
+      ]
+    }
+  },
+  "jvm_harness": {
+    "baseline": {
+      "compile_rc": 0,
+      "run_rc": 0,
+      "output": "SIGNALS=0 RELOAD=false",
+      "meaning": "parent loses RELOAD before PID"
+    },
+    "candidate": {
+      "compile_rc": 0,
+      "run_rc": 0,
+      "output": "SIGNALS=1 RELOAD=true",
+      "meaning": "reload remembered from beginLaunch; obsolete child signalled once"
+    }
+  },
+  "linkage": {
+    "type": "source inspection, not execution",
+    "checks": [
+      "MainActivity.fetchConfig: GET /api/phone-config signed; xray.save; non-empty problem returns before RELOAD",
+      "MainActivity.fetchConfig: RELOAD only when XgwVpn.state in {starting, on}; absent in off/error",
+      "app.js manual path: vpn-fetch button -> vpnFetch -> fetchServers -> bridge('vpnFetch') -> MainActivity.vpnFetch -> fetchConfig",
+      "app.js automatic path: vpnTick -> fetchServers when on/outdated/stale -> same bridge",
+      "XgwVpn RELOAD with active == null -> stopSelfResult(startId), START_NOT_STICKY",
+      "XgwVpn TUN establishment in worker: tun.use { loop(session, it.fd) }",
+      "loop: while (session.beginLaunch()) before xray.info() and Native.start",
+      "loop: if (session.started(child)) publish(on); waitFor and exited in finally",
+      "VpnSession.started: stopping -> force; reloading -> terminate; else accepted",
+      "VpnSession.reload: only when !stopping && (launching || pid > 0) && !reloading; marks reloading and terminates pid",
+      "loop: wasReloaded handled before failures += 1; STOP breaks first",
+      "VpnSession.shutdown: stop.countDown then lifecycle.execute; waits/forces in queue, not on main thread",
+      "VpnSession: one active session via launching/pid/runner and previous?.isAlive check in XgwVpn"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "PIN",
+      "verdict": "PASS",
+      "evidence": "Задача 4e2b5103, бандл 5dcfd5b5, родители/merge/orig/база/цель/android/old, два прежних отчёта/ТЗ/бандла (590a4839/90fd070e и 52ff1b9b/584b0b72) сверены; 54 источника, 3 входа, 4 пути, ancestry 8 строк ace25833…"
+    },
+    {
+      "id": "SOURCES",
+      "verdict": "PASS",
+      "evidence": "54/54 источника по Git (46 файлов кандидата + 8 свидетельств); guest.sha256 — 46 строк; guest-check.log — 46/46 OK; gradlew.bat исключён из сверки, как указано в карточке"
+    },
+    {
+      "id": "INPUTS",
+      "verdict": "PASS",
+      "evidence": "3 входа: candidate.tar 52 787 200 Б, files 226 Б, previous.kt 2977 Б; SHA совпали; в previous.kt — ровно один VpnSession.kt родителя"
+    },
+    {
+      "id": "GUEST",
+      "verdict": "PASS",
+      "evidence": "46/46 распакованных файлов; guest-check.log 46 строк; 12 grep-проверок LINKAGE в B прошли"
+    },
+    {
+      "id": "LINKAGE",
+      "verdict": "PASS",
+      "evidence": "Проверка исходников (не выполнение): (1) MainActivity.fetchConfig сохраняет проверенный файл через xray.save, при problem непустом возвращает ошибку до RELOAD, RELOAD отправляется только в starting/on; оба пути обновления app.js (ручная кнопка vpnFetch и автоматический vpnTick/fetchServers) идут через vpnFetch→fetchConfig; (2) XgwVpn при пустом active завершает RELOAD через stopSelfResult(startId) и START_NOT_STICKY, TUN устанавливается в рабочем потоке tun.use; (3) beginLaunch() стоит до xray.info() и Native.start; при устаревшем PID publish(on) пропущен, waitFor/exited в finally, STOP имеет приоритет, ordered reload обрабатывается до увеличения счётчика аварий; (4) VpnSession не ждёт процесс на главном потоке, shutdown ставит сигнал/ожидание в очередь lifecycle, PID принадлежит сеансу, reloading очищается, сохраняется одна активная сессия"
+    },
+    {
+      "id": "BASELINE",
+      "verdict": "PASS",
+      "evidence": "Компиляция previous.kt + LatePid.kt: BASE_COMPILE=0; загрузка RELOAD до PID, затем PID 17: SIGNALS=0 RELOAD=false — потеря запроса воспроизведена на родителе"
+    },
+    {
+      "id": "CANDIDATE",
+      "verdict": "PASS",
+      "evidence": "Компиляция VpnSession.kt + Updated.kt с beginLaunch(): NEW_COMPILE=0; тот же порядок: SIGNALS=1 RELOAD=true — запрос сохранён и устаревший процесс завершён один раз"
+    },
+    {
+      "id": "NEW_CASES",
+      "verdict": "PASS",
+      "evidence": "6/6 новых случаев VpnSessionTest прошли: reloadDuringNativeStartRetiresLateChildOnce, reloadBeforeLaunchAndBetweenAttemptsNeedsNoSignal, stopWinsOverReloadDuringLaunch, lateReloadDoesNotSignalAnotherSession, repeatedUpdatesDuringRestartRetireEachObsoleteChildOnce, backgroundSaveWhileWorkerIsStartingReachesNextLaunch"
+    },
+    {
+      "id": "REGRESSION",
+      "verdict": "PASS",
+      "evidence": "18/18 прежних случаев: ConfigCheck 10 (4 прежних + 6 сохранения конфига), VpnSession 5 прежних, PanelPolicy 3; вместе с 6 новыми — 24/24 без пропусков"
+    },
+    {
+      "id": "JVM",
+      "verdict": "PASS",
+      "evidence": "ConfigCheckTest 10, VpnSessionTest 11, PanelPolicyTest 3; KOTLIN=0, JVM_LOCAL=0, JUnitCore: OK (24 tests); 0 failed/skipped"
+    },
+    {
+      "id": "SHUTDOWN",
+      "verdict": "PASS",
+      "evidence": "QEMU_RC=0 (ELAPSED_S=112), guest_power_down=true, qemu-img check 0, disk_io_errors 0/0; образ 56c6af44… не изменён; сеть только lo; SHA256SUMS (3 строки, SHA e945ea31…) и SHA256SUMS.sha256 (SHA 179798e3…) проверены в VM и на хосте"
+    }
+  ],
+  "phases": {
+    "PIN": {
+      "status": "PASS"
+    },
+    "SOURCES": {
+      "status": "PASS",
+      "lines": 54
+    },
+    "INPUTS": {
+      "status": "PASS",
+      "count": 3
+    },
+    "GUEST": {
+      "status": "PASS",
+      "files": 46
+    },
+    "LINKAGE": {
+      "status": "PASS",
+      "type": "source inspection"
+    },
+    "JAVA": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "KOTLIN_VERSION": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "BASE_COMPILE": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "BASELINE": {
+      "status": "PASS",
+      "rc": 0,
+      "output": "SIGNALS=0 RELOAD=false"
+    },
+    "NEW_COMPILE": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CANDIDATE": {
+      "status": "PASS",
+      "rc": 0,
+      "output": "SIGNALS=1 RELOAD=true"
+    },
+    "KOTLIN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "JVM_LOCAL": {
+      "status": "PASS",
+      "rc": 0,
+      "cases": 24,
+      "passed": 24,
+      "output": "OK (24 tests)"
+    },
+    "SHUTDOWN": {
+      "status": "PASS",
+      "rc": 0
+    },
+    "CI": {
+      "status": "NOT_RUN"
+    },
+    "OVERALL": {
+      "status": "PASS",
+      "rc": 0
+    }
+  },
+  "outcomes": {
+    "PIN": "PASS",
+    "SOURCES": "PASS",
+    "INPUTS": "PASS",
+    "GUEST": "PASS",
+    "LINKAGE": "PASS",
+    "JAVA": "PASS",
+    "KOTLIN_VERSION": "PASS",
+    "BASE_COMPILE": "PASS",
+    "BASELINE": "PASS",
+    "NEW_COMPILE": "PASS",
+    "CANDIDATE": "PASS",
+    "KOTLIN": "PASS",
+    "JVM_LOCAL": "PASS",
+    "SHUTDOWN": "PASS",
+    "CI": "NOT_RUN",
+    "OVERALL": "PASS",
+    "DIRECTORY": "NOT_RECHECKED",
+    "prior_directory": "TWO_CONFIGURED",
+    "OBSERVATION": "NOT_RUN",
+    "READINESS": "NOT_RUN",
+    "HOST_READY": "BLOCKED",
+    "LIVE_SYSTEMD": "NOT_RUN",
+    "LIVE_FREEPOOL": "NOT_RUN",
+    "LIVE_SINGBOX": "NOT_RUN",
+    "LIVE_RUSTDESK": "NOT_RUN",
+    "LIVE_YOUTUBE": "NOT_RUN",
+    "DAY_SELECTIVE": "NOT_RUN",
+    "APPLY": "SKIPPED",
+    "HOST_SUDO": "SKIPPED",
+    "update_started": false,
+    "install_possible": false,
+    "gateway_touched": false,
+    "prep_network_used": false,
+    "test_network": "none",
+    "APK_BUILD": "NOT_RUN",
+    "REAL_SIGNING": "NOT_RUN",
+    "PHONE": "NOT_RUN",
+    "LIVE_VPN": "NOT_RUN",
+    "GRADLE": "BLOCKED",
+    "APK": "BLOCKED",
+    "LINT": "BLOCKED"
+  },
+  "commits": {
+    "candidate": "772dcd5a70cedabc48affd464cf2992e0dbec0e1",
+    "parent": "d07739968b72668c21426b65332ef863d25ed1c2",
+    "android": "7e48111c6db91672cbf7bc45e98efbfb5cf418af",
+    "merge": "07a47c3ba9c35b79b0ee7b6a6fcc3974d9ef4c26",
+    "orig": "6cd6d8fac0125ae696a16a660d57695b785c3c57",
+    "base": "8bc9b21a6b4089cb8712f4e84e3675d34babbe4c",
+    "target": "30bff0adb238e87b833bdc267fc7cb5741235d5e",
+    "sub": "58b3281389036fa42a25a8b5f7aa589df1578e8a",
+    "old": "cf36f302f41e354e34f79e7bc19fec073bdd0abf",
+    "previous_report": "590a48395bae7b56d7e6230b606977ff931cef3c",
+    "previous_task": "90fd070ec3b50524fa8cf92bd851f667282c7341",
+    "android_report": "52ff1b9b537f4da8a38d4dd3489a8ab889094007",
+    "android_task": "584b0b7219d00ad32404a50ff070890231e6d4e7"
+  },
+  "artifact_hashes": {
+    "logs.sha256": "e8de0b5a06b4f794c93607785dc62164b302e5da0b97c461425386a851cb3ad6",
+    "phases": "5032053809ba82b6167d895d56b759bffbc84710a2ce4a63145ab303b662dd8d",
+    "summary": "af3e17f75c8d6a5d939798c380ca01a38552070b99ead1db69f44656c11f87ea",
+    "SHA256SUMS": "e945ea313fef1779e9f3ed32d5c1930c9fc2d4f20600545189bc06e8b0bc4c25",
+    "SHA256SUMS.sha256": "179798e3a5d39ffacd460ad13ef825d3a1c7f2a57d2e5b3475f99c5b01016d2a",
+    "logs/BASELINE.log": "e393862593d31f348682ebb62ac73b8afec31d5054285cbf20b2d5c51b63f215",
+    "logs/BASE_COMPILE.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/CANDIDATE.log": "f32e6835557028bee233d958d1815517eb44332a88bc4e68d56d380d35428aea",
+    "logs/JAVA.log": "1eb0e3f4c2cd02a7c19e5bcd6719dfa8a1f6b0aa17915805af1fa4d27b3bc8f7",
+    "logs/JVM_LOCAL.log": "12260bd1249bfb63311000303dfad9b2df5fba48a8765f6a3b5971e929590166",
+    "logs/KOTLIN.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/KOTLIN_VERSION.log": "555fba7cc08238106c3efa18885fa2fb41360dbb577a6b585edaa6290c24128d",
+    "logs/NEW_COMPILE.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/guest-check.log": "f1a9e5a060ff84d3665e1e3ff31227d5284acb289ebe5da5f1dd616bae9f5d29",
+    "A.log": "e78d39cf45b4fe337329bdea70e24fd1a18cf56a7cd62ed96b03ab3ae10595e6",
+    "vm-serial.log": "c62ea34e388574cce32572bbcbaff4a851bc48e3b01b2d5b175191bf05ac6d81",
+    "IMAGE-CHECK.log": "f72e900781512da8093e1a644c4f3c3b1f64fadec4df36ef7367e3e1bbdfdbf6",
+    "SHUTDOWN.json": "b766c513806e94a79166ff09fd5bb16eddfc043523c8cfabaeea5578ae61b305"
+  },
+  "previous_phases": {
+    "reference": "590a48395bae7b56d7e6230b606977ff931cef3c",
+    "GRADLE": "BLOCKED",
+    "APK": "BLOCKED",
+    "LINT": "BLOCKED",
+    "note": "per previous report; APK build, real signing and phone remain open; three ZIPs now cached on data but Gradle modules cache still absent"
+  },
+  "shutdown": {
+    "state": "PASS",
+    "qemu_rc": 0,
+    "image_check_exit": 0,
+    "guest_power_down": true,
+    "disk_io_errors_before": 0,
+    "disk_io_errors_after": 0,
+    "reasons": [],
+    "elapsed_s": 112,
+    "guest_start_utc": "2027-01-02T16:04:48Z",
+    "guest_end_utc": "2027-01-02T16:06:03Z",
+    "vm_started_utc": "2027-01-02T16:04:17Z",
+    "vm_ended_utc": "2027-01-02T16:06:09Z",
+    "image_before": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_after": "56c6af446c9d4079056881706a886ebdc6b0527877d8a6276fd03d30cb94fc0b",
+    "image_unchanged": true
+  },
+  "environment": {
+    "guest_os": "Ubuntu 24.04.5 LTS",
+    "python": "3.12.3",
+    "pytest": "8.4.2",
+    "network": "lo only; -nic none",
+    "input_device": "read-only (ro,relatime)",
+    "result_device": "read-write separate",
+    "tools_device": "read-only (ro,relatime)",
+    "workdir": "data disk under /media/xxx/.../zcod-data/work (per new data-disk layout)"
+  },
+  "first_failures": [],
+  "local_notes": [
+    "Только VM; код проекта и инструменты Android на хосте не запускались; на хосте — Git, SHA, перенос и управление VM",
+    "Три локальных прогона до финального: (1-2) вспомогательный summary использовал неопределённую test_py — исправлено на XGW_TEST_PY/python3; (3) summary искал guest-check.log.log и показал GUEST MISSING — имя исправлено; в финальном прогоне GUEST_FILES 46, product-код и карточные команды не менялись",
+    "Комплект OpenJDK 21.0.13.1 / Kotlin 2.3.20 / JUnit 4.13.2 / Hamcrest reused из постоянного кэша на data-диске; JDK conf/security без битых ссылок",
+    "Рабочий каталог и VM-диски размещены на data-диске (новый layout); загрузка и работа VM прошли штатно",
+    "BASELINE — ожидаемое воспроизведение дефекта на родителе; CANDIDATE — исправление; JAR и сырые логи оставлены в VM; в отчёт вошли только обезличенные счётчики, имена и хеши",
+    "CI=NOT_RUN; APK_BUILD/REAL_SIGNING/PHONE/LIVE_VPN=NOT_RUN; сеть только lo"
+  ],
+  "limitations": [
+    "Только автономная Ubuntu 24.04 VM с синтетическими PID и локальными процессами; реальный телефон, VPN, Xray, шлюз и сеть не запускались",
+    "LINKAGE подтверждён просмотром исходников, а не исполнением Android-компонентов",
+    "Сборка APK, реальная подпись, установка и поведение на телефоне остаются вне этого прохода и не подтверждены; три ZIP теперь есть в data-кэше, но кэш Gradle-модулей не заполнен"
+  ],
+  "preservation": {
+    "logs_private": true,
+    "xml_private": true,
+    "raw_logs_published": false,
+    "gateway_untouched": true,
+    "apk_published": false,
+    "published_only_report": true
+  },
+  "qemu_rc": 0,
+  "serial_log": "private (not published)",
+  "saved_privately": [
+    "5 deliver files (logs.sha256, phases, summary, SHA256SUMS, SHA256SUMS.sha256)",
+    "results-copy (0700/0400)",
+    "raw JVM/JAR/logs left in VM",
+    "VM serial log, image check, shutdown JSON",
+    "workdir on data disk"
+  ]
+}
