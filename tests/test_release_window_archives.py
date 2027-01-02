@@ -287,18 +287,48 @@ def test_subscription_picker_requires_exact_r2_to_r6_transition(
     _check_picker(monkeypatch, options, mobile_args, capsys, fault, version=6)
 
 
-@pytest.mark.parametrize("fault", (*PICKER_FAULTS, "r6_for_a31", "a31_for_r6",
-"missing_sidecar", "wrong_sidecar", "linked_sidecar", "wrong_name", "invalid_bundle"))
+A31_FAULTS = (*PICKER_FAULTS, "r6_for_a31", "a31_for_r6", "missing_sidecar",
+              "wrong_sidecar", "linked_sidecar", "wrong_name", "invalid_bundle")
+
+
+@pytest.mark.parametrize("fault", A31_FAULTS)
 def test_a31_requires_exact_r2_transition(monkeypatch, options, mobile_args, capsys, fault):
+    _check_a31_transition(monkeypatch, options, mobile_args, capsys, fault, deferred_hosts=False)
+
+
+@pytest.mark.parametrize("fault", (*A31_FAULTS, "old_archive", "old_sidecar", "old_applier", "mixed_a31"))
+def test_a31_deferred_hosts_requires_exact_r2_transition(monkeypatch, options, mobile_args, capsys, fault):
+    _check_a31_transition(monkeypatch, options, mobile_args, capsys, fault, deferred_hosts=True)
+
+
+def test_a31_deferred_hosts_cannot_use_previous_mode(monkeypatch, mobile_args):
     from docs.helpers import release_native_audit as native
 
-    mode = "--a31-subscription"
+    mobile_args[mobile_args.index("--mobile-group")] = "--a31-subscription"
+    mobile_args[mobile_args.index("--baseline-sha256") + 1] = native.MOBILE_REHEARSAL
+    mobile_args[mobile_args.index("--sha256") + 1] = check.A31_DEFERRED_HOSTS_SHA256
+    monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
+    with pytest.raises(SystemExit) as exc:
+        check.main()
+    assert exc.value.code == 2
+
+
+def _check_a31_transition(monkeypatch, options, mobile_args, capsys, fault, *, deferred_hosts):
+    from docs.helpers import release_native_audit as native
+
+    mode = "--a31-deferred-hosts" if deferred_hosts else "--a31-subscription"
+    archive_pin = "A31_DEFERRED_HOSTS_SHA256" if deferred_hosts else "A31_ARCHIVE_SHA256"
+    sidecar_pin = "A31_DEFERRED_HOSTS_SIDECAR_SHA256" if deferred_hosts else "A31_SIDECAR_SHA256"
     mobile_args[mobile_args.index("--mobile-group")] = mode
     if fault != "wrong_base":
         monkeypatch.setattr(native, "MOBILE_REHEARSAL", options["--baseline-sha256"])
     if fault != "wrong_candidate":
-        monkeypatch.setattr(check, "A31_ARCHIVE_SHA256", options["--sha256"])
-    if fault == "r6_for_a31":
+        monkeypatch.setattr(check, archive_pin, options["--sha256"])
+    if fault == "old_archive":
+        mobile_args[mobile_args.index("--sha256") + 1] = check.A31_ARCHIVE_SHA256
+    elif fault == "mixed_a31":
+        mobile_args.append("--a31-subscription")
+    elif fault == "r6_for_a31":
         mobile_args[mobile_args.index("--sha256") + 1] = check.SUBSCRIPTION_PICKER_R6_SHA256
     elif fault == "a31_for_r6":
         mobile_args[mobile_args.index(mode)] = "--subscription-picker-r6"
@@ -307,7 +337,8 @@ def test_a31_requires_exact_r2_transition(monkeypatch, options, mobile_args, cap
     elif fault == "mixed_modes":
         mobile_args.append("--subscription-picker-r6")
     monkeypatch.setattr(sys, "argv", ["readiness", *mobile_args])
-    if fault in ("wrong_base", "wrong_candidate", "non_strict", "mixed_modes", "r6_for_a31", "a31_for_r6"):
+    if fault in ("wrong_base", "wrong_candidate", "non_strict", "mixed_modes", "r6_for_a31", "a31_for_r6",
+                 "old_archive", "mixed_a31"):
         with pytest.raises(SystemExit) as exc:
             check.main()
         assert exc.value.code == 2
@@ -316,7 +347,10 @@ def test_a31_requires_exact_r2_transition(monkeypatch, options, mobile_args, cap
     archive = Path(options["--archive"])
     sidecar = archive.with_name(archive.name + ".sha256")
     content = f"{options['--sha256']}  {archive.name}\n".encode()
-    monkeypatch.setattr(check, "A31_SIDECAR_SHA256", hashlib.sha256(content).hexdigest())
+    if fault == "old_sidecar":
+        monkeypatch.setattr(check, "A31_SIDECAR_SHA256", hashlib.sha256(content).hexdigest())
+    else:
+        monkeypatch.setattr(check, sidecar_pin, hashlib.sha256(content).hexdigest())
     if fault != "wrong_name":
         monkeypatch.setattr(check, "A31_ARCHIVE_NAME", archive.name)
     if fault == "linked_sidecar":
@@ -325,7 +359,7 @@ def test_a31_requires_exact_r2_transition(monkeypatch, options, mobile_args, cap
         sidecar.symlink_to(target)
     elif fault != "missing_sidecar":
         sidecar.write_bytes(content if fault != "wrong_sidecar" else b"wrong")
-    if fault in ("missing_sidecar", "wrong_sidecar", "linked_sidecar", "wrong_name"):
+    if fault in ("missing_sidecar", "wrong_sidecar", "linked_sidecar", "wrong_name", "old_sidecar"):
         assert check.main() == 2
         return
 
@@ -334,7 +368,11 @@ def test_a31_requires_exact_r2_transition(monkeypatch, options, mobile_args, cap
     before = {package / f"part-{i}": "old" for i in range(565)}
     before.update(dict.fromkeys(check.A31_CHANGES, "old"))
     after = {**before, **dict.fromkeys(check.A31_CHANGES, "new")}
-    if fault == "wrong_path":
+    if deferred_hosts:
+        after[check.A31_APPLIER] = check.A31_DEFERRED_HOSTS_APPLIER_SHA256
+    if fault == "old_applier":
+        after[check.A31_APPLIER] = "e4fa31c94202e5dbd759e549324a3fd8dbddc19a9ea830ad8f1dda5939ea5b35"
+    elif fault == "wrong_path":
         after[check.PANEL] = "old"
         after[package / "part-0"] = "new"
     elif fault == "extra_change":
@@ -346,14 +384,14 @@ def test_a31_requires_exact_r2_transition(monkeypatch, options, mobile_args, cap
     elif fault == "renamed":
         after[package / "renamed.py"] = after.pop(check.PANEL)
     monkeypatch.setattr(check.files, "manifest", lambda tree: before if tree.parent.name == "baseline" else after)
-    if fault in ("wrong_path", "status_only", "extra_change", "wrong_layout", "renamed"):
+    if fault in ("wrong_path", "status_only", "extra_change", "wrong_layout", "renamed", "old_applier"):
         assert check.main() == 2
         return
     evidence = _assert_picker_result(monkeypatch, capsys, fault, changed=71)
     assert evidence["archives"] == {
         "baseline_sha256": options["--baseline-sha256"],
         "upgrade_sha256": options["--sha256"],
-        "sidecar_sha256": check.A31_SIDECAR_SHA256,
+        "sidecar_sha256": getattr(check, sidecar_pin),
     }
 
 

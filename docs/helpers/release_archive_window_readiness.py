@@ -73,11 +73,15 @@ R6_CHANGES = SUBSCRIPTION_PICKER_CHANGES | {PANEL}
 A31_ARCHIVE_NAME = "xgw-0.2.0-linux-x86_64-zapret2.tar.gz"
 A31_ARCHIVE_SHA256 = "1bfa110caa37e43de59d5435f08b2364d9220e7a3add080f8d6c117ef1806710"
 A31_SIDECAR_SHA256 = "55a80f62533935ad6785ddfce13752e818ed114c6aff6609d797ac21048756cb"
+A31_DEFERRED_HOSTS_SHA256 = "a6ed93e967d4752b01f768889993bbde02a99c97217375254f297e0f161e33fa"
+A31_DEFERRED_HOSTS_SIDECAR_SHA256 = "8d86d15cb885d01216440b3a1bca21c40025e0c93a2b45f17ff7809bf218d985"
+A31_DEFERRED_HOSTS_APPLIER_SHA256 = "ae8c11948f48e669772b24c9411318cacfaea36d401b90a8a39013466076c1e0"
+A31_APPLIER = files.PACKAGE / "apply/applier.py"
 A31_CHANGES = frozenset({
     Path("opt/xgw/packaging/README.md"),
     Path("opt/xgw/packaging/verify_release.py"),
     files.PACKAGE / "actions.py",
-    files.PACKAGE / "apply/applier.py",
+    A31_APPLIER,
     files.PACKAGE / "apply/singbox_generation.py",
     files.PACKAGE / "apply/singbox_process.py",
     files.PACKAGE / "cli.py",
@@ -728,7 +732,8 @@ def assess(
 
 
 def check_archive_changes(baseline: Path, candidate: Path, expected: Set[Path], label: str,
-                          *, sidebars: tuple[str, str] | None = None) -> None:
+                          *, sidebars: tuple[str, str] | None = None,
+                          applier_sha256: str | None = None) -> None:
     """Reject partial desktop payloads and substitutions before observing the host."""
     before = files.manifest(baseline)
     after = files.manifest(candidate)
@@ -737,6 +742,8 @@ def check_archive_changes(baseline: Path, candidate: Path, expected: Set[Path], 
     changed = {path for path in before if before[path] != after[path]}
     if changed != expected:
         raise ValueError(f"unexpected {label} change")
+    if applier_sha256 is not None and after.get(A31_APPLIER) != applier_sha256:
+        raise ValueError(f"unexpected {label} applier")
     # R6 keeps the R5 picker and adds filtering in the web panel.
     if expected == R6_CHANGES:
         sidebars = R5_SIDEBARS
@@ -748,11 +755,13 @@ def check_archive_changes(baseline: Path, candidate: Path, expected: Set[Path], 
         raise ValueError(f"unexpected {label} sidebar")
 
 
-def check_a31_sidecar(archive: Path) -> None:
-    """Bind the checksum file to the accepted archive name and exact bytes."""
+def check_a31_sidecar(archive: Path, *, deferred_hosts: bool = False) -> str:
+    """Bind the checksum file to the selected A31 archive and return its verified digest."""
     sidecar = archive.absolute().with_name(archive.name + ".sha256")
-    if archive.name != A31_ARCHIVE_NAME or files.digest(sidecar) != A31_SIDECAR_SHA256:
+    expected = A31_DEFERRED_HOSTS_SIDECAR_SHA256 if deferred_hosts else A31_SIDECAR_SHA256
+    if archive.name != A31_ARCHIVE_NAME or files.digest(sidecar) != expected:
         raise ValueError("unexpected A31 archive name or checksum file")
+    return expected
 
 
 def subscription_baseline_matches(installed: dict, expected_changes: int) -> bool:
@@ -840,6 +849,8 @@ def main() -> int:
                         help="Require R2 to R6 with both labels and hidden subscriptions filtered")
     mobile.add_argument("--a31-subscription", action="store_true",
                         help="Require the accepted R2 and A31 subscription archives and checksum file")
+    mobile.add_argument("--a31-deferred-hosts", action="store_true",
+                        help="Require the R2 to A31 update with the deferred dns.hosts window fix")
     parser.add_argument("--wait-for-idle-window", action="store_true",
                         help="Restart the strict idle interval after assembly work within the "
                              "original 30 minute limit.")
@@ -882,7 +893,8 @@ def main() -> int:
     if args.follow_member_failure and not args.strict_window:
         parser.error("--follow-member-failure requires --strict-window")
     picker = args.subscription_picker or args.subscription_picker_r5 or args.subscription_picker_r6
-    mobile_check = args.mobile_group or args.mobile_status or picker or args.a31_subscription
+    a31 = args.a31_subscription or args.a31_deferred_hosts
+    mobile_check = args.mobile_group or args.mobile_status or picker or a31
     if mobile_check:
         from .release_native_audit import BASE_SHA256, MOBILE_REHEARSAL
 
@@ -901,9 +913,11 @@ def main() -> int:
             parser.error("--subscription-picker-r6 requires the accepted R2 and R6 archives")
         if args.a31_subscription and pair != (MOBILE_REHEARSAL, A31_ARCHIVE_SHA256):
             parser.error("--a31-subscription requires the accepted R2 and A31 archives")
+        if args.a31_deferred_hosts and pair != (MOBILE_REHEARSAL, A31_DEFERRED_HOSTS_SHA256):
+            parser.error("--a31-deferred-hosts requires the accepted R2 and deferred hosts archives")
     try:
-        if args.a31_subscription:
-            check_a31_sidecar(args.archive)
+        if a31:
+            sidecar_sha256 = check_a31_sidecar(args.archive, deferred_hosts=args.a31_deferred_hosts)
         with TemporaryDirectory(prefix="xgw-release-window-") as work:
             dest = Path(work) / "upgrade"
             dest.mkdir()
@@ -915,8 +929,9 @@ def main() -> int:
                     prepare_archive(args.baseline_archive, args.baseline_sha256, old)
                     baseline = old / "xgw"
                 prepare_archive(args.archive, args.sha256, dest)
-            if args.a31_subscription:
-                check_archive_changes(baseline, dest / "xgw", A31_CHANGES, "A31")
+            if a31:
+                applier = A31_DEFERRED_HOSTS_APPLIER_SHA256 if args.a31_deferred_hosts else None
+                check_archive_changes(baseline, dest / "xgw", A31_CHANGES, "A31", applier_sha256=applier)
             elif picker:
                 sidebars = R5_SIDEBARS if args.subscription_picker_r5 else None
                 changes = R6_CHANGES if args.subscription_picker_r6 else SUBSCRIPTION_PICKER_CHANGES
@@ -941,13 +956,13 @@ def main() -> int:
                 result["archives"] = {
                     "baseline_sha256": args.baseline_sha256, "upgrade_sha256": args.sha256,
                 }
-            if args.a31_subscription:
-                result["archives"]["sidecar_sha256"] = A31_SIDECAR_SHA256
+            if a31:
+                result["archives"]["sidecar_sha256"] = sidecar_sha256
             if mobile_check:
                 check_mobile_installation(result, status_only=args.mobile_status,
                                           subscription_picker=picker,
                                           subscription_picker_r6=args.subscription_picker_r6,
-                                          a31=args.a31_subscription)
+                                          a31=a31)
     except (OSError, ValueError, EOFError, tarfile.TarError) as error:
         print(f"READINESS=ERROR {error}", file=sys.stderr)
         return 2

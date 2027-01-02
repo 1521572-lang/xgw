@@ -37,18 +37,30 @@ def sample_after_a31_window(
     """Require the accepted A31 archive and its checksum at both R2 backup boundaries."""
     return _sample_after_window(
         root, opening, readiness, previous=previous, version="A31",
-        upgrade=window.A31_ARCHIVE_SHA256, expected_changes=len(window.A31_CHANGES),
+        upgrade=window.A31_ARCHIVE_SHA256, sidecar=window.A31_SIDECAR_SHA256,
+        expected_changes=len(window.A31_CHANGES),
+    )
+
+
+def sample_after_a31_deferred_hosts_window(
+    root: Path, opening: dict, readiness: dict, *, previous: dict | None = None,
+) -> dict:
+    """Check both backup boundaries against the A31 release with the deferred hosts fix."""
+    return _sample_after_window(
+        root, opening, readiness, previous=previous, version="A31_DEFERRED_HOSTS",
+        upgrade=window.A31_DEFERRED_HOSTS_SHA256, sidecar=window.A31_DEFERRED_HOSTS_SIDECAR_SHA256,
+        expected_changes=len(window.A31_CHANGES),
     )
 
 
 def _sample_after_window(
     root: Path, opening: dict, readiness: dict, *, previous: dict | None,
-    version: str, upgrade: str, expected_changes: int | None,
+    version: str, upgrade: str, expected_changes: int | None, sidecar: str | None = None,
 ) -> dict:
     """Use the caller's immediately preceding strict check and pin each private member."""
     archives = {"baseline_sha256": MOBILE_REHEARSAL, "upgrade_sha256": upgrade}
-    if version == "A31":
-        archives["sidecar_sha256"] = window.A31_SIDECAR_SHA256
+    if sidecar is not None:
+        archives["sidecar_sha256"] = sidecar
     if readiness.get("archives") != archives:
         raise runtime.StateError(f"{version}_BACKUP_ARCHIVE_MISMATCH")
 

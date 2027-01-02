@@ -182,6 +182,42 @@ def test_a31_backup_handoff_reordered(boundary, a31_readiness):
     _check_reordered(boundary, a31_readiness, backup.sample_after_a31_window)
 
 
+@pytest.fixture
+def deferred_hosts_readiness(a31_readiness):
+    a31_readiness["archives"].update(
+        upgrade_sha256=backup.window.A31_DEFERRED_HOSTS_SHA256,
+        sidecar_sha256=backup.window.A31_DEFERRED_HOSTS_SIDECAR_SHA256,
+    )
+    return a31_readiness
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+def test_a31_deferred_hosts_backup_reordered(boundary, deferred_hosts_readiness):
+    _check_reordered(boundary, deferred_hosts_readiness, backup.sample_after_a31_deferred_hosts_window)
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault", ["old_pair", "new_pair_as_old", "old_sidecar", "old_archive", "missing_sidecar"])
+def test_a31_deferred_hosts_rejects_mixed_backup(boundary, deferred_hosts_readiness, monkeypatch, fault):
+    read, _, _ = boundary
+    gate = deferred_hosts_readiness
+    sampler = backup.sample_after_a31_deferred_hosts_window
+    anchor = read(readiness=gate, sampler=sampler)
+    reason = "A31_DEFERRED_HOSTS_BACKUP_ARCHIVE_MISMATCH"
+    if fault == "new_pair_as_old":
+        sampler = backup.sample_after_a31_window
+        reason = "A31_BACKUP_ARCHIVE_MISMATCH"
+    if fault in ("old_pair", "old_sidecar"):
+        gate["archives"]["sidecar_sha256"] = backup.window.A31_SIDECAR_SHA256
+    if fault in ("old_pair", "old_archive"):
+        gate["archives"]["upgrade_sha256"] = backup.window.A31_ARCHIVE_SHA256
+    if fault == "missing_sidecar":
+        del gate["archives"]["sidecar_sha256"]
+    monkeypatch.setattr(backup.window, "daemon_identity", lambda: pytest.fail("unexpected read"))
+    with pytest.raises(backup.runtime.StateError, match=reason):
+        read(anchor, readiness=gate, sampler=sampler)
+
+
 def _check_reordered(boundary, readiness, sampler):
     read, row, settings = boundary
     with pytest.raises(backup.runtime.StateError, match="XGW_MEMBERS_CHANGED"):
@@ -338,6 +374,13 @@ def test_r6_backup_handoff_rejects_drift(boundary, r6_readiness, monkeypatch, fa
 @pytest.mark.parametrize("fault,reason", DRIFT_FAULTS)
 def test_a31_backup_handoff_rejects_drift(boundary, a31_readiness, monkeypatch, fault, reason):
     _check_drift(boundary, a31_readiness, monkeypatch, fault, reason, backup.sample_after_a31_window)
+
+
+@pytest.mark.parametrize("boundary", [3], indirect=True)
+@pytest.mark.parametrize("fault,reason", DRIFT_FAULTS)
+def test_a31_deferred_hosts_rejects_drift(boundary, deferred_hosts_readiness, monkeypatch, fault, reason):
+    _check_drift(boundary, deferred_hosts_readiness, monkeypatch, fault, reason,
+                 backup.sample_after_a31_deferred_hosts_window)
 
 
 def _check_drift(boundary, readiness, monkeypatch, fault, reason, sampler):
